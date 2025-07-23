@@ -17,6 +17,15 @@ func (echoSvc) Generate(p string, _ int, cb func(string) bool) error {
 func (echoSvc) Embed(string) ([]float64, error) { return nil, nil }
 func (echoSvc) Close() error                    { return nil }
 
+type echoSvcSignal struct{ startCh chan struct{} }
+
+func (e echoSvcSignal) Generate(p string, _ int, cb func(string) bool) error {
+	close(e.startCh)
+	return echoSvc{}.Generate(p, 0, cb)
+}
+func (e echoSvcSignal) Embed(s string) ([]float64, error) { return nil, nil }
+func (e echoSvcSignal) Close() error                      { return nil }
+
 func TestWorkerSubmit(t *testing.T) {
 	w := NewWorker(echoSvc{})
 	w.Start()
@@ -30,12 +39,13 @@ func TestWorkerSubmit(t *testing.T) {
 }
 
 func TestWorkerStop(t *testing.T) {
-	w := NewWorker(echoSvc{})
+	startCh := make(chan struct{})
+	w := NewWorker(echoSvcSignal{startCh: startCh})
 	w.Start()
 
 	done := make(chan string)
 	go func() { done <- w.Submit("bye") }()
-	time.Sleep(1 * time.Millisecond)
+	<-startCh
 	w.Stop()
 
 	select {
