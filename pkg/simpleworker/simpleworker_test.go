@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -559,8 +560,19 @@ func TestPrometheusAddr(t *testing.T) {
 		close(done)
 	}()
 	addr := waitForMetricsAddr(t)
-	if strings.HasSuffix(addr, ":0") {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatalf("split addr: %v", err)
+	}
+	if port == "0" {
 		t.Fatalf("addr %q", addr)
+	}
+	resp, err := http.Get("http://" + net.JoinHostPort("127.0.0.1", port) + "/metrics")
+	if err != nil {
+		t.Fatalf("get metrics: %v", err)
+	}
+	if err := resp.Body.Close(); err != nil {
+		t.Fatalf("close body: %v", err)
 	}
 	cancel()
 	<-done
