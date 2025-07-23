@@ -62,7 +62,9 @@ var (
 // Start launches the exporter on the given address. Pass ":0" to listen on an
 // ephemeral port. The function is idempotent and returns the actual address the
 // server bound to.
-func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
+var Start = start
+
+func start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 	var err error
 	once.Do(func() {
 		if customReg == nil {

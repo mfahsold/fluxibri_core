@@ -32,16 +32,18 @@ func (s *stubService) GenerateBatch(ps []string, _ int) ([]string, error) {
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
 
-func waitForResult(t *testing.T, rdb *redis.Client, key string) {
+func waitForResult(t *testing.T, rdb *redis.Client, key string) string {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if n, _ := rdb.LLen(context.Background(), key).Result(); n > 0 {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	val, err := rdb.BLPop(ctx, 0, key).Result()
+	if err != nil {
+		t.Fatalf("blpop %s: %v", key, err)
 	}
-	t.Fatalf("timeout waiting for %s", key)
+	if err := rdb.LPush(ctx, key, val[1]).Err(); err != nil {
+		t.Fatalf("lpush %s: %v", key, err)
+	}
+	return val[1]
 }
 
 func TestSubmitEnqueue(t *testing.T) {

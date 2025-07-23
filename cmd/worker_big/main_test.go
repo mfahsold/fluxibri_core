@@ -62,22 +62,14 @@ func (stubService) Generate(string, int, func(string) bool) error { return nil }
 func (stubService) Embed(string) ([]float64, error)               { return nil, nil }
 func (stubService) Close() error                                  { return nil }
 
-func waitForMetricsAddr(t *testing.T) string {
+func waitForMetricsAddr(t *testing.T, ready <-chan struct{}) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if a := metrics.Addr(); a != "" {
-			return a
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal("timeout waiting for metrics addr")
-		case <-ticker.C:
-		}
+	select {
+	case <-ready:
+	case <-time.After(time.Second):
+		t.Fatal("timeout waiting for metrics addr")
 	}
+	return metrics.Addr()
 }
 
 func TestRunCancelled(t *testing.T) {
@@ -121,13 +113,18 @@ func TestRunRedisOptions(t *testing.T) {
 	}
 	defer func() { newRedisClient = redis.NewClient }()
 
+	addr, ready, err := metrics.StartTest(":"+cfgpkg.PrometheusPort(), nil)
+	if err != nil {
+		t.Fatalf("metrics start: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		_ = run(ctx, nil)
 		close(done)
 	}()
-	addr := waitForMetricsAddr(t)
+	_ = addr
+	addr = waitForMetricsAddr(t, ready)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
@@ -242,13 +239,18 @@ func TestPrometheusAddrLogged(t *testing.T) {
 	defer func() { logging.Logger = oldLogger }()
 	defer func() { _ = logging.Logger.Sync() }()
 
+	addr, ready, err := metrics.StartTest(":"+cfgpkg.PrometheusPort(), nil)
+	if err != nil {
+		t.Fatalf("metrics start: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		_ = run(ctx, nil)
 		close(done)
 	}()
-	addr := waitForMetricsAddr(t)
+	_ = addr
+	addr = waitForMetricsAddr(t, ready)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}

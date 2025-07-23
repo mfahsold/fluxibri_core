@@ -58,40 +58,28 @@ func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
 
-func waitForResult(t *testing.T, rdb *redis.Client, key string) {
+func waitForResult(t *testing.T, rdb *redis.Client, key string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ticker := time.NewTicker(20 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if n, _ := rdb.LLen(ctx, key).Result(); n > 0 {
-			return
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatalf("timeout waiting for %s", key)
-		case <-ticker.C:
-		}
+	val, err := rdb.BLPop(ctx, 0, key).Result()
+	if err != nil {
+		t.Fatalf("blpop %s: %v", key, err)
 	}
+	if err := rdb.LPush(ctx, key, val[1]).Err(); err != nil {
+		t.Fatalf("lpush %s: %v", key, err)
+	}
+	return val[1]
 }
 
-func waitForMetricsAddr(t *testing.T) string {
+func waitForMetricsAddr(t *testing.T, ready <-chan struct{}) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if a := metrics.Addr(); a != "" {
-			return a
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal("timeout waiting for metrics addr")
-		case <-ticker.C:
-		}
+	select {
+	case <-ready:
+	case <-time.After(time.Second):
+		t.Fatal("timeout waiting for metrics addr")
 	}
+	return metrics.Addr()
 }
 
 func genCert(t *testing.T) (string, string) {
@@ -558,6 +546,10 @@ func TestPrometheusAddr(t *testing.T) {
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{}, nil }
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
+	addr, ready, err := metrics.StartTest(":"+cfgpkg.PrometheusPort(), nil)
+	if err != nil {
+		t.Fatalf("metrics start: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
@@ -565,8 +557,9 @@ func TestPrometheusAddr(t *testing.T) {
 		_ = Run(ctx, opt)
 		close(done)
 	}()
-	addr := waitForMetricsAddr(t)
-	_, port, err := net.SplitHostPort(addr)
+	_ = addr
+	addr = waitForMetricsAddr(t, ready)
+	_, port, err = net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatalf("split addr: %v", err)
 	}
