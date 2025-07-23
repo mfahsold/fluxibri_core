@@ -17,6 +17,7 @@ func init() {
 	if err == nil {
 		_ = os.Setenv("FFMPEG_PATH", p)
 	}
+	_ = os.Setenv("NO_DOTENV", "1")
 	config.Load()
 }
 
