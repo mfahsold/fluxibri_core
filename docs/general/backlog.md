@@ -97,7 +97,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Tune `OMP_PROC_BIND=true` for ggml when running on x86-64.
 - Prototype a NUMA-aware memory pool in `llama_memory.cpp`.
 - Export ggml counters to Prometheus and craft a Grafana dashboard.
-- Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
+- ✔ Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
 - Host ADRs in a dedicated repo following Michael Nygard's template.
 - Freeze features for v0.5 in six weeks and plan the beta two months later.
 - Experiment with Mixture-of-Recursions layers to halve KV cache use.
@@ -190,7 +190,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Verify `REDIS_SERVER_BIN` exists on Raspberry Pi builds and print a hint to run `fluxibri install --yes` when missing.
 - Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
 - ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
-- Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
+- ✔ Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
 - ✔ Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
 - ✔ `scripts/setup_buildx_builder.sh` creates a multiarch Buildx builder and stores caches under `~/.cache/fluxibri/buildx`.
 

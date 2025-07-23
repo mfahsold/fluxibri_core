@@ -16,12 +16,14 @@ func init() {
 	if err == nil {
 		_ = os.Setenv("FFMPEG_PATH", p)
 	}
-	config.Load()
 }
 
 // TestHNSWSearchWorks verifies that the approximate index returns results
 // even when the query contains no exact keyword match.
 func TestHNSWSearchWorks(t *testing.T) {
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
+	config.Load()
 	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
