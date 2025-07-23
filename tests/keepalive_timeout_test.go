@@ -42,6 +42,7 @@ func TestKeepaliveTimeout(t *testing.T) {
 	t.Setenv("GRPC_KEEPALIVE_TIME_SEC", "1")
 	t.Setenv("GRPC_KEEPALIVE_TIMEOUT_SEC", "1")
 
+	t.Setenv("NO_DOTENV", "1")
 	config.Load()
 
 	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
