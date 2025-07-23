@@ -73,15 +73,14 @@ func Start() {
 			return
 		}
 		addr = l.Addr().String()
-		srv = &http.Server{Addr: addr}
-		go func() {
+		s := &http.Server{Addr: addr}
+		srv = s
+		go func(srv *http.Server) {
 			log.Printf("prometheus exporter on %s", addr)
 			if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Printf("metrics server: %v", err)
 			}
-		}()
-		// Give the server a moment to start in tests
-		time.Sleep(10 * time.Millisecond)
+		}(s)
 	})
 }
 
