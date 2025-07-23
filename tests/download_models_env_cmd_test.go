@@ -17,6 +17,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 		t.Skip("devstack tests disabled")
 	}
 	RequireLlamaLib(t)
+	testhelpers.UnsetAliases(t)
 
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
