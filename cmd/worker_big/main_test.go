@@ -62,6 +62,24 @@ func (stubService) Generate(string, int, func(string) bool) error { return nil }
 func (stubService) Embed(string) ([]float64, error)               { return nil, nil }
 func (stubService) Close() error                                  { return nil }
 
+func waitForMetricsAddr(t *testing.T) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if a := metrics.Addr(); a != "" {
+			return a
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("timeout waiting for metrics addr")
+		case <-ticker.C:
+		}
+	}
+}
+
 func TestRunCancelled(t *testing.T) {
 	t.Cleanup(metrics.Stop)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -105,10 +123,14 @@ func TestRunRedisOptions(t *testing.T) {
 		_ = run(ctx, nil)
 		close(done)
 	}()
-	time.Sleep(20 * time.Millisecond)
-	addr := metrics.Addr()
-	if addr == "" || strings.HasSuffix(addr, ":0") {
+	addr := waitForMetricsAddr(t)
+	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
+	}
+	time.Sleep(10 * time.Millisecond)
+	deadline := time.Now().Add(200 * time.Millisecond)
+	for opts == nil && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
 	}
 	cancel()
 	<-done
@@ -222,11 +244,11 @@ func TestPrometheusAddrLogged(t *testing.T) {
 		_ = run(ctx, nil)
 		close(done)
 	}()
-	time.Sleep(20 * time.Millisecond)
-	addr := metrics.Addr()
-	if addr == "" || strings.HasSuffix(addr, ":0") {
+	addr := waitForMetricsAddr(t)
+	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
+	time.Sleep(10 * time.Millisecond)
 	cancel()
 	<-done
 
