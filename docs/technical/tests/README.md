@@ -50,7 +50,8 @@ optional and no interactive prompts appear.
 Integration tests that require Docker and Redis are skipped by default. Set
 `SKIP_INTEGRATION_TESTS=0` to enable them when running `go test`.
 Set `NO_DOTENV=1` when a test expects an empty environment so `config.Load()`
-skips `.env`.
+skips `.env`. All integration tests rely on this variable to keep our
+environment pristine.
 
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
 then generate and source `local_env/llama_env.sh` via `mkdir -p local_env && go run ./cmd/llama_flags > local_env/llama_env.sh` before `go test` for a smooth lift-off.
