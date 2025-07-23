@@ -19,7 +19,10 @@ func UseTestMetrics(t *testing.T) {
 		ts := httptest.NewServer(h)
 		return ts.Config, ts.Listener.Addr().String(), func(ctx context.Context) error { ts.Close(); return nil }, nil
 	}
-	t.Cleanup(func() { metrics.StartServer = old })
+	t.Cleanup(func() {
+		metrics.StartServer = old
+		_ = metrics.Stop(context.Background())
+	})
 }
 
 // WaitForMetricsAddr blocks until metrics.Addr() returns a non-empty string or

@@ -120,7 +120,7 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - Coverage baseline: 32% (line-rate 0.3214 from coverage.xml)
 - No Bandit high findings
 - Benchmarks must not be more than 10% slower
-- Use `testhelpers.UseTestMetrics(t)` to run the Prometheus exporter on an ephemeral port during tests.
+- Use `testhelpers.UseTestMetrics(t)` to run the Prometheus exporter on an ephemeral port during tests. The helper automatically stops the server when the test ends.
 
 
 ## Test-Driven Development
