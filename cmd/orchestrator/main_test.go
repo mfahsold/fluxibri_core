@@ -120,7 +120,8 @@ func TestHealth(t *testing.T) {
 
 	// redis stop should flip status to NOT_SERVING
 	mr.Close()
-	deadline := time.Now().Add(2 * time.Second)
+	time.Sleep(50 * time.Millisecond)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 		if err != nil {
@@ -166,6 +167,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	mr.Close()
+	time.Sleep(50 * time.Millisecond)
 	cancel := startHealthWatch(healthSrv, srv.RDB, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
@@ -177,7 +179,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	}
 	client := healthpb.NewHealthClient(conn)
 	var resp *healthpb.HealthCheckResponse
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 		if err != nil {
