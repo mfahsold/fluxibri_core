@@ -248,6 +248,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	if _, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
 		logging.Logger.Sugar().Errorf("metrics listen: %v", err)
 	}
+	defer metrics.Stop(context.Background())
 	metrics.JobDuration.WithLabelValues(workerName)
 	metrics.JobsProcessed.WithLabelValues(workerName)
 	cfg := loadConfig(opt)
