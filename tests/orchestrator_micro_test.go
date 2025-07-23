@@ -142,7 +142,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -202,7 +202,7 @@ func TestGenerateStreamIncremental(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -275,7 +275,7 @@ func TestGenerateStream(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -339,7 +339,7 @@ func TestRoundRobinByJobs(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -393,7 +393,7 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 

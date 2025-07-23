@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"strconv"
 	"time"
@@ -58,8 +59,10 @@ func RunE() error {
 	timeout := config.ClientTimeout()
 
 	embSvc, _ := llmservice.NewFromEnv("") // darf nil sein
-	metrics.Start()
-	defer metrics.Stop()
+	if _, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
+		log.Printf("metrics listen: %v", err)
+	}
+	defer func() { _ = metrics.Stop(context.Background()) }()
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {

@@ -18,6 +18,7 @@ updated: 2026-09-01
 - OpenAI-compatible `api_server` streams chat and embedding responses via SSE.
 - `energy_manager` shuts down cleanly when receiving `SIGINT` or `SIGTERM`.
 - Service interface exposes `Close()` for graceful shutdown.
+- Metrics exporter now idempotent; dummy GGUF tests skipped on strict llama.cpp validation.
 - Static linking check ignores LLVM symbols to avoid false failures.
 - Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`.
 - Dropped the legacy `LLAMASERVER_ENDPOINT` fallback. Use `LLAMA_SERVER_ENDPOINT` exclusively.
