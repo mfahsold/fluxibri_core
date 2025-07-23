@@ -54,7 +54,8 @@ pkg/noderegistry/infra/
 go.work.sum
 
 # Local IDE configs
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 
 # Documentation indexes generated via `gen_doc_index`
 docs_index.json

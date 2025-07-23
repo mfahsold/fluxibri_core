@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestStartExportsMetrics(t *testing.T) {
-	t.Setenv("PROM_PORT", "0")
-	config.Load()
+	testhelpers.LoadConfig(t)
 	addr, err := Start(":"+config.PrometheusPort(), nil)
 	if err != nil {
 		t.Fatalf("start: %v", err)
@@ -47,8 +47,7 @@ func TestStartExportsMetrics(t *testing.T) {
 }
 
 func TestAddrWithEphemeralPort(t *testing.T) {
-	t.Setenv("PROM_PORT", "0")
-	config.Load()
+	testhelpers.LoadConfig(t)
 	a, err := Start(":"+config.PrometheusPort(), nil)
 	if err != nil {
 		t.Fatalf("start: %v", err)
@@ -61,8 +60,7 @@ func TestAddrWithEphemeralPort(t *testing.T) {
 }
 
 func TestStop(t *testing.T) {
-	t.Setenv("PROM_PORT", "0")
-	config.Load()
+	testhelpers.LoadConfig(t)
 	if _, err := Start(":"+config.PrometheusPort(), nil); err != nil {
 		t.Fatalf("start: %v", err)
 	}

@@ -85,6 +85,16 @@ Run the helper before any Go command. The snippet below is the authoritative sou
 
 All output from these scripts goes to `logs/fluxi.log`. Check this file when a step fails.
 
+For a one-shot setup run `fluxibri devstack --build-images`. The command builds all containers and launches the services in a single go. See [Dev Up Workflow](technical/guides/Dev_Up_Workflow.md) for details.
+
+### Micro worker default
+*A miniature hum is enough.* The micro worker ships with the Gemma-3n E2B weights. Override `MICRO_MODEL_REPO` and `MICRO_MODEL_PATH` in `.env` when you want a different tiny model.
+
+```bash
+MICRO_MODEL_REPO=myuser/other-gemma
+MICRO_MODEL_PATH=${MODEL_CACHE}/other-gemma/other-gemma-Q4_K_M.gguf
+```
+
 Then continue with the [Onboarding Overview](onboarding/README.md) when you need a custom build or cross‑compilation. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
 
 ## Folder layout

@@ -113,6 +113,10 @@ The planner can run multiple tier sequences concurrently using `errgroup`. Each 
 A small helper picks the best worker based on queue depth. If all GPU workers
 are busy, the planner sends the request to a CPU worker instead.
 
+The orchestrator scheduler now implements this logic using the workers'
+active job count. When every GPU node runs at least five jobs, a CPU node is
+selected automatically.
+
 ```go
 func pickWorker(ctx context.Context, class string) (pb.LLMServiceClient, error) {
     w, err := registry.NextIdle(class)

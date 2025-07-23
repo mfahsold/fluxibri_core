@@ -40,6 +40,7 @@ func TestTargetPathDefault(t *testing.T) {
 	cache := t.TempDir()
 	t.Setenv("MODEL_CACHE", cache)
 	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(cache, "m.gguf")
@@ -55,6 +56,7 @@ func TestTargetPathHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(home, "fluxibri-models", "m.gguf")
@@ -68,6 +70,7 @@ func TestTargetPathAlias(t *testing.T) {
 	unsetPathVars(t)
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
 	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	if got != "/opt/phi3.gguf" {
