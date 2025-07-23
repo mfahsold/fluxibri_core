@@ -242,7 +242,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 }
 
 // Run starts the worker loop with the given options.
-func Run(ctx context.Context, opt Options) error {
+func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	workerName = opt.Name
 	flightrecorder.Start()
 	if _, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
@@ -374,6 +374,12 @@ func Run(ctx context.Context, opt Options) error {
 
 	idCh := make(chan string, 100)
 	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+	if ready != nil {
+		select {
+		case ready <- struct{}{}:
+		default:
+		}
+	}
 
 	pending := true
 	for {

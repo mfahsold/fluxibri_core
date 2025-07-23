@@ -22,7 +22,7 @@ func TestCheckModelPathEmpty(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	opt := simpleworker.Options{Name: "worker_micro", ModelEnv: "BAD_ENV"}
-	_ = simpleworker.Run(ctx, opt) // expects Fatalf
+	_ = simpleworker.Run(ctx, opt, nil) // expects Fatalf
 	if !called {
 		t.Fatal("fatalf not triggered")
 	}
@@ -48,7 +48,7 @@ func TestRunCancelled(t *testing.T) {
 		QueueEnv:     "JOB_QUEUE_MICRO",
 		DefaultQueue: "jobs.micro",
 	}
-	if err := simpleworker.Run(ctx, opt); !errors.Is(err, context.Canceled) {
+	if err := simpleworker.Run(ctx, opt, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
 	}
 }

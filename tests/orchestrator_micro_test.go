@@ -165,7 +165,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 			QueueEnv:     "JOB_QUEUE_MICRO",
 			DefaultQueue: "jobs.micro",
 		}
-		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("worker: %v", err)
 		}
 	}()
@@ -227,7 +227,7 @@ func TestGenerateStreamIncremental(t *testing.T) {
 			QueueEnv:     "JOB_QUEUE_MICRO",
 			DefaultQueue: "jobs.micro",
 		}
-		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("worker: %v", err)
 		}
 	}()
@@ -298,7 +298,7 @@ func TestGenerateStream(t *testing.T) {
 			QueueEnv:     "JOB_QUEUE_MICRO",
 			DefaultQueue: "jobs.micro",
 		}
-		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("worker: %v", err)
 		}
 	}()
@@ -357,8 +357,8 @@ func TestRoundRobinByJobs(t *testing.T) {
 	simpleworker.ServiceNew = func(path string) (llmservice.Service, error) { return rrService{out: path}, nil }
 	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
 
-	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
-	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"}, nil)
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"}, nil)
 
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
@@ -413,8 +413,8 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 	}
 	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
 
-	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
-	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"}, nil)
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"}, nil)
 
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
