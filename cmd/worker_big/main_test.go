@@ -15,7 +15,6 @@ import (
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
 	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/metrics"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	th "github.com/mfahsold/llm_local/tests/testhelpers"
 	"github.com/redis/go-redis/v9"
@@ -65,7 +64,6 @@ func (stubService) Close() error                                  { return nil }
 
 func TestRunCancelled(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -82,7 +80,6 @@ func TestRunCancelled(t *testing.T) {
 
 func TestRunRedisOptions(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -211,7 +208,6 @@ func TestRunERequiresTLS(t *testing.T) {
 
 func TestPrometheusAddrLogged(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
