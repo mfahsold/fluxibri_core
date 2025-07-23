@@ -15,7 +15,6 @@ import (
 	"math/big"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +37,8 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
+
+	th "github.com/mfahsold/llm_local/tests/testhelpers"
 )
 
 func init() {
@@ -59,16 +60,6 @@ func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
 
-func useTestMetrics(t *testing.T) {
-	t.Helper()
-	old := metrics.StartServer
-	metrics.StartServer = func(_ string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
-		ts := httptest.NewServer(h)
-		return ts.Config, ts.Listener.Addr().String(), func(context.Context) error { ts.Close(); return nil }, nil
-	}
-	t.Cleanup(func() { metrics.StartServer = old })
-}
-
 func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -82,24 +73,6 @@ func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 		select {
 		case <-ctx.Done():
 			t.Fatalf("timeout waiting for %s", key)
-		case <-ticker.C:
-		}
-	}
-}
-
-func waitForMetricsAddr(t *testing.T) string {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if a := metrics.Addr(); a != "" {
-			return a
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal("timeout waiting for metrics addr")
 		case <-ticker.C:
 		}
 	}
@@ -360,7 +333,7 @@ func TestRunIntegration(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
 		t.Skip("skipping integration test")
 	}
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("NO_DOTENV", "1")
@@ -434,7 +407,7 @@ func TestRunIntegration(t *testing.T) {
 }
 
 func TestRunModelLoadError(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -511,7 +484,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -557,7 +530,7 @@ func TestRunRedisOptions(t *testing.T) {
 }
 
 func TestPrometheusAddr(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -582,7 +555,7 @@ func TestPrometheusAddr(t *testing.T) {
 		close(done)
 	}()
 	<-ready
-	addr := waitForMetricsAddr(t)
+	addr := th.WaitForMetricsAddr(t)
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatalf("split addr: %v", err)
@@ -708,7 +681,7 @@ func TestAutoClaim(t *testing.T) {
 }
 
 func TestPendingRecovery(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
