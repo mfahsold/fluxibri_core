@@ -120,6 +120,7 @@ var knownArch = map[string]struct{}{
 	"phi2":    {},
 	"phi-1_5": {},
 	"phi3":    {},
+	"gemma":   {},
 	"mistral": {},
 }
 
