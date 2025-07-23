@@ -120,7 +120,12 @@ func TestHealth(t *testing.T) {
 
 	// redis stop should flip status to NOT_SERVING
 	mr.Close()
+	// Give the async watch loop time to notice the shutdown.
+	// 50 ms keeps tests stable even on slower machines.
 	time.Sleep(50 * time.Millisecond)
+	// Wait up to five seconds for the health update.
+	// This generous buffer avoids flakes if the watch loop is delayed.
+	// Allow several seconds for the server to notice the outage.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
@@ -167,6 +172,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	mr.Close()
+	// Give the watch loop time to process the disconnect.
 	time.Sleep(50 * time.Millisecond)
 	cancel := startHealthWatch(healthSrv, srv.RDB, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
@@ -179,6 +185,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	}
 	client := healthpb.NewHealthClient(conn)
 	var resp *healthpb.HealthCheckResponse
+	// Wait up to five seconds for the health status change.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
