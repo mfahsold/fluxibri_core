@@ -426,6 +426,7 @@ cd llm_local
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 cp .env.example .env
+# edit MODEL_CACHE and HF_TOKEN if needed
 set -o allexport; source .env; set +o allexport
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
