@@ -17,7 +17,7 @@ func writeExampleGGUF(t *testing.T) string {
 	t.Helper()
 	_, file, _, _ := runtime.Caller(0)
 	repoRoot := filepath.Dir(filepath.Dir(filepath.Dir(file)))
-	b64Path := filepath.Join(repoRoot, "pkg", "gguf", "testdata", "minimal.gguf.b64")
+	b64Path := filepath.Join(repoRoot, "pkg", "gguf", "testdata", "dummy.gguf.b64")
 	data, err := os.ReadFile(b64Path)
 	if err != nil {
 		t.Fatalf("read model: %v", err)

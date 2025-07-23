@@ -679,6 +679,7 @@ Another key step is running every relevant test to make sure your local build en
   * `REDIS_SKIP_START=1` is set so the application skips starting its internal Redis and instead uses an external one (or mocks are in place). When in doubt, start Redis (`sudo service redis-stack-server start` on Ubuntu) before running `go test`.
 
   Likewise, `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` must be valid or tests initializing the worker will fail. For CI a small dummy model or minimal placeholder path is often used. Locally you can specify a tiny model (e.g. 7B with quantization) to keep tests quick.
+  A new helper `pkg/gguf/testdata/dummy.gguf.b64` now provides a single-token GGUF file. Decode it in tests when a minimal llama model is required.
 
 * **Tests in the build script:** The `fluxibri build` helper skips the test suite unless `RUN_TESTS=1` is set. This keeps builds fast while `go vet` and `staticcheck` still run by default.
 * **Expected test results:** After the run all tests should report *PASS*. The `llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
