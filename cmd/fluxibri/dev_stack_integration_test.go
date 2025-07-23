@@ -41,6 +41,8 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 
 	viper.Reset()
 	// skip .env so defaults are predictable for this test
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
@@ -86,6 +88,8 @@ func TestRunDevStackSkipModelSetup(t *testing.T) {
 
 	viper.Reset()
 	// skip .env so defaults are predictable for this test
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
@@ -137,6 +141,8 @@ func TestRunDevStackProbeOffline(t *testing.T) {
 
 	viper.Reset()
 	// skip .env so defaults are predictable for this test
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
@@ -177,6 +183,8 @@ func TestRunDevStackProbeError(t *testing.T) {
 
 	viper.Reset()
 	// skip .env so defaults are predictable for this test
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
@@ -232,6 +240,8 @@ func TestRunDevStackModelCache(t *testing.T) {
 
 	viper.Reset()
 	// skip .env so defaults are predictable for this test
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))

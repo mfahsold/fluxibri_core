@@ -14,6 +14,10 @@ scripts/check_prereqs.sh
 make check-prereqs
 ```
 
+VS Code contains helper tasks for both commands in `.vscode/tasks.json`. Open
+the command palette and run **Tasks: Run Task** to pick *Run quickstart.sh* or
+*Check prerequisites*.
+
 The script builds the `check_prereqs` binary on first run and exits with `0` when all dependencies are present. It polls Docker until the `redis-stack` container reports `healthy`—up to sixty seconds by default. A non-zero exit code hints that either the libraries are missing or Redis isn't available.
 
 It now prints the detected `gcc` and `pkg-config` versions and checks that `llama.pc` can be found via `pkg-config --exists llama`. The script confirms a `redis-stack` container is running before returning success. Start the service with `scripts/start_redis_stack.sh [PORT]` (or `docker compose up redis`) before running this check. Pass a free port when the default `6379` clashes with another service. No local fallback is supported. The helper resolves `REDIS_CONF` to an absolute path so Docker mounts the file correctly.

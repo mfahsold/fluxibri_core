@@ -168,6 +168,9 @@ go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 
+*A quick wingbeat checks the architecture.* Run the verify command again after fetching the Gemma weights so the micro model is confirmed. The GGUF inspector only passes when Gemma is whitelisted.
+Takeaway: verify your micro weights right after the download.
+
 See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps including `setup_llama_cpp.sh` and environment helpers.
 
 
@@ -329,6 +332,7 @@ See [Logging](Logging.md) for more details.
 | Variable           | Description                                                 |
 | ------------------ | ----------------------------------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
+| `REDIS_USE_DOCKER` | Set `1` to force the Redis container even when `REDIS_SERVER_BIN` exists |
 | `REDIS_CONF`       | Redis configuration file. Use an absolute path or prefix it with `./` so Docker treats the value as a bind mount. |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
 | `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |

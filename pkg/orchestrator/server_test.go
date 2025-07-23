@@ -20,6 +20,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/llm_local/pkg/workerregistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -176,6 +177,46 @@ func TestSelectWorker(t *testing.T) {
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.SelectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
+	}
+}
+
+func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	if err := reg.Register("worker_small", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register small node: %v", err)
+	}
+	if err := reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register big node: %v", err)
+	}
+	reg.UpdateHeartbeat("worker_small")
+	reg.UpdateHeartbeat("worker_big")
+	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
+	pbInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: true})
+	_ = reg.SetHardwareInfo("worker_big", pbInfo)
+
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+	if err := workerregistry.Register(ctx, rdb, "worker_small", workerregistry.Worker{}, 0); err != nil {
+		t.Fatalf("register small: %v", err)
+	}
+	if err := workerregistry.Register(ctx, rdb, "worker_big", workerregistry.Worker{}, 0); err != nil {
+		t.Fatalf("register big: %v", err)
+	}
+	for i := 0; i < 5; i++ {
+		_ = workerregistry.IncActiveJobs(ctx, rdb, "worker_big")
+	}
+
+	srv := &Server{Registry: reg, RDB: rdb}
+	if err := os.Setenv("ENERGY_MODE", "performance"); err != nil {
+		t.Fatalf("setenv: %v", err)
+	}
+	defer func() { _ = os.Unsetenv("ENERGY_MODE") }()
+	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	if node := srv.SelectWorker(); node != "worker_small" {
+		t.Fatalf("expected worker_small fallback, got %s", node)
 	}
 }
 
