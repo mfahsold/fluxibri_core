@@ -189,7 +189,7 @@ func TestSmokeStartupShutdown(t *testing.T) {
 			QueueEnv:     "JOB_QUEUE_MICRO",
 			DefaultQueue: "jobs.micro",
 		}
-		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("worker: %v", err)
 		}
 	}()

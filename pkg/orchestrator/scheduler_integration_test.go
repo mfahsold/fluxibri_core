@@ -107,6 +107,7 @@ func TestSchedulerStreamIntegration(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	ready := make(chan struct{})
 	go func() {
 		opt := simpleworker.Options{
 			Name:         "worker_small",
@@ -115,12 +116,12 @@ func TestSchedulerStreamIntegration(t *testing.T) {
 			QueueEnv:     "JOB_QUEUE_SMALL",
 			DefaultQueue: "jobs.small",
 		}
-		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		if err := simpleworker.Run(ctx, opt, ready); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("worker: %v", err)
 		}
 	}()
 
-	time.Sleep(200 * time.Millisecond)
+	<-ready
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
