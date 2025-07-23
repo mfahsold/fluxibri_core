@@ -47,6 +47,8 @@ func startScheduler(t *testing.T) (addr string, cleanup func()) {
 	go rSrv.Serve(rLis)
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("PROM_PORT", "0")
 	config.Load()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
