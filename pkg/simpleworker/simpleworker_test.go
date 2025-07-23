@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +58,16 @@ func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
 }
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
+
+func useTestMetrics(t *testing.T) {
+	t.Helper()
+	old := metrics.StartServer
+	metrics.StartServer = func(_ string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
+		ts := httptest.NewServer(h)
+		return ts.Config, ts.Listener.Addr().String(), func(context.Context) error { ts.Close(); return nil }, nil
+	}
+	t.Cleanup(func() { metrics.StartServer = old })
+}
 
 func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	t.Helper()
@@ -349,6 +360,7 @@ func TestRunIntegration(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
 		t.Skip("skipping integration test")
 	}
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("NO_DOTENV", "1")
@@ -422,6 +434,7 @@ func TestRunIntegration(t *testing.T) {
 }
 
 func TestRunModelLoadError(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -498,6 +511,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -543,6 +557,7 @@ func TestRunRedisOptions(t *testing.T) {
 }
 
 func TestPrometheusAddr(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -693,6 +708,7 @@ func TestAutoClaim(t *testing.T) {
 }
 
 func TestPendingRecovery(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()

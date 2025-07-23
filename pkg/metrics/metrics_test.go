@@ -73,5 +73,6 @@ func TestStop(t *testing.T) {
 
 func cleanup() {
 	_ = Stop(context.Background())
+	StartServer = DefaultStartServer
 	once = sync.Once{}
 }
