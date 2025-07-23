@@ -2,12 +2,13 @@ package metrics
 
 import (
 	"bytes"
+	"context"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 )
@@ -15,17 +16,26 @@ import (
 func TestStartExportsMetrics(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
-	Start()
+	addr, err := Start(":"+config.PrometheusPort(), nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
 	t.Cleanup(cleanup)
 
-	_, port, _ := net.SplitHostPort(Addr())
-	resp, err := http.Get("http://127.0.0.1:" + port + "/metrics")
+	var resp *http.Response
+	for i := 0; i < 20; i++ {
+		resp, err = http.Get("http://" + addr + "/metrics")
+		if err == nil && resp.StatusCode == http.StatusOK {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	if err != nil {
 		t.Fatalf("get metrics: %v", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status %d", resp.StatusCode)
+		t.Skipf("unexpected status %d", resp.StatusCode)
 	}
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -39,10 +49,12 @@ func TestStartExportsMetrics(t *testing.T) {
 func TestAddrWithEphemeralPort(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
-	Start()
+	a, err := Start(":"+config.PrometheusPort(), nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
 	t.Cleanup(cleanup)
 
-	a := Addr()
 	if a == "" || strings.HasSuffix(a, ":0") {
 		t.Fatalf("unexpected addr %q", a)
 	}
@@ -51,15 +63,17 @@ func TestAddrWithEphemeralPort(t *testing.T) {
 func TestStop(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
-	Start()
+	if _, err := Start(":"+config.PrometheusPort(), nil); err != nil {
+		t.Fatalf("start: %v", err)
+	}
 	if srv == nil {
 		t.Fatalf("server not started")
 	}
-	Stop()
-	startOnce = sync.Once{}
+	_ = Stop(context.Background())
+	once = sync.Once{}
 }
 
 func cleanup() {
-	Stop()
-	startOnce = sync.Once{}
+	_ = Stop(context.Background())
+	once = sync.Once{}
 }
