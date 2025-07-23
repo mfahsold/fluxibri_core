@@ -17,12 +17,11 @@ import (
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	th "github.com/mfahsold/llm_local/tests/testhelpers"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
-	"net/http"
-	"net/http/httptest"
 )
 
 type stubRetriever struct{ docs []string }
@@ -64,36 +63,8 @@ func (stubService) Generate(string, int, func(string) bool) error { return nil }
 func (stubService) Embed(string) ([]float64, error)               { return nil, nil }
 func (stubService) Close() error                                  { return nil }
 
-func useTestMetrics(t *testing.T) {
-	t.Helper()
-	old := metrics.StartServer
-	metrics.StartServer = func(_ string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
-		ts := httptest.NewServer(h)
-		return ts.Config, ts.Listener.Addr().String(), func(context.Context) error { ts.Close(); return nil }, nil
-	}
-	t.Cleanup(func() { metrics.StartServer = old })
-}
-
-func waitForMetricsAddr(t *testing.T) string {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if a := metrics.Addr(); a != "" {
-			return a
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal("timeout waiting for metrics addr")
-		case <-ticker.C:
-		}
-	}
-}
-
 func TestRunCancelled(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -110,7 +81,7 @@ func TestRunCancelled(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -143,7 +114,7 @@ func TestRunRedisOptions(t *testing.T) {
 		close(done)
 	}()
 	<-ready
-	addr := waitForMetricsAddr(t)
+	addr := th.WaitForMetricsAddr(t)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
@@ -239,7 +210,7 @@ func TestRunERequiresTLS(t *testing.T) {
 }
 
 func TestPrometheusAddrLogged(t *testing.T) {
-	useTestMetrics(t)
+	th.UseTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -268,7 +239,7 @@ func TestPrometheusAddrLogged(t *testing.T) {
 		close(done)
 	}()
 	<-ready
-	addr := waitForMetricsAddr(t)
+	addr := th.WaitForMetricsAddr(t)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
