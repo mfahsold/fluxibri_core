@@ -28,7 +28,6 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/lora"
-	"github.com/mfahsold/llm_local/pkg/metrics"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
@@ -334,7 +333,6 @@ func TestRunIntegration(t *testing.T) {
 		t.Skip("skipping integration test")
 	}
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("NO_DOTENV", "1")
 	mr := miniredis.RunT(t)
@@ -408,7 +406,6 @@ func TestRunIntegration(t *testing.T) {
 
 func TestRunModelLoadError(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -485,7 +482,6 @@ func TestWaitClientStopsListener(t *testing.T) {
 
 func TestRunRedisOptions(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -531,7 +527,6 @@ func TestRunRedisOptions(t *testing.T) {
 
 func TestPrometheusAddr(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -682,7 +677,6 @@ func TestAutoClaim(t *testing.T) {
 
 func TestPendingRecovery(t *testing.T) {
 	th.UseTestMetrics(t)
-	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
