@@ -350,6 +350,8 @@ func TestRunIntegration(t *testing.T) {
 		t.Skip("skipping integration test")
 	}
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -439,6 +441,8 @@ func TestRunModelLoadError(t *testing.T) {
 	go func() { _ = srv.Serve(lis) }()
 	defer srv.Stop()
 
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
 	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
 	t.Setenv("MODEL_ENV", "/m")
@@ -503,6 +507,8 @@ func TestRunRedisOptions(t *testing.T) {
 	t.Setenv("REDIS_PORT", port)
 	t.Setenv("MODEL_ENV", "M")
 	t.Setenv("QUEUE_ENV", "Q")
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("REDIS_POOL_SIZE", "4")
 	t.Setenv("REDIS_POOL_TIMEOUT_MS", "90")
 	cfgpkg.Load()
@@ -699,6 +705,8 @@ func TestPendingRecovery(t *testing.T) {
 	go func() { _ = srv.Serve(lis) }()
 	defer srv.Stop()
 
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
 	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
 	t.Setenv("MODEL_ENV", "/m")
