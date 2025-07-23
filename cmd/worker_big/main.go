@@ -74,6 +74,7 @@ func waitForBackchannel() {
 	}
 }
 
+// nolint:unused // optional backchannel integration
 func sendBackchannelRequest(jobID, q string, k int) {
 	if bcClient != nil {
 		bcClient.Request(context.Background(), jobID, q, k)
@@ -292,11 +293,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	name := workerName()
 	flightrecorder.Start()
-	metrics.Start()
-	if addr := metrics.Addr(); addr != "" {
-		logging.Logger.Sugar().Infof("prometheus exporter on %s", addr)
+	if a, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err == nil {
+		if a != "" {
+			logging.Logger.Sugar().Infof("prometheus exporter on %s", a)
+		}
+	} else {
+		logging.Logger.Sugar().Errorf("metrics listen: %v", err)
 	}
-	defer metrics.Stop()
+	defer func() { _ = metrics.Stop(context.Background()) }()
 	metrics.JobDuration.WithLabelValues(name)
 	metrics.JobsProcessed.WithLabelValues(name)
 

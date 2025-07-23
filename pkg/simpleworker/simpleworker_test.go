@@ -349,7 +349,7 @@ func TestRunIntegration(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
 		t.Skip("skipping integration test")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -420,7 +420,7 @@ func TestRunIntegration(t *testing.T) {
 }
 
 func TestRunModelLoadError(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -494,7 +494,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -537,7 +537,7 @@ func TestRunRedisOptions(t *testing.T) {
 }
 
 func TestPrometheusAddr(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -685,7 +685,7 @@ func TestAutoClaim(t *testing.T) {
 }
 
 func TestPendingRecovery(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})

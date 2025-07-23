@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -103,8 +104,10 @@ func RunE() error {
 	}
 
 	flightrecorder.Start()
-	metrics.Start()
-	defer metrics.Stop()
+	if _, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
+		log.Printf("metrics listen: %v", err)
+	}
+	defer func() { _ = metrics.Stop(context.Background()) }()
 	dash := healthdash.New(map[string]string{"orchestrator": "127.0.0.1:" + config.OrchestratorPort()})
 	dash.Start(ctx, 5*time.Second)
 	http.Handle("/health", dash)
