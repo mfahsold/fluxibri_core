@@ -3,8 +3,8 @@ package metrics
 import (
 	"bytes"
 	"io"
+	"net"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -18,10 +18,8 @@ func TestStartExportsMetrics(t *testing.T) {
 	Start()
 	t.Cleanup(cleanup)
 
-	ts := httptest.NewServer(http.DefaultServeMux)
-	defer ts.Close()
-
-	resp, err := http.Get(ts.URL + "/metrics")
+	_, port, _ := net.SplitHostPort(Addr())
+	resp, err := http.Get("http://127.0.0.1:" + port + "/metrics")
 	if err != nil {
 		t.Fatalf("get metrics: %v", err)
 	}
