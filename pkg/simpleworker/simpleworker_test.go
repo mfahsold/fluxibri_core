@@ -530,22 +530,22 @@ func TestRunRedisOptions(t *testing.T) {
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{}, nil }
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
-	var opts *redis.Options
+	optsCh := make(chan *redis.Options, 1)
 	newRedisClient = func(o *redis.Options) *redis.Client {
-		opts = o
+		optsCh <- o
 		return redis.NewClient(o)
 	}
 	defer func() { newRedisClient = redis.NewClient }()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		cancel()
-	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
 	_ = Run(ctx, opt, nil)
+	cancel()
 
-	if opts == nil {
+	var opts *redis.Options
+	select {
+	case opts = <-optsCh:
+	case <-time.After(200 * time.Millisecond):
 		t.Fatalf("redis client not created")
 	}
 	if opts.PoolSize != 4 {
