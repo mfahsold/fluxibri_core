@@ -48,6 +48,16 @@ Older setups relied on `scripts/loadenv.sh` to export every variable.
 That file was removed. Use `fluxibri env-info` to print all active
 settings after `config.LoadAll()` has prepared the environment.
 
+### Clean test runs
+
+*A fresh breeze sweeps away lingering secrets.*
+
+Set `NO_DOTENV=1` when running `go test ./...` so `config.Load()` ignores
+`.env`. This keeps local values from interfering with `t.Setenv` calls or
+other test settings.
+
+**Takeaway:** run `NO_DOTENV=1 go test ./...` to keep tests predictable.
+
 ## Redis
 *A quick wingbeat steadies our caches.*
 
