@@ -386,13 +386,13 @@ func TestRunIntegration(t *testing.T) {
 	defer cancel()
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	done := make(chan struct{})
+	ready := make(chan struct{})
 	go func() {
-		Run(ctx, opt)
+		Run(ctx, opt, ready)
 		close(done)
 	}()
 
-	// allow the worker goroutines to start
-	time.Sleep(1 * time.Second)
+	<-ready
 
 	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
 	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
@@ -457,7 +457,7 @@ func TestRunModelLoadError(t *testing.T) {
 
 	ctx := context.Background()
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
-	err = Run(ctx, opt)
+	err = Run(ctx, opt, nil)
 	if !errors.Is(err, stubErr) {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -529,7 +529,7 @@ func TestRunRedisOptions(t *testing.T) {
 		cancel()
 	}()
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
-	_ = Run(ctx, opt)
+	_ = Run(ctx, opt, nil)
 
 	if opts == nil {
 		t.Fatalf("redis client not created")
@@ -560,11 +560,13 @@ func TestPrometheusAddr(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	ready := make(chan struct{})
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
 	go func() {
-		_ = Run(ctx, opt)
+		_ = Run(ctx, opt, ready)
 		close(done)
 	}()
+	<-ready
 	addr := waitForMetricsAddr(t)
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -730,7 +732,7 @@ func TestPendingRecovery(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = Run(ctx, opt) }()
+	go func() { _ = Run(ctx, opt, nil) }()
 
 	waitForResult(t, rdb, "result:7")
 }

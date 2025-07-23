@@ -30,7 +30,9 @@ func WaitClient() {}
 func SendRequest(string, string, int) {}
 
 // Run returns an error when CGO is disabled.
-func Run(context.Context, Options) error { return errors.New("simpleworker requires cgo") }
+func Run(context.Context, Options, chan<- struct{}) error {
+	return errors.New("simpleworker requires cgo")
+}
 
 // Fatalf is a stub logging function using the standard logger.
 var Fatalf = func(format string, args ...interface{}) {

@@ -91,7 +91,7 @@ func TestRunCancelled(t *testing.T) {
 	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { serviceNew = llmservice.NewFromEnv }()
 
-	if err := run(ctx, nil); !errors.Is(err, context.Canceled) {
+	if err := run(ctx, nil, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
 	}
 }
@@ -123,15 +123,16 @@ func TestRunRedisOptions(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	ready := make(chan struct{})
 	go func() {
-		_ = run(ctx, nil)
+		_ = run(ctx, nil, ready)
 		close(done)
 	}()
+	<-ready
 	addr := waitForMetricsAddr(t)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
-	time.Sleep(10 * time.Millisecond)
 	deadline := time.Now().Add(200 * time.Millisecond)
 	for opts == nil && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
@@ -244,15 +245,16 @@ func TestPrometheusAddrLogged(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	ready := make(chan struct{})
 	go func() {
-		_ = run(ctx, nil)
+		_ = run(ctx, nil, ready)
 		close(done)
 	}()
+	<-ready
 	addr := waitForMetricsAddr(t)
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
-	time.Sleep(10 * time.Millisecond)
 	cancel()
 	<-done
 
