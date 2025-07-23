@@ -77,6 +77,7 @@ func TestTargetPathAlias(t *testing.T) {
 
 func TestRunMissingRepo(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	cmd := &cobra.Command{}
 	noDotenv = true
