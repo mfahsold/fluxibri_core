@@ -57,6 +57,26 @@ var (
 	srv  *http.Server
 	addr string
 	reg  *prometheus.Registry
+	stop func(context.Context) error
+
+	// StartServer launches the HTTP server. It can be replaced in tests.
+	StartServer = func(addr string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return nil, "", nil, err
+		}
+		srv := &http.Server{Handler: h}
+		a := ln.Addr().String()
+		go func() {
+			log.Printf("prometheus exporter on %s", a)
+			if e := srv.Serve(ln); e != nil && !errors.Is(e, http.ErrServerClosed) {
+				log.Printf("metrics server: %v", e)
+			}
+		}()
+		return srv, a, srv.Shutdown, nil
+	}
+	// DefaultStartServer exposes the default implementation for tests.
+	DefaultStartServer = StartServer
 )
 
 // Start launches the exporter on the given address. Pass ":0" to listen on an
@@ -82,20 +102,14 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			RedisPoolSize,
 			RedisPoolInUse,
 		)
-		ln, lerr := net.Listen("tcp", listenAddr)
-		if lerr != nil {
-			err = lerr
+		var ctrl func(context.Context) error
+		var laddr string
+		srv, laddr, ctrl, err = StartServer(listenAddr, promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+		if err != nil {
 			return
 		}
-		addr = ln.Addr().String()
-		srv = &http.Server{Handler: promhttp.HandlerFor(reg, promhttp.HandlerOpts{})}
-		server := srv
-		go func(s *http.Server) {
-			log.Printf("prometheus exporter on %s", addr)
-			if e := s.Serve(ln); e != nil && !errors.Is(e, http.ErrServerClosed) {
-				log.Printf("metrics server: %v", e)
-			}
-		}(server)
+		addr = laddr
+		stop = ctrl
 	})
 	return addr, err
 }
@@ -105,12 +119,13 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 // Stop shuts down the metrics HTTP exporter and resets the global state so a
 // new exporter can be started in the same process.
 func Stop(ctx context.Context) error {
-	if srv == nil {
+	if stop == nil {
 		return nil
 	}
-	err := srv.Shutdown(ctx)
+	err := stop(ctx)
 	srv, reg = nil, nil
 	addr = ""
+	stop = nil
 	once = sync.Once{}
 	return err
 }

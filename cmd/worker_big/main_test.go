@@ -21,6 +21,8 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
+	"net/http"
+	"net/http/httptest"
 )
 
 type stubRetriever struct{ docs []string }
@@ -62,6 +64,16 @@ func (stubService) Generate(string, int, func(string) bool) error { return nil }
 func (stubService) Embed(string) ([]float64, error)               { return nil, nil }
 func (stubService) Close() error                                  { return nil }
 
+func useTestMetrics(t *testing.T) {
+	t.Helper()
+	old := metrics.StartServer
+	metrics.StartServer = func(_ string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
+		ts := httptest.NewServer(h)
+		return ts.Config, ts.Listener.Addr().String(), func(context.Context) error { ts.Close(); return nil }, nil
+	}
+	t.Cleanup(func() { metrics.StartServer = old })
+}
+
 func waitForMetricsAddr(t *testing.T) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -81,6 +93,7 @@ func waitForMetricsAddr(t *testing.T) string {
 }
 
 func TestRunCancelled(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -97,6 +110,7 @@ func TestRunCancelled(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -223,6 +237,7 @@ func TestRunERequiresTLS(t *testing.T) {
 }
 
 func TestPrometheusAddrLogged(t *testing.T) {
+	useTestMetrics(t)
 	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
