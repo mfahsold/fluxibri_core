@@ -19,7 +19,7 @@ func writeMiniPhi(t *testing.T, dst string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
+	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "phi2_dummy.gguf.b64"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +40,15 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 	t.Setenv("LLAMA_SERVER_ENDPOINT", "http://example.com")
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
+<<<<<<< HEAD
 		if strings.Contains(err.Error(), "llama_model_load_from_file") ||
 			strings.Contains(err.Error(), "context_length") ||
 			strings.Contains(err.Error(), "unknown model architecture") ||
 			strings.Contains(err.Error(), "embedding_length") {
 			t.Skip("Skipping due to minimal model incompatibility with llama.cpp")
 		}
+=======
+>>>>>>> da96ce49 (rebase)
 		t.Fatalf("NewFromEnv error: %v", err)
 	}
 	// Typ muss llamaServerService sein
@@ -71,16 +74,21 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 // The default backend is llama.cpp when no variable is set.
 func TestNewFromEnv_Default(t *testing.T) {
 	tests.RequireLlamaEnv(t)
+	t.Setenv("SMALL_MODEL_REPO", "")
+	t.Setenv("SMALL_MODEL_PATH", "/tmp/model")
 	writeMiniPhi(t, "/tmp/model")
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
+<<<<<<< HEAD
 		if strings.Contains(err.Error(), "llama_model_load_from_file") ||
 			strings.Contains(err.Error(), "context_length") ||
 			strings.Contains(err.Error(), "unknown model architecture") ||
 			strings.Contains(err.Error(), "embedding_length") {
 			t.Skip("Skipping due to minimal model incompatibility with llama.cpp")
 		}
+=======
+>>>>>>> da96ce49 (rebase)
 		t.Fatalf("NewFromEnv error: %v", err)
 	}
 	if _, ok := s.(*llamaService); !ok {
@@ -114,6 +122,8 @@ func TestNewFromEnv_VLLM(t *testing.T) {
 // the llama.cpp backend.
 func TestNewFromEnv_ContextLen(t *testing.T) {
 	tests.RequireLlamaEnv(t)
+	t.Setenv("SMALL_MODEL_REPO", "")
+	t.Setenv("SMALL_MODEL_PATH", "/tmp/model_ctx")
 	t.Setenv("LLAMA_CONTEXT_LEN", "32")
 
 	writeMiniPhi(t, "/tmp/model_ctx")
@@ -121,12 +131,15 @@ func TestNewFromEnv_ContextLen(t *testing.T) {
 
 	s, err := NewFromEnv("/tmp/model_ctx")
 	if err != nil {
+<<<<<<< HEAD
 		if strings.Contains(err.Error(), "llama_model_load_from_file") ||
 			strings.Contains(err.Error(), "context_length") ||
 			strings.Contains(err.Error(), "unknown model architecture") ||
 			strings.Contains(err.Error(), "embedding_length") {
 			t.Skip("Skipping due to minimal model incompatibility with llama.cpp")
 		}
+=======
+>>>>>>> da96ce49 (rebase)
 		t.Fatalf("NewFromEnv error: %v", err)
 	}
 	if _, ok := s.(*llamaService); !ok {
