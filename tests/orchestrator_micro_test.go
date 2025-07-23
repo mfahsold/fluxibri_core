@@ -51,7 +51,9 @@ func (stubStreamService) Close() error                    { return nil }
 type rrService struct{ out string }
 
 func (s rrService) Generate(_ string, _ int, cb func(string) bool) error {
-	time.Sleep(50 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	<-ctx.Done()
 	cb(s.out)
 	return nil
 }

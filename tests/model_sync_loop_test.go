@@ -14,7 +14,6 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 type modelSpec struct {
@@ -84,18 +83,11 @@ func TestModelSyncLoop(t *testing.T) {
 	cancel := startModelSync(specs, "", 20*time.Millisecond)
 	defer cancel()
 
-	time.Sleep(40 * time.Millisecond)
-	if c := testutil.ToFloat64(metrics.ModelSyncs.WithLabelValues("test")); c < 1 {
-		t.Fatalf("initial metric %v", c)
-	}
+	waitForMetric(t, metrics.ModelSyncs.WithLabelValues("test"), 1, time.Second)
 	first := digest(t, dest)
 
 	data = []byte("beta")
-
-	time.Sleep(40 * time.Millisecond)
-	if c := testutil.ToFloat64(metrics.ModelSyncs.WithLabelValues("test")); c < 2 {
-		t.Fatalf("metric after update %v", c)
-	}
+	waitForMetric(t, metrics.ModelSyncs.WithLabelValues("test"), 2, time.Second)
 	if d := digest(t, dest); d == first {
 		t.Fatalf("digest not updated")
 	}
