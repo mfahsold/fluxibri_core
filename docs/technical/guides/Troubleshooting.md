@@ -79,6 +79,7 @@ sudo sysctl -w vm.overcommit_memory=1
    `scripts/setup_llama_cpp.sh` to pull the latest `llama.cpp` sources.
   - *Note:* the bindings do not yet recognise the `phi3` architecture. Use the
     ONNX backend or a llama-server in the meantime.
+  - *Update:* the GGUF inspector now recognises `gemma3n` alongside `gemma`.
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV` to a revision
     that still supports Phi‑2 and rerun `scripts/setup_llama_cpp.sh`. The script
     falls back to `master` when the revision is missing. Afterwards run

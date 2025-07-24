@@ -86,6 +86,12 @@ func TestValidateArchitectureGemma(t *testing.T) {
 	}
 }
 
+func TestValidateArchitectureGemma3n(t *testing.T) {
+	if err := ValidateArchitecture("gemma3n"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestValidateArchitectureUnknown(t *testing.T) {
 	if err := ValidateArchitecture("unknown-arch"); err == nil {
 		t.Fatalf("expected error")
