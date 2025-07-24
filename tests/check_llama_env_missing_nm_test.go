@@ -13,9 +13,7 @@ import (
 )
 
 func TestCheckLlamaEnvMissingNm(t *testing.T) {
-	if os.Getenv("CI") != "" {
-		t.Skip("skip in CI")
-	}
+	testhelpers.SkipIfCI(t)
 	testhelpers.EnsureTool(t, config.PkgConfigBin())
 	tmp := t.TempDir()
 	cwd, _ := os.Getwd()
