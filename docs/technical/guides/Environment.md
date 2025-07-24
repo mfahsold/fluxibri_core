@@ -168,7 +168,7 @@ go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 
-*A quick wingbeat checks the architecture.* Run the verify command again after fetching the Gemma weights so the micro model is confirmed. The GGUF inspector only passes when Gemma is whitelisted.
+*A quick wingbeat checks the architecture.* Run the verify command again after fetching the Gemma weights so the micro model is confirmed. The GGUF inspector now accepts both Gemma and Gemma‑3n.
 Takeaway: verify your micro weights right after the download.
 
 See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps including `setup_llama_cpp.sh` and environment helpers.
