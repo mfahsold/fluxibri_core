@@ -177,7 +177,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "init logger:", err)
 		os.Exit(1)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	root := &cobra.Command{Use: "devstack [fluxi args]", Short: "Start development stack", RunE: run}
 	root.Flags().BoolVar(&buildImages, "build-images", false, "build images before startup")

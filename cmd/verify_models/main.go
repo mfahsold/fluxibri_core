@@ -161,7 +161,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files and optionally check the architecture", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")

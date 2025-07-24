@@ -18,7 +18,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "init logger: %v\n", err)
 		os.Exit(1)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	if err := RunE(); err != nil {
 		logging.Logger.Sugar().Fatal(err)

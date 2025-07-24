@@ -100,9 +100,10 @@ func runBenchmark(addr, prompt string) (float64, float64, error) {
 
 func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
+		defer logging.Shutdown()
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	prompt := "Benchmark"
 	if len(os.Args) > 1 {

@@ -14,7 +14,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	ctx, err := llm_service.Load("models/ggml-model.bin", 512)
 	if err != nil {

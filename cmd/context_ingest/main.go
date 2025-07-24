@@ -192,7 +192,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer func() { _ = logging.Logger.Sync() }()
+	defer logging.Shutdown()
 
 	def := os.Getenv("CTX_DOC_DIR")
 	if def == "" {
