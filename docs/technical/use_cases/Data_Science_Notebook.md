@@ -11,7 +11,7 @@ A data scientist wants to explore proprietary datasets without relying on cloud 
 1. Export tables or logs to text or CSV.
 2. Import the files:
    ```bash
-   go run ./cmd/import_documents /path/to/dataset
+   go run ./cmd/context_ingest /path/to/dataset
    ```
 3. Start the stack:
    ```bash

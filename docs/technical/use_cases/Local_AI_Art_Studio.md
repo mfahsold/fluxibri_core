@@ -14,7 +14,7 @@ local experiments so none of the family's heritage pieces leave the studio.
 1. Collect digital works in a private folder.
 2. Import the images or text notes:
    ```bash
-   go run ./cmd/import_documents /path/to/artwork
+   go run ./cmd/context_ingest /path/to/artwork
    ```
 3. Start the stack:
    ```bash

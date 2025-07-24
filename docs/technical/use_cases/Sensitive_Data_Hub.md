@@ -11,7 +11,7 @@ A hospital or finance department needs to analyse confidential records without s
 1. Convert patient or transaction files to text using OCR or batch export tools.
 2. Import the text files:
    ```bash
-   go run ./cmd/import_documents /secure/documents
+   go run ./cmd/context_ingest /secure/documents
    ```
 3. Start the stack and fetch models:
    ```bash

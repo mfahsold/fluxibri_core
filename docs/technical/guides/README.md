@@ -46,6 +46,7 @@ Guides are grouped into three main categories:
   - [Network Optimizations](Network_Optimizations.md)
   - [Git Cleanup](Git_Cleanup.md)
   - [Stack Stability Guide](Stack_Stability.md)
+  - [Systemd Services](Systemd_Services.md)
 
 ### Model Lookup Flow
 
