@@ -30,5 +30,4 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
       export CXXFLAGS="-march=armv8-a"; \
     else \
       export CMAKE_ARGS="-DLLAMA_NATIVE=OFF"; \
-    fi && \
-    export LLAMA_CMAKE_ARGS="$CMAKE_ARGS"
+    fi
