@@ -389,7 +389,11 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			WaitClient()
 			_ = metrics.Stop(context.Background())
 			return nil
-		case id := <-idCh:
+		case id, ok := <-idCh:
+			if !ok {
+				idCh = nil
+				continue
+			}
 			ctxMsg, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 			msgs, err := rdb.XRange(ctxMsg, cfg.queue, id, id).Result()
 			cancelMsg()
@@ -609,6 +613,7 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
 	t := time.NewTicker(500 * time.Millisecond)
 	defer t.Stop()
+	defer close(out)
 	for {
 		select {
 		case <-ctx.Done():
