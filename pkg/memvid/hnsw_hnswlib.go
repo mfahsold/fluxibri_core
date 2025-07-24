@@ -16,7 +16,8 @@ type hnswIndex struct {
 	dim int
 }
 
-func newHNSW(m int) *hnswIndex { return &hnswIndex{m: m} }
+func newHNSW(m int) *hnswIndex                      { return &hnswIndex{m: m} }
+func newHNSWMetric(m int, metric string) *hnswIndex { return &hnswIndex{m: m} }
 
 func (h *hnswIndex) Add(id int, vec []float64) {
 	if h.ptr == nil {

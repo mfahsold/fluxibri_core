@@ -6,16 +6,27 @@ import (
 	"math"
 	"math/rand"
 	"sort"
+	"strings"
 )
 
 type hnswIndex struct {
 	vectors [][]float32
 	links   [][]int
 	m       int
+	dist    func([]float32, []float32) float64
 }
 
-func newHNSW(m int) *hnswIndex {
-	return &hnswIndex{m: m}
+func newHNSW(m int) *hnswIndex { return newHNSWMetric(m, "L2") }
+
+func newHNSWMetric(m int, metric string) *hnswIndex {
+	h := &hnswIndex{m: m}
+	switch strings.ToUpper(metric) {
+	case "COSINE":
+		h.dist = cosineDist
+	default:
+		h.dist = l2
+	}
+	return h
 }
 
 func l2(a, b []float32) float64 {
@@ -27,6 +38,21 @@ func l2(a, b []float32) float64 {
 	return math.Sqrt(sum)
 }
 
+func cosineDist(a, b []float32) float64 {
+	var dot, na, nb float64
+	for i := range a {
+		v := float64(a[i])
+		w := float64(b[i])
+		dot += v * w
+		na += v * v
+		nb += w * w
+	}
+	if na == 0 || nb == 0 {
+		return 1
+	}
+	return 1 - dot/(math.Sqrt(na)*math.Sqrt(nb))
+}
+
 func (h *hnswIndex) Add(id int, vec []float64) {
 	if id != len(h.vectors) {
 		return
@@ -36,14 +62,14 @@ func (h *hnswIndex) Add(id int, vec []float64) {
 	if len(h.vectors) == 1 {
 		return
 	}
-	// connect to M nearest neighbours by L2 distance
+	// connect to M nearest neighbours by distance metric
 	type pair struct {
 		id   int
 		dist float64
 	}
 	ps := make([]pair, len(h.vectors)-1)
 	for i := 0; i < len(h.vectors)-1; i++ {
-		ps[i] = pair{i, l2(to32(vec), h.vectors[i])}
+		ps[i] = pair{i, h.dist(to32(vec), h.vectors[i])}
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].dist < ps[j].dist })
 	m := h.m
@@ -65,7 +91,7 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 	qvec := to32(vec)
 	curr := rand.Intn(len(h.vectors))
 	best := curr
-	bestDist := l2(qvec, h.vectors[curr])
+	bestDist := h.dist(qvec, h.vectors[curr])
 	visited := map[int]bool{curr: true}
 	improved := true
 	for improved {
@@ -75,7 +101,7 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 				continue
 			}
 			visited[nb] = true
-			d := l2(qvec, h.vectors[nb])
+			d := h.dist(qvec, h.vectors[nb])
 			if d < bestDist {
 				bestDist = d
 				best = nb
@@ -100,7 +126,7 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 				continue
 			}
 			visited[nb] = true
-			d := l2(qvec, h.vectors[nb])
+			d := h.dist(qvec, h.vectors[nb])
 			results = append(results, pair{nb, d})
 			q = append(q, nb)
 		}
