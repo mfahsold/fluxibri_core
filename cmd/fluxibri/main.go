@@ -926,7 +926,11 @@ func RunE() error {
 	if file == "" {
 		file = "logs/fluxi.log"
 	}
-	if err := logging.InitWithFile(level, file); err != nil {
+	format := os.Getenv("LOG_FORMAT")
+	if format == "" {
+		format = "console"
+	}
+	if err := logging.InitWithFileFormat(level, file, format); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Logger.Sync()

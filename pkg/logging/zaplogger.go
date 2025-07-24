@@ -2,6 +2,7 @@ package logging
 
 import (
 	"os"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -9,6 +10,8 @@ import (
 )
 
 var Logger *zap.Logger
+
+const defaultFormat = "console"
 
 func init() {
 	if Logger == nil {
@@ -18,10 +21,11 @@ func init() {
 
 // Init configures the global zap Logger at the given level.
 func Init(level string) error {
-	cfg := zap.NewProductionConfig()
-	cfg.EncoderConfig.TimeKey = "timestamp"
-	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
-	cfg.EncoderConfig.LevelKey = "level"
+	return InitWithFormat(level, defaultFormat)
+}
+
+func InitWithFormat(level, format string) error {
+	cfg := newConfig(format)
 	if err := cfg.Level.UnmarshalText([]byte(level)); err != nil {
 		return err
 	}
@@ -36,10 +40,11 @@ func Init(level string) error {
 // InitWithFile configures the global zap logger with optional file output.
 // When file is empty the logger behaves like Init and writes only to stdout/stderr.
 func InitWithFile(level, file string) error {
-	cfg := zap.NewProductionConfig()
-	cfg.EncoderConfig.TimeKey = "timestamp"
-	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
-	cfg.EncoderConfig.LevelKey = "level"
+	return InitWithFileFormat(level, file, defaultFormat)
+}
+
+func InitWithFileFormat(level, file, format string) error {
+	cfg := newConfig(format)
 	if err := cfg.Level.UnmarshalText([]byte(level)); err != nil {
 		return err
 	}
@@ -63,5 +68,22 @@ func InitFromEnv(def string) error {
 	if level == "" {
 		level = def
 	}
-	return Init(level)
+	format := os.Getenv("LOG_FORMAT")
+	if format == "" {
+		format = defaultFormat
+	}
+	return InitWithFormat(level, strings.ToLower(format))
+}
+
+func newConfig(format string) zap.Config {
+	var cfg zap.Config
+	if strings.ToLower(format) == "json" {
+		cfg = zap.NewProductionConfig()
+	} else {
+		cfg = zap.NewDevelopmentConfig()
+	}
+	cfg.EncoderConfig.TimeKey = "timestamp"
+	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
+	cfg.EncoderConfig.LevelKey = "level"
+	return cfg
 }
