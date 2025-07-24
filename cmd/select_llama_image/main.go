@@ -13,7 +13,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "init logger:", err)
 		os.Exit(1)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	img, msg := cliutils.SelectLlamaImage()
 	fmt.Fprintln(os.Stderr, msg)

@@ -65,7 +65,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	root := &cobra.Command{Use: "osv_scan", Short: "Run osv-scanner", RunE: run}
 	root.Flags().StringVar(&cfgFile, "config", ".osv-scanner.toml", "config file")

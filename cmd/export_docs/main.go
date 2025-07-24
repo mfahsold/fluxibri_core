@@ -51,7 +51,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
 	order := flag.String("nav-order", "docs/nav_order.yml", "navigation order YAML")
