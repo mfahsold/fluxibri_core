@@ -8,7 +8,7 @@ import (
 
 func TestTokenizeConcurrent(t *testing.T) {
 	tokenMu.Lock()
-	tokenToID = map[string]int64{}
+	tokenToID = map[uint64]int64{}
 	idToToken = nil
 	tokenMu.Unlock()
 
@@ -28,5 +28,27 @@ func TestTokenizeConcurrent(t *testing.T) {
 
 	if len(tokenToID) == 0 || len(idToToken) == 0 {
 		t.Fatal("token maps not populated")
+	}
+}
+
+func TestTokenizeStable(t *testing.T) {
+	tokenMu.Lock()
+	tokenToID = map[uint64]int64{}
+	idToToken = nil
+	tokenMu.Unlock()
+
+	first := tokenize("hello world hello")
+	second := tokenize("hello world hello")
+	if len(first) != len(second) {
+		t.Fatalf("length mismatch: %d vs %d", len(first), len(second))
+	}
+	for i := range first {
+		if first[i] != second[i] {
+			t.Fatalf("id mismatch at %d", i)
+		}
+	}
+
+	if len(idToToken) != 2 {
+		t.Fatalf("expected 2 unique tokens, got %d", len(idToToken))
 	}
 }
