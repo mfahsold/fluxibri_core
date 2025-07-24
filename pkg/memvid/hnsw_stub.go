@@ -5,7 +5,8 @@ package memvid
 type hnswIndex struct{}
 
 // newHNSW returns a dummy index when the memvid_hnsw build tag is not set.
-func newHNSW(m int) *hnswIndex { return &hnswIndex{} }
+func newHNSW(m int) *hnswIndex                      { return newHNSWMetric(m, "L2") }
+func newHNSWMetric(m int, metric string) *hnswIndex { return &hnswIndex{} }
 
 // Add is a no-op in the stub implementation.
 func (h *hnswIndex) Add(id int, vec []float64) {}
