@@ -41,7 +41,7 @@ Dadurch findet der C++-Compiler alle Header und der Linker weiß, wo „libllama
 *** Build-Skripte verwenden: ** Automatisiert den Prozess! Ein gutes Skript prüft, ob `libllama.a` für die gewünschte Architektur bereits existiert, und erstellt es nur bei Bedarf (Tipp: Mit `file` erkennt ihr, ob ein `.a` ARM- oder x86-Code enthält). Es kann das Git-Submodul ziehen und eure `go.mod` mittels `replace` aktualisieren, damit Go keine veraltete Version aus dem Netz holt. Gute Skripte fangen Fehler ab und geben Hinweise – etwa "⚠️ Cross-Compiler fehlt – ARM64 wird übersprungen", falls die ARM-Toolchain fehlt.
 Siehe (Bild Snippet 13) für eine humorvolle Skizze dieses "Ein Skript, um sie alle zu regieren"-Ansatzes.
 
-*** Verwendet Container für Builds: ** Nutzt Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude.Erstellen Sie beispielsweise eine Dockerfile, die in Stufe 1 "libllama machen" (mit dem entsprechenden Cross-Compiler und Flags) und baut dann das Go-Binär in Stufe 2 auf, die die statische Lib verbinden.Dann könnt ihr für beide Architekturen auf einmal mit einem Befehl wie:
+*** Verwendet Container für Builds: ** Nutzt Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude. Legt in der ersten Stufe eurer Dockerfile `scripts/setup_llama_cpp.sh` ab (mit den passenden Cross-Compilern und Flags) und baut danach das Go-Binär in Stufe 2 statisch gegen das Archiv. Dann könnt ihr für beide Architekturen auf einmal mit einem Befehl wie:
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
@@ -301,28 +301,15 @@ CD Third_Party/llama.cpp
 libllama.amd64 libllama.arm64
 ```
 
-Ein minimales "Makefile" für Cross-Compiling könnte wie folgt aussehen:
+Ein Hilfsskript erledigt den Build inzwischen automatisch:
 
-```Makefile
-Cc_amd64 = x86_64-linux-gnu-gcc
-Cxx_amd64 = x86_64-linux-gnu-g ++
-Cc_arm64 = ​​aarch64-linux-gnu-gcc
-Cxx_arm64 = ​​aarch64-linux-gnu-g ++
-
-libllama.amd64:
-$ (Make) -c go -llama.cpp libllama.a no_cuda = 1 \
-Cc = $ (cc_amd64) cxx = $ (cxx_amd64)
-Mkdir -p Build/AMD64
-mv llama.cpp/libllama.a build/amd64/libllama.a
-
-libllama.arm64:
-$ (Make) -c go -llama.cpp libllama.a no_cuda = 1 \
-Cc = $ (cc_arm64) cxx = $ (cxx_arm64)
-Mkdir -p Build/ARM64
-mv llama.cpp/libllama.a build/arm64/install/lib/libllama.a
+```bash
+scripts/setup_llama_cpp.sh --arch amd64 --arch arm64
+# Optional die Beispielprogramme bauen
+scripts/build_llama_examples.sh --arch amd64 --arch arm64
 ```
 
-In diesem Beispiel werden die Archive in "Build/AMD64/" und "Build/ARM64/" angezeigt.Bauen Sie beide mit `make libllama.amd64 libllama.arm64`.Passen Sie Ihren `cgo_ldflags -l` -Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
+Die Skripte speichern die Archive unter `third_party/llama.cpp/build/<arch>/`. Passen Sie Ihren `cgo_ldflags -L` Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
 
 ```
 MyProject/
