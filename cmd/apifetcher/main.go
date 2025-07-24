@@ -12,6 +12,7 @@ import (
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"github.com/redis/go-redis/v9"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
@@ -43,8 +44,14 @@ func RunE() error {
 	}
 
 	opts := []grpc.ServerOption{
-		grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
-		grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+		grpc.ChainUnaryInterceptor(
+			otelgrpc.UnaryServerInterceptor(),
+			grpcprometheus.UnaryServerInterceptor,
+		),
+		grpc.ChainStreamInterceptor(
+			otelgrpc.StreamServerInterceptor(),
+			grpcprometheus.StreamServerInterceptor,
+		),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			Time:    config.GRPCKeepaliveTime(),
 			Timeout: config.GRPCKeepaliveTimeout(),

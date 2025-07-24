@@ -16,6 +16,7 @@ import (
 	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -183,6 +184,12 @@ func connectFetcher(addr string) error {
 	conn, err := grpc.Dial(addr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithKeepaliveParams(keep),
+		grpc.WithChainUnaryInterceptor(
+			otelgrpc.UnaryClientInterceptor(),
+		),
+		grpc.WithChainStreamInterceptor(
+			otelgrpc.StreamClientInterceptor(),
+		),
 	)
 	if err != nil {
 		return err
@@ -261,10 +268,18 @@ func startRPCServer(port string) (*grpc.Server, net.Listener, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	s := grpc.NewServer(grpc.KeepaliveParams(keepalive.ServerParameters{
-		Time:    cfgpkg.GRPCKeepaliveTime(),
-		Timeout: cfgpkg.GRPCKeepaliveTimeout(),
-	}))
+	s := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			otelgrpc.UnaryServerInterceptor(),
+		),
+		grpc.ChainStreamInterceptor(
+			otelgrpc.StreamServerInterceptor(),
+		),
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			Time:    cfgpkg.GRPCKeepaliveTime(),
+			Timeout: cfgpkg.GRPCKeepaliveTimeout(),
+		}),
+	)
 	pb.RegisterLLMServiceServer(s, overrideService{})
 	go func() { _ = s.Serve(lis) }()
 	return s, lis, nil

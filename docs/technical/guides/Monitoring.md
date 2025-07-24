@@ -1,7 +1,7 @@
 ---
 title: Monitoring
 summary: Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.
-updated: 2025-07-19
+updated: 2025-07-24
 ---
 
 # Monitoring
@@ -72,6 +72,14 @@ LOG_FORMAT=json ./worker_big
 ```
 
 Every binary checks `LOG_FORMAT` during startup and switches the encoder accordingly.
+
+## Distributed tracing
+
+Whirring feathers leave a glimmer in their wake. Set `OTEL_EXPORTER_OTLP_ENDPOINT`
+for any service to emit OTLP traces. The `otel` helpers hook into all gRPC
+servers and clients, recording spans and status codes automatically. Point the
+variable at an OpenTelemetry Collector, e.g. `http://localhost:4318`, and watch
+requests flow through your cluster.
 
 ## Health dashboard
 

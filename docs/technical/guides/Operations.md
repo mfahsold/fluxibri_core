@@ -72,3 +72,18 @@ The helper accepts an optional output directory and `DAYS` validity. Replace the
 You can also set `TLS_CERT`, `TLS_KEY` and `CA_CERT` environment variables instead of passing the flags each time.
 
 Takeaway: even self-signed wings shield our chatter from prying eyes.
+
+## Rebuilding the document index
+
+A fresh breeze carries new pages into our nest. Whenever files under
+`CTX_DOC_DIR` change, start the oneshot unit to update the retrieval index:
+
+```bash
+sudo systemctl start context-builder.service
+```
+
+The service mounts the documents directory, sets `CTX_ONESHOT=1` and exits once
+the job completes.
+
+---
+Takeaway: trigger the service after every import so searches stay current.

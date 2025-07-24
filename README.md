@@ -31,7 +31,7 @@ Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a d
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. The script starts the Redis container and waits for a healthy status via `scripts/wait_for_redis.sh` before checking prerequisites.
 
 You can also start from scratch with `fluxibri devstack --build-images`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
-Add `--start-model-server` to launch the demo server.
+Pass `--start-model-server` to `scripts/quickstart.sh` if you want a tiny model server to start automatically.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
 
 ## Required Tool Versions

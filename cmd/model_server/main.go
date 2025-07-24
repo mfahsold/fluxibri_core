@@ -6,6 +6,7 @@ import (
 	"net"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 )
 
@@ -38,7 +39,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	g := grpc.NewServer()
+	g := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(otelgrpc.UnaryServerInterceptor()),
+		grpc.ChainStreamInterceptor(otelgrpc.StreamServerInterceptor()),
+	)
 	pb.RegisterLLMServiceServer(g, server{})
 	log.Printf("model server listening on %s", lis.Addr())
 	if err := g.Serve(lis); err != nil {

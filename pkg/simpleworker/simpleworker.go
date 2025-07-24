@@ -17,6 +17,7 @@ import (
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -286,7 +287,14 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: cfgpkg.GRPCKeepaliveTime(), Timeout: cfgpkg.GRPCKeepaliveTimeout(), PermitWithoutStream: true})}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: cfgpkg.GRPCKeepaliveTime(), Timeout: cfgpkg.GRPCKeepaliveTimeout(), PermitWithoutStream: true}),
+		grpc.WithChainUnaryInterceptor(
+			otelgrpc.UnaryClientInterceptor(),
+		),
+		grpc.WithChainStreamInterceptor(
+			otelgrpc.StreamClientInterceptor(),
+		),
+	}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),

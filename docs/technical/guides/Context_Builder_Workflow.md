@@ -39,6 +39,10 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```
    To immediately load the snippets into RediSearch run with `--redis` or set
    `CTX_INDEX_REDIS=1`.
+
+   Systemd setups can trigger `context-builder.service` instead of running the
+   command manually. The unit mounts `CTX_DOC_DIR`, sets `CTX_ONESHOT=1` and
+   stops after the new index is written.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever

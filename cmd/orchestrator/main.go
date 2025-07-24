@@ -25,6 +25,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/healthdash"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/redis/go-redis/v9"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -170,13 +171,27 @@ func RunE() error {
 
 	if logging.GRPCEnabled() {
 		opts = append(opts,
-			grpc.ChainUnaryInterceptor(logging.UnaryServerInterceptor, grpcprometheus.UnaryServerInterceptor),
-			grpc.ChainStreamInterceptor(logging.StreamServerInterceptor, grpcprometheus.StreamServerInterceptor),
+			grpc.ChainUnaryInterceptor(
+				otelgrpc.UnaryServerInterceptor(),
+				logging.UnaryServerInterceptor,
+				grpcprometheus.UnaryServerInterceptor,
+			),
+			grpc.ChainStreamInterceptor(
+				otelgrpc.StreamServerInterceptor(),
+				logging.StreamServerInterceptor,
+				grpcprometheus.StreamServerInterceptor,
+			),
 		)
 	} else {
 		opts = append(opts,
-			grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
-			grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+			grpc.ChainUnaryInterceptor(
+				otelgrpc.UnaryServerInterceptor(),
+				grpcprometheus.UnaryServerInterceptor,
+			),
+			grpc.ChainStreamInterceptor(
+				otelgrpc.StreamServerInterceptor(),
+				grpcprometheus.StreamServerInterceptor,
+			),
 		)
 	}
 	opts = append(opts, grpc.KeepaliveParams(keepalive.ServerParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))

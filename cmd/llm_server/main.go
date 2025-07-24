@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/llm"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
@@ -34,6 +35,12 @@ func main() {
 		log.Fatalf("listen: %v", err)
 	}
 	opts := []grpc.ServerOption{
+		grpc.ChainUnaryInterceptor(
+			otelgrpc.UnaryServerInterceptor(),
+		),
+		grpc.ChainStreamInterceptor(
+			otelgrpc.StreamServerInterceptor(),
+		),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			Time:    config.GRPCKeepaliveTime(),
 			Timeout: config.GRPCKeepaliveTimeout(),

@@ -1,0 +1,7 @@
+[Unit]
+Description=Fluxibri Context Builder (oneshot)
+
+[Service]
+Environment=CTX_ONESHOT=1
+ExecStart=/usr/local/bin/context_builder
+ReadWritePaths=/srv/docs

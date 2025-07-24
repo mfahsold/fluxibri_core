@@ -1,12 +1,15 @@
 package logging
 
 import (
+	"context"
 	"os"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+
+	otelpkg "github.com/mfahsold/llm_local/pkg/otel"
 )
 
 var Logger *zap.Logger
@@ -72,7 +75,17 @@ func InitFromEnv(def string) error {
 	if format == "" {
 		format = defaultFormat
 	}
-	return InitWithFormat(level, strings.ToLower(format))
+	if err := InitWithFormat(level, strings.ToLower(format)); err != nil {
+		return err
+	}
+	if otelpkg.Enabled() {
+		shutdown, err := otelpkg.StartFromEnv(context.Background())
+		if err != nil {
+			return err
+		}
+		_ = shutdown
+	}
+	return nil
 }
 
 func newConfig(format string) zap.Config {

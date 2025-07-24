@@ -19,6 +19,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"github.com/redis/go-redis/v9"
+	otelgrpc "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -343,6 +344,12 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	opts := []grpc.DialOption{
 		grpc.WithTransportCredentials(dialCreds),
 		grpc.WithKeepaliveParams(keep),
+		grpc.WithChainUnaryInterceptor(
+			otelgrpc.UnaryClientInterceptor(),
+		),
+		grpc.WithChainStreamInterceptor(
+			otelgrpc.StreamClientInterceptor(),
+		),
 	}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
