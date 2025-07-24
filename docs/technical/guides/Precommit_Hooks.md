@@ -24,7 +24,7 @@ export GOCACHE=$HOME/.cache/go-build
 ## Hook overview
 
 - **gofmt** – rewrites Go sources using the canonical layout.
-- **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
+- **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present. `staticcheck` runs with `--exclude SA1019` until the gRPC packages are upgraded (tracked separately in the backlog).
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 - **check-quickstart-snippets** – ensures the README and CLI guide contain the
   same quickstart commands.
