@@ -11,7 +11,7 @@ A small repair shop wants to keep machine manuals and service logs searchable wi
 1. Scan manuals or logbooks to text.
 2. Import the files:
    ```bash
-   go run ./cmd/import_documents /workshop/logs
+   go run ./cmd/context_ingest /workshop/logs
    ```
 3. Start the stack:
    ```bash
