@@ -97,19 +97,13 @@ func TestFluxibriCheckCommand(t *testing.T) {
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
-	env := []string{"PATH=" + binDir}
-	for _, e := range os.Environ() {
-		if strings.HasPrefix(e, "PATH=") {
-			continue
-		}
-		env = append(env, e)
-	}
-	env = append(env,
+	cleanup := testhelpers.WithPath(t, binDir)
+	defer cleanup()
+	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
-	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("expected failure due to missing ffmpeg")

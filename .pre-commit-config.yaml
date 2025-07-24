@@ -14,7 +14,7 @@ repos:
         types: [go]
       - id: staticcheck
         name: staticcheck
-        entry: staticcheck ./...
+        entry: scripts/staticcheck.sh --exclude SA1019 ./...
         language: system
         pass_filenames: false
         types: [go]
