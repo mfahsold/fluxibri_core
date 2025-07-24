@@ -715,7 +715,9 @@ func TestPendingRecovery(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = Run(ctx, opt, nil) }()
+	ready := make(chan struct{})
+	go func() { _ = Run(ctx, opt, ready) }()
+	<-ready
 
 	waitForResult(t, rdb, "result:7")
 }
