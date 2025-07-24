@@ -130,6 +130,29 @@ func TestRunERedis(t *testing.T) {
 		t.Fatalf("RunE failed: %v", err)
 	}
 
+	c, err := redis.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("redis dial: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+	info, err := redis.Values(c.Do("FT.INFO", "emb_idx"))
+	if err != nil {
+		t.Fatalf("FT.INFO: %v", err)
+	}
+	var failures int
+	for i := 0; i < len(info)-1; i += 2 {
+		if fmt.Sprint(info[i]) == "indexing_failures" {
+			failures, err = redis.Int(info[i+1], nil)
+			if err != nil {
+				t.Fatalf("parse failures: %v", err)
+			}
+			break
+		}
+	}
+	if failures != 0 {
+		t.Fatalf("indexing failures: %d", failures)
+	}
+
 	client := redisearch.NewClient(addr, "emb_idx")
 	q := redisearch.NewQuery("hello").Limit(0, 1)
 	docs, _, err := client.Search(q)
