@@ -8,21 +8,23 @@ import (
 )
 
 func TestInit(t *testing.T) {
-	err := Init("debug")
+	err := InitWithFormat("debug", "json")
 	require.NoError(t, err)
 	require.NotNil(t, Logger)
 }
 
 func TestInitWithFile(t *testing.T) {
-	err := InitWithFile("debug", "test.log")
+	err := InitWithFileFormat("debug", "test.log", "json")
 	require.NoError(t, err)
 	require.NotNil(t, Logger)
 	_ = Logger.Sync()
 	os.Remove("test.log")
 }
 func TestInitFromEnv(t *testing.T) {
-	os.Setenv("LOG_LEVEL", "debug")
-	defer os.Unsetenv("LOG_LEVEL")
+	require.NoError(t, os.Setenv("LOG_LEVEL", "debug"))
+	require.NoError(t, os.Setenv("LOG_FORMAT", "json"))
+	t.Cleanup(func() { require.NoError(t, os.Unsetenv("LOG_LEVEL")) })
+	t.Cleanup(func() { require.NoError(t, os.Unsetenv("LOG_FORMAT")) })
 	err := InitFromEnv("info")
 	require.NoError(t, err)
 	require.NotNil(t, Logger)
