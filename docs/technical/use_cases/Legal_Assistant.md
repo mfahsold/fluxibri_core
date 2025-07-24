@@ -15,7 +15,7 @@ The energy manager wakes the GPU worker at noon to speed up long summaries while
 1. Convert PDFs or scans to text, e.g. using `tesseract`.
 2. Import the text files:
    ```bash
-   go run ./cmd/import_documents /path/to/cases
+   go run ./cmd/context_ingest /path/to/cases
    ```
 3. Start the stack and fetch models:
    ```bash

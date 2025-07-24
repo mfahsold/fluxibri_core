@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -9,7 +11,10 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/redisutil"
+	"github.com/redis/go-redis/v9"
 )
 
 // config collects runtime options from environment variables.
@@ -18,6 +23,7 @@ import (
 type config struct {
 	docsDir   string
 	indexPath string
+	redis     bool
 }
 
 // loadConfig reads the context builder settings from the environment.
@@ -34,7 +40,8 @@ func loadConfig() config {
 	if path == "" {
 		path = "context_builder/index.json"
 	}
-	return config{docsDir: dir, indexPath: path}
+	redis := os.Getenv("CTX_INDEX_REDIS") == "1"
+	return config{docsDir: dir, indexPath: path, redis: redis}
 }
 
 // Index stores pre-chunked document snippets that the worker can
@@ -107,15 +114,62 @@ func (idx *Index) Search(q string, k int) []string {
 	return res
 }
 
+func pushToRedis(idx *Index) error {
+	ctx := context.Background()
+	host := os.Getenv("REDIS_RS_HOST")
+	if host == "" {
+		host = os.Getenv("REDIS_HOST")
+		if host == "" {
+			host = "localhost"
+		}
+	}
+	port := os.Getenv("REDIS_RS_PORT")
+	if port == "" {
+		port = os.Getenv("REDIS_PORT")
+		if port == "" {
+			port = "6379"
+		}
+	}
+	index := os.Getenv("RS_INDEX_NAME")
+	if index == "" {
+		index = "emb_idx"
+	}
+	addr := host + ":" + port
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        addr,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    cfgpkg.RedisPoolSize(),
+		PoolTimeout: cfgpkg.RedisPoolTimeout(),
+	})
+	if err := redisutil.EnsureIndex(ctx, rdb, index); err != nil {
+		return err
+	}
+	for i, d := range idx.Docs {
+		id := fmt.Sprintf("doc:%d", i)
+		res := rdb.Do(ctx, "FT.ADD", index, id, 1.0, "FIELDS", "text", d)
+		if err := res.Err(); err != nil {
+			return fmt.Errorf("add snippet %d: %w", i, err)
+		}
+	}
+	return nil
+}
+
 // main builds the index once and then blocks so the container stays alive.
 // Another service can mount the generated file and reload it on demand.
 func RunE() error {
+	cfgpkg.Load()
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Logger.Sync()
 
+	redisFlag := flag.Bool("redis", false, "index snippets in Redis")
+	flag.Parse()
+
 	cfg := loadConfig()
+	if *redisFlag {
+		cfg.redis = true
+	}
 	idx, err := buildIndex(cfg)
 	if err != nil {
 		return fmt.Errorf("build index: %w", err)
@@ -124,6 +178,12 @@ func RunE() error {
 		return fmt.Errorf("save index: %w", err)
 	}
 	logging.Logger.Sugar().Infof("Context index built with %d docs", len(idx.Docs))
+
+	if cfg.redis {
+		if err := pushToRedis(idx); err != nil {
+			return err
+		}
+	}
 	if os.Getenv("CTX_ONESHOT") != "1" {
 		for {
 			time.Sleep(time.Hour)
