@@ -3,12 +3,16 @@ package redisutil
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/redis/go-redis/v9"
 )
 
-// EnsureIndex creates a simple RediSearch index if it is missing.
-// The index will contain a TEXT field named "text".
+// EnsureIndex creates the RediSearch schema when it is missing.
+// The index stores a TEXT field "text" and a VECTOR field "content" for
+// HNSW-based similarity search.
+const embedDim = 384
+
 func EnsureIndex(ctx context.Context, rdb *redis.Client, name string) error {
 	res := rdb.Do(ctx, "FT._LIST")
 	if res.Err() != nil {
@@ -23,7 +27,12 @@ func EnsureIndex(ctx context.Context, rdb *redis.Client, name string) error {
 			return nil
 		}
 	}
-	create := rdb.Do(ctx, "FT.CREATE", name, "SCHEMA", "text", "TEXT")
+	dim := strconv.Itoa(embedDim)
+	create := rdb.Do(ctx, "FT.CREATE", name,
+		"ON", "HASH", "PREFIX", "1", "doc:",
+		"SCHEMA",
+		"text", "TEXT",
+		"content", "VECTOR", "HNSW", "6", "TYPE", "FLOAT32", "DIM", dim)
 	if err := create.Err(); err != nil {
 		return fmt.Errorf("create index: %w", err)
 	}
