@@ -28,7 +28,9 @@ echo $BUILDKITD_CONFIG
 exit 1
 `
 	cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), "-c", script)
-	cmd.Env = append(os.Environ(), "PATH="+tmpDir+":"+os.Getenv("PATH"))
+	cleanup := testhelpers.WithPath(t, tmpDir)
+	defer cleanup()
+	cmd.Env = os.Environ()
 	out, _ := cmd.CombinedOutput()
 	conf := strings.TrimSpace(string(out))
 	if _, err := os.Stat(conf); !os.IsNotExist(err) {
