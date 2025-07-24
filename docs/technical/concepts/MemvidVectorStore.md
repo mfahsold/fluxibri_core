@@ -196,7 +196,8 @@ frame which is piped through `ffmpeg` to produce the video. When the optional
 `MEMVID_RS_BIN` environment variable points to the Rust implementation the
 encoding and search commands are delegated to that binary instead. A simple
 HNSW implementation (enabled with the `memvid_hnsw` build tag) accelerates
-approximate searches. A dedicated unit test ensures the HNSW path returns results even when no exact keyword matches. Without the tag the store falls back to a small in-memory inverted index. Starting with v1.1 each unique word is assigned a numeric identifier so the map uses integers instead of repeated string keys.
+approximate searches. A dedicated unit test ensures the HNSW path returns results even when no exact keyword matches. Without the tag the store falls back to a small in-memory inverted index.
+The Go implementation hashes each lower-cased word to a 64-bit fingerprint so the lookup table fits snugly in CPU cache.
 Vectors are kept as `float32` values to conserve RAM, while embedder functions may return `float64` slices which are converted on the fly.
 *A nimble note:* the `Store` struct isn't thread‑safe. Wrap calls in your own locks or enable the optional mutex to guard concurrent access.
 When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings from `/v1/embeddings` on that server for the HNSW index. Place the variable in your `.env` or run `FLUXIBRI_BACKEND=llama-server ./fluxibri up` to skip compiling the local C library.
