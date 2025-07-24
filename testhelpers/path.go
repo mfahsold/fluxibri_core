@@ -1,6 +1,7 @@
 package testhelpers
 
 import (
+	"os"
 	"os/exec"
 	"testing"
 )
@@ -13,4 +14,13 @@ func EnsureTool(t *testing.T, name string) string {
 		t.Skipf("%s not available: %v", name, err)
 	}
 	return path
+}
+
+// WithPath prepends dir to PATH and returns a cleanup function
+// that restores the previous value.
+func WithPath(t *testing.T, dir string) func() {
+	t.Helper()
+	old := os.Getenv("PATH")
+	t.Setenv("PATH", dir+":"+old)
+	return func() { t.Setenv("PATH", old) }
 }
