@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"hash/fnv"
 	"image"
 	"image/color"
 	"image/draw"
@@ -49,7 +50,8 @@ type Store struct {
 	keepText  bool
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
-	index       map[string][]int // lowercased word -> segment positions
+	// Keys are 64-bit hashes for better cache locality.
+	index       map[uint64][]int // hashed word -> segment positions
 	rustBin     string           // optional memvid-rs binary
 	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
 	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
@@ -85,6 +87,13 @@ func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
 	s.mu.Lock()
 	s.embed = fn
 	s.mu.Unlock()
+}
+
+// hashWord returns a stable 64-bit fingerprint of the given word.
+func hashWord(w string) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(w))
+	return h.Sum64()
 }
 
 // NewStore creates a new Memvid store. The MP4 index is not actually
@@ -227,10 +236,11 @@ func (s *Store) Build() error {
 	if firstErr != nil {
 		return firstErr
 	}
-	index := make(map[string][]int)
+	index := make(map[uint64][]int)
 	for i, text := range segs {
 		for _, w := range tokenize(text) {
-			index[w] = append(index[w], i)
+			h := hashWord(w)
+			index[h] = append(index[h], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(text)
@@ -279,10 +289,11 @@ func (s *Store) Load() error {
 	if err != nil {
 		return err
 	}
-	index := make(map[string][]int)
+	index := make(map[uint64][]int)
 	for i, seg := range segs {
 		for _, w := range tokenize(seg) {
-			index[w] = append(index[w], i)
+			h := hashWord(w)
+			index[h] = append(index[h], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(seg)
@@ -379,7 +390,8 @@ func (s *Store) Search(query string, topK int) []string {
 	seen := make(map[int]bool)
 searchIndexed:
 	for _, w := range tokenize(query) {
-		for _, idx := range s.index[w] {
+		h := hashWord(w)
+		for _, idx := range s.index[h] {
 			if !seen[idx] {
 				res = append(res, s.getSegment(idx))
 				seen[idx] = true
@@ -442,7 +454,7 @@ func (s *Store) Add(text string) (int, error) {
 				return 0, err
 			}
 		} else {
-			s.index = make(map[string][]int)
+			s.index = make(map[uint64][]int)
 			s.segments = nil
 			s.loaded = true
 		}
@@ -450,7 +462,8 @@ func (s *Store) Add(text string) (int, error) {
 	idx := len(s.segments)
 	s.segments = append(s.segments, text)
 	for _, w := range tokenize(text) {
-		s.index[w] = append(s.index[w], idx)
+		h := hashWord(w)
+		s.index[h] = append(s.index[h], idx)
 	}
 	if s.hnsw != nil {
 		vec, err := s.embed(text)
@@ -494,13 +507,14 @@ func (s *Store) Remove(query string) error {
 		}
 	}
 	// rebuild index and optional hnsw
-	index := make(map[string][]int)
+	index := make(map[uint64][]int)
 	if s.hnsw != nil {
 		s.hnsw = newHNSW(8)
 	}
 	for i, seg := range keep {
 		for _, w := range tokenize(seg) {
-			index[w] = append(index[w], i)
+			h := hashWord(w)
+			index[h] = append(index[h], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(seg)
