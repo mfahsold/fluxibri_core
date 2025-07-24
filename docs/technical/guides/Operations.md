@@ -72,3 +72,18 @@ The helper accepts an optional output directory and `DAYS` validity. Replace the
 You can also set `TLS_CERT`, `TLS_KEY` and `CA_CERT` environment variables instead of passing the flags each time.
 
 Takeaway: even self-signed wings shield our chatter from prying eyes.
+
+## Rebuilding the document index
+
+A tidy nest keeps our answers quick. Copy `infra/context-builder.service` to
+`/etc/systemd/system/` and kick off the indexer whenever anything under
+`CTX_DOC_DIR` changes:
+
+```bash
+sudo systemctl start context-builder.service
+```
+
+The unit sets `CTX_ONESHOT=1` so it runs once and stops after the index is written.
+
+---
+Takeaway: trigger the service to keep search results fresh.
