@@ -11,7 +11,7 @@ A small research team wants to summarise academic papers without sending data to
 1. Convert PDFs to text using `pdftotext` or a similar tool.
 2. Import the text files:
    ```bash
-   go run ./cmd/import_documents /path/to/papers
+   go run ./cmd/context_ingest /path/to/papers
    ```
 3. Start the stack:
    ```bash

@@ -12,7 +12,7 @@ A small sales team wants to curate a list of potential customers without relying
 1. Export contact lists from local CRM or spreadsheets.
 2. Import the files:
    ```bash
-   go run ./cmd/import_documents /path/to/contacts
+   go run ./cmd/context_ingest /path/to/contacts
    ```
 3. Start the stack:
    ```bash
