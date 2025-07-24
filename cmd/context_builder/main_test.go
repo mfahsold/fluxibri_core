@@ -1,9 +1,17 @@
 package main
 
 import (
+	"fmt"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
+
+	redisearch "github.com/RediSearch/redisearch-go/redisearch"
+	"github.com/gomodule/redigo/redis"
 )
 
 func TestIndexSearch(t *testing.T) {
@@ -27,14 +35,67 @@ func TestIndexSearch(t *testing.T) {
 	}
 }
 
+func startRedis(t *testing.T) (addr string, cleanup func()) {
+	t.Helper()
+	bin := os.Getenv("REDIS_SERVER_BIN")
+	if bin == "" {
+		if _, err := exec.LookPath("redis-stack-server"); err == nil {
+			bin = "redis-stack-server"
+		} else {
+			bin = "redis-server"
+		}
+	}
+	if _, err := exec.LookPath(bin); err != nil {
+		t.Skipf("redis-server not found: %v", err)
+	}
+
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+
+	dir := t.TempDir()
+	cmd := exec.Command(bin,
+		"--port", strconv.Itoa(port),
+		"--bind", "127.0.0.1",
+		"--dir", dir,
+		"--save", "",
+		"--appendonly", "no",
+	)
+	if err := cmd.Start(); err != nil {
+		t.Skipf("start redis: %v", err)
+	}
+
+	addr = fmt.Sprintf("127.0.0.1:%d", port)
+	ready := false
+	for i := 0; i < 50; i++ {
+		c, err := redis.Dial("tcp", addr)
+		if err == nil {
+			_ = c.Close()
+			ready = true
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !ready {
+		_ = cmd.Process.Kill()
+		t.Skip("redis-server not ready")
+	}
+
+	cleanup = func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	}
+	return addr, cleanup
+}
+
 func TestRunEOneshot(t *testing.T) {
 	dir := t.TempDir()
-	defer os.Unsetenv("CTX_DOC_DIR")
-	defer os.Unsetenv("CTX_PERSIST_PATH")
-	defer os.Unsetenv("CTX_ONESHOT")
-	os.Setenv("CTX_DOC_DIR", dir)
-	os.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
-	os.Setenv("CTX_ONESHOT", "1")
+	t.Setenv("CTX_DOC_DIR", dir)
+	t.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
+	t.Setenv("CTX_ONESHOT", "1")
 
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("foo"), 0o644); err != nil {
 		t.Fatalf("write doc: %v", err)
@@ -44,5 +105,38 @@ func TestRunEOneshot(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "idx.json")); err != nil {
 		t.Fatalf("index not created: %v", err)
+	}
+}
+
+func TestRunERedis(t *testing.T) {
+	addr, cleanup := startRedis(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+
+	host, port, _ := net.SplitHostPort(addr)
+	dir := t.TempDir()
+	t.Setenv("CTX_DOC_DIR", dir)
+	t.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
+	t.Setenv("CTX_ONESHOT", "1")
+	t.Setenv("CTX_INDEX_REDIS", "1")
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port)
+
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+	if err := RunE(); err != nil {
+		t.Fatalf("RunE failed: %v", err)
+	}
+
+	client := redisearch.NewClient(addr, "emb_idx")
+	q := redisearch.NewQuery("hello").Limit(0, 1)
+	docs, _, err := client.Search(q)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if len(docs) == 0 {
+		t.Fatalf("no docs indexed")
 	}
 }

@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -37,6 +37,8 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```bash
    go run ./cmd/context_builder
    ```
+   To immediately load the snippets into RediSearch run with `--redis` or set
+   `CTX_INDEX_REDIS=1`.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever
