@@ -53,13 +53,13 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	env := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
-	env = append(env,
+	cleanup := testhelpers.WithPath(t, binDir)
+	defer cleanup()
+	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
-	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
@@ -114,9 +114,8 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	}
 	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.24.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
 
-	oldPath := os.Getenv("PATH")
-	os.Setenv("PATH", binDir+":"+oldPath)
-	defer os.Setenv("PATH", oldPath)
+	cleanup := testhelpers.WithPath(t, binDir)
+	defer cleanup()
 
 	model := filepath.Join(tmp, "model.gguf")
 	if err := os.WriteFile(model, []byte("x"), 0o644); err != nil {
@@ -134,13 +133,11 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	env2 := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
-	env2 = append(env2,
+	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
-	cmd.Env = env2
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
