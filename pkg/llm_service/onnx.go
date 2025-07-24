@@ -4,6 +4,7 @@ package llm_service
 
 import (
 	"fmt"
+	"hash/fnv"
 	"os"
 	"runtime"
 	"strconv"
@@ -105,9 +106,15 @@ func NewONNXService(path string) (Service, error) {
 
 var (
 	tokenMu   sync.Mutex
-	tokenToID = map[string]int64{}
+	tokenToID = map[uint64]int64{}
 	idToToken []string
 )
+
+func hashToken(w string) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(w))
+	return h.Sum64()
+}
 
 // tokenize maps each distinct word to a stable integer ID.
 func tokenize(text string) []int64 {
@@ -116,10 +123,11 @@ func tokenize(text string) []int64 {
 	tokenMu.Lock()
 	defer tokenMu.Unlock()
 	for i, w := range words {
-		id, ok := tokenToID[w]
+		h := hashToken(w)
+		id, ok := tokenToID[h]
 		if !ok {
 			id = int64(len(idToToken))
-			tokenToID[w] = id
+			tokenToID[h] = id
 			idToToken = append(idToToken, w)
 		}
 		ids[i] = id
