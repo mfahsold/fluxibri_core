@@ -1,0 +1,9 @@
+[Unit]
+Description=Fluxibri Context Builder
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fluxibri/llm_local
+Environment=CTX_ONESHOT=1
+ExecStart=/usr/local/go/bin/go run ./cmd/context_builder
+
