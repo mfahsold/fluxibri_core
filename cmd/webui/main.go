@@ -12,7 +12,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	port := os.Getenv("WEBUI_PORT")
 	if port == "" {

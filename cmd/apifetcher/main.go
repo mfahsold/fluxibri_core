@@ -28,7 +28,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	cacheTTL := flag.Duration("cache-ttl", 0, "cache duration, 0 disables")
 	port := flag.String("port", "9005", "listen port")
