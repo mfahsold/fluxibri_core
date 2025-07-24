@@ -52,7 +52,7 @@ See [Environment](Environment.md) for the full variable table.
    first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined
    it mounts the share with `scripts/mount_model_cache.sh` and only offers to
    download weights when the paths remain empty.
-5. **Build and start the stack** – `make devstack` first checks prerequisites and then runs `./fluxibri devstack --build -v`.
+5. **Build and start the stack** – run `bash scripts/setup_fluxibri.sh` to build the images and launch the services. Pass `--build-only` or `--runtime-only` to skip parts.
    When multiple architectures were built `check_prereqs` validates each set of libraries.
 Subsequent runs can reuse the images with `./fluxibri up`.
    *Our hummingbird checks the toolbox before lifting off.* The
