@@ -9,7 +9,7 @@ updated: 2025-07-20
 # Fluxibri
 
 Fluxibri orchestrates lightweight language models on everyday hardware.
-This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
+*A curious hummingbird shows the way.* This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
 Detailed guides live in [docs/README.md](docs/README.md).
 Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
 and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
@@ -97,6 +97,20 @@ Before running the unit tests verify the environment with:
 make check-prereqs
 ```
 This ensures the compiled libraries are available and the Redis Stack container is healthy. `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
+
+### Build llama examples
+
+Run the helper to compile `llama-cli` and other examples:
+
+```bash
+scripts/build_llama_examples.sh
+```
+
+Once built, test a tiny model locally:
+
+```bash
+scripts/run_small_model.sh
+```
 
 ### Local build flags
 
