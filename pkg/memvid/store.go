@@ -134,7 +134,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		jobs:        jobs,
 		keepText:    keepText,
 		index:       make(map[uint64][]int),
-		hnsw:        newHNSW(8),
+		hnsw:        newHNSWMetric(8, os.Getenv("HNSW_DISTANCE")),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 		enc:         ffmpegCLI{},
 		cache:       cache,
@@ -510,7 +510,7 @@ func (s *Store) Remove(query string) error {
 	// rebuild index and optional hnsw
 	index := make(map[uint64][]int)
 	if s.hnsw != nil {
-		s.hnsw = newHNSW(8)
+		s.hnsw = newHNSWMetric(8, os.Getenv("HNSW_DISTANCE"))
 	}
 	for i, seg := range keep {
 		for _, w := range tokenize(seg) {

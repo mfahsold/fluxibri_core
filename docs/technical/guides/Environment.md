@@ -75,6 +75,7 @@ other test settings.
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                                 |
+| `RS_DISTANCE_METRIC`   | Vector distance metric for RediSearch (`COSINE` or `L2`, default `COSINE`)             |
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 |                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
