@@ -42,7 +42,7 @@ Okay, let’s summarize the usual problems and their solutions as a quick checkl
 * **Use build scripts:** Speaking of scripts – automate the process! A good script checks if `libllama.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
   See (Image Snippet 13) for a cheeky sketch of this "one script to rule them all" concept.
 
-* **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `make libllama.a` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
+* **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `scripts/setup_llama_cpp.sh` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
 
   ```bash
   docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
@@ -293,35 +293,15 @@ In short, think of `CGO_CFLAGS`/`CGO_LDFLAGS` as the glue that binds everything 
 
 One common issue is simply **missing the static library**. If you run `go build` and the binding archive isn’t present, the linker will complain (as above) that it cannot find `-llama` or you’ll get a bunch of “undefined reference” errors for every function that was supposed to be in the C++ library.
 
-**Solution:** Always build `libllama.a` *before* building your Go project. Typically, the binding repo (e.g. `llama.cpp`) comes with a Makefile. For example, you might need to do:
+**Solution:** Always build `libllama.a` *before* building your Go project. Fluxibri ships a helper script for this:
 
 ```bash
-cd third_party/llama.cpp
-make libllama.amd64 libllama.arm64
+scripts/setup_llama_cpp.sh --arch amd64 --arch arm64
+# Optional: compile example binaries
+scripts/build_llama_examples.sh --arch amd64 --arch arm64
 ```
 
-A minimal `Makefile` for cross-compiling might look like:
-
-```Makefile
-CC_AMD64=x86_64-linux-gnu-gcc
-CXX_AMD64=x86_64-linux-gnu-g++
-CC_ARM64=aarch64-linux-gnu-gcc
-CXX_ARM64=aarch64-linux-gnu-g++
-
-libllama.amd64:
-        $(MAKE) -C llama.cpp libllama.a NO_CUDA=1 \
-                CC=$(CC_AMD64) CXX=$(CXX_AMD64)
-        mkdir -p build/amd64
-        mv llama.cpp/libllama.a build/amd64/libllama.a
-
-libllama.arm64:
-        $(MAKE) -C llama.cpp libllama.a NO_CUDA=1 \
-                CC=$(CC_ARM64) CXX=$(CXX_ARM64)
-        mkdir -p build/arm64
-        mv llama.cpp/libllama.a build/arm64/install/lib/libllama.a
-```
-
-This example places the archives in `build/amd64/` and `build/arm64/`. Build both with `make libllama.amd64 libllama.arm64`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
+The script downloads `llama.cpp` when needed and places the archives under `third_party/llama.cpp/build/<arch>/`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
 
 ```
 myproject/

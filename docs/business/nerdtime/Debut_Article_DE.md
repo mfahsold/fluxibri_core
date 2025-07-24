@@ -41,7 +41,7 @@ Dadurch findet der C++-Compiler alle Header und der Linker weiß, wo „libllama
 *** Build-Skripte verwenden: ** Automatisiert den Prozess! Ein gutes Skript prüft, ob `libllama.a` für die gewünschte Architektur bereits existiert, und erstellt es nur bei Bedarf (Tipp: Mit `file` erkennt ihr, ob ein `.a` ARM- oder x86-Code enthält). Es kann das Git-Submodul ziehen und eure `go.mod` mittels `replace` aktualisieren, damit Go keine veraltete Version aus dem Netz holt. Gute Skripte fangen Fehler ab und geben Hinweise – etwa "⚠️ Cross-Compiler fehlt – ARM64 wird übersprungen", falls die ARM-Toolchain fehlt.
 Siehe [Snippet&nbsp;13](Instagram_Snippets.md#snippet-13) für eine humorvolle Skizze dieses "Ein Skript, um sie alle zu regieren"-Ansatzes.
 
-*** Verwenden Sie Container für Builds: ** Verwenden Sie Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude.Erstellen Sie beispielsweise eine Dockerfile, die in Stufe 1 "libllama machen" (mit dem entsprechenden Cross-Compiler und Flags) und baut dann das GO-Binär in Stufe 2 auf, die die statische Lib verbinden.Dann können Sie für beide Architekturen auf einmal mit einem Befehl wie:
+*** Verwenden Sie Container für Builds: ** Verwenden Sie Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude. Legen Sie in Stufe 1 eurer Dockerfile `scripts/setup_llama_cpp.sh` (mit passenden Cross-Compilern und Flags) ab und bauen Sie das GO-Binär in Stufe 2 statisch gegen das Archiv. Dann können Sie für beide Architekturen auf einmal mit einem Befehl wie:
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
@@ -295,35 +295,15 @@ Kurz gesagt, denken Sie an `cgo_cflags`/` cgo_ldflags` als den Kleber, der alles
 
 Ein gemeinsames Problem ist einfach ** Die statische Bibliothek **.Wenn Sie "Go Build" ausführen und das Bindungsarchiv nicht vorhanden ist, beschwert sich der Linker (wie oben), dass es nicht "-lllama" finden kann, oder Sie erhalten eine Reihe von "undefinierten Referenzfehlern" für jede Funktion, die sich in der C++-Bibliothek befinden sollte.
 
-** Lösung: ** Bauen Sie immer `libllama.Typischerweise wird das Bindungsrepo (z. B. `llama.cpp`) mit einem Makefile geliefert.Zum Beispiel müssen Sie möglicherweise tun:
+** Lösung: ** Bauen Sie immer `libllama.a`, bevor Sie Ihr Go-Projekt erstellen. Nutzen Sie dafür das mitgelieferte Skript:
 
 ```bash
-CD Third_Party/llama.cpp
-libllama.amd64 libllama.arm64
+scripts/setup_llama_cpp.sh --arch amd64 --arch arm64
+# Optional die Beispielprogramme bauen
+scripts/build_llama_examples.sh --arch amd64 --arch arm64
 ```
 
-Ein minimales "Makefile" für Cross-Compiling könnte wie folgt aussehen:
-
-```Makefile
-Cc_amd64 = x86_64-linux-gnu-gcc
-Cxx_amd64 = x86_64-linux-gnu-g ++
-Cc_arm64 = ​​aarch64-linux-gnu-gcc
-Cxx_arm64 = ​​aarch64-linux-gnu-g ++
-
-libllama.amd64:
-$ (Make) -c go -llama.cpp libllama.a no_cuda = 1 \
-Cc = $ (cc_amd64) cxx = $ (cxx_amd64)
-Mkdir -p Build/AMD64
-mv llama.cpp/libllama.a build/amd64/libllama.a
-
-libllama.arm64:
-$ (Make) -c go -llama.cpp libllama.a no_cuda = 1 \
-Cc = $ (cc_arm64) cxx = $ (cxx_arm64)
-Mkdir -p Build/ARM64
-mv llama.cpp/libllama.a build/arm64/install/lib/libllama.a
-```
-
-In diesem Beispiel werden die Archive in "Build/AMD64/" und "Build/ARM64/" angezeigt.Bauen Sie beide mit `make libllama.amd64 libllama.arm64`.Passen Sie Ihren `cgo_ldflags -l` -Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
+Die Skripte speichern die Archive unter `third_party/llama.cpp/build/<arch>/`. Passen Sie Ihren `cgo_ldflags -L` Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
 
 ```
 MyProject/

@@ -224,15 +224,7 @@ git push
   ```bash
   scripts/setup_llama_cpp.sh
   ```
-  The script compiles `libllama.a` from `third_party/llama.cpp`
-  Alternatively run:
-  ```bash
-  cd third_party/llama.cpp
-  make libllama.a
-  # See [LlamaCPP Setup](LlamaCPP_Setup.md#cross-compiling-to-arm64) for arm64 builds.
-  ```
-  using the checked-in sources. No clone step is required and
-  the library is rebuilt automatically when missing.
+  The script compiles `libllama.a` from `third_party/llama.cpp`. Use `--arch` to specify targets or run `scripts/build_llama_examples.sh` for the bundled demo tools. The library is rebuilt automatically when missing.
   Export the CGO flags for linking in three steps:
 
   ```bash
