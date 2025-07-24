@@ -46,7 +46,7 @@ The helper compiles the CLI automatically whenever the binary is missing, so
 this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
 when you need a custom build or cross‑compilation. See the
 [Onboarding Overview](../../onboarding/README.md) for manual build details.
-Pass `--start-model-server` to the script to bring up a simple model server in the background.
+Add `--start-model-server` to launch the demo server.
 
 
 Run `./fluxibri` directly in the examples below.
@@ -431,6 +431,6 @@ set -o allexport; source .env; set +o allexport
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
-HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
+HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update; add --start-model-server to launch the demo server
 ```
-Add `--start-model-server` if you want the demo server to spin up automatically.
+Add `--start-model-server` to launch the demo server.
