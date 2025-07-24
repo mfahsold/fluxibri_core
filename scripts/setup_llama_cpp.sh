@@ -253,6 +253,10 @@ build_arch() {
       -DGGML_CUDA_FA_ALL_QUANTS=ON
     )
   fi
+  if [[ -n ${LLAMA_CMAKE_ARGS:-} ]]; then
+    read -r -a EXTRA_ARGS <<< "$LLAMA_CMAKE_ARGS"
+    CMAKE_FLAGS+=("${EXTRA_ARGS[@]}")
+  fi
   case $arch in
     amd64)
       if [[ $(uname -m) != x86_64 ]]; then
@@ -281,7 +285,7 @@ build_arch() {
         echo "✗ aarch64 cross compiler not found (install gcc-aarch64-linux-gnu)" >&2
         exit 1
       fi
-      MARCH="-march=armv8-a"
+      MARCH="-march=armv8-a -mno-dotprod -mno-i8mm"
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
         -DCMAKE_SYSTEM_PROCESSOR=aarch64
@@ -290,6 +294,9 @@ build_arch() {
         -DGGML_FMA=OFF
         -DGGML_AVX=OFF
         -DGGML_AVX2=OFF
+        -DLLAMA_ARM_DOTPROD=OFF
+        -DLLAMA_ARM_I8MM=OFF
+        -DGGML_ENABLE_ARM_DOTPROD=OFF
       )
       ;;
     *)

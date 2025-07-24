@@ -57,6 +57,15 @@ Use the `--out-dir` flag to redirect the build into another folder. The option s
 scripts/setup_llama_cpp.sh --out-dir build/amd64
 ```
 
+Extra CMake options can be injected through `LLAMA_CMAKE_ARGS`. The
+Docker base image uses the same variable so container builds mirror
+manual runs:
+
+```bash
+LLAMA_CMAKE_ARGS="-DLLAMA_ARM_DOTPROD=OFF -DLLAMA_ARM_I8MM=OFF" \
+  scripts/setup_llama_cpp.sh --arch arm64
+```
+
 
 Link time optimisation is enabled by default. The helper always
 compiles the optional k‑quant kernels so the Go bindings link correctly.
