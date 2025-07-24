@@ -30,7 +30,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")

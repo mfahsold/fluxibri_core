@@ -1,15 +1,19 @@
 package logging
 
 import (
+	"context"
 	"os"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+
+	"github.com/mfahsold/llm_local/pkg/otel"
 )
 
 var Logger *zap.Logger
+var otelShutdown func(context.Context) error
 
 const defaultFormat = "console"
 
@@ -72,6 +76,10 @@ func InitFromEnv(def string) error {
 	if format == "" {
 		format = defaultFormat
 	}
+	shutdown, err := otel.StartFromEnv()
+	if err == nil {
+		otelShutdown = shutdown
+	}
 	return InitWithFormat(level, strings.ToLower(format))
 }
 
@@ -86,4 +94,14 @@ func newConfig(format string) zap.Config {
 	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
 	cfg.EncoderConfig.LevelKey = "level"
 	return cfg
+}
+
+// Shutdown flushes the logger and stops the OpenTelemetry exporter.
+func Shutdown() {
+	if otelShutdown != nil {
+		_ = otelShutdown(context.Background())
+	}
+	if Logger != nil {
+		_ = Logger.Sync()
+	}
 }
