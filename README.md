@@ -98,6 +98,14 @@ make check-prereqs
 ```
 This ensures the compiled libraries are available and the Redis Stack container is healthy. `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
 
+*A quick flutter compiles the example binaries.* Build them and test with a tiny model:
+
+```bash
+bash scripts/build_llama_examples.sh
+MODEL_PATH=/path/to/tiny.gguf THREADS=4 scripts/run_small_model.sh
+```
+
+
 ### Local build flags
 
 All Go commands must enable the Llama backend. Use `CGO_ENABLED=1` and the `llama` build tag when building or testing locally:
