@@ -1,9 +1,10 @@
 ---
 title: Manual Smoke Tests
 summary: Quick commands to verify basic functions.
-updated: 2025-07-19
+updated: 2027-08-01
 ---
 
+*A hummingbird flutters to verify the basics.*
 # Manual Smoke Tests
 
 These smoke tests assume that the setup from the [Quickstart section](../../README.md#quickstart) or
@@ -73,3 +74,13 @@ systemctl enable --now chaos-monkey.timer
 # The timer and cron entry run `/opt/fluxibri/scripts/chaos_monkey.sh`.
 ```
 
+
+## Expected Output
+The script prints a short "SERVING" line when gRPC health checks pass and ends without errors.
+Logs from `fluxibri devstack` land in `logs/fluxi.log` for later review.
+
+## Troubleshooting
+If the smoke tests fail:
+1. Check `logs/fluxi.log` for startup errors.
+2. Verify Redis is running with `docker ps`.
+3. Run `scripts/run_smoke_tests.sh --verbose` to see each command.
