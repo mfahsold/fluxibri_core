@@ -2,7 +2,7 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2025-07-20
+updated: 2027-07-27
 
 ---
 
@@ -33,6 +33,19 @@ For a fully automated local setup simply run `bash scripts/quickstart.sh` after 
 You can also start from scratch with `fluxibri devstack --build-images`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
 Pass `--start-model-server` to run a tiny model server in the background during setup.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
+
+## Required Tool Versions
+
+*Tiny feathers check our tools.* Verify these minimum versions before you start:
+
+| Tool | Version | Docs |
+| ---- | ------- | ---- |
+| GCC | ≥11 | [GNU GCC](https://gcc.gnu.org/)|
+| Clang | ≥15 | [Clang](https://clang.llvm.org/) |
+| CMake | ≥3.18 | [CMake](https://cmake.org/) |
+| ShellCheck | ≥0.9 | [ShellCheck](https://www.shellcheck.net/) |
+
+*Takeaway: a matching toolkit keeps the build smooth.*
 
 ### Micro worker default
 *A miniature hum is enough.* The micro worker ships with the Gemma-3n E2B weights. Set `MICRO_MODEL_REPO` and `MICRO_MODEL_PATH` in `.env` to fetch or point at a different model.
