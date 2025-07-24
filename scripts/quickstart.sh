@@ -150,4 +150,14 @@ if (( start_model_server )); then
 fi
 
 # 11) Start the development stack
-./fluxibri devstack --build
+mkdir -p logs
+log_file="logs/fluxi.log"
+if [[ ${RUN_SMOKE_TESTS:-0} -eq 1 ]]; then
+  RUN_SMOKE_TESTS=0 ./fluxibri devstack --build 2>&1 | tee "$log_file" &
+  devstack_pid=$!
+  scripts/run_smoke_tests.sh --attach
+  kill "$devstack_pid"
+  wait "$devstack_pid" 2>/dev/null || true
+else
+  ./fluxibri devstack --build 2>&1 | tee "$log_file"
+fi
