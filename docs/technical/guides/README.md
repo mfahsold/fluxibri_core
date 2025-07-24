@@ -20,6 +20,7 @@ Key beginner documents:
 - [Precommit Hooks](Precommit_Hooks.md)
 - [Check Prerequisites](Check_Prerequisites.md)
 - [Script Prerequisites](Script_Prerequisites.md)
+- [Toolchain Install Commands](Toolchain_Install.md)
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
 - [Memory Requirements](Memory_Requirements.md)
