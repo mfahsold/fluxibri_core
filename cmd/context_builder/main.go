@@ -17,6 +17,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var redisFlag = flag.Bool("redis", false, "index snippets in Redis")
+
 // config collects runtime options from environment variables.
 // docsDir points to the folder containing plain-text snippets.
 // indexPath specifies where the serialized index is stored.
@@ -163,7 +165,6 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
-	redisFlag := flag.Bool("redis", false, "index snippets in Redis")
 	flag.Parse()
 
 	cfg := loadConfig()
