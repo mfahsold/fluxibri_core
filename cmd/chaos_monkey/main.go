@@ -76,7 +76,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	root := &cobra.Command{Use: "chaos_monkey", Short: "Kill random worker", RunE: run}
 	root.Flags().Float64Var(&interval, "interval", 60.0, "delay between kills")

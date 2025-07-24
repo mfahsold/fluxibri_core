@@ -34,7 +34,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
 	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
