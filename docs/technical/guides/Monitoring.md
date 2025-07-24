@@ -16,16 +16,41 @@ Call `metrics.Stop()` to gracefully shut down the exporter when your service exi
 
 ## Compose stack
 
-Spin up Prometheus and Grafana with `docker compose -f docker-compose.monitoring.yml up -d`.
+Spin up Prometheus, Grafana and Loki with `docker compose -f docker-compose.monitoring.yml up -d`.
 The stack mounts `prometheus.yml` and the dashboard JSON files under
 `infra/monitoring/`. Point your browser to `http://localhost:3000` and log in with
-the default `admin`/`admin` credentials. Prometheus listens on port `9090`.
+the default `admin`/`admin` credentials. Prometheus listens on port `9090` while
+Loki exposes its API on `3100`.
+
+```yaml
+services:
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+  grafana:
+    image: grafana/grafana:10.2.3
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+  loki:
+    image: grafana/loki:2.9.0
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+```
 
 ## Grafana dashboard
 
 Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker metrics,
 `infra/monitoring/fluxibri_orchestrator_dashboard.json` for scheduling statistics
 and `infra/monitoring/fluxibri_scheduler_dashboard.json` for task runtimes.
+`infra/monitoring/fluxibri_health_dashboard.json` combines the `health_status`
+gauge with the most common worker graphs so you can glance at node health in one
+place.
 
 ## Prometheus rules
 
@@ -38,12 +63,23 @@ rule_files:
 
 Reload Prometheus after saving the change to activate the `UnexpectedEnergyUsageRise` alert.
 
+## Structured logging
+
+Enable JSON output across all services when shipping logs to Loki or similar collectors:
+
+```bash
+LOG_FORMAT=json ./worker_big
+```
+
+Every binary checks `LOG_FORMAT` during startup and switches the encoder accordingly.
+
 ## Health dashboard
 
 The collector in `pkg/healthdash` keeps tabs on all nodes. A gentle call to
 `grpc.health.v1.Health/Check` every few seconds updates the `health_status`
-metric for each orchestrator and worker. Import `infra/monitoring/fluxibri_health_dashboard.json`
-to plot these gauges in Grafana.
+metric for each orchestrator and worker. Import
+`infra/monitoring/fluxibri_health_dashboard.json` to view these gauges alongside
+the worker metrics.
 
 ## Conky and FluxiDesk
 
