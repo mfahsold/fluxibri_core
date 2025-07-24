@@ -32,7 +32,7 @@ func EnsureIndex(ctx context.Context, rdb *redis.Client, name string) error {
 		"ON", "HASH", "PREFIX", "1", "doc:",
 		"SCHEMA",
 		"text", "TEXT",
-		"content", "VECTOR", "HNSW", "6", "TYPE", "FLOAT32", "DIM", dim)
+		"content", "VECTOR", "HNSW", "4", "TYPE", "FLOAT32", "DIM", dim)
 	if err := create.Err(); err != nil {
 		return fmt.Errorf("create index: %w", err)
 	}
