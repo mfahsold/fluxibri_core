@@ -271,7 +271,7 @@ It currently lives on the roadmap, so no direct CLI command exists yet.
 A well-fed hummingbird can recall every corner of your notes. Copy your `.txt` files into `context_builder/documents` or set `CTX_DOC_DIR` to a custom folder. You can also import an entire directory with:
 
 ```bash
-go run ./cmd/import_documents /path/to/notes
+go run ./cmd/context_ingest /path/to/notes
 ```
 
 After the documents are in place, build the retrieval index once:
