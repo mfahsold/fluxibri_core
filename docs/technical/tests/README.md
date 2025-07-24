@@ -19,10 +19,15 @@ the library once for your architecture and export the flags in every shell:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
-source local_env/llama_env.sh
+source scripts/load_llama_env.sh
+```
+
+The helper exports `PKG_CONFIG_PATH` and `CGO_*` flags via
+`local_env/llama_env.sh`. Source that file directly when
+invoking the script isn't possible:
+
+```bash
+source local_env/llama_env.sh    # alternative manual step
 ```
 
 A clear path keeps our tiny bird from getting lost. CI runners also export:

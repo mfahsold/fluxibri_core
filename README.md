@@ -62,8 +62,9 @@ archives elsewhere:
 Verify that `libllama.a` and its ggml archives appear in this folder after the
 run. Otherwise rerun the script with `--force`.
 `setup_llama_cpp.sh` prints the correct `PKG_CONFIG_PATH` line and writes
-`local_env/llama_env.sh`. Source the file so Go resolves all CGO flags
-automatically. When you pass multiple architectures the file sets
+`local_env/llama_env.sh`. Either source that file directly or invoke the new
+`scripts/load_llama_env.sh` helper which performs a quick check and exports the
+variables for your shell. When you pass multiple architectures the file sets
 `PKG_CONFIG_PATH` for the first entry. Manual `CGO_*` variables are no longer
 required.
 
@@ -80,7 +81,7 @@ pkg-config data:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch amd64,arm64
-source local_env/llama_env.sh
+source scripts/load_llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
 
