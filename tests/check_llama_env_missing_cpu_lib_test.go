@@ -14,9 +14,7 @@ import (
 )
 
 func TestCheckLlamaEnvMissingCPULib(t *testing.T) {
-	if os.Getenv("CI") != "" {
-		t.Skip("skip in CI")
-	}
+	testhelpers.SkipIfCI(t)
 	testhelpers.EnsureTool(t, "gcc")
 	testhelpers.EnsureTool(t, config.PkgConfigBin())
 	tmp := t.TempDir()
