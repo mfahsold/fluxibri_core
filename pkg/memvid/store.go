@@ -49,13 +49,15 @@ type Store struct {
 	keepText  bool
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
-	index       map[string][]int // lowercased word -> segment positions
-	rustBin     string           // optional memvid-rs binary
-	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
-	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
-	ffmpegArgs  []string         // additional ffmpeg arguments for encoding
-	jobs        int              // number of parallel workers when building
-	hnsw        *hnswIndex       // optional approximate index
+	index       map[int][]int  // word ID -> segment positions
+	words       map[string]int // lowercased word -> ID
+	nextWordID  int
+	rustBin     string     // optional memvid-rs binary
+	ffmpegPath  string     // ffmpeg executable used for encoding/decoding
+	ffmpegCodec string     // video codec passed to ffmpeg (default libx264rgb)
+	ffmpegArgs  []string   // additional ffmpeg arguments for encoding
+	jobs        int        // number of parallel workers when building
+	hnsw        *hnswIndex // optional approximate index
 	embed       func(string) ([]float64, error)
 	enc         videoEncoder
 	cache       map[string]cacheEntry
@@ -124,6 +126,8 @@ func NewStore(dataDir, videoPath string) *Store {
 		ffmpegArgs:  args,
 		jobs:        jobs,
 		keepText:    keepText,
+		index:       make(map[int][]int),
+		words:       make(map[string]int),
 		hnsw:        newHNSW(8),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 		enc:         ffmpegCLI{},
@@ -227,10 +231,18 @@ func (s *Store) Build() error {
 	if firstErr != nil {
 		return firstErr
 	}
-	index := make(map[string][]int)
+	index := make(map[int][]int)
+	words := make(map[string]int)
+	nextID := 0
 	for i, text := range segs {
 		for _, w := range tokenize(text) {
-			index[w] = append(index[w], i)
+			id, ok := words[w]
+			if !ok {
+				id = nextID
+				words[w] = id
+				nextID++
+			}
+			index[id] = append(index[id], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(text)
@@ -249,6 +261,8 @@ func (s *Store) Build() error {
 		s.segments = make([]string, len(segs))
 	}
 	s.index = index
+	s.words = words
+	s.nextWordID = nextID
 	s.loaded = true
 	if s.cacheTTL > 0 {
 		s.cache = make(map[string]cacheEntry)
@@ -279,10 +293,18 @@ func (s *Store) Load() error {
 	if err != nil {
 		return err
 	}
-	index := make(map[string][]int)
+	index := make(map[int][]int)
+	words := make(map[string]int)
+	nextID := 0
 	for i, seg := range segs {
 		for _, w := range tokenize(seg) {
-			index[w] = append(index[w], i)
+			id, ok := words[w]
+			if !ok {
+				id = nextID
+				words[w] = id
+				nextID++
+			}
+			index[id] = append(index[id], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(seg)
@@ -298,6 +320,8 @@ func (s *Store) Load() error {
 		s.segments = make([]string, len(segs))
 	}
 	s.index = index
+	s.words = words
+	s.nextWordID = nextID
 	s.loaded = true
 	if s.cacheTTL > 0 {
 		s.cache = make(map[string]cacheEntry)
@@ -379,7 +403,11 @@ func (s *Store) Search(query string, topK int) []string {
 	seen := make(map[int]bool)
 searchIndexed:
 	for _, w := range tokenize(query) {
-		for _, idx := range s.index[w] {
+		id, ok := s.words[w]
+		if !ok {
+			continue
+		}
+		for _, idx := range s.index[id] {
 			if !seen[idx] {
 				res = append(res, s.getSegment(idx))
 				seen[idx] = true
@@ -442,7 +470,9 @@ func (s *Store) Add(text string) (int, error) {
 				return 0, err
 			}
 		} else {
-			s.index = make(map[string][]int)
+			s.index = make(map[int][]int)
+			s.words = make(map[string]int)
+			s.nextWordID = 0
 			s.segments = nil
 			s.loaded = true
 		}
@@ -450,7 +480,13 @@ func (s *Store) Add(text string) (int, error) {
 	idx := len(s.segments)
 	s.segments = append(s.segments, text)
 	for _, w := range tokenize(text) {
-		s.index[w] = append(s.index[w], idx)
+		id, ok := s.words[w]
+		if !ok {
+			id = s.nextWordID
+			s.words[w] = id
+			s.nextWordID++
+		}
+		s.index[id] = append(s.index[id], idx)
 	}
 	if s.hnsw != nil {
 		vec, err := s.embed(text)
@@ -494,13 +530,21 @@ func (s *Store) Remove(query string) error {
 		}
 	}
 	// rebuild index and optional hnsw
-	index := make(map[string][]int)
+	index := make(map[int][]int)
+	words := make(map[string]int)
+	nextID := 0
 	if s.hnsw != nil {
 		s.hnsw = newHNSW(8)
 	}
 	for i, seg := range keep {
 		for _, w := range tokenize(seg) {
-			index[w] = append(index[w], i)
+			id, ok := words[w]
+			if !ok {
+				id = nextID
+				words[w] = id
+				nextID++
+			}
+			index[id] = append(index[id], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(seg)
@@ -520,6 +564,8 @@ func (s *Store) Remove(query string) error {
 		s.segments = make([]string, len(keep))
 	}
 	s.index = index
+	s.words = words
+	s.nextWordID = nextID
 	return nil
 }
 
