@@ -349,7 +349,7 @@ func RunE(ctx context.Context) error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	cfg := loadConfig()
 	if err := connectFetcher(cfg.fetcherAddr); err != nil {

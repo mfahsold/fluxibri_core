@@ -210,7 +210,7 @@ func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
-	defer logging.Logger.Sync()
+	defer logging.Shutdown()
 
 	root := &cobra.Command{Use: "gen_doc_index", Short: "Generate docs_index.json", RunE: run}
 	root.Flags().StringVar(&docsDir, "docs", "docs", "directory containing markdown docs")
