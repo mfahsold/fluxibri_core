@@ -35,6 +35,10 @@ CGO_ENABLED=1 $GO_BIN build -tags llama -o fluxibri ./cmd/fluxibri
 echo "▶ ensuring submodules"
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
+if [[ ${FETCH_LATEST_LLAMA:-1} -eq 1 ]]; then
+  echo "▶ updating submodules to latest revision"
+  git submodule update --remote --recursive third_party/llama.cpp
+fi
 
 # 3) Install system prerequisites
 echo "▶ installing prerequisites"
