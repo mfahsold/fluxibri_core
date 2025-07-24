@@ -382,7 +382,7 @@ Run `scripts/check_rs_index.sh` after the stack is up to confirm the `emb_idx` s
 ```bash
 scripts/check_rs_index.sh
 ```
-The retriever expects a `text` field of type `TEXT`; recreate the schema if older builds used `content`.
+The index contains a `text` field of type `TEXT` and a `content` vector field (`HNSW`, `FLOAT32`, `DIM 384`). Recreate the schema if your database uses an older layout.
 
 `devstack` previously attempted this step before Redis was ready, logging a connection error. Rebuilding the index after startup fixes empty `[CONTEXT]` blocks.
 
