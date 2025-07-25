@@ -290,6 +290,7 @@ with a `strings.Builder` for fewer allocations. The
 *Hummingbirds scan the horizon for untapped skies.*
 
 - **Blue-ocean quadrant analysis** highlights how no rival unites CPU, GPU and mobile targets with real-time energy budgeting. Fluxibri can seize this gap by coupling cross-device scheduling with live power constraints.
+- Benchmark gonum-based PCA in `warpstore` and compare against a GPU SVD implementation.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*

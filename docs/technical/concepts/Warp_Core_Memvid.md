@@ -149,7 +149,7 @@ The `warpstore` package exposes:
 - `Build(path string, embeds [][]float32) (*Store, error)` – splits embeddings, encodes frames and returns a handle to the MP4.
 - `Query(q []float32, k int)` – fast Y-only search with optional refinement.
 
-The stub implementation lives under `pkg/warpstore`. Future iterations will add PCA via gonum and GPU-accelerated decode.
+The implementation lives under `pkg/warpstore`. It already derives the first PCA component via gonum while GPU-accelerated decode remains on the roadmap.
 
 ## 8 Example Data Flow
 
