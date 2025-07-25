@@ -351,7 +351,7 @@ contains `local_env/llama_env.sh` |
 | `GO_BINARY` | Path to the go executable (default `go`) |
 | `PKG_CONFIG_BIN` | pkg-config executable used for CGO (default `pkg-config`) |
 
-Start the experimental interface with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
+Start the experimental interface with `fluxibri devstack --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE` | Cache directory used by `ko build` (default `~/.cache/ko`) |
 
 ## Smoke Test Variables
