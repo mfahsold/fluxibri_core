@@ -18,6 +18,7 @@ updated: 2027-07-21
 - Implementation phases described in [HierarchicalContext Implementation Plan](technical/concepts/HierarchicalContext_Implementation_Plan.md): contexttree package, GPU decode, PebbleScheduler, Redis cache and benchmark suite.
 - **Graph‑RAG with YCbCr embeddings.** Compress embeddings via 4:2:0 subsampling and Fourier residuals, decode on GPU and store vectors in Memvid. See [Graph_RAG_YCbCr_Project](general/Graph_RAG_YCbCr_Project.md) for the planned pipeline.
 - **Blue-ocean quadrant**: claim the empty space where cross-device support meets live energy budgeting. A focused scheduler across CPU, GPU and mobile would set Fluxibri apart.
+- **Warpstore integration**: once PCA and GPU decode are stable, wire the warpstore backend into the retriever and benchmark against RedisSearch.
 - **Energy-aware hybrid runtime**: a GGUF-ONNX container with a scheduler that moves inference between CPU, GPU or NPU in milliseconds. Encrypted swap, reproducible binaries and background sparsification boost privacy and efficiency. Raspberry Pi and Apple M‑series pilots deliver around 1.8× more queries per joule than DeepSparse or TensorRT.
 - **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
 
