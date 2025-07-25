@@ -3,15 +3,16 @@ package warpstore
 import "testing"
 
 func TestBuildAndQuery(t *testing.T) {
-	store, err := Build("/tmp/test.mp4", nil)
+	embeds := [][]float32{{1, 1}, {2, 2}, {3, 3}}
+	store, err := Build("/tmp/test.mp4", embeds)
 	if err != nil || store == nil {
 		t.Fatalf("build failed: %v %v", store, err)
 	}
-	res, err := store.Query(nil, 1)
+	res, err := store.Query([]float32{2, 2}, 1)
 	if err != nil {
 		t.Fatalf("query error: %v", err)
 	}
-	if len(res) != 0 {
-		t.Fatalf("expected empty result, got %v", res)
+	if len(res) != 1 || res[0] != 1 {
+		t.Fatalf("unexpected result: %v", res)
 	}
 }
