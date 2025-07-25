@@ -112,7 +112,6 @@ setting.
 | `MICRO_MODEL_PATH`     | Path to micro models for low-power boards              |
 | `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
 | `BIG_MODEL_NAME`       | Internal alias for the large model                     |
-| `FAISS_INDEX_PATH`     | Location of the FAISS index                            |
 | `DOC_INDEX_PATH`       | File for the document index                            |
 | `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model               |
 | `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |

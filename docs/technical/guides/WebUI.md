@@ -1,7 +1,7 @@
 ---
 title: Web UI
 summary: Launch the experimental interface and check its features.
-updated: 2025-09-01
+updated: 2025-07-12
 ---
 
 # Web UI
