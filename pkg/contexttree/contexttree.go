@@ -5,6 +5,8 @@ import (
 )
 
 // SummaryNode represents an internal tree node that holds a Y-channel summary.
+// See docs/technical/concepts/HierarchicalContext_Implementation_Plan.md for
+// the overall design and benchmarking notes.
 type SummaryNode struct {
 	ID       int
 	Parent   *SummaryNode
@@ -27,6 +29,8 @@ type HierarchicalContext struct {
 }
 
 // BuildTree splits the tokens into sqrt(N) blocks and summarises each block.
+// Only the Y-channel of each block is stored in memory; residuals can be
+// reconstructed on demand as outlined in the implementation plan.
 func BuildTree(tokens []int) *HierarchicalContext {
 	if len(tokens) == 0 {
 		return &HierarchicalContext{}
@@ -51,6 +55,7 @@ func BuildTree(tokens []int) *HierarchicalContext {
 }
 
 // Retrieve walks down the tree based on a simple index and returns the tokens.
+// Future versions will decode Cb/Cr residuals via GPU if similarity is low.
 func (hc *HierarchicalContext) Retrieve(idx int) []int {
 	if hc == nil || hc.Root == nil {
 		return nil
