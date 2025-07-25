@@ -42,7 +42,7 @@ func EnsureIndex(ctx context.Context, rdb cmdAble, name string) error {
 		"ON", "HASH", "PREFIX", "1", "doc:",
 		"SCHEMA",
 		"text", "TEXT",
-		"content", "VECTOR", "HNSW", "8",
+		"content", "VECTOR", "HNSW", "6",
 		"TYPE", "FLOAT32", "DIM", dim,
 		"DISTANCE_METRIC", metric)
 	if err := create.Err(); err != nil {
