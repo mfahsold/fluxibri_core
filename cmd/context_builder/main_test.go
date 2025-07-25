@@ -125,6 +125,9 @@ func TestRunERedis(t *testing.T) {
 
 	host, port, _ := net.SplitHostPort(addr)
 	dir := t.TempDir()
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("RS_INDEX_NAME", "emb_idx")
+	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("CTX_DOC_DIR", dir)
 	t.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
 	t.Setenv("CTX_ONESHOT", "1")
