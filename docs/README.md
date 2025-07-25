@@ -204,7 +204,7 @@ The [Context Builder Workflow](technical/guides/Context_Builder_Workflow.md) sho
 ### Configuration
 
 On a **Raspberry Pi 5**, using ``--threads 6`` (or ``WORKER_THREADS=6``) for the
-small worker provides a good compromise between speed and power consumption.
+small worker provides a good compromise between speed and power consumption. The big worker now picks ``runtime.NumCPU()`` threads when ``WORKER_THREADS`` is left unset.
 Set ``WORKER_NAME`` to override the default binary name when registering with the orchestrator. The [Node Registry guide](technical/guides/NodeRegistry.md#worker-auto-registration) shows the code snippet.
 
 ## Generate Document Index

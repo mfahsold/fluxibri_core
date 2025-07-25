@@ -460,7 +460,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 | Variable            | Description                                                                        |
 | ------------------- | ---------------------------------------------------------------------------------- |
-| `WORKER_THREADS`    | Number of CPU threads each worker uses (defaults to `runtime.NumCPU()` when unset) |
+| `WORKER_THREADS`    | Number of CPU threads each worker uses. `worker_big` falls back to `runtime.NumCPU()` when unset |
 | `WORKER_NAME`       | Override the default binary name when registering with the orchestrator            |
 | `WORKER_SMALL_PATH` | Optional override for `SMALL_MODEL_PATH` when testing                              |
 | `ENABLE_KV_CACHE`   | Reuse the loaded model between jobs to keep its KV cache                           |
