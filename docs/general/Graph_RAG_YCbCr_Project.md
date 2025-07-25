@@ -1,7 +1,7 @@
 ---
 title: Graph-RAG with YCbCr & Memvid
 summary: Planning blueprint for the graph-based RAG experiment.
-updated: 2027-07-21
+updated: 2025-07-21
 ---
 *A spirited hummingbird darts through a maze of data.*
 
