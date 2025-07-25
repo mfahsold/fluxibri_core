@@ -453,6 +453,7 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Investigate professional codecs like ProRes or DNxHD for faster memvid encoding via `FFMPEG_ARGS`.
 - Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
+- Add warp-core benchmark harness to measure recall, latency and energy usage for YCbCr retrieval.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
 - Research memory-layered retrieval as described in [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language). Prototype a `MemoryStore` so successful queries persist snippets for later reuse and review **MemReasoner** as well as **MemLong** for additional ideas. See [Memory-Layered Retrieval](../technical/concepts/Memory_Layered_Retrieval.md).
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
