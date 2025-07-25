@@ -109,6 +109,11 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 - Metrics track recall@10, P90 latency, memory usage and NVML-derived energy.
 - Variants run with similarity thresholds 0.85 and 0.75.
 - Record tokens per joule via NVML and CPU RAPL, plus GPU decode throughput.
+- A Makefile drives dataset downloads, embedding jobs and index builds. The
+  heavy lifting runs on the HPC cluster via a Slurm script so a single command
+  replicates the entire pipeline.
+- Results sync back into the repo under `tests/data` and feed `go test -bench`
+  targets. CI jobs can replay the metrics locally or on the cluster.
 
 **Takeaway:** automated tests verify that √N storage meets recall and power targets.
 
@@ -285,6 +290,10 @@ func TreeRetrieve(q Emb) []Emb {
 ### Testbench design
 
 Measure recall@10, P90 latency, tokens per joule and peak RAM across Flat‑DB, Warp‑Y only and Warp‑Y+CbCr runs. HotpotQA and NaturalQuestions supply queries. Prometheus and NVML feed the dashboards.
+Dataset loaders funnel the raw data into an embedding job on the HPC cluster
+before each benchmark run. The generated MP4 blocks and context tree snapshots
+are stored under `tests/data` so local runs stay lightweight. A `make bench`
+target dispatches the remote job if the files are missing.
 
 ### Conclusion
 
@@ -302,7 +311,7 @@ YCbCr compression, GPU decode and the √N tree cut memory and power by roughly 
 
 ## Phase overview
 *In brisk flutters each stage takes shape.*
-1. **Phase 1 – Base module** – build `contexttree` and implement `BuildTree` and `Retrieve`.
+1. **Phase 1 – Base module** – build `contexttree` and implement `BuildTree` and `Retrieve`. **Status:** implemented.
 2. **Phase 2 – GPU decode** – add `pkg/gpu` with nvJPEG/cuFFT and CPU fallback.
 3. **Phase 3 – PebbleScheduler** – gRPC service schedules decode tasks using NodeRegistry.
 4. **Phase 4 – Redis cache** – apply key schema and TTL metrics.
