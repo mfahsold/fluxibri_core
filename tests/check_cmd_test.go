@@ -97,7 +97,7 @@ func TestFluxibriCheckCommand(t *testing.T) {
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
-	cleanup := testhelpers.WithPath(t, binDir)
+	cleanup := testhelpers.WithPathOnly(t, binDir)
 	defer cleanup()
 	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_PATH="+model,
