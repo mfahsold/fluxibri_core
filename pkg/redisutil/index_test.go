@@ -68,6 +68,60 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	return addr, cleanup
 }
 
+// extractFields returns the attribute definitions from an FT.INFO result.
+// The input can either be a slice or a map returned by go-redis.
+func extractFields(info interface{}) []interface{} {
+	switch v := info.(type) {
+	case []interface{}:
+		for i := 0; i+1 < len(v); i += 2 {
+			key, ok := v[i].(string)
+			if !ok {
+				continue
+			}
+			if key == "attributes" || key == "fields" {
+				attrs, _ := v[i+1].([]interface{})
+				return attrs
+			}
+		}
+	case map[string]interface{}:
+		for _, k := range []string{"attributes", "fields"} {
+			if val, ok := v[k]; ok {
+				attrs, _ := val.([]interface{})
+				return attrs
+			}
+		}
+	}
+	return nil
+}
+
+// fieldName extracts the attribute name from one attribute specification.
+// Each attribute may again be represented as a slice or a map.
+func fieldName(attr interface{}) string {
+	switch a := attr.(type) {
+	case []interface{}:
+		for i := 0; i+1 < len(a); i += 2 {
+			k, ok := a[i].(string)
+			if !ok {
+				continue
+			}
+			if k == "attribute" || k == "identifier" || k == "name" {
+				if v, ok := a[i+1].(string); ok {
+					return v
+				}
+			}
+		}
+	case map[string]interface{}:
+		for _, k := range []string{"attribute", "identifier", "name"} {
+			if val, ok := a[k]; ok {
+				if s, ok := val.(string); ok {
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
 func TestEnsureIndexIdempotent(t *testing.T) {
 	addr, cleanup := startRedis(t)
 	if cleanup != nil {
@@ -88,32 +142,14 @@ func TestEnsureIndexIdempotent(t *testing.T) {
 		t.Fatalf("ensure2: %v", err)
 	}
 
-	info, err := rdb.Do(ctx, "FT.INFO", "emb_idx").Slice()
+	info, err := rdb.Do(ctx, "FT.INFO", "emb_idx").Result()
 	if err != nil {
 		t.Fatalf("info: %v", err)
 	}
 	fields := map[string]struct{}{}
-	for i := 0; i+1 < len(info); i += 2 {
-		key, ok := info[i].(string)
-		if !ok {
-			continue
-		}
-		if key == "attributes" || key == "fields" {
-			attrs, _ := info[i+1].([]interface{})
-			for _, a := range attrs {
-				parts, _ := a.([]interface{})
-				for j := 0; j+1 < len(parts); j += 2 {
-					k, ok := parts[j].(string)
-					if !ok {
-						continue
-					}
-					if k == "attribute" || k == "identifier" || k == "name" {
-						if v, ok := parts[j+1].(string); ok {
-							fields[v] = struct{}{}
-						}
-					}
-				}
-			}
+	for _, attr := range extractFields(info) {
+		if name := fieldName(attr); name != "" {
+			fields[name] = struct{}{}
 		}
 	}
 	if _, ok := fields["text"]; !ok {
