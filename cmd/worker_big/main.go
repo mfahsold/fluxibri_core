@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -208,9 +209,9 @@ func loadConfig() config {
 			db = n
 		}
 	}
-	threads := 0
+	threads := runtime.NumCPU()
 	if v := os.Getenv("WORKER_THREADS"); v != "" {
-		if t, err := strconv.Atoi(v); err == nil {
+		if t, err := strconv.Atoi(v); err == nil && t > 0 {
 			threads = t
 		}
 	}
