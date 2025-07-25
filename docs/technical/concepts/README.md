@@ -31,6 +31,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Warp-Core Competitive Landscape](Warp_Core_Competitive_Landscape.md) – survey of rival approaches.
 - [Sqrt-Space Retrieval Tree](Sqrt_Space_Retrieval_Tree.md) – memory efficient context scheduling.
 - [Fluxibri MVP Extension v0.3](Fluxibri_MVP_Extension_v0.3.md) – QoS governor and traceable retrieval.
+- [Honey Badger Negotiator](Honey_Badger_Component.md) – power-budget auctioneer inspired by BFT logic.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 
