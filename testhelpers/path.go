@@ -16,12 +16,12 @@ func EnsureTool(t *testing.T, name string) string {
 	return path
 }
 
-// WithPath prepends dir to PATH and returns a cleanup function
+// WithPath replaces PATH with dir and returns a cleanup function
 // that restores the previous value.
 func WithPath(t *testing.T, dir string) func() {
 	t.Helper()
 	old := os.Getenv("PATH")
-	t.Setenv("PATH", dir+":"+old)
+	t.Setenv("PATH", dir)
 	return func() { t.Setenv("PATH", old) }
 }
 
