@@ -432,6 +432,6 @@ set -o allexport; source .env; set +o allexport
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
-HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip submodule update; add --start-model-server to launch the demo server
+HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh --start-model-server # set FETCH_LATEST_LLAMA=0 to skip submodule update; add --start-model-server to launch the demo server
 ```
 Add `--start-model-server` to launch the demo server.

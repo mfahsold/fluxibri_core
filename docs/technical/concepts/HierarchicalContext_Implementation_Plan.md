@@ -90,6 +90,17 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 
 **Takeaway:** flexible scheduling keeps mobile clients responsive without draining batteries.
 
+## Honey Badger supervisor
+
+*A vigilant badger negotiates for every watt.*
+
+- Monitors NVML sensors and queue length via `pkg/scheduler`.
+- Applies a multiplicative-weights heuristic to assign GPU time and power.
+- Falls back to a reinforcement-learning scheduler when energy runs low.
+- Interfaces with `PebbleScheduler` so decode jobs respect the current budget.
+
+**Takeaway:** Honey Badger keeps the warp-core efficient under tight power limits.
+
 ## Redis extensions
 
 *Cached nectar sweetens the search.*
