@@ -168,9 +168,11 @@ func TestCheckModelPathFatal(t *testing.T) {
 }
 
 func TestPreflightChecks(t *testing.T) {
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr, cleanup := th.StartRedis(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	if err := preflightChecks(context.Background(), rdb); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
@@ -179,7 +181,8 @@ func TestPreflightChecks(t *testing.T) {
 func TestHandleJob(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr := mr.Addr()
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "1", Prompt: "a b", Adapters: nil}
@@ -215,7 +218,8 @@ func (slowService) Close() error                    { return nil }
 func TestHandleJobTimeout(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr := mr.Addr()
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "2", Prompt: "p", Timeout: 1}
@@ -237,7 +241,8 @@ func TestHandleJobTimeout(t *testing.T) {
 func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr := mr.Addr()
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "3", Prompt: "p", Timeout: 1}
@@ -259,7 +264,8 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 func TestHandleJobMixError(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr := mr.Addr()
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	workerName = "w"
 	cfg := config{threads: 1}
 	dir := t.TempDir()
@@ -337,7 +343,8 @@ func TestRunIntegration(t *testing.T) {
 	t.Setenv("NO_DOTENV", "1")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr := mr.Addr()
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -354,8 +361,8 @@ func TestRunIntegration(t *testing.T) {
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
 
-	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
-	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("REDIS_HOST", strings.Split(addr, ":")[0])
+	t.Setenv("REDIS_PORT", strings.Split(addr, ":")[1])
 	t.Setenv("MODEL_ENV", "/m")
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
@@ -453,9 +460,11 @@ func TestRunModelLoadError(t *testing.T) {
 
 func TestWaitClientStopsListener(t *testing.T) {
 	ctx := context.Background()
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr, cleanup := th.StartRedis(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 
 	srv := &stubBCServer{closed: make(chan struct{})}
 	conn, cleanup := startBCServer(t, srv)
@@ -751,9 +760,11 @@ func TestAutoClaimFallback(t *testing.T) {
 
 func TestPendingRecovery(t *testing.T) {
 	th.UseTestMetrics(t)
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	addr, cleanup := th.StartRedis(t)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -766,8 +777,8 @@ func TestPendingRecovery(t *testing.T) {
 
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("NO_DOTENV", "1")
-	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
-	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("REDIS_HOST", strings.Split(addr, ":")[0])
+	t.Setenv("REDIS_PORT", strings.Split(addr, ":")[1])
 	t.Setenv("MODEL_ENV", "/m")
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
