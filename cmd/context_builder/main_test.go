@@ -2,18 +2,15 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"testing"
-	"time"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	redigo "github.com/gomodule/redigo/redis"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
+	th "github.com/mfahsold/llm_local/tests/testhelpers"
 	goredis "github.com/redis/go-redis/v9"
 )
 
@@ -40,58 +37,7 @@ func TestIndexSearch(t *testing.T) {
 
 func startRedis(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
-	bin := os.Getenv("REDIS_SERVER_BIN")
-	if bin == "" {
-		if _, err := exec.LookPath("redis-stack-server"); err == nil {
-			bin = "redis-stack-server"
-		} else {
-			bin = "redis-server"
-		}
-	}
-	if _, err := exec.LookPath(bin); err != nil {
-		t.Skipf("redis-server not found: %v", err)
-	}
-
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	_ = l.Close()
-
-	dir := t.TempDir()
-	cmd := exec.Command(bin,
-		"--port", strconv.Itoa(port),
-		"--bind", "127.0.0.1",
-		"--dir", dir,
-		"--save", "",
-		"--appendonly", "no",
-	)
-	if err := cmd.Start(); err != nil {
-		t.Skipf("start redis: %v", err)
-	}
-
-	addr = fmt.Sprintf("127.0.0.1:%d", port)
-	ready := false
-	for i := 0; i < 50; i++ {
-		c, err := redigo.Dial("tcp", addr)
-		if err == nil {
-			_ = c.Close()
-			ready = true
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if !ready {
-		_ = cmd.Process.Kill()
-		t.Skip("redis-server not ready")
-	}
-
-	cleanup = func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	}
-	return addr, cleanup
+	return th.StartRedis(t)
 }
 
 func TestRunEOneshot(t *testing.T) {
