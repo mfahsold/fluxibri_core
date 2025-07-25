@@ -1,6 +1,10 @@
 package warpstore
 
-import "sort"
+import (
+	"encoding/gob"
+	"os"
+	"sort"
+)
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
 type Store struct {
@@ -11,6 +15,16 @@ type Store struct {
 	u3     []float64
 	indexY []float32
 	cbcr   [][2]float32
+}
+
+// diskStore mirrors Store with exported fields for gob encoding.
+type diskStore struct {
+	Mean   []float64
+	U1     []float64
+	U2     []float64
+	U3     []float64
+	IndexY []float32
+	Cbcr   [][2]float32
 }
 
 // Build creates a new store from the given embeddings. This stub performs no
@@ -96,4 +110,74 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 		res[i] = cand[i].id
 	}
 	return res, nil
+}
+
+// Save writes the store to its path using gob encoding.
+func (s *Store) Save() error {
+	if s.path == "" {
+		return nil
+	}
+	f, err := os.Create(s.path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	enc := gob.NewEncoder(f)
+	ds := diskStore{
+		Mean:   s.mean,
+		U1:     s.u1,
+		U2:     s.u2,
+		U3:     s.u3,
+		IndexY: s.indexY,
+		Cbcr:   s.cbcr,
+	}
+	return enc.Encode(ds)
+}
+
+// Load reads a store from the given path.
+func Load(path string) (*Store, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var ds diskStore
+	if err := gob.NewDecoder(f).Decode(&ds); err != nil {
+		return nil, err
+	}
+	s := &Store{
+		path:   path,
+		mean:   ds.Mean,
+		u1:     ds.U1,
+		u2:     ds.U2,
+		u3:     ds.U3,
+		indexY: ds.IndexY,
+		cbcr:   ds.Cbcr,
+	}
+	return s, nil
+}
+
+// Decode reconstructs the embedding at id.
+func (s *Store) Decode(id int) []float32 {
+	if id < 0 || id >= len(s.indexY) {
+		return nil
+	}
+	y := float64(s.indexY[id])
+	cb := float64(s.cbcr[id][0])
+	cr := float64(s.cbcr[id][1])
+	out := make([]float32, len(s.mean))
+	for j := range out {
+		val := s.mean[j]
+		if j < len(s.u1) {
+			val += y * s.u1[j]
+		}
+		if j < len(s.u2) {
+			val += cb * s.u2[j]
+		}
+		if j < len(s.u3) {
+			val += cr * s.u3[j]
+		}
+		out[j] = float32(val)
+	}
+	return out
 }
