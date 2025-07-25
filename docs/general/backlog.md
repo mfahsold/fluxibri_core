@@ -380,7 +380,9 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
   - Phase 5: benchmark HotpotQA and NQ to measure recall, latency and power.
   - **Phase 6:** ship a reproducible test harness. Script the end‑to‑end
     pipeline from dataset ingestion to HPC embedding jobs so the benchmark suite
-    runs in CI as well as on the cluster.
+    runs in CI as well as on the cluster. See
+    [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#testbench)
+    for the exact Slurm setup.
 
 - Document the user-centric extension in [Fluxibri_MVP_Extension_v0.3](../technical/concepts/Fluxibri_MVP_Extension_v0.3.md) and track the QoS governor work.
 - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
