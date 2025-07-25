@@ -104,7 +104,7 @@ func TestRunEOneshot(t *testing.T) {
 		t.Fatalf("write doc: %v", err)
 	}
 	if err := RunE(); err != nil {
-		t.Fatalf("RunE failed: %v", err)
+		t.Fatalf("%v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "idx.json")); err != nil {
 		t.Fatalf("index not created: %v", err)
@@ -115,6 +115,12 @@ func TestRunERedis(t *testing.T) {
 	addr, cleanup := startRedis(t)
 	if cleanup != nil {
 		defer cleanup()
+	}
+
+	c := goredis.NewClient(&goredis.Options{Addr: addr})
+	defer func() { _ = c.Close() }()
+	if _, err := c.Do(context.Background(), "FT._LIST").Result(); err != nil {
+		t.Skipf("rediSearch not available: %v", err)
 	}
 
 	host, port, _ := net.SplitHostPort(addr)
@@ -130,11 +136,8 @@ func TestRunERedis(t *testing.T) {
 		t.Fatalf("write doc: %v", err)
 	}
 	if err := RunE(); err != nil {
-		t.Fatalf("RunE failed: %v", err)
+		t.Fatalf("%v", err)
 	}
-
-	c := goredis.NewClient(&goredis.Options{Addr: addr})
-	defer func() { _ = c.Close() }()
 	res, err := c.Do(context.Background(), "FT.INFO", "emb_idx").Result()
 	if err != nil {
 		t.Fatalf("FT.INFO: %v", err)
