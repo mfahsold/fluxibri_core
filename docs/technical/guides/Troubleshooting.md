@@ -60,6 +60,7 @@ sudo sysctl -w vm.overcommit_memory=1
     so Ryuk stays out of the way. The tests now use 60 s timeouts to detect stalled setups quickly.
   - **`.env` overrides test settings** → `go test` loads `.env` automatically in some packages. Call `config.Load()` with `NO_DOTENV=1` so `t.Setenv` values win.
   - **Unknown index name** → the context builder pushes to `RS_INDEX_NAME` (default `emb_idx`). If `.env` changes this value, tests still query `emb_idx` and fail. Set `NO_DOTENV=1` or `RS_INDEX_NAME=emb_idx` during `go test`.
+  - **Unexpected Redis address** → leftover `REDIS_RS_HOST`, `REDIS_RS_PORT` or `REDIS_URL` can misdirect tests. Unset them or override the variables with `t.Setenv`.
   - **Run tests with a clean environment** → `env -i PATH="$PATH" go test ./...` avoids leaking host variables.
 
 ## Networking issues
