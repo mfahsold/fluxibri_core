@@ -13,6 +13,8 @@ source local_env/llama_env.sh
 HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh --start-model-server # set FETCH_LATEST_LLAMA=0 to skip submodule update; add --start-model-server to launch the demo server
 ```
 
+The quickstart script sets `NO_DOTENV=1` so the unit tests ignore `.env` values.
+
 ### Redis password {#redis-password}
 
 If `REDIS_PASSWORD` is set, the quickstart scripts automatically include `-a $REDIS_PASSWORD` in the Redis health check. Leave the variable empty for local testing or add the flag yourself when running the container manually.

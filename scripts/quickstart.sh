@@ -113,7 +113,7 @@ fi
 
 # 6) Run unit tests
 if (( ${ran_tests:-0} == 0 )); then
-  CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+  NO_DOTENV=1 CGO_ENABLED=1 $GO_BIN test -tags llama ./...
 fi
 
 # 7) Build binaries
