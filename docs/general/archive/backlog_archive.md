@@ -66,6 +66,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
   - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
   - ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
+  - ✔ The big worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
   - ✔ Add a pre-flight check to `fluxibri devstack` to verify Go is installed and provide guidance if missing. `fluxibri up` now aborts early when `go` is unavailable.
   - ✔ Removed the `poetry` pre-flight check from `fluxibri devstack` since documentation generation no longer depends on Python tooling.
   - ✔ `fluxibri devstack` now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts when the models are missing.
