@@ -12,6 +12,8 @@ func TestBuildRedisArgs(t *testing.T) {
 	for _, a := range args {
 		require.NotEqual(t, "--loadmodule", a)
 	}
+	require.Contains(t, args, "--dir")
+	require.Contains(t, args, "redis_data")
 }
 func TestBuildRedisArgsMissingConf(t *testing.T) {
 	_, err := buildRedisArgs("redis-server", "/does/not/exist", 1234)
