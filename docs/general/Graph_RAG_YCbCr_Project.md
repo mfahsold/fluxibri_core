@@ -1,7 +1,9 @@
 ---
 title: Graph-RAG with YCbCr & Memvid
 summary: Planning blueprint for the graph-based RAG experiment.
+
 updated: 2025-07-21
+
 ---
 *A spirited hummingbird darts through a maze of data.*
 
@@ -25,6 +27,9 @@ By layering graph navigation with compressed embeddings, Fluxibri aims to serve 
 ## Project Goals and Scientific Basis
 
 The aim is a hybrid knowledge store that links **graph-based retrieval** with **YCbCr compressed embeddings** and a **Memvid video store**. Fourier refinement keeps the residuals sharp while GPU decoding ensures low latency. We anchor the methodology in established research protocols such as PRISMA for systematic reviews and Lean Canvas for early product shaping.
+
+## Competitive Landscape
+Our [Warp_Core_Competitive_Landscape](../benchmarks/Warp_Core_Competitive_Landscape.md) note summarises projects exploring video-based vector stores and GPU decoding. Memvid is the closest neighbour yet lacks the √N tree or power metrics. Major vector DBs offer PQ or OPQ but no YCbCr split. These gaps leave room for Fluxibri's warp-core to claim unique ground.
 
 ## Method Pipeline
 

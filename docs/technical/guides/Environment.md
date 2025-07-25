@@ -69,7 +69,7 @@ other test settings.
 | `REDIS_URL`            | Full Redis URL (overrides host/port; may include password and DB index)                                                    |
 | `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
-| `SKIP_INTEGRATION_TESTS` | Skip Docker-based integration tests when `1` (default) |
+| `SKIP_INTEGRATION_TESTS` | Skip Docker-based integration tests when `1` (default). Set to `0` to run them. |
 | `NO_DOTENV` | Prevent `config.Load()` from reading `.env` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
@@ -459,7 +459,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 | Variable            | Description                                                                        |
 | ------------------- | ---------------------------------------------------------------------------------- |
-| `WORKER_THREADS`    | Number of CPU threads each worker uses. `worker_big` falls back to `runtime.NumCPU()` when unset |
+| `WORKER_THREADS`    | Number of CPU threads each worker uses. Values ≤ 0 or an empty variable make both workers fall back to `runtime.NumCPU()` |
 | `WORKER_NAME`       | Override the default binary name when registering with the orchestrator            |
 | `WORKER_SMALL_PATH` | Optional override for `SMALL_MODEL_PATH` when testing                              |
 | `ENABLE_KV_CACHE`   | Reuse the loaded model between jobs to keep its KV cache                           |

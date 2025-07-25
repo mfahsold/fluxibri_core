@@ -77,6 +77,13 @@ func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	}
 }
 
+func resetGlobals(t *testing.T) {
+	t.Cleanup(func() {
+		bcClient = nil
+		workerName = ""
+	})
+}
+
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -179,6 +186,7 @@ func TestPreflightChecks(t *testing.T) {
 }
 
 func TestHandleJob(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	addr := mr.Addr()
@@ -216,6 +224,7 @@ func (slowService) Embed(string) ([]float64, error) { return nil, nil }
 func (slowService) Close() error                    { return nil }
 
 func TestHandleJobTimeout(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	addr := mr.Addr()
@@ -239,6 +248,7 @@ func TestHandleJobTimeout(t *testing.T) {
 }
 
 func TestHandleJobTimeoutPartialOutput(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	addr := mr.Addr()
@@ -262,6 +272,7 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 }
 
 func TestHandleJobMixError(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	addr := mr.Addr()
@@ -462,6 +473,7 @@ func TestRunModelLoadError(t *testing.T) {
 }
 
 func TestWaitClientStopsListener(t *testing.T) {
+	resetGlobals(t)
 	ctx := context.Background()
 	addr, cleanup := th.StartRedis(t)
 	if cleanup != nil {
@@ -494,6 +506,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	resetGlobals(t)
 	th.UseTestMetrics(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -539,6 +552,7 @@ func TestRunRedisOptions(t *testing.T) {
 }
 
 func TestPrometheusAddr(t *testing.T) {
+	resetGlobals(t)
 	th.UseTestMetrics(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -585,6 +599,7 @@ func TestPrometheusAddr(t *testing.T) {
 }
 
 func TestClaimPending(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -649,6 +664,7 @@ func (failXAHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.Proc
 }
 
 func TestClaimPendingXA(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -679,6 +695,7 @@ func TestClaimPendingXA(t *testing.T) {
 }
 
 func TestClaimPendingXAFallback(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -704,6 +721,7 @@ func TestClaimPendingXAFallback(t *testing.T) {
 }
 
 func TestAutoClaim(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -732,6 +750,7 @@ func TestAutoClaim(t *testing.T) {
 }
 
 func TestAutoClaimFallback(t *testing.T) {
+	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -762,6 +781,7 @@ func TestAutoClaimFallback(t *testing.T) {
 }
 
 func TestPendingRecovery(t *testing.T) {
+	resetGlobals(t)
 	th.UseTestMetrics(t)
 	addr, cleanup := th.StartRedis(t)
 	if cleanup != nil {
