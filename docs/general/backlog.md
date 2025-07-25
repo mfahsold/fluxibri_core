@@ -367,6 +367,7 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Summarise the new analysis with Williams' *Simulating Time With Square-Root Space* (25-02-2025). Context splits into √N blocks; tree summaries and on-demand leaves keep memory O(√N log N).
 - Combine the findings from GraphRAG, Memvid compression and GPU JPEG decode into a "Warp‑Core" retrieval design. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#warp-core-design).
 - Capture the comparison with Memvid: our warp-core uses YCbCr PCA, GPU decode and adaptive retrieval unlike the QR-frame approach. Document novelty in [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#existing-systems).
+- Introduce the **Honey Badger** supervisor to negotiate GPU time, power budget and result quality. Metrics flow from NVML and update weights via multiplicative heuristics. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#honey-badger-supervisor).
 - Embed the new mathematical compendium and reference pseudocode. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#mathematical-compendium).
 - Phase rollout recorded under [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#phase-overview).
   Steps: `contexttree` package → GPU decode → PebbleScheduler → Redis cache → benchmark suite.
