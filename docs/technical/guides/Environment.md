@@ -188,9 +188,10 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |
-| `CTX_STORE`         | Backend for the context index (`memvid` or `redissearch`, default `redissearch`)           |
+| `CTX_STORE`         | Backend for the context index (`memvid`, `warp` or `redissearch`, default `redissearch`)           |
 | `CTX_INDEX_REDIS`   | Push snippets into RediSearch when running `context_builder` (`1` to enable) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
+| `WARP_PATH`         | Location of the Warp index file (default `CTX_DOC_DIR/warp.index`)       |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
 | `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
 |                     | Tests rely on `testbin/ffmpeg-dummy` which simply invokes `ffmpeg`. |
@@ -222,6 +223,10 @@ next even number so `ffmpeg` never complains. Additional flags may be passed via
 If `MEMVID_RS_BIN` is defined, both index creation and search run through this Rust binary instead of the pure Go implementation.
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
+
+If `CTX_STORE` is set to `warp` the service looks for `WARP_PATH`. The backend only
+activates when compiled with the `warp_core` build tag; otherwise the value falls back
+to RediSearch.
 
 Any other value defaults to the RediSearch backend. The Docker-based Redis Stack image already includes this module, so no manual download is necessary. `dev-up` only waits for the container to report a healthy status before starting the workers.
 

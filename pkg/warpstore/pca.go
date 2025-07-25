@@ -11,50 +11,71 @@ import (
 // Embeddings must all share the same dimensionality. The result slice has the
 // same length and is normalised to unit length.
 func firstComponent(embeds [][]float32) ([]float64, error) {
+	pcs, err := pcaComponents(embeds, 1)
+	if err != nil {
+		return nil, err
+	}
+	return pcs[0], nil
+}
+
+// pcaComponents extracts the first n principal components from the given
+// embeddings. The returned components are normalised to unit length.
+func pcaComponents(embeds [][]float32, n int) ([][]float64, error) {
 	if len(embeds) == 0 {
 		return nil, errors.New("no embeddings")
 	}
-	n := len(embeds)
-	d := len(embeds[0])
-	data := make([]float64, n*d)
-	means := make([]float64, d)
+	if n <= 0 {
+		return nil, errors.New("invalid component count")
+	}
+	if n > len(embeds[0]) {
+		n = len(embeds[0])
+	}
+	rows := len(embeds)
+	cols := len(embeds[0])
+	data := make([]float64, rows*cols)
+	means := make([]float64, cols)
 	for i, e := range embeds {
-		if len(e) != d {
+		if len(e) != cols {
 			return nil, errors.New("dimension mismatch")
 		}
 		for j, v := range e {
 			val := float64(v)
-			data[i*d+j] = val
+			data[i*cols+j] = val
 			means[j] += val
 		}
 	}
 	for j := range means {
-		means[j] /= float64(n)
+		means[j] /= float64(rows)
 	}
-	for i := 0; i < n; i++ {
-		for j := 0; j < d; j++ {
-			data[i*d+j] -= means[j]
+	for i := 0; i < rows; i++ {
+		for j := 0; j < cols; j++ {
+			data[i*cols+j] -= means[j]
 		}
 	}
-	m := mat.NewDense(n, d, data)
+	m := mat.NewDense(rows, cols, data)
 	var svd mat.SVD
 	if ok := svd.Factorize(m, mat.SVDThin); !ok {
 		return nil, errors.New("svd failed")
 	}
-	v := mat.NewDense(d, d, nil)
+	v := mat.NewDense(cols, cols, nil)
 	svd.VTo(v)
-	pc1 := make([]float64, d)
-	var norm float64
-	for i := 0; i < d; i++ {
-		pc1[i] = v.At(i, 0)
-		norm += pc1[i] * pc1[i]
+	comps := make([][]float64, n)
+	for i := 0; i < n; i++ {
+		comp := make([]float64, cols)
+		var norm float64
+		for j := 0; j < cols; j++ {
+			val := v.At(j, i)
+			comp[j] = val
+			norm += val * val
+		}
+		norm = math.Sqrt(norm)
+		if norm == 0 {
+			return nil, errors.New("zero norm")
+		}
+		for j := range comp {
+			comp[j] /= norm
+		}
+		comps[i] = comp
 	}
-	norm = math.Sqrt(norm)
-	if norm == 0 {
-		return nil, errors.New("zero norm")
-	}
-	for i := range pc1 {
-		pc1[i] /= norm
-	}
-	return pc1, nil
+	return comps, nil
 }
