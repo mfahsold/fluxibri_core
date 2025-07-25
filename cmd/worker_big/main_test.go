@@ -7,6 +7,7 @@ import (
 	"flag"
 	"log"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -251,5 +252,19 @@ func TestPrometheusAddrLogged(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("prometheus exporter address not logged")
+	}
+}
+
+func TestLoadConfigThreadsFallback(t *testing.T) {
+	t.Setenv("WORKER_THREADS", "")
+	cfg := loadConfig()
+	if cfg.threads != runtime.NumCPU() {
+		t.Fatalf("threads fallback: want %d got %d", runtime.NumCPU(), cfg.threads)
+	}
+
+	t.Setenv("WORKER_THREADS", "5")
+	cfg = loadConfig()
+	if cfg.threads != 5 {
+		t.Fatalf("threads override: want 5 got %d", cfg.threads)
 	}
 }
