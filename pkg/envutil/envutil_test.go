@@ -11,3 +11,17 @@ func TestGet(t *testing.T) {
 		t.Fatalf("got %q want def", v)
 	}
 }
+
+func TestInt(t *testing.T) {
+	t.Setenv("NUM", "42")
+	if v := Int("NUM", 1); v != 42 {
+		t.Fatalf("got %d want 42", v)
+	}
+	if v := Int("MISSING_INT", 7); v != 7 {
+		t.Fatalf("got %d want 7", v)
+	}
+	t.Setenv("BAD_INT", "oops")
+	if v := Int("BAD_INT", 5); v != 5 {
+		t.Fatalf("got %d want 5", v)
+	}
+}
