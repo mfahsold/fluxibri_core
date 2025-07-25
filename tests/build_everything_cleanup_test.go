@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +18,18 @@ func TestBuildEverythingCleanup(t *testing.T) {
 	if err := os.WriteFile(dockerPath, []byte("#!/usr/bin/env bash\necho \"$@\" >> \""+logFile+"\"\n"), 0o755); err != nil {
 		t.Fatalf("write docker stub: %v", err)
 	}
+
+	stub := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(tmpDir, name), []byte(content), 0o755); err != nil {
+			t.Fatalf("stub %s: %v", name, err)
+		}
+	}
+	realMktemp := testhelpers.EnsureTool(t, "mktemp")
+	realRm := testhelpers.EnsureTool(t, "rm")
+	realBash := testhelpers.EnsureTool(t, "bash")
+	stub("mktemp", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realMktemp))
+	stub("rm", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realRm))
+	stub("bash", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realBash))
 
 	script := `cleanup(){
   [[ ${REGISTRY_STARTED:-0} -eq 1 ]] && docker rm -f flux-registry >/dev/null || true
