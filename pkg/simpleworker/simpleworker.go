@@ -130,6 +130,9 @@ func loadConfig(opt Options) config {
 			threads = t
 		}
 	}
+	if threads <= 0 {
+		threads = runtime.NumCPU()
+	}
 	consumer := os.Getenv("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
