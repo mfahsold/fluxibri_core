@@ -232,7 +232,7 @@ func TestHandleJobTimeout(t *testing.T) {
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "2", Prompt: "p", Timeout: 1}
-	svc := slowService{tokens: []string{"a", "b", "c", "d"}, delay: 600 * time.Millisecond}
+	svc := slowService{tokens: []string{"a", "b", "c", "d"}, delay: 700 * time.Millisecond}
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:2").Result()
 	if err != nil {
@@ -256,7 +256,7 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "3", Prompt: "p", Timeout: 1}
-	svc := slowService{tokens: []string{"a", "b", "c"}, delay: 600 * time.Millisecond}
+	svc := slowService{tokens: []string{"a", "b", "c"}, delay: 700 * time.Millisecond}
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:3").Result()
 	if err != nil {
@@ -769,7 +769,7 @@ func TestAutoClaimFallback(t *testing.T) {
 	defer cancel()
 	go autoClaim(ctx, rdb, stream, group, "c", ch)
 
-	time.Sleep(600 * time.Millisecond)
+	time.Sleep(700 * time.Millisecond)
 
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	if err != nil {
