@@ -29,3 +29,52 @@ func TestEnsureIndexUsesMetric(t *testing.T) {
 		t.Fatalf("unexpected args %v", fc.calls[1])
 	}
 }
+
+func TestInfoToMapNestedRESP2(t *testing.T) {
+	// Simulate FT.INFO response encoded with RESP2 containing nested lists.
+	resp := []any{
+		"index_name", "idx",
+		"attributes", []any{
+			[]any{"identifier", "text"},
+			[]any{"identifier", "content"},
+		},
+	}
+	got, err := InfoToMap(resp)
+	if err != nil {
+		t.Fatalf("InfoToMap: %v", err)
+	}
+	want := map[string]any{
+		"index_name": "idx",
+		"attributes": []any{
+			map[string]any{"identifier": "text"},
+			map[string]any{"identifier": "content"},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unexpected map %v", got)
+	}
+}
+
+func TestInfoToMapNestedRESP3(t *testing.T) {
+	resp := map[string]any{
+		"index_name": "idx",
+		"attributes": []any{
+			[]any{"identifier", "text"},
+			[]any{"identifier", "content"},
+		},
+	}
+	got, err := InfoToMap(resp)
+	if err != nil {
+		t.Fatalf("InfoToMap: %v", err)
+	}
+	want := map[string]any{
+		"index_name": "idx",
+		"attributes": []any{
+			map[string]any{"identifier": "text"},
+			map[string]any{"identifier": "content"},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unexpected map %v", got)
+	}
+}
