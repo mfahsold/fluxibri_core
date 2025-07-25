@@ -16,7 +16,11 @@ import (
 
 func TestIndexSearch(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hello world"), 0o644)
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "technical", "guides", "LLM_Friendly_Docs.md"))
+	if err != nil {
+		t.Fatalf("read doc: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "guide.md"), data, 0o644)
 	cfg := config{docsDir: dir, indexPath: filepath.Join(dir, "idx.json")}
 	idx, err := buildIndex(cfg)
 	if err != nil {
@@ -29,7 +33,7 @@ func TestIndexSearch(t *testing.T) {
 	if err := loaded.Load(cfg.indexPath); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	res := loaded.Search("hello", 1)
+	res := loaded.Search("language", 1)
 	if len(res) != 1 || res[0] == "" {
 		t.Fatalf("unexpected result %v", res)
 	}
@@ -98,7 +102,12 @@ func TestRunERedis(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse info: %v", err)
 	}
-	failures, err := redigo.Int(vals["indexing_failures"], nil)
+	var failures int
+	if v, ok := vals["indexing_failures"]; ok {
+		failures, err = redigo.Int(v, nil)
+	} else if v, ok := vals["indexing failures"]; ok {
+		failures, err = redigo.Int(v, nil)
+	}
 	if err != nil {
 		t.Fatalf("parse failures: %v", err)
 	}

@@ -65,6 +65,14 @@ func InfoToMap(v any) (map[string]any, error) {
 	if !ok {
 		return nil, fmt.Errorf("unexpected type %T", v)
 	}
+	for k, v := range m {
+		if strings.Contains(k, " ") {
+			nk := strings.ReplaceAll(k, " ", "_")
+			if _, exists := m[nk]; !exists {
+				m[nk] = v
+			}
+		}
+	}
 	return m, nil
 }
 

@@ -161,7 +161,9 @@ func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 	if os.Getenv("HF_TOKEN") == "" {
 		logging.Logger.Sugar().Warnf("HF_TOKEN not set – private models may fail to download")
 	}
-	if err := rdb.Ping(ctx).Err(); err != nil {
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := rdb.Ping(pingCtx).Err(); err != nil {
 		return fmt.Errorf("redis ping: %w", err)
 	}
 	if err := rdb.Set(ctx, "_probe", "1", time.Second).Err(); err != nil {
