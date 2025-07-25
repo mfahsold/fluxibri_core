@@ -24,7 +24,7 @@ func TestEnsureIndexUsesMetric(t *testing.T) {
 	if err := EnsureIndex(context.Background(), fc, "idx"); err != nil {
 		t.Fatalf("EnsureIndex: %v", err)
 	}
-	want := []interface{}{"FT.CREATE", "idx", "ON", "HASH", "PREFIX", "1", "doc:", "SCHEMA", "text", "TEXT", "content", "VECTOR", "HNSW", "8", "TYPE", "FLOAT32", "DIM", "384", "DISTANCE_METRIC", "L2"}
+	want := []interface{}{"FT.CREATE", "idx", "ON", "HASH", "PREFIX", "1", "doc:", "SCHEMA", "text", "TEXT", "content", "VECTOR", "HNSW", "6", "TYPE", "FLOAT32", "DIM", "384", "DISTANCE_METRIC", "L2"}
 	if !reflect.DeepEqual(fc.calls[1], want) {
 		t.Fatalf("unexpected args %v", fc.calls[1])
 	}
