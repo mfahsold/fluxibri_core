@@ -1,16 +1,26 @@
 package policy
 
+import "math"
+
 // Policy tracks multiplicative weights for decision making.
 type Policy struct {
 	Alpha float64
 	Beta  float64
 	Gamma float64
 	eta   float64
+
+	steps int
+	dqn   *DQN
 }
 
 // New returns a Policy with default weights.
 func New() *Policy {
 	return &Policy{Alpha: 1, Beta: 1, Gamma: 1, eta: 0.1}
+}
+
+// AttachDQN enables RL fine-tuning using a small DQN agent.
+func (p *Policy) AttachDQN(d *DQN) {
+	p.dqn = d
 }
 
 // Utility computes the combined score for a bid.
@@ -46,6 +56,32 @@ func (p *Policy) Update(success bool) {
 	p.Alpha /= sum
 	p.Beta /= sum
 	p.Gamma /= sum
+}
+
+// updateWeights applies a gradient step from the RL agent.
+func (p *Policy) updateWeights(grad []float64) {
+	if len(grad) != 3 {
+		return
+	}
+	p.Alpha *= math.Exp(-p.eta * grad[0])
+	p.Beta *= math.Exp(-p.eta * grad[1])
+	p.Gamma *= math.Exp(-p.eta * grad[2])
+	sum := p.Alpha + p.Beta + p.Gamma
+	if sum > 0 {
+		p.Alpha /= sum
+		p.Beta /= sum
+		p.Gamma /= sum
+	}
+}
+
+// DQNUpdate invokes the attached DQN every 100 steps.
+func (p *Policy) DQNUpdate(state []float64, reward float64) {
+	p.steps++
+	if p.dqn == nil || p.steps%100 != 0 {
+		return
+	}
+	grad := p.dqn.Step(state, reward)
+	p.updateWeights(grad)
 }
 
 // Decay slowly nudges weights back to uniform.
