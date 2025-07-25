@@ -113,7 +113,13 @@ func TreeRetrieve(q Emb) []Emb {
 
 ## 4  Test Bench
 
-Evaluate recall on HotpotQA and NQ. Target sub‑200 ms latency and a 50–60 % boost in tokens per joule. Benchmarks compare flat, Y-only and Y+CbCr modes.
+The test bench ensures every optimisation truly lifts our hummingbird. Datasets are loaded with helper scripts so `go test -bench ./...` can replay the results locally or on the cluster.
+
+1. **Datasets** – Download HotpotQA and NaturalQuestions via `scripts/fetch_datasets.sh` and convert each entry to embeddings stored in Memvid format.
+2. **Benchmarks** – `go test -benchmem ./pkg/retriever -run Benchmark` executes flat search, Y-only and full YCbCr retrieval.
+3. **Metrics** – Prometheus scrapes `retrieve_latency_ms` and NVML power usage; results land in `tests/bench_results`.
+
+Target sub-200 ms latency and a 50–60% boost in tokens per joule.
 
 ## 5  Conclusion
 
@@ -121,3 +127,15 @@ Evaluate recall on HotpotQA and NQ. Target sub‑200 ms latency and a 50–60�
 
 YCbCr splitting, 4:2:0 compression and the √N context tree reduce memory from Θ(N·D) to Θ(N) persistent plus Θ(√N) cached. GPU decode takes under three milliseconds. Fluxibri’s warp core delivers around 60 % more tokens per joule without sacrificing retrieval quality.
 
+
+## 6 Implementation Plan
+
+*Steps to bring the warp core online.*
+
+1. **Module layout** – create `pkg/warpstore` for the PCA split and MP4 encoder.
+2. **Retrieval service** – extend `pkg/retriever` with a `WarpBackend` behind build tag `warp_core`.
+3. **Benchmark harness** – add `tests/warpbench_test.go` to drive the dataset runners and publish metrics.
+4. **CI hooks** – run `go test ./...` with `MEMVID_RS_BIN` optional and cache dataset samples.
+5. **Docs** – update the Quickstart and this guide once the first benchmarks pass.
+
+**Takeaway:** the plan keeps changes incremental so existing tests remain green while the new backend evolves.
