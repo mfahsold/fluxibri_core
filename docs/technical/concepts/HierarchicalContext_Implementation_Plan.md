@@ -9,10 +9,11 @@ updated: 2028-07-22
 
 *Tiny wings map out sturdy branches.*
 
-- `pkg/contexttree` introduces `HierarchicalContext`, `SummaryNode` and `LeafBlock`.
-- `BuildTree` divides tokens into blocks, embeds them and builds the summary tree.
-- `Retrieve` walks the tree using Y‑vectors, decoding Cb/Cr only when similarity falls below a threshold.
-- Hot summaries live in a `sync.Map`; leaves stream from disk or Redis when needed.
+ - `pkg/contexttree` introduces `HierarchicalContext`, `SummaryNode` and `LeafBlock`.
+ - `BuildTree` divides tokens into blocks, embeds them and builds the summary tree.
+ - `Retrieve` walks the tree using Y‑vectors, decoding Cb/Cr only when similarity falls below a threshold.
+ - Hot summaries live in a `sync.Map`; leaves stream from disk or Redis when needed.
+ - `pkg/contexttree/contexttree_test.go` verifies these basics with a tiny token slice so regressions surface quickly.
 
 **Takeaway:** the code forms a reusable package to keep roughly √N vectors in memory.
 
@@ -123,6 +124,7 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 - A Makefile drives dataset downloads, embedding jobs and index builds. The
   heavy lifting runs on the HPC cluster via a Slurm script so a single command
   replicates the entire pipeline.
+- These scripts live under `scripts/` and reference `docs/general/backlog.md` for progress tracking.
 - Results sync back into the repo under `tests/data` and feed `go test -bench`
   targets. CI jobs can replay the metrics locally or on the cluster.
 
@@ -150,6 +152,7 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 - Memvid compresses embeddings as MP4 frames, yielding 50–100× disk savings and <500 MB RAM for millions of chunks.
 - GPU JPEG decoders (nvJPEG with FFT-IDCT) deliver up to 50× speedups over CPU baselines.
 - Williams' square-root-space simulation inspires the √N tree with on-demand leaf reconstruction.
+- The open backlog in `docs/general/backlog.md` tracks these ideas and links to concrete issues for each phase.
 
 **Takeaway:** these studies converge into a single warp-core strategy.
 
@@ -161,6 +164,7 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 2. Y-channel summaries stay in RAM while Cb/Cr residuals live in Memvid.
 3. GPU workers decode residuals via nvJPEG and cuFFT, governed by NVML power readings.
 4. Redis caches hot summaries and query paths for reproducible benchmarks.
+5. Progress for each step mirrors the tasks under `docs/general/backlog.md`.
 
 **Takeaway:** the warp-core pairs graph retrieval with compact GPU-friendly storage.
 
