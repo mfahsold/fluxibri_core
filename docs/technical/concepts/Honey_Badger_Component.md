@@ -121,6 +121,34 @@ approximation chooses the highest marginal utility until the energy
 budget would be exceeded. Jobs rejected due to lack of headroom are the
 ones with the smallest utility drop.
 
+### Weight tuning and RL hook
+
+At steady load, the multiplicative update is sufficient:
+
+```math
+\theta_{k+1}=\theta_{k}\cdot\exp(-\eta \nabla U)
+```
+
+Every hundred jobs, a tiny DQN estimates the gradient of the utility
+with respect to temperature and miss rate. The adjusted parameters keep
+quality high when the datacentre cools down or the ambient power limit
+changes.
+
+### Auction pseudocode extension
+
+```go
+func updateWeights(u float64, grad []float64) {
+    for i := range theta {
+        theta[i] *= math.Exp(-eta * grad[i])
+    }
+}
+
+func dqnStep(state S, reward float64) {
+    // 16-neuron policy network, updated every 100 jobs
+    // pseudo placeholder for clarity
+}
+```
+
 ## Reference Pseudocode
 
 ```go
