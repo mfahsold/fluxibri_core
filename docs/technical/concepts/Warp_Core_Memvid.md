@@ -139,3 +139,31 @@ YCbCr splitting, 4:2:0 compression and the √N context tree reduce memory from 
 5. **Docs** – update the Quickstart and this guide once the first benchmarks pass.
 
 **Takeaway:** the plan keeps changes incremental so existing tests remain green while the new backend evolves.
+
+## 7 Warpstore API
+
+*A hummingbird sketches out the new entry points.*
+
+The `warpstore` package exposes:
+
+- `Build(path string, embeds [][]float32) (*Store, error)` – splits embeddings, encodes frames and returns a handle to the MP4.
+- `Query(q []float32, k int)` – fast Y-only search with optional refinement.
+
+The stub implementation lives under `pkg/warpstore`. Future iterations will add PCA via gonum and GPU-accelerated decode.
+
+## 8 Example Data Flow
+
+*One continuous wing beat describes the pipeline.*
+
+1. Documents are embedded with the local LLM and piped to `Build`.
+2. `Build` writes Y values to an ANN index and streams residuals into the MP4.
+3. During inference `Query` looks up the Y index, conditionally loads frames via nvJPEG and re-ranks in Go.
+4. The retrieval service formats the top results as context for the transformer.
+
+## 9 Future Research
+
+*The bird eyes untapped optimisations.*
+
+- Integrate cuFFT for batched IDCT on the GPU.
+- Extend the √N tree with a Bloom filter to skip empty branches.
+- Expose warp core metrics through Prometheus.
