@@ -59,6 +59,7 @@ sudo sysctl -w vm.overcommit_memory=1
     `Reuse: true` is enabled, set `TESTCONTAINERS_RYUK_DISABLED=1` (or `TC_HOST`)
     so Ryuk stays out of the way. The tests now use 60 s timeouts to detect stalled setups quickly.
   - **`.env` overrides test settings** → `go test` loads `.env` automatically in some packages. Call `config.Load()` with `NO_DOTENV=1` so `t.Setenv` values win.
+  - **Unknown index name** → the context builder pushes to `RS_INDEX_NAME` (default `emb_idx`). If `.env` changes this value, tests still query `emb_idx` and fail. Set `NO_DOTENV=1` or `RS_INDEX_NAME=emb_idx` during `go test`.
   - **Run tests with a clean environment** → `env -i PATH="$PATH" go test ./...` avoids leaking host variables.
 
 ## Networking issues
