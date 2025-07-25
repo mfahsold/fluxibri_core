@@ -1,6 +1,6 @@
 ---
 title: Retriever Service
-summary: Provide context over gRPC using RediSearch or Memvid.
+summary: Provide context over gRPC using RediSearch, Memvid or Warp.
 updated: 2025-07-28
 ---
 
@@ -15,9 +15,10 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | Variable | Description |
 | -------- | ----------- |
 | `RETRIEVER_PORT` | gRPC port to listen on (default `9001`) |
-| `CTX_STORE` | Retrieval backend: `memvid` or `redissearch` |
+| `CTX_STORE` | Retrieval backend: `memvid`, `warp` or `redissearch` |
 | `CTX_DOC_DIR` | Folder with documents to index |
 | `MEMVID_PATH` | MP4 file used by the Memvid backend (default `${CTX_DOC_DIR}/memvid.mp4`) |
+| `WARP_PATH` | Index file used by the Warp backend (default `${CTX_DOC_DIR}/warp.index`) |
 | `MEMVID_RS_BIN` | Optional path to the `memvid-rs` binary for encoding and search |
 | `RS_INDEX_NAME` | Name of the RediSearch index (default `emb_idx`) |
 | `REDIS_RS_HOST` | Host for RediSearch (fallback `REDIS_HOST`) |
@@ -25,7 +26,7 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 
 `fluxibri up` requires the Redis Stack container. Start it with `scripts/start_redis_stack.sh` (or `docker compose up redis`) before running the retriever. No local `redis-server` fallback is supported. The helper script resolves `REDIS_CONF` to an absolute path so Docker mounts the file correctly.
 Redis Stack already bundles the RediSearch module, so no extra files are needed. The startup helper verifies the container only when `CTX_STORE=redissearch`.
-Any other value still falls back to RediSearch without additional checks.
+Any other value still falls back to RediSearch without additional checks. The experimental `warp` backend requires the `warp_core` build tag and currently logs a stub message.
 
 `fluxibri up` creates the index after the module loads, so you rarely need
 to run `setup_rs_index` manually. Use the command only when you want to rebuild

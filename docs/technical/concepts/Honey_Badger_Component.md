@@ -1,7 +1,7 @@
 ---
 title: Honey Badger Negotiator
 summary: Energy-aware scheduler for Fluxibri's worker swarm with BFT-style coordination.
-updated: 2025-07-25
+updated: 2028-07-27
 ---
 *Our nimble hummingbird surveys the field, ready to barter watts for wisdom.*
 
@@ -27,6 +27,55 @@ The weights adapt via multiplicative updates so the system reacts to daily load 
 2. **RL layer** tunes α, β, γ with a small DQN.
 3. **Knapsack auction** ranks bids by marginal utility.
 4. **Decision RPC** tells workers whether they may run.
+5. **Negotiation cost** stays `O(W log W)` so hundreds of workers settle within a millisecond.
+
+### Mermaid Sketch
+
+```mermaid
+graph TD
+   subgraph HB[Honey Badger]
+       P[Power Sensor (NVML)]
+       Q[QoS Metrics]
+       RL[MWU+DQN]
+       KS[Knapsack Auction]
+       P --> RL
+       Q --> RL
+       RL --> KS
+   end
+   subgraph Worker Swarm
+       W1[Worker_i]:::w
+       W2[Worker_j]:::w
+       W3[...]:::w
+   end
+   KS -->|grants| W1
+   KS --> W2
+   KS --> W3
+   W1 -->|bids| KS
+   W2 -->|bids| KS
+   W3 -->|bids| KS
+   classDef w fill:#fdf6e3,stroke:#657b83;
+```
+
+### Telemetry Path
+
+1. **NVML** samples power every 100 ms.
+2. The Go binding `gonvml` streams readings into a channel.
+3. Honey Badger sums the wattage across GPUs and compares it with the budget.
+
+### Worker API
+
+```protobuf
+message Bid {
+  string worker_id    = 1;
+  float  exp_energy   = 2; // Joule
+  float  exp_latency  = 3; // ms
+  float  exp_quality  = 4; // 0..1
+  bytes  ctx_hash     = 5; // for dedup
+}
+service HoneyNegotiator {
+  rpc SubmitBid(Bid) returns (Decision);
+}
+```
 
 ## Implementation Plan
 

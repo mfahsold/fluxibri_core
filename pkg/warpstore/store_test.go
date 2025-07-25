@@ -8,6 +8,9 @@ func TestBuildAndQuery(t *testing.T) {
 	if err != nil || store == nil {
 		t.Fatalf("build failed: %v %v", store, err)
 	}
+	if len(store.cbcr) != 3 {
+		t.Fatalf("cbcr missing: %v", store.cbcr)
+	}
 	res, err := store.Query([]float32{2, 2}, 1)
 	if err != nil {
 		t.Fatalf("query error: %v", err)
