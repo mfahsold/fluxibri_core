@@ -57,9 +57,32 @@ func EnsureIndex(ctx context.Context, rdb cmdAble, name string) error {
 // InfoToMap converts the result of `FT.INFO` into a map regardless of whether
 // Redis responds with RESP2 (slice) or RESP3 (map) encoding.
 func InfoToMap(v any) (map[string]any, error) {
+	out, err := toMapVal(v)
+	if err != nil {
+		return nil, err
+	}
+	m, ok := out.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T", v)
+	}
+	return m, nil
+}
+
+// toMapVal recursively converts nested RESP structures into Go values.
+// Lists of alternating keys and values become maps while all other lists remain
+// slices. Maps are converted to map[string]any when possible.
+func toMapVal(v any) (any, error) {
 	switch val := v.(type) {
 	case map[string]any:
-		return val, nil
+		m := make(map[string]any, len(val))
+		for k, v := range val {
+			conv, err := toMapVal(v)
+			if err != nil {
+				return nil, err
+			}
+			m[k] = conv
+		}
+		return m, nil
 	case map[any]any:
 		m := make(map[string]any, len(val))
 		for k, v := range val {
@@ -67,16 +90,44 @@ func InfoToMap(v any) (map[string]any, error) {
 			if !ok {
 				return nil, fmt.Errorf("non-string key %T", k)
 			}
-			m[ks] = v
+			conv, err := toMapVal(v)
+			if err != nil {
+				return nil, err
+			}
+			m[ks] = conv
 		}
 		return m, nil
 	case []any:
-		m := make(map[string]any, len(val)/2)
-		for i := 0; i+1 < len(val); i += 2 {
-			m[fmt.Sprint(val[i])] = val[i+1]
+		if len(val)%2 == 0 {
+			asMap := true
+			for i := 0; i < len(val); i += 2 {
+				if _, ok := val[i].(string); !ok {
+					asMap = false
+					break
+				}
+			}
+			if asMap {
+				m := make(map[string]any, len(val)/2)
+				for i := 0; i+1 < len(val); i += 2 {
+					conv, err := toMapVal(val[i+1])
+					if err != nil {
+						return nil, err
+					}
+					m[val[i].(string)] = conv
+				}
+				return m, nil
+			}
 		}
-		return m, nil
+		s := make([]any, len(val))
+		for i, e := range val {
+			conv, err := toMapVal(e)
+			if err != nil {
+				return nil, err
+			}
+			s[i] = conv
+		}
+		return s, nil
 	default:
-		return nil, fmt.Errorf("unexpected type %T", v)
+		return val, nil
 	}
 }
