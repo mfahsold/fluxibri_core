@@ -30,13 +30,20 @@ The weights adapt via multiplicative updates so the system reacts to daily load 
 
 ## Implementation Plan
 
-1. **Prototype** Go package `pkg/honeybadger` with NVML polling and a bid struct.
-2. **gRPC service** `HoneyNegotiator` returns slices or rejections.
-3. **Unit tests** spawn mock workers to test budget enforcement.
-4. **Integration** connect to the existing `scheduler` package.
-5. **Benchmark** energy savings versus the current flat scheduler.
+1. **Create `pkg/honeybadger`** with three subpackages:
+   - `sensor` streams NVML and RAPL watts.
+   - `auction` holds `Bid` and the greedy knapsack logic.
+   - `policy` maintains `(α,β,γ)` weights and exposes `Decide(ctx, Bid)`.
+2. **Expose a gRPC API** `HoneyNegotiator` with two calls:
+   - `SubmitBid` returns a granted slice or a rejection.
+   - `UpdateBudget` lets the Energy Manager adjust the watt cap.
+3. **Persist weights** under `/var/lib/fluxibri/hb_weights.json` and update them via MWU and a lightweight DQN.
+4. **Integrate NodeRegistry** so each bid maps to a known worker and GPU index. The orchestrator calls `policy.Decide` before launching jobs.
+5. **Extend metrics** with `tokens_per_watt` and `budget_headroom` gauges.
+6. **Test suite** simulates 32 workers with random bids to verify budget enforcement.
+7. **Benchmark** 10 k HotpotQA queries at a 200 W limit against the current flat scheduler.
 
-**Takeaway:** An incremental Go module lets us evaluate the concept without disrupting existing jobs.
+**Takeaway:** A structured package layout keeps the component small yet ready for real-world budgets.
 
 ## Competitive Landscape
 
@@ -104,7 +111,9 @@ func pick(set []Bid, maxE float64) []Bid {
 
 ## Next Steps
 
-1. Build the prototype under `pkg/honeybadger` with mock sensors.
-2. Integrate gRPC service to receive bids and respond with decisions.
-3. Benchmark under a 200‑Watt budget to compare against the flat scheduler.
-4. Review potential trademark issues for the Honey Badger name and pick an OSS licence.
+1. Implement the sensor and auction packages with unit tests.
+2. Wire the gRPC service to the Energy Manager’s `UpdateBudget` call.
+3. Integrate `policy.Decide` in the orchestrator’s worker selection.
+4. Record `tokens_per_watt` metrics in Prometheus.
+5. Benchmark under a 200 W limit and evaluate against the flat scheduler.
+6. Confirm trademark status for the Honey Badger name and finalise the licence.
