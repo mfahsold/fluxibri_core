@@ -120,8 +120,9 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - **Deep Research** expands this idea with an autonomous planning agent. The agent decomposes complex questions, triggers multiple backchannel searches and merges the snippets into a sourced answer. A self-reflection loop checks each draft before returning the final response. See [Deep Research](technical/concepts/Deep_Research.md) for the planned architecture.
 - Ragnarök provides a repeatable benchmark suite for RAG systems. Integrating it early will show progress on retrieval quality. See [arXiv:2406.16828](https://arxiv.org/abs/2406.16828).
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
- - Hybrid or parallel retrieval modes could query Memvid and RediSearch in tandem to mix speed and recall.
- - A small `memvid inspect` CLI now prints index statistics and sample entries for debugging.
+- Hybrid or parallel retrieval modes could query Memvid and RediSearch in tandem to mix speed and recall.
+- A small `memvid inspect` CLI now prints index statistics and sample entries for debugging.
+- Maintain a watchlist for MP4 vector stores and GPU decode libraries. Track Memvid, Pinecone, Weaviate, Zilliz and Qdrant for MP4 or GPU features and update the [Warp-Core Competitive Landscape](technical/concepts/Warp_Core_Competitive_Landscape.md) quarterly.
 - Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`[^11].
 - Implement the √N context tree (**HierarchicalContext**) so only Y-vectors stay in RAM.
   - Parent nodes keep PCA summaries while leaves store compressed Cb/Cr residuals.
