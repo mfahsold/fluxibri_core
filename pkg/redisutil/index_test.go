@@ -88,29 +88,31 @@ func TestEnsureIndexIdempotent(t *testing.T) {
 		t.Fatalf("ensure2: %v", err)
 	}
 
-	info, err := rdb.Do(ctx, "FT.INFO", "emb_idx").Slice()
+	res, err := rdb.Do(ctx, "FT.INFO", "emb_idx").Result()
 	if err != nil {
 		t.Fatalf("info: %v", err)
 	}
+	vals, err := InfoToMap(res)
+	if err != nil {
+		t.Fatalf("parse info: %v", err)
+	}
 	fields := map[string]struct{}{}
-	for i := 0; i+1 < len(info); i += 2 {
-		key, ok := info[i].(string)
+	for _, key := range []string{"attributes", "fields"} {
+		attr, ok := vals[key]
 		if !ok {
 			continue
 		}
-		if key == "attributes" || key == "fields" {
-			attrs, _ := info[i+1].([]interface{})
-			for _, a := range attrs {
-				parts, _ := a.([]interface{})
-				for j := 0; j+1 < len(parts); j += 2 {
-					k, ok := parts[j].(string)
-					if !ok {
-						continue
-					}
-					if k == "attribute" || k == "identifier" || k == "name" {
-						if v, ok := parts[j+1].(string); ok {
-							fields[v] = struct{}{}
-						}
+		attrs, _ := attr.([]any)
+		for _, a := range attrs {
+			parts, _ := a.([]any)
+			for j := 0; j+1 < len(parts); j += 2 {
+				k, ok := parts[j].(string)
+				if !ok {
+					continue
+				}
+				if k == "attribute" || k == "identifier" || k == "name" {
+					if v, ok := parts[j+1].(string); ok {
+						fields[v] = struct{}{}
 					}
 				}
 			}
