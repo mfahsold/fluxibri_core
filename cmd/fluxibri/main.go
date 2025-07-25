@@ -160,6 +160,8 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 		args = append(args, conf)
 	}
 	args = append(args, "--port", strconv.Itoa(port))
+	dataDir := filepath.Join(".", "redis_data")
+	args = append(args, "--dir", dataDir)
 
 	_ = bin // modules now baked into redis-stack image
 	return args, nil
