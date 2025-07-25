@@ -620,6 +620,22 @@ func (h *cmdHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.Proc
 	}
 }
 
+type failXAHook struct{}
+
+func (failXAHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "xautoclaim" {
+			return fmt.Errorf("ERR unknown command 'XAUTOCLAIM'")
+		}
+		return next(ctx, cmd)
+	}
+}
+
+func (failXAHook) DialHook(next redis.DialHook) redis.DialHook { return next }
+func (failXAHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
 func TestClaimPendingXA(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -650,6 +666,31 @@ func TestClaimPendingXA(t *testing.T) {
 	}
 }
 
+func TestClaimPendingXAFallback(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb.AddHook(failXAHook{})
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
+
+	claimPendingXA(context.Background(), rdb, stream, group, "c", nil)
+
+	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
+	if err != nil {
+		t.Fatalf("xpending: %v", err)
+	}
+	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c" {
+		t.Fatalf("unexpected pending %#v", pend)
+	}
+}
+
 func TestAutoClaim(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -675,6 +716,36 @@ func TestAutoClaim(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("timeout")
+	}
+}
+
+func TestAutoClaimFallback(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb.AddHook(failXAHook{})
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": `{"job_id":"1","prompt":"p"}`}}).Result()
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
+
+	ch := make(chan string)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go autoClaim(ctx, rdb, stream, group, "c", ch)
+
+	time.Sleep(600 * time.Millisecond)
+
+	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
+	if err != nil {
+		t.Fatalf("xpending: %v", err)
+	}
+	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c" {
+		t.Fatalf("unexpected pending %#v", pend)
 	}
 }
 

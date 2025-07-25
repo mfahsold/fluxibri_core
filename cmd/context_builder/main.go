@@ -144,7 +144,7 @@ func pushToRedis(idx *Index) error {
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
 	if err := redisutil.EnsureIndex(ctx, rdb, index); err != nil {
-		return err
+		return fmt.Errorf("ensure index: %w", err)
 	}
 	for i, d := range idx.Docs {
 		id := fmt.Sprintf("doc:%d", i)
