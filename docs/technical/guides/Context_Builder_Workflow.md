@@ -44,7 +44,7 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    go run ./cmd/retriever
    ```
 
-   The service uses `CTX_STORE` to pick `redissearch` or the experimental `memvid` backend.
+   The service uses `CTX_STORE` to pick `redissearch`, `memvid` or the new `warp` backend.
    To enable the optional HNSW index compile with:
    ```bash
    go build -tags memvid_hnsw ./cmd/retriever
@@ -67,8 +67,9 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
 
 Fluxibri keeps the index minimal so even tiny devices can store it. By default
 the retriever relies on **RediSearch**. Set `CTX_STORE=memvid` to encode snippets
-into a compressed MP4 file and load them directly from memory. A **Qdrant**
-backend will soon provide full embedding search without external scripts.
+into a compressed MP4 file or `CTX_STORE=warp` when the `warp_core` build tag is
+enabled. A **Qdrant** backend will soon provide full embedding search without
+external scripts.
 
 ## RAG Flow
 
