@@ -1,7 +1,9 @@
 ---
 title: Manual Smoke Tests
 summary: Quick commands to verify basic functions.
+
 updated: 2025-07-24
+
 ---
 
 *A hummingbird flutters to verify the basics.*
