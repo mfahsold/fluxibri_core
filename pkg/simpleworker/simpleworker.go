@@ -346,6 +346,8 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			logging.Logger.Sugar().Fatal(err)
 		}
 	}
+	// Claim any orphaned jobs before entering the main loop.
+	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, 0)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -604,8 +606,12 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 		MinIdle:  0,
 		Count:    10,
 	}).Result()
-	if err != nil && err != redis.Nil {
-		logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+	if err != nil {
+		if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
+			claimPending(ctx, rdb, stream, group, consumer, 0)
+		} else {
+			logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+		}
 		return
 	}
 	for _, m := range msgs {
@@ -642,7 +648,9 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 			}).Result()
 			cancel()
 			if err != nil {
-				if err != redis.Nil {
+				if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
+					claimPending(ctx, rdb, stream, group, consumer, 0)
+				} else {
 					logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 				}
 				break

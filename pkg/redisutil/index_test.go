@@ -97,24 +97,63 @@ func TestEnsureIndexIdempotent(t *testing.T) {
 		t.Fatalf("parse info: %v", err)
 	}
 	fields := map[string]struct{}{}
-	for _, key := range []string{"attributes", "fields"} {
-		attr, ok := vals[key]
-		if !ok {
-			continue
-		}
-		attrs, _ := attr.([]any)
-		for _, a := range attrs {
-			parts, _ := a.([]any)
+	addField := func(v any) {
+		if parts, ok := v.([]any); ok {
 			for j := 0; j+1 < len(parts); j += 2 {
 				k, ok := parts[j].(string)
 				if !ok {
 					continue
 				}
 				if k == "attribute" || k == "identifier" || k == "name" {
-					if v, ok := parts[j+1].(string); ok {
-						fields[v] = struct{}{}
+					if s, ok := parts[j+1].(string); ok {
+						fields[s] = struct{}{}
 					}
 				}
+			}
+			return
+		}
+		if m, ok := v.(map[string]any); ok {
+			for mk, mv := range m {
+				if mk == "attribute" || mk == "identifier" || mk == "name" {
+					if s, ok := mv.(string); ok {
+						fields[s] = struct{}{}
+					}
+				}
+			}
+			return
+		}
+		if m, ok := v.(map[any]any); ok {
+			for mk, mv := range m {
+				ks, ok := mk.(string)
+				if !ok {
+					continue
+				}
+				if ks == "attribute" || ks == "identifier" || ks == "name" {
+					if s, ok := mv.(string); ok {
+						fields[s] = struct{}{}
+					}
+				}
+			}
+			return
+		}
+	}
+	for _, key := range []string{"attributes", "fields"} {
+		attr, ok := vals[key]
+		if !ok {
+			continue
+		}
+		switch attrs := attr.(type) {
+		case []any:
+			for _, a := range attrs {
+				addField(a)
+			}
+		case map[string]any:
+			for _, v := range attrs {
+				addField(v)
+			}
+		case map[any]any:
+			for _, v := range attrs {
+				addField(v)
 			}
 		}
 	}
