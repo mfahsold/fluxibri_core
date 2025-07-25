@@ -53,3 +53,30 @@ func EnsureIndex(ctx context.Context, rdb cmdAble, name string) error {
 	}
 	return nil
 }
+
+// InfoToMap converts the result of `FT.INFO` into a map regardless of whether
+// Redis responds with RESP2 (slice) or RESP3 (map) encoding.
+func InfoToMap(v any) (map[string]any, error) {
+	switch val := v.(type) {
+	case map[string]any:
+		return val, nil
+	case map[any]any:
+		m := make(map[string]any, len(val))
+		for k, v := range val {
+			ks, ok := k.(string)
+			if !ok {
+				return nil, fmt.Errorf("non-string key %T", k)
+			}
+			m[ks] = v
+		}
+		return m, nil
+	case []any:
+		m := make(map[string]any, len(val)/2)
+		for i := 0; i+1 < len(val); i += 2 {
+			m[fmt.Sprint(val[i])] = val[i+1]
+		}
+		return m, nil
+	default:
+		return nil, fmt.Errorf("unexpected type %T", v)
+	}
+}
