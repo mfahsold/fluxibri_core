@@ -24,3 +24,12 @@ func WithPath(t *testing.T, dir string) func() {
 	t.Setenv("PATH", dir+":"+old)
 	return func() { t.Setenv("PATH", old) }
 }
+
+// WithPathOnly sets PATH to dir and returns a cleanup function
+// that restores the previous value.
+func WithPathOnly(t *testing.T, dir string) func() {
+	t.Helper()
+	old := os.Getenv("PATH")
+	t.Setenv("PATH", dir)
+	return func() { t.Setenv("PATH", old) }
+}
