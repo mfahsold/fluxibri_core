@@ -80,6 +80,9 @@ func TestRunERedis(t *testing.T) {
 	t.Setenv("CTX_INDEX_REDIS", "1")
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port)
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("REDIS_RS_HOST", host)
+	t.Setenv("REDIS_RS_PORT", port)
 
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
 		t.Fatalf("write doc: %v", err)
