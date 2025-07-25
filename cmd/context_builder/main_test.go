@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -11,7 +12,9 @@ import (
 	"time"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
-	"github.com/gomodule/redigo/redis"
+	redigo "github.com/gomodule/redigo/redis"
+	"github.com/mfahsold/llm_local/pkg/redisutil"
+	goredis "github.com/redis/go-redis/v9"
 )
 
 func TestIndexSearch(t *testing.T) {
@@ -71,7 +74,7 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	addr = fmt.Sprintf("127.0.0.1:%d", port)
 	ready := false
 	for i := 0; i < 50; i++ {
-		c, err := redis.Dial("tcp", addr)
+		c, err := redigo.Dial("tcp", addr)
 		if err == nil {
 			_ = c.Close()
 			ready = true
@@ -130,24 +133,19 @@ func TestRunERedis(t *testing.T) {
 		t.Fatalf("RunE failed: %v", err)
 	}
 
-	c, err := redis.Dial("tcp", addr)
-	if err != nil {
-		t.Fatalf("redis dial: %v", err)
-	}
+	c := goredis.NewClient(&goredis.Options{Addr: addr})
 	defer func() { _ = c.Close() }()
-	info, err := redis.Values(c.Do("FT.INFO", "emb_idx"))
+	res, err := c.Do(context.Background(), "FT.INFO", "emb_idx").Result()
 	if err != nil {
 		t.Fatalf("FT.INFO: %v", err)
 	}
-	var failures int
-	for i := 0; i < len(info)-1; i += 2 {
-		if fmt.Sprint(info[i]) == "indexing_failures" {
-			failures, err = redis.Int(info[i+1], nil)
-			if err != nil {
-				t.Fatalf("parse failures: %v", err)
-			}
-			break
-		}
+	vals, err := redisutil.InfoToMap(res)
+	if err != nil {
+		t.Fatalf("parse info: %v", err)
+	}
+	failures, err := redigo.Int(vals["indexing_failures"], nil)
+	if err != nil {
+		t.Fatalf("parse failures: %v", err)
 	}
 	if failures != 0 {
 		t.Fatalf("indexing failures: %d", failures)
