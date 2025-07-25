@@ -372,11 +372,14 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
   Steps: `contexttree` package → GPU decode → PebbleScheduler → Redis cache → benchmark suite.
 
 - Roll out the full **HierarchicalContext** module in five phases:
-  - Phase 1: create `pkg/contexttree` with `BuildTree` and `Retrieve`.
+  - ✔ Phase 1: create `pkg/contexttree` with `BuildTree` and `Retrieve`.
   - Phase 2: decode Cb/Cr residuals via nvJPEG/cuFFT with CPU fallbacks.
   - Phase 3: add a `PebbleScheduler` service for distributed tasks.
   - Phase 4: extend the Redis cache with summary and leaf keys plus TTLs.
   - Phase 5: benchmark HotpotQA and NQ to measure recall, latency and power.
+  - **Phase 6:** ship a reproducible test harness. Script the end‑to‑end
+    pipeline from dataset ingestion to HPC embedding jobs so the benchmark suite
+    runs in CI as well as on the cluster.
 
 - Document the user-centric extension in [Fluxibri_MVP_Extension_v0.3](../technical/concepts/Fluxibri_MVP_Extension_v0.3.md) and track the QoS governor work.
 - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
