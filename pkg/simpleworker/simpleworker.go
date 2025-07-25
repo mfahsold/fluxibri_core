@@ -346,19 +346,6 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			logging.Logger.Sugar().Fatal(err)
 		}
 	}
-	go func() {
-		t := time.NewTicker(500 * time.Millisecond)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer)
-			}
-		}
-	}()
-
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -375,6 +362,18 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 
 	idCh := make(chan string, 100)
 	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+	go func() {
+		t := time.NewTicker(500 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+			}
+		}
+	}()
 	if ready != nil {
 		select {
 		case ready <- struct{}{}:
@@ -575,7 +574,7 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		// retry with auto claim when no entries were returned but
 		// the stream still contains messages
 		if n, _ := rdb.XLen(opCtx, stream).Result(); n > 0 {
-			claimPendingXA(ctx, rdb, stream, group, consumer)
+			claimPendingXA(ctx, rdb, stream, group, consumer, nil)
 		}
 		return
 	}
@@ -594,10 +593,10 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}
 }
 
-func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string) {
+func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
 	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 	defer cancel()
-	_, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
+	msgs, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
 		Stream:   stream,
 		Group:    group,
 		Consumer: consumer,
@@ -607,6 +606,17 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 	}).Result()
 	if err != nil && err != redis.Nil {
 		logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+		return
+	}
+	for _, m := range msgs {
+		if out == nil {
+			continue
+		}
+		select {
+		case out <- m.ID:
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
