@@ -1,7 +1,7 @@
 ---
 title: Web UI
 summary: Launch the experimental interface and check its features.
-updated: 2025-09-01
+updated: 2025-07-12
 ---
 
 # Web UI
@@ -10,7 +10,7 @@ A tiny hummingbird invites you to click around.
 
 ## Start the interface
 
-Run `./fluxibri up --webui` to build the stack and serve `webui/static` on `${WEBUI_PORT:-8080}`. Without Docker, `go run ./cmd/webui` launches the same fasthttp stub.
+Run `fluxibri devstack --webui` to build the stack and serve `webui/static` on `${WEBUI_PORT:-8080}`. Without Docker, `go run ./cmd/webui` launches the same fasthttp stub.
 
 `go build ./cmd/webui` fails because a `webui/` directory already exists for the static files. Provide a different output name or install the binary to avoid conflicts:
 
