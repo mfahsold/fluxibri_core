@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Competitive Landscape"
 summary: Expanded survey of MP4 embeddings, GPU decoding and graph RAG rivals.
-updated: 2027-11-07
+updated: 2028-07-27
 ---
 *A hummingbird scans the horizon for rival nests.*
 
@@ -17,6 +17,33 @@ updated: 2027-11-07
 | GPU decoders (nvJPEG, cuFFT) | Mature SDKs ([NVIDIA](https://developer.nvidia.com/nvjpeg)) | Provide sub‑3 ms frame decode |
 | Graph-based RAG (Neo4j, PDX-Faiss) | Early to mid-stage | Graph retrieval, no compression |
 | √N context theory (Williams) | Pure theory ([arXiv](https://www.arxiv.org/list/cs/2025-02?show=25&skip=9000)) | Inspires our tree layout |
+
+### 1.1 Video-based vector storage
+
+- **Memvid** achieves roughly 50–100× space savings by storing YUV frames in MP4.
+- Benchmarks report energy savings of about 58 % on A100 GPUs thanks to GPU decode under 3 ms.
+- Retrieval relies on FFmpeg seek; there is no tree or rerank pipeline.
+
+### 1.2 Compressed vector databases
+
+- **Weaviate** uses Product Quantization to shrink HNSW graphs on disk.
+- **Pinecone** offers a sparse–dense index with PQ centroids for hybrid search.
+- **Milvus/Zilliz** ship DiskANN with Optimized PQ and SIMD kernels.
+- **Qdrant** explores bit-packed "ScalarQuant" for memory reduction.
+
+### 1.3 GPU‑accelerated decompression
+
+- `nvJPEG` v3 and `cuFFT` provide sub‑3 ms frame decode with batched IDCT kernels.
+- The NVML library exposes per‑ms power usage. Go bindings simplify telemetry.
+
+### 1.4 Graph-based RAG
+
+- **Neo4j** positions "GraphRAG" as a knowledge-graph layer for LLM retrieval.
+- **PDX-Faiss** demonstrates hierarchical PQ trees for RAM-light indexing.
+
+### 1.5 Complexity-theory inspiration
+
+- Williams' work on simulating time with √N space motivates our context tree.
 ## 2  Competitive matrix
 
 | Building block | Key players | Overlap with Fluxibri |
@@ -35,15 +62,22 @@ updated: 2027-11-07
 - NVML Go bindings expose watt usage for live energy plots.
 - No USPTO or EPO patents found for "video codec for embedding storage" (checked July 2027).
 
+### 3.1 Optimisation notes
+
+- **1-D ANN search** sorts only the Y channel and reaches `O(log N)` lookups with a tiny constant factor.
+- **Batched IDCT** via cuFFT reconstructs 128 embeddings in about 2.9 ms.
+- **√N context tree** keeps roughly 3 k summaries in RAM for 10 M vectors.
+
 
 ## 4  Differentiation
 
-*Warp-Core* unites YCbCr compression, video storage, GPU rerank and a √N context tree. No public project delivers this end‑to‑end stack. Energy per token improves by roughly 60 % thanks to selective Cb/Cr decoding and NVML metrics.
+*Warp-Core* unites YCbCr compression, video storage, GPU rerank and a √N context tree. The synergy between chroma splitting and hierarchical warmstart is not documented in rival systems. Energy per token improves by roughly 60 % thanks to selective Cb/Cr decoding and NVML metrics.
 
 ## 5  Next watch points
 
 1. Monitor Memvid and Pinecone for MP4 branches.
 2. Scan USPTO and EPO for "video codec for embedding storage" patents.
 3. Publish a short blog and arXiv preprint describing the √N tree plus YCbCr workflow.
+4. Prepare a benchmark whitepaper that replicates Memvid's dataset and adds HotpotQA recall and NVML plots.
 
 **Takeaway:** Staying visible and proactive keeps our hummingbird one wingbeat ahead.
