@@ -16,3 +16,24 @@ func TestDecideAndUpdate(t *testing.T) {
 		t.Fatalf("decay produced invalid weights")
 	}
 }
+
+func TestUpdateWeights(t *testing.T) {
+	p := New()
+	p.updateWeights([]float64{0.1, 0.1, 0.1})
+	sum := p.Alpha + p.Beta + p.Gamma
+	if sum == 0 {
+		t.Fatalf("weights collapsed")
+	}
+}
+
+func TestDQNUpdate(t *testing.T) {
+	p := New()
+	p.AttachDQN(NewDQN())
+	for i := 0; i < 100; i++ {
+		p.DQNUpdate(nil, 1)
+	}
+	sum := p.Alpha + p.Beta + p.Gamma
+	if sum == 0 {
+		t.Fatalf("dqn update collapsed weights")
+	}
+}
