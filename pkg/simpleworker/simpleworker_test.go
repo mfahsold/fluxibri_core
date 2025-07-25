@@ -352,7 +352,7 @@ func TestRunIntegration(t *testing.T) {
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
 	go func() { _ = srv.Serve(lis) }()
-	defer srv.Stop()
+	t.Cleanup(srv.Stop)
 
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
 	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
@@ -366,7 +366,7 @@ func TestRunIntegration(t *testing.T) {
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	t.Cleanup(cancel)
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	done := make(chan struct{})
 	ready := make(chan struct{})
@@ -374,6 +374,7 @@ func TestRunIntegration(t *testing.T) {
 		Run(ctx, opt, ready)
 		close(done)
 	}()
+	t.Cleanup(func() { cancel(); <-done })
 
 	<-ready
 
@@ -542,6 +543,7 @@ func TestPrometheusAddr(t *testing.T) {
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
 	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
 	done := make(chan struct{})
 	ready := make(chan struct{})
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
@@ -549,6 +551,7 @@ func TestPrometheusAddr(t *testing.T) {
 		_ = Run(ctx, opt, ready)
 		close(done)
 	}()
+	t.Cleanup(func() { cancel(); <-done })
 	<-ready
 	addr := th.WaitForMetricsAddr(t)
 	_, port, err := net.SplitHostPort(addr)
