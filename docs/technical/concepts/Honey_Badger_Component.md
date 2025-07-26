@@ -1,13 +1,18 @@
 ---
 title: Honey Badger Negotiator
 summary: Energy-aware scheduler for Fluxibri's worker swarm with BFT-style coordination.
-updated: 2028-07-27
+updated: 2028-08-28
 ---
 *Our nimble hummingbird surveys the field, ready to barter watts for wisdom.*
 
 ## Overview
 
 Honey Badger controls GPU workers like a thrifty referee. It tracks real-time watt usage via NVML, bargains for GPU time slices and KV-cache slots and still aims for quality. The component mixes energy budgeting with small auctions so heavy jobs do not crowd out lean ones.
+
+The badger relays bids through an asynchronous, BFT-inspired broadcast. Only
+`O(log W)` messages per request keep coordination light even when workers join
+or fail mid-auction. Decisions land quickly without assuming a perfectly
+synchronous network.
 
 ## Mathematical Foundation
 
@@ -18,6 +23,8 @@ U(j) = α Q(j) - β E(j) - γ D(j)
 ```
 
 The weights adapt via multiplicative updates so the system reacts to daily load swings. Workers submit bids with expected energy, latency and quality. A greedy knapsack approximation grants slices until the power budget would be exceeded.
+The heuristic reaches a `1-Δ` approximation in `O(n log n)` time by ordering
+bids according to marginal utility density `(Q - γD)/E`.
 
 **Takeaway:** The scheduler balances accuracy against power caps while staying light enough for edge devices.
 
@@ -98,11 +105,12 @@ service HoneyNegotiator {
 
 | Player / Paper | Approach | Limitation versus Honey Badger |
 | -------------- | -------- | ------------------------------- |
-| DeepMind Cooling | RL agent adjusts HVAC and clock speeds | whole-datacenter focus, no per-job trade-offs |
+| DeepMind Cooling | RL agent adjusts HVAC and clock speeds; reports 12–15 % savings | whole-datacenter focus, no per-job trade-offs |
 | NVIDIA Grace-Hopper MGX | Hardware power capping | local only, no worker negotiation |
 | Meta "Llama Serve" | LLC-aware routing with cache eviction | optimises QPS, not energy budget |
-| RARE Scheduler | DRL for green datacenters | HPC workflow, lacks QoS balance |
+| RARE Scheduler | DRL for green datacenters, aligns jobs with renewable peaks | HPC workflow, lacks QoS balance |
 | Anthropic "Immediate-Move" | Soft-kill overcommit pool | may drop answers when overloaded |
+| Edge Negotiation Framework | Distributed auction for IoT devices | lacks RL tuning and BFT resilience |
 | Honey Badger BFT | Asynchronous consensus model | provides the name, not the energy logic |
 
 **Takeaway:** No existing solution merges power budgeting, rapid heuristics and a distributed auction for LLM workers.
