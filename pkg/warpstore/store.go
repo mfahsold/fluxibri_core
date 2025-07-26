@@ -2,8 +2,11 @@ package warpstore
 
 import (
 	"encoding/gob"
+	"fmt"
 	"os"
 	"sort"
+
+	"github.com/mfahsold/llm_local/pkg/contexttree"
 )
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
@@ -15,6 +18,7 @@ type Store struct {
 	u3     []float64
 	indexY []float32
 	cbcr   [][2]float32
+	tree   *contexttree.HierarchicalContext
 }
 
 // diskStore mirrors Store with exported fields for gob encoding.
@@ -25,6 +29,7 @@ type diskStore struct {
 	U3     []float64
 	IndexY []float32
 	Cbcr   [][2]float32
+	Count  int
 }
 
 // Build creates a new store from the given embeddings. This stub performs no
@@ -73,14 +78,25 @@ func Build(path string, embeds [][]float32) (*Store, error) {
 		s.indexY[i] = float32(y)
 		s.cbcr[i] = [2]float32{float32(cb), float32(cr)}
 	}
+	ids := make([]int, len(embeds))
+	for i := range ids {
+		ids[i] = i
+	}
+	s.tree = contexttree.BuildTree(ids)
 	return s, nil
 }
 
 // Query searches the Y-channel index and returns the candidate IDs. The
 // refinement stage is not implemented in this stub.
 func (s *Store) Query(query []float32, k int) ([]int, error) {
-	if s == nil || len(s.u1) == 0 {
-		return nil, nil
+	if s == nil {
+		return nil, fmt.Errorf("nil store")
+	}
+	if len(s.u1) == 0 {
+		return nil, fmt.Errorf("empty index")
+	}
+	if k <= 0 {
+		return nil, fmt.Errorf("invalid k")
 	}
 	var yq float64
 	for i, v := range query {
@@ -112,16 +128,36 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 	return res, nil
 }
 
+// RetrieveTokens searches and returns token IDs via the context tree.
+func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
+	if s.tree == nil {
+		return nil, fmt.Errorf("no context tree")
+	}
+	ids, err := s.Query(query, k)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		toks := s.tree.Retrieve(id)
+		if len(toks) > 0 {
+			out = append(out, toks[0])
+		} else {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // Save writes the store to its path using gob encoding.
 func (s *Store) Save() error {
 	if s.path == "" {
-		return nil
+		return fmt.Errorf("no path")
 	}
 	f, err := os.Create(s.path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	enc := gob.NewEncoder(f)
 	ds := diskStore{
 		Mean:   s.mean,
@@ -130,8 +166,13 @@ func (s *Store) Save() error {
 		U3:     s.u3,
 		IndexY: s.indexY,
 		Cbcr:   s.cbcr,
+		Count:  len(s.indexY),
 	}
-	return enc.Encode(ds)
+	if err := enc.Encode(ds); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // Load reads a store from the given path.
@@ -140,9 +181,9 @@ func Load(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	var ds diskStore
 	if err := gob.NewDecoder(f).Decode(&ds); err != nil {
+		_ = f.Close()
 		return nil, err
 	}
 	s := &Store{
@@ -153,6 +194,14 @@ func Load(path string) (*Store, error) {
 		u3:     ds.U3,
 		indexY: ds.IndexY,
 		cbcr:   ds.Cbcr,
+	}
+	ids := make([]int, len(ds.IndexY))
+	for i := range ids {
+		ids[i] = i
+	}
+	s.tree = contexttree.BuildTree(ids)
+	if err := f.Close(); err != nil {
+		return nil, err
 	}
 	return s, nil
 }

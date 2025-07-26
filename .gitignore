@@ -106,3 +106,4 @@ docs/business/.~lock.nda_deutsch.odt#
 models/phi-1_5
 models/tinyllama
 **/llama.pc
+pkg/warpstore/test_warp.gob

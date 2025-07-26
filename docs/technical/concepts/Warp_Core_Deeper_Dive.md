@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Deeper Dive"
 summary: Exploring the internals behind the 120-word Warp-Core overview
-updated: 2028-07-27
+updated: 2028-07-28
 ---
 
 *A nimble hummingbird swoops closer to the glowing engine, eager to uncover every gear.*
@@ -43,6 +43,8 @@ func gpuBatchDecode(ids []int) [][]float32 {
 - `BuildTree` divides tokens into roughly √N blocks.
 - Each block keeps a Y-summary hot while the full Cb/Cr residual sits on disk.
 - `Retrieve` walks the tree by similarity; cold leaves trigger GPU decode.
+- **Complexity:** retrieval touches only O(√N log N) nodes and holds O(√N)
+  vectors in memory thanks to Cook's square-root-space trick.
 
 **Takeaway:** Recomputing cold leaves lets small devices host large stores.
 

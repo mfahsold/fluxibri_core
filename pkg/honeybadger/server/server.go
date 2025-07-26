@@ -1,0 +1,35 @@
+package server
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/mfahsold/llm_local/pkg/honeybadger/policy"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+)
+
+// Server implements the HoneyNegotiator gRPC service.
+type Server struct {
+	pb.UnimplementedHoneyNegotiatorServer
+	Pol    *policy.Policy
+	Budget float64
+}
+
+// SubmitBid applies the policy to decide whether the bid is granted.
+func (s *Server) SubmitBid(ctx context.Context, in *pb.Bid) (*pb.Decision, error) {
+	if in == nil {
+		return nil, fmt.Errorf("nil bid")
+	}
+	if s.Pol == nil {
+		s.Pol = policy.New()
+	}
+	allowed := s.Pol.Decide(in.GetQuality(), in.GetEnergyJ(), in.GetLatencyMs(), s.Budget)
+	s.Pol.Update(allowed)
+	return &pb.Decision{Granted: allowed}, nil
+}
+
+// UpdateBudget sets a new energy budget.
+func (s *Server) UpdateBudget(ctx context.Context, in *pb.UpdateBudgetRequest) (*pb.UpdateBudgetReply, error) {
+	s.Budget = in.GetBudget()
+	return &pb.UpdateBudgetReply{Ok: true}, nil
+}
