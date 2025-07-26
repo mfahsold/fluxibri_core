@@ -2,7 +2,7 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2027-07-27
+updated: 2028-07-28
 
 ---
 
@@ -13,11 +13,22 @@ Fluxibri orchestrates lightweight language models on everyday hardware.
 Detailed guides live in [docs/README.md](docs/README.md).
 Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
 and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
-when you run into issues.
+when you run into issues. Notes on MP4 vector storage and GPU-powered retrieval
+live in [Warp-Core Competitive Landscape](docs/technical/concepts/Warp_Core_Competitive_Landscape.md).
 See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-depth guides.
 
 *A hummingbird perches on your desktop.* Start the [Desktop Docs Viewer](docs/technical/guides/Desktop_Viewer_Guide.md) to browse everything offline. It's the recommended way to explore the documentation without a local server.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
+
+## Warp-Core Retrieval
+
+*A brief wingbeat reveals the engine inside.* Fluxibri stores embeddings in a
+compressed **Warp-Core**: PCA splits each vector into a single Y channel and two
+Cb/Cr residuals. The residuals live as MP4 frames so the GPU can decode them on
+demand. A √N context tree keeps only summaries hot while the **Honey Badger**
+supervisor balances GPU time against power budgets. Read the
+[Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
+for details.
 
 ## Quickstart
 
