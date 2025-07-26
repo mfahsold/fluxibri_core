@@ -25,4 +25,5 @@ Added a licensing model section to the playbook consolidating notes from Fluxibr
 - Draft a one-page support contract template based on the playbook packages.
 
 - Summarise on-device inference competitors in the playbook and track star counts quarterly.
+- Watch Memvid, Pinecone, Weaviate, Milvus and Qdrant for MP4 or GPU compression features and update the [Warp-Core Competitive Landscape](../../technical/concepts/Warp_Core_Competitive_Landscape.md) every quarter.
 
