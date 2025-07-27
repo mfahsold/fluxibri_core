@@ -1217,3 +1217,8 @@ grep -q "FAIL" verify.log && exit 1
 [15]: https://tvm.apache.org/docs/v0.10.0/how_to/tune_with_autotvm/index.html?utm_source=chatgpt.com "Auto-Tune with Templates and AutoTVM - Apache TVM"
 [16]: https://github.com/jmorganca/ollama/issues/1052?utm_source=chatgpt.com "Where are the chat logs saved? · Issue #1052 · ollama/ollama - GitHub"
 - Address failing builder and llm_service tests: ensure submodule update detection and provide minimal GGUF test model.
+- Integrate feedback from `PxlGb` Go backend review:
+  - Unit-test CORS and error middleware.
+  - Apply security headers via a static file wrapper.
+  - Set `CGO_ENABLED=0` in the Docker build for a static binary.
+  - Hook `otelhttp` for basic tracing.
