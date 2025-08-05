@@ -15,6 +15,7 @@ updated: 2027-07-21
 - Ephemeral Buildx builders with remote caches for small images.
 - Self-RAG loops that retry weak answers via DRAGIN.
 - P2P compute marketplace for surplus power trading.
+- **KTX2 library binding**: wrap libktx in Go so textures compress without invoking `toktx`, enabling cross-platform builds.
 - **√N retrieval tree** to serve large datasets on small devices. Inspired by the arXiv paper *Simulating Time with √Space*.
 - Implementation phases described in [HierarchicalContext Implementation Plan](technical/concepts/HierarchicalContext_Implementation_Plan.md): contexttree package, GPU decode, PebbleScheduler, Redis cache and benchmark suite.
 - **Graph‑RAG with YCbCr embeddings.** Compress embeddings via 4:2:0 subsampling and Fourier residuals, decode on GPU and store vectors in Memvid. See [Graph_RAG_YCbCr_Project](general/Graph_RAG_YCbCr_Project.md) for the planned pipeline.
