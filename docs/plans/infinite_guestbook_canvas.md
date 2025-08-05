@@ -1,7 +1,7 @@
 ---
 title: Infinite Guestbook Canvas Plan
 summary: Steps toward a boundless 400x400 tile guestbook with live updates
-updated: 2025-03-08
+updated: 2025-08-05
 ---
 
 *A hummingbird hovers where the canvas meets the sky.*
@@ -27,6 +27,12 @@ const tile = snapToGrid(clickX, clickY, 400)
 openModal({ x: tile.x, y: tile.y })
 ```
 *Takeaway: enforce unique 400×400 tiles and expose clear hooks for client placement.*
+
+## Backend Safeguard
+*A vigilant wing shields a perch from double landings.*
+The server now checks MongoDB for an existing `{guestbook, x, y, removed: false}` document before accepting a tile. When a match appears, it returns an `HTTP 409 Conflict`; otherwise the entry is stored and a unique index on `(guestbook, x, y, removed)` guards against races.
+
+*Takeaway: duplicated tiles fall away, leaving the canvas crisp and calm.*
 
 ## Prioritized Backlog
 *A nimble scout lists blossoms worth visiting next.*
