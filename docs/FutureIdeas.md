@@ -10,6 +10,7 @@ updated: 2027-07-21
 
 - Helix-inspired GPU scheduling for MoE workloads.
 - Memory-layered retrieval with cached snippets for quick recall.
+- Quadrant-based SSE channels so guestbook clients subscribe only to nearby canvas tiles.
 - PGO and generational GC to squeeze more tokens per watt.
 - Ephemeral Buildx builders with remote caches for small images.
 - Self-RAG loops that retry weak answers via DRAGIN.
