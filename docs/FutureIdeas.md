@@ -30,6 +30,14 @@ updated: 2027-08-08
       cache.Load(b)
   }
   ```
+- **SwaLLow-style layer streaming**: load decoder layers on demand and drop them after use to shrink memory footprints.
+  ```go
+  for i := 0; i < layers; i++ {
+      l := loadLayer(i)
+      y = l.Forward(y)
+      unload(l)
+  }
+  ```
 - **Honey Badger negotiation layer**: auctions GPU time slices and KV-cache slots under a shared watt budget. Integrates NVML telemetry for per-request energy fairness.
 - **RL weight fine-tuning**: small DQN adapts Honey Badger's (α,β,γ) to seasonally shifting datacentre loads.
 - **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
