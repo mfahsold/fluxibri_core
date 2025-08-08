@@ -1270,3 +1270,59 @@ grep -q "FAIL" verify.log && exit 1
       w.Enqueue(job)
   }
   ```
+*Takeaway: these upgrades teach our engines to sip, not guzzle.*
+
+### Warp-Core GPU Decode Plan
+*Our bright sprite asks the GPU to hum along with compressed light.*
+
+- Stream PCA bases to device and decode residues with CUDA.
+  ```go
+  func decodeResidue(r []byte, basis []float32) []float32 {
+      d := cuda.Mul(basis, r)
+      return add(mean, d)
+  }
+  ```
+- Fall back to CPU decode when NVML reports no device.
+  ```go
+  if !nvml.Available() { return cpuDecode(r, basis) }
+  ```
+- Record latency and cosine drift to Prometheus.
+  ```go
+  promResDecode.Observe(time.Since(start).Seconds())
+  ```
+*Takeaway: GPU decode keeps retrieval fast even as vectors shrink.*
+
+### Refactoring Flight Paths
+*The tiny builder trims stray twigs before new migrations.*
+
+- Isolate vector store plugins behind a registry.
+  ```go
+  type Store interface {
+      Put(ctx context.Context, id string, vec []float32) error
+      Search(ctx context.Context, q []float32, k int) ([]Hit, error)
+  }
+  var stores = map[string]Store{}
+  func Register(name string, s Store) { stores[name] = s }
+  ```
+- Extract scheduler scoring into its own package.
+  ```go
+  func Score(j Job, w Worker) float64 {
+      return alpha/w.Latency() + beta*w.TokensPerJoule() - gamma*float64(w.QueueLen())
+  }
+  ```
+- Split the CLI into explicit binaries.
+  ```go
+  // cmd/orchestrator/main.go
+  func main() { bootstrap.Orchestrator() }
+  // cmd/worker/main.go
+  func main() { bootstrap.Worker() }
+  ```
+- Consolidate config loading with typed structs and env overrides.
+  ```go
+  type Config struct {
+      Redis  string
+      Models []string
+  }
+  func Load() Config { /* read env and defaults */ }
+  ```
+*Takeaway: leaner branches make future features perch with ease.*
