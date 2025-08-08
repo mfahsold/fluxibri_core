@@ -1253,3 +1253,20 @@ grep -q "FAIL" verify.log && exit 1
       return m
   }
   ```
+- Track **tokens per joule** for each worker and feed efficiency back into the scheduler.
+  ```go
+  func recordEnergy(id string, tokens int, watts float64, dur time.Duration) {
+      joules := watts * dur.Seconds()
+      promTokensPerJoule.WithLabelValues(id).Observe(float64(tokens) / joules)
+  }
+  ```
+- Auto-hibernate idle workers and wake them on demand.
+  ```go
+  if time.Since(lastJob) > idle {
+      worker.Shutdown()
+  }
+  func dispatch(job Job, w *Worker) {
+      if !w.Online() { wol.Send(w.MAC) }
+      w.Enqueue(job)
+  }
+  ```
