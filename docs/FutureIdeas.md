@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2027-07-22
+updated: 2027-08-08
 ---
 *A curious hummingbird peers toward new horizons.*
 
@@ -23,6 +23,13 @@ updated: 2027-07-22
 - **Warpstore integration**: once PCA and GPU decode are stable, wire the warpstore backend into the retriever and benchmark against RedisSearch.
 - **Energy-aware hybrid runtime**: a GGUF-ONNX container with a scheduler that moves inference between CPU, GPU or NPU in milliseconds. Encrypted swap, reproducible binaries and background sparsification boost privacy and efficiency. Raspberry Pi and Apple M‑series pilots deliver around 1.8× more queries per joule than DeepSparse or TensorRT.
 - **madvise page trimming**: after idle periods, call `madvise(MADV_DONTNEED)` to drop cold mmap pages so hibernating models free RAM and wake swiftly when jobs return.
+- **PagedAttention layer streaming**: page KV blocks to disk so 32k-token windows fit on modest GPUs.
+  ```go
+  for b := range blocks {
+      if cache.Full() { cache.EvictOldest() }
+      cache.Load(b)
+  }
+  ```
 - **Honey Badger negotiation layer**: auctions GPU time slices and KV-cache slots under a shared watt budget. Integrates NVML telemetry for per-request energy fairness.
 - **RL weight fine-tuning**: small DQN adapts Honey Badger's (α,β,γ) to seasonally shifting datacentre loads.
 - **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
