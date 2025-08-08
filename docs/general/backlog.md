@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-25
+updated: 2025-08-08
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -1222,3 +1222,34 @@ grep -q "FAIL" verify.log && exit 1
   - Apply security headers via a static file wrapper.
   - Set `CGO_ENABLED=0` in the Docker build for a static binary.
   - Hook `otelhttp` for basic tracing.
+
+### Energy-Aware Inference Enhancements
+*The tiny flier skims the breeze, sipping only the power it needs.*
+- Integrate **GPTQ/SpQR quantisation** so big models shrink without losing accuracy.
+  ```go
+  func quantizeQ4(src, dst string) error {
+      cfg := gptq.Config{Method: "spqr", Bits: 4}
+      return gptq.Run(src, dst, cfg)
+  }
+  ```
+- Add **idle trimming** that unloads mmap pages when a worker rests.
+  ```go
+  if time.Since(lastJob) > idle {
+      ll.Unload()
+      syscall.Madvise(llmMap, syscall.MADV_DONTNEED)
+  }
+  ```
+- Extend the **power-aware scheduler** with NVML reads and a watt budget.
+  ```go
+  watts := nvml.GPUPower()
+  if watts > budget { sendToCPU(job) }
+  else { sendToGPU(job) }
+  ```
+- Support runtime **LoRA adapters** so domains swap weights on demand.
+  ```go
+  func loadWithLoRA(base, adapter string) *llama.Model {
+      m := llama.Load(base)
+      m.ApplyLoRA(adapter, alpha)
+      return m
+  }
+  ```
