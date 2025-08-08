@@ -40,6 +40,11 @@ updated: 2027-08-08
   ```
 - **Honey Badger negotiation layer**: auctions GPU time slices and KV-cache slots under a shared watt budget. Integrates NVML telemetry for per-request energy fairness.
 - **RL weight fine-tuning**: small DQN adapts Honey Badger's (α,β,γ) to seasonally shifting datacentre loads.
+- **NUMA-aware worker pinning**: bind CPUs and memory per node to curb cross-socket chatter.
+  ```go
+  cmd := exec.Command("numactl", "--cpunodebind", node, "--membind", node, "fluxibri", "worker")
+  cmd.Run()
+  ```
 - **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
 
 ### Blue-Ocean Competitive Canvas
