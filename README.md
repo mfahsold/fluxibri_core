@@ -2,7 +2,7 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2028-07-28
+updated: 2025-08-10
 
 ---
 

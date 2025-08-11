@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=fluxibri-base:latest
+ARG BASE_IMAGE=localhost:5000/fluxibri-base:latest
 FROM ${BASE_IMAGE} AS build
 WORKDIR /app
 
