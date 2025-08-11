@@ -1,7 +1,6 @@
 
 services:
   redis:
-    profiles: ["redis"]
     image: redis/redis-stack-server:latest
     container_name: redis
     ports:
@@ -21,7 +20,6 @@ services:
       redis-stack-server /tmp/redis.conf"
 
   llama_server:
-    profiles: ["llama_server"]
     # Set LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server for the CPU build.
     # `fluxibri devstack` now performs the same check and switches to this image
     # when `nvidia-smi` is missing and the variable remains unset.
@@ -38,7 +36,6 @@ services:
       retries: 5
 
   model-server:
-    profiles: ["model-server"]
     build:
       context: ../..
       dockerfile: infra/docker/model_server/Dockerfile
@@ -47,7 +44,6 @@ services:
       - "8081:8081"
 
   worker_small:
-    profiles: ["default", "worker_small"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
@@ -69,7 +65,6 @@ services:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
   worker_micro:
-    profiles: ["worker_micro"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
     build:
       context: ../..
@@ -91,7 +86,6 @@ services:
       - ./models/gemma-3n-E2B-it:/models/gemma-3n-E2B-it
 
   orchestrator:
-    profiles: ["default", "orchestrator"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
@@ -111,7 +105,6 @@ services:
       - "9000:9000"
 
   api_server:
-    profiles: ["default", "api_server"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-api_server:${TAG:-latest}
     build:
       context: ../..
@@ -128,7 +121,6 @@ services:
       - "8100:8100"
 
   worker_big:
-    profiles: ["worker_big"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -149,7 +141,6 @@ services:
         condition: service_healthy
 
   retriever:
-    profiles: ["retriever"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
     container_name: retriever
     depends_on:
@@ -163,7 +154,6 @@ services:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
 
   go_worker_big:
-    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -178,7 +168,6 @@ services:
         condition: service_healthy
 
   go_context_builder:
-    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-context_builder:${TAG:-latest}
     build:
       context: ../..
@@ -193,7 +182,6 @@ services:
         condition: service_healthy
 
   go_energy_manager:
-    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-energy_manager:${TAG:-latest}
     build:
       context: ../..
@@ -208,7 +196,6 @@ services:
         condition: service_healthy
 
   webui:
-    profiles: ["webui"]
     build:
       context: ../..
       dockerfile: infra/docker/go/webui.Dockerfile
