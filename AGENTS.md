@@ -1,4 +1,10 @@
 # Repo Guidelines
+---
+title: "Repo Agent Guidelines"
+summary: "Guidelines for automated contributors and agents"
+updated: 2025-08-10
+---
+# Repo Guidelines
 - Run the full test suite whenever code changes to verify behaviour thoroughly. Expand tests across all layers so new features are covered by unit, integration and benchmark checks.
 ## Writing style
 Fluxibri documents follow a playful yet precise tone. Start each section with a short, poetic hook about our hummingbird heritage, then jump straight into the technical details and end with a clear takeaway. Keep all docs in English unless a translation is explicitly required. Code comments may reference the hummingbird or flux theme, but stay concise.

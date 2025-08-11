@@ -169,7 +169,7 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 
 func buildDockerRedisArgs(port int) []string {
 	name := config.RedisContainerName()
-	args := []string{"docker", "run", "--name", name}
+		args := []string{"docker", "run", "--name", name, "-d"}
 	if runtime.GOARCH == "arm64" {
 		args = append(args, "--platform", "linux/arm64")
 	}
@@ -359,9 +359,9 @@ func runDevUp(debug bool) {
 	}
 	if skipRedis {
 		logging.Logger.Sugar().Infof("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
-		if err := waitForRedis(nil, host, rport, 5*time.Second); err != nil {
-			logging.Logger.Sugar().Fatal(err)
-		}
+		   if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
+			   logging.Logger.Sugar().Fatalf("Redis not reachable after extended timeout: %v", err)
+		   }
 	} else {
 		redisBin := config.RedisServerBin()
 		useDocker := redisBin == ""
@@ -370,18 +370,27 @@ func runDevUp(debug bool) {
 				useDocker = true
 			}
 		}
-		if useDocker {
-			logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
+		   if useDocker {
+			   // Ensure Redis image is present before running container
+			   logging.Logger.Sugar().Info("[dev-up] pulling redis image redis/redis-stack-server:latest")
+			   pullCmd := execCommand("docker", "pull", "redis/redis-stack-server:latest")
+			   pullCmd.Stdout = os.Stdout
+			   pullCmd.Stderr = os.Stderr
+			   if err := pullCmd.Run(); err != nil {
+				   logging.Logger.Sugar().Fatalf("[dev-up] unable to pull redis image: %v", err)
+			   }
+			   logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
 			if err := os.MkdirAll("redis_data", 0o755); err != nil {
 				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
 			}
-			redisProc, err = startRedisContainer(rport)
+			   redisProc, err = startRedisContainer(rport)
 			if err != nil {
 				logging.Logger.Sugar().Fatal(err)
 			}
-			if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
-				logging.Logger.Sugar().Fatal(err)
-			}
+			   // Wait for Redis, ignoring docker run process exit (extended timeout)
+			   if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
+				   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
+			   }
 		} else {
 			conf := config.RedisConf()
 			if conf != "" {
@@ -398,8 +407,9 @@ func runDevUp(debug bool) {
 			if err != nil {
 				logging.Logger.Sugar().Fatal(err)
 			}
-			if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
-				logging.Logger.Sugar().Fatal(err)
+			   // Wait for Redis server startup (extended timeout)
+			   if err := waitForRedis(redisProc.cmd, host, rport, 60*time.Second); err != nil {
+				   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
 			}
 		}
 	}
