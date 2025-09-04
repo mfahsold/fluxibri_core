@@ -1,0 +1,10 @@
+Title: Vendor Evaluation — Edge Hardware
+Date: 2025-07-14
+Department: IT/Operations
+
+Criteria:
+Power envelope, thermal design, Linux support, availability.
+
+Outcome:
+Model E‑12 chosen for fanless design and 15W TDP.
+

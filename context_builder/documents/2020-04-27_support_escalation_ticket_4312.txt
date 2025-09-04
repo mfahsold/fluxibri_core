@@ -1,0 +1,19 @@
+Title: Support Escalation — Ticket #4312
+Date: 2020-04-27
+Department: Service/CSM
+Customer: Bergmann Logistik GmbH
+
+Issue:
+Repeated picking errors on BOM variant A12.
+
+Timeline:
+- T0: Case opened; temp workaround provided
+- T+2d: Root cause identified (label mapping)
+- T+5d: Permanent fix deployed; QA signed off
+
+SLA:
+First response 2h (met), resolution 5d (target 3d)
+
+Follow-up:
+Training + updated SOP attached.
+

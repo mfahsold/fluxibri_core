@@ -1,0 +1,16 @@
+Title: QBR Minutes — ACME GmbH (Q3 2019)
+Date: 2019-09-20
+Department: Customer Success
+Customer: ACME GmbH
+
+Attendees:
+ACME: Ops Lead, Procurement; Ours: CSM, Service Manager
+
+Highlights:
+- OTIF 94% (below target 96%) due to courier capacity week 34
+- Proposed: add Saturday pickup window in peak months
+
+Actions:
+- Logistics to pilot alternate carrier lane
+- Share revised escalation playbook with ACME
+

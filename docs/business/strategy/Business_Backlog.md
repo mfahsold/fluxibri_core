@@ -1,14 +1,17 @@
 ---
 title: Business Backlog
 summary: Key decisions and tasks for Fluxibri's cooperative launch.
-updated: 2025-11-30
+updated: 2025-09-04
 ---
 
 # Business Backlog
 
 This backlog tracks open business items separate from the programming roadmap. Completed entries move to the bottom with a check mark.
 
+*A hummingbird hovers over ledgers and laws, then dives for decisions.*
+
 ## Immediate decisions
+*Wings beat fast—founding steps demand crisp choices.*
 
 - Finalise founding members and share capital contributions for the cooperative.
 - Schedule the founding meeting and appoint a chair to sign the statutes.
@@ -17,7 +20,18 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Decide on legal counsel for SCE registration and DAO capsule compliance.
 - Approve the revised €300k–350k funding plan and confirm investor outreach targets.
 
+### PRD alignment & claims gating (new)
+*A careful trill guards promises with measurable gates.*
+- Define public claim gates: only publish energy‑savings claims once Tokens/Joule ≥ 30% vs local baseline and ≤ 3 J/token on the standard model; include hardware + dataset notes.
+- Add a “Metrics & Privacy” section to the landing page showing Recall@10, P90 and Tokens/Joule with last‑updated timestamp; legal disclaimer reviewed.
+- Establish a renewable‑usage metric (kWh local vs grid) and display a rolling 7‑day ratio; tie to Energy Manager inputs.
+- Run a quarterly NPS mini‑survey for node operators; store anonymised scores and curated quotes (opt‑in).
+- Confirm the default “strictly local” product posture in copy; plugins are opt‑in and clearly labelled.
+
+**Takeaway:** Public claims follow the PRD’s measurable gates; copy, dashboards and surveys reflect local‑first values.
+
 ## Short-term tasks
+*Light, steady flights turn plans into artefacts.*
  - Summarise key unique selling points for website and investor pitch (see the [Marketing Playbook](../marketing/Marketing_Playbook.md#unique-selling-points)).
 - Conduct market segmentation and pricing sensitivity analysis to validate early adopter targets.
 
@@ -27,6 +41,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Publish an overview of token capsule rewards for early adopters.
 - Collect at least 25% of the subscribed capital and file the registration.
 - Register the Fluxibri trademark and domain name.
+- Audit tagline usage across README/docs/site: “Energy‑aware AI. Local. Private. Renewable.”
 - Review local funding programmes such as IFB Hamburg and KfW 270.
 - Scout temporary leases around the Diebsteich ThyssenKrupp site for an early pop-up cafe or community space.
 - Draft a data protection and security policy for member data.

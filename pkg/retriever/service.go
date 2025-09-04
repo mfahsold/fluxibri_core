@@ -23,7 +23,8 @@ import (
 // Service exposes a RediSearch index via gRPC.
 // Backend abstracts the retrieval store.
 type Backend interface {
-	Search(query string, topK int) ([]*pb.Document, error)
+    Search(query string, topK int) ([]*pb.Document, error)
+    Name() string
 }
 
 // Service exposes a retrieval backend via gRPC.
@@ -76,6 +77,8 @@ func (b *redisBackend) Search(query string, topK int) ([]*pb.Document, error) {
 	return res, nil
 }
 
+func (b *redisBackend) Name() string { return "redissearch" }
+
 // memvidBackend wraps the Go memvid store.
 type memvidBackend struct{ store *memvid.Store }
 
@@ -125,24 +128,30 @@ func (b *memvidBackend) Search(query string, topK int) ([]*pb.Document, error) {
 	return res, nil
 }
 
+func (b *memvidBackend) Name() string { return "memvid" }
+
 // NewService picks a backend based on CTX_STORE.
 func NewService() *Service {
-	switch os.Getenv("CTX_STORE") {
-	case "memvid":
-		return &Service{backend: newMemvidBackend()}
-	case "warp":
-		if b := newWarpBackend(); b != nil {
-			return &Service{backend: b}
-		}
-		fallthrough
-	case "qdrant":
-		if b := newQdrantBackend(); b != nil {
-			return &Service{backend: b}
-		}
-		fallthrough
-	default:
-		return &Service{backend: newRedisBackend()}
-	}
+    var b Backend
+    switch os.Getenv("CTX_STORE") {
+    case "memvid":
+        b = newMemvidBackend()
+    case "warp":
+        if wb := newWarpBackend(); wb != nil {
+            b = wb
+        } else {
+            logging.Logger.Sugar().Warn("warp backend requested but not available; falling back to default backend")
+        }
+    case "qdrant":
+        if qb := newQdrantBackend(); qb != nil {
+            b = qb
+        }
+    }
+    if b == nil {
+        b = newRedisBackend()
+    }
+    logging.Logger.Sugar().Infof("retriever backend selected: %s", b.Name())
+    return &Service{backend: b}
 }
 
 // Retrieve queries the RediSearch index and returns matching documents.

@@ -1,0 +1,10 @@
+Title: AI Governance Charter
+Date: 2025-01-10
+Department: Management/IT/Legal
+
+Principles:
+Transparency, data minimization, local‑first for sensitive data, human oversight.
+
+Board:
+Cross‑functional committee; quarterly reviews.
+

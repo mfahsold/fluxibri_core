@@ -1,0 +1,10 @@
+Title: KPI Dashboard Specification
+Date: 2024-02-28
+Department: Management/IT
+
+Widgets:
+- OTIF, Rework %, NPS, Energy/Order, Backlog Age
+
+Tech:
+Prometheus + Grafana; data from ERP, service desk, metering.
+

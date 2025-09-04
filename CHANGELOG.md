@@ -26,5 +26,19 @@ updated: 2026-09-01
 - Removed the old shell wrappers so docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on them.
 - Removed outdated `REDIS_NODE_REGISTRY` reference. The orchestrator currently stores nodes only in YAML.
 - Updated default Redis connection pool settings in `.env` to match documentation: `REDIS_POOL_SIZE=100` and `REDIS_POOL_TIMEOUT_MS=30000`.
-- Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
+ - Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
 
+New
+- Added 80+ demo documents (2019–2025) under `context_builder/documents/` to enable realistic retrieval tests (strategy, OKRs, SOPs, vendor evals, customer emails/QBRs, energy mgmt, governance).
+- Created Metrics & Privacy scoreboard page `docs/general/Metrics_Privacy.md`.
+- Added open research list `docs/technical/concepts/Open_Technical_Questions_2025.md`.
+- Introduced Guides Consolidation Map `docs/technical/guides/Consolidation_Map.md` and merged Raspberry Pi build notes into `LlamaCPP_Setup.md`.
+
+Changed
+- Retriever backend selection: default remains RedisSearch; `CTX_STORE=memvid` is explicit opt‑in; Warp‑Core behind build tag only. Startup now logs the selected backend. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`)
+- Orchestrator → Retriever connection hardened with gRPC client keepalive and reconnect backoff. (`pkg/orchestrator/server.go`)
+- Quickstart devstack snippet recommends `CTX_STORE=redissearch` by default; memvid called out as opt‑in. (`docs/snippets/quickstart_commands.md`)
+- Roadmap and backlog aligned to PRD KPIs; added refactoring priority section and marked `RET-03` as complete. (`docs/general/backlog.md`, `docs/general/roadmap.md`)
+
+Agent & Docs
+- AGENTS.md updated: require updating `CHANGELOG.md` for substantive changes, reference backlog ticket IDs in entries, and run `pre-commit`. Regular documentation of changes is mandatory.

@@ -1,0 +1,11 @@
+Title: Procurement Category Strategy (MRO)
+Date: 2023-04-14
+Department: Procurement
+
+Levers:
+- Aggregated volumes for bearings & fasteners
+- VMI for A‑class MRO items
+
+KPIs:
+- Savings target 4% YoY
+

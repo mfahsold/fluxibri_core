@@ -1,0 +1,11 @@
+Title: Support Chat Transcript — Case #5521
+Date: 2022-07-11
+Department: Service
+Customer: Bergmann Logistik GmbH
+
+Transcript (Excerpt):
+Agent: “Hello, checking label A12 mapping…”
+Customer: “Thanks, variant B14 works; A12 fails intermittently.”
+Resolution:
+Patched label template; confirmed stable.
+

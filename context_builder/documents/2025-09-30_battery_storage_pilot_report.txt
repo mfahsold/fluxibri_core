@@ -1,0 +1,10 @@
+Title: Battery Storage Pilot Report
+Date: 2025-09-30
+Department: Facility/Finance
+
+Findings:
+Peak shaving effective; arbitrage modest. Integration with PV smooth.
+
+KPIs:
+Demand charges −13%; self‑consumption +18%.
+

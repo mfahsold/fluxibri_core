@@ -1,0 +1,14 @@
+Title: Company History Timeline (Condensed)
+Date: 2019-02-18
+Department: Management/Comms
+
+Milestones:
+- 2008: Family-owned workshop founded (precision parts)
+- 2012: First mid-market OEM contract signed
+- 2016: ERP go-live (manufacturing module rollout)
+- 2018: Service division created (installation + maintenance)
+- 2019: First ISO 9001 audit passed; customer NPS baseline +18
+
+Narrative:
+Our heritage blends craftsmanship with lean operations. We invest in repeatable processes and long-term supplier relationships while modernizing IT incrementally.
+

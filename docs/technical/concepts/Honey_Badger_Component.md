@@ -202,3 +202,13 @@ func pick(set []Bid, maxE float64) []Bid {
 4. Record `tokens_per_watt` metrics in Prometheus.
 5. Benchmark under a 200 W limit and evaluate against the flat scheduler.
 6. Confirm trademark status for the Honey Badger name and finalise the licence.
+
+## Open Questions (Mathematical & Systems)
+
+- Sliding‑window budget proof: For sampling period Δt, bound overshoot when combining MWU parameter updates with greedy knapsack. Compare to PID with anti‑windup; formalise conditions for stability.
+- Approximation under distribution shift: Quantify δ in a `(1−δ)` ratio when bid distributions drift; characterise worst cases.
+- Fairness constraints: Add per‑class slowdown caps—prove feasibility or provide a counterexample under fixed budgets.
+- Queueing model: Derive P95 latency from λ, service tokens/s and the cap; validate with discrete‑event simulation.
+- Estimator quality: Provide CIs for Tokens/Joule given NVML sampling noise; propose an unbiased estimator.
+
+Takeaway: Resolving these questions turns Honey Badger from a practical heuristic into a provably budget‑safe, fair and predictable scheduler.

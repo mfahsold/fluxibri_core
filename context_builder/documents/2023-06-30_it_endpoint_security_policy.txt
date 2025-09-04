@@ -1,0 +1,10 @@
+Title: IT Endpoint Security Policy
+Date: 2023-06-30
+Department: IT/Security
+
+Controls:
+- Full‑disk encryption, EDR, patch SLA 14 days
+- USB storage blocked by default
+
+Exceptions via risk acceptance form.
+

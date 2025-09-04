@@ -1,0 +1,10 @@
+Title: Account Healthscore Report (Q2 2024)
+Date: 2024-04-29
+Department: CSM
+
+Method:
+Health = usage × SLA × NPS × finance (weighted).
+
+At-risk Accounts:
+3 flagged; outreach scheduled.
+

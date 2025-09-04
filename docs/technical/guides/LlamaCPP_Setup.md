@@ -213,6 +213,92 @@ Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal in
 
 **Takeaway:** match the build to your CPU features to ensure stability.
 
+## Raspberry Pi build notes {#raspberry-pi-build-notes}
+
+*A tiny wingbeat, tailored for ARM64.*
+
+These steps consolidate Raspberry Pi specifics: verify the static archives, optionally produce shared libraries, and compile Fluxibri natively on ARM64.
+
+### 1. Quick environment checks
+
+```bash
+which ffmpeg && ffmpeg -version | head -n1
+go version && go env GOARCH
+gcc --version | head -n1
+ar --version | head -n1
+cmake --version | head -n1
+```
+
+Ensure Go ≥ 1.24 and recent GCC/CMake are available.
+
+### 2. Verify static archives
+
+```bash
+cd third_party/llama.cpp/build/arm64/install/lib
+ls *.a
+nm -u libggml-base.a | grep ggml_ || true
+nm -u libggml-cpu.a  | grep ggml_ || true
+nm -u libggml.a      | grep ggml_ || true
+nm -u libllama.a     | grep ggml_ || true
+```
+
+`libllama.a` should not reference unresolved `ggml_*` symbols. If needed, combine the archives into one fat archive for linking convenience:
+
+```bash
+ar -M <<'EOF'
+CREATE libllama_all.a
+ADDLIB libllama.a
+ADDLIB libggml.a
+ADDLIB libggml-cpu.a
+ADDLIB libggml-base.a
+SAVE
+END
+EOF
+```
+
+### 3. Optional: build shared libraries
+
+Scripted build:
+
+```bash
+scripts/setup_llama_cpp.sh --arch arm64 --shared
+```
+
+Manual CMake build:
+
+```bash
+cd third_party/llama.cpp
+mkdir -p build/arm64-shared && cd build/arm64-shared
+cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_PROCESSOR=arm64 -DBUILD_SHARED_LIBS=ON ../..
+cmake --build . --parallel
+cmake --install . --prefix "$PWD/install"
+
+export LD_LIBRARY_PATH="$PWD/install/lib:$LD_LIBRARY_PATH"
+export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+```
+
+### 4. Build Fluxibri on the Pi
+
+```bash
+cd ~/llm_local
+go clean -cache -modcache
+go build ./cmd/fluxibri
+go test ./...
+```
+
+Failures typically indicate missing libraries or environment variables. Re-run the setup script and re-source `local_env/llama_env.sh`.
+
+### 5. Cross-build for AMD64 (optional)
+
+```bash
+sudo apt-get install -y gcc-x86-64-linux-gnu g++-x86-64-linux-gnu
+scripts/setup_llama_cpp.sh --arch amd64
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/amd64/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+GOARCH=amd64 go build ./cmd/fluxibri
+```
+
+Takeaway: With a clean ARM64 toolchain and the correct `PKG_CONFIG_PATH`, Raspberry Pi builds are predictable; shared libs remain optional.
+
 ## Cross-compiling to ARM64
 
 *A chirp leaps across architectures.*

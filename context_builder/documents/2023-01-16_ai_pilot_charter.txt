@@ -1,0 +1,11 @@
+Title: AI Pilot Charter
+Date: 2023-01-16
+Department: PMO/IT
+
+Objective:
+Use retrieval‑augmented search to answer SOP questions. Start with HR + Ops docs.
+
+Success Criteria:
+- Answer accuracy ≥ 80% on internal test set
+- Median response < 1.5 s
+

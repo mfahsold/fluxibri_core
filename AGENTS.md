@@ -13,3 +13,12 @@ See `docs/business/marketing/Flux_Brand_Vision.md` and `docs/technical/guides/Wr
 Automated contributors must read this file before applying patches or running analysis on the repository. Mention `AGENTS.md` in pull request descriptions to confirm you followed the instructions.
 Run `pre-commit` before committing changes. The `check-front-matter` hook now
 skips gracefully when no Markdown files are staged, so manual runs are safe.
+
+## Change logging policy
+- Always add a concise entry to `CHANGELOG.md` under `[Unreleased]` for any substantive change (code, docs, configs). Group by New/Changed/Fixed when possible.
+- Reference backlog ticket IDs (e.g., `RET-03`, `ORC-10`) in the changelog bullets when applicable.
+- If you complete a backlog item, update `docs/general/backlog.md` (mark with `✔`) and, if the repository uses archives, move older completed items to `docs/general/archive/backlog_archive.md` during periodic cleanups.
+- Keep commit messages clear and scoped. Use imperative mood and include the ticket ID when relevant.
+- Run tests and `pre-commit` locally before opening a PR.
+
+Takeaway: Agents must document changes as they go—changelog + backlog status keep the flock aligned.
