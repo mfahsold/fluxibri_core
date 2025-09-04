@@ -20,6 +20,14 @@ Die „Warp‑Core“‑Idee (YCbCr‑Splitting + √N‑Kontextbaum + G
 
 *Alle Beweise enthalten vollständige O‑Notation, Markov‑Ungleichungen für den probabilistischen Index‑Fehlschlag und Worst‑Case‑Bounds bzgl. ANN‑Recall.*
 
+### Offene Fragestellungen (A)
+
+- Recall‑Verlust bei Y‑Only Ranking: ε‑Schranken als Funktion von Var[Y]/Var[E].
+- √N‑Konstante straffen: Pfadlängen‑Bounds mit/ohne Bloom‑Filter.
+- MP4‑Quantisierung: Obergrenzen für Winkel‑/Skalarprodukt‑Fehler (Cosine‑Ähnlichkeit).
+- Heuristik für Y→YCbCr‑Umschaltung: Schwellen aus Konfidenzintervallen empirisch/analytisch ableiten.
+→ Siehe auch: `technical/concepts/Open_Technical_Questions_2025.md`.
+
 ### 1.3  Experiment‑Design
 
 * **Datasets:** HotpotQA, Natural‑Questions, MS MARCO.
@@ -60,6 +68,14 @@ Die „Warp‑Core“‑Idee (YCbCr‑Splitting + √N‑Kontextbaum + G
 * EuroSys ’26 (short)
 
 ---
+
+### Offene Fragestellungen (B)
+
+- Budget‑Einhaltung mit Gleitfenster: Bedingungen für MWU+Greedy vs. PID‑Cap (Overshoot‑Grenzen).
+- Approximationsverhältnis unter Drift: Einfluss von Gradientenrauschen auf `(Q−γD)/E`‑Sortierung.
+- Fairness unter Leistungsdeckel: Machbarkeit/Unmöglichkeit bei Klassen‑SLA.
+- M/G/k‑Modell mit Leistungsbudget: P95‑Ableitung und Validierung.
+→ Siehe auch: `technical/concepts/Open_Technical_Questions_2025.md`.
 
 ## 3  Gemeinsamer Methodenteil (beiden Papers)
 

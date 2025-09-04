@@ -1,0 +1,14 @@
+Title: Change Request #007 — SLA Hours
+Date: 2020-10-30
+Department: Customer Success/Legal
+Customer: ACME GmbH
+
+Requested Change:
+Extend business support window to 07:00–19:00 CET, Mon–Sat.
+
+Assessment:
+Feasible with on-call rotation; add €1,200/month service uplift.
+
+Decision:
+Approved effective 2021-01-01.
+

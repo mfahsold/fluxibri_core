@@ -1,9 +1,19 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2027-08-08
+updated: 2025-09-04
 ---
 *A curious hummingbird peers toward new horizons.*
+
+## Near‑Term Ideas (PRD 2025)
+*Wings tilt toward the closest thermals.*
+
+- Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans.
+- Retrieval & Knowledge: Mature `memvid` and wire a clean RedisSearch fallback path; add rebuild/compaction windows; optional Qdrant backend for remote stores.
+- Models & Quality: Quantised small models as defaults; MoE routing heuristics later; longer context via paged KV where feasible.
+- UX & Ecosystem: CLI-first flows refined; Cline integration recipes; minimal policy examples for budget/privacy toggles.
+
+Takeaway: Prioritise energy‑impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.
 
 ## Consolidated Research Ideas 2026
 *New nectar sources worth exploring.*
@@ -759,4 +769,3 @@ func PlannerFSM(ctx context.Context, tiers []PromptTier, llm pb.LLMServiceClient
 [14]: https://tvm.apache.org/docs//v0.9.0/reference/api/python/autotvm.html?utm_source=chatgpt.com "tvm.autotvm — tvm 0.9.0 documentation - Apache TVM"
 [15]: https://tvm.apache.org/docs/v0.10.0/how_to/tune_with_autotvm/index.html?utm_source=chatgpt.com "Auto-Tune with Templates and AutoTVM - Apache TVM"
 [16]: https://github.com/jmorganca/ollama/issues/1052?utm_source=chatgpt.com "Where are the chat logs saved? · Issue #1052 · ollama/ollama - GitHub"
-

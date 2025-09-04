@@ -21,13 +21,15 @@ import (
 	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	"github.com/redis/go-redis/v9"
-	"github.com/spf13/viper"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/status"
+    "github.com/redis/go-redis/v9"
+    "github.com/spf13/viper"
+    "google.golang.org/grpc"
+    "google.golang.org/grpc/backoff"
+    "google.golang.org/grpc/codes"
+    "google.golang.org/grpc/credentials"
+    "google.golang.org/grpc/credentials/insecure"
+    "google.golang.org/grpc/keepalive"
+    "google.golang.org/grpc/status"
 )
 
 // retrieverCredsFromEnv loads TLS credentials for the retriever connection when
@@ -123,7 +125,26 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 			tc = insecure.NewCredentials()
 		}
 	}
-	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), grpc.WithTransportCredentials(tc), grpc.WithBlock())
+    // enable client keepalive and a sane reconnect backoff so transient
+    // network issues do not stall requests silently
+    dOpts := []grpc.DialOption{
+        grpc.WithTransportCredentials(tc),
+        grpc.WithBlock(),
+        grpc.WithKeepaliveParams(keepalive.ClientParameters{
+            Time:    config.GRPCKeepaliveTime(),
+            Timeout: config.GRPCKeepaliveTimeout(),
+        }),
+        grpc.WithConnectParams(grpc.ConnectParams{
+            Backoff: backoff.Config{
+                BaseDelay:  100 * time.Millisecond,
+                Multiplier: 1.6,
+                Jitter:     0.2,
+                MaxDelay:   3 * time.Second,
+            },
+            MinConnectTimeout: 3 * time.Second,
+        }),
+    }
+    conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), dOpts...)
 	if err != nil {
 		return nil, err
 	}

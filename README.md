@@ -9,8 +9,11 @@ updated: 2025-08-10
 # Fluxibri
 
 Fluxibri orchestrates lightweight language models on everyday hardware.
+Energy-aware AI. Local. Private. Renewable.
 *A curious hummingbird shows the way.* This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
 Detailed guides live in [docs/README.md](docs/README.md).
+See the Product Requirements Document at `docs/Product_Requirements_Document.md` for scope, KPIs and release gates.
+For a live scoreboard and privacy defaults, see [Metrics & Privacy](docs/general/Metrics_Privacy.md).
 Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
 and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
 when you run into issues. Notes on MP4 vector storage and GPU-powered retrieval

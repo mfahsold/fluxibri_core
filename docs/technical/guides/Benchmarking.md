@@ -22,6 +22,11 @@ worker_big,55.1,0.6,150
 
 Energy values rely on `intel-rapl` counters and show `N/A` when unavailable.
 
+Methodology notes
+- Measure cold and warm runs; report a median and P90.
+- Include CPU+GPU energy when available; otherwise declare the scope (GPU‑only) and the sampling cadence.
+- Publish hardware/dataset footnotes next to each KPI.
+
 Add the new numbers to [Local Hardware Performance](../benchmarks/Local_Hardware_Performance.md) so the entire flock stays up to date.
 
 ## Takeaway

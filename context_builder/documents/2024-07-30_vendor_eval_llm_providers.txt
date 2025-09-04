@@ -1,0 +1,10 @@
+Title: Vendor Evaluation — LLM Providers
+Date: 2024-07-30
+Department: IT/Legal
+
+Criteria:
+Latency, local deploy, licensing, privacy posture.
+
+Outcome:
+Local models for sensitive workflows; vendor API for non‑sensitive pilots.
+

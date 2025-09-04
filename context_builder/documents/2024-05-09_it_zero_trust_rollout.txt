@@ -1,0 +1,10 @@
+Title: IT Zero Trust Rollout Plan
+Date: 2024-05-09
+Department: IT/Security
+
+Phases:
+MFA everywhere → Device posture checks → Micro‑segmentation.
+
+Measures:
+Block legacy auth; enforce conditional access.
+

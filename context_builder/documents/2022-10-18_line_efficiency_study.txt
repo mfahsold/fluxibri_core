@@ -1,0 +1,11 @@
+Title: Manufacturing Line Efficiency Study
+Date: 2022-10-18
+Department: Operations
+
+Findings:
+- Bottleneck at manual test station
+- Setup time reductions via SMED feasible (−22 min)
+
+Actions:
+- Add second test jig; create pre‑setup cart
+

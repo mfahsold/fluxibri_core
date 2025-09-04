@@ -1,0 +1,10 @@
+Title: Customer Segmentation 2025
+Date: 2025-06-20
+Department: Marketing
+
+Segments:
+SMB Industrial, SMB Consumer, Mid‑Market Enterprise.
+
+Playbooks:
+Tailored SLAs and service bundles per segment.
+

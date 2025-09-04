@@ -1,0 +1,14 @@
+Title: Account Plan — ACME GmbH (2021)
+Date: 2021-04-03
+Department: Sales/CSM
+Customer: ACME GmbH
+
+Objectives:
+Renew framework; expand service to plant #2; introduce doc search pilot.
+
+Risks:
+Competing vendor discounting; internal budget freeze.
+
+Stakeholders:
+Ops lead (sponsor), Procurement (negotiator), QA (influencer)
+

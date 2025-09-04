@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-08-08
+updated: 2025-09-04
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -25,6 +25,93 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 | [Business](../business/strategy/Business_Backlog.md) | Cooperative launch | confirm founding members; open account; venue choice; legal counsel; funding plan & trademark registration |
 
 *Takeaway: a single perch helps the whole flock stay focused.*
+
+## Iteration 0.1 — PRD Alignment (Sep 2025)
+*A swift hummingbird plots a clean first loop.*
+
+Goal: Deliver a usable offline E2E path on one machine using existing components (CLI → Retriever → Orchestrator → Worker), basic energy mode switching, and minimal telemetry. Focus on robustness and clear docs; postpone UI polish.
+
+- Epic E1 — CLI & Happy Path
+  - Task: Ensure `fluxibri devstack` starts Redis (or container), Retriever, Orchestrator and a Worker on free ports.
+  - Accept: End-to-end boots in ≤ 45s on amd64 laptop; logs show “running. Press Ctrl‑C to stop.”; `.env` examples cover `CTX_STORE`, Redis and model paths.
+- Epic E2 — RAG Fallback (existing backends)
+  - Task: Default to `CTX_STORE=redissearch` (current, stable backend). Make `memvid` optional; if present, allow explicit opt‑in via `CTX_STORE=memvid`. Provide sample docs under `context_builder/documents/` and document index build via `go run ./cmd/context_builder`.
+  - Accept: On a mini‑corpus (≤ 100 docs), Recall@10 ≥ 0.80 and Retrieval P90 < 120 ms on RedisSearch; explicit `CTX_STORE=memvid` works when an index exists; backend is logged.
+- Epic E3 — Energy Mode Wiring
+  - Task: Run `cmd/energy_manager` and propagate mode changes to the orchestrator via `SetEnergyMode`. Document `ENERGY_ENDPOINT`, `ENG_*` envs and the override RPC.
+  - Accept: Mode propagation latency ≤ 2s from energy_manager to orchestrator (95th percentile) and `ENERGY_MODE` reflects latest value; override RPC persists across a cycle; unit test in `cmd/energy_manager/main_test.go:474` passes.
+- Epic E4 — Security & Config Defaults
+  - Task: Add minimal TLS/secret guidance to docs; ensure Redis password is respected by services; keep mTLS optional.
+  - Accept: Starting without `REDIS_PASSWORD` produces a single WARN and still runs locally; with password set, health checks use `-a` and succeed; config page lists `ENABLE_TLS`, `REDIS_*`, `RETRIEVER_*`, `ORCHESTRATOR_*`, model repo vars.
+- Epic E5 — Tests & CI Hooks
+  - Task: Make sure `pre-commit` runs clean; run `go test ./... -tags llama` locally; keep coverage baseline note.
+  - Accept: Local tests green; smoke run verifies `devstack` boot on amd64 and arm64 where available; coverage ≥ current baseline (do not regress).
+- Epic E6 — Telemetry & Logs (minimal)
+  - Task: Confirm Prometheus ports for orchestrator/retriever/worker are exposed by `dev-up`; ensure structured logs contain request/job IDs where present.
+  - Accept: Metrics ports appear in logs; basic `/metrics` responds on each component that exposes metrics; request/job IDs present in JSON logs where available.
+
+Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, energy manager, devstack) to ship a dependable offline path with clear knobs and quick checks.
+
+### Tickets (IDs, Owner)
+- CLI-01 — Devstack boots all services; free ports picked. Owner: CLI
+- CLI-02 — Quickstart docs for devstack (`docs/snippets/quickstart_commands.md`). Owner: Docs
+- RET-01 — Memvid → RedisSearch fallback logic verified. Owner: Retriever
+- RET-02 — Ensure `emb_idx` via `redisutil.EnsureIndex`. Owner: Retriever
+- ✔ RET-03 — Mini-corpus and query examples under `context_builder/documents/`. Owner: Docs
+- EM-01 — energy_manager→orchestrator `SetEnergyMode` wiring. Owner: Energy
+- EM-02 — Override RPC + unit/integration tests (latency ≤ 2s P95). Owner: Energy
+- SEC-01 — Minimal TLS/Secrets page with `ENABLE_TLS`, `REDIS_*`, `RETRIEVER_*`, `ORCHESTRATOR_*`. Owner: Docs+Infra
+- SEC-02 — Redis password propagation in health checks/clients. Owner: Infra
+- TEST-01 — `pre-commit` clean on repo; doc front-matter valid. Owner: Infra
+- TEST-02 — `go test ./... -tags llama` baseline recorded; no regressions. Owner: Core
+- OBS-01 — Metrics endpoints verified (or noted if N/A). Owner: Orchestrator
+- OBS-02 — Structured JSON logs with request/job IDs. Owner: Core
+
+## Refactoring Priority — Next Sprint (2–3 weeks)
+*A focused hummingbird trims branches before building anew.*
+
+Goal: Stabilise build/devstack and core networking, advance energy policy enforcement, and keep the retriever on the proven backend until Warp‑Drive lands.
+
+P0 — Must do first
+- CLI-10 — Devstack hardening
+  - Scope: Ensure free‑port picking for gRPC/metrics; clearer fatal messages; consistent cleanup on failure paths.
+  - Accept: Boots ≤ 45 s on amd64 laptop; Ctrl‑C shuts down all procs; smoke test passes.
+- BUILD-10 — Llama build idempotence
+  - Scope: Make `scripts/setup_llama_cpp.sh` idempotent across arches; always refresh `local_env/llama_env.sh`; standardise `PKG_CONFIG_PATH` export lines.
+  - Accept: Re‑running does not rebuild when stamps match; cross‑arch exports valid; `check_llama_env` passes.
+- NET-10 — Distributed networking baseline
+  - Scope: Harden NodeRegistry (register/heartbeat), persistent gRPC channels, keepalive + backoff, orchestrator `Ping` sanity, Redis connectivity timeouts, optional TLS. Document static IPs or `.env` addresses; ensure `docker-compose.registry.yml` and Redis ports are consistent.
+  - Accept: Nodes auto‑register and survive brief disconnects; `grpc_health` responds; backoff retries visible in logs; Wake‑on‑LAN path tested; Network Basics updated.
+- ORC-10 — Energy policy segregation & gating
+  - Scope: Extract `policy.Decide` (mode, budget, QoS) into a small package; call before dispatch; persist `ENERGY_MODE` atomically. Honour `SetEnergyMode` from energy_manager with ≤ 2 s P95 latency.
+  - Accept: Existing tests green; new test verifies dispatch gating when budget is low; mode persists; logs show decisions.
+- RET-10 — Retriever default path (RedisSearch)
+  - Scope: Default to `CTX_STORE=redissearch`; keep `memvid` explicit opt‑in; `newWarpBackend()` behind tag returns nil with a clear log.
+  - Accept: With only Redis running, `Retrieve` succeeds and logs backend; explicit `CTX_STORE=memvid` works when index present; integration test covers both.
+
+P1 — Important
+- EM-10 — Tokens/Joule metric (deferred)
+  - Scope: After P0, add TPJ and J/token via NVML with GPU‑absent fallback; sampling cadence documented.
+  - Accept: `tokens_per_joule` and `energy_j_per_token` exported; estimator tests; Metrics & Privacy updated.
+- DOC-10 — Scoreboard automation
+  - Scope: Summariser updates `docs/general/Metrics_Privacy.md` from `benchmarks/latest.json`.
+  - Accept: Single command updates values; CI dry‑run.
+- ORC-11 — Scheduler metrics
+  - Scope: Expose `budget_headroom` and `tokens_per_watt` gauges.
+  - Accept: Metrics visible; thresholds documented.
+
+P2 — Nice to have
+- QDR-10 — Optional Qdrant adapter behind flag; parity tests vs RedisSearch on mini‑corpus.
+- RET-11 — Memvid compaction invariants + unit tests.
+- CI-10 — Remote cache for Buildx in CI; keep local cache layout.
+
+Dependencies & Notes
+- `pkg/noderegistry` & orchestrator gRPC: registration, health, keepalive.
+- `pkg/retriever/service.go`: backend selection; `newWarpBackend()` behaviour.
+- `pkg/orchestrator/server.go`: insert `policy.Decide` pre‑dispatch; persist mode.
+- Scripts: `scripts/setup_llama_cpp.sh`, `scripts/check_llama_env.sh` idempotence.
+
+Takeaway: First harden devstack/build and networking; enforce energy policy early; keep retrieval on RedisSearch until Warp‑Drive is ready; add energy metrics afterwards.
 ## Sprint Focus (2026 Revised)
 | Sprint | Tech / Org Focus | Output |
 |-------|------------------|--------|

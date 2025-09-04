@@ -1,0 +1,19 @@
+Title: Employee Onboarding Process v1
+Date: 2021-06-22
+Department: HR
+
+Scope:
+Applies to all permanent hires. Temporary staff follow a reduced checklist.
+
+Steps:
+- Preboarding: contract, accounts, equipment request
+- Day 1: orientation, safety, data protection
+- Week 1: role ramp-up plan, buddy assignment
+
+Artifacts:
+- Onboarding checklist (HR-CHK-001)
+- Access matrix (IT-ACC-2021)
+
+Goal:
+Time-to-productivity within 30 days.
+

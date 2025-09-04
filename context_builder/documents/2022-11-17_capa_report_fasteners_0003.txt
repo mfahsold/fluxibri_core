@@ -1,0 +1,10 @@
+Title: CAPA — Fasteners (NCR 0003)
+Date: 2022-11-17
+Department: Quality/Procurement
+
+Root Cause:
+Worn tap, inadequate final QC.
+
+Actions:
+Replace tooling, add torque test step; audit in 60 days.
+

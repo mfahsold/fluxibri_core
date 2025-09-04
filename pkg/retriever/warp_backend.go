@@ -15,8 +15,8 @@ import (
 
 // warpBackend will eventually wrap the warpstore engine.
 type warpBackend struct {
-	store *warpstore.Store
-	embed func(string) ([]float32, error)
+    store *warpstore.Store
+    embed func(string) ([]float32, error)
 }
 
 // newWarpBackend loads the warpstore from WARP_PATH.
@@ -53,3 +53,5 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 	}
 	return res, nil
 }
+
+func (b *warpBackend) Name() string { return "warp" }
