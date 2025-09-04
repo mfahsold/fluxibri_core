@@ -1,0 +1,10 @@
+Title: IT Observability Standards
+Date: 2025-05-16
+Department: IT
+
+Stack:
+Prometheus, Loki, Tempo. JSON logs with request IDs. SLO reporting monthly.
+
+Targets:
+Service uptime ≥ 99.5%.
+

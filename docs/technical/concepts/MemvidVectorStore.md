@@ -251,6 +251,15 @@ Recent surveys compare vector indexing methods across multiple dimensions. The c
 
 Overall Memvid trades maturity for simplicity. It’s worth exploring as a lightweight alternative, especially when storage and memory are tight.
 
+## Open Questions
+
+- Inner‑product distortion: Bound cosine similarity error due to YCbCr subsampling and MP4 quantisation; provide Δθ limits.
+- √N path constants: Measure and explain practical path length constants on real corpora; compare to theoretical bounds.
+- Thresholding rule: Formalise Y‑only→YCbCr switch using uncertainty of the Y‑rank (e.g., distance gaps, CI bounds).
+- Compaction invariants: Prove that re‑indexing and frame re‑ordering preserve document↔frame mapping.
+
+**Takeaway:** Tight bounds and invariants make the MP4 store robust and predictable.
+
 ### References
 - [Cohorte: Turn an MP4 into your fastest vector store](https://www.cohorte.co/blog/turn-an-mp4-into-your-fastest-vector-store-meet-memvid-2025)
 - [Plain English AI: Memvid—Revolutionizing AI Memory](https://ai.plainenglish.io/memvid-revolutionizing-ai-memory-with-video-based-innovation-f694c303f53e)

@@ -1,10 +1,34 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-12-16
+updated: 2025-09-04
 ---
 
+# PRD Alignment 2025
+
+*A hummingbird hovers over the bigger map, then darts to milestones.*
+
+This roadmap aligns with the Product Requirements Document without duplicating it. See `docs/Product_Requirements_Document.md` for the full spec.
+Key flows: Distributed MoE inference, Local RAG, CLI/Cline integration, Batch answers, and optional Plugins.
+
+KPIs & Release Gates (derived from PRD)
+- Recall@10: gate ≥ 0.85 on reference mini‑corpus; F1@10 ≥ 0.80
+- P90 latency: < 200 ms target (≤ 400 ms on low‑end) for end‑to‑end ask→answer
+- Energy: ≥ 30% better tokens/Joule vs baseline; ≤ 3 J/token standard model
+- Offline: core inference + retrieval usable without internet
+
+Phases (summary)
+- MVP v0.1 (0–6 m): CLI, FAISS/RedisSearch fallback RAG, LLM inference, Energy Manager
+- Beta v0.2 (6–12 m): Warp‑Core prep, QoS‑Governor, NVML telemetry, dataset loaders
+- Extension v0.3 (12–18 m): Power‑Budget API, Graph‑Trace export, KG²RAG, 32k context, TPJ monitoring
+- 1.0 (18–24 m): 100–300 nodes, Web‑UI, marketplace, cooperative registration
+
+Takeaway: Planning and tests should reference these gates; marketing claims are gated by the same KPIs.
+
 # Roadmap Essentials (v0.2 → v0.4)
+
+See also: Open Technical & Mathematical Questions 2025
+- `docs/technical/concepts/Open_Technical_Questions_2025.md`
 
 Sprint | Focus | Key Deliverables
 ---- | ---- | ----

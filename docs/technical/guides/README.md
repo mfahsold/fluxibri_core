@@ -6,6 +6,8 @@ updated: 2025-07-21
 
 # Guides Overview
 
+*A nimble hummingbird points to the right perch first.*
+
 This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Run `fluxibri model env`, then `fluxibri build`, and finally `fluxibri up` to launch the services. The command chain verifies tools via `fluxibri check --strict` and prints each step when you add `-v`. The script `scripts/build_everything.sh` remains available for special cases. The main README now details the workflow in the **First time setup**, **Rebuild after code changes** and **Start without rebuilding** sections. Run `fluxibri up` on subsequent runs to reuse the images.
 
 Key beginner documents:
@@ -60,7 +62,7 @@ Fluxibri follows these steps whenever weights are required:
 
 This approach keeps network traffic low and speeds up startup on every node.
 
-Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for citation details and [Writing Style Guide](Writing_Style_Guide.md) for the Kolibri-Fluxkompensator tone. Each page has a short summary in its header so you can skim the sidebar or search results.
+Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for citation details and [Writing Style Guide](Writing_Style_Guide.md) for the Kolibri-Fluxkompensator tone. Each page has a short summary in its header so you can skim the sidebar or search results. For a list of canonical guides and moved pages, see the [Consolidation Map](Consolidation_Map.md).
 
 See the [Retriever guide](Retriever.md) for details on the service that provides context to the orchestrator.
 For an overview of the Cobra-based CLI, see [Cobra CLI Overview](Cobra_CLI_Overview.md).
@@ -68,3 +70,8 @@ Details on the command directories and Redis usage live in [Cobra Redis Overview
 
 For benchmarking retrieval quality, run the [Ragnar\u00f6k Benchmark](Ragnarok_Benchmark.md).
 To measure worker throughput, see [Benchmarking](Benchmarking.md).
+
+Takeaway: Follow these guides in order—quickstart, environment, build, then ops—and you’ll be hovering steadily in minutes.
+
+Research pointers
+- Open technical & mathematical questions: `../concepts/Open_Technical_Questions_2025.md`

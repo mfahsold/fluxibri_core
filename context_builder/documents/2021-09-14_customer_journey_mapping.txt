@@ -1,0 +1,16 @@
+Title: Customer Journey Mapping Workshop
+Date: 2021-09-14
+Department: Marketing
+
+Highlights:
+- Friction in quote approval step: unclear requirements
+- Post-delivery feedback underutilized; NPS survey sent too late
+
+Actions:
+- Create a pre-quote checklist template
+- Move NPS survey to T+7 days after delivery
+
+Metrics:
+- NPS baseline: +24
+- Target: +35 within 12 months
+

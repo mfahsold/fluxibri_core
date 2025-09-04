@@ -1,0 +1,10 @@
+Title: Customer Feedback — Competitor Comparison
+Date: 2024-02-13
+Department: CSM/Marketing
+
+Summary:
+Customers praise our responsiveness; competitors offer deeper analytics. Request: more self-serve dashboards.
+
+Action:
+Prioritize dashboard widgets on roadmap.
+

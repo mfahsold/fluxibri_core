@@ -1,0 +1,17 @@
+Title: GDPR Readiness Checklist (Initial)
+Date: 2021-12-15
+Department: Legal/IT
+
+Checklist:
+- Data inventory completed for CRM and ERP
+- Processor contracts reviewed
+- Data subject request workflow drafted
+- Retention schedule drafted (pending approval)
+
+Risks:
+- Legacy email archives exceed 7-year retention
+- Vendor list incomplete for regional partners
+
+Next:
+- Finalize retention policy and purge schedule in Q1 2022
+

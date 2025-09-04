@@ -1,0 +1,14 @@
+Title: Energy Management — Phase 2
+Date: 2022-11-11
+Department: Facility/IT
+
+Summary:
+Integrated smart meters with BMS; aligned HVAC with load curves. Trialed weekend setback.
+
+Impact:
+- Night kWh −9%
+- Weekend kWh −14%
+
+Next:
+- Evaluate PV feed‑in options
+

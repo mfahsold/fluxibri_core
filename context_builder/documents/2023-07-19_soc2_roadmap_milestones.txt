@@ -1,0 +1,9 @@
+Title: SOC 2 Roadmap Milestones
+Date: 2023-07-19
+Department: Security/IT
+
+Phases:
+Gap analysis → Implement → Evidence collection → Readiness assessment.
+
+Target report: Type I in Q4.
+

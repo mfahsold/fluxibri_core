@@ -1,0 +1,10 @@
+Title: Data Deletion & Erasure SOP
+Date: 2025-10-27
+Department: IT/Legal
+
+Process:
+Ticket → Verify legal holds → Erase (DB + backups policy) → Confirm to requester.
+
+Logging:
+Hash of deleted record, timestamp, operator ID.
+

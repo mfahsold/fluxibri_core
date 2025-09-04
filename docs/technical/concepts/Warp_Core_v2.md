@@ -109,3 +109,13 @@ func qosLoop(ctx context.Context, budget int) {
 Die Iteration festigt das Alignment mit der Ausgangsvision und erweitert die Go-Parallele um moderne Muster. GPU-Spitzen werden gebremst, Speicher bleibt im Fluss und die Latenzziele bleiben erfüllt.
 
 **Takeaway:** Der Warp-Core v2 nutzt strukturierte Parallelität, um jede Energie-Etappe des Kolibris auszukosten.
+
+## 7  Offene Fragestellungen
+
+- ε‑Grenzen für Recallverlust im Y‑Only‑Vorranking als Funktion von Var[Y]/Var[E].
+- √N‑Baum: Konstante im `O(√N)`‑Bound straffen; Worst‑Case‑Verteilungen konstruieren.
+- Quantisierungsfehler: Winkel‑/Skalarprodukt‑Abweichungen durch 4:2:0 + DCT/IDCT abschätzen.
+- Schwellenwahl für Y→YCbCr: Heuristik aus Konfidenzintervallen auf Distanzverteilungen (empirisch vs. Chebyshev) ableiten.
+- HNSW/PQ: efSearch/efConstruction bzw. Codebook‑Größe so wählen, dass Latenz minimiert wird bei Recall@10 ≥ 0,85.
+
+Takeaway: Mathematische Schranken und datengetriebene Schwellen sichern Qualität bei minimaler GPU‑Last.

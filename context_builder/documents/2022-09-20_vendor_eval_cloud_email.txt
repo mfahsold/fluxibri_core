@@ -1,0 +1,13 @@
+Title: Vendor Evaluation — Cloud Email
+Date: 2022-09-20
+Department: IT/Security
+
+Requirements:
+- S/MIME support, DLP, legal hold, journaling
+
+Candidates:
+- Vendor X Suite, Vendor Y Mail
+
+Outcome:
+Vendor X chosen for native DLP and retention features.
+

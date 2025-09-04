@@ -1,0 +1,11 @@
+Title: SOP Document Control Procedure
+Date: 2023-05-22
+Department: Quality
+
+Process:
+- Draft → Review → Approve → Publish
+- Versioning via Doc‑ID and change log
+
+Audit:
+Annual internal audit of SOP revisions and training acknowledgments.
+

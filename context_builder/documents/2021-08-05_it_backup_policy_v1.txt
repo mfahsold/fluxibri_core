@@ -1,0 +1,18 @@
+Title: IT Backup Policy v1
+Date: 2021-08-05
+Department: IT
+
+Policy:
+- Nightly incremental, weekly full backups for ERP and file shares
+- Retention: 30 days on-site, 180 days off-site
+- Quarterly restore test required
+
+Scope:
+ERP DB, file server, design NAS. Laptops excluded (local sync covers working sets).
+
+Metrics:
+- Backup success rate ≥ 99%
+- Mean restore time ≤ 2 hours (critical systems)
+
+Owner: IT Operations Lead
+

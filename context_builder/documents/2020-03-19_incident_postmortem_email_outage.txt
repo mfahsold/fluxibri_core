@@ -1,0 +1,14 @@
+Title: Postmortem — Email Outage
+Date: 2020-03-19
+Department: IT/Security
+
+Impact:
+Outgoing mail delayed for 3h 18m (MX misconfiguration). No data loss.
+
+Root Cause:
+DNS change propagated without backup MX entry.
+
+Actions:
+- Add secondary MX, monitor SPF/DMARC records
+- Change window policy: business hours freeze
+

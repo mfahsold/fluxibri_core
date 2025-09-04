@@ -1,0 +1,9 @@
+Title: DPA Annex — Security Measures
+Date: 2023-04-25
+Department: Legal/Security
+
+Measures:
+Encryption at rest/in transit, least privilege, audit logs, incident response.
+
+Subprocessors listed in Appendix B.
+
