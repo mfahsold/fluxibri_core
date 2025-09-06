@@ -44,6 +44,11 @@ For local clusters with self-signed certificates pass `--insecure` to the worker
 Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough. Quickstart already runs `mise settings add idiomatic_version_file_enable_tools python` so the version-file warning never chirps. Other helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. The script starts the Redis container and waits for a healthy status via `scripts/wait_for_redis.sh` before checking prerequisites.
 
+New essentials:
+- Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.
+- Ask: `fluxibri ask "Question"` queries the orchestrator directly for quick demos.
+- Backend override: `fluxibri devstack --backend llama|bitnet` toggles GPU/CPU paths locally (BitNet draft requires `-tags=bitnet`).
+
 *A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
 
 You can also start from scratch with `fluxibri devstack --build-images`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.

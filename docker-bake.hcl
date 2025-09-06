@@ -27,14 +27,26 @@ variable "BUILDX_BAKE_ENTITLEMENTS_FS" {
   default = ""
 }
 
+variable "CACHE_LOCAL" {
+  # enable writing local caches when set to "1"
+  default = "0"
+}
+
+variable "PROVENANCE" {
+  # disable provenance/attestations by default for faster dev builds
+  default = "false"
+}
+
 group "default" {
   targets = [
     "base",
     "llama-build",
     "orchestrator",
     "api_server",
+    "retriever",
     "webui",
     "worker_small",
+    "worker_micro",
     "worker_big",
     "context_builder",
     "energy_manager"
@@ -45,59 +57,64 @@ group "default" {
 target "base" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/base"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-base:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/base,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/base,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-base:${CACHE_TAG},mode=min"] : []
   )
   context    = "."
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = ["${REGISTRY}/fluxibri-base:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "llama-build" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/llama-build"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-llama_build:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/llama-build,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/llama-build,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-llama_build:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/llama_build/Dockerfile"
   context    = "."
   platforms  = ["linux/amd64", "linux/arm64"]
+  # Provide cache/artifacts for other bake targets without publishing an image
+  # (targets use contexts = { llama-build = "target:llama-build" }).
   output     = ["type=cacheonly"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "orchestrator" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/orchestrator"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-orchestrator:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-orchestrator:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "worker_small" {
   inherits   = ["base"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/worker_small"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_small:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_small:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
@@ -105,6 +122,26 @@ target "worker_small" {
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
+}
+
+target "worker_micro" {
+  inherits   = ["base"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/worker_micro"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_micro:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_micro,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_micro:${CACHE_TAG},mode=min"] : []
+  )
+  dockerfile = "infra/docker/worker_small/Dockerfile"
+  context    = "."
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
+  args       = { BASE_IMAGE = "base" }
+  tags       = ["${REGISTRY}/fluxibri-worker_micro:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "worker_big" {
@@ -114,8 +151,8 @@ target "worker_big" {
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    ["type=local,dest=${CACHE_DIR}/worker_big,mode=min"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
@@ -129,11 +166,11 @@ target "context_builder" {
   inherits   = ["base"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/context_builder"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-context_builder:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/context_builder,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/context_builder,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-context_builder:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/context_builder/Dockerfile"
   context    = "."
@@ -141,17 +178,18 @@ target "context_builder" {
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-context_builder:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "energy_manager" {
   inherits   = ["base"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/energy_manager"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_manager:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_manager:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/energy_manager/Dockerfile"
   context    = "."
@@ -159,34 +197,53 @@ target "energy_manager" {
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "api_server" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/api_server"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-api_server:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/api_server,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/api_server,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-api_server:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/go/api_server.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-api_server:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
+}
+
+target "retriever" {
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/retriever"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-retriever:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/retriever,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-retriever:${CACHE_TAG},mode=min"] : []
+  )
+  dockerfile = "infra/docker/go/retriever.Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-retriever:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }
 
 target "webui" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/webui"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-webui:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/webui,mode=max"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/webui,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-webui:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/go/webui.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-webui:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
 }

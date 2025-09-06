@@ -66,12 +66,6 @@ services:
 
   worker_micro:
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: infra/docker/worker_small/Dockerfile
-      args:
-        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: worker_micro
     depends_on:
       redis:

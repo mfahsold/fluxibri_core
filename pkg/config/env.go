@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+    "github.com/mfahsold/llm_local/pkg/logging"
 )
 
 // nm output patterns for verifying the llama build. Compiled once at startup
@@ -86,19 +87,25 @@ func WriteLlamaEnv() error {
 	case "aarch64":
 		arch = "arm64"
 	}
-	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
-	absPC, err := filepath.Abs(pcDir)
-	if err != nil {
-		return err
-	}
-	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
-	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
-		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
-	}
-	if err := os.MkdirAll("local_env", 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
+    pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+    // Also include BitNet stub's pkg-config directory when present
+    bitnetPC := filepath.Join("third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
+    absPC, err := filepath.Abs(pcDir)
+    if err != nil {
+        return err
+    }
+    out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
+    if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+        out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
+    }
+    if fi, err := os.Stat(bitnetPC); err == nil && fi.IsDir() {
+        absBN, _ := filepath.Abs(bitnetPC)
+        out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
+    }
+    if err := os.MkdirAll("local_env", 0o755); err != nil {
+        return err
+    }
+    return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
 }
 
 // CheckLlamaEnv verifies that libllama.a exists for the current architecture
@@ -246,10 +253,14 @@ func WriteONNXEnv() error {
 var writeONNXEnv = WriteONNXEnv
 
 func WriteLocalEnv() error {
-	if err := WriteLlamaEnv(); err != nil {
-		return err
-	}
-	return writeONNXEnv()
+    if err := WriteLlamaEnv(); err != nil {
+        // Fall back gracefully when llama env is unavailable (e.g., in
+        // headless CI or minimal dev containers). Downstream code can still
+        // use ONNX or network backends, and unit tests that rely on llama can
+        // stub writeLocalEnv.
+        logging.Logger.Sugar().Warnf("WriteLlamaEnv failed: %v (continuing with ONNX env)", err)
+    }
+    return writeONNXEnv()
 }
 
 // writeLocalEnv points to WriteLocalEnv and is used by tests to stub

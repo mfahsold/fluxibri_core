@@ -280,10 +280,11 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 }
 
 type job struct {
-	JobID    string   `json:"job_id"`
-	Prompt   string   `json:"prompt"`
-	Adapters []string `json:"adapters,omitempty"`
-	Timeout  int      `json:"timeout,omitempty"`
+    JobID    string   `json:"job_id"`
+    Prompt   string   `json:"prompt"`
+    Adapters []string `json:"adapters,omitempty"`
+    Timeout  int      `json:"timeout,omitempty"`
+    PreferBackend string `json:"prefer_backend,omitempty"`
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
@@ -298,6 +299,14 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 		return err
 	}
 	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
+}
+
+func preferBackendForMode(mode string) string {
+    // eco -> bitnet (CPU-first); performance -> llama (GPU-friendly)
+    if mode == "performance" {
+        return "llama"
+    }
+    return "bitnet"
 }
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
@@ -357,13 +366,13 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 }
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds())}
-	node := s.SelectWorker()
-	if err := s.enqueueJob(ctx, j, node); err != nil {
-		return nil, err
-	}
+    jobID := uuid.NewString()
+    combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
+    j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+    node := s.SelectWorker()
+    if err := s.enqueueJob(ctx, j, node); err != nil {
+        return nil, err
+    }
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
 	out, err := s.awaitResult(c, jobID)
@@ -374,15 +383,15 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
-	defer cancel()
-	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds())}
-	node := s.SelectWorker()
-	if err := s.enqueueJob(ctx, j, node); err != nil {
-		return err
-	}
+    ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
+    defer cancel()
+    jobID := uuid.NewString()
+    combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
+    j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+    node := s.SelectWorker()
+    if err := s.enqueueJob(ctx, j, node); err != nil {
+        return err
+    }
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
 	if _, err := pubsub.ReceiveTimeout(ctx, config.RedisPubSubTimeout()); err != nil {
 		return err

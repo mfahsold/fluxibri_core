@@ -34,6 +34,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/model"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 )
@@ -143,7 +144,21 @@ func envBool(key string, def bool) bool {
 			return b
 		}
 	}
+	logBootBar("redis ready", 3, 6)
 	return def
+}
+
+// logBootBar prints a simple green boot progress bar to the console logs.
+// Cosmetic aid to visualize dev-up progress.
+func logBootBar(step string, idx, total int) {
+    if total <= 0 { total = 1 }
+    if idx < 0 { idx = 0 }
+    if idx > total { idx = total }
+    filled := idx * 20 / total
+    if filled < 0 { filled = 0 }
+    if filled > 20 { filled = 20 }
+    bar := strings.Repeat("#", filled) + strings.Repeat("-", 20-filled)
+    logging.Logger.Sugar().Infof("[dev-up] \x1b[32m[%s]\x1b[0m %s (%d/%d)", bar, step, idx, total)
 }
 
 func ensureModelCache() error {
@@ -220,6 +235,9 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 		runArgs = append(runArgs, "-tags=onnx")
 	case "", "llama.cpp", "llama":
 		runArgs = append(runArgs, "-tags=llama")
+	case "bitnet":
+		// Experimental: enable bitnet build tag when available
+		runArgs = append(runArgs, "-tags=bitnet")
 	}
 	runArgs = append(runArgs, subCmd)
 	runArgs = append(runArgs, args...)
@@ -302,6 +320,7 @@ func runDevUp(debug bool) {
 	viper.Set("PROM_PORT", promPort)
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	logging.Logger.Sugar().Infof("[dev-up] Prometheus exporter on port %d", promPort)
+	logBootBar("metrics configured", 1, 6)
 	orchProm := portutil.FindFree()
 	retrProm := portutil.FindFree()
 	workerProm := portutil.FindFree()
@@ -325,11 +344,12 @@ func runDevUp(debug bool) {
 	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
 	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
 	logging.Logger.Sugar().Infof("[dev-up] retriever on port %d", retrPort)
+	logBootBar("service ports assigned", 2, 6)
 
 	// Ensure that Go is available
 	goBin, err := exec.LookPath(config.GoBinary())
 	if err != nil {
-		logging.Logger.Sugar().Fatalf("%s not found in PATH; install Go or adjust your PATH", config.GoBinary())
+		logging.Logger.Sugar().Fatalf("[dev-up] %s not found in PATH; install Go or adjust your PATH", config.GoBinary())
 	}
 	logging.Logger.Sugar().Infof("[dev-up] using go binary at %s", goBin)
 
@@ -360,7 +380,7 @@ func runDevUp(debug bool) {
 	if skipRedis {
 		logging.Logger.Sugar().Infof("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
 		   if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
-			   logging.Logger.Sugar().Fatalf("Redis not reachable after extended timeout: %v", err)
+			   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after extended timeout: %v", err)
 		   }
 	} else {
 		redisBin := config.RedisServerBin()
@@ -469,7 +489,13 @@ func runDevUp(debug bool) {
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
 	}
-	logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
+    logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
+    // Run a self-check once to show green status after boot
+    if err := runSelfCheck(); err != nil {
+        logging.Logger.Sugar().Warnf("[dev-up] self-check failed: %v", err)
+    } else {
+        logging.Logger.Sugar().Info("[dev-up] self-check OK: Redis, Retriever, Orchestrator reachable")
+    }
 	sig := make(chan os.Signal, 1)
 	// Catch both Ctrl-C and SIGTERM so all child processes shut down
 	// cleanly even when fluxibri is terminated via `kill` or system
@@ -485,6 +511,53 @@ func runDevUp(debug bool) {
 	for _, p := range procs {
 		stopProcess(p)
 	}
+}
+
+// runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
+func runSelfCheck() error {
+    // Redis
+    rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+    defer cancel()
+    if err := rdb.Ping(ctx).Err(); err != nil {
+        return fmt.Errorf("redis ping: %w", err)
+    }
+    // Retriever health
+    retrAddr := os.Getenv("RETRIEVER_ADDR")
+    if retrAddr == "" {
+        retrAddr = fmt.Sprintf("localhost:%d", config.RetrieverPortInt())
+    }
+    rc, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+    if err != nil {
+        return fmt.Errorf("retriever dial: %w", err)
+    }
+    defer rc.Close()
+    h := healthpb.NewHealthClient(rc)
+    hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
+    resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
+    cancelH()
+    if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+        return fmt.Errorf("retriever health: %v status=%v", err, resp.GetStatus())
+    }
+    // Orchestrator ping
+    orchAddr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+    if strings.HasPrefix(orchAddr, ":") || viper.GetString("ORCHESTRATOR_HOST") == "" {
+        orchAddr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+    }
+    oc, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+    if err != nil {
+        return fmt.Errorf("orchestrator dial: %w", err)
+    }
+    defer oc.Close()
+    cl := pb.NewLLMServiceClient(oc)
+    pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
+    _, err = cl.Ping(pc, &pb.PingRequest{})
+    cancelP()
+    if err != nil {
+        return fmt.Errorf("orchestrator ping: %w", err)
+    }
+    fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
+    return nil
 }
 
 func askYes(prompt string) bool {
@@ -669,6 +742,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 	if err := vcmd.Run(); err != nil {
 		return err
 	}
+	logBootBar("models verified", 4, 6)
 
 	if err := downloadGoModules(); err != nil {
 		return err
@@ -696,6 +770,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 	cbuild.Stdout = os.Stdout
 	cbuild.Stderr = os.Stderr
 	_ = cbuild.Run()
+	logBootBar("context ready", 5, 6)
 
 	runDevUp(debug)
 	return nil
@@ -984,37 +1059,47 @@ func RunE() error {
 	rootCmd.AddCommand(completionCmd)
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
-	var devUpCmd = &cobra.Command{
-		Use:   "dev-up",
-		Short: "Start Redis and worker processes",
-		Run: func(cmd *cobra.Command, args []string) {
-			runDevUp(debug)
-		},
-	}
-	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
-	rootCmd.AddCommand(devUpCmd)
+    var devUpBackend string
+    var devUpCmd = &cobra.Command{
+        Use:   "dev-up",
+        Short: "Start Redis and worker processes",
+        Run: func(cmd *cobra.Command, args []string) {
+            if devUpBackend != "" {
+                os.Setenv("FLUXIBRI_BACKEND", devUpBackend)
+            }
+            runDevUp(debug)
+        },
+    }
+    devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
+    devUpCmd.Flags().StringVar(&devUpBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
+    rootCmd.AddCommand(devUpCmd)
 
-	var devstackDebug bool
+    var devstackDebug bool
+    var devstackBackend string
 	var dryRun bool
 	var autoDownload bool
 	var buildImages bool
 	var webui bool
 	var rebuildBinding bool
-	var devStackCmd = &cobra.Command{
-		Use:   "devstack",
-		Short: "Run prerequisite checks and start the dev stack",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDevStack(devstackDebug, dryRun, autoDownload, buildImages, webui, rebuildBinding)
-		},
-	}
+    var devStackCmd = &cobra.Command{
+        Use:   "devstack",
+        Short: "Run prerequisite checks and start the dev stack",
+        RunE: func(cmd *cobra.Command, args []string) error {
+            if devstackBackend != "" {
+                os.Setenv("FLUXIBRI_BACKEND", devstackBackend)
+            }
+            return runDevStack(devstackDebug, dryRun, autoDownload, buildImages, webui, rebuildBinding)
+        },
+    }
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
 	devStackCmd.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
 	devStackCmd.Flags().BoolVar(&buildImages, "build-images", false, "build container images before startup")
 	devStackCmd.Flags().BoolVar(&buildImages, "build", false, "build container images before startup")
-	devStackCmd.Flags().BoolVar(&webui, "webui", false, "start web UI service")
-	devStackCmd.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
-	rootCmd.AddCommand(devStackCmd)
+    devStackCmd.Flags().BoolVar(&webui, "webui", false, "start web UI service")
+    devStackCmd.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
+    devStackCmd.Flags().StringVar(&devstackBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
+    rootCmd.AddCommand(devStackCmd)
 
 	var autoYes bool
 	var verbose bool
@@ -1028,6 +1113,9 @@ func RunE() error {
 	installCmd.Flags().BoolVar(&autoYes, "yes", false, "install without prompting")
 	installCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(installCmd)
+
+	// install stack (consolidated build+run for docker or k3s)
+	installCmd.AddCommand(newInstallStackCmd())
 
 	var checkStrict bool
 	var checkVerbose bool
@@ -1092,6 +1180,108 @@ func RunE() error {
 	cleanupCmd.Flags().BoolVar(&cleanResetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
 	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
 	rootCmd.AddCommand(cleanupCmd)
+
+	// ask command
+    var askTranslate bool
+    var askTimeout int
+    askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
+        RunE: func(cmd *cobra.Command, args []string) error {
+            addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+            if viper.GetString("ORCHESTRATOR_HOST") == "" {
+                addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+            }
+            conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+            if err != nil {
+                return err
+            }
+            defer conn.Close()
+            client := pb.NewLLMServiceClient(conn)
+            ctx := context.Background()
+            if askTimeout > 0 {
+                var cancel context.CancelFunc
+                ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
+                defer cancel()
+            }
+            resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate})
+            if err != nil {
+                return err
+            }
+            fmt.Println(strings.TrimSpace(resp.GetOutputText()))
+            return nil
+        }}
+    askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
+    askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
+    rootCmd.AddCommand(askCmd)
+
+    // self-check command
+    selfCheckCmd := &cobra.Command{Use: "self-check", Short: "Verify Redis, Retriever and Orchestrator health",
+        RunE: func(cmd *cobra.Command, args []string) error { return runSelfCheck() }}
+	rootCmd.AddCommand(selfCheckCmd)
+
+	// energy set-mode command
+	var energyMode string
+	energyCmd := &cobra.Command{Use: "energy", Short: "Energy policy helpers"}
+	setModeCmd := &cobra.Command{Use: "mode", Short: "Set orchestrator energy mode (eco|balanced|performance)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if energyMode == "" {
+				return fmt.Errorf("--mode required (eco|balanced|performance)")
+			}
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			client := pb.NewLLMServiceClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: energyMode})
+			if err != nil {
+				return err
+			}
+			fmt.Println("Energy mode set to:", energyMode)
+			return nil
+		}}
+	setModeCmd.Flags().StringVar(&energyMode, "mode", "", "eco|balanced|performance")
+	energyCmd.AddCommand(setModeCmd)
+	rootCmd.AddCommand(energyCmd)
+
+	// Wake-on-LAN helper
+	var wolMAC, wolIP string
+	wolCmd := &cobra.Command{Use: "wol", Short: "Wake a worker via orchestrator (magic packet)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if wolMAC == "" || wolIP == "" {
+				return fmt.Errorf("--mac and --ip required")
+			}
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			client := pb.NewLLMServiceClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			resp, err := client.WakeWorker(ctx, &pb.WakeWorkerRequest{Mac: wolMAC, Ip: wolIP})
+			if err != nil {
+				return err
+			}
+			if resp.GetAwake() {
+				fmt.Println("Wake-on-LAN sent successfully")
+			} else {
+				fmt.Println("Wake-on-LAN may have failed")
+			}
+			return nil
+		}}
+	wolCmd.Flags().StringVar(&wolMAC, "mac", "", "worker MAC address")
+	wolCmd.Flags().StringVar(&wolIP, "ip", "", "worker IP address")
+	rootCmd.AddCommand(wolCmd)
 
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
