@@ -53,6 +53,22 @@ var (
 		Name: "redis_pool_in_use",
 		Help: "Connections currently in use",
 	}, []string{"service"})
+
+	// Build pipeline metrics
+	BuildJobs = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "build_jobs_total",
+		Help: "Number of build jobs by outcome",
+	}, []string{"result"})
+	BuildDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "build_duration_seconds",
+		Help:    "Total duration of docker buildx bake runs",
+		Buckets: prometheus.DefBuckets,
+	}, []string{"builder"})
+	CacheExportDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "build_cache_export_seconds",
+		Help:    "Duration of cache export phases",
+		Buckets: prometheus.DefBuckets,
+	}, []string{"target", "kind"})
 	once sync.Once
 	srv  *http.Server
 	addr string
@@ -101,6 +117,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			TaskDuration,
 			RedisPoolSize,
 			RedisPoolInUse,
+			BuildJobs,
+			BuildDuration,
+			CacheExportDuration,
 		)
 		var ctrl func(context.Context) error
 		var laddr string

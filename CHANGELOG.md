@@ -32,13 +32,44 @@ New
 - Added 80+ demo documents (2019–2025) under `context_builder/documents/` to enable realistic retrieval tests (strategy, OKRs, SOPs, vendor evals, customer emails/QBRs, energy mgmt, governance).
 - Created Metrics & Privacy scoreboard page `docs/general/Metrics_Privacy.md`.
 - Added open research list `docs/technical/concepts/Open_Technical_Questions_2025.md`.
-- Introduced Guides Consolidation Map `docs/technical/guides/Consolidation_Map.md` and merged Raspberry Pi build notes into `LlamaCPP_Setup.md`.
+ - Introduced Guides Consolidation Map `docs/technical/guides/Consolidation_Map.md` and merged Raspberry Pi build notes into `LlamaCPP_Setup.md`.
+ - Added BitNet evaluation plan and build scaffolding (`bitnet` build tag path, doc `docs/technical/concepts/Bitnet_Backend_Evaluation.md`, script `scripts/setup_bitnet.sh`).
+ - Added BitNet cgo skeleton: C header + Init/Generate/Close + streaming callback (`third_party/bitnet`, `pkg/bitnet`). CMake build + `bitnet.pc` via `scripts/setup_bitnet.sh`. (`RET-03`)
+ - Introduced minimal `bitnet_cli` for smoke tests and external backend mode (stdin or `--prompt`, chunked streaming fallback when native stub is unavailable). (`cmd/bitnet_cli`, `docs/technical/tools/BitNet_CLI.md`)
+ - Added consolidated installer: `fluxibri install stack` orchestrates build+run for Docker (`deploy/compose/docker-compose.yml`) or k3s (applies `deploy/k3s/*.yaml`). (`cmd/fluxibri/install_stack.go`)
+ - Build docs: new guide on Buildx caches, local vs. registry cache strategy, and recommended settings. (`docs/technical/guides/Build_Performance_Guide.md`)
 
 Changed
 - Retriever backend selection: default remains RedisSearch; `CTX_STORE=memvid` is explicit opt‑in; Warp‑Core behind build tag only. Startup now logs the selected backend. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`)
 - Orchestrator → Retriever connection hardened with gRPC client keepalive and reconnect backoff. (`pkg/orchestrator/server.go`)
 - Quickstart devstack snippet recommends `CTX_STORE=redissearch` by default; memvid called out as opt‑in. (`docs/snippets/quickstart_commands.md`)
 - Roadmap and backlog aligned to PRD KPIs; added refactoring priority section and marked `RET-03` as complete. (`docs/general/backlog.md`, `docs/general/roadmap.md`)
+ - CLI: added `ask` and `self-check` subcommands; `dev-up` runs a one-time self-check after boot. (`cmd/fluxibri/main.go`)
+ - Honey Badger policy: orchestrator sets per-job `prefer_backend` by energy mode (eco→bitnet, performance→llama); worker interprets and selects backend accordingly. (`pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`)
+ - Devstack boot polish: standardized Fatal messages with `[dev-up]` prefix and added a green boot progress bar in logs. (`cmd/fluxibri/main.go`)
+- Build pipeline robustness & performance:
+   - Go builder pre-creates per-target Buildx cache layouts and minimal `index.json` stubs to avoid first-run races. (`pkg/builder/build.go`)
+   - If `REGISTRY` is set, defaults `CACHE_REGISTRY=$REGISTRY` and `CACHE_TAG=cache` so registry caches are used without manual env. (`pkg/builder/build.go`)
+   - Per-target registry caches (`buildcache-<target>`) replace a single shared cache ref to remove manifest contention in the registry. Default registry cache mode is `min` to lower I/O. (`docker-bake.hcl`)
+   - Local cache writes are disabled by default via `CACHE_LOCAL=0` and can be enabled with `CACHE_LOCAL=1` for SSD/CI setups. (`docker-bake.hcl`)
+   - Provenance/attestations are disabled by default (`PROVENANCE=false`) for faster dev builds; CI can enable them. (`docker-bake.hcl`)
+   - Added `retriever` and `worker_micro` bake targets; Compose now pulls `worker_micro` instead of building it inline. (`docker-bake.hcl`, `deploy/compose/docker-compose.yml`, `infra/docker/go/retriever.Dockerfile`)
+   - `llama-build` target remains a `cacheonly` context; no push/pull attempts. (`docker-bake.hcl`)
+   - Compose delegates to Bake (`COMPOSE_BAKE=true`) for consistent build paths. (`cmd/fluxibri/install_stack.go`)
+
+Changed
+- Build: Registry caches are now opt-in. We no longer mirror `REGISTRY` into
+  `CACHE_REGISTRY` by default; set `ENABLE_CACHE_REGISTRY=1` or provide an explicit
+  `CACHE_REGISTRY` to push/pull Buildx caches. This removes noisy
+  "importing cache manifest" errors and prevents intermittent
+  `context canceled` failures when exporting caches to a local registry. (`pkg/builder/build.go`, `docker-bake.hcl`)
+- Build: Reduced `worker_big` cache export size by switching registry/local cache mode
+  from `max` to `min`. Lowers I/O and avoids cache push timeouts on dev machines. (`docker-bake.hcl`)
 
 Agent & Docs
 - AGENTS.md updated: require updating `CHANGELOG.md` for substantive changes, reference backlog ticket IDs in entries, and run `pre-commit`. Regular documentation of changes is mandatory.
+Rationale
+- Per-target cache refs avoid registry manifest write contention observed as gRPC/context cancellations under parallel cache exports.
+- `mode=min` trades a small cache hit penalty for significantly lower export time and fewer timeouts on dev machines.
+- Disabling local cache writes by default removes heavy disk I/O; developers can opt back in per environment.
+- Disabling provenance in dev keeps iterations snappy; CI can restore attestations where required.

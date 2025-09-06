@@ -15,6 +15,15 @@ Like a hummingbird aligning its flight path, `.env` now mirrors `.env.example` e
 
 See the [Quickstart section](../../README.md#quickstart) for when these variables are required.
 
+### Backend selection and CPU tuning
+
+- `FLUXIBRI_BACKEND`: selects the inference backend for workers. Common values:
+  - `llama` (default) – llama.cpp CPU/GPU path
+  - `bitnet` – CPU‑first BitNet draft (requires building Go programs with `-tags=bitnet`)
+- `BITNET_CLI`: optional path to an external BitNet CLI used to stream tokens when `FLUXIBRI_BACKEND=bitnet`.
+- `BITNET_STDIN=1`: write the prompt to stdin when using `BITNET_CLI`.
+- `WORKER_THREADS`: thread count hint propagated to the Go scheduler and native backends. The worker sets `GOMAXPROCS`, `OMP_NUM_THREADS` and `GGML_N_THREADS` to this value.
+
 ## Automatic loading
 
 A nimble hummingbird only sips from each bloom once. `config.LoadAll()`

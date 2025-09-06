@@ -178,6 +178,39 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 [Go and ko Setup](Go_Ko_Setup.md) if necessary.
 
 ## Start the services
+### New essentials
+
+- Backend override: switch CPU/GPU backends quickly during local runs.
+
+```bash
+# CPU-first BitNet draft (requires -tags=bitnet when building Go programs)
+fluxibri devstack --backend bitnet --debug
+
+# GPU-first LLaMA path (default)
+fluxibri devstack --backend llama --debug
+```
+
+- Health and E2E:
+
+```bash
+# Verify Redis, Retriever (gRPC health) and Orchestrator (Ping)
+fluxibri self-check
+
+# Ask the orchestrator directly (quick demo)
+fluxibri ask --timeout 60 "What are our GDPR retention periods?"
+```
+
+- Energy policy helpers:
+
+```bash
+# Set the orchestrator mode (eco | balanced | performance)
+fluxibri energy mode --mode eco
+
+# Wake a worker by MAC/IP via Orchestrator (Magic Packet)
+fluxibri wol --mac AA:BB:CC:DD:EE:FF --ip 192.168.2.42
+```
+
+Takeaway: Use `--backend` to toggle CPU/GPU paths, `self-check` to verify health and `ask` to validate end-to-end locally.
 
 To start all core components from a single terminal, run:
 
