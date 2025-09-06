@@ -29,7 +29,12 @@ scripts/setup_llama_cpp.sh --arch amd64,arm64
 ./fluxibri model env --download
 ```
 
-See [Environment](Environment.md) for the full variable table.
+See [Environment](Environment.md) for the full variable table. You can override the worker backend explicitly during local runs:
+
+```bash
+fluxibri dev-up --backend bitnet   # CPU-first draft (requires -tags=bitnet when building)
+fluxibri dev-up --backend llama    # GPU-first (default)
+```
 
 ## Steps explained
 
@@ -52,7 +57,7 @@ See [Environment](Environment.md) for the full variable table.
    first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined
    it mounts the share with `scripts/mount_model_cache.sh` and only offers to
    download weights when the paths remain empty.
-5. **Build and start the stack** – run `bash scripts/setup_fluxibri.sh` to build the images and launch the services. Pass `--build-only` or `--runtime-only` to skip parts.
+5. **Build and start the stack** – run `bash scripts/setup_fluxibri.sh` to build the images and launch the services. Pass `--build-only` or `--runtime-only` to skip parts. After boot the CLI performs a one‑time `self-check` and logs whether Redis, Retriever and Orchestrator are reachable.
    When multiple architectures were built `check_prereqs` validates each set of libraries.
 Subsequent runs can reuse the images with `./fluxibri up`.
    *Our hummingbird checks the toolbox before lifting off.* The

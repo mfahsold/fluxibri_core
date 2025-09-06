@@ -206,6 +206,23 @@ func NewFromEnv(modelPath string) (Service, error) {
 		backend = "llama.cpp"
 	}
 	switch backend {
+	case "bitnet":
+		// Experimental CPU-first backend; requires build tag 'bitnet'.
+		svc, err := NewBitNetService(modelPath)
+		if err == nil {
+			return svc, nil
+		}
+		if os.Getenv("FLUXIBRI_BACKEND") != "" {
+			return nil, err
+		}
+		fmt.Fprintf(os.Stderr, "bitnet backend unavailable: %v, falling back to llama.cpp\n", err)
+		if modelPath == "" {
+			modelPath = os.Getenv("SMALL_MODEL_PATH")
+		}
+		if modelPath == "" {
+			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
+		}
+		return NewLLama(modelPath)
 	case "onnx":
 		path := os.Getenv("ONNX_MODEL_PATH")
 		if path == "" {

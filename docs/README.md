@@ -179,6 +179,13 @@ request. Open tasks are listed in that folder.
 ### Guides
 See [Guides Overview](technical/guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
 
+### CLI reference
+See the compact CLI overview at `technical/guides/CLI_Reference.md` for common commands:
+- Health check: `fluxibri self-check`
+- Ask the orchestrator: `fluxibri ask "…"`
+- Backend override: `fluxibri devstack --backend llama|bitnet`
+- Energy mode + Wake-on-LAN helpers
+
 The Node Registry guide now links directly to [Hardware Inventory](technical/guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
 The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
 The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.

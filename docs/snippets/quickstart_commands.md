@@ -27,11 +27,15 @@ Run the local stack (Redis, Retriever, Orchestrator, Worker) from the CLI. Use R
 ```bash
 # From the repo root, after the quickstart prerequisites above
 
-# Option A (recommended now): use RedisSearch as retriever backend and Redis container automatically
+# Option A (recommended): use RedisSearch as retriever backend and Redis container automatically
 REDIS_USE_DOCKER=1 CTX_STORE=redissearch go run ./cmd/fluxibri devstack --debug
 
 # Option B: opt‑in to the in‑tree memvid store (requires index)
 CTX_STORE=memvid go run ./cmd/fluxibri devstack --debug
+
+# Optional: CPU/GPU backend override
+go run ./cmd/fluxibri devstack --backend llama     # GPU-first (default)
+go run -tags=bitnet ./cmd/fluxibri devstack --backend bitnet  # CPU-first BitNet draft
 
 # Optional: build a tiny docs index first (improves memvid results)
 go run ./cmd/context_builder --docs context_builder/documents --out context_builder/documents/idx.json
@@ -44,5 +48,6 @@ Notes
 - If `libllama.a` is missing, run `scripts/setup_llama_cpp.sh --force` and retry.
 - Set `REDIS_PASSWORD` for protected instances; health checks will use `-a`.
 - Switch stores by changing `CTX_STORE` (`redissearch` or `memvid`).
+- Verify local health quickly with `fluxibri self-check`. Ask a question with `fluxibri ask "…"`.
 
 Takeaway: `devstack` brings up a local, offline slice with clear knobs and clean shutdown via Ctrl‑C.
