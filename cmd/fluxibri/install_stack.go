@@ -68,7 +68,13 @@ func dockerComposeUp(compose string, verbose bool) error {
 			env = append(env, "REGISTRY=127.0.0.1:"+regPort)
 		}
 	}
-	// Ensure TAG aligns with images built by builder (git short hash)
+    // Ensure HOME is set for docker/buildx environment variable expansion.
+    if os.Getenv("HOME") == "" {
+        if h, err := os.UserHomeDir(); err == nil && h != "" {
+            env = append(env, "HOME="+h)
+        }
+    }
+    // Ensure TAG aligns with images built by builder (git short hash)
 	if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 		tag := strings.TrimSpace(string(out))
 		if tag == "" {

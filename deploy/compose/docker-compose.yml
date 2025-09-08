@@ -148,6 +148,7 @@ services:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
 
   go_worker_big:
+    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -162,6 +163,7 @@ services:
         condition: service_healthy
 
   go_context_builder:
+    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-context_builder:${TAG:-latest}
     build:
       context: ../..
@@ -176,6 +178,7 @@ services:
         condition: service_healthy
 
   go_energy_manager:
+    profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-energy_manager:${TAG:-latest}
     build:
       context: ../..
