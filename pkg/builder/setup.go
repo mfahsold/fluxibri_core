@@ -128,39 +128,70 @@ func Setup(opts SetupOptions) error {
 
 	if data, err := os.ReadFile(opts.NodesFile); err == nil {
 		logging.Logger.Sugar().Infof("▶ probe remote nodes (%s)\n", opts.NodesFile)
-		type node struct {
-			IP string `yaml:"ip"`
-		}
+    type node struct {
+        IP       string `yaml:"ip"`
+        Endpoint string `yaml:"endpoint"`
+    }
 		nodes := map[string]node{}
 		if err := yaml.Unmarshal(data, &nodes); err == nil {
 			local := localIPs()
-			for _, n := range nodes {
-				ip := n.IP
-				if ip == "" {
-					continue
-				}
-				if local[ip] {
-					logging.Logger.Sugar().Infof("  ✅ %s is local – already part of builder\n", ip)
-					continue
-				}
-				conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, "2375"), nodeDialTimeout)
-				if err == nil {
-					conn.Close()
-					logging.Logger.Sugar().Infof("  ✅ %s reachable – adding\n", ip)
-					args := []string{"buildx", "create", "--append", "--name", opts.Builder, "tcp://" + ip + ":2375",
-						"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--platform", "linux/arm64,linux/amd64"}
-					if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
-						args = append(args, "--config", cfg)
-					}
-					if err := run(opts, args...); err != nil {
-						return err
-					}
-				} else {
-					logging.Logger.Sugar().Warnf("  ⚠️  %s unreachable – skip\n", ip)
-				}
-			}
-		}
-	}
+            for _, n := range nodes {
+                ep := strings.TrimSpace(n.Endpoint)
+                ip := strings.TrimSpace(n.IP)
+                // Prefer explicit endpoint; fall back to bare IP
+                if ep == "" {
+                    ep = ip
+                }
+                if ep == "" {
+                    continue
+                }
+                // Skip local IPs (already part of builder)
+                if ip != "" && local[ip] {
+                    logging.Logger.Sugar().Infof("  ✅ %s is local – already part of builder\n", ip)
+                    continue
+                }
+                // Probe and add: support ssh:// endpoints in addition to tcp://host:2375
+                addArgs := []string{"buildx", "create", "--append", "--name", opts.Builder,
+                    "--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--platform", "linux/arm64,linux/amd64"}
+                if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
+                    addArgs = append(addArgs, "--config", cfg)
+                }
+                // Decide probing method and final endpoint string for buildx
+                var finalEP string
+                if strings.HasPrefix(ep, "ssh://") || strings.Contains(ep, "@") {
+                    // Probe via SSH (BatchMode, short timeout)
+                    target := strings.TrimPrefix(ep, "ssh://")
+                    if target == "" {
+                        logging.Logger.Sugar().Warnf("  ⚠️  invalid ssh endpoint – skip")
+                        continue
+                    }
+                    // ssh target may be user@host or host
+                    probe := ExecCommand("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", target, "exit")
+                    if err := probe.Run(); err != nil {
+                        logging.Logger.Sugar().Warnf("  ⚠️  %s unreachable – skip\n", target)
+                        continue
+                    }
+                    logging.Logger.Sugar().Infof("  ✅ %s reachable via ssh – adding\n", target)
+                    finalEP = "ssh://" + target
+                } else {
+                    // Assume plain IP/hostname → probe Docker TCP API on 2375
+                    host := ep
+                    conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, "2375"), nodeDialTimeout)
+                    if err != nil {
+                        logging.Logger.Sugar().Warnf("  ⚠️  %s unreachable – skip\n", host)
+                        continue
+                    }
+                    _ = conn.Close()
+                    logging.Logger.Sugar().Infof("  ✅ %s reachable – adding\n", host)
+                    finalEP = "tcp://" + host + ":2375"
+                }
+                args := append(addArgs, finalEP)
+                if err := run(opts, args...); err != nil {
+                    return err
+                }
+            }
+        }
+    }
 
 	logging.Logger.Sugar().Infof("⏳ bootstrapping Buildx builder (may pull buildkit image)")
 	if err := run(opts, "buildx", "inspect", opts.Builder, "--bootstrap"); err != nil {

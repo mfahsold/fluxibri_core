@@ -7,6 +7,7 @@ COPY ./scripts ./scripts
 COPY ./proto ./proto
 
 # build Go worker binary
+# syntax=docker/dockerfile:1.4
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
@@ -17,11 +18,11 @@ ENV CGO_ENABLED=1 \
     CGO_CFLAGS="-I/src/third_party/llama.cpp" \
     CGO_LDFLAGS="-L/src/build -lllama -lcurl"
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/worker_small ./cmd/worker_small
 COPY pkg ./pkg
 COPY proto ./proto
-RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_small ./cmd/worker_small
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_small ./cmd/worker_small
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim

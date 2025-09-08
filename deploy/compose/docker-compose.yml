@@ -1,6 +1,7 @@
 
 services:
   redis:
+    profiles: ["controller", "single"]
     image: redis/redis-stack-server:latest
     container_name: redis
     ports:
@@ -20,6 +21,7 @@ services:
       redis-stack-server /tmp/redis.conf"
 
   llama_server:
+    profiles: ["controller", "single"]
     # Set LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server for the CPU build.
     # `fluxibri devstack` now performs the same check and switches to this image
     # when `nvidia-smi` is missing and the variable remains unset.
@@ -36,6 +38,7 @@ services:
       retries: 5
 
   model-server:
+    profiles: ["controller", "single"]
     build:
       context: ../..
       dockerfile: infra/docker/model_server/Dockerfile
@@ -44,6 +47,7 @@ services:
       - "8081:8081"
 
   worker_small:
+    profiles: ["workers", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
@@ -58,13 +62,14 @@ services:
       llama_server:
         condition: service_healthy
     environment:
-      - REDIS_URL=redis://redis:6379/0
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
   worker_micro:
+    profiles: ["workers", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
     container_name: worker_micro
     depends_on:
@@ -73,13 +78,14 @@ services:
       llama_server:
         condition: service_healthy
     environment:
-      - REDIS_URL=redis://redis:6379/0
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ./models/gemma-3n-E2B-it:/models/gemma-3n-E2B-it
 
   orchestrator:
+    profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
@@ -99,6 +105,7 @@ services:
       - "9000:9000"
 
   api_server:
+    profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-api_server:${TAG:-latest}
     build:
       context: ../..
@@ -115,6 +122,7 @@ services:
       - "8100:8100"
 
   worker_big:
+    profiles: ["workers", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -127,7 +135,7 @@ services:
       - ../../.env
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     depends_on:
       redis:
         condition: service_started
@@ -135,6 +143,7 @@ services:
         condition: service_healthy
 
   retriever:
+    profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
     container_name: retriever
     depends_on:
@@ -143,9 +152,9 @@ services:
       llama_server:
         condition: service_healthy
     environment:
-      - REDIS_RS_HOST=redis
-      - REDIS_RS_PORT=6379
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
+      - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
 
   go_worker_big:
     profiles: ["go"]
@@ -155,7 +164,7 @@ services:
       dockerfile: infra/docker/go_worker_big/Dockerfile
     container_name: go_worker_big
     environment:
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     depends_on:
       redis:
         condition: service_started
@@ -170,7 +179,7 @@ services:
       dockerfile: infra/docker/go_context_builder/Dockerfile
     container_name: go_context_builder
     environment:
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     depends_on:
       redis:
         condition: service_started
@@ -185,27 +194,14 @@ services:
       dockerfile: infra/docker/go_energy_manager/Dockerfile
     container_name: go_energy_manager
     environment:
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     depends_on:
       redis:
         condition: service_started
       llama_server:
         condition: service_healthy
 
-  webui:
-    build:
-      context: ../..
-      dockerfile: infra/docker/go/webui.Dockerfile
-    container_name: webui
-    environment:
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
-    depends_on:
-      redis:
-        condition: service_started
-      llama_server:
-        condition: service_healthy
-    ports:
-      - "8080:8080"
+  
 
 volumes:
   redis_data:

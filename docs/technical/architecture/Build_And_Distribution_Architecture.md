@@ -52,6 +52,11 @@ Key decisions
 Distributed considerations (PRD alignment)
 - Remote registry as the cache backbone: devs and CI share caches; mixed‑arch builds publish multi‑arch manifests.
 - Cluster nodes pull immutable images from the registry; node‑local caches are optional and controlled by image pull policies.
+- Roles via Compose profiles:
+  - Controller: orchestrator, api_server, redis, llama_server, retriever.
+  - Workers: worker_small, worker_micro, worker_big.
+  - Single: union of controller + workers on one host.
+  Use: `fluxibri up --role controller` (or `--role workers --controller <host>`).
 - Build coordinator (in progress): schedule Bake targets across workers; publish Prom metrics to surface bottlenecks.
   - First steps: minimal HTTP coordinator `cmd/build_coordinator` with `/v1/jobs` (submit) and `/v1/status` (poll) using the existing builder; Prometheus metrics via `pkg/metrics` (`build_jobs_total`, `build_duration_seconds`).
   - Next steps: adopt gRPC with streaming logs/cancel; worker agents executing targeted subsets (labels/platform); per‑target cache metrics via BuildKit progress; Redis Streams for fair scheduling.
@@ -60,3 +65,29 @@ Profiles (future work)
 - `fast-path`: registry caches only, provenance off (default dev).
 - `full-cache`: local+registry caches, provenance on (CI).
 - `ci-light`: registry cache `mode=min`, no local cache, slim attestations.
+
+Remote Execution (gold standard)
+The hummingbird drafts a jetstream; REAPI makes it steady.
+
+- Goal: Execute builds/tests remotely via Bazel Remote Execution API (REAPI) with a shared Remote Cache. Deterministic, scalable, architecture‑agnostic.
+- Components: Bazel client; Remote Cache; Remote Execution scheduler/workers (e.g., Buildbarn/Buildfarm). Toolchains containerised per platform.
+- Integration hooks:
+  - Orchestrator as external scheduler: translates Fluxibri jobs → REAPI Operations; labels/constraints for arch/locality; streams logs/status.
+  - Honeybadger policy: budgets and SLOs shape placement (arch, cache affinity), throttling (cgroups), and time windows; cost = f(ETA, energy, queueAge, cacheHit).
+- First step: enable Remote Cache only (Bazel without RE) for immediate gains; add RE later for full offload.
+- Discovery & security: overlay network (WireGuard/Tailscale), mTLS between components; static seeds or Consul/etcd TTL heartbeats for node presence; no L2 broadcast in coworking LANs.
+
+Dynamic Discovery (overlay)
+Wings flick; nodes find each other by pulse and key.
+
+- Identity: overlay pubkey + labels (arch, cores, mem, tags).
+- Buildx node attach: `infra/nodes.yaml` supports `endpoint: ssh://user@host` for secure builder federation over the overlay (no Docker TCP ports exposed).
+- Discovery modes:
+  - Static list: `infra/nodes.yaml` (simple, stable).
+  - Registry: Consul/etcd/Redis with TTL heartbeats; metrics (CPU/RAM, cache hit, energy) included.
+  - Gossip: Serf/SWIM over overlay; one seed node bootstraps.
+- Transport: gRPC over overlay; mTLS (SPIFFE optional); strict port allow‑list.
+- Scheduling: central coordinator assigns jobs per labels/metrics; preemption/backoff;
+  cache‑affinity to minimise cold starts; energy‑aware throttling for Pi vs. laptop.
+
+Takeaway: Near‑metal robustness comes from an authenticated overlay, explicit discovery, and a clear execution API (REAPI). Orchestrator/Honeybadger sit above as policy and placement—Fluxibri’s wings with a headwind budget.

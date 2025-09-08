@@ -7,14 +7,15 @@ COPY ./scripts ./scripts
 COPY ./proto ./proto
 
 # build Go context builder binary
+# syntax=docker/dockerfile:1.4
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 # include third_party go module files for local replace directives
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/context_builder ./cmd/context_builder
 COPY pkg ./pkg
-RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/context_builder ./cmd/context_builder
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -o /usr/local/bin/context_builder ./cmd/context_builder
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim

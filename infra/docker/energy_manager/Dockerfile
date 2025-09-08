@@ -7,14 +7,15 @@ COPY ./scripts ./scripts
 COPY ./proto ./proto
 
 # build Go energy manager binary
+# syntax=docker/dockerfile:1.4
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY proto ./proto
 COPY cmd/energy_manager ./cmd/energy_manager
 COPY pkg ./pkg
-RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/energy_manager ./cmd/energy_manager
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -o /usr/local/bin/energy_manager ./cmd/energy_manager
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
