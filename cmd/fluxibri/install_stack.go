@@ -13,7 +13,9 @@ import (
 
     builderpkg "github.com/mfahsold/llm_local/pkg/builder"
     "github.com/mfahsold/llm_local/pkg/config"
+    "github.com/mfahsold/llm_local/pkg/modelupdate"
     "github.com/spf13/cobra"
+    "github.com/spf13/viper"
 )
 
 func waitTCP(addr string, timeout time.Duration) error {
@@ -45,6 +47,12 @@ func dockerComposeUp(compose string, verbose bool) error {
     env := os.Environ()
     env = append(env, "COMPOSE_BAKE=true")
     env = append(env, "COMPOSE_DOCKER_CLI_BUILD=1")
+    // Ensure TAG aligns with images built by builder (git short hash)
+    if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+        tag := strings.TrimSpace(string(out))
+        if tag == "" { tag = "latest" }
+        env = append(env, "TAG="+tag)
+    }
     c.Env = env
     if verbose {
         c.Stdout = os.Stdout
@@ -90,6 +98,24 @@ func rolloutWait(kindName string, timeout time.Duration) error {
 func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool) error {
     if err := config.LoadAll(); err != nil {
         return err
+    }
+
+    // Ensure configured models exist locally before bringing up services.
+    if models, err := modelupdate.Load(); err == nil {
+        if len(models) > 0 {
+            verifyHeader := viper.GetBool("VERIFY_MODEL_HEADER")
+            reg := viper.GetString("MODEL_REGISTRY")
+            sts := modelupdate.EnsureAll(models, reg, verifyHeader)
+            var failed []string
+            for path, st := range sts {
+                if st.Error != "" {
+                    failed = append(failed, fmt.Sprintf("%s: %s", path, st.Error))
+                }
+            }
+            if len(failed) > 0 {
+                return fmt.Errorf("model ensure failed:\n%s", strings.Join(failed, "\n"))
+            }
+        }
     }
 
     mode = strings.ToLower(strings.TrimSpace(mode))
