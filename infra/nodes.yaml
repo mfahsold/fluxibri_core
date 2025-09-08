@@ -1,5 +1,6 @@
 raspberrypi5:
   ip: 192.168.2.22    # verifizierte Pi-IP via `docker -H … info`
+  endpoint: ssh://pi@100.64.0.10  # optional overlay endpoint (e.g., Tailscale IP) for secure Buildx add
   mac: ""             # optional, leave blank
 context_builder:
   ip: 127.0.0.4

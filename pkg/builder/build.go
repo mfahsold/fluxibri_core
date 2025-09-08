@@ -69,18 +69,17 @@ func ensureCacheLayout(root string) error {
 	}
 	_ = ensureDir(filepath.Join(root, "ingest"))
 
-	targets := []string{
-		"base",
-		"llama-build",
-		"orchestrator",
-		"api_server",
-		"retriever",
-		"webui",
-		"worker_small",
-		"worker_micro",
-		"worker_big",
-		"context_builder",
-		"energy_manager",
+    targets := []string{
+        "base",
+        "llama-build",
+        "orchestrator",
+        "api_server",
+        "retriever",
+        "worker_small",
+        "worker_micro",
+        "worker_big",
+        "context_builder",
+        "energy_manager",
 	}
 	for _, t := range targets {
 		dir := filepath.Join(root, t)
@@ -220,9 +219,13 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return err
 	}
 
-	env := os.Environ()
-	env = append(env, "CACHE_DIR="+cacheDir)
-	env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+    env := os.Environ()
+    env = append(env, "CACHE_DIR="+cacheDir)
+    // Respect a pre-set TAG (e.g., computed once by the installer) to keep
+    // build and compose in lockstep. Only derive from git when missing.
+    if os.Getenv("TAG") == "" {
+        env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+    }
 	// Normalise REGISTRY for local builds: ensure host:port is used when pushing
 	// to a local registry so BuildKit doesn't try port 80. Respect remote
 	// registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
@@ -282,18 +285,17 @@ func Build(builder, platform string, registry, verbose bool) error {
 	// Grant BuildKit the explicit file access entitlements it requests for
 	// local cache usage. This fixes the warning that suggests passing
 	// --allow=fs.read=... (and write where applicable) instead of ignoring it.
-	readDirs := []string{
-		filepath.Join(cacheDir, "base"),
-		filepath.Join(cacheDir, "llama-build"),
-		filepath.Join(cacheDir, "orchestrator"),
-		filepath.Join(cacheDir, "api_server"),
-		filepath.Join(cacheDir, "retriever"),
-		filepath.Join(cacheDir, "webui"),
-		filepath.Join(cacheDir, "worker_small"),
-		filepath.Join(cacheDir, "worker_micro"),
-		filepath.Join(cacheDir, "worker_big"),
-		filepath.Join(cacheDir, "context_builder"),
-		filepath.Join(cacheDir, "energy_manager"),
+    readDirs := []string{
+        filepath.Join(cacheDir, "base"),
+        filepath.Join(cacheDir, "llama-build"),
+        filepath.Join(cacheDir, "orchestrator"),
+        filepath.Join(cacheDir, "api_server"),
+        filepath.Join(cacheDir, "retriever"),
+        filepath.Join(cacheDir, "worker_small"),
+        filepath.Join(cacheDir, "worker_micro"),
+        filepath.Join(cacheDir, "worker_big"),
+        filepath.Join(cacheDir, "context_builder"),
+        filepath.Join(cacheDir, "energy_manager"),
 	}
 	writeDirs := []string{}
 	// docker-bake.hcl always writes a local cache for worker_big

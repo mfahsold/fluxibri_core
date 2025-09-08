@@ -19,7 +19,6 @@ var (
 	buildImages    bool
 	dryRun         bool
 	rebuildBinding bool
-	webui          bool
 	autoDownload   bool
 )
 
@@ -90,9 +89,7 @@ func run(cmd *cobra.Command, args []string) error {
 	if rebuildBinding {
 		cmdArgs = append(cmdArgs, "--rebuild-binding")
 	}
-	if webui {
-		cmdArgs = append(cmdArgs, "--webui")
-	}
+	// Web UI removed; TUI-only
 	cmdArgs = append(cmdArgs, args...)
 	goBin, _ := exec.LookPath(config.GoBinary())
 
@@ -185,7 +182,6 @@ func main() {
 	root.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
 	root.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
 	root.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
-	root.Flags().BoolVar(&webui, "webui", false, "start web UI service")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -31,7 +31,7 @@ func waitTCP(addr string, timeout time.Duration) error {
 	return fmt.Errorf("%s not reachable after %s", addr, timeout)
 }
 
-func dockerComposeUp(compose string, verbose bool) error {
+func dockerComposeUp(compose string, verbose bool, role, controller string) error {
 	if compose == "" {
 		compose = filepath.Join("deploy", "compose", "docker-compose.yml")
 	}
@@ -47,6 +47,39 @@ func dockerComposeUp(compose string, verbose bool) error {
 	env := os.Environ()
 	env = append(env, "COMPOSE_BAKE=true")
 	env = append(env, "COMPOSE_DOCKER_CLI_BUILD=1")
+	// Select role-specific profiles for distributed mode
+	r := strings.ToLower(strings.TrimSpace(role))
+	switch r {
+	case "controller":
+		env = append(env, "COMPOSE_PROFILES=controller")
+	case "workers", "worker":
+		env = append(env, "COMPOSE_PROFILES=workers")
+		// Workers need to point to the controller's Redis/Llama endpoints
+		host := controller
+		if host == "" {
+			// fall back to ORCHESTRATOR_HOST or NODE_IP
+			host = os.Getenv("ORCHESTRATOR_HOST")
+			if host == "" {
+				host = os.Getenv("NODE_IP")
+			}
+		}
+		if host != "" {
+			if os.Getenv("REDIS_URL") == "" {
+				env = append(env, "REDIS_URL=redis://"+host+":6379/0")
+			}
+			if os.Getenv("LLAMA_SERVER_ENDPOINT") == "" {
+				env = append(env, "LLAMA_SERVER_ENDPOINT=http://"+host+":8080")
+			}
+		}
+		// Auto-scale workers based on memory: disable worker_big on low-memory nodes
+		if memTotalGB() < 12 {
+			args = append(args, "--scale", "worker_big=0")
+		}
+	case "single", "":
+		env = append(env, "COMPOSE_PROFILES=single")
+	default:
+		env = append(env, "COMPOSE_PROFILES=single")
+	}
 	// If a local registry compose is part of COMPOSE_FILE, avoid port clashes
 	// by falling back from 5000 to 5050 when 5000 is already in use.
 	regPort := os.Getenv("REGISTRY_PORT")
@@ -68,19 +101,21 @@ func dockerComposeUp(compose string, verbose bool) error {
 			env = append(env, "REGISTRY=127.0.0.1:"+regPort)
 		}
 	}
-    // Ensure HOME is set for docker/buildx environment variable expansion.
-    if os.Getenv("HOME") == "" {
-        if h, err := os.UserHomeDir(); err == nil && h != "" {
-            env = append(env, "HOME="+h)
-        }
-    }
-    // Ensure TAG aligns with images built by builder (git short hash)
-	if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
-		tag := strings.TrimSpace(string(out))
-		if tag == "" {
-			tag = "latest"
+	// Ensure HOME is set for docker/buildx environment variable expansion.
+	if os.Getenv("HOME") == "" {
+		if h, err := os.UserHomeDir(); err == nil && h != "" {
+			env = append(env, "HOME="+h)
 		}
-		env = append(env, "TAG="+tag)
+	}
+	// Keep TAG stable: only compute if not set by caller (runInstallStack)
+	if os.Getenv("TAG") == "" {
+		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+			tag := strings.TrimSpace(string(out))
+			if tag == "" {
+				tag = "latest"
+			}
+			env = append(env, "TAG="+tag)
+		}
 	}
 	c.Env = env
 	if verbose {
@@ -91,6 +126,38 @@ func dockerComposeUp(compose string, verbose bool) error {
 		c.Stderr = os.Stderr
 	}
 	return c.Run()
+}
+
+// memTotalGB returns a rough total memory (GB) by parsing /proc/meminfo (Linux). Returns 0 on failure.
+func memTotalGB() int {
+	b, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(b), "\n")
+	for _, ln := range lines {
+		if !strings.HasPrefix(ln, "MemTotal:") {
+			continue
+		}
+		fields := strings.Fields(ln)
+		if len(fields) < 2 {
+			continue
+		}
+		// fields[1] is numeric kB value
+		var v int64
+		for _, ch := range fields[1] {
+			if ch < '0' || ch > '9' {
+				break
+			}
+			v = v*10 + int64(ch-'0')
+		}
+		gb := int(v / (1024 * 1024))
+		if gb < 0 {
+			gb = 0
+		}
+		return gb
+	}
+	return 0
 }
 
 func kubectlApplyManifests(files []string, verbose bool) error {
@@ -124,7 +191,7 @@ func rolloutWait(kindName string, timeout time.Duration) error {
 	return c.Run()
 }
 
-func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool) error {
+func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool, role, controller, platforms string) error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
@@ -152,16 +219,30 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 		mode = "docker"
 	}
 
+	// Compute a single TAG once for this run so build and compose match.
+	if os.Getenv("TAG") == "" {
+		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+			tag := strings.TrimSpace(string(out))
+			if tag == "" {
+				tag = "latest"
+			}
+			_ = os.Setenv("TAG", tag)
+		}
+	}
+
 	switch mode {
 	case "docker":
 		// Optional build/push via builder package
 		if doBuild {
-			if err := builderpkg.Build("llmbuilder", "linux/amd64", true, verbose); err != nil {
+			if platforms == "" {
+				platforms = "linux/amd64"
+			}
+			if err := builderpkg.Build("llmbuilder", platforms, true, verbose); err != nil {
 				return err
 			}
 		}
 		if doCompose {
-			if err := dockerComposeUp("", verbose); err != nil {
+			if err := dockerComposeUp("", verbose, role, controller); err != nil {
 				return err
 			}
 			// Wait for orchestrator on host:9000
@@ -209,11 +290,14 @@ func newInstallStackCmd() *cobra.Command {
 	var compose bool
 	var k3s bool
 	var verbose bool
+	var role string
+	var controller string
+	var platforms string
 	cmd := &cobra.Command{
 		Use:   "stack",
 		Short: "Consolidated build + runtime installer (docker|k3s)",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstallStack(mode, build, push, compose, k3s, verbose)
+			return runInstallStack(mode, build, push, compose, k3s, verbose, role, controller, platforms)
 		},
 	}
 	cmd.Flags().StringVar(&mode, "mode", "docker", "target environment: docker|k3s")
@@ -222,5 +306,8 @@ func newInstallStackCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&compose, "compose", true, "bring up docker-compose stack (docker mode)")
 	cmd.Flags().BoolVar(&k3s, "apply", true, "apply k3s manifests (k3s mode)")
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
+	cmd.Flags().StringVar(&role, "role", "single", "node role: single|controller|workers")
+	cmd.Flags().StringVar(&controller, "controller", "", "controller host or Tailscale IP (workers role)")
+	cmd.Flags().StringVar(&platforms, "platform", "linux/amd64", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")
 	return cmd
 }

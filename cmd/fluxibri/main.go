@@ -21,8 +21,8 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
-    "github.com/mfahsold/llm_local/pkg/modelpull"
-    "github.com/mfahsold/llm_local/pkg/modelupdate"
+	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/llm_local/pkg/modelupdate"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
@@ -35,9 +35,9 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/model"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )
 
 var execCommand = exec.Command
@@ -152,14 +152,24 @@ func envBool(key string, def bool) bool {
 // logBootBar prints a simple green boot progress bar to the console logs.
 // Cosmetic aid to visualize dev-up progress.
 func logBootBar(step string, idx, total int) {
-    if total <= 0 { total = 1 }
-    if idx < 0 { idx = 0 }
-    if idx > total { idx = total }
-    filled := idx * 20 / total
-    if filled < 0 { filled = 0 }
-    if filled > 20 { filled = 20 }
-    bar := strings.Repeat("#", filled) + strings.Repeat("-", 20-filled)
-    logging.Logger.Sugar().Infof("[dev-up] \x1b[32m[%s]\x1b[0m %s (%d/%d)", bar, step, idx, total)
+	if total <= 0 {
+		total = 1
+	}
+	if idx < 0 {
+		idx = 0
+	}
+	if idx > total {
+		idx = total
+	}
+	filled := idx * 20 / total
+	if filled < 0 {
+		filled = 0
+	}
+	if filled > 20 {
+		filled = 20
+	}
+	bar := strings.Repeat("#", filled) + strings.Repeat("-", 20-filled)
+	logging.Logger.Sugar().Infof("[dev-up] \x1b[32m[%s]\x1b[0m %s (%d/%d)", bar, step, idx, total)
 }
 
 func ensureModelCache() error {
@@ -185,7 +195,7 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 
 func buildDockerRedisArgs(port int) []string {
 	name := config.RedisContainerName()
-		args := []string{"docker", "run", "--name", name, "-d"}
+	args := []string{"docker", "run", "--name", name, "-d"}
 	if runtime.GOARCH == "arm64" {
 		args = append(args, "--platform", "linux/arm64")
 	}
@@ -380,9 +390,9 @@ func runDevUp(debug bool) {
 	}
 	if skipRedis {
 		logging.Logger.Sugar().Infof("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
-		   if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
-			   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after extended timeout: %v", err)
-		   }
+		if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
+			logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after extended timeout: %v", err)
+		}
 	} else {
 		redisBin := config.RedisServerBin()
 		useDocker := redisBin == ""
@@ -391,27 +401,27 @@ func runDevUp(debug bool) {
 				useDocker = true
 			}
 		}
-		   if useDocker {
-			   // Ensure Redis image is present before running container
-			   logging.Logger.Sugar().Info("[dev-up] pulling redis image redis/redis-stack-server:latest")
-			   pullCmd := execCommand("docker", "pull", "redis/redis-stack-server:latest")
-			   pullCmd.Stdout = os.Stdout
-			   pullCmd.Stderr = os.Stderr
-			   if err := pullCmd.Run(); err != nil {
-				   logging.Logger.Sugar().Fatalf("[dev-up] unable to pull redis image: %v", err)
-			   }
-			   logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
+		if useDocker {
+			// Ensure Redis image is present before running container
+			logging.Logger.Sugar().Info("[dev-up] pulling redis image redis/redis-stack-server:latest")
+			pullCmd := execCommand("docker", "pull", "redis/redis-stack-server:latest")
+			pullCmd.Stdout = os.Stdout
+			pullCmd.Stderr = os.Stderr
+			if err := pullCmd.Run(); err != nil {
+				logging.Logger.Sugar().Fatalf("[dev-up] unable to pull redis image: %v", err)
+			}
+			logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
 			if err := os.MkdirAll("redis_data", 0o755); err != nil {
 				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
 			}
-			   redisProc, err = startRedisContainer(rport)
+			redisProc, err = startRedisContainer(rport)
 			if err != nil {
 				logging.Logger.Sugar().Fatal(err)
 			}
-			   // Wait for Redis, ignoring docker run process exit (extended timeout)
-			   if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
-				   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
-			   }
+			// Wait for Redis, ignoring docker run process exit (extended timeout)
+			if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
+				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
+			}
 		} else {
 			conf := config.RedisConf()
 			if conf != "" {
@@ -428,9 +438,9 @@ func runDevUp(debug bool) {
 			if err != nil {
 				logging.Logger.Sugar().Fatal(err)
 			}
-			   // Wait for Redis server startup (extended timeout)
-			   if err := waitForRedis(redisProc.cmd, host, rport, 60*time.Second); err != nil {
-				   logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
+			// Wait for Redis server startup (extended timeout)
+			if err := waitForRedis(redisProc.cmd, host, rport, 60*time.Second); err != nil {
+				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
 			}
 		}
 	}
@@ -490,13 +500,13 @@ func runDevUp(debug bool) {
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
 	}
-    logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
-    // Run a self-check once to show green status after boot
-    if err := runSelfCheck(); err != nil {
-        logging.Logger.Sugar().Warnf("[dev-up] self-check failed: %v", err)
-    } else {
-        logging.Logger.Sugar().Info("[dev-up] self-check OK: Redis, Retriever, Orchestrator reachable")
-    }
+	logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
+	// Run a self-check once to show green status after boot
+	if err := runSelfCheck(); err != nil {
+		logging.Logger.Sugar().Warnf("[dev-up] self-check failed: %v", err)
+	} else {
+		logging.Logger.Sugar().Info("[dev-up] self-check OK: Redis, Retriever, Orchestrator reachable")
+	}
 	sig := make(chan os.Signal, 1)
 	// Catch both Ctrl-C and SIGTERM so all child processes shut down
 	// cleanly even when fluxibri is terminated via `kill` or system
@@ -516,84 +526,88 @@ func runDevUp(debug bool) {
 
 // runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
 func runSelfCheck() error {
-    // Redis
-    rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
-    if err := rdb.Ping(ctx).Err(); err != nil {
-        return fmt.Errorf("redis ping: %w", err)
-    }
-    // Retriever health
-    retrAddr := os.Getenv("RETRIEVER_ADDR")
-    if retrAddr == "" {
-        retrAddr = fmt.Sprintf("localhost:%d", config.RetrieverPortInt())
-    }
-    rc, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
-    if err != nil {
-        return fmt.Errorf("retriever dial: %w", err)
-    }
-    defer rc.Close()
-    h := healthpb.NewHealthClient(rc)
-    hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
-    resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
-    cancelH()
-    if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-        return fmt.Errorf("retriever health: %v status=%v", err, resp.GetStatus())
-    }
-    // Orchestrator ping
-    orchAddr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-    if strings.HasPrefix(orchAddr, ":") || viper.GetString("ORCHESTRATOR_HOST") == "" {
-        orchAddr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-    }
-    oc, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
-    if err != nil {
-        return fmt.Errorf("orchestrator dial: %w", err)
-    }
-    defer oc.Close()
-    cl := pb.NewLLMServiceClient(oc)
-    pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
-    _, err = cl.Ping(pc, &pb.PingRequest{})
-    cancelP()
-    if err != nil {
-        return fmt.Errorf("orchestrator ping: %w", err)
-    }
-    fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
-    return nil
+	// Redis
+	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("redis ping: %w", err)
+	}
+	// Retriever health
+	retrAddr := os.Getenv("RETRIEVER_ADDR")
+	if retrAddr == "" {
+		retrAddr = fmt.Sprintf("localhost:%d", config.RetrieverPortInt())
+	}
+	rc, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	if err != nil {
+		return fmt.Errorf("retriever dial: %w", err)
+	}
+	defer rc.Close()
+	h := healthpb.NewHealthClient(rc)
+	hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
+	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
+	cancelH()
+	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		return fmt.Errorf("retriever health: %v status=%v", err, resp.GetStatus())
+	}
+	// Orchestrator ping
+	orchAddr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+	if strings.HasPrefix(orchAddr, ":") || viper.GetString("ORCHESTRATOR_HOST") == "" {
+		orchAddr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+	}
+	oc, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	if err != nil {
+		return fmt.Errorf("orchestrator dial: %w", err)
+	}
+	defer oc.Close()
+	cl := pb.NewLLMServiceClient(oc)
+	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
+	_, err = cl.Ping(pc, &pb.PingRequest{})
+	cancelP()
+	if err != nil {
+		return fmt.Errorf("orchestrator ping: %w", err)
+	}
+	fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
+	return nil
 }
 
 // runQuickUp performs the legacy 'up' steps headlessly:
 // strict check -> auto-install if needed -> build & start stack (docker).
-func runQuickUp(upVerbose bool) error {
-    if err := runCheck(true, upVerbose); err != nil {
-        if ierr := runInstall(true, upVerbose); ierr != nil {
-            return fmt.Errorf("install failed: %w (check: %v)", ierr, err)
-        }
-        if err2 := runCheck(true, upVerbose); err2 != nil {
-            return err2
-        }
-    }
-    if !askYes("Build images and start Docker stack now? [Y/n] ") { return nil }
-    // Model ensure is performed inside runInstallStack
-    return runInstallStack("docker", true, false, true, false, upVerbose)
+func runQuickUp(upVerbose bool, role, controller string, platforms string) error {
+	if err := runCheck(true, upVerbose); err != nil {
+		if ierr := runInstall(true, upVerbose); ierr != nil {
+			return fmt.Errorf("install failed: %w (check: %v)", ierr, err)
+		}
+		if err2 := runCheck(true, upVerbose); err2 != nil {
+			return err2
+		}
+	}
+	if !askYes("Build images and start Docker stack now? [Y/n] ") {
+		return nil
+	}
+	// Model ensure is performed inside runInstallStack
+	return runInstallStack("docker", true, false, true, false, upVerbose, role, controller, platforms)
 }
 
 // runAPIServer starts the OpenAI-compatible bridge and waits for termination.
 func runAPIServer() error {
-    p, err := startGoProcess("./cmd/api_server", nil, false)
-    if err != nil {
-        return err
-    }
-    port := os.Getenv("API_PORT")
-    if port == "" { port = "8100" }
-    if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
-        stopProcess(p)
-        return err
-    }
-    sig := make(chan os.Signal, 1)
-    signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-    <-sig
-    stopProcess(p)
-    return nil
+	p, err := startGoProcess("./cmd/api_server", nil, false)
+	if err != nil {
+		return err
+	}
+	port := os.Getenv("API_PORT")
+	if port == "" {
+		port = "8100"
+	}
+	if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
+		stopProcess(p)
+		return err
+	}
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	<-sig
+	stopProcess(p)
+	return nil
 }
 
 func askYes(prompt string) bool {
@@ -625,7 +639,7 @@ func downloadGoModules() error {
 	return cmd.Run()
 }
 
-func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bool) error {
+func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) error {
 	config.ApplyCGOEnv()
 	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
 		env := os.Environ()
@@ -712,28 +726,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		}
 	}
 
-	if webui {
-		if _, err := exec.LookPath("docker"); err == nil {
-			if err := execCommand("docker", "compose", "version").Run(); err == nil {
-				c := execCommand("docker", "compose", "--profile", "webui", "up", "webui")
-				c.Stdout = os.Stdout
-				c.Stderr = os.Stderr
-				_ = c.Run()
-			} else {
-				goWeb := execCommand("go", "run", "./cmd/webui")
-				goWeb.Stdout = os.Stdout
-				goWeb.Stderr = os.Stderr
-				goWeb.Env = os.Environ()
-				_ = goWeb.Start()
-			}
-		} else {
-			goWeb := execCommand("go", "run", "./cmd/webui")
-			goWeb.Stdout = os.Stdout
-			goWeb.Stderr = os.Stderr
-			goWeb.Env = os.Environ()
-			_ = goWeb.Start()
-		}
-	}
+	// Web UI removed; TUI-only
 
 	if config.ModelCacheServer() {
 		mc := execCommand("bash", "scripts/mount_model_cache.sh")
@@ -1095,47 +1088,46 @@ func RunE() error {
 	rootCmd.AddCommand(completionCmd)
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
-    var devUpBackend string
-    var devUpCmd = &cobra.Command{
-        Use:   "dev-up",
-        Short: "Start Redis and worker processes",
-        Run: func(cmd *cobra.Command, args []string) {
-            if devUpBackend != "" {
-                os.Setenv("FLUXIBRI_BACKEND", devUpBackend)
-            }
-            runDevUp(debug)
-        },
-    }
-    devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
-    devUpCmd.Flags().StringVar(&devUpBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
-    rootCmd.AddCommand(devUpCmd)
+	var devUpBackend string
+	var devUpCmd = &cobra.Command{
+		Use:   "dev-up",
+		Short: "Start Redis and worker processes",
+		Run: func(cmd *cobra.Command, args []string) {
+			if devUpBackend != "" {
+				os.Setenv("FLUXIBRI_BACKEND", devUpBackend)
+			}
+			runDevUp(debug)
+		},
+	}
+	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
+	devUpCmd.Flags().StringVar(&devUpBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
+	rootCmd.AddCommand(devUpCmd)
 
-    var devstackDebug bool
-    var devstackBackend string
+	var devstackDebug bool
+	var devstackBackend string
 	var dryRun bool
 	var autoDownload bool
 	var buildImages bool
-	var webui bool
+
 	var rebuildBinding bool
-    var devStackCmd = &cobra.Command{
-        Use:   "devstack",
-        Short: "Run prerequisite checks and start the dev stack",
-        RunE: func(cmd *cobra.Command, args []string) error {
-            if devstackBackend != "" {
-                os.Setenv("FLUXIBRI_BACKEND", devstackBackend)
-            }
-            return runDevStack(devstackDebug, dryRun, autoDownload, buildImages, webui, rebuildBinding)
-        },
-    }
+	var devStackCmd = &cobra.Command{
+		Use:   "devstack",
+		Short: "Run prerequisite checks and start the dev stack",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if devstackBackend != "" {
+				os.Setenv("FLUXIBRI_BACKEND", devstackBackend)
+			}
+			return runDevStack(devstackDebug, dryRun, autoDownload, buildImages, rebuildBinding)
+		},
+	}
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
 	devStackCmd.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
 	devStackCmd.Flags().BoolVar(&buildImages, "build-images", false, "build container images before startup")
 	devStackCmd.Flags().BoolVar(&buildImages, "build", false, "build container images before startup")
-    devStackCmd.Flags().BoolVar(&webui, "webui", false, "start web UI service")
-    devStackCmd.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
-    devStackCmd.Flags().StringVar(&devstackBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
-    rootCmd.AddCommand(devStackCmd)
+	devStackCmd.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
+	devStackCmd.Flags().StringVar(&devstackBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
+	rootCmd.AddCommand(devStackCmd)
 
 	var autoYes bool
 	var verbose bool
@@ -1166,6 +1158,11 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
+	// doctor: friendly alias for check (strict off by default)
+	doctorCmd := &cobra.Command{Use: "doctor", Short: "Run environment diagnostics (alias of check)",
+		RunE: func(cmd *cobra.Command, args []string) error { return runCheck(false, true) }}
+	rootCmd.AddCommand(doctorCmd)
+
 	// build wraps scripts/build_everything.sh for a Go-native entrypoint
 	buildCmd := buildCmd()
 	rootCmd.AddCommand(buildCmd)
@@ -1178,6 +1175,20 @@ func RunE() error {
 		Run:   runEnvInfo,
 	}
 	rootCmd.AddCommand(envInfoCmd)
+
+	// version command prints short git SHA and build info
+	var versionCmd = &cobra.Command{Use: "version", Short: "Print CLI version",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			sha := "dev"
+			if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+				if s := strings.TrimSpace(string(out)); s != "" {
+					sha = s
+				}
+			}
+			fmt.Printf("fluxibri %s\n", sha)
+			return nil
+		}}
+	rootCmd.AddCommand(versionCmd)
 
 	// bootstrap-worker replicates scripts/bootstrap_worker_node.sh
 	rootCmd.AddCommand(bootstrapWorkerCmd())
@@ -1218,40 +1229,40 @@ func RunE() error {
 	rootCmd.AddCommand(cleanupCmd)
 
 	// ask command
-    var askTranslate bool
-    var askTimeout int
-    askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
-        RunE: func(cmd *cobra.Command, args []string) error {
-            addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-            if viper.GetString("ORCHESTRATOR_HOST") == "" {
-                addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-            }
-            conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
-            if err != nil {
-                return err
-            }
-            defer conn.Close()
-            client := pb.NewLLMServiceClient(conn)
-            ctx := context.Background()
-            if askTimeout > 0 {
-                var cancel context.CancelFunc
-                ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
-                defer cancel()
-            }
-            resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate})
-            if err != nil {
-                return err
-            }
-            fmt.Println(strings.TrimSpace(resp.GetOutputText()))
-            return nil
-        }}
-    askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
-    askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
-    rootCmd.AddCommand(askCmd)
+	var askTranslate bool
+	var askTimeout int
+	askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			client := pb.NewLLMServiceClient(conn)
+			ctx := context.Background()
+			if askTimeout > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
+				defer cancel()
+			}
+			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate})
+			if err != nil {
+				return err
+			}
+			fmt.Println(strings.TrimSpace(resp.GetOutputText()))
+			return nil
+		}}
+	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
+	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
+	rootCmd.AddCommand(askCmd)
 
-    // self-check command
-    selfCheckCmd := &cobra.Command{Use: "self-check", Short: "Verify Redis, Retriever and Orchestrator health",
-        RunE: func(cmd *cobra.Command, args []string) error { return runSelfCheck() }}
+	// self-check command
+	selfCheckCmd := &cobra.Command{Use: "self-check", Short: "Verify Redis, Retriever and Orchestrator health",
+		RunE: func(cmd *cobra.Command, args []string) error { return runSelfCheck() }}
 	rootCmd.AddCommand(selfCheckCmd)
 
 	// energy set-mode command
@@ -1475,16 +1486,26 @@ func RunE() error {
 		Use:   "ensure",
 		Short: "Ensure models from .env or MODELS_FILE exist locally",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := config.LoadAll(); err != nil { return err }
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
 			mods, err := modelupdate.Load()
-			if err != nil { return err }
-			if len(mods) == 0 { return fmt.Errorf("no models configured; set SMALL_MODEL_REPO/BIG_MODEL_REPO or MODELS_FILE") }
+			if err != nil {
+				return err
+			}
+			if len(mods) == 0 {
+				return fmt.Errorf("no models configured; set SMALL_MODEL_REPO/BIG_MODEL_REPO or MODELS_FILE")
+			}
 			sts := modelupdate.EnsureAll(mods, viper.GetString("MODEL_REGISTRY"), ensureVerify || viper.GetBool("VERIFY_MODEL_HEADER"))
 			failed := []string{}
 			for p, st := range sts {
-				if st.Error != "" { failed = append(failed, fmt.Sprintf("%s: %s", p, st.Error)) }
+				if st.Error != "" {
+					failed = append(failed, fmt.Sprintf("%s: %s", p, st.Error))
+				}
 			}
-			if len(failed) > 0 { return fmt.Errorf("model ensure failed:\n%s", strings.Join(failed, "\n")) }
+			if len(failed) > 0 {
+				return fmt.Errorf("model ensure failed:\n%s", strings.Join(failed, "\n"))
+			}
 			return nil
 		},
 	}
@@ -1532,37 +1553,61 @@ func RunE() error {
 	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup, modelEnsure)
 	rootCmd.AddCommand(modelCmd)
 
-    // up command: TUI picker by default; non-interactive fallback keeps old behavior
-    var upVerbose bool
-    var upNonInteractive bool
-    upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, build & start stack (TUI)",
-        RunE: func(cmd *cobra.Command, args []string) error {
-            if !upNonInteractive {
-                if choice, err := runUpTUI(); err != nil {
-                    return err
-                } else if choice != actionNone {
-                    switch choice {
-                    case actionQuickUp:
-                        return runQuickUp(upVerbose)
-                    case actionDevStack:
-                        // defaults: debug=false, dry=false, autoDownload=false, buildImages=false, webui=false, rebuildBinding=false
-                        return runDevStack(false, false, false, false, false, false)
-                    case actionAPIServer:
-                        return runAPIServer()
-                    case actionSelfCheck:
-                        return runSelfCheck()
-                    case actionExit:
-                        return nil
-                    }
-                }
-            }
-            // Non-interactive fallback performs the previous up logic
-            return runQuickUp(upVerbose)
-        },
-    }
-    upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")
-    upCmd.Flags().BoolVar(&upNonInteractive, "non-interactive", false, "disable TUI and run headless")
-    rootCmd.AddCommand(upCmd)
+	// up command: TUI picker by default; non-interactive fallback keeps old behavior
+	var upVerbose bool
+	var upNonInteractive bool
+	var upRole string
+	var upController string
+	var upPlatforms string
+	upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, build & start stack (TUI)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !upNonInteractive {
+				if choice, err := runUpTUI(); err != nil {
+					return err
+				} else if choice != actionNone {
+					switch choice {
+					case actionQuickUp:
+						if upRole == "" {
+							upRole = os.Getenv("FLUXIBRI_ROLE")
+						}
+						if upController == "" {
+							upController = os.Getenv("FLUXIBRI_CONTROLLER")
+						}
+						if upPlatforms == "" {
+							upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
+						}
+						return runQuickUp(upVerbose, upRole, upController, upPlatforms)
+					case actionDevStack:
+						// defaults: debug=false, dry=false, autoDownload=false, buildImages=false, rebuildBinding=false
+						return runDevStack(false, false, false, false, false)
+					case actionAPIServer:
+						return runAPIServer()
+					case actionSelfCheck:
+						return runSelfCheck()
+					case actionExit:
+						return nil
+					}
+				}
+			}
+			// Non-interactive fallback performs the previous up logic
+			if upRole == "" {
+				upRole = os.Getenv("FLUXIBRI_ROLE")
+			}
+			if upController == "" {
+				upController = os.Getenv("FLUXIBRI_CONTROLLER")
+			}
+			if upPlatforms == "" {
+				upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
+			}
+			return runQuickUp(upVerbose, upRole, upController, upPlatforms)
+		},
+	}
+	upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")
+	upCmd.Flags().BoolVar(&upNonInteractive, "non-interactive", false, "disable TUI and run headless")
+	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
+	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
+	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")
+	rootCmd.AddCommand(upCmd)
 
 	// API bridge commands
 	apiCmd := &cobra.Command{Use: "api", Short: "Interact with OpenAI bridge"}

@@ -15,7 +15,7 @@ Why caching matters
 
 What the CLI does for you (current defaults)
 - Pre‑create cache layout: the CLI’s builder initialises per‑target cache folders and writes a minimal `index.json` stub to avoid Buildx first‑run races.
-  - Targets covered: `base`, `llama-build`, `orchestrator`, `api_server`, `retriever`, `webui`, `worker_small`, `worker_micro`, `worker_big`, `context_builder`, `energy_manager`.
+  - Targets covered: `base`, `llama-build`, `orchestrator`, `api_server`, `retriever`, `worker_small`, `worker_micro`, `worker_big`, `context_builder`, `energy_manager`.
 - Enable registry caches automatically: when `REGISTRY` is set, the builder defaults `CACHE_REGISTRY=$REGISTRY` and `CACHE_TAG=cache` so Buildx stores caches in the registry without extra flags.
 - Stable bake targets: the default build group includes `retriever` and `worker_micro`; Compose pulls these instead of building inline. The `llama-build` target is `cacheonly` (no pushes/pulls), used only as a Buildx context.
 
@@ -48,4 +48,3 @@ Planned improvements (per PRD)
 - Concurrency controls: tune Bake per‑target parallelism to smooth I/O bursts on heavy targets (workers, context_builder).
 - Image diet: slimmer runtime bases and split debug/tool layers to cut cold‑start pulls and push times.
 - Build telemetry: expose cache hit ratios and export times via Prometheus for iterative tuning.
-
