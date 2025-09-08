@@ -1,17 +1,17 @@
 package build
 
 import (
-    "bytes"
-    "fmt"
-    "net"
-    "os"
-    "os/exec"
-    "path/filepath"
-    "strings"
-    "time"
+	"bytes"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
 
-    "github.com/mfahsold/llm_local/pkg/config"
-    "github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 )
 
 var ExecCommand = exec.Command
@@ -135,9 +135,36 @@ func Build(builder, platform string, registry, verbose bool) error {
 
 	started := false
 	if registry && !registryRunning() {
+		// Resolve a free port for the local registry (defaults to 5000, falls back to 5050)
+		host := os.Getenv("REGISTRY_HOST")
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		port := os.Getenv("REGISTRY_PORT")
+		if port == "" {
+			port = "5000"
+		}
+		if ln, err := net.Listen("tcp", net.JoinHostPort(host, port)); err == nil {
+			_ = ln.Close()
+		} else {
+			// try 5050 if 5000 is taken
+			if ln2, err2 := net.Listen("tcp", net.JoinHostPort(host, "5050")); err2 == nil {
+				_ = ln2.Close()
+				port = "5050"
+			}
+		}
+		env := os.Environ()
+		env = append(env, "REGISTRY_PORT="+port)
+		// If REGISTRY not explicitly set, mirror host:port for downstream tags
+		if os.Getenv("REGISTRY") == "" {
+			env = append(env, "REGISTRY="+net.JoinHostPort(host, port))
+		}
+		// Remove stale container to ensure port mapping changes are applied
+		_ = ExecCommand("docker", "rm", "-f", "flux-registry").Run()
 		c := ExecCommand("docker", "compose", "-f", "docker-compose.registry.yml", "up", "-d")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
+		c.Env = env
 		if err := c.Run(); err != nil {
 			return err
 		}
@@ -193,39 +220,43 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return err
 	}
 
-    env := os.Environ()
-    env = append(env, "CACHE_DIR="+cacheDir)
-    env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
-    // Normalise REGISTRY for local builds: ensure host:port is used when pushing
-    // to a local registry so BuildKit doesn't try port 80. Respect remote
-    // registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
-    {
-        reg := os.Getenv("REGISTRY")
-        host := os.Getenv("REGISTRY_HOST")
-        if host == "" { host = "127.0.0.1" }
-        port := os.Getenv("REGISTRY_PORT")
-        if port == "" { port = "5000" }
-        // Only rewrite when REGISTRY is empty or clearly refers to the local host
-        // without an explicit port.
-        needsPort := false
-        if reg == "" {
-            needsPort = true
-        } else if !strings.Contains(reg, "/") && !strings.Contains(reg, ":") {
-            // Bare host without path and port
-            if reg == "localhost" || reg == "127.0.0.1" || (host != "" && reg == host) {
-                needsPort = true
-            }
-        }
-        if needsPort {
-            reg = net.JoinHostPort(host, port)
-        }
-        env = append(env, "REGISTRY="+reg)
-    }
-    // Ensure HOME is set for docker/buildx environment variable expansion.
-    if os.Getenv("HOME") == "" {
-        if h, err := os.UserHomeDir(); err == nil && h != "" {
-            env = append(env, "HOME="+h)
-        }
+	env := os.Environ()
+	env = append(env, "CACHE_DIR="+cacheDir)
+	env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+	// Normalise REGISTRY for local builds: ensure host:port is used when pushing
+	// to a local registry so BuildKit doesn't try port 80. Respect remote
+	// registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
+	{
+		reg := os.Getenv("REGISTRY")
+		host := os.Getenv("REGISTRY_HOST")
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		port := os.Getenv("REGISTRY_PORT")
+		if port == "" {
+			port = "5000"
+		}
+		// Only rewrite when REGISTRY is empty or clearly refers to the local host
+		// without an explicit port.
+		needsPort := false
+		if reg == "" {
+			needsPort = true
+		} else if !strings.Contains(reg, "/") && !strings.Contains(reg, ":") {
+			// Bare host without path and port
+			if reg == "localhost" || reg == "127.0.0.1" || (host != "" && reg == host) {
+				needsPort = true
+			}
+		}
+		if needsPort {
+			reg = net.JoinHostPort(host, port)
+		}
+		env = append(env, "REGISTRY="+reg)
+	}
+	// Ensure HOME is set for docker/buildx environment variable expansion.
+	if os.Getenv("HOME") == "" {
+		if h, err := os.UserHomeDir(); err == nil && h != "" {
+			env = append(env, "HOME="+h)
+		}
 	}
 	// Only enable registry cache when explicitly requested.
 	// Previously, we mirrored REGISTRY into CACHE_REGISTRY by default which
