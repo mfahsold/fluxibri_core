@@ -1,17 +1,24 @@
 package modelupdate
 
 import (
-	"context"
-	"encoding/json"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"net/http"
-	"os"
-	"sync"
-	"time"
+    "context"
+    "crypto/sha256"
+    "encoding/hex"
+    "encoding/json"
+    "fmt"
+    "github.com/mfahsold/llm_local/pkg/logging"
+    "io"
+    "net/http"
+    "os"
+    "path/filepath"
+    "strings"
+    "sync"
+    "time"
 
-	"gopkg.in/yaml.v3"
+    "gopkg.in/yaml.v3"
 
-	"github.com/mfahsold/llm_local/pkg/modelpull"
+    "github.com/mfahsold/llm_local/pkg/gguf"
+    "github.com/mfahsold/llm_local/pkg/modelpull"
 )
 
 type Model struct {
@@ -23,10 +30,10 @@ type Model struct {
 }
 
 type Status struct {
-	Path       string    `json:"path"`
-	Digest     string    `json:"digest"`
-	LastUpdate time.Time `json:"last_update"`
-	Error      string    `json:"error,omitempty"`
+    Path       string    `json:"path"`
+    Digest     string    `json:"digest"`
+    LastUpdate time.Time `json:"last_update"`
+    Error      string    `json:"error,omitempty"`
 }
 
 type Manager struct {
@@ -36,27 +43,100 @@ type Manager struct {
 
 // UpdateAll downloads every model once and returns the resulting status map.
 func UpdateAll(models []Model, registry string, verifyHeader bool) map[string]Status {
-	status := make(map[string]Status)
-	for _, m := range models {
-		tmp := m.Path + ".tmp"
-		vh := verifyHeader || m.VerifyHeader
-		digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh, nil)
-		st := Status{Path: m.Path, LastUpdate: time.Now()}
-		if err == nil {
-			if err := os.Rename(tmp, m.Path); err == nil {
-				st.Digest = digest
-				logging.Logger.Sugar().Infof("model updated %s", m.Path)
-			} else {
-				st.Error = err.Error()
-				_ = os.Remove(tmp)
-			}
-		} else {
-			st.Error = err.Error()
-			_ = os.Remove(tmp)
-		}
-		status[m.Path] = st
-	}
-	return status
+    status := make(map[string]Status)
+    for _, m := range models {
+        tmp := m.Path + ".tmp"
+        vh := verifyHeader || m.VerifyHeader
+        digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh, nil)
+        st := Status{Path: m.Path, LastUpdate: time.Now()}
+        if err == nil {
+            if err := os.Rename(tmp, m.Path); err == nil {
+                st.Digest = digest
+                logging.Logger.Sugar().Infof("model updated %s", m.Path)
+            } else {
+                st.Error = err.Error()
+                _ = os.Remove(tmp)
+            }
+        } else {
+            st.Error = err.Error()
+            _ = os.Remove(tmp)
+        }
+        status[m.Path] = st
+    }
+    return status
+}
+
+// EnsureAll checks for existing local model files and downloads only when
+// missing or the expected SHA256 is provided and does not match the current
+// file. When verifyHeader is true (or set per model), it validates the GGUF
+// header of existing models as well.
+func EnsureAll(models []Model, registry string, verifyHeader bool) map[string]Status {
+    status := make(map[string]Status)
+    for _, m := range models {
+        st := Status{Path: m.Path, LastUpdate: time.Now()}
+        // Expand relative targets to absolute paths in a predictable way
+        if !filepath.IsAbs(m.Path) {
+            if wd, err := os.Getwd(); err == nil {
+                m.Path = filepath.Join(wd, m.Path)
+            }
+        }
+
+        needDownload := false
+        if info, err := os.Stat(m.Path); err != nil || info.IsDir() {
+            needDownload = true
+        } else {
+            // Compute current digest
+            f, err := os.Open(m.Path)
+            if err != nil {
+                needDownload = true
+            } else {
+                h := sha256.New()
+                if _, err := io.Copy(h, f); err != nil {
+                    needDownload = true
+                } else {
+                    st.Digest = hex.EncodeToString(h.Sum(nil))
+                    if m.SHA256 != "" && !strings.EqualFold(st.Digest, m.SHA256) {
+                        needDownload = true
+                    }
+                }
+                _ = f.Close()
+            }
+            // Optional GGUF header validation on existing file
+            if !needDownload && (verifyHeader || m.VerifyHeader) {
+                if arch, err := gguf.Architecture(m.Path); err != nil {
+                    st.Error = fmt.Sprintf("header read failed: %v", err)
+                    needDownload = true
+                } else if err := gguf.ValidateArchitecture(arch); err != nil {
+                    st.Error = fmt.Sprintf("invalid header: %v", err)
+                    needDownload = true
+                }
+            }
+        }
+
+        if needDownload {
+            tmp := m.Path + ".tmp"
+            vh := verifyHeader || m.VerifyHeader
+            digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh, nil)
+            if err == nil {
+                if err := os.MkdirAll(filepath.Dir(m.Path), 0o755); err != nil {
+                    st.Error = err.Error()
+                    _ = os.Remove(tmp)
+                } else if err := os.Rename(tmp, m.Path); err == nil {
+                    st.Digest = digest
+                    st.Error = ""
+                    logging.Logger.Sugar().Infof("model ensured %s", m.Path)
+                } else {
+                    st.Error = err.Error()
+                    _ = os.Remove(tmp)
+                }
+            } else {
+                st.Error = err.Error()
+                _ = os.Remove(tmp)
+            }
+        }
+        status[m.Path] = st
+    }
+    return status
 }
 
 // Load reads models from MODELS_FILE or environment variables.

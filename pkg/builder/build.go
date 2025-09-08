@@ -1,17 +1,17 @@
 package build
 
 import (
-	"bytes"
-	"fmt"
-	"net"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
-	"time"
+    "bytes"
+    "fmt"
+    "net"
+    "os"
+    "os/exec"
+    "path/filepath"
+    "strings"
+    "time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/metrics"
+    "github.com/mfahsold/llm_local/pkg/config"
+    "github.com/mfahsold/llm_local/pkg/metrics"
 )
 
 var ExecCommand = exec.Command
@@ -193,14 +193,39 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return err
 	}
 
-	env := os.Environ()
-	env = append(env, "CACHE_DIR="+cacheDir)
-	env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
-	// Ensure HOME is set for docker/buildx environment variable expansion.
-	if os.Getenv("HOME") == "" {
-		if h, err := os.UserHomeDir(); err == nil && h != "" {
-			env = append(env, "HOME="+h)
-		}
+    env := os.Environ()
+    env = append(env, "CACHE_DIR="+cacheDir)
+    env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+    // Normalise REGISTRY for local builds: ensure host:port is used when pushing
+    // to a local registry so BuildKit doesn't try port 80. Respect remote
+    // registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
+    {
+        reg := os.Getenv("REGISTRY")
+        host := os.Getenv("REGISTRY_HOST")
+        if host == "" { host = "127.0.0.1" }
+        port := os.Getenv("REGISTRY_PORT")
+        if port == "" { port = "5000" }
+        // Only rewrite when REGISTRY is empty or clearly refers to the local host
+        // without an explicit port.
+        needsPort := false
+        if reg == "" {
+            needsPort = true
+        } else if !strings.Contains(reg, "/") && !strings.Contains(reg, ":") {
+            // Bare host without path and port
+            if reg == "localhost" || reg == "127.0.0.1" || (host != "" && reg == host) {
+                needsPort = true
+            }
+        }
+        if needsPort {
+            reg = net.JoinHostPort(host, port)
+        }
+        env = append(env, "REGISTRY="+reg)
+    }
+    // Ensure HOME is set for docker/buildx environment variable expansion.
+    if os.Getenv("HOME") == "" {
+        if h, err := os.UserHomeDir(); err == nil && h != "" {
+            env = append(env, "HOME="+h)
+        }
 	}
 	// Only enable registry cache when explicitly requested.
 	// Previously, we mirrored REGISTRY into CACHE_REGISTRY by default which

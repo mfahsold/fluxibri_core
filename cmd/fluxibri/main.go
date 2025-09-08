@@ -21,7 +21,8 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/modelpull"
+    "github.com/mfahsold/llm_local/pkg/modelpull"
+    "github.com/mfahsold/llm_local/pkg/modelupdate"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
@@ -557,6 +558,41 @@ func runSelfCheck() error {
         return fmt.Errorf("orchestrator ping: %w", err)
     }
     fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
+    return nil
+}
+
+// runQuickUp performs the legacy 'up' steps headlessly:
+// strict check -> auto-install if needed -> build & start stack (docker).
+func runQuickUp(upVerbose bool) error {
+    if err := runCheck(true, upVerbose); err != nil {
+        if ierr := runInstall(true, upVerbose); ierr != nil {
+            return fmt.Errorf("install failed: %w (check: %v)", ierr, err)
+        }
+        if err2 := runCheck(true, upVerbose); err2 != nil {
+            return err2
+        }
+    }
+    if !askYes("Build images and start Docker stack now? [Y/n] ") { return nil }
+    // Model ensure is performed inside runInstallStack
+    return runInstallStack("docker", true, false, true, false, upVerbose)
+}
+
+// runAPIServer starts the OpenAI-compatible bridge and waits for termination.
+func runAPIServer() error {
+    p, err := startGoProcess("./cmd/api_server", nil, false)
+    if err != nil {
+        return err
+    }
+    port := os.Getenv("API_PORT")
+    if port == "" { port = "8100" }
+    if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
+        stopProcess(p)
+        return err
+    }
+    sig := make(chan os.Signal, 1)
+    signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+    <-sig
+    stopProcess(p)
     return nil
 }
 
@@ -1432,6 +1468,27 @@ func RunE() error {
 			return model.Remove(modelDir, args[0])
 		},
 	}
+
+	// model ensure: ensure env-configured models exist locally (download if needed)
+	var ensureVerify bool
+	modelEnsure := &cobra.Command{
+		Use:   "ensure",
+		Short: "Ensure models from .env or MODELS_FILE exist locally",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil { return err }
+			mods, err := modelupdate.Load()
+			if err != nil { return err }
+			if len(mods) == 0 { return fmt.Errorf("no models configured; set SMALL_MODEL_REPO/BIG_MODEL_REPO or MODELS_FILE") }
+			sts := modelupdate.EnsureAll(mods, viper.GetString("MODEL_REGISTRY"), ensureVerify || viper.GetBool("VERIFY_MODEL_HEADER"))
+			failed := []string{}
+			for p, st := range sts {
+				if st.Error != "" { failed = append(failed, fmt.Sprintf("%s: %s", p, st.Error)) }
+			}
+			if len(failed) > 0 { return fmt.Errorf("model ensure failed:\n%s", strings.Join(failed, "\n")) }
+			return nil
+		},
+	}
+	modelEnsure.Flags().BoolVar(&ensureVerify, "verify-header", false, "validate GGUF headers of existing/downloaded models")
 	var envDownload bool
 	modelEnv := &cobra.Command{
 		Use:   "env",
@@ -1472,8 +1529,40 @@ func RunE() error {
 		},
 	}
 	modelSetup.Flags().BoolVar(&setupDownload, "download", false, "download models after setup")
-	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup)
+	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup, modelEnsure)
 	rootCmd.AddCommand(modelCmd)
+
+    // up command: TUI picker by default; non-interactive fallback keeps old behavior
+    var upVerbose bool
+    var upNonInteractive bool
+    upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, build & start stack (TUI)",
+        RunE: func(cmd *cobra.Command, args []string) error {
+            if !upNonInteractive {
+                if choice, err := runUpTUI(); err != nil {
+                    return err
+                } else if choice != actionNone {
+                    switch choice {
+                    case actionQuickUp:
+                        return runQuickUp(upVerbose)
+                    case actionDevStack:
+                        // defaults: debug=false, dry=false, autoDownload=false, buildImages=false, webui=false, rebuildBinding=false
+                        return runDevStack(false, false, false, false, false, false)
+                    case actionAPIServer:
+                        return runAPIServer()
+                    case actionSelfCheck:
+                        return runSelfCheck()
+                    case actionExit:
+                        return nil
+                    }
+                }
+            }
+            // Non-interactive fallback performs the previous up logic
+            return runQuickUp(upVerbose)
+        },
+    }
+    upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")
+    upCmd.Flags().BoolVar(&upNonInteractive, "non-interactive", false, "disable TUI and run headless")
+    rootCmd.AddCommand(upCmd)
 
 	// API bridge commands
 	apiCmd := &cobra.Command{Use: "api", Short: "Interact with OpenAI bridge"}
