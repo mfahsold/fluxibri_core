@@ -75,6 +75,7 @@ Changed
 
 Fixed
 - Compose: When starting a local registry via Compose and port 5000 is occupied, the installer now falls back to `REGISTRY_PORT=5050` and mirrors `REGISTRY=127.0.0.1:5050` to avoid port conflicts. (`cmd/fluxibri/install_stack.go`)
+- Compose: Optional Go services (`go_worker_big`, `go_context_builder`, `go_energy_manager`) are now behind the `go` profile to avoid unintended local builds requiring the `llama-build` context. Enable via `COMPOSE_PROFILES=go`. (`deploy/compose/docker-compose.yml`)
 - Build: Ensure `${REGISTRY}` includes the local registry port when pointing to
   `localhost`/`127.0.0.1`. The builder now derives `REGISTRY=$REGISTRY_HOST:$REGISTRY_PORT`
   when `REGISTRY` is empty or set to a bare local host without a port. This
