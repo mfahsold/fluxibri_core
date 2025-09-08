@@ -9,6 +9,12 @@ This document describes Fluxibri’s build and distribution path: how source tur
 
 Takeaway: Bake builds all services with per‑target registry caches and optional local caches; Compose and k3s manifests consume immutable tags. The path scales to distributed clusters and remote registries per the PRD.
 
+Quick commands
+- Start registry once: `docker compose -f docker-compose.registry.yml up -d`
+- Set registry: `export REGISTRY=127.0.0.1:5050`
+- Ensure models: `fluxibri model ensure --verify-header`
+- Build + start: `fluxibri up -v`
+
 ```mermaid
 flowchart LR
   subgraph Dev[Developer Machine]

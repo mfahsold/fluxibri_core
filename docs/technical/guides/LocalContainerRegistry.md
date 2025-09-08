@@ -43,12 +43,23 @@ If the default port is occupied, choose another free number and export
 If Compose still fails with an "address already in use" error, restart Docker to remove leftover `docker-proxy` processes: `sudo systemctl restart docker`.
 
 Sometimes an aborted run leaves the registry container running or a lingering
-`docker-proxy` process keeps the port busy. In that case remove the container and
-manually kill the proxy:
+`docker-proxy` process keeps the port busy. Or Compose may print `Error while Stopping … permission denied` when it cannot stop a stuck container. In these cases remove the container and
+manually kill the proxy, then restart Docker:
 
 ```bash
-docker rm -f flux-registry
-ss -tulpn | grep ":${REGISTRY_PORT}" | awk '{print $6}' | cut -d',' -f2 | xargs -r sudo kill -9
+# remove the container (use sudo if you previously started it with sudo)
+sudo docker rm -f flux-registry || docker rm -f flux-registry || true
+
+# kill any lingering docker-proxy on the port (use either fuser or lsof)
+sudo fuser -k ${REGISTRY_PORT:-5000}/tcp || true
+sudo lsof -ti TCP:${REGISTRY_PORT:-5000} -s TCP:LISTEN | xargs -r sudo kill -9
+
+# as a last resort, kill docker-proxy via ss (grep the PID field)
+sudo ss -ltnp \( sport = :${REGISTRY_PORT:-5000} \) | \
+  awk -F',' '/docker-proxy/ {for(i=1;i<=NF;i++) if($i ~ /pid=/){split($i,a,"="); print a[2]}}' | \
+  xargs -r sudo kill -9
+
+# restart Docker to clear stale sockets
 sudo systemctl restart docker
 ```
 
@@ -387,4 +398,18 @@ If any step fails the script prints a warning so you can quickly see if the
 Docker daemon on the target machine is reachable.
 
 Once the registry is running, proceed with the [Quickstart section](../../README.md#quickstart) to build and start the stack.
+If you previously mixed `docker` and `sudo docker`, stick to one. Prefer adding your user to the
+`docker` group and re-login:
 
+```bash
+sudo usermod -aG docker "$USER" && newgrp docker
+```
+
+Then start the registry again:
+
+```bash
+# default port 5000
+docker compose -f docker-compose.registry.yml up -d
+# or override the host port
+REGISTRY_PORT=5050 docker compose -f docker-compose.registry.yml up -d
+```

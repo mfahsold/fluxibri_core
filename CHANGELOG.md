@@ -29,6 +29,8 @@ updated: 2026-09-01
  - Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
 
 New
+- Bubble Tea TUI for `fluxibri up`: default interactive menu to pick common flows (Quick Up, Dev Stack, API Server, Self‑Check). Headless mode via `--non-interactive` or `FLUXIBRI_NONINTERACTIVE=1`. (`cmd/fluxibri/tui_up.go`, `cmd/fluxibri/main.go`)
+- Added standalone Chat TUI: `cmd/chatui` streams from the OpenAI-compatible endpoint for quick local prompts. (`cmd/chatui`)
 - Added 80+ demo documents (2019–2025) under `context_builder/documents/` to enable realistic retrieval tests (strategy, OKRs, SOPs, vendor evals, customer emails/QBRs, energy mgmt, governance).
 - Created Metrics & Privacy scoreboard page `docs/general/Metrics_Privacy.md`.
 - Added open research list `docs/technical/concepts/Open_Technical_Questions_2025.md`.
@@ -37,6 +39,8 @@ New
  - Added BitNet cgo skeleton: C header + Init/Generate/Close + streaming callback (`third_party/bitnet`, `pkg/bitnet`). CMake build + `bitnet.pc` via `scripts/setup_bitnet.sh`. (`RET-03`)
  - Introduced minimal `bitnet_cli` for smoke tests and external backend mode (stdin or `--prompt`, chunked streaming fallback when native stub is unavailable). (`cmd/bitnet_cli`, `docs/technical/tools/BitNet_CLI.md`)
  - Added consolidated installer: `fluxibri install stack` orchestrates build+run for Docker (`deploy/compose/docker-compose.yml`) or k3s (applies `deploy/k3s/*.yaml`). (`cmd/fluxibri/install_stack.go`)
+ - New `fluxibri up` command: prompts to install prerequisites, ensures models, builds images and starts the Docker stack. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
+ - New `fluxibri model ensure` subcommand: validates local model files and downloads only missing or mismatched weights (optional GGUF header check). (`cmd/fluxibri/main.go`, `pkg/modelupdate`)
  - Build docs: new guide on Buildx caches, local vs. registry cache strategy, and recommended settings. (`docs/technical/guides/Build_Performance_Guide.md`)
 
 Changed
@@ -65,6 +69,22 @@ Changed
   `context canceled` failures when exporting caches to a local registry. (`pkg/builder/build.go`, `docker-bake.hcl`)
 - Build: Reduced `worker_big` cache export size by switching registry/local cache mode
   from `max` to `min`. Lowers I/O and avoids cache push timeouts on dev machines. (`docker-bake.hcl`)
+- Installer: `fluxibri install stack` now ensures models locally before starting
+  services. It checks existing files, validates SHA256 when set, optionally
+  verifies GGUF headers, and downloads only missing/mismatched weights. (`cmd/fluxibri/install_stack.go`, `pkg/modelupdate`)
+
+Fixed
+- Build: Ensure `${REGISTRY}` includes the local registry port when pointing to
+  `localhost`/`127.0.0.1`. The builder now derives `REGISTRY=$REGISTRY_HOST:$REGISTRY_PORT`
+  when `REGISTRY` is empty or set to a bare local host without a port. This
+  prevents pushes to `http://127.0.0.1/v2/...` on port 80 that fail with `404 Not Found`. (`pkg/builder/build.go`)  
+  Tip: override with `REGISTRY=ghcr.io/<user>` for remote registries.
+- Check: `pkg-config` lookup for `llama.pc` now falls back to the local
+  `third_party/llama.cpp/build/<arch>/install/lib/pkgconfig` directory so
+  `fluxibri up` doesn't require sourcing `local_env/llama_env.sh` first. (`pkg/config/env.go`)
+ - Up: `fluxibri up` auto-runs `install --yes` when prerequisites are missing
+   and re-checks before proceeding, reducing interactive friction for first-time
+   setups. (`cmd/fluxibri/main.go`)
 
 Agent & Docs
 - AGENTS.md updated: require updating `CHANGELOG.md` for substantive changes, reference backlog ticket IDs in entries, and run `pre-commit`. Regular documentation of changes is mandatory.

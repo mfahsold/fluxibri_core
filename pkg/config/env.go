@@ -202,7 +202,30 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if _, err := exec.LookPath(PkgConfigBin()); err != nil {
 		return fmt.Errorf("%s not found in PATH", PkgConfigBin())
 	}
-	if err := exec.Command(PkgConfigBin(), "--exists", "llama").Run(); err != nil {
+	// Ensure pkg-config can resolve llama.pc even when PKG_CONFIG_PATH is not
+	// exported in the user's shell: prefer the local install path under
+	// third_party/llama.cpp/build/<arch>/install/lib/pkgconfig.
+	pcArch := runtime.GOARCH
+	switch pcArch {
+	case "x86_64":
+		pcArch = "amd64"
+	case "aarch64":
+		pcArch = "arm64"
+	}
+	pcDir := filepath.Join("third_party", "llama.cpp", "build", pcArch, "install", "lib", "pkgconfig")
+	env := os.Environ()
+	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+		absPC, _ := filepath.Abs(pcDir)
+		cur := os.Getenv("PKG_CONFIG_PATH")
+		if cur != "" {
+			env = append(env, "PKG_CONFIG_PATH="+absPC+":"+cur)
+		} else {
+			env = append(env, "PKG_CONFIG_PATH="+absPC)
+		}
+	}
+	cmd := exec.Command(PkgConfigBin(), "--exists", "llama")
+	cmd.Env = env
+	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("llama.pc missing: %w", err)
 	}
 	return nil

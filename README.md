@@ -48,6 +48,22 @@ New essentials:
 - Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.
 - Ask: `fluxibri ask "Question"` queries the orchestrator directly for quick demos.
 - Backend override: `fluxibri devstack --backend llama|bitnet` toggles GPU/CPU paths locally (BitNet draft requires `-tags=bitnet`).
+ - TUI: `fluxibri up` opens an interactive Bubble Tea menu by default; pass `--non-interactive` or set `FLUXIBRI_NONINTERACTIVE=1` for headless mode.
+
+### Chat TUI (Standalone)
+*A hummingbird chats in your terminal.*
+- Start the local API: `fluxibri api server` (or bring everything up with `fluxibri up`).
+- Run the chat UI: `go run ./cmd/chatui`
+- Configure a custom API base via `OPENAI_API_BASE` (default `http://127.0.0.1:8100/v1`). Optional `OPENAI_API_KEY` is accepted but not required locally.
+  - Debugging: `FLUXIBRI_TUI_DEBUG=1` writes Bubble Tea logs to `logs/chatui_debug.log`.
+  - No alt-screen: `FLUXIBRI_TUI_NO_ALTSCREEN=1` to keep output on the main screen.
+
+### Cline / OpenAI-compatible Integration
+*One endpoint, many tools.*
+- Base URL: `http://127.0.0.1:8100/v1`
+- API Key: any placeholder (e.g., `fluxibri`)
+- Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`
+Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally.
 
 *A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
 
