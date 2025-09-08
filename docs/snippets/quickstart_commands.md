@@ -37,6 +37,16 @@ fluxibri up -v   # launches an interactive TUI menu by default
 #   FLUXIBRI_NONINTERACTIVE=1 fluxibri up -v
 #   or: fluxibri up --non-interactive -v
 
+# Distributed roles (controller/workers)
+# Controller node:
+fluxibri up --role controller -v
+# Worker nodes (point to controller’s overlay IP, e.g., Tailscale):
+fluxibri up --role workers --controller 100.64.0.10 -v
+# env overrides also work:
+#   REDIS_URL=redis://100.64.0.10:6379/0 \
+#   LLAMA_SERVER_ENDPOINT=http://100.64.0.10:8080 \
+#   fluxibri up --role workers -v
+
 # The 'up' command will:
 #  - run a prerequisite check and optionally 'fluxibri install --yes'
 #  - ensure configured models exist (download only when needed)

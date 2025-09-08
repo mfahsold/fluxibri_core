@@ -44,7 +44,6 @@ group "default" {
     "orchestrator",
     "api_server",
     "retriever",
-    "webui",
     "worker_small",
     "worker_micro",
     "worker_big",
@@ -52,6 +51,8 @@ group "default" {
     "energy_manager"
   ]
 }
+
+ 
 
 
 target "base" {
@@ -232,18 +233,4 @@ target "retriever" {
   provenance = PROVENANCE == "true"
 }
 
-target "webui" {
-  cache-from = concat(
-    ["type=local,src=${CACHE_DIR}/webui"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-webui:${CACHE_TAG}"] : []
-  )
-  cache-to   = concat(
-    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/webui,mode=max"] : [],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-webui:${CACHE_TAG},mode=min"] : []
-  )
-  dockerfile = "infra/docker/go/webui.Dockerfile"
-  context    = "."
-  tags       = ["${REGISTRY}/fluxibri-webui:${TAG}"]
-  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
-  provenance = PROVENANCE == "true"
-}
+ 

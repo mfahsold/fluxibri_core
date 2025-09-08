@@ -42,6 +42,8 @@ New
  - New `fluxibri up` command: prompts to install prerequisites, ensures models, builds images and starts the Docker stack. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
  - New `fluxibri model ensure` subcommand: validates local model files and downloads only missing or mismatched weights (optional GGUF header check). (`cmd/fluxibri/main.go`, `pkg/modelupdate`)
  - Build docs: new guide on Buildx caches, local vs. registry cache strategy, and recommended settings. (`docs/technical/guides/Build_Performance_Guide.md`)
+ - Role-aware startup: `fluxibri up --role single|controller|workers [--controller <host>]` selects Compose profiles and wires workers to a remote controller (Redis + LLAMA endpoints). (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`, `deploy/compose/docker-compose.yml`)
+ - Web UI removed: all Web UI/desktop UI targets, services and flags are gone. TUI-only flow via CLI (Bubble Tea) and Cline integration. (`cmd/fluxibri`, `cmd/devstack`, `deploy/compose/docker-compose.yml`, `docker-bake.hcl`, Dockerfiles)
 
 Changed
 - Retriever backend selection: default remains RedisSearch; `CTX_STORE=memvid` is explicit opt‑in; Warp‑Core behind build tag only. Startup now logs the selected backend. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`)
@@ -59,7 +61,8 @@ Changed
    - Provenance/attestations are disabled by default (`PROVENANCE=false`) for faster dev builds; CI can enable them. (`docker-bake.hcl`)
    - Added `retriever` and `worker_micro` bake targets; Compose now pulls `worker_micro` instead of building it inline. (`docker-bake.hcl`, `deploy/compose/docker-compose.yml`, `infra/docker/go/retriever.Dockerfile`)
    - `llama-build` target remains a `cacheonly` context; no push/pull attempts. (`docker-bake.hcl`)
-   - Compose delegates to Bake (`COMPOSE_BAKE=true`) for consistent build paths. (`cmd/fluxibri/install_stack.go`)
+ - Compose delegates to Bake (`COMPOSE_BAKE=true`) for consistent build paths. (`cmd/fluxibri/install_stack.go`)
+ - Compose: services annotated with profiles (`controller`, `workers`, `single`) and worker envs now overridable (`REDIS_URL`, `LLAMA_SERVER_ENDPOINT`). (`deploy/compose/docker-compose.yml`)
 
 Changed
 - Build: Registry caches are now opt-in. We no longer mirror `REGISTRY` into
@@ -81,12 +84,18 @@ Fixed
   when `REGISTRY` is empty or set to a bare local host without a port. This
   prevents pushes to `http://127.0.0.1/v2/...` on port 80 that fail with `404 Not Found`. (`pkg/builder/build.go`)  
   Tip: override with `REGISTRY=ghcr.io/<user>` for remote registries.
-- Check: `pkg-config` lookup for `llama.pc` now falls back to the local
+ - Check: `pkg-config` lookup for `llama.pc` now falls back to the local
   `third_party/llama.cpp/build/<arch>/install/lib/pkgconfig` directory so
   `fluxibri up` doesn't require sourcing `local_env/llama_env.sh` first. (`pkg/config/env.go`)
  - Up: `fluxibri up` auto-runs `install --yes` when prerequisites are missing
    and re-checks before proceeding, reducing interactive friction for first-time
    setups. (`cmd/fluxibri/main.go`)
+ - Build/Compose tag consistency: installer computes a single `TAG` once per run
+   and the builder respects pre-set `TAG`. Prevents `manifest unknown` when HEAD
+   changes between build and compose. (`pkg/builder/build.go`, `cmd/fluxibri/install_stack.go`)
+ - Compose: inject `HOME` when missing to avoid "The HOME variable is not set"
+   warnings and ensure `.env` `$HOME` expansions work. (`cmd/fluxibri/install_stack.go`)
+ - Builder: `infra/nodes.yaml` supports `endpoint: ssh://user@host` for secure Buildx node attachment without exposing Docker TCP. (`pkg/builder/setup.go`)
 
 Agent & Docs
 - AGENTS.md updated: require updating `CHANGELOG.md` for substantive changes, reference backlog ticket IDs in entries, and run `pre-commit`. Regular documentation of changes is mandatory.

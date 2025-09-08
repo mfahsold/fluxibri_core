@@ -193,7 +193,7 @@ ensure_index(){
 ensure_index "$CACHE_DIR/index.json"
 
 # Pre-create per-target cache directories to avoid buildx race conditions
-for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager llama-build; do
+for t in base orchestrator api_server worker_small worker_big context_builder energy_manager llama-build; do
   dir="$CACHE_DIR/$t"
   mkdir -p "$dir/ingest"
   ensure_index "$dir/index.json"
