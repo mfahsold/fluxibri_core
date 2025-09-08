@@ -46,6 +46,8 @@ fluxibri up -v   # launches an interactive TUI menu by default
 Troubleshooting
 - If you use the bundled registry, start it once: `docker compose -f docker-compose.registry.yml up -d`
 - If port 5000 is busy, the installer automatically falls back to `REGISTRY_PORT=5050` and sets `REGISTRY=127.0.0.1:5050` for image tags. Override explicitly if needed.
+- Go services are optional. The `go_worker_big`, `go_context_builder`, and `go_energy_manager` services are gated behind the Compose profile `go`. Enable them with `COMPOSE_PROFILES=go` if you want to run the Go variants:
+  - `COMPOSE_PROFILES=go fluxibri up` or `COMPOSE_PROFILES=go docker compose -f deploy/compose/docker-compose.yml up -d`
 - For CPUs (no NVIDIA), set: `export LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server`
 - Set `MODEL_REGISTRY` and `HF_TOKEN` for private Hugging Face downloads.
 - Inspect running services: `docker compose -f deploy/compose/docker-compose.yml ps`
