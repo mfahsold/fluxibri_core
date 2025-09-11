@@ -1,24 +1,25 @@
 package main
 
 import (
-    "bufio"
-    "fmt"
-    "io"
-    "os"
-    "os/exec"
-    "strings"
-    "sync"
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
 
-    "errors"
-    "github.com/charmbracelet/bubbles/spinner"
-    "github.com/charmbracelet/bubbles/viewport"
-    tea "github.com/charmbracelet/bubbletea"
-    ptypkg "github.com/creack/pty"
-    "syscall"
-    "time"
+	"errors"
+	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
+	ptypkg "github.com/creack/pty"
+	"syscall"
+	"time"
 )
 
 type logMsg string
+
 // Emitted after a watchdog delay to trigger PTY→pipes fallback when needed
 type noOutputTimeout struct{}
 
@@ -185,63 +186,63 @@ func (m opModel) View() string {
 	if pct > 100 {
 		pct = 100
 	}
-    legend := []string{"↑/↓", "scroll", "PgUp/PgDn", "page", "Home/End", "edge", "Mouse", "wheel"}
-    // Show current input passthrough state and a numeric scroll indicator
-    if m.inputOn {
-        legend = append(legend, "Input", "ON (i)")
-    } else {
-        legend = append(legend, "Input", "off (i)")
-    }
-    legend = append(legend, "q/Esc", "quit")
-    legend = append(legend, "Scroll", fmt.Sprintf("%3d%% (%d lines)", pct, total))
-    legend = legendWithVersion(legend...)
-    return renderScreen("", b.String(), legend...)
+	legend := []string{"↑/↓", "scroll", "PgUp/PgDn", "page", "Home/End", "edge", "Mouse", "wheel"}
+	// Show current input passthrough state and a numeric scroll indicator
+	if m.inputOn {
+		legend = append(legend, "Input", "ON (i)")
+	} else {
+		legend = append(legend, "Input", "off (i)")
+	}
+	legend = append(legend, "q/Esc", "quit")
+	legend = append(legend, "Scroll", fmt.Sprintf("%3d%% (%d lines)", pct, total))
+	legend = legendWithVersion(legend...)
+	return renderScreen("", b.String(), legend...)
 }
 
 // readNext reads from r until a newline OR carriage return is encountered.
 // This preserves progress lines from tools that redraw with "\r" (docker/buildx/compose).
 func readNext(r *bufio.Reader) tea.Cmd {
-    return func() tea.Msg {
-        if r == nil {
-            return procDone{nil}
-        }
-        var buf []byte
-        lastEmit := time.Now()
-        flushMs := envInt("FLUXIBRI_TUI_FLUSH_MS", 250)
-        flushBytes := envInt("FLUXIBRI_TUI_FLUSH_BYTES", 4096)
-        for {
-            b, err := r.ReadByte()
-            if err != nil {
-                if len(buf) > 0 {
-                    return logMsg(string(buf))
-                }
-                // Treat EOF as a clean end of stream
-                if err == io.EOF || errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) || strings.Contains(strings.ToLower(err.Error()), "file already closed") {
-                    return procDone{nil}
-                }
-                return procDone{err}
-            }
-            if b == '\n' || b == '\r' {
-                if len(buf) == 0 {
-                    // Skip empty control-only updates; keep reading.
-                    continue
-                }
-                return logMsg(string(buf))
-            }
-            buf = append(buf, b)
-            // Flush very long lines periodically to avoid UI stall on tools
-            // that print without newlines for a long time (e.g., buildx plain)
-            if len(buf) >= flushBytes {
-                return logMsg(string(buf))
-            }
-            // Time-based partial flush while data flows without newline
-            now := time.Now()
-            if now.Sub(lastEmit) >= time.Duration(flushMs)*time.Millisecond && len(buf) > 0 {
-                lastEmit = now
-                return logMsg(string(buf))
-            }
-        }
-    }
+	return func() tea.Msg {
+		if r == nil {
+			return procDone{nil}
+		}
+		var buf []byte
+		lastEmit := time.Now()
+		flushMs := envInt("FLUXIBRI_TUI_FLUSH_MS", 250)
+		flushBytes := envInt("FLUXIBRI_TUI_FLUSH_BYTES", 4096)
+		for {
+			b, err := r.ReadByte()
+			if err != nil {
+				if len(buf) > 0 {
+					return logMsg(string(buf))
+				}
+				// Treat EOF as a clean end of stream
+				if err == io.EOF || errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) || strings.Contains(strings.ToLower(err.Error()), "file already closed") {
+					return procDone{nil}
+				}
+				return procDone{err}
+			}
+			if b == '\n' || b == '\r' {
+				if len(buf) == 0 {
+					// Skip empty control-only updates; keep reading.
+					continue
+				}
+				return logMsg(string(buf))
+			}
+			buf = append(buf, b)
+			// Flush very long lines periodically to avoid UI stall on tools
+			// that print without newlines for a long time (e.g., buildx plain)
+			if len(buf) >= flushBytes {
+				return logMsg(string(buf))
+			}
+			// Time-based partial flush while data flows without newline
+			now := time.Now()
+			if now.Sub(lastEmit) >= time.Duration(flushMs)*time.Millisecond && len(buf) > 0 {
+				lastEmit = now
+				return logMsg(string(buf))
+			}
+		}
+	}
 }
 
 // waitForExit waits for the child command to exit and returns procExit with
@@ -260,7 +261,7 @@ func waitForExit(c *exec.Cmd) tea.Cmd {
 // noOutputAfter schedules a watchdog message after d. The receiver decides
 // whether to act (e.g., fallback from PTY to pipes in Quick Up build step).
 func noOutputAfter(d time.Duration) tea.Cmd {
-    return tea.Tick(d, func(time.Time) tea.Msg { return noOutputTimeout{} })
+	return tea.Tick(d, func(time.Time) tea.Msg { return noOutputTimeout{} })
 }
 
 // runDoctorTUI spawns a child fluxibri process and streams its output.

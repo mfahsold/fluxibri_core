@@ -1,0 +1,39 @@
+name: Bump llama.cpp to latest release
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Bump submodule to latest release
+        id: bump
+        run: |
+          bash scripts/update_llama_release.sh
+
+      - name: Create PR
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: deps/llama-cpp-${{ steps.bump.outputs.tag }}
+          title: "deps: bump llama.cpp to ${{ steps.bump.outputs.tag }}"
+          commit-message: "deps: bump llama.cpp to ${{ steps.bump.outputs.tag }}"
+          body: |
+            This PR updates the `third_party/llama.cpp` submodule to the latest upstream release `${{ steps.bump.outputs.tag }}`.
+
+            - Source: https://github.com/ggerganov/llama.cpp/releases/tag/${{ steps.bump.outputs.tag }}
+            - CI: runs tests to validate compatibility
+            - Docs: See AGENTS.md and the Repo Guidelines (CHANGELOG + backlog)
+          labels: dependencies
+

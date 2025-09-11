@@ -711,9 +711,9 @@ func runSelfCheck() error {
 	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
-    if err != nil {
-        return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
-    }
+	if err != nil {
+		return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+	}
 	fmt.Println("✔ Orchestrator reachable")
 
 	fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
