@@ -1,5 +1,6 @@
 {
   "gopls": {
     "buildFlags": ["-tags=llama"]
-  }
+  },
+  "chatgpt.openOnStartup": true
 }

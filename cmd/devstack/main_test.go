@@ -242,9 +242,9 @@ func TestRunSmokeTests(t *testing.T) {
 }
 
 func TestRedisContainerHealthy(t *testing.T) {
-    if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
-        t.Skip("devstack tests disabled")
-    }
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
 	name := config.RedisContainerName()
 	useDocker := false
 	if _, err := exec.LookPath("docker"); err == nil {
@@ -266,14 +266,14 @@ func TestRedisContainerHealthy(t *testing.T) {
 		return
 	}
 
-    // skip when container exists but is not running
-    if out, err := exec.Command("docker", "inspect", "--format", "{{.State.Running}}", name).CombinedOutput(); err == nil {
-        if strings.TrimSpace(string(out)) != "true" {
-            t.Skipf("%s exists but is not running", name)
-        }
-    }
+	// skip when container exists but is not running
+	if out, err := exec.Command("docker", "inspect", "--format", "{{.State.Running}}", name).CombinedOutput(); err == nil {
+		if strings.TrimSpace(string(out)) != "true" {
+			t.Skipf("%s exists but is not running", name)
+		}
+	}
 
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	var lastOut []byte

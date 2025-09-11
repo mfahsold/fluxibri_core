@@ -21,15 +21,15 @@ import (
 	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-    "github.com/redis/go-redis/v9"
-    "github.com/spf13/viper"
-    "google.golang.org/grpc"
-    "google.golang.org/grpc/backoff"
-    "google.golang.org/grpc/codes"
-    "google.golang.org/grpc/credentials"
-    "google.golang.org/grpc/credentials/insecure"
-    "google.golang.org/grpc/keepalive"
-    "google.golang.org/grpc/status"
+	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/backoff"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/status"
 )
 
 // retrieverCredsFromEnv loads TLS credentials for the retriever connection when
@@ -125,26 +125,26 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 			tc = insecure.NewCredentials()
 		}
 	}
-    // enable client keepalive and a sane reconnect backoff so transient
-    // network issues do not stall requests silently
-    dOpts := []grpc.DialOption{
-        grpc.WithTransportCredentials(tc),
-        grpc.WithBlock(),
-        grpc.WithKeepaliveParams(keepalive.ClientParameters{
-            Time:    config.GRPCKeepaliveTime(),
-            Timeout: config.GRPCKeepaliveTimeout(),
-        }),
-        grpc.WithConnectParams(grpc.ConnectParams{
-            Backoff: backoff.Config{
-                BaseDelay:  100 * time.Millisecond,
-                Multiplier: 1.6,
-                Jitter:     0.2,
-                MaxDelay:   3 * time.Second,
-            },
-            MinConnectTimeout: 3 * time.Second,
-        }),
-    }
-    conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), dOpts...)
+	// enable client keepalive and a sane reconnect backoff so transient
+	// network issues do not stall requests silently
+	dOpts := []grpc.DialOption{
+		grpc.WithTransportCredentials(tc),
+		grpc.WithBlock(),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{
+			Time:    config.GRPCKeepaliveTime(),
+			Timeout: config.GRPCKeepaliveTimeout(),
+		}),
+		grpc.WithConnectParams(grpc.ConnectParams{
+			Backoff: backoff.Config{
+				BaseDelay:  100 * time.Millisecond,
+				Multiplier: 1.6,
+				Jitter:     0.2,
+				MaxDelay:   3 * time.Second,
+			},
+			MinConnectTimeout: 3 * time.Second,
+		}),
+	}
+	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), dOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -280,11 +280,11 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 }
 
 type job struct {
-    JobID    string   `json:"job_id"`
-    Prompt   string   `json:"prompt"`
-    Adapters []string `json:"adapters,omitempty"`
-    Timeout  int      `json:"timeout,omitempty"`
-    PreferBackend string `json:"prefer_backend,omitempty"`
+	JobID         string   `json:"job_id"`
+	Prompt        string   `json:"prompt"`
+	Adapters      []string `json:"adapters,omitempty"`
+	Timeout       int      `json:"timeout,omitempty"`
+	PreferBackend string   `json:"prefer_backend,omitempty"`
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
@@ -302,11 +302,11 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 }
 
 func preferBackendForMode(mode string) string {
-    // eco -> bitnet (CPU-first); performance -> llama (GPU-friendly)
-    if mode == "performance" {
-        return "llama"
-    }
-    return "bitnet"
+	// eco -> bitnet (CPU-first); performance -> llama (GPU-friendly)
+	if mode == "performance" {
+		return "llama"
+	}
+	return "bitnet"
 }
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
@@ -366,13 +366,13 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 }
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-    jobID := uuid.NewString()
-    combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-    j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
-    node := s.SelectWorker()
-    if err := s.enqueueJob(ctx, j, node); err != nil {
-        return nil, err
-    }
+	jobID := uuid.NewString()
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
+	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+	node := s.SelectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
+		return nil, err
+	}
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
 	out, err := s.awaitResult(c, jobID)
@@ -383,15 +383,15 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-    ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
-    defer cancel()
-    jobID := uuid.NewString()
-    combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-    j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
-    node := s.SelectWorker()
-    if err := s.enqueueJob(ctx, j, node); err != nil {
-        return err
-    }
+	ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
+	defer cancel()
+	jobID := uuid.NewString()
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
+	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+	node := s.SelectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
+		return err
+	}
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
 	if _, err := pubsub.ReceiveTimeout(ctx, config.RedisPubSubTimeout()); err != nil {
 		return err

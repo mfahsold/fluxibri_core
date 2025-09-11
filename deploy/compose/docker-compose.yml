@@ -27,10 +27,13 @@ services:
     # when `nvidia-smi` is missing and the variable remains unset.
     image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     volumes:
-      - ./models:/models
-    command: -m ${LLAMA_SERVER_MODEL:-/models/llama-2-13b-chat.Q4_K_M.gguf} --host 0.0.0.0 --port 8080
+      - ${MODEL_CACHE:-./models}:/models
+    # Default model falls back to a tiny Gemma variant if LLAMA_SERVER_MODEL is not set
+    command: -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf} --host 0.0.0.0 --port 8080
+    # Host port is configurable to avoid clashes on busy systems
+    # Set LLAMA_SERVER_HOST_PORT in the environment or .env
     ports:
-      - "8081:8080"
+      - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 10s
@@ -38,13 +41,14 @@ services:
       retries: 5
 
   model-server:
-    profiles: ["controller", "single"]
+    profiles: ["demo"]
     build:
       context: ../..
       dockerfile: infra/docker/model_server/Dockerfile
     container_name: model-server
-    ports:
-      - "8081:8081"
+    # Expose only when demo profile is enabled to avoid port clashes with llama_server
+    # ports:
+    #   - "8082:8081"
 
   worker_small:
     profiles: ["workers", "single"]
@@ -66,7 +70,7 @@ services:
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
-      - ./models/phi3/q4_0:/models/phi3/q4_0
+      - ${MODEL_CACHE:-./models}:/models
 
   worker_micro:
     profiles: ["workers", "single"]
@@ -82,7 +86,7 @@ services:
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
-      - ./models/gemma-3n-E2B-it:/models/gemma-3n-E2B-it
+      - ${MODEL_CACHE:-./models}:/models
 
   orchestrator:
     profiles: ["controller", "single"]

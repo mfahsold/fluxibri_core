@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -41,12 +45,147 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 	if _, err := exec.LookPath("docker"); err != nil {
 		return fmt.Errorf("docker not found in PATH")
 	}
-	args := []string{"compose", "-f", compose, "up", "-d"}
+	// Prepare a runtime env-file for compose with resolved paths and ports
+	runtimeEnv := map[string]string{}
+	// Resolve HOME
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		home = os.Getenv("HOME")
+	}
+	if home != "" {
+		runtimeEnv["HOME"] = home
+	}
+	// Resolve MODEL_CACHE
+	mcV := os.Getenv("MODEL_CACHE")
+	if mcV == "" {
+		mcV = viper.GetString("MODEL_CACHE")
+	}
+	if mcV != "" {
+		mcExp := mcV
+		if home != "" {
+			mcExp = strings.ReplaceAll(mcExp, "${HOME}", home)
+			mcExp = strings.ReplaceAll(mcExp, "$HOME", home)
+		}
+		if strings.HasPrefix(mcExp, "~") && home != "" {
+			mcExp = strings.Replace(mcExp, "~", home, 1)
+		}
+		if st, err := os.Stat(mcExp); err == nil && st.IsDir() {
+			runtimeEnv["MODEL_CACHE"] = mcExp
+		}
+	}
+	// Resolve LLAMA_SERVER_MODEL under MODEL_CACHE when possible
+	desired := os.Getenv("LLAMA_SERVER_MODEL")
+	toHost := func(p string) string {
+		if runtimeEnv["MODEL_CACHE"] != "" && strings.HasPrefix(p, "/models/") {
+			return filepath.Join(runtimeEnv["MODEL_CACHE"], strings.TrimPrefix(p, "/models/"))
+		}
+		return p
+	}
+	needFallback := true
+	if desired != "" {
+		if st, err := os.Stat(toHost(desired)); err == nil && !st.IsDir() {
+			runtimeEnv["LLAMA_SERVER_MODEL"] = desired
+			needFallback = false
+		}
+	}
+	if needFallback && runtimeEnv["MODEL_CACHE"] != "" {
+		gemma := filepath.Join(runtimeEnv["MODEL_CACHE"], "gemma-3n-E2B-it", "gemma-3n-E2B-it-Q4_K_M.gguf")
+		if st, err := os.Stat(gemma); err == nil && !st.IsDir() {
+			runtimeEnv["LLAMA_SERVER_MODEL"] = "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
+		}
+	}
+	// Propagate chosen llama port from logic below (set later)
+
+	// Write env file
+	envFile := filepath.Join("deploy", "compose", ".env.runtime")
+	var b strings.Builder
+	for k, v := range runtimeEnv {
+		if v == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "%s=%s\n", k, v)
+	}
+	_ = os.WriteFile(envFile, []byte(b.String()), 0o644)
+
+	// Optional: expose retriever host port via an override file
+	override := filepath.Join("deploy", "compose", "docker-compose.override.yml")
+	exposeRetriever := os.Getenv("EXPOSE_RETRIEVER") == "1" || os.Getenv("RETRIEVER_HOST_PORT") != ""
+	if exposeRetriever {
+		hostPort := os.Getenv("RETRIEVER_HOST_PORT")
+		if hostPort == "" {
+			hostPort = "9001"
+		}
+		content := fmt.Sprintf("services:\n  retriever:\n    ports:\n      - \"%s:9001\"\n", hostPort)
+		_ = os.WriteFile(override, []byte(content), 0o644)
+	} else {
+		// Remove stale override to avoid accidental exposure
+		_ = os.Remove(override)
+	}
+
+	args := []string{"compose", "--env-file", envFile, "-f", compose}
+	if exposeRetriever {
+		args = append(args, "-f", override)
+	}
+	args = append(args, "up", "-d")
 	c := execCommand("docker", args...)
 	// Prefer Bake delegation for compose builds when present
 	env := os.Environ()
+	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
+	env = append(env, "MODEL_CACHE=")
 	env = append(env, "COMPOSE_BAKE=true")
 	env = append(env, "COMPOSE_DOCKER_CLI_BUILD=1")
+	// Ensure MODEL_CACHE is available for compose variable substitution
+	{
+		// Ensure MODEL_CACHE is expanded (no $HOME or ~ remains)
+		curr := os.Getenv("MODEL_CACHE")
+		home, _ := os.UserHomeDir()
+		if curr != "" {
+			mcExp := os.ExpandEnv(curr)
+			if strings.HasPrefix(mcExp, "~") && home != "" {
+				mcExp = strings.Replace(mcExp, "~", home, 1)
+			}
+			if mcExp != curr {
+				env = append(env, "MODEL_CACHE="+mcExp)
+			}
+		} else if mc := viper.GetString("MODEL_CACHE"); mc != "" {
+			mcExp := os.ExpandEnv(mc)
+			if strings.HasPrefix(mcExp, "~") && home != "" {
+				mcExp = strings.Replace(mcExp, "~", home, 1)
+			}
+			env = append(env, "MODEL_CACHE="+mcExp)
+		}
+	}
+	// Ensure LLAMA_SERVER_MODEL points to an existing file in MODEL_CACHE; fallback to Gemma micro if not
+	if mc := func() string {
+		h, _ := os.UserHomeDir()
+		v := viper.GetString("MODEL_CACHE")
+		v = os.ExpandEnv(v)
+		if strings.HasPrefix(v, "~") && h != "" {
+			v = strings.Replace(v, "~", h, 1)
+		}
+		return v
+	}(); mc != "" {
+		desired := os.Getenv("LLAMA_SERVER_MODEL")
+		// Map container path /models/... to host path under MODEL_CACHE
+		toHost := func(p string) string {
+			if strings.HasPrefix(p, "/models/") {
+				return filepath.Join(mc, strings.TrimPrefix(p, "/models/"))
+			}
+			return p
+		}
+		needFallback := true
+		if desired != "" {
+			if st, err := os.Stat(toHost(desired)); err == nil && !st.IsDir() {
+				needFallback = false
+			}
+		}
+		if needFallback {
+			gemma := filepath.Join(mc, "gemma-3n-E2B-it", "gemma-3n-E2B-it-Q4_K_M.gguf")
+			if st, err := os.Stat(gemma); err == nil && !st.IsDir() {
+				env = append(env, "LLAMA_SERVER_MODEL=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf")
+			}
+		}
+	}
 	// Select role-specific profiles for distributed mode
 	r := strings.ToLower(strings.TrimSpace(role))
 	switch r {
@@ -101,6 +240,27 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 			env = append(env, "REGISTRY=127.0.0.1:"+regPort)
 		}
 	}
+	// Avoid port clash for llama_server host binding (default 8081)
+	llamaPort := os.Getenv("LLAMA_SERVER_HOST_PORT")
+	if llamaPort == "" {
+		llamaPort = "8081"
+	}
+	if ln, err := net.Listen("tcp", ":"+llamaPort); err == nil {
+		_ = ln.Close()
+	} else {
+		// try a common alternative
+		for _, alt := range []string{"8088", "8090", "8091"} {
+			if ln2, err2 := net.Listen("tcp", ":"+alt); err2 == nil {
+				_ = ln2.Close()
+				llamaPort = alt
+				break
+			}
+		}
+		// propagate chosen/fallback port so compose substitution works
+		env = append(env, "LLAMA_SERVER_HOST_PORT="+llamaPort)
+		// and mirror into compose env-file
+		runtimeEnv["LLAMA_SERVER_HOST_PORT"] = llamaPort
+	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
 	if os.Getenv("HOME") == "" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
@@ -117,7 +277,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 			env = append(env, "TAG="+tag)
 		}
 	}
-	c.Env = env
+	// De‑duplicate environment (ensure our overrides win)
+	c.Env = dedupeEnv(env)
 	if verbose {
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
@@ -126,6 +287,106 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 		c.Stderr = os.Stderr
 	}
 	return c.Run()
+}
+
+// dedupeEnv ensures later entries override earlier ones and returns a unique env list
+func dedupeEnv(in []string) []string {
+	m := make(map[string]string, len(in))
+	order := make([]string, 0, len(in))
+	for _, kv := range in {
+		if kv == "" {
+			continue
+		}
+		parts := strings.SplitN(kv, "=", 2)
+		key := parts[0]
+		val := ""
+		if len(parts) > 1 {
+			val = parts[1]
+		}
+		if _, seen := m[key]; !seen {
+			order = append(order, key)
+		}
+		m[key] = val
+	}
+	out := make([]string, 0, len(m))
+	for _, k := range order {
+		out = append(out, k+"="+m[k])
+	}
+	return out
+}
+
+// smokeTestAPI posts a tiny chat prompt to the local API and verifies a response
+func smokeTestAPI(base string, timeout time.Duration) error {
+	if base == "" {
+		base = "http://localhost:8100"
+	}
+	url := strings.TrimRight(base, "/") + "/v1/chat/completions"
+	body := map[string]any{
+		"messages": []map[string]string{{"role": "user", "content": "hello"}},
+		"stream":   false,
+	}
+	b, _ := json.Marshal(body)
+	client := &http.Client{Timeout: timeout}
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("api status: %s", resp.Status)
+	}
+	var m struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		return err
+	}
+	if len(m.Choices) == 0 || strings.TrimSpace(m.Choices[0].Message.Content) == "" {
+		return errors.New("empty API response")
+	}
+	fmt.Println("[up] API smoke test OK")
+	return nil
+}
+
+// buildLlamaIfMissing configures and compiles llama.cpp via CMake when libllama.a is absent.
+func buildLlamaIfMissing(verbose bool) error {
+	arch := runtime.GOARCH
+	out := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
+	if _, err := os.Stat(out); err == nil {
+		return nil
+	}
+	// Configure
+	args := []string{"-S", "third_party/llama.cpp", "-B", filepath.Dir(out), "-DLLAMA_BUILD_TESTS=OFF"}
+	c := execCommand("cmake", args...)
+	if verbose {
+		c.Stdout, c.Stderr = os.Stdout, os.Stderr
+	}
+	if err := c.Run(); err != nil {
+		return err
+	}
+	// Build
+	// Parallelism: use runtime.NumCPU()
+	par := fmt.Sprintf("%d", runtime.NumCPU())
+	b := execCommand("cmake", "--build", filepath.Dir(out), "--config", "Release", "--parallel", par)
+	if verbose {
+		b.Stdout, b.Stderr = os.Stdout, os.Stderr
+	}
+	if err := b.Run(); err != nil {
+		return err
+	}
+	if _, err := os.Stat(out); err != nil {
+		return err
+	}
+	return nil
 }
 
 // memTotalGB returns a rough total memory (GB) by parsing /proc/meminfo (Linux). Returns 0 on failure.
@@ -195,6 +456,16 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
+	// Force line-oriented, non-interactive progress for child tools so TUI capture is stable.
+	if os.Getenv("COMPOSE_PROGRESS") == "" {
+		_ = os.Setenv("COMPOSE_PROGRESS", "plain")
+	}
+	if os.Getenv("BUILDKIT_PROGRESS") == "" {
+		_ = os.Setenv("BUILDKIT_PROGRESS", "plain")
+	}
+	if os.Getenv("DOCKER_BUILDKIT") == "" {
+		_ = os.Setenv("DOCKER_BUILDKIT", "1")
+	}
 
 	// Ensure configured models exist locally before bringing up services.
 	if models, err := modelupdate.Load(); err == nil {
@@ -234,6 +505,11 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	case "docker":
 		// Optional build/push via builder package
 		if doBuild {
+			if verbose {
+				fmt.Println("[up] Building images with docker buildx bake (plain progress)…")
+			}
+			// Ensure llama library exists locally (best-effort)
+			_ = buildLlamaIfMissing(verbose)
 			if platforms == "" {
 				platforms = "linux/amd64"
 			}
@@ -242,12 +518,49 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}
 		}
 		if doCompose {
+			if verbose {
+				fmt.Println("[up] Starting services with docker compose up (plain progress)…")
+			}
 			if err := dockerComposeUp("", verbose, role, controller); err != nil {
 				return err
 			}
 			// Wait for orchestrator on host:9000
 			if err := waitTCP(fmt.Sprintf("localhost:%d", config.OrchestratorPortInt()), 90*time.Second); err != nil {
 				return err
+			}
+			// Seed RAG into Redis (optional; best-effort). Pushes demo docs when available.
+			if verbose {
+				fmt.Println("[up] Seeding retrieval index into Redis …")
+			}
+			seed := execCommand("go", "run", "./cmd/context_builder", "-redis")
+			seed.Env = os.Environ()
+			// Keep these short to avoid delaying startup if docs push is slow
+			seed.Stdout = os.Stdout
+			seed.Stderr = os.Stderr
+			_ = seed.Run()
+
+			// Basic API smoke test
+			if verbose {
+				fmt.Println("[up] Running API smoke test …")
+			}
+			if err := smokeTestAPI("http://localhost:"+os.Getenv("API_PORT"), 15*time.Second); err != nil {
+				// If API_PORT not set, try default 8100
+				if os.Getenv("API_PORT") == "" {
+					_ = smokeTestAPI("http://localhost:8100", 15*time.Second)
+				}
+			}
+			// Optional retrieval smoke if retriever is exposed
+			if os.Getenv("EXPOSE_RETRIEVER") == "1" || os.Getenv("RETRIEVER_HOST_PORT") != "" {
+				hostPort := os.Getenv("RETRIEVER_HOST_PORT")
+				if hostPort == "" {
+					hostPort = "9001"
+				}
+				os.Setenv("RETRIEVER_ADDR", "localhost:"+hostPort)
+				// Reuse self-check to validate Redis, Retriever health and Orchestrator ping
+				if verbose {
+					fmt.Println("[up] Running Retrieval/Health self-check …")
+				}
+				_ = runSelfCheck()
 			}
 		}
 		return nil
