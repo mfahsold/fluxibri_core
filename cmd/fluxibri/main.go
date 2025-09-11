@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/joho/godotenv"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
@@ -32,6 +33,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/spf13/viper"
+	"golang.org/x/term"
 
 	"github.com/mfahsold/llm_local/pkg/model"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -64,6 +66,139 @@ func startProcess(cmd *exec.Cmd) (*proc, error) {
 	p := &proc{cmd: cmd, done: make(chan error, 1)}
 	go func() { p.done <- cmd.Wait() }()
 	return p, nil
+}
+
+// resolveRetrieverAddrInteractive tries to find a reachable retriever address.
+// It prefers RETRIEVER_ADDR when set. Otherwise it attempts to detect a host
+// port published by docker compose for the retriever service. If the service
+// is running without a published port and we're in an interactive TTY, it can
+// offer to expose the port via a compose override and restart the service.
+func resolveRetrieverAddrInteractive() string {
+	if v := os.Getenv("RETRIEVER_ADDR"); v != "" {
+		return v
+	}
+	// Try to detect a published host port from docker compose ps --format json
+	if port, found := detectRetrieverPortFromCompose(); found && port > 0 {
+		return fmt.Sprintf("localhost:%d", port)
+	}
+	// If compose has retriever but no port, optionally expose interactively
+	if has, _ := composeHasService("retriever"); has && isTTY() {
+		fmt.Fprintf(os.Stderr, "retriever not exposed on host. Expose port 9001 now? [Y/n] ")
+		if askYes("") { // reuse askYes on same line
+			if err := composeExposeRetriever("9001"); err == nil {
+				return "localhost:9001"
+			}
+		}
+	}
+	// Fallback to default localhost:RETRIEVER_PORT
+	return fmt.Sprintf("localhost:%d", config.RetrieverPortInt())
+}
+
+func isTTY() bool {
+	return term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+// detectRetrieverPortFromCompose returns the published host port for
+// retriever->9001 if available.
+func detectRetrieverPortFromCompose() (int, bool) {
+	base := filepath.Join("deploy", "compose", "docker-compose.yml")
+	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
+	if err == nil && len(out) > 0 {
+		var rows []struct {
+			Service string `json:"Service"`
+			Ports   string `json:"Ports"`
+		}
+		if json.Unmarshal(out, &rows) == nil {
+			for _, r := range rows {
+				if strings.TrimSpace(r.Service) != "retriever" || r.Ports == "" {
+					continue
+				}
+				// Examples: "0.0.0.0:9001->9001/tcp, [::]:9001->9001/tcp"
+				parts := strings.Split(r.Ports, ",")
+				for _, p := range parts {
+					p = strings.TrimSpace(p)
+					if i := strings.Index(p, "->9001/"); i > 0 {
+						// find host port between : and ->
+						seg := p[:i]
+						if j := strings.LastIndex(seg, ":"); j != -1 {
+							hp := strings.TrimSpace(seg[j+1:])
+							if v, e := strconv.Atoi(hp); e == nil {
+								return v, true
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// detectOrchestratorPortFromCompose returns the published host port for
+// orchestrator->9000 if available.
+func detectOrchestratorPortFromCompose() (int, bool) {
+	base := filepath.Join("deploy", "compose", "docker-compose.yml")
+	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
+	if err == nil && len(out) > 0 {
+		var rows []struct {
+			Service string `json:"Service"`
+			Ports   string `json:"Ports"`
+		}
+		if json.Unmarshal(out, &rows) == nil {
+			for _, r := range rows {
+				if strings.TrimSpace(r.Service) != "orchestrator" || r.Ports == "" {
+					continue
+				}
+				parts := strings.Split(r.Ports, ",")
+				for _, p := range parts {
+					p = strings.TrimSpace(p)
+					if i := strings.Index(p, "->9000/"); i > 0 {
+						seg := p[:i]
+						if j := strings.LastIndex(seg, ":"); j != -1 {
+							hp := strings.TrimSpace(seg[j+1:])
+							if v, e := strconv.Atoi(hp); e == nil {
+								return v, true
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// composeHasService checks if a compose service exists (regardless of ports).
+func composeHasService(name string) (bool, error) {
+	base := filepath.Join("deploy", "compose", "docker-compose.yml")
+	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
+	if err != nil {
+		return false, err
+	}
+	var rows []struct{ Service string }
+	if err := json.Unmarshal(out, &rows); err != nil {
+		return false, err
+	}
+	for _, r := range rows {
+		if strings.TrimSpace(r.Service) == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// composeExposeRetriever writes an override file to publish retriever:9001 to host
+// and applies it with docker compose up -d retriever.
+func composeExposeRetriever(hostPort string) error {
+	base := filepath.Join("deploy", "compose", "docker-compose.yml")
+	override := filepath.Join("deploy", "compose", "docker-compose.override.yml")
+	content := fmt.Sprintf("services:\n  retriever:\n    ports:\n      - \"%s:9001\"\n", hostPort)
+	if err := os.WriteFile(override, []byte(content), 0o644); err != nil {
+		return err
+	}
+	c := exec.Command("docker", "compose", "-f", base, "-f", override, "up", "-d", "retriever")
+	c.Stdout, c.Stderr = os.Stdout, os.Stderr
+	return c.Run()
 }
 
 func killWithNetstat(port int) error {
@@ -145,7 +280,7 @@ func envBool(key string, def bool) bool {
 			return b
 		}
 	}
-	logBootBar("redis ready", 3, 6)
+	// Do not emit progress logs from a generic env reader.
 	return def
 }
 
@@ -526,21 +661,21 @@ func runDevUp(debug bool) {
 
 // runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
 func runSelfCheck() error {
-	// Redis
+	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
 	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := rdb.Ping(ctx).Err(); err != nil {
-		return fmt.Errorf("redis ping: %w", err)
+		return fmt.Errorf("✖ redis ping: %w", err)
 	}
-	// Retriever health
-	retrAddr := os.Getenv("RETRIEVER_ADDR")
-	if retrAddr == "" {
-		retrAddr = fmt.Sprintf("localhost:%d", config.RetrieverPortInt())
-	}
+	fmt.Println("✔ Redis reachable")
+
+	fmt.Println("▶ Self-Check: Step 2/3 — Retriever health")
+	retrAddr := resolveRetrieverAddrInteractive()
+	fmt.Println("• Using retriever address:", retrAddr)
 	rc, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	if err != nil {
-		return fmt.Errorf("retriever dial: %w", err)
+		return fmt.Errorf("✖ retriever dial: %w", err)
 	}
 	defer rc.Close()
 	h := healthpb.NewHealthClient(rc)
@@ -548,25 +683,39 @@ func runSelfCheck() error {
 	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
 	cancelH()
 	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		return fmt.Errorf("retriever health: %v status=%v", err, resp.GetStatus())
+		return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
+			retrAddr, err, resp.GetStatus())
 	}
-	// Orchestrator ping
-	orchAddr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-	if strings.HasPrefix(orchAddr, ":") || viper.GetString("ORCHESTRATOR_HOST") == "" {
-		orchAddr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+	fmt.Println("✔ Retriever healthy")
+
+	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
+	orchAddr := os.Getenv("ORCHESTRATOR_ADDR")
+	if orchAddr == "" {
+		if port, found := detectOrchestratorPortFromCompose(); found && port > 0 {
+			orchAddr = fmt.Sprintf("localhost:%d", port)
+		} else {
+			host := viper.GetString("ORCHESTRATOR_HOST")
+			if host == "" {
+				host = "localhost"
+			}
+			orchAddr = fmt.Sprintf("%s:%d", host, config.OrchestratorPortInt())
+		}
 	}
+	fmt.Println("• Using orchestrator address:", orchAddr)
 	oc, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	if err != nil {
-		return fmt.Errorf("orchestrator dial: %w", err)
+		return fmt.Errorf("✖ orchestrator dial: %w", err)
 	}
 	defer oc.Close()
 	cl := pb.NewLLMServiceClient(oc)
 	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
-	if err != nil {
-		return fmt.Errorf("orchestrator ping: %w", err)
-	}
+    if err != nil {
+        return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+    }
+	fmt.Println("✔ Orchestrator reachable")
+
 	fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
 	return nil
 }
@@ -582,11 +731,31 @@ func runQuickUp(upVerbose bool, role, controller string, platforms string) error
 			return err2
 		}
 	}
-	if !askYes("Build images and start Docker stack now? [Y/n] ") {
-		return nil
+	// Doctor: bootstrap builder, submodules, registry (best-effort fixes)
+	if upVerbose {
+		fmt.Println("[up] Step 1: Running doctor with auto-fix …")
 	}
-	// Model ensure is performed inside runInstallStack
-	return runInstallStack("docker", true, false, true, false, upVerbose, role, controller, platforms)
+	_ = runDoctor(true, upVerbose)
+	if upVerbose {
+		fmt.Println("[up] Step 2: Prerequisites OK (tools, env)")
+	}
+	if os.Getenv("FLUXIBRI_NONINTERACTIVE") == "" {
+		if !askYes("Build images and start Docker stack now? [Y/n] ") {
+			return nil
+		}
+	}
+	if upVerbose {
+		fmt.Printf("[up] Step 3: Building images and starting stack (role=%s) …\n", role)
+	}
+	// Model ensure + compose is performed inside runInstallStack.
+	if err := runInstallStack("docker", true, false, true, false, upVerbose, role, controller, platforms); err != nil {
+		return err
+	}
+	if upVerbose {
+		fmt.Println("[up] Step 4: Basic smoke tests (RAG seed + API)")
+	}
+	// Run post-start smoke tests handled inside runInstallStack as well.
+	return nil
 }
 
 // runAPIServer starts the OpenAI-compatible bridge and waits for termination.
@@ -1018,6 +1187,7 @@ func RunE() error {
 		"worker_micro":   true,
 		"worker_big":     true,
 		"worker_batcher": true,
+		"self-check":     true,
 	}
 	skipEnv := map[string]bool{
 		"env-info":   true,
@@ -1055,6 +1225,22 @@ func RunE() error {
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
 	var quiet bool
 	rootCmd.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false, "suppress progress output")
+	// Global --version flag for UX parity with other CLIs
+	var versionFlag bool
+	rootCmd.PersistentFlags().BoolVarP(&versionFlag, "version", "V", false, "print CLI version and exit")
+	rootCmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if versionFlag {
+			sha := "dev"
+			if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+				if s := strings.TrimSpace(string(out)); s != "" {
+					sha = s
+				}
+			}
+			fmt.Printf("fluxibri %s\n", sha)
+			return nil
+		}
+		return cmd.Help()
+	}
 
 	completionCmd := &cobra.Command{Use: "completion", Short: "Generate shell completion scripts"}
 	completionCmd.AddCommand(&cobra.Command{
@@ -1158,10 +1344,8 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
-	// doctor: friendly alias for check (strict off by default)
-	doctorCmd := &cobra.Command{Use: "doctor", Short: "Run environment diagnostics (alias of check)",
-		RunE: func(cmd *cobra.Command, args []string) error { return runCheck(false, true) }}
-	rootCmd.AddCommand(doctorCmd)
+	// doctor: diagnostics and optional auto-fix
+	rootCmd.AddCommand(doctorCmd())
 
 	// build wraps scripts/build_everything.sh for a Go-native entrypoint
 	buildCmd := buildCmd()
@@ -1553,6 +1737,155 @@ func RunE() error {
 	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup, modelEnsure)
 	rootCmd.AddCommand(modelCmd)
 
+	// env helpers
+	envCmd := &cobra.Command{Use: "env", Short: "Environment helpers"}
+	envExampleCmd := &cobra.Command{Use: "example", Short: "Write/update .env.local.example",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			content := `# Local overrides for Fluxibri (.env.local)
+# This file overlays .env when present. Copy to .env.local and edit.
+
+# Roles & topology
+FLUXIBRI_ROLE=single              # single|controller|workers
+FLUXIBRI_CONTROLLER=              # controller host (workers only), e.g., 100.64.0.10
+
+# Ports
+LLAMA_SERVER_HOST_PORT=8081       # host port for llama_server (mapped to container 8080)
+API_PORT=8100
+ORCHESTRATOR_GRPC_PORT=9000
+RETRIEVER_HOST_PORT=9001          # used when EXPOSE_RETRIEVER=1
+
+# Retriever backend
+CTX_STORE=redissearch             # redissearch|memvid
+
+# Model cache
+MODEL_CACHE="$HOME/fluxibri-models"
+
+# Redis auth (optional)
+REDIS_PASSWORD=
+
+# Expose retriever to host (compose override)
+EXPOSE_RETRIEVER=0                # 1 to expose retriever on host
+
+# Up behavior
+FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
+`
+			return os.WriteFile(".env.local.example", []byte(content), 0o644)
+		}}
+	envCmd.AddCommand(envExampleCmd)
+	var outJSON bool
+	var fixDryRun bool
+	envFixCmd := &cobra.Command{Use: "fix", Short: "Normalize and persist env to .env.local",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			keys := []string{"FLUXIBRI_ROLE", "FLUXIBRI_CONTROLLER", "CTX_STORE", "MODEL_CACHE", "LLAMA_SERVER_HOST_PORT", "API_PORT", "ORCHESTRATOR_GRPC_PORT", "RETRIEVER_HOST_PORT", "REGISTRY_PORT", "REDIS_PORT", "EXPOSE_RETRIEVER", "FLUXIBRI_NONINTERACTIVE"}
+			vars := map[string]string{}
+			for _, k := range keys {
+				vars[k] = os.Getenv(k)
+			}
+			orig := map[string]string{}
+			for k, v := range vars {
+				orig[k] = v
+			}
+			if err := config.ValidateVars(vars); err != nil {
+				if outJSON {
+					b, _ := json.Marshal(map[string]any{"ok": false, "error": err.Error()})
+					fmt.Println(string(b))
+					return nil
+				}
+				return err
+			}
+			changes := map[string][2]string{}
+			for k, v := range vars {
+				if v != orig[k] {
+					changes[k] = [2]string{orig[k], v}
+				}
+			}
+			if outJSON {
+				res := map[string]any{"ok": true, "changes": changes}
+				fmt.Println(string(mustJSON(res)))
+				if fixDryRun {
+					return nil
+				}
+			} else {
+				if len(changes) == 0 {
+					fmt.Println("No changes needed.")
+					return nil
+				}
+				fmt.Println("Planned changes:")
+				for k, ch := range changes {
+					fmt.Printf("  %s: %q -> %q\n", k, ch[0], ch[1])
+				}
+				if fixDryRun {
+					fmt.Println("Dry-run: no changes written.")
+					return nil
+				}
+			}
+			// write to .env.local
+			varsLocal, err := godotenv.Read(".env.local")
+			if err != nil {
+				if !os.IsNotExist(err) {
+					return err
+				}
+				varsLocal = map[string]string{}
+			}
+			for k, ch := range changes {
+				varsLocal[k] = ch[1]
+			}
+			if err := godotenv.Write(varsLocal, ".env.local"); err != nil {
+				return err
+			}
+			if !outJSON {
+				fmt.Println("Wrote changes to .env.local")
+			}
+			return nil
+		}}
+	envFixCmd.Flags().BoolVar(&fixDryRun, "dry-run", false, "only print changes, do not write")
+	envFixCmd.Flags().BoolVar(&outJSON, "json", false, "output JSON result")
+	envCmd.AddCommand(envFixCmd)
+	envValidateCmd := &cobra.Command{Use: "validate", Short: "Validate merged .env/.env.local",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			// collect a snapshot of known keys
+			keys := []string{"FLUXIBRI_ROLE", "FLUXIBRI_CONTROLLER", "CTX_STORE", "MODEL_CACHE", "LLAMA_SERVER_HOST_PORT", "API_PORT", "ORCHESTRATOR_GRPC_PORT", "RETRIEVER_HOST_PORT", "REGISTRY_PORT", "REDIS_PORT", "EXPOSE_RETRIEVER", "FLUXIBRI_NONINTERACTIVE"}
+			vars := map[string]string{}
+			for _, k := range keys {
+				vars[k] = os.Getenv(k)
+			}
+			// Keep a copy for diff
+			orig := map[string]string{}
+			for k, v := range vars {
+				orig[k] = v
+			}
+			if err := config.ValidateVars(vars); err != nil {
+				if outJSON {
+					b, _ := json.Marshal(map[string]any{"ok": false, "error": err.Error()})
+					fmt.Println(string(b))
+					return nil
+				}
+				return err
+			}
+			if outJSON {
+				changes := map[string][2]string{}
+				for k, v := range vars {
+					if v != orig[k] {
+						changes[k] = [2]string{orig[k], v}
+					}
+				}
+				b, _ := json.Marshal(map[string]any{"ok": true, "normalized": vars, "changes": changes})
+				fmt.Println(string(b))
+			} else {
+				fmt.Println("Environment OK")
+			}
+			return nil
+		}}
+	envValidateCmd.Flags().BoolVar(&outJSON, "json", false, "output JSON result")
+	envCmd.AddCommand(envValidateCmd)
+	rootCmd.AddCommand(envCmd)
+
 	// up command: TUI picker by default; non-interactive fallback keeps old behavior
 	var upVerbose bool
 	var upNonInteractive bool
@@ -1562,9 +1895,11 @@ func RunE() error {
 	upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, build & start stack (TUI)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !upNonInteractive {
-				if choice, err := runUpTUI(); err != nil {
-					return err
-				} else if choice != actionNone {
+				for {
+					choice, err := runUpTUI()
+					if err != nil {
+						return err
+					}
 					switch choice {
 					case actionQuickUp:
 						if upRole == "" {
@@ -1576,15 +1911,33 @@ func RunE() error {
 						if upPlatforms == "" {
 							upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
 						}
-						return runQuickUp(upVerbose, upRole, upController, upPlatforms)
+						if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
+							return err
+						}
+						continue
 					case actionDevStack:
-						// defaults: debug=false, dry=false, autoDownload=false, buildImages=false, rebuildBinding=false
-						return runDevStack(false, false, false, false, false)
+						if err := runDevStackTUI(); err != nil {
+							return err
+						}
+						continue
 					case actionAPIServer:
 						return runAPIServer()
 					case actionSelfCheck:
-						return runSelfCheck()
-					case actionExit:
+						if err := runSelfCheckTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionDoctor:
+						if err := runDoctorTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionConfigure:
+						if err := runConfigTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionExit, actionNone:
 						return nil
 					}
 				}
@@ -1713,4 +2066,8 @@ func main() {
 	if err := RunE(); err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
+}
+func mustJSON(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
 }

@@ -1,3 +1,5 @@
+# Quickstart Commands
+
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
@@ -20,6 +22,7 @@ The quickstart script sets `NO_DOTENV=1` so the unit tests ignore `.env` values.
 If `REDIS_PASSWORD` is set, the quickstart scripts automatically include `-a $REDIS_PASSWORD` in the Redis health check. Leave the variable empty for local testing or add the flag yourself when running the container manually.
 
 ### One‑Command Up {#up}
+
 Our hummingbird prefers one clean swoop — up and flutter.
 
 Use the consolidated command to install prerequisites, ensure models, build images and start the Docker stack.
@@ -53,9 +56,13 @@ fluxibri up --role workers --controller 100.64.0.10 -v
 #  - build images and start the compose stack using TAG=$(git rev-parse --short HEAD)
 ```
 
-Troubleshooting
+## Troubleshooting
+
 - If you use the bundled registry, start it once: `docker compose -f docker-compose.registry.yml up -d`
 - If port 5000 is busy, the installer automatically falls back to `REGISTRY_PORT=5050` and sets `REGISTRY=127.0.0.1:5050` for image tags. Override explicitly if needed.
+- If port 8081 is busy on your host, set `LLAMA_SERVER_HOST_PORT` to a free port (e.g., `export LLAMA_SERVER_HOST_PORT=8088`) before running `fluxibri up`. The installer now auto-falls back to a free alternative when possible.
+- Configure via TUI: run `fluxibri up` and choose “Configure” to edit ports, roles and flags. Values apply to the current process and persist to `.env.local`.
+- Generate an example overlay: `fluxibri env example` writes `.env.local.example` you can copy to `.env.local`.
 - Go services are optional. The `go_worker_big`, `go_context_builder`, and `go_energy_manager` services are gated behind the Compose profile `go`. Enable them with `COMPOSE_PROFILES=go` if you want to run the Go variants:
   - `COMPOSE_PROFILES=go fluxibri up` or `COMPOSE_PROFILES=go docker compose -f deploy/compose/docker-compose.yml up -d`
 - For CPUs (no NVIDIA), set: `export LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server`

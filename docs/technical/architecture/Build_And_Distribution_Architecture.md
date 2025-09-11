@@ -10,6 +10,7 @@ This document describes Fluxibri’s build and distribution path: how source tur
 Takeaway: Bake builds all services with per‑target registry caches and optional local caches; Compose and k3s manifests consume immutable tags. The path scales to distributed clusters and remote registries per the PRD.
 
 Quick commands
+
 - Start registry once: `docker compose -f docker-compose.registry.yml up -d`
 - Set registry: `export REGISTRY=127.0.0.1:5050`
 - Ensure models: `fluxibri model ensure --verify-header`
@@ -43,6 +44,7 @@ flowchart LR
 ```
 
 Key decisions
+
 - Per‑target registry caches: `buildcache-<target>:<tag>` reduce contention and allow fine‑grained reuse.
 - `mode=min` for registry caches by default: faster, less I/O; CI can enable `mode=max` if needed.
 - Local cache optional: controlled via `CACHE_LOCAL=0/1` (default off) to avoid heavy disk I/O on dev laptops.
@@ -50,6 +52,7 @@ Key decisions
 - Compose delegates to Bake (`COMPOSE_BAKE=true`) to unify builds.
 
 Distributed considerations (PRD alignment)
+
 - Remote registry as the cache backbone: devs and CI share caches; mixed‑arch builds publish multi‑arch manifests.
 - Cluster nodes pull immutable images from the registry; node‑local caches are optional and controlled by image pull policies.
 - Roles via Compose profiles:
@@ -62,11 +65,13 @@ Distributed considerations (PRD alignment)
   - Next steps: adopt gRPC with streaming logs/cancel; worker agents executing targeted subsets (labels/platform); per‑target cache metrics via BuildKit progress; Redis Streams for fair scheduling.
 
 Profiles (future work)
+
 - `fast-path`: registry caches only, provenance off (default dev).
 - `full-cache`: local+registry caches, provenance on (CI).
 - `ci-light`: registry cache `mode=min`, no local cache, slim attestations.
 
 Remote Execution (gold standard)
+
 The hummingbird drafts a jetstream; REAPI makes it steady.
 
 - Goal: Execute builds/tests remotely via Bazel Remote Execution API (REAPI) with a shared Remote Cache. Deterministic, scalable, architecture‑agnostic.
