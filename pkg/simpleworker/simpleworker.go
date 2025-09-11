@@ -248,23 +248,23 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 
 // Run starts the worker loop with the given options.
 func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
-    workerName = opt.Name
-    flightrecorder.Start()
-    if _, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
-        logging.Logger.Sugar().Errorf("metrics listen: %v", err)
-    }
+	workerName = opt.Name
+	flightrecorder.Start()
+	if _, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Errorf("metrics listen: %v", err)
+	}
 	defer metrics.Stop(context.Background())
 	metrics.JobDuration.WithLabelValues(workerName)
 	metrics.JobsProcessed.WithLabelValues(workerName)
-    cfg := loadConfig(opt)
-    checkModelPath(opt.ModelEnv, cfg.modelPath)
+	cfg := loadConfig(opt)
+	checkModelPath(opt.ModelEnv, cfg.modelPath)
 
-    // Bare-metal tuning: cap Go scheduler threads and propagate thread hints to
-    // native backends. This helps CPU-first backends (bitnet/llama.cpp) run with
-    // predictable core usage on small edge nodes.
-    runtime.GOMAXPROCS(cfg.threads)
-    _ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(cfg.threads))
-    _ = os.Setenv("GGML_N_THREADS", strconv.Itoa(cfg.threads))
+	// Bare-metal tuning: cap Go scheduler threads and propagate thread hints to
+	// native backends. This helps CPU-first backends (bitnet/llama.cpp) run with
+	// predictable core usage on small edge nodes.
+	runtime.GOMAXPROCS(cfg.threads)
+	_ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(cfg.threads))
+	_ = os.Setenv("GGML_N_THREADS", strconv.Itoa(cfg.threads))
 
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -353,30 +353,30 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}()
 
 	group := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
-    if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
-        // treat cancelled contexts as graceful exit during short test runs
-        if errors.Is(err, context.Canceled) || strings.Contains(strings.ToLower(err.Error()), "deadline exceeded") {
-            return err
-        }
-        if !strings.Contains(err.Error(), "BUSYGROUP") {
-            logging.Logger.Sugar().Fatal(err)
-        }
-    }
+	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
+		// treat cancelled contexts as graceful exit during short test runs
+		if errors.Is(err, context.Canceled) || strings.Contains(strings.ToLower(err.Error()), "deadline exceeded") {
+			return err
+		}
+		if !strings.Contains(err.Error(), "BUSYGROUP") {
+			logging.Logger.Sugar().Fatal(err)
+		}
+	}
 	// Claim any orphaned jobs before entering the main loop.
 	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, 0)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 
-    useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
-    var l llmservice.Service
-    if useCache {
-        l, err = ServiceNew(cfg.modelPath)
-        if err != nil {
-            return fmt.Errorf("model load %s: %w", cfg.modelPath, err)
-        }
-        defer l.Close()
-    }
+	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
+	var l llmservice.Service
+	if useCache {
+		l, err = ServiceNew(cfg.modelPath)
+		if err != nil {
+			return fmt.Errorf("model load %s: %w", cfg.modelPath, err)
+		}
+		defer l.Close()
+	}
 
 	idCh := make(chan string, 100)
 	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
@@ -428,41 +428,41 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				rdb.XAck(ctx, cfg.queue, group, id)
 				continue
 			}
-            _ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
-            // Select backend per job if specified
-            pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
-            if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
-                // cached path uses whatever backend was preloaded (typically llama)
-                handleJob(ctx, rdb, l, cfg, j)
-            } else {
-                // Create a temporary service for this job based on preference
-                var tmpSvc llmservice.Service
-                var err error
-                switch pref {
-                case "bitnet":
-                    if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
-                        // fallback to llama when bitnet is unavailable
-                        tmpSvc, err = ServiceNew(cfg.modelPath)
-                    }
-                case "llama", "llama.cpp", "":
-                    tmpSvc, err = ServiceNew(cfg.modelPath)
-                default:
-                    tmpSvc, err = ServiceNew(cfg.modelPath)
-                }
-                if err != nil {
-                    logging.Logger.Sugar().Errorf("model load: %v", err)
-                    rdb.XAck(ctx, cfg.queue, group, id)
-                    _ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-                    continue
-                }
-                handleJob(ctx, rdb, tmpSvc, cfg, j)
-                _ = tmpSvc.Close()
-            }
-            _ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-            rdb.XAck(ctx, cfg.queue, group, id)
-            continue
-        default:
-        }
+			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
+			// Select backend per job if specified
+			pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
+			if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
+				// cached path uses whatever backend was preloaded (typically llama)
+				handleJob(ctx, rdb, l, cfg, j)
+			} else {
+				// Create a temporary service for this job based on preference
+				var tmpSvc llmservice.Service
+				var err error
+				switch pref {
+				case "bitnet":
+					if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
+						// fallback to llama when bitnet is unavailable
+						tmpSvc, err = ServiceNew(cfg.modelPath)
+					}
+				case "llama", "llama.cpp", "":
+					tmpSvc, err = ServiceNew(cfg.modelPath)
+				default:
+					tmpSvc, err = ServiceNew(cfg.modelPath)
+				}
+				if err != nil {
+					logging.Logger.Sugar().Errorf("model load: %v", err)
+					rdb.XAck(ctx, cfg.queue, group, id)
+					_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+					continue
+				}
+				handleJob(ctx, rdb, tmpSvc, cfg, j)
+				_ = tmpSvc.Close()
+			}
+			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+			rdb.XAck(ctx, cfg.queue, group, id)
+			continue
+		default:
+		}
 		id := ">"
 		if pending {
 			id = "0"
@@ -511,47 +511,47 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
-                _ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
-                // Per-job backend selection
-                pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
-                if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
-                    handleJob(ctx, rdb, l, cfg, j)
-                } else {
-                    var tmpSvc llmservice.Service
-                    var err error
-                    switch pref {
-                    case "bitnet":
-                        if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
-                            tmpSvc, err = ServiceNew(cfg.modelPath)
-                        }
-                    case "llama", "llama.cpp", "":
-                        tmpSvc, err = ServiceNew(cfg.modelPath)
-                    default:
-                        tmpSvc, err = ServiceNew(cfg.modelPath)
-                    }
-                    if err != nil {
-                        logging.Logger.Sugar().Errorf("model load: %v", err)
-                        rdb.XAck(ctx, cfg.queue, group, msg.ID)
-                        continue
-                    }
-                    handleJob(ctx, rdb, tmpSvc, cfg, j)
-                    _ = tmpSvc.Close()
-                }
-                _ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-                rdb.XAck(ctx, cfg.queue, group, msg.ID)
-            }
-        }
-    }
+				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
+				// Per-job backend selection
+				pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
+				if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
+					handleJob(ctx, rdb, l, cfg, j)
+				} else {
+					var tmpSvc llmservice.Service
+					var err error
+					switch pref {
+					case "bitnet":
+						if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
+							tmpSvc, err = ServiceNew(cfg.modelPath)
+						}
+					case "llama", "llama.cpp", "":
+						tmpSvc, err = ServiceNew(cfg.modelPath)
+					default:
+						tmpSvc, err = ServiceNew(cfg.modelPath)
+					}
+					if err != nil {
+						logging.Logger.Sugar().Errorf("model load: %v", err)
+						rdb.XAck(ctx, cfg.queue, group, msg.ID)
+						continue
+					}
+					handleJob(ctx, rdb, tmpSvc, cfg, j)
+					_ = tmpSvc.Close()
+				}
+				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+				rdb.XAck(ctx, cfg.queue, group, msg.ID)
+			}
+		}
+	}
 }
 
 // helper types below remain unexported
 
 type job struct {
-    JobID    string   `json:"job_id"`
-    Prompt   string   `json:"prompt"`
-    Adapters []string `json:"adapters,omitempty"`
-    Timeout  int      `json:"timeout,omitempty"`
-    PreferBackend string `json:"prefer_backend,omitempty"`
+	JobID         string   `json:"job_id"`
+	Prompt        string   `json:"prompt"`
+	Adapters      []string `json:"adapters,omitempty"`
+	Timeout       int      `json:"timeout,omitempty"`
+	PreferBackend string   `json:"prefer_backend,omitempty"`
 }
 
 // loadAdapter parses a whitespace separated list of floats from path.

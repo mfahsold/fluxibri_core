@@ -1,0 +1,26 @@
+services:
+  retriever:
+    ports:
+      - "9001:9001"
+  # Bypass for environments where the original 'retriever' container gets stuck
+  # and cannot be removed due to daemon permission issues. Start this service
+  # explicitly with: `docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.override.yml up -d retriever2`
+  retriever2:
+    image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
+    container_name: retriever2
+    # Connect to host-published Redis instead of compose network to keep it decoupled
+    environment:
+      - REDIS_RS_HOST=${REDIS_RS_HOST:-127.0.0.1}
+      - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
+    ports:
+      - "${RETRIEVER_HOST_PORT:-9001}:9001"
+  orchestrator2:
+    image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
+    container_name: orchestrator2
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+    ports:
+      - "${ORCHESTRATOR_HOST_PORT:-9000}:9000"

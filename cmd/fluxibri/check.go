@@ -173,5 +173,8 @@ func runCheck(strict, verbose bool) error {
 			return fmt.Errorf("missing prerequisites: %s", strings.Join(msgs, "; "))
 		}
 	}
+	if !missing && verbose {
+		fmt.Println("Environment OK")
+	}
 	return nil
 }

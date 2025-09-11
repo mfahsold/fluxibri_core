@@ -27,15 +27,15 @@ func TestMain(m *testing.M) {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			var lastOut []byte
-            err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
-                out, err := exec.CommandContext(ctx, "docker", "exec", name, "redis-cli", "ping").CombinedOutput()
-                lastOut = out
-                if err != nil {
-                    return false, nil
-                }
-                s := strings.TrimSpace(string(out))
-                return s == "PONG" || strings.Contains(s, "NOAUTH"), nil
-            })
+			err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
+				out, err := exec.CommandContext(ctx, "docker", "exec", name, "redis-cli", "ping").CombinedOutput()
+				lastOut = out
+				if err != nil {
+					return false, nil
+				}
+				s := strings.TrimSpace(string(out))
+				return s == "PONG" || strings.Contains(s, "NOAUTH"), nil
+			})
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%s unreachable: %v\nlast output: %s\n", name, err, strings.TrimSpace(string(lastOut)))
 				os.Exit(1)

@@ -118,6 +118,30 @@ GitHub
 Speicherdesign:
 – YCbCr MP4 + √N‑Baum: Embeddings werden als Y (Helligkeitskomponente) und optional Cb/Cr in MP4‑Dateien gespeichert. Top‑k‑Suche nutzt nur Y, um Energie und I/O zu sparen; Fein‑Suche dekodiert die CbCr‑Komponenten
 GitHub
+
+6 CLI/TUI Observability & Resilience (Addendum)
+
+Reliable install and ops flows are a core product requirement: users must always see what is happening, and be able to stop it safely.
+
+Scope (release‑gated):
+– Live streaming logs for Doctor/Check/Build/Compose/Self‑Check with low latency.
+– Persistent per‑run transcript for Quick Up (`logs/quickup_YYYYMMDD‑HHMMSS.log`).
+– Automatic PTY→pipes fallback when no output is received for several seconds; heuristics for known terminals (e.g., VS Code) choose pipes by default.
+– Soft/Hard abort semantics: `q/Esc` then `y` to cancel gracefully; `Q` to force kill.
+– Step banner above the viewport (“Current Step: …”) to avoid confusion from earlier lines.
+
+KPIs (TUI):
+– p95 time‑to‑first‑log < 500 ms after child start.
+– No UI busy‑loop: TUI CPU < 5 % on a typical dev machine while idle.
+– 100 % of Quick Up runs produce a transcript file.
+– Abort latency: soft abort < 1 s, hard abort < 300 ms.
+
+Future (12–18 M):
+– Persist logs for all Ops TUIs (Doctor/Self‑Check/Dev‑Stack) with optional JSON‑lines markers for machine parsing.
+– Configurable flush intervals per tool; auto‑tuning based on throughput.
+– Structured health summaries appended to transcripts (component status, ports, endpoints).
+
+Takeaway: Observability is a product feature. A resilient TUI reduces failure ambiguity, speeds support, and aligns with the PRD’s local‑first, developer‑friendly goals.
 .
 – Fallback Store: Solange Warp‑Core experimentell ist, dienen FAISS (dichter Vektorindex) und Parquet‑Tabellen als Backup. Hybrid‑Retrieval (BM25 + FAISS) kombiniert exaktes Wort‑Matching und semantische Suche, wobei BM25 als präziser Filter fungiert und FAISS relevantere Ergebnisse liefert
 chitika.com

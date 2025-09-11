@@ -244,7 +244,7 @@ func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
 func RedisContainerName() string {
-	return getString("REDIS_CONTAINER_NAME", "redis-stack")
+	return getString("REDIS_CONTAINER_NAME", "redis")
 }
 func RedisPoolSize() int { return getInt("REDIS_POOL_SIZE", 0) }
 func RedisPoolTimeout() time.Duration {

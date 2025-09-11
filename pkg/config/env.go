@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
-    "github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 // nm output patterns for verifying the llama build. Compiled once at startup
@@ -87,25 +88,25 @@ func WriteLlamaEnv() error {
 	case "aarch64":
 		arch = "arm64"
 	}
-    pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
-    // Also include BitNet stub's pkg-config directory when present
-    bitnetPC := filepath.Join("third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
-    absPC, err := filepath.Abs(pcDir)
-    if err != nil {
-        return err
-    }
-    out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
-    if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
-        out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
-    }
-    if fi, err := os.Stat(bitnetPC); err == nil && fi.IsDir() {
-        absBN, _ := filepath.Abs(bitnetPC)
-        out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
-    }
-    if err := os.MkdirAll("local_env", 0o755); err != nil {
-        return err
-    }
-    return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
+	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	// Also include BitNet stub's pkg-config directory when present
+	bitnetPC := filepath.Join("third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
+	absPC, err := filepath.Abs(pcDir)
+	if err != nil {
+		return err
+	}
+	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
+	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
+	}
+	if fi, err := os.Stat(bitnetPC); err == nil && fi.IsDir() {
+		absBN, _ := filepath.Abs(bitnetPC)
+		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
+	}
+	if err := os.MkdirAll("local_env", 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
 }
 
 // CheckLlamaEnv verifies that libllama.a exists for the current architecture
@@ -276,14 +277,14 @@ func WriteONNXEnv() error {
 var writeONNXEnv = WriteONNXEnv
 
 func WriteLocalEnv() error {
-    if err := WriteLlamaEnv(); err != nil {
-        // Fall back gracefully when llama env is unavailable (e.g., in
-        // headless CI or minimal dev containers). Downstream code can still
-        // use ONNX or network backends, and unit tests that rely on llama can
-        // stub writeLocalEnv.
-        logging.Logger.Sugar().Warnf("WriteLlamaEnv failed: %v (continuing with ONNX env)", err)
-    }
-    return writeONNXEnv()
+	if err := WriteLlamaEnv(); err != nil {
+		// Fall back gracefully when llama env is unavailable (e.g., in
+		// headless CI or minimal dev containers). Downstream code can still
+		// use ONNX or network backends, and unit tests that rely on llama can
+		// stub writeLocalEnv.
+		logging.Logger.Sugar().Warnf("WriteLlamaEnv failed: %v (continuing with ONNX env)", err)
+	}
+	return writeONNXEnv()
 }
 
 // writeLocalEnv points to WriteLocalEnv and is used by tests to stub
@@ -294,7 +295,7 @@ var defaults = map[string]string{
 	"REDIS_HOST":                 "localhost",
 	"REDIS_PORT":                 "6379",
 	"REDIS_PASSWORD":             "",
-	"REDIS_CONTAINER_NAME":       "redis-stack",
+	"REDIS_CONTAINER_NAME":       "redis",
 	"ORCHESTRATOR_GRPC_PORT":     "9000",
 	"RETRIEVER_PORT":             "9001",
 	"CTX_STORE":                  "redissearch",
@@ -314,21 +315,36 @@ var envLoaded bool
 // exports the variables. Existing environment settings take precedence.
 // The function also persists CGO flags under local_env/.
 func LoadEnv() error {
-	vars, err := godotenv.Read(".env")
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return err
-		}
-		vars = map[string]string{}
+	base, err := godotenv.Read(".env")
+	if err != nil && !os.IsNotExist(err) {
+		return err
 	}
-	if vars == nil {
-		vars = map[string]string{}
+	if base == nil {
+		base = map[string]string{}
 	}
+	overlay, err := godotenv.Read(".env.local")
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	// merge base -> overlay
+	vars := map[string]string{}
+	for k, v := range base {
+		vars[k] = v
+	}
+	for k, v := range overlay {
+		vars[k] = v
+	}
+	// defaults
 	for k, v := range defaults {
 		if vars[k] == "" {
 			vars[k] = v
 		}
 	}
+	// validate and normalize
+	if err := ValidateVars(vars); err != nil {
+		return err
+	}
+	// export into process env if not already set
 	for k, v := range vars {
 		if val, ok := os.LookupEnv(k); !ok || val == "" {
 			os.Setenv(k, v)
@@ -346,6 +362,55 @@ func LoadAll() error {
 		return err
 	}
 	Load()
+	return nil
+}
+
+// validateVars ensures a few key settings are sane (KISS) and logs warnings.
+// ValidateVars ensures a few key settings are sane (KISS) and logs warnings.
+// It is exported so UIs and tools can validate edits before saving.
+func ValidateVars(vars map[string]string) error {
+	// normalize CTX_STORE
+	if s := strings.ToLower(strings.TrimSpace(vars["CTX_STORE"])); s != "" {
+		switch s {
+		case "redissearch", "memvid":
+			vars["CTX_STORE"] = s
+		default:
+			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%s, falling back to redissearch", s)
+			vars["CTX_STORE"] = "redissearch"
+		}
+	}
+	// role sanity
+	if r := strings.ToLower(strings.TrimSpace(vars["FLUXIBRI_ROLE"])); r != "" {
+		switch r {
+		case "single", "controller", "workers":
+		default:
+			logging.Logger.Sugar().Warnf("invalid FLUXIBRI_ROLE=%s, using single", r)
+			vars["FLUXIBRI_ROLE"] = "single"
+		}
+	}
+	// ports validation
+	for _, k := range []string{"ORCHESTRATOR_GRPC_PORT", "RETRIEVER_PORT", "API_PORT", "LLAMA_SERVER_HOST_PORT", "REGISTRY_PORT", "REDIS_PORT"} {
+		if p := strings.TrimSpace(vars[k]); p != "" {
+			iv, err := strconv.Atoi(p)
+			if err != nil || iv < 1 || iv > 65535 {
+				return fmt.Errorf("invalid %s=%q (must be 1..65535)", k, p)
+			}
+		}
+	}
+	// booleans normalize to 0/1 strings
+	for _, k := range []string{"EXPOSE_RETRIEVER", "FLUXIBRI_NONINTERACTIVE", "VERIFY_MODEL_HEADER", "ENABLE_PPROF", "GRPC_LOGGING"} {
+		if v, ok := vars[k]; ok && v != "" {
+			vv := strings.ToLower(strings.TrimSpace(v))
+			switch vv {
+			case "1", "true", "yes", "y", "on":
+				vars[k] = "1"
+			case "0", "false", "no", "n", "off":
+				vars[k] = "0"
+			default:
+				logging.Logger.Sugar().Warnf("invalid boolean %s=%q, keeping as-is", k, v)
+			}
+		}
+	}
 	return nil
 }
 
