@@ -1,26 +1,30 @@
 services:
+  orchestrator:
+    environment:
+      # Unset REDIS_URL from .env so the container uses host:port vars
+      - REDIS_URL=
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      # Point orchestrator at the retriever service inside the compose network
+      - RETRIEVER_ADDR=retriever:9001
   retriever:
     ports:
       - "9001:9001"
-  # Bypass for environments where the original 'retriever' container gets stuck
-  # and cannot be removed due to daemon permission issues. Start this service
-  # explicitly with: `docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.override.yml up -d retriever2`
-  retriever2:
-    image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
-    container_name: retriever2
-    # Connect to host-published Redis instead of compose network to keep it decoupled
+  worker_small:
     environment:
-      - REDIS_RS_HOST=${REDIS_RS_HOST:-127.0.0.1}
-      - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
-    ports:
-      - "${RETRIEVER_HOST_PORT:-9001}:9001"
-  orchestrator2:
-    image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
-    container_name: orchestrator2
-    env_file:
-      - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
+      - FLUXIBRI_BACKEND=llama-server
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
-    ports:
-      - "${ORCHESTRATOR_HOST_PORT:-9000}:9000"
+      - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
+    # image entrypoint is already /usr/local/bin/worker_small – pass only flags here
+    command: ["--insecure"]
+  worker_micro:
+    environment:
+      - FLUXIBRI_BACKEND=llama-server
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
+    # image entrypoint is the worker binary – pass only flags
+    command: ["--insecure"]
