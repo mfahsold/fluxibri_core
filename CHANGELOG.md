@@ -7,6 +7,10 @@ updated: 2026-09-01
 # Changelog
 
 ## [Unreleased]
+- UX: Up menu TUI auto‑disables alt screen in VS Code terminals to avoid blank/hidden output; can be forced via `FLUXIBRI_TUI_NO_ALTSCREEN=1`. (`cmd/fluxibri/tui_up.go`)
+- Fixed: Quick Up TUI bounded the in‑memory log buffer (default 5k lines) to prevent freezes under heavy Buildx/Compose output; configurable via `FLUXIBRI_TUI_MAX_LINES`. (`cmd/fluxibri/tui_quickup.go`)
+- Performance: Batched viewport renders on a short tick (`FLUXIBRI_TUI_RENDER_MS`, default 120ms) and rate‑limited build log parsing (`FLUXIBRI_TUI_PARSE_MS`, default 250ms) to keep key handling (Esc/scroll) responsive during builds. (`cmd/fluxibri/tui_quickup.go`)
+- Fixed: `fluxibri api chat --stream` now surfaces non-200 HTTP errors and supports larger SSE chunks to avoid silent no-output cases. (`cmd/fluxibri/main.go`)
 - Added: Quick Up writes a per‑run transcript to `logs/quickup_YYYYMMDD-HHMMSS.log` and shows the path under the viewport. (`cmd/fluxibri/tui_quickup.go`)
 - Resilience: Quick Up Build auto‑fallback from PTY to pipes after ~6s without logs; VS Code terminals default to pipes. (`cmd/fluxibri/tui_quickup.go`)
 - Streaming: Time‑based (~250ms) and size‑based (≥4KiB) partial flush for long, newline‑less outputs to keep progress visible. (`cmd/fluxibri/tui_ops.go`)

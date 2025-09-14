@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -711,9 +712,9 @@ func runSelfCheck() error {
 	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
-    if err != nil {
-        return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
-    }
+	if err != nil {
+		return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+	}
 	fmt.Println("✔ Orchestrator reachable")
 
 	fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
@@ -2013,7 +2014,18 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			}
 			defer resp.Body.Close()
 			if chatStream {
+				// surface HTTP errors in stream mode instead of failing silently
+				if resp.StatusCode != http.StatusOK {
+					b, _ := io.ReadAll(resp.Body)
+					if len(b) == 0 {
+						return fmt.Errorf("stream request failed: %s", resp.Status)
+					}
+					return fmt.Errorf("stream request failed: %s: %s", resp.Status, strings.TrimSpace(string(b)))
+				}
 				scanner := bufio.NewScanner(resp.Body)
+				// increase max token size to handle larger SSE payloads safely
+				buf := make([]byte, 0, 64*1024)
+				scanner.Buffer(buf, 2*1024*1024)
 				for scanner.Scan() {
 					line := strings.TrimPrefix(scanner.Text(), "data: ")
 					if line == "[DONE]" {
