@@ -38,7 +38,13 @@ test-binding:
 	go test ./tests -run TestLoadAndFree
 
 static:
-	go vet ./... && staticcheck ./...
+	@echo "Running static checks (will skip pkg/llm_service if 'llama' pkg-config not found)..."
+	@if pkg-config --exists llama >/dev/null 2>&1; then \
+		go vet ./... && staticcheck ./...; \
+	else \
+		echo "pkg-config cannot find 'llama' — excluding pkg/llm_service from static checks"; \
+		go vet $(shell go list ./... | grep -v '/pkg/llm_service') && staticcheck $(shell go list ./... | grep -v '/pkg/llm_service'); \
+	fi
 
 orchestrator-tests:
 	go test ./pkg/orchestrator/...

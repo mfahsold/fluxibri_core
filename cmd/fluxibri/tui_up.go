@@ -1,12 +1,13 @@
 package main
 
 import (
-	"fmt"
-	"os"
+    "fmt"
+    "os"
+    "strings"
 
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
-	"golang.org/x/term"
+    "github.com/charmbracelet/bubbles/list"
+    tea "github.com/charmbracelet/bubbletea"
+    "golang.org/x/term"
 )
 
 // upAction enumerates high-level actions selectable from the TUI.
@@ -94,33 +95,35 @@ func (m upModel) View() string {
 
 // runUpTUI shows the Bubble Tea picker and returns the selected action.
 func runUpTUI() (upAction, error) {
-	// If not a TTY, skip UI
-	if !term.IsTerminal(int(os.Stdout.Fd())) || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
-		return actionNone, nil
-	}
-	// Optional Bubble Tea debug log
-	if os.Getenv("DEBUG") != "" || os.Getenv("FLUXIBRI_TUI_DEBUG") != "" {
-		_ = os.MkdirAll("logs", 0o755)
-		if f, err := tea.LogToFile("logs/fluxi_tui_debug.log", "debug"); err == nil {
-			defer f.Close()
-		}
-	}
-	// Allow disabling alt screen in debug sessions
-	opts := []tea.ProgramOption{}
-	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "1" {
-		// no alt screen for easier stdout inspection
-	} else {
-		opts = append(opts, tea.WithAltScreen())
-	}
-	// Enable mouse support (wheel, selection)
-	opts = append(opts, tea.WithMouseCellMotion())
-	p := tea.NewProgram(newUpModel(), opts...)
-	res, err := p.Run()
-	if err != nil {
-		return actionNone, err
-	}
-	if m, ok := res.(upModel); ok {
-		return m.choice, nil
-	}
-	return actionNone, fmt.Errorf("unexpected TUI result")
+    // If not a TTY, skip UI
+    if !term.IsTerminal(int(os.Stdout.Fd())) || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
+        return actionNone, nil
+    }
+    // Optional Bubble Tea debug log
+    if os.Getenv("DEBUG") != "" || os.Getenv("FLUXIBRI_TUI_DEBUG") != "" {
+        _ = os.MkdirAll("logs", 0o755)
+        if f, err := tea.LogToFile("logs/fluxi_tui_debug.log", "debug"); err == nil {
+            defer f.Close()
+        }
+    }
+    // Allow disabling alt screen in debug sessions; auto-disable in VS Code terminals
+    opts := []tea.ProgramOption{}
+    if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "1" || strings.ToLower(os.Getenv("TERM_PROGRAM")) == "vscode" {
+        // no alt screen for easier stdout inspection and to avoid blank output in VS Code terminal
+    } else {
+        opts = append(opts, tea.WithAltScreen())
+    }
+    // Enable mouse support unless disabled or in VS Code terminal
+    if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithMouseCellMotion())
+    }
+    p := tea.NewProgram(newUpModel(), opts...)
+    res, err := p.Run()
+    if err != nil {
+        return actionNone, err
+    }
+    if m, ok := res.(upModel); ok {
+        return m.choice, nil
+    }
+    return actionNone, fmt.Errorf("unexpected TUI result")
 }

@@ -1,24 +1,24 @@
 package main
 
 import (
-    "bufio"
-    "fmt"
-    "io"
-    "os"
-    "os/exec"
-    "strings"
-    "sync"
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
 
-    "errors"
-    "github.com/charmbracelet/bubbles/spinner"
-    "github.com/charmbracelet/bubbles/viewport"
-    tea "github.com/charmbracelet/bubbletea"
-    ptypkg "github.com/creack/pty"
-    "syscall"
-    "time"
+	"time"
+
+	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
+	ptypkg "github.com/creack/pty"
 )
 
 type logMsg string
+
 // Emitted after a watchdog delay to trigger PTY→pipes fallback when needed
 type noOutputTimeout struct{}
 
@@ -185,63 +185,45 @@ func (m opModel) View() string {
 	if pct > 100 {
 		pct = 100
 	}
-    legend := []string{"↑/↓", "scroll", "PgUp/PgDn", "page", "Home/End", "edge", "Mouse", "wheel"}
-    // Show current input passthrough state and a numeric scroll indicator
-    if m.inputOn {
-        legend = append(legend, "Input", "ON (i)")
-    } else {
-        legend = append(legend, "Input", "off (i)")
-    }
-    legend = append(legend, "q/Esc", "quit")
-    legend = append(legend, "Scroll", fmt.Sprintf("%3d%% (%d lines)", pct, total))
-    legend = legendWithVersion(legend...)
-    return renderScreen("", b.String(), legend...)
+	legend := []string{"↑/↓", "scroll", "PgUp/PgDn", "page", "Home/End", "edge", "Mouse", "wheel"}
+	// Show current input passthrough state and a numeric scroll indicator
+	if m.inputOn {
+		legend = append(legend, "Input", "ON (i)")
+	} else {
+		legend = append(legend, "Input", "off (i)")
+	}
+	legend = append(legend, "q/Esc", "quit")
+	legend = append(legend, "Scroll", fmt.Sprintf("%3d%% (%d lines)", pct, total))
+	legend = legendWithVersion(legend...)
+	return renderScreen("", b.String(), legend...)
 }
 
-// readNext reads from r until a newline OR carriage return is encountered.
-// This preserves progress lines from tools that redraw with "\r" (docker/buildx/compose).
+// readNext schedules a read from the child process output. It reads available
+// data without blocking indefinitely for a newline.
 func readNext(r *bufio.Reader) tea.Cmd {
-    return func() tea.Msg {
-        if r == nil {
-            return procDone{nil}
-        }
-        var buf []byte
-        lastEmit := time.Now()
-        flushMs := envInt("FLUXIBRI_TUI_FLUSH_MS", 250)
-        flushBytes := envInt("FLUXIBRI_TUI_FLUSH_BYTES", 4096)
-        for {
-            b, err := r.ReadByte()
-            if err != nil {
-                if len(buf) > 0 {
-                    return logMsg(string(buf))
-                }
-                // Treat EOF as a clean end of stream
-                if err == io.EOF || errors.Is(err, syscall.EIO) || errors.Is(err, os.ErrClosed) || strings.Contains(strings.ToLower(err.Error()), "file already closed") {
-                    return procDone{nil}
-                }
-                return procDone{err}
-            }
-            if b == '\n' || b == '\r' {
-                if len(buf) == 0 {
-                    // Skip empty control-only updates; keep reading.
-                    continue
-                }
-                return logMsg(string(buf))
-            }
-            buf = append(buf, b)
-            // Flush very long lines periodically to avoid UI stall on tools
-            // that print without newlines for a long time (e.g., buildx plain)
-            if len(buf) >= flushBytes {
-                return logMsg(string(buf))
-            }
-            // Time-based partial flush while data flows without newline
-            now := time.Now()
-            if now.Sub(lastEmit) >= time.Duration(flushMs)*time.Millisecond && len(buf) > 0 {
-                lastEmit = now
-                return logMsg(string(buf))
-            }
-        }
-    }
+	return func() tea.Msg {
+		// Use a small buffer to read whatever is available.
+		// This avoids blocking on ReadString('\n') if the child process
+		// writes data without a newline (e.g., for progress bars).
+		buf := make([]byte, 4096)
+		n, err := r.Read(buf)
+		if n > 0 {
+			// We got some data, send it for processing.
+			// It might be a partial line, but the log processing can handle it.
+			return logMsg(string(buf[:n]))
+		}
+		if err != nil {
+			// EOF is the expected signal that the process is done writing.
+			if err == io.EOF {
+				return procDone{}
+			}
+			// A real error occurred.
+			return logMsg(fmt.Sprintf("read err: %v", err))
+		}
+		// No data and no error, just schedule the next read.
+		// This can happen if we poll and there's nothing to read yet.
+		return readNext(r)()
+	}
 }
 
 // waitForExit waits for the child command to exit and returns procExit with
@@ -260,7 +242,7 @@ func waitForExit(c *exec.Cmd) tea.Cmd {
 // noOutputAfter schedules a watchdog message after d. The receiver decides
 // whether to act (e.g., fallback from PTY to pipes in Quick Up build step).
 func noOutputAfter(d time.Duration) tea.Cmd {
-    return tea.Tick(d, func(time.Time) tea.Msg { return noOutputTimeout{} })
+	return tea.Tick(d, func(time.Time) tea.Msg { return noOutputTimeout{} })
 }
 
 // runDoctorTUI spawns a child fluxibri process and streams its output.
@@ -270,7 +252,14 @@ func runDoctorTUI() error {
 	// Start with a PTY to allow interactive flows (e.g., sudo prompts)
 	ptyFile, _ := ptypkg.Start(c)
 	m := newOpModel("Doctor (auto-fix)", c, ptyFile)
-	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+	opts := []tea.ProgramOption{}
+	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithAltScreen())
+	}
+	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithMouseCellMotion())
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }
 
@@ -280,7 +269,14 @@ func runSelfCheckTUI() error {
 	c := exec.Command(exe, "self-check")
 	ptyFile, _ := ptypkg.Start(c)
 	m := newOpModel("Self-Check (Redis, Retriever, Orchestrator)", c, ptyFile)
-	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+	opts := []tea.ProgramOption{}
+	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithAltScreen())
+	}
+	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithMouseCellMotion())
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }
 
@@ -290,7 +286,14 @@ func runDevStackTUI() error {
 	c := exec.Command(exe, "devstack")
 	ptyFile, _ := ptypkg.Start(c)
 	m := newOpModel("Dev Stack (press q to stop)", c, ptyFile)
-	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+	opts := []tea.ProgramOption{}
+	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithAltScreen())
+	}
+	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithMouseCellMotion())
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }
 
