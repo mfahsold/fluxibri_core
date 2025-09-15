@@ -1,8 +1,8 @@
 module github.com/mfahsold/llm_local
 
-go 1.24.0
+go 1.25.0
 
-toolchain go1.24.6
+toolchain go1.25.1
 
 require (
 	github.com/RediSearch/redisearch-go v1.1.1
@@ -151,5 +151,4 @@ require (
 	github.com/tklauser/numcpus v0.10.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.uber.org/zap v1.27.0
-
 )

@@ -7,9 +7,15 @@ updated: 2026-09-01
 # Changelog
 
 ## [Unreleased]
+- Fixed: TUI PTY reader now treats closed PTY/EIO as end-of-stream to avoid noisy repeated "read /dev/ptmx: file already closed" logs during Doctor/Self‑Check/Dev‑Stack runs. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
 - UX: Up menu TUI auto‑disables alt screen in VS Code terminals to avoid blank/hidden output; can be forced via `FLUXIBRI_TUI_NO_ALTSCREEN=1`. (`cmd/fluxibri/tui_up.go`)
 - Fixed: Quick Up TUI bounded the in‑memory log buffer (default 5k lines) to prevent freezes under heavy Buildx/Compose output; configurable via `FLUXIBRI_TUI_MAX_LINES`. (`cmd/fluxibri/tui_quickup.go`)
 - Performance: Batched viewport renders on a short tick (`FLUXIBRI_TUI_RENDER_MS`, default 120ms) and rate‑limited build log parsing (`FLUXIBRI_TUI_PARSE_MS`, default 250ms) to keep key handling (Esc/scroll) responsive during builds. (`cmd/fluxibri/tui_quickup.go`)
+- Feature: Added flight recorder utilities (`fluxibri flight dump --out trace.out`) gated by `ENABLE_FLIGHT_RECORDER` on Go 1.25+. (`cmd/fluxibri/main.go`, `pkg/flightrecorder/*`)
+- Feature: Quick Up heartbeat shows "Last log at: HH:MM:SS" for quiet phases. (`cmd/fluxibri/tui_quickup.go`)
+- Feature: Up menu gained a "Logs" entry to stream stack logs via TUI. (`cmd/fluxibri/tui_up.go`, `cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/main.go`)
+- Feature: New "Monitor" TUI screen with auto-refreshing Redis/Retriever/Orchestrator health. (`cmd/fluxibri/tui_monitor.go`, `cmd/fluxibri/tui_up.go`, `cmd/fluxibri/main.go`)
+- Build: Updated to Go 1.25 toolchain (go.mod, go.work, FluxiDesk/go.mod). Tidied modules. (`go.mod`, `go.work`, `FluxiDesk/go.mod`)
 - Fixed: `fluxibri api chat --stream` now surfaces non-200 HTTP errors and supports larger SSE chunks to avoid silent no-output cases. (`cmd/fluxibri/main.go`)
 - Added: Quick Up writes a per‑run transcript to `logs/quickup_YYYYMMDD-HHMMSS.log` and shows the path under the viewport. (`cmd/fluxibri/tui_quickup.go`)
 - Resilience: Quick Up Build auto‑fallback from PTY to pipes after ~6s without logs; VS Code terminals default to pipes. (`cmd/fluxibri/tui_quickup.go`)

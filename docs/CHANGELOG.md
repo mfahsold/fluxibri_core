@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Fixed: IDE cgo errors by replacing `pkg-config: llama` with direct header includes in `pkg/llm_service/llama_native.go` so `gopls` can analyze without a global `PKG_CONFIG_PATH` (no runtime behavior change). [docs: see AGENTS.md]
+- Fixed: Lint warnings in Fluxibri TUI and tests (`readLogsNonBlocking`/`startBuild` marked as referenced; `startFakeRedis` uses `t.Helper()`).
+- Tests: Stabilized env-sensitive tests
+  - `tests/TestFluxibriCheckCommand` forces `CC=gcc` to avoid distro-specific `x86_64-linux-gnu-gcc`.
+  - `cmd/devstack/TestAutoLoadEnv` runs without Docker on PATH so it validates env forwarding without requiring a healthy compose stack.
+- TUI: Simplified MLP feature set
+  - Removed runtime mouse toggle and env knobs (`FLUXIBRI_TUI_MOUSE`, `FLUXIBRI_TUI_NO_ALTSCREEN`).
+  - Default to alt-screen + mouse; auto-disable both in VS Code terminals.
+  - Kept PTY input toggle `i` for necessary prompts; other extras trimmed.
+  - Up menu trimmed to core actions: Quick Up, Dev Stack, Self-Check, Logs.
+  - Quick Up responsiveness: fixed non-updating logs and unresponsive quit keys by
+    scheduling continuous reads and avoiding recursive reads that could block the
+    event loop. `q`/`Esc` now abort immediately; `Q` force quits.
+
 - Removed outdated KTX-Software installers from `static/assets`. Install `toktx` from the official repository instead.
 - `PxlDynamicFX.svelte` now respects `prefers-reduced-motion` and skips the shader worker.
 - `PxlDynamicFX.svelte` falls back to a static image when WebGL is unavailable.
@@ -15,4 +29,3 @@ All notable changes to this project will be documented in this file.
 - Removed obsolete `src/lib/utils/devLogger.ts`; manifest loader now logs via `$lib/devLogger`.
 - Added `depcheck` as a dev dependency and prevented npx from auto-installing it in CI.
 - Added simplex noise displacement with `u_noiseAmp` uniform for subtle vertex depth jitter.
-
