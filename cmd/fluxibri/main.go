@@ -317,19 +317,57 @@ func ensureModelCache() error {
 }
 
 func buildRedisArgs(bin, conf string, port int) ([]string, error) {
-	args := []string{bin}
-	if conf != "" {
-		if _, err := os.Stat(conf); err != nil {
-			return nil, fmt.Errorf("redis config '%s' not found", conf)
-		}
-		args = append(args, conf)
-	}
-	args = append(args, "--port", strconv.Itoa(port))
-	dataDir := filepath.Join(".", "redis_data")
-	args = append(args, "--dir", dataDir)
+    args := []string{bin}
+    if conf != "" {
+        if _, err := os.Stat(conf); err != nil {
+            return nil, fmt.Errorf("redis config '%s' not found", conf)
+        }
+        args = append(args, conf)
+    }
+    args = append(args, "--port", strconv.Itoa(port))
+    // Only set --dir when no external config is provided. When using a
+    // config file, the 'dir' there should be authoritative (we rewrite it
+    // via ensureLocalRedisConf for bare‑metal runs).
+    if conf == "" {
+        dataDir := filepath.Join(".", "redis_data")
+        args = append(args, "--dir", dataDir)
+    }
 
-	_ = bin // modules now baked into redis-stack image
-	return args, nil
+    _ = bin // modules now baked into redis-stack image
+    return args, nil
+}
+
+// ensureLocalRedisConf rewrites the provided Redis config so that the 'dir'
+// points to the specified dataDir. This avoids using '/data' from the Docker
+// config when running bare-metal. Returns the path to the rewritten config.
+func ensureLocalRedisConf(conf, dataDir string) (string, error) {
+    b, err := os.ReadFile(conf)
+    if err != nil {
+        return "", err
+    }
+    lines := strings.Split(string(b), "\n")
+    out := make([]string, 0, len(lines))
+    replaced := false
+    for _, ln := range lines {
+        t := strings.TrimSpace(ln)
+        if strings.HasPrefix(t, "dir ") {
+            out = append(out, "dir "+dataDir)
+            replaced = true
+            continue
+        }
+        out = append(out, ln)
+    }
+    if !replaced {
+        out = append(out, "dir "+dataDir)
+    }
+    if err := os.MkdirAll("redis_data", 0o755); err != nil {
+        return "", err
+    }
+    outPath := filepath.Join("redis_data", "redis_local.conf")
+    if err := os.WriteFile(outPath, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+        return "", err
+    }
+    return outPath, nil
 }
 
 func buildDockerRedisArgs(port int) []string {
@@ -561,22 +599,30 @@ func runDevUp(debug bool) {
 			if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
 				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
 			}
-		} else {
-			conf := config.RedisConf()
-			if conf != "" {
-				logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
-			}
-			redisArgs, err := buildRedisArgs(redisBin, conf, rport)
-			if err != nil {
-				logging.Logger.Sugar().Fatal(err)
-			}
-			if err := os.MkdirAll("redis_data", 0o755); err != nil {
-				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
-			}
-			redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
-			if err != nil {
-				logging.Logger.Sugar().Fatal(err)
-			}
+        } else {
+            conf := config.RedisConf()
+            if conf != "" {
+                // Rewrite config 'dir' to the local data directory to avoid '/data'
+                // from container-oriented configs.
+                dataDir, _ := filepath.Abs(filepath.Join(".", "redis_data"))
+                if rc, err := ensureLocalRedisConf(conf, dataDir); err == nil {
+                    logging.Logger.Sugar().Infof("[dev-up] using redis config %s (sanitized for %s)", rc, dataDir)
+                    conf = rc
+                } else {
+                    logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
+                }
+            }
+            redisArgs, err := buildRedisArgs(redisBin, conf, rport)
+            if err != nil {
+                logging.Logger.Sugar().Fatal(err)
+            }
+            if err := os.MkdirAll("redis_data", 0o755); err != nil {
+                logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
+            }
+            redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
+            if err != nil {
+                logging.Logger.Sugar().Fatal(err)
+            }
 			// Wait for Redis server startup (extended timeout)
 			if err := waitForRedis(redisProc.cmd, host, rport, 60*time.Second); err != nil {
 				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
@@ -990,7 +1036,7 @@ func runInstall(autoYes, verbose bool) error {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("homebrew not found; install it from https://brew.sh first")
 		}
-		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit"}
+        pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg"}
 		brewArgs := []string{}
 		if verbose {
 			brewArgs = append(brewArgs, "-v")
@@ -1040,9 +1086,9 @@ func runInstall(autoYes, verbose bool) error {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-		pkgs = append(pkgs,
-			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit",
-		)
+        pkgs = append(pkgs,
+            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+        )
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
