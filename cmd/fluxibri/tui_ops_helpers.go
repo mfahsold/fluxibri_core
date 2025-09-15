@@ -1,10 +1,6 @@
 package main
 
 import (
-"bufio"
-package main
-
-import (
 	"bufio"
 	"encoding/json"
 	"fmt"
@@ -17,11 +13,14 @@ import (
 // It intentionally does not block waiting for a final newline so progress
 // output that updates in-place can still be captured.
 func readLogsNonBlocking(r io.Reader, ch chan string) {
-	scanner := bufio.NewScanner(r)
-	for scanner.Scan() {
-		ch <- scanner.Text()
-	}
+    scanner := bufio.NewScanner(r)
+    for scanner.Scan() {
+        ch <- scanner.Text()
+    }
 }
+
+// reference to avoid "unused" warning while keeping the helper available
+var _ = readLogsNonBlocking
 
 // dropFirstNLines drops the first n newline-terminated lines from s and
 // returns the remainder and its line count.

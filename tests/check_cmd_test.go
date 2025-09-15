@@ -35,9 +35,13 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	}
 
 	stub("go", "#!/bin/sh\necho go version go1.24.1 linux/amd64\n")
-	realGCC := testhelpers.EnsureTool(t, "gcc")
-	realGit := testhelpers.EnsureTool(t, "git")
-	stub("gcc", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGCC))
+    realGCC := testhelpers.EnsureTool(t, "gcc")
+    realAS := testhelpers.EnsureTool(t, "as")
+    realLD := testhelpers.EnsureTool(t, "ld")
+    realGit := testhelpers.EnsureTool(t, "git")
+    stub("gcc", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGCC))
+    stub("as", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realAS))
+    stub("ld", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realLD))
 	stub("git", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGit))
 	tools := []string{"cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker"}
 	for _, tname := range tools {
@@ -95,15 +99,18 @@ func TestFluxibriCheckCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
+    cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cleanup := testhelpers.WithPathOnly(t, binDir)
 	defer cleanup()
-	cmd.Env = append(os.Environ(),
-		"SMALL_MODEL_PATH="+model,
-		"BIG_MODEL_PATH=",
-		"CGO_ENABLED=1",
-	)
+    cmd.Env = append(os.Environ(),
+        "SMALL_MODEL_PATH="+model,
+        "BIG_MODEL_PATH=",
+        "CGO_ENABLED=1",
+        // Force cgo to use the generic GCC so we don't need a
+        // distribution-specific alias like x86_64-linux-gnu-gcc in PATH.
+        "CC="+realGCC,
+    )
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("expected failure due to missing ffmpeg")

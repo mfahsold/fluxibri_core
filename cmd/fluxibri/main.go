@@ -41,6 +41,9 @@ import (
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	// optional runtime flight recorder (Go 1.25)
+	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 )
 
 var execCommand = exec.Command
@@ -1221,6 +1224,9 @@ func RunE() error {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Logger.Sync()
+
+	// Enable runtime flight recorder when requested (Go 1.25+ build tag)
+	flightrecorder.Start()
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
@@ -1273,6 +1279,29 @@ func RunE() error {
 		},
 	})
 	rootCmd.AddCommand(completionCmd)
+
+	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.
+	flightCmd := &cobra.Command{Use: "flight", Short: "Runtime flight recorder tools (Go 1.25+)"}
+	flightDump := &cobra.Command{Use: "dump", Short: "Write flight recorder trace to file",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			out, _ := cmd.Flags().GetString("out")
+			if out == "" || out == "-" {
+				flightrecorder.Dump(os.Stdout)
+				return nil
+			}
+			f, err := os.Create(out)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			flightrecorder.Dump(f)
+			fmt.Fprintln(os.Stderr, "wrote:", out)
+			return nil
+		},
+	}
+	flightDump.Flags().String("out", "trace.out", "output file (use '-' for stdout)")
+	flightCmd.AddCommand(flightDump)
+	rootCmd.AddCommand(flightCmd)
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
 	var devUpBackend string
@@ -1916,11 +1945,12 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 							return err
 						}
 						continue
-					case actionDevStack:
-						if err := runDevStackTUI(); err != nil {
-							return err
-						}
-						continue
+                    case actionDevStack:
+                        // Bare-metal preferred per PRD: use dev-up instead of docker devstack
+                        if err := runDevUpTUI(); err != nil {
+                            return err
+                        }
+                        continue
 					case actionAPIServer:
 						return runAPIServer()
 					case actionSelfCheck:
@@ -1930,6 +1960,16 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 						continue
 					case actionDoctor:
 						if err := runDoctorTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionLogs:
+						if err := runLogsTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionMonitor:
+						if err := runMonitorTUI(); err != nil {
 							return err
 						}
 						continue
@@ -2080,6 +2120,6 @@ func main() {
 	}
 }
 func mustJSON(v any) []byte {
-	b, _ := json.Marshal(v)
-	return b
+    b, _ := json.Marshal(v)
+    return b
 }

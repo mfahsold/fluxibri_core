@@ -14,14 +14,16 @@ import (
 type upAction int
 
 const (
-	actionNone upAction = iota
-	actionQuickUp
-	actionDevStack
-	actionAPIServer
-	actionSelfCheck
-	actionDoctor
-	actionConfigure
-	actionExit
+    actionNone upAction = iota
+    actionQuickUp
+    actionDevStack
+    actionAPIServer
+    actionSelfCheck
+    actionDoctor
+    actionConfigure
+    actionLogs
+    actionMonitor
+    actionExit
 )
 
 // menu item
@@ -41,15 +43,13 @@ type upModel struct {
 }
 
 func newUpModel() upModel {
-	items := []list.Item{
-		upItem{"Quick Up", "Install prereqs, ensure models, build & start", actionQuickUp},
-		upItem{"Dev Stack", "Start Redis, Retriever, Orchestrator, Workers (local dev)", actionDevStack},
-		upItem{"API Server", "Run the OpenAI-compatible bridge server", actionAPIServer},
-		upItem{"Self-Check", "Verify Redis, Retriever and Orchestrator health", actionSelfCheck},
-		upItem{"Doctor", "Diagnostics & auto-fix (Bubble Tea)", actionDoctor},
-		upItem{"Configure", "Edit ports, roles and flags (.env)", actionConfigure},
-		upItem{"Exit", "Leave the hummingbird’s nest", actionExit},
-	}
+    items := []list.Item{
+        upItem{"Quick Up", "Install prereqs, ensure models, build & start", actionQuickUp},
+        upItem{"Dev Up (bare metal)", "Start Redis + services without Docker compose", actionDevStack},
+        upItem{"Self-Check", "Verify Redis, Retriever and Orchestrator health", actionSelfCheck},
+        upItem{"Logs", "Stream orchestrator/retriever/worker logs", actionLogs},
+        upItem{"Exit", "Leave the hummingbird’s nest", actionExit},
+    }
 	// default width/height; Bubble Tea adjusts on first render
 	l := list.New(items, list.NewDefaultDelegate(), 0, 0)
 	l.Title = "Fluxibri — pick your flight path"
@@ -106,16 +106,10 @@ func runUpTUI() (upAction, error) {
             defer f.Close()
         }
     }
-    // Allow disabling alt screen in debug sessions; auto-disable in VS Code terminals
+    // Use alt screen and mouse by default; avoid both in VS Code terminal
     opts := []tea.ProgramOption{}
-    if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "1" || strings.ToLower(os.Getenv("TERM_PROGRAM")) == "vscode" {
-        // no alt screen for easier stdout inspection and to avoid blank output in VS Code terminal
-    } else {
-        opts = append(opts, tea.WithAltScreen())
-    }
-    // Enable mouse support unless disabled or in VS Code terminal
-    if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-        opts = append(opts, tea.WithMouseCellMotion())
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
     }
     p := tea.NewProgram(newUpModel(), opts...)
     res, err := p.Run()
