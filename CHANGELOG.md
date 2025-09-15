@@ -7,6 +7,8 @@ updated: 2026-09-01
 # Changelog
 
 ## [Unreleased]
+- Fixed: Installer now includes `ffmpeg` and `binutils` to satisfy strict checks for the video encoder and `nm`; brew/apt recipes updated and tests adjusted. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_*.go`)
+- Fixed: Bare‑metal Dev Up rewrites `redis.conf` to use the local `./redis_data` directory (not `/data`) to prevent early Redis exits; logs show the sanitized path. (`cmd/fluxibri/main.go`)
 - Fixed: TUI PTY reader now treats closed PTY/EIO as end-of-stream to avoid noisy repeated "read /dev/ptmx: file already closed" logs during Doctor/Self‑Check/Dev‑Stack runs. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
 - UX: Up menu TUI auto‑disables alt screen in VS Code terminals to avoid blank/hidden output; can be forced via `FLUXIBRI_TUI_NO_ALTSCREEN=1`. (`cmd/fluxibri/tui_up.go`)
 - Fixed: Quick Up TUI bounded the in‑memory log buffer (default 5k lines) to prevent freezes under heavy Buildx/Compose output; configurable via `FLUXIBRI_TUI_MAX_LINES`. (`cmd/fluxibri/tui_quickup.go`)
