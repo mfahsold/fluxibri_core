@@ -89,6 +89,9 @@ type quickUpModel struct {
     starting bool
 }
 
+// keep method symbol referenced so static analyzers don't flag it as unused
+var _ = (*quickUpModel).startBuild
+
 type stepDoneMsg struct {
 	idx int
 	err error
@@ -112,8 +115,8 @@ func newQuickUpModel(role, controller, platforms string) quickUpModel {
 	vp := viewport.New(80, 20)
 	vp.MouseWheelDelta = 5
 	vp.SetHorizontalStep(4)
-    // prefer PTY by default; allow override via FLUXIBRI_TUI_BUILD_PTY=0
-    preferPTY := os.Getenv("FLUXIBRI_TUI_BUILD_PTY") != "0"
+    // Prefer PTY by default; fallback to pipes automatically on no output
+    preferPTY := true
     // Prepare persistent log file
     _ = os.MkdirAll("logs", 0o755)
     ts := time.Now().Format("20060102-150405")
@@ -159,29 +162,11 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
             m.confirmQuit = false
             return m, tea.Quit
         case "q", "esc", "ctrl+c":
-            busy := m.logOn && m.child != nil
-            if busy && !m.confirmQuit {
-                m.confirmQuit = true
-                return m, nil
+            if m.child != nil {
+                _ = m.child.Process.Kill()
             }
-			if busy && m.confirmQuit {
-				_ = m.child.Process.Kill()
-			}
-			m.quitting = true
-			m.confirmQuit = false
-			return m, tea.Quit
-		case "y":
-			if m.confirmQuit && m.logOn && m.child != nil {
-				_ = m.child.Process.Kill()
-				m.quitting = true
-				m.confirmQuit = false
-				return m, tea.Quit
-			}
-		case "n":
-			if m.confirmQuit {
-				m.confirmQuit = false
-				return m, nil
-			}
+            m.quitting = true
+            return m, tea.Quit
 		}
 		// If a PTY is attached (e.g., during Install), allow input passthrough via 'i'
 		if m.ptyF != nil {
@@ -204,110 +189,108 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.winW, m.winH = msg.Width, msg.Height
 		applyViewportResize(&m.vp, m.ptyF, msg, m.reservedLines())
-	case stepDoneMsg:
-		if msg.err != nil {
-			m.steps[msg.idx].status = stepError
-			m.steps[msg.idx].err = msg.err
-			return m, nil
-		}
-		m.steps[msg.idx].status = stepDone
-		// advance (legacy path; normally we stream all steps now)
-		if m.idx+1 < len(m.steps) {
-			m.idx++
-			m.steps[m.idx].status = stepRunning
-			if m.idx == 0 {
-				m.appendLine(">> Starting: Doctor (auto-fix)")
-				return m, tea.Batch(m.spin.Tick, m.startDoctor())
-			} else if m.idx == 1 {
-				m.appendLine(">> Starting: Check & Install")
-				return m, tea.Batch(m.spin.Tick, m.startCheck())
-            } else if m.idx == 2 {
+    case stepDoneMsg:
+        if msg.err != nil {
+            m.steps[msg.idx].status = stepError
+            m.steps[msg.idx].err = msg.err
+            return m, nil
+        }
+        m.steps[msg.idx].status = stepDone
+        // advance (legacy path; normally we stream all steps now)
+        if m.idx+1 < len(m.steps) {
+            m.idx++
+            m.steps[m.idx].status = stepRunning
+            switch m.idx {
+            case 0:
+                m.appendLine(">> Starting: Doctor (auto-fix)")
+                return m, tea.Batch(m.spin.Tick, m.startDoctor())
+            case 1:
+                m.appendLine(">> Starting: Check & Install")
+                return m, tea.Batch(m.spin.Tick, m.startCheck())
+            case 2:
                 m.appendLine(">> Starting: Build & Start Stack")
                 return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
-            } else if m.idx == 3 {
+            case 3:
                 m.appendLine(">> Starting: Self-Check")
                 return m, tea.Batch(m.spin.Tick, m.startSelfCheck())
             }
-			return m, tea.Batch(m.spin.Tick)
-		}
-		// all done
-		m.quitting = true
-		return m, tea.Quit
-	case childExitMsg:
-		// Child process for the current step finished; decide next action
-		if m.idx == 0 {
-			// Doctor done
-			if msg.err != nil {
-				m.steps[0].status = stepError
-				m.steps[0].err = msg.err
-			} else {
-				m.steps[0].status = stepDone
-			}
-			// Advance to Check step
-			if m.idx == 0 {
-				m.idx = 1
-				m.steps[1].status = stepRunning
-				m.appendLine(">> Starting: Check & Install")
-				return m, tea.Batch(m.spin.Tick, m.startCheck())
-			}
-		} else if m.idx == 1 {
-			// Check/Install phase machine
-			switch m.checkPhase {
-			case 0: // check
-				if msg.err != nil {
-					// Run install then re-check
-					m.checkPhase = 1
-					m.appendLine(">> Starting: Install dependencies")
-					return m, m.startCheck()
-				}
-				m.steps[1].status = stepDone
-				m.idx = 2
-				m.steps[2].status = stepRunning
-				m.appendLine(">> Starting: Build & Start Stack")
-                return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
-			case 1: // install
-				// After install always re-check
-				m.checkPhase = 2
-				m.appendLine(">> Starting: Re-check")
-				return m, m.startCheck()
-			case 2: // re-check
-				if msg.err != nil {
-					m.steps[1].status = stepError
-					m.steps[1].err = msg.err
-					return m, nil
-				}
-				m.steps[1].status = stepDone
-				m.idx = 2
-				m.steps[2].status = stepRunning
-				m.appendLine(">> Starting: Build & Start Stack")
-                return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
-			}
-		} else if m.idx == 2 {
-			// Build & Start finished
-			if msg.err != nil {
-				m.steps[2].status = stepError
-				m.steps[2].err = msg.err
-			} else {
-				m.steps[2].status = stepDone
-			}
-			// Move to self-check step
-            if m.idx == 2 {
-                m.idx = 3
-                m.steps[3].status = stepRunning
-                m.appendLine(">> Starting: Self-Check")
-                return m, tea.Batch(m.spin.Tick, m.startSelfCheck())
+            return m, tea.Batch(m.spin.Tick)
+        }
+        // all done
+        m.quitting = true
+        return m, tea.Quit
+    case childExitMsg:
+        // Child process for the current step finished; decide next action
+        switch m.idx {
+        case 0:
+            // Doctor done
+            if msg.err != nil {
+                m.steps[0].status = stepError
+                m.steps[0].err = msg.err
+            } else {
+                m.steps[0].status = stepDone
             }
-		} else if m.idx == 3 {
-			// Self-Check finished
-			if msg.err != nil {
-				m.steps[3].status = stepError
-				m.steps[3].err = msg.err
-			} else {
-				m.steps[3].status = stepDone
-			}
-			m.quitting = false // stay open
-		}
-		return m, nil
+            // Advance to Check step
+            m.idx = 1
+            m.steps[1].status = stepRunning
+            m.appendLine(">> Starting: Check & Install")
+            return m, tea.Batch(m.spin.Tick, m.startCheck())
+        case 1:
+            // Check/Install phase machine
+            switch m.checkPhase {
+            case 0: // check
+                if msg.err != nil {
+                    // Run install then re-check
+                    m.checkPhase = 1
+                    m.appendLine(">> Starting: Install dependencies")
+                    return m, m.startCheck()
+                }
+                m.steps[1].status = stepDone
+                m.idx = 2
+                m.steps[2].status = stepRunning
+                m.appendLine(">> Starting: Build & Start Stack")
+                return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+            case 1: // install
+                // After install always re-check
+                m.checkPhase = 2
+                m.appendLine(">> Starting: Re-check")
+                return m, m.startCheck()
+            case 2: // re-check
+                if msg.err != nil {
+                    m.steps[1].status = stepError
+                    m.steps[1].err = msg.err
+                    return m, nil
+                }
+                m.steps[1].status = stepDone
+                m.idx = 2
+                m.steps[2].status = stepRunning
+                m.appendLine(">> Starting: Build & Start Stack")
+                return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+            }
+        case 2:
+            // Build & Start finished
+            if msg.err != nil {
+                m.steps[2].status = stepError
+                m.steps[2].err = msg.err
+            } else {
+                m.steps[2].status = stepDone
+            }
+            // Move to self-check step
+            m.idx = 3
+            m.steps[3].status = stepRunning
+            m.appendLine(">> Starting: Self-Check")
+            return m, tea.Batch(m.spin.Tick, m.startSelfCheck())
+        case 3:
+            // Self-Check finished
+            if msg.err != nil {
+                m.steps[3].status = stepError
+                m.steps[3].err = msg.err
+            } else {
+                m.steps[3].status = stepDone
+            }
+            m.quitting = false // stay open
+        }
+        return m, nil
     case childStartedMsg:
         // Attach child handles received from Cmd and start spinner + readers
         if m.child != nil && m.child.Process != nil && m.child.ProcessState == nil {
@@ -341,10 +324,12 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
         // append streaming logs; actual viewport render happens on flushTick
         if m.logOn {
             s := string(msg)
-            m.lastLog = time.Now()
-            m.pending += s + "\n"
-            if m.logFile != nil {
-                _, _ = m.logFile.WriteString(s + "\n")
+            if s != "" {
+                m.lastLog = time.Now()
+                m.pending += s + "\n"
+                if m.logFile != nil {
+                    _, _ = m.logFile.WriteString(s + "\n")
+                }
             }
 			// parse coarse build progress, e.g.: "(150/150)"
 			if i := strings.Index(s, "("); i != -1 {
@@ -472,11 +457,12 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						break
 					}
 				}
-			}
-			// Recalculate viewport height when summary lines may change
-			if m.winW > 0 && m.winH > 0 {
-				applyViewportResize(&m.vp, m.ptyF, tea.WindowSizeMsg{Width: m.winW, Height: m.winH}, m.reservedLines())
-			}
+        }
+        // Recalculate viewport height when summary lines may change
+        if m.winW > 0 && m.winH > 0 {
+            applyViewportResize(&m.vp, m.ptyF, tea.WindowSizeMsg{Width: m.winW, Height: m.winH}, m.reservedLines())
+        }
+            // schedule next read
             return m, readNext(m.reader)
         }
     case flushTick:
@@ -584,6 +570,11 @@ func (m quickUpModel) View() string {
         b.WriteString(hintStyle.Render("Log file: ") + m.logPath)
         b.WriteString("\n")
     }
+    // Heartbeat: show time of last received log line
+    if !m.lastLog.IsZero() {
+        b.WriteString(hintStyle.Render("Last log at: ") + m.lastLog.Format("15:04:05"))
+        b.WriteString("\n")
+    }
 	// Build/compose summary under the log
 	if m.progTot > 0 {
 		b.WriteString(runningStyle.Render(fmt.Sprintf("Build progress: %d/%d", m.progCur, m.progTot)))
@@ -665,12 +656,7 @@ func (m quickUpModel) View() string {
 			b.WriteString("  - Run 'fluxibri install stack --mode docker --build --compose -v' and inspect 'docker compose ps'/'docker compose logs'.\n")
 		}
 	}
-	if m.confirmQuit {
-		b.WriteString("\n")
-		b.WriteString(errorStyle.Render("Abort build? "))
-		b.WriteString(hintStyle.Render("[y]es / [n]o"))
-		b.WriteString("\n")
-	}
+    // no confirm prompt; q/Esc aborts immediately
 	// Pin scroll indicator in the legend for consistency + version info
 	total := m.vp.TotalLineCount()
 	if total < 1 {
@@ -696,15 +682,7 @@ func (m quickUpModel) View() string {
         }
     }
     // Abort semantics: show clear next step for quit
-    if m.child != nil && m.steps[m.idx].status == stepRunning {
-        if m.confirmQuit {
-            legend = append(legend, "y", "abort", "n", "stay")
-        } else {
-            legend = append(legend, "q/Esc", "then y abort", "Q", "force quit")
-        }
-    } else {
-        legend = append(legend, "q/Esc", "quit")
-    }
+    legend = append(legend, "q/Esc", "quit", "Q", "force quit")
     legend = append(legend, "Scroll", fmt.Sprintf("%3d%% (%d lines)", pct, total))
     legend = legendWithVersion(legend...)
     return renderScreen("", b.String(), legend...)
@@ -790,13 +768,9 @@ func runQuickUpTUI(role, controller, platforms string) error {
         }
     }
     opts := []tea.ProgramOption{}
-    // Avoid alt screen in VS Code terminals for stability
-    if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-        opts = append(opts, tea.WithAltScreen())
-    }
-    // Enable mouse events unless explicitly disabled or in noisy terminals
-    if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-        opts = append(opts, tea.WithMouseCellMotion())
+    // Use alt screen and mouse by default; avoid both in VS Code terminal
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
     }
 	m := newQuickUpModel(role, controller, platforms)
 	p := tea.NewProgram(m, opts...)

@@ -42,7 +42,7 @@ Two wingbeats: body and legend. We give the viewport most space, then append a s
 
 - `renderViewportWithScrollbar(vp)`: joins content with a 1‑char vertical scrollbar
 - Reserved rows: header + blank lines + summaries + step list + legend. We keep a safety cushion to avoid footer duplication in terminals that reflow aggressively (e.g., VS Code).
-- Alt‑screen can be disabled via `FLUXIBRI_TUI_NO_ALTSCREEN=1` for debugging.
+The TUI enables alt‑screen and mouse by default, and disables both automatically in VS Code terminals. No runtime toggles are necessary in typical use.
 
 Takeaway: We explicitly compute reserved rows to prevent the footer appearing twice during rapid redraws.
 
@@ -85,9 +85,7 @@ Quick Up writes a per‑run transcript to `logs/quickup_YYYYMMDD‑HHMMSS.log`.
 
 Env toggles (for terminals/tools):
 
-- `FLUXIBRI_TUI_BUILD_PTY=0` → force pipes
-- `FLUXIBRI_TUI_NO_ALTSCREEN=1` → disable alternate screen
-- `FLUXIBRI_TUI_DEBUG=1` → Bubble Tea debug log
+- Optional: `FLUXIBRI_TUI_DEBUG=1` writes a Bubble Tea debug log to `logs/`.
 
 Takeaway: Transcripts enable support and post‑mortem debugging without reruns.
 
@@ -129,7 +127,7 @@ Takeaway: These issues are terminal/attach timing related; guard attaches, widen
 Hummingbird’s eye; crisp and quick.
 
 - Enable TUI debug: `FLUXIBRI_TUI_DEBUG=1`
-- Disable alt‑screen: `FLUXIBRI_TUI_NO_ALTSCREEN=1`
+No need to toggle alt‑screen; it’s handled automatically.
 - Run steps outside TUI: `fluxibri doctor --fix -v`, `fluxibri check --strict -v`, `fluxibri self-check`
 - Docker Compose visibility: `docker compose -f deploy/compose/docker-compose.yml ps` and `logs`
 - Dev‑Stack headless: `fluxibri devstack --debug 2>&1 | tee devstack.log`

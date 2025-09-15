@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	ptypkg "github.com/creack/pty"
+	"syscall"
 )
 
 type logMsg string
@@ -201,29 +203,32 @@ func (m opModel) View() string {
 // readNext schedules a read from the child process output. It reads available
 // data without blocking indefinitely for a newline.
 func readNext(r *bufio.Reader) tea.Cmd {
-	return func() tea.Msg {
-		// Use a small buffer to read whatever is available.
-		// This avoids blocking on ReadString('\n') if the child process
-		// writes data without a newline (e.g., for progress bars).
-		buf := make([]byte, 4096)
-		n, err := r.Read(buf)
-		if n > 0 {
-			// We got some data, send it for processing.
-			// It might be a partial line, but the log processing can handle it.
-			return logMsg(string(buf[:n]))
-		}
-		if err != nil {
-			// EOF is the expected signal that the process is done writing.
-			if err == io.EOF {
-				return procDone{}
-			}
-			// A real error occurred.
-			return logMsg(fmt.Sprintf("read err: %v", err))
-		}
-		// No data and no error, just schedule the next read.
-		// This can happen if we poll and there's nothing to read yet.
-		return readNext(r)()
-	}
+    return func() tea.Msg {
+        // Blocking read loop running in a Bubble Tea command goroutine.
+        // It only returns when data or an error is available to keep the UI responsive.
+        buf := make([]byte, 4096)
+        for {
+            n, err := r.Read(buf)
+            if n > 0 {
+                return logMsg(string(buf[:n]))
+            }
+            if err != nil {
+                // Treat normal stream-termination and PTY closure errors as done.
+                if errors.Is(err, io.EOF) || errors.Is(err, os.ErrClosed) || errors.Is(err, syscall.EIO) {
+                    return procDone{err: nil}
+                }
+                // Be defensive: some platforms return strings like "file already closed".
+                es := strings.ToLower(err.Error())
+                if strings.Contains(es, "file already closed") || strings.Contains(es, "input/output error") || strings.Contains(es, "bad file descriptor") {
+                    return procDone{err: nil}
+                }
+                // Unexpected error: log once, then mark done to avoid noisy loops.
+                return procDone{err: fmt.Errorf("read error: %w", err)}
+            }
+            // n==0 && err==nil — rare, try again
+            // loop continues
+        }
+    }
 }
 
 // waitForExit waits for the child command to exit and returns procExit with
@@ -247,54 +252,73 @@ func noOutputAfter(d time.Duration) tea.Cmd {
 
 // runDoctorTUI spawns a child fluxibri process and streams its output.
 func runDoctorTUI() error {
-	exe := os.Args[0]
-	c := exec.Command(exe, "doctor", "--fix", "-v")
-	// Start with a PTY to allow interactive flows (e.g., sudo prompts)
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel("Doctor (auto-fix)", c, ptyFile)
-	opts := []tea.ProgramOption{}
-	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen())
-	}
-	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithMouseCellMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
-	return err
+    exe := os.Args[0]
+    c := exec.Command(exe, "doctor", "--fix", "-v")
+    // Start with a PTY to allow interactive flows (e.g., sudo prompts)
+    ptyFile, _ := ptypkg.Start(c)
+    m := newOpModel("Doctor (auto-fix)", c, ptyFile)
+    opts := []tea.ProgramOption{}
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+    }
+    _, err := tea.NewProgram(m, opts...).Run()
+    return err
 }
 
 // runSelfCheckTUI streams the self-check output.
 func runSelfCheckTUI() error {
-	exe := os.Args[0]
-	c := exec.Command(exe, "self-check")
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel("Self-Check (Redis, Retriever, Orchestrator)", c, ptyFile)
-	opts := []tea.ProgramOption{}
-	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen())
-	}
-	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithMouseCellMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
-	return err
+    exe := os.Args[0]
+    c := exec.Command(exe, "self-check")
+    ptyFile, _ := ptypkg.Start(c)
+    m := newOpModel("Self-Check (Redis, Retriever, Orchestrator)", c, ptyFile)
+    opts := []tea.ProgramOption{}
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+    }
+    _, err := tea.NewProgram(m, opts...).Run()
+    return err
 }
 
 // runDevStackTUI runs the devstack with streaming logs; press q to stop.
 func runDevStackTUI() error {
-	exe := os.Args[0]
-	c := exec.Command(exe, "devstack")
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel("Dev Stack (press q to stop)", c, ptyFile)
-	opts := []tea.ProgramOption{}
-	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") == "" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen())
-	}
-	if os.Getenv("FLUXIBRI_TUI_MOUSE") != "0" && strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithMouseCellMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
-	return err
+    exe := os.Args[0]
+    c := exec.Command(exe, "devstack")
+    ptyFile, _ := ptypkg.Start(c)
+    m := newOpModel("Dev Stack (press q to stop)", c, ptyFile)
+    opts := []tea.ProgramOption{}
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+    }
+    _, err := tea.NewProgram(m, opts...).Run()
+    return err
+}
+
+// runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
+func runDevUpTUI() error {
+    exe := os.Args[0]
+    c := exec.Command(exe, "dev-up")
+    ptyFile, _ := ptypkg.Start(c)
+    m := newOpModel("Dev Up (bare metal) — press q to stop", c, ptyFile)
+    opts := []tea.ProgramOption{}
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+    }
+    _, err := tea.NewProgram(m, opts...).Run()
+    return err
+}
+
+// runLogsTUI streams logs via the built-in 'fluxibri logs' command.
+func runLogsTUI() error {
+    exe := os.Args[0]
+    c := exec.Command(exe, "logs")
+    ptyFile, _ := ptypkg.Start(c)
+    m := newOpModel("Logs (press q to stop)", c, ptyFile)
+    opts := []tea.ProgramOption{}
+    if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+        opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+    }
+    _, err := tea.NewProgram(m, opts...).Run()
+    return err
 }
 
 // mergeReaders copies all readers concurrently into a single pipe-backed reader.

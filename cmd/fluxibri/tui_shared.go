@@ -29,12 +29,6 @@ func applyViewportResize(vp *viewport.Model, ptyF *os.File, msg tea.WindowSizeMs
 // and a boolean indicating whether the key was fully handled.
 func handleTUIKey(vp viewport.Model, ptyF *os.File, mouseOn, inputOn bool, key tea.KeyMsg) (viewport.Model, bool, bool, tea.Cmd, bool) {
     switch key.String() {
-    case "s":
-        mouseOn = !mouseOn
-        if mouseOn {
-            return vp, mouseOn, inputOn, tea.EnableMouseCellMotion, true
-        }
-        return vp, mouseOn, inputOn, tea.DisableMouse, true
     case "i":
         inputOn = !inputOn
         return vp, mouseOn, inputOn, nil, true
@@ -53,12 +47,6 @@ func handleTUIKey(vp viewport.Model, ptyF *os.File, mouseOn, inputOn bool, key t
 // delegate all other keys to the viewport for scrolling. No PTY passthrough.
 func handleSimpleScrollKeys(vp viewport.Model, mouseOn bool, key tea.KeyMsg) (viewport.Model, bool, tea.Cmd) {
     switch key.String() {
-    case "s":
-        mouseOn = !mouseOn
-        if mouseOn {
-            return vp, mouseOn, tea.EnableMouseCellMotion
-        }
-        return vp, mouseOn, tea.DisableMouse
     }
     var vcmd tea.Cmd
     vp, vcmd = vp.Update(key)

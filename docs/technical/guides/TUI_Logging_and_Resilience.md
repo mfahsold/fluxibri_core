@@ -36,9 +36,8 @@ Some terminals interfere with PTYs (notably VS Code). To keep logs flowing:
 
 Env toggles:
 
-- `FLUXIBRI_TUI_BUILD_PTY=0` → force pipes (recommended for flaky terminals)
-- `FLUXIBRI_TUI_NO_ALTSCREEN=1` → disable the alternate screen
-- `FLUXIBRI_TUI_DEBUG=1` → enable Bubble Tea debug logging
+- The TUI now chooses sensible defaults automatically. Alt‑screen and mouse are enabled by default and auto‑disabled in VS Code terminals. PTY is preferred with automatic fallback to pipes when no output is detected. No runtime env toggles are required.
+- Optional: set `FLUXIBRI_TUI_DEBUG=1` to write a Bubble Tea log to `logs/` during development.
 
 ## Partial Flush for Long Lines
 
@@ -62,4 +61,3 @@ This keeps build progress visible and prevents “silent” UI stalls.
 - Configurable flush intervals per tool (buildx, compose, custom).
 
 Takeaway: Resilience features generalize across screens and enable deeper diagnostics.
-
