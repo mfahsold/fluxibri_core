@@ -7,9 +7,14 @@ updated: 2026-09-01
 # Changelog
 
 ## [Unreleased]
+- UX: Quick Up gains a small role wizard (single|controller|workers) with optional controller/platform prompts before starting. (`cmd/fluxibri/tui_quickup_wizard.go`, `cmd/fluxibri/main.go`)
+- Stability: Dev Up runs prebuilt service binaries (retriever/orchestrator/worker) instead of `go run` to avoid first‑run compile stalls; falls back to `go run` on build error. (`cmd/fluxibri/main.go`)
+- Feature: Added `fluxibri energy budget --set <value>` to update the global power budget via Honey Badger gRPC (`UpdateBudget`); introduced `POWER_BUDGET` env default. (`cmd/fluxibri/main.go`, `pkg/config/*`, `.env*`)
 - Fixed: Installer now includes `ffmpeg` and `binutils` to satisfy strict checks for the video encoder and `nm`; brew/apt recipes updated and tests adjusted. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_*.go`)
 - Fixed: Bare‑metal Dev Up rewrites `redis.conf` to use the local `./redis_data` directory (not `/data`) to prevent early Redis exits; logs show the sanitized path. (`cmd/fluxibri/main.go`)
 - Fixed: TUI PTY reader now treats closed PTY/EIO as end-of-stream to avoid noisy repeated "read /dev/ptmx: file already closed" logs during Doctor/Self‑Check/Dev‑Stack runs. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
+- Resilience: Ops TUIs (Doctor/Self‑Check/Dev‑Stack/Dev‑Up/Logs) now auto‑fallback from PTY to pipes after a brief no‑output window (~3s) to keep logs flowing in constrained terminals. (`cmd/fluxibri/tui_ops.go`)
+- Inference: ECO/Balanced thread caps based on `ENERGY_MODE`, plus coalesced token publishes to reduce Pub/Sub overhead during streaming. (`pkg/simpleworker/simpleworker.go`)
 - UX: Up menu TUI auto‑disables alt screen in VS Code terminals to avoid blank/hidden output; can be forced via `FLUXIBRI_TUI_NO_ALTSCREEN=1`. (`cmd/fluxibri/tui_up.go`)
 - Fixed: Quick Up TUI bounded the in‑memory log buffer (default 5k lines) to prevent freezes under heavy Buildx/Compose output; configurable via `FLUXIBRI_TUI_MAX_LINES`. (`cmd/fluxibri/tui_quickup.go`)
 - Performance: Batched viewport renders on a short tick (`FLUXIBRI_TUI_RENDER_MS`, default 120ms) and rate‑limited build log parsing (`FLUXIBRI_TUI_PARSE_MS`, default 250ms) to keep key handling (Esc/scroll) responsive during builds. (`cmd/fluxibri/tui_quickup.go`)

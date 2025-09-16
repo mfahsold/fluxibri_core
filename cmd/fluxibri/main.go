@@ -34,6 +34,8 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/spf13/viper"
+
+	honeybadgerpb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
 	"golang.org/x/term"
 
 	"github.com/mfahsold/llm_local/pkg/model"
@@ -56,11 +58,11 @@ type proc struct {
 }
 
 func startProcess(cmd *exec.Cmd) (*proc, error) {
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if cmd.Stdin == nil {
-		cmd.Stdin = os.Stdin
-	}
+    cmd.Stdout = os.Stdout
+    cmd.Stderr = os.Stderr
+    if cmd.Stdin == nil {
+        cmd.Stdin = os.Stdin
+    }
 	if len(cmd.Env) == 0 {
 		cmd.Env = os.Environ()
 	}
@@ -70,6 +72,31 @@ func startProcess(cmd *exec.Cmd) (*proc, error) {
 	p := &proc{cmd: cmd, done: make(chan error, 1)}
 	go func() { p.done <- cmd.Wait() }()
 	return p, nil
+}
+
+// startProcessLogged starts cmd and tees stdout/stderr to on-disk service logs
+// under logs/serv_<name>_YYYYMMDD-HHMMSS.log while printing to console.
+func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
+    _ = os.MkdirAll("logs", 0o755)
+    ts := time.Now().Format("20060102-150405")
+    path := filepath.Join("logs", fmt.Sprintf("serv_%s_%s.log", name, ts))
+    f, _ := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+    if cmd.Stdin == nil {
+        cmd.Stdin = os.Stdin
+    }
+    if f != nil {
+        cmd.Stdout = io.MultiWriter(os.Stdout, f)
+        cmd.Stderr = io.MultiWriter(os.Stderr, f)
+    } else {
+        cmd.Stdout = os.Stdout
+        cmd.Stderr = os.Stderr
+    }
+    if err := cmd.Start(); err != nil {
+        return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
+    }
+    p := &proc{cmd: cmd, done: make(chan error, 1)}
+    go func() { p.done <- cmd.Wait() }()
+    return p, nil
 }
 
 // resolveRetrieverAddrInteractive tries to find a reachable retriever address.
@@ -449,6 +476,54 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 	return startProcess(cmd)
 }
 
+// buildOrRunBinary builds a sub-command into build/<name> and runs it. This
+// avoids first-run compile stalls for long-lived services (retriever,
+// orchestrator, worker). Falls back to `go run` when build fails to keep
+// behavior compatible.
+func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
+    // Determine tags based on backend
+    var tags []string
+    switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
+    case "onnx":
+        tags = append(tags, "onnx")
+    case "", "llama.cpp", "llama":
+        tags = append(tags, "llama")
+    case "bitnet":
+        tags = append(tags, "bitnet")
+    }
+    base := filepath.Base(subCmd)
+    outDir := filepath.Join("build")
+    _ = os.MkdirAll(outDir, 0o755)
+    out := filepath.Join(outDir, base)
+    // Build binary
+    buildArgs := []string{"build", "-o", out}
+    if len(tags) > 0 {
+        buildArgs = append(buildArgs, "-tags="+strings.Join(tags, ","))
+    }
+    buildArgs = append(buildArgs, subCmd)
+    bcmd := execCommand("go", buildArgs...)
+    bcmd.Env = os.Environ()
+    if debug {
+        fmt.Println("DBG build:", strings.Join(bcmd.Args, " "))
+    }
+    if err := bcmd.Run(); err != nil {
+        // Fallback to go run on build error
+        if debug {
+            fmt.Println("DBG build failed, falling back to go run:", err)
+        }
+        return startGoProcess(subCmd, extraEnv, debug, args...)
+    }
+    // Start the compiled binary with service log tee
+    cmd := execCommand(out, args...)
+    env := os.Environ()
+    for k, v := range extraEnv {
+        env = append(env, fmt.Sprintf("%s=%s", k, v))
+    }
+    cmd.Env = env
+    baseName := filepath.Base(subCmd)
+    return startProcessLogged(baseName, cmd)
+}
+
 func waitForPort(addr string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -647,16 +722,16 @@ func runDevUp(debug bool) {
 	}
 
 	// helper to start Go processes with debug enabled
-	startGo := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
-		return startGoProcess(subCmd, extraEnv, debug, args...)
-	}
+    startSvc := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
+        return buildOrRunBinary(subCmd, extraEnv, debug, args...)
+    }
 
 	llamaLib := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH, "libllama.a")
 	if _, err := os.Stat(llamaLib); err != nil {
 		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
 	}
 
-	retrProc, err := startGo("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
+    retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
@@ -664,7 +739,7 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
-	orchProc, err := startGo("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
+    orchProc, err := startSvc("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
 	if err != nil {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
@@ -674,7 +749,7 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
-	workerProc, err := startGo("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
+    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
@@ -711,14 +786,25 @@ func runDevUp(debug bool) {
 
 // runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
 func runSelfCheck() error {
-	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
-	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := rdb.Ping(ctx).Err(); err != nil {
-		return fmt.Errorf("✖ redis ping: %w", err)
-	}
-	fmt.Println("✔ Redis reachable")
+    start := time.Now()
+    var redOK, retrOK, orchOK bool
+    fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
+    rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+    defer cancel()
+    if err := rdb.Ping(ctx).Err(); err != nil {
+        return fmt.Errorf("✖ redis ping: %w", err)
+    }
+    redOK = true
+    fmt.Println("✔ Redis reachable")
+    // Optional RediSearch module detection (explicit for bare-metal)
+    if os.Getenv("REDIS_SERVER_BIN") != "" {
+        if _, err := rdb.Do(context.Background(), "FT._LIST").Result(); err != nil {
+            if strings.Contains(strings.ToLower(err.Error()), "unknown") || strings.Contains(strings.ToLower(err.Error()), "module") {
+                fmt.Println("⚠️  RediSearch module not loaded — vector/FT operations may fail. Use redis-stack-server or load the module.")
+            }
+        }
+    }
 
 	fmt.Println("▶ Self-Check: Step 2/3 — Retriever health")
 	retrAddr := resolveRetrieverAddrInteractive()
@@ -732,11 +818,12 @@ func runSelfCheck() error {
 	hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
 	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
 	cancelH()
-	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
-			retrAddr, err, resp.GetStatus())
-	}
-	fmt.Println("✔ Retriever healthy")
+    if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+        return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
+            retrAddr, err, resp.GetStatus())
+    }
+    retrOK = true
+    fmt.Println("✔ Retriever healthy")
 
 	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
 	orchAddr := os.Getenv("ORCHESTRATOR_ADDR")
@@ -761,14 +848,24 @@ func runSelfCheck() error {
 	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
-	if err != nil {
-		return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
-	}
-	fmt.Println("✔ Orchestrator reachable")
+    if err != nil {
+        return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+    }
+    orchOK = true
+    fmt.Println("✔ Orchestrator reachable")
 
-	fmt.Println("Self‑check OK: Redis, Retriever, Orchestrator reachable.")
-	return nil
+    // Summary footer
+    elapsed := time.Since(start)
+    fmt.Println("\nSummary:")
+    fmt.Printf("  Redis @ %s: %s\n", config.RedisAddr(), ternary(redOK, "OK", "FAIL"))
+    fmt.Printf("  Retriever @ %s: %s\n", retrAddr, ternary(retrOK, "OK", "FAIL"))
+    fmt.Printf("  Orchestrator @ %s: %s\n", orchAddr, ternary(orchOK, "OK", "FAIL"))
+    fmt.Printf("  Time-to-first-log: ~%d ms\n", elapsed.Milliseconds())
+    fmt.Println("Self‑check complete.")
+    return nil
 }
+
+func ternary(ok bool, a, b string) string { if ok { return a }; return b }
 
 // runQuickUp performs the legacy 'up' steps headlessly:
 // strict check -> auto-install if needed -> build & start stack (docker).
@@ -1554,6 +1651,35 @@ func RunE() error {
 		}}
 	setModeCmd.Flags().StringVar(&energyMode, "mode", "", "eco|balanced|performance")
 	energyCmd.AddCommand(setModeCmd)
+
+	// energy budget command: set global power budget via Honey Badger negotiator
+	var energyBudget float64
+	setBudgetCmd := &cobra.Command{Use: "budget", Short: "Set global power budget (watts-like units)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if energyBudget <= 0 {
+				return fmt.Errorf("--set must be > 0 (current: %v)", energyBudget)
+			}
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			hc := honeybadgerpb.NewHoneyNegotiatorClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_, err = hc.UpdateBudget(ctx, &honeybadgerpb.UpdateBudgetRequest{Budget: energyBudget})
+			if err != nil {
+				return err
+			}
+			fmt.Println("Power budget set to:", energyBudget)
+			return nil
+		}}
+	setBudgetCmd.Flags().Float64Var(&energyBudget, "set", 0, "budget value > 0 (e.g., watts-like units)")
+	energyCmd.AddCommand(setBudgetCmd)
 	rootCmd.AddCommand(energyCmd)
 
 	// Wake-on-LAN helper
@@ -1977,20 +2103,18 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 						return err
 					}
 					switch choice {
-					case actionQuickUp:
-						if upRole == "" {
-							upRole = os.Getenv("FLUXIBRI_ROLE")
-						}
-						if upController == "" {
-							upController = os.Getenv("FLUXIBRI_CONTROLLER")
-						}
-						if upPlatforms == "" {
-							upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
-						}
-						if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
-							return err
-						}
-						continue
+                    case actionQuickUp:
+                        if upRole == "" { upRole = os.Getenv("FLUXIBRI_ROLE") }
+                        if upController == "" { upController = os.Getenv("FLUXIBRI_CONTROLLER") }
+                        if upPlatforms == "" { upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS") }
+                        // Launch a small wizard to confirm/collect role params
+                        if r, c, p, err := runQuickUpWizard(upRole, upController, upPlatforms); err == nil {
+                            upRole, upController, upPlatforms = r, c, p
+                        }
+                        if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
+                            return err
+                        }
+                        continue
                     case actionDevStack:
                         // Bare-metal preferred per PRD: use dev-up instead of docker devstack
                         if err := runDevUpTUI(); err != nil {
@@ -2004,13 +2128,13 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 							return err
 						}
 						continue
-					case actionDoctor:
-						if err := runDoctorTUI(); err != nil {
-							return err
-						}
-						continue
+                    case actionDoctor:
+                        if err := runDoctorInteractiveTUI(); err != nil {
+                            return err
+                        }
+                        continue
 					case actionLogs:
-						if err := runLogsTUI(); err != nil {
+						if err := runLogsViewerTUI(); err != nil {
 							return err
 						}
 						continue

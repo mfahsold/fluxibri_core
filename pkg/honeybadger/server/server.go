@@ -1,11 +1,13 @@
 package server
 
 import (
-	"context"
-	"fmt"
+    "context"
+    "fmt"
 
-	"github.com/mfahsold/llm_local/pkg/honeybadger/policy"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+    "github.com/mfahsold/llm_local/pkg/honeybadger/policy"
+    "github.com/mfahsold/llm_local/pkg/logging"
+    "github.com/mfahsold/llm_local/pkg/metrics"
+    pb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
 )
 
 // Server implements the HoneyNegotiator gRPC service.
@@ -30,6 +32,8 @@ func (s *Server) SubmitBid(ctx context.Context, in *pb.Bid) (*pb.Decision, error
 
 // UpdateBudget sets a new energy budget.
 func (s *Server) UpdateBudget(ctx context.Context, in *pb.UpdateBudgetRequest) (*pb.UpdateBudgetReply, error) {
-	s.Budget = in.GetBudget()
-	return &pb.UpdateBudgetReply{Ok: true}, nil
+    s.Budget = in.GetBudget()
+    metrics.PowerBudget.Set(s.Budget)
+    logging.Logger.Sugar().Infof("[honeybadger] power budget set to %.3f", s.Budget)
+    return &pb.UpdateBudgetReply{Ok: true}, nil
 }

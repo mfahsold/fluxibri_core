@@ -44,6 +44,19 @@ fi
 echo "▶ installing prerequisites"
 ./fluxibri install --yes
 
+# Optionally harden Redis (system or user service). The hardening script reads
+# .env/.env.local itself, so we can run it even when variables aren't exported.
+if [[ "${AUTO_HARDEN_REDIS:-}" == "1" ]]; then
+  scripts/harden_system_redis.sh || true
+else
+  echo "Apply Redis password protection from .env now (system or user service)? [y/N] "
+  read -r ans || true
+  case "${ans:-N}" in
+    y|Y) scripts/harden_system_redis.sh || true ;;
+    *) echo "Skipping redis hardening" ;;
+  esac
+fi
+
 # 4) Install Go toolchain when missing and remember whether tests ran
 if GO_BINARY="$GO_BIN" bash scripts/check_go_version.sh --strict >/dev/null 2>&1; then
   echo "Go toolchain already up to date"
@@ -101,6 +114,15 @@ scripts/start_redis_stack.sh
 if ! scripts/wait_for_redis.sh; then
   echo "❌ redis-stack did not become healthy" >&2
   exit 1
+fi
+# Summarise which Redis path is active (container or system)
+name="${REDIS_CONTAINER_NAME:-redis-stack}"
+host="${REDIS_HOST:-localhost}"
+port="${REDIS_PORT:-6379}"
+if docker ps --format '{{.Names}}' | grep -q "^$name$"; then
+  echo "✅ Using Redis container '$name' on ${host}:${port}"
+else
+  echo "✅ Using system Redis on ${host}:${port}"
 fi
 make check-prereqs
 
