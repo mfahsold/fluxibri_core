@@ -64,11 +64,17 @@ var (
 		Help:    "Total duration of docker buildx bake runs",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"builder"})
-	CacheExportDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
-		Name:    "build_cache_export_seconds",
-		Help:    "Duration of cache export phases",
-		Buckets: prometheus.DefBuckets,
-	}, []string{"target", "kind"})
+    CacheExportDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+        Name:    "build_cache_export_seconds",
+        Help:    "Duration of cache export phases",
+        Buckets: prometheus.DefBuckets,
+    }, []string{"target", "kind"})
+
+    // Power budget configured via Honey Badger negotiation API
+    PowerBudget = prometheus.NewGauge(prometheus.GaugeOpts{
+        Name: "power_budget",
+        Help: "Current configured global power budget (units as configured)",
+    })
 	once sync.Once
 	srv  *http.Server
 	addr string
@@ -108,19 +114,20 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 		} else {
 			reg = customReg
 		}
-		reg.MustRegister(
-			JobsProcessed,
-			JobDuration,
-			JobsScheduled,
-			ModelSyncs,
-			TasksScheduled,
-			TaskDuration,
-			RedisPoolSize,
-			RedisPoolInUse,
-			BuildJobs,
-			BuildDuration,
-			CacheExportDuration,
-		)
+        reg.MustRegister(
+            JobsProcessed,
+            JobDuration,
+            JobsScheduled,
+            ModelSyncs,
+            TasksScheduled,
+            TaskDuration,
+            RedisPoolSize,
+            RedisPoolInUse,
+            BuildJobs,
+            BuildDuration,
+            CacheExportDuration,
+            PowerBudget,
+        )
 		var ctrl func(context.Context) error
 		var laddr string
 		srv, laddr, ctrl, err = StartServer(listenAddr, promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))

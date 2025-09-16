@@ -45,8 +45,10 @@ type opModel struct {
 	maxLines  int
 	mouseOn   bool
 	inputOn   bool
-	logFile   *os.File
-	logPath   string
+    logFile   *os.File
+    logPath   string
+    lastLog   time.Time
+    fellBack  bool
 }
 
 func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
@@ -73,7 +75,11 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 }
 
 func (m opModel) Init() tea.Cmd {
-	return tea.Batch(m.spin.Tick, readNext(m.outR), waitForExit(m.cmd))
+    cmds := []tea.Cmd{m.spin.Tick, readNext(m.outR), waitForExit(m.cmd)}
+    if m.ptyF != nil {
+        cmds = append(cmds, noOutputAfter(3*time.Second))
+    }
+    return tea.Batch(cmds...)
 }
 
 func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -105,15 +111,16 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// avoids footer duplication across terminals.
 		applyViewportResize(&m.vp, m.ptyF, msg, 10)
 		return m, nil
-	case logMsg:
-		wasBottom := m.vp.AtBottom()
-		line := string(msg)
-		m.content += line + "\n"
-		m.vp.SetContent(m.content)
-		if m.logFile != nil {
-			_, _ = m.logFile.WriteString(line + "\n")
-		}
-		m.lineCount++
+    case logMsg:
+        wasBottom := m.vp.AtBottom()
+        line := string(msg)
+        m.content += line + "\n"
+        m.vp.SetContent(m.content)
+        if m.logFile != nil {
+            _, _ = m.logFile.WriteString(line + "\n")
+        }
+        m.lastLog = time.Now()
+        m.lineCount++
 		if m.lineCount > m.maxLines {
 			m.content, m.lineCount = dropFirstNLines(m.content, 200)
 			m.vp.SetContent(m.content)
@@ -130,7 +137,47 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			_ = m.ptyF.Close()
 			m.ptyF = nil
 		}
-		return m, nil
+        return m, nil
+    case noOutputTimeout:
+        // Fallback to pipes if PTY produced no logs for a few seconds.
+        if m.ptyF != nil && !m.fellBack && (m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second) {
+            // Inform the user in the viewport
+            m.content += "!! No logs received via PTY — falling back to pipes …\n"
+            m.vp.SetContent(m.content)
+            // Kill current child and close PTY
+            if m.cmd != nil && processAlive(m.cmd) {
+                _ = m.cmd.Process.Kill()
+            }
+            _ = m.ptyF.Close()
+            m.ptyF = nil
+            m.fellBack = true
+            // Re‑spawn the same command with pipes
+            exe := m.cmd.Path
+            args := []string{}
+            if len(m.cmd.Args) > 1 {
+                args = append(args, m.cmd.Args[1:]...)
+            }
+            c := exec.Command(exe, args...)
+            if len(m.cmd.Env) > 0 {
+                c.Env = m.cmd.Env
+            }
+            stdout, err1 := c.StdoutPipe()
+            if err1 != nil {
+                return m, nil
+            }
+            stderr, err2 := c.StderrPipe()
+            if err2 != nil {
+                return m, nil
+            }
+            if err := c.Start(); err != nil {
+                return m, nil
+            }
+            m.cmd = c
+            m.outR = mergeReaders(stdout, stderr)
+            // Continue streaming and waiting for exit
+            return m, tea.Batch(readNext(m.outR), waitForExit(m.cmd))
+        }
+        return m, nil
 	case procExit:
 		m.err = msg.err
 		if m.logFile != nil {

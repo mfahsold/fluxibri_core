@@ -44,15 +44,23 @@ type upModel struct {
 
 func newUpModel() upModel {
     items := []list.Item{
-        upItem{"Quick Up", "Install prereqs, ensure models, build & start", actionQuickUp},
-        upItem{"Dev Up (bare metal)", "Start Redis + services without Docker compose", actionDevStack},
-        upItem{"Self-Check", "Verify Redis, Retriever and Orchestrator health", actionSelfCheck},
-        upItem{"Logs", "Stream orchestrator/retriever/worker logs", actionLogs},
+        // Install & Start
+        upItem{"Install (Quick Up)", "Install prerequisites, ensure models, build & start stack", actionQuickUp},
+        upItem{"Start (Bare‑Metal)", "Start Redis + services without Docker (preferred dev path)", actionDevStack},
+        // Diagnose & Fix
+        upItem{"Diagnose (Doctor)", "Auto‑fix common issues (.env, llama.cpp, Docker/Buildx)", actionDoctor},
+        upItem{"Self‑Check", "Probe Redis, Retriever and Orchestrator health", actionSelfCheck},
+        // Monitor
+        upItem{"Monitor", "Live status for Redis/Retriever/Orchestrator", actionMonitor},
+        upItem{"Logs", "Follow service logs (press q to return)", actionLogs},
+        // Settings
+        upItem{"Settings", "Edit and validate configuration (.env/.env.local)", actionConfigure},
+        // Exit
         upItem{"Exit", "Leave the hummingbird’s nest", actionExit},
     }
 	// default width/height; Bubble Tea adjusts on first render
 	l := list.New(items, list.NewDefaultDelegate(), 0, 0)
-	l.Title = "Fluxibri — pick your flight path"
+    l.Title = "Fluxibri — Main Menu"
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(false)
 	l.SetShowHelp(true)

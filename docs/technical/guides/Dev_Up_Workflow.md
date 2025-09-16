@@ -11,8 +11,12 @@ updated: 2026-12-12
 *A bold hummingbird charts the first flight.*
 
 This guide summarises the initial build process for the Go stack and how to start
-the services reliably. The commands are pulled from a shared snippet so every
-guide stays in sync. Copy the block below or run it step by step.
+the services reliably. Bare‑Metal ist der Standard: wir bevorzugen einen bereits
+laufenden System‑Redis (redis‑stack‑server). Quickstart erkennt das automatisch
+und startet keinen Container, wenn auf dem Zielport ein PONG beantwortet wird. Falls
+kein Dienst läuft, wird ein Container auf einem freien Port gestartet und `REDIS_PORT`
+in `.env.local` persistiert. Die Befehle sind aus einem geteilten Snippet gezogen, damit jeder
+Guide in Sync bleibt. Kopiere den Block unten oder führe ihn Schritt für Schritt aus.
 
 --8<-- "../snippets/quickstart_commands.md"
 

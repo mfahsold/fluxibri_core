@@ -124,12 +124,23 @@ func loadConfig(opt Options) config {
 			db = n
 		}
 	}
-	threads := runtime.NumCPU()
-	if v := os.Getenv("WORKER_THREADS"); v != "" {
-		if t, err := strconv.Atoi(v); err == nil {
-			threads = t
-		}
-	}
+    threads := runtime.NumCPU()
+    if v := os.Getenv("WORKER_THREADS"); v != "" {
+        if t, err := strconv.Atoi(v); err == nil {
+            threads = t
+        }
+    }
+    // Mini-optimization: adapt threads by ENERGY_MODE to reduce energy use.
+    switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
+    case "eco":
+        cap := runtime.NumCPU() / 2
+        if cap < 1 { cap = 1 }
+        if threads > cap { threads = cap }
+    case "balanced":
+        cap := (runtime.NumCPU()*3)/4
+        if cap < 1 { cap = 1 }
+        if threads > cap { threads = cap }
+    }
 	if threads <= 0 {
 		threads = runtime.NumCPU()
 	}
@@ -220,20 +231,36 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 
 	var builder strings.Builder
 	builder.Grow(len(j.Prompt) + 512)
-	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
-		if jobCtx.Err() != nil {
-			return false
-		}
-		builder.WriteString(tok)
-		if err := rdb.Publish(jobCtx, "stream:"+j.JobID, tok).Err(); err != nil {
-			logging.Logger.Sugar().Warnf("publish: %v", err)
-		}
-		return true
-	})
-	if err != nil {
-		logging.Logger.Sugar().Errorf("predict error: %v", err)
-		return
-	}
+    // Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
+    var pubBuf strings.Builder
+    lastFlush := time.Now()
+    flush := func() {
+        if pubBuf.Len() == 0 { return }
+        s := pubBuf.String()
+        pubBuf.Reset()
+        if err := rdb.Publish(jobCtx, "stream:"+j.JobID, s).Err(); err != nil {
+            logging.Logger.Sugar().Warnf("publish: %v", err)
+        }
+    }
+    err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
+        if jobCtx.Err() != nil {
+            return false
+        }
+        builder.WriteString(tok)
+        pubBuf.WriteString(tok)
+        // Flush when we hit a natural boundary, buffer grows, or after a short interval
+        if strings.ContainsAny(tok, " \n\t.") || pubBuf.Len() >= 64 || time.Since(lastFlush) > 120*time.Millisecond {
+            flush()
+            lastFlush = time.Now()
+        }
+        return true
+    })
+    if err != nil {
+        logging.Logger.Sugar().Errorf("predict error: %v", err)
+        return
+    }
+    // final flush
+    flush()
 	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	// use the parent context so the partial result is stored even when the

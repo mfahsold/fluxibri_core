@@ -305,7 +305,8 @@ var defaults = map[string]string{
 	"FFMPEG_PATH":                "ffmpeg",
 	"GRPC_KEEPALIVE_TIME_SEC":    "300",
 	"GRPC_KEEPALIVE_TIMEOUT_SEC": "20",
-	"NODE_TTL_SEC":               "90",
+    "NODE_TTL_SEC":               "90",
+    "POWER_BUDGET":              "0",
 }
 
 // envLoaded tracks whether LoadEnv has processed the .env file.

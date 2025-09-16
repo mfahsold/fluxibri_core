@@ -37,12 +37,25 @@ for details.
 
 *A swift wingbeat prepares your workspace.*
 
+### Getting Started (TUI)
+- Easiest path (Go vorhanden):
+  - `go run ./cmd/fluxibri up`
+- Vollautomatischer Start (installiert Go/Prereqs bei Bedarf):
+  - `bash scripts/quickstart.sh`
+  - Danach: `./fluxibri up`
+
+Standard ist Bare‑Metal (energieeffizient, robust). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet. Falls keiner läuft, startet Quickstart einen Container auf einem freien Port und setzt `REDIS_PORT` in `.env.local`.
+
+> Hinweis (empfohlen): System‑Redis mit Passwort
+>
+> Für lokale Installationen empfehlen wir den systemweiten Dienst `redis-stack-server` mit gesetztem Passwort. Setze `REDIS_PASSWORD` in `.env` und führe `bash scripts/quickstart.sh` aus — das Skript erkennt den Dienst und bietet an, `requirepass` in der System‑Konfiguration zu setzen. Anschließend authentisiert die CLI automatisch über `REDIS_PASSWORD` (Self‑Check, Services, Tools). Das ist sicherer und energieeffizient, da kein zusätzlicher Container erforderlich ist.
+
 
 
 --8<-- "docs/snippets/quickstart_commands.md"
 For local clusters with self-signed certificates pass `--insecure` to the worker binaries.
 Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough. Quickstart already runs `mise settings add idiomatic_version_file_enable_tools python` so the version-file warning never chirps. Other helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing.
-For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. The script starts the Redis container and waits for a healthy status via `scripts/wait_for_redis.sh` before checking prerequisites.
+For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. Quickstart now ensures Redis is available by reusing an existing system service on the configured port, or by starting a container on a free port and persisting `REDIS_PORT` in `.env.local`.
 
 New essentials:
 - Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.
@@ -146,7 +159,7 @@ Before running the unit tests verify the environment with:
 ```bash
 make check-prereqs
 ```
-This ensures the compiled libraries are available and the Redis Stack container is healthy. `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
+This ensures the compiled libraries are available and Redis is reachable (system service or container). `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
 
 ### Build llama examples
 
@@ -200,8 +213,7 @@ REDIS_POOL_SIZE=50
 REDIS_POOL_TIMEOUT_MS=2000
 ```
 
-`fluxibri devstack` searches for a container named `redis-stack` by default.
-Set `REDIS_CONTAINER_NAME` when using a different name.
+Bare‑Metal ist der Standard: Dev‑Up nutzt einen bereits laufenden Redis und startet ansonsten einen lokalen Prozess oder weicht auf freie Ports aus. Der Compose‑Weg (`fluxibri devstack`) sucht einen Container namens `redis-stack`. Setze `REDIS_CONTAINER_NAME`, wenn du einen anderen Namen verwendest.
 
 Apply these settings in `.env` and restart the stack so each client picks up the new limits.
 

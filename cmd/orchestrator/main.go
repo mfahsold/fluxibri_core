@@ -42,8 +42,10 @@ import (
 
 	"path/filepath"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	"github.com/spf13/viper"
+    pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+    honeyserver "github.com/mfahsold/llm_local/pkg/honeybadger/server"
+    honeypb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+    "github.com/spf13/viper"
 )
 
 func RunE() error {
@@ -188,10 +190,13 @@ func RunE() error {
 		return fmt.Errorf("init server: %w", err)
 	}
 
-	pb.RegisterLLMServiceServer(s, srv)
-	pb.RegisterNodeRegistryServer(s, nrSvc)
-	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
-	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
+    pb.RegisterLLMServiceServer(s, srv)
+    pb.RegisterNodeRegistryServer(s, nrSvc)
+    pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
+    pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
+    // Register Honey Badger negotiator on the same gRPC server
+    hb := &honeyserver.Server{}
+    honeypb.RegisterHoneyNegotiatorServer(s, hb)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
