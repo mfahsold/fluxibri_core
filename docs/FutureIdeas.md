@@ -8,10 +8,10 @@ updated: 2025-09-04
 ## Near‑Term Ideas (PRD 2025)
 *Wings tilt toward the closest thermals.*
 
-- Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans.
-- Retrieval & Knowledge: Mature `memvid` and wire a clean RedisSearch fallback path; add rebuild/compaction windows; optional Qdrant backend for remote stores.
+- Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans. Expose a simple `fluxibri energy budget --set` CLI and honour `POWER_BUDGET`. Map ENERGY_MODE to thread/offload profiles (eco/balanced/perf).
+- Retrieval & Knowledge: Plan Warp‑Core vector store (YCbCr compressed embeddings + √N tree) with hybrid BM25+FAISS mode; keep RedisSearch as stable default until Warp‑Core beta. Add rebuild/compaction windows; optional Qdrant backend for remote stores.
 - Models & Quality: Quantised small models as defaults; MoE routing heuristics later; longer context via paged KV where feasible.
-- UX & Ecosystem: CLI-first flows refined; Cline integration recipes; minimal policy examples for budget/privacy toggles.
+- UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
 
 Takeaway: Prioritise energy‑impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.
 
@@ -56,6 +56,16 @@ Takeaway: Prioritise energy‑impacting ideas and quality upgrades that align wi
   cmd.Run()
   ```
 - **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
+
+## Energy‑Efficient Inference — Research to Practice
+*Distill proven mechanisms into our stack.*
+
+- Quantization & Low‑Bit (BitNet, GPTQ/AWQ): prefer Q4/Q8 GGUF for CPU paths; evaluate AWQ for ONNX backends (Qwen/K2). Goal: −50–70% energy use on CPU.
+- MoE Sparsity: plan expert routing hooks in worker → orchestrate only needed experts across nodes.
+- Dynamic Offload: decide CPU↔GPU per ENERGY_MODE and live load; propagate as backend flags.
+- Adaptive Batching & Token Scheduling: pool small requests; consider speculative decoding once logits available.
+- Early‑Exit / Token Pruning: add optional confidence thresholds when backends expose logits.
+- Operator Fusion: keep leveraging fused kernels (llama.cpp); evaluate TVM/ORT fusions for ONNX paths.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*

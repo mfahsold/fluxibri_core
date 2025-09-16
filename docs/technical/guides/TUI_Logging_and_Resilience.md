@@ -10,10 +10,11 @@ A hummingbird remembers every wingbeat. Our TUIs now keep transcripts and stay r
 
 ## What’s Included
 
-- Persistent per‑run logs for Quick Up under `logs/quickup_YYYYMMDD-HHMMSS.log`.
-- Automatic PTY→pipes fallback during Build when no output arrives (~6 s).
+- Persistent per‑run logs for Quick Up under `logs/quickup_YYYYMMDD-HHMMSS.log` and for Ops TUIs (Doctor, Self‑Check, Dev‑Stack, Dev‑Up, Logs) under `logs/op_<slug>_YYYYMMDD-HHMMSS.log`.
+- Automatic PTY→pipes fallback during Build when no output arrives (~6 s); Ops TUIs also auto‑fallback after a short quiet window (~3 s) to ensure visibility in constrained terminals.
+ - A background LogHub tails compose/systemd logs continuously. The Logs view can be closed (`q`) without stopping the stream; a ring buffer shows recent lines when reopened. Filters (`o/r/w/a`) and `b` (bottom) improve navigation.
 - Time‑based partial flush (~250 ms) and 4 KiB size‑flush for newline‑less outputs.
-- Clear abort semantics: `q/Esc` then `y` (soft abort), `Q` for immediate hard abort.
+- Clear abort semantics: `q/Esc` aborts cleanly; `Q` forces an immediate hard abort. Input passthrough (`i`) to respond to child prompts during PTY phases (e.g., installs).
 - Discoverability: current step header, log path, input mode, and scroll % are visible.
 
 Takeaway: Users always see what’s happening and can stop it safely.
@@ -52,7 +53,7 @@ This keeps build progress visible and prevents “silent” UI stalls.
 
 - Scroll: arrows, PgUp/PgDn, Home/End, mouse wheel.
 - Input passthrough to child PTY: `i` (ON/OFF in legend).
-- Abort: `q/Esc` then `y` (soft); `Q` immediate hard abort.
+- Abort: `q/Esc` clean quit; `Q` immediate hard abort.
 
 ## Future Directions
 

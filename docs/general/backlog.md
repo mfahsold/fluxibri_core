@@ -37,18 +37,37 @@ Goal: Deliver a usable offline E2E path on one machine using existing components
 - Epic E2 — RAG Fallback (existing backends)
   - Task: Default to `CTX_STORE=redissearch` (current, stable backend). Make `memvid` optional; if present, allow explicit opt‑in via `CTX_STORE=memvid`. Provide sample docs under `context_builder/documents/` and document index build via `go run ./cmd/context_builder`.
   - Accept: On a mini‑corpus (≤ 100 docs), Recall@10 ≥ 0.80 and Retrieval P90 < 120 ms on RedisSearch; explicit `CTX_STORE=memvid` works when an index exists; backend is logged.
-- Epic E3 — Energy Mode Wiring
-  - Task: Run `cmd/energy_manager` and propagate mode changes to the orchestrator via `SetEnergyMode`. Document `ENERGY_ENDPOINT`, `ENG_*` envs and the override RPC.
-  - Accept: Mode propagation latency ≤ 2s from energy_manager to orchestrator (95th percentile) and `ENERGY_MODE` reflects latest value; override RPC persists across a cycle; unit test in `cmd/energy_manager/main_test.go:474` passes.
+- Epic E3 — Energy Mode & Budget Wiring
+  - Task: Run `cmd/energy_manager` and propagate mode changes to the orchestrator via `SetEnergyMode`. Add a CLI to set a global power budget (Honey Badger `UpdateBudget`). Document `ENERGY_ENDPOINT`, `ENG_*`, `POWER_BUDGET` and the override RPCs.
+  - Accept: Mode propagation latency ≤ 2s (P95); `fluxibri energy budget --set <v>` succeeds and logs the change; `POWER_BUDGET` appears in env defaults.
 - Epic E4 — Security & Config Defaults
   - Task: Add minimal TLS/secret guidance to docs; ensure Redis password is respected by services; keep mTLS optional.
   - Accept: Starting without `REDIS_PASSWORD` produces a single WARN and still runs locally; with password set, health checks use `-a` and succeed; config page lists `ENABLE_TLS`, `REDIS_*`, `RETRIEVER_*`, `ORCHESTRATOR_*`, model repo vars.
 - Epic E5 — Tests & CI Hooks
   - Task: Make sure `pre-commit` runs clean; run `go test ./... -tags llama` locally; keep coverage baseline note.
   - Accept: Local tests green; smoke run verifies `devstack` boot on amd64 and arm64 where available; coverage ≥ current baseline (do not regress).
-- Epic E6 — Telemetry & Logs (minimal)
-  - Task: Confirm Prometheus ports for orchestrator/retriever/worker are exposed by `dev-up`; ensure structured logs contain request/job IDs where present.
-  - Accept: Metrics ports appear in logs; basic `/metrics` responds on each component that exposes metrics; request/job IDs present in JSON logs where available.
+- Epic E6 — Telemetry, TUI KPIs & Logs (minimal)
+  - Task: Confirm Prometheus ports for orchestrator/retriever/worker are exposed by `dev-up`; ensure structured logs contain request/job IDs where present. TUI should meet PRD KPIs: p95 time‑to‑first‑log < 500 ms, transcripts persisted, PTY→pipe fallback.
+  - Accept: Metrics ports appear in logs; `/metrics` responds; op transcripts (`logs/op_*.log`) exist; VS Code PTY fallback triggers; first log < 500 ms on a dev laptop.
+
+## Epic E7 — Energy‑Efficient Inference
+*A thriftier wingbeat per token.*
+
+- Task: Integrate research‑backed mechanisms for energy efficiency:
+  - Quantization (BitNet/llama.cpp Q4/Q8), MoE sparsity, adaptive CPU/GPU offload.
+  - Adaptive batching / token scheduling; early‑exit on confident logits.
+  - Workload‑aware scheduling (eco/balanced/performance) mapped to threads/offload.
+- Accept:
+  - ECO mode reduces CPU threads; Dev‑Up path honors ENERGY_MODE.
+  - Pub/Sub token coalescing reduces message count without hurting UX.
+  - Roadmap captures MoE/offload/adaptive batching for future releases.
+
+### Tickets
+- INF-01 — ECO/Balanced thread caps in workers (DONE).
+- INF-02 — Coalesce token publishes during streaming (DONE).
+- INF-03 — Offload policy: auto-select CPU/GPU based on ENERGY_MODE.
+- INF-04 — Add optional early‑exit threshold when backend exposes logits.
+- INF-05 — Adaptive mini-batching for concurrent requests in worker.
 
 Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, energy manager, devstack) to ship a dependable offline path with clear knobs and quick checks.
 
@@ -59,6 +78,8 @@ Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, 
 - RET-02 — Ensure `emb_idx` via `redisutil.EnsureIndex`. Owner: Retriever
 - ✔ RET-03 — Mini-corpus and query examples under `context_builder/documents/`. Owner: Docs
 - EM-01 — energy_manager→orchestrator `SetEnergyMode` wiring. Owner: Energy
+- EM-02 — Global power budget CLI and `POWER_BUDGET` default. Owner: CLI/Energy
+- HB-01 — Negotiator `UpdateBudget` path receives value; server logs applied budget. Owner: Orchestrator
 - EM-02 — Override RPC + unit/integration tests (latency ≤ 2s P95). Owner: Energy
 - SEC-01 — Minimal TLS/Secrets page with `ENABLE_TLS`, `REDIS_*`, `RETRIEVER_*`, `ORCHESTRATOR_*`. Owner: Docs+Infra
 - SEC-02 — Redis password propagation in health checks/clients. Owner: Infra
