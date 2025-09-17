@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM golang:1.24 AS build
+FROM golang:1.25 AS build
 WORKDIR /src
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
 COPY --from=llama-build /src/build/libllama.a /src/build/libllama.a

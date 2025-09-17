@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# Request sudo privileges when not running as root
+# Compatibility shim exposing require_sudo via the shared library
 set -euo pipefail
 
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
 require_sudo() {
-  if [[ $(id -u) -ne 0 ]]; then
-    if command -v sudo >/dev/null; then
-      sudo -v
-    else
-      echo "✗ sudo not found" >&2
-      return 1
-    fi
-  fi
+  flux_require_sudo "$@"
 }

@@ -8,7 +8,7 @@ _A nimble hummingbird flits above the workbench, sorting the building blocks._ T
 
 ## Starting Point
 - Goal: `fluxibri devstack --build` should create and start all images on a Raspberry Pi 5.
-- Buildx 0.11+, the Docker Compose plugin and Go 1.24 were installed, but the Buildx configuration was missing.
+- Buildx 0.11+, the Docker Compose plugin and Go 1.25 were installed, but the Buildx configuration was missing.
 
 ## Issues and Fixes
 - **Missing dependencies:** `fluxibri check --strict` reported an outdated Compose plugin. After running `fluxibri install --yes` the check succeeded.

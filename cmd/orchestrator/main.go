@@ -42,10 +42,11 @@ import (
 
 	"path/filepath"
 
-    pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-    honeyserver "github.com/mfahsold/llm_local/pkg/honeybadger/server"
-    honeypb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
-    "github.com/spf13/viper"
+	honeyserver "github.com/mfahsold/llm_local/pkg/honeybadger/server"
+	honeypb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
+	"strings"
 )
 
 func RunE() error {
@@ -190,13 +191,13 @@ func RunE() error {
 		return fmt.Errorf("init server: %w", err)
 	}
 
-    pb.RegisterLLMServiceServer(s, srv)
-    pb.RegisterNodeRegistryServer(s, nrSvc)
-    pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
-    pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
-    // Register Honey Badger negotiator on the same gRPC server
-    hb := &honeyserver.Server{}
-    honeypb.RegisterHoneyNegotiatorServer(s, hb)
+	pb.RegisterLLMServiceServer(s, srv)
+	pb.RegisterNodeRegistryServer(s, nrSvc)
+	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
+	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
+	// Register Honey Badger negotiator on the same gRPC server
+	hb := &honeyserver.Server{}
+	honeypb.RegisterHoneyNegotiatorServer(s, hb)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
@@ -327,6 +328,17 @@ func syncModels(specs []modelSpec, registry string, digests map[string]string) {
 func startModelSync(specs []modelSpec, registry string, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 	digests := make(map[string]string)
+	// If no HF token is available and specs target Hugging Face, skip sync to
+	// avoid repeated 401 noise. Users can run 'fluxibri model env --download'
+	// or set HF_TOKEN to enable automatic sync later.
+	if os.Getenv("HF_TOKEN") == "" {
+		for _, m := range specs {
+			if strings.Contains(registry, "huggingface.co") || strings.Contains(m.repo, "huggingface.co") {
+				logging.Logger.Sugar().Warn("HF_TOKEN not set; skipping model auto-sync. Run 'huggingface-cli login' or set HF_TOKEN, or run 'fluxibri model env --download'.")
+				return cancel
+			}
+		}
+	}
 	check := func() { syncModels(specs, registry, digests) }
 	check()
 	go func() {

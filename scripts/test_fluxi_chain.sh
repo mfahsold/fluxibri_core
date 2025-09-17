@@ -25,7 +25,7 @@ stub_go(){
   cat <<'EOS' >"$stubdir/go"
 #!/usr/bin/env bash
 if [[ $1 == version ]]; then
-  echo "go version go1.24.0 linux/amd64"
+  echo "go version go1.25.1 linux/amd64"
 else
   echo stub go "$@" >&2
 fi

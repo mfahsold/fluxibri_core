@@ -101,17 +101,6 @@ func (r *RedisRegistry) List() []NodeEntry {
 	return res
 }
 
-func timeFromMap(m map[string]string, key string) (int64, error) {
-	if v, ok := m[key]; ok {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			return 0, err
-		}
-		return n, nil
-	}
-	return 0, errors.New("missing")
-}
-
 // Delete removes a node entry.
 func (r *RedisRegistry) Delete(name string) error {
 	ctx := context.Background()

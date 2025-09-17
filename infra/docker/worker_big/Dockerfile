@@ -8,7 +8,7 @@ COPY ./proto ./proto
 
 # build Go worker binary
 # syntax=docker/dockerfile:1.4
-FROM golang:1.24 AS gobuild
+FROM golang:1.25 AS gobuild
 WORKDIR /src
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
 COPY --from=llama-build /src/build/libllama.a /src/build/libllama.a

@@ -30,11 +30,15 @@ func workerName() string {
 func waitForBackchannel()                           { simpleworker.WaitClient() }
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
+// reference optional helper for optional backchannel usage
+var _ = sendBackchannelRequest
+
 func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}
 	defer logging.Shutdown()
+	defer waitForBackchannel()
 
 	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
 	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")

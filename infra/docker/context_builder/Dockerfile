@@ -8,7 +8,7 @@ COPY ./proto ./proto
 
 # build Go context builder binary
 # syntax=docker/dockerfile:1.4
-FROM golang:1.24 AS gobuild
+FROM golang:1.25 AS gobuild
 WORKDIR /src
 # include third_party go module files for local replace directives
 COPY go.mod go.sum ./

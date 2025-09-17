@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Silences mise idiomatic version file warnings
+# Compatibility shim – source shared helpers and silence mise warnings
 set -euo pipefail
 
-if command -v mise >/dev/null; then
-  mise settings add idiomatic_version_file_enable_tools python >/dev/null 2>&1
-fi
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+flux_silence_mise

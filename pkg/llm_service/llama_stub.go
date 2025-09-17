@@ -6,6 +6,8 @@ import "fmt"
 
 type llamaService struct{}
 
+var _ Service = (*llamaService)(nil)
+
 // NewLLama reports that the llama.cpp backend is unavailable when the project
 // was built without CGO support.
 func NewLLama(string) (Service, error) {

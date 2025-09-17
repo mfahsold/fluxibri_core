@@ -28,7 +28,7 @@
   <!-- ========================================================= -->
   <architecture>
     <layer id="cli">
-      <text>Go 1.24 CLI (`fluxibri`) – command bus & developer UX.</text>
+      <text>Go 1.25 CLI (`fluxibri`) – command bus & developer UX.</text>
       <implLanguage>go</implLanguage>
       <entrypoints>
         <cmd>./fluxibri devstack</cmd>
@@ -94,7 +94,7 @@
 
     <item id="goVersionMismatch">
       <layerRef>cli,services</layerRef>
-      <text>Go workspaces require `go 1.24`, older distros ship 1.22.  On mismatch builds die: “invalid go version ‘1.24.3’”.</text>
+      <text>Go workspaces require `go 1.25`, older distros ship 1.22.  On mismatch builds die: “invalid go version ‘1.25.1’”.</text>
       <mitigation>Pin go via asdf‑toolchain or Go Version Manager in bootstrap.</mitigation>
     </item>
 
@@ -160,7 +160,7 @@
     <guide id="minimalBuild_arm64">
       <steps>
         <step>sudo apt install -y build-essential cmake git pkg-config</step>
-        <step>export GO_VERSION=1.24.3 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
+        <step>export GO_VERSION=1.25.1 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
         <step>git clone https://github.com/mfahsold/llm_local && cd llm_local</step>
         <step>./scripts/bootstrap_deps.sh  # installs libcurl, faiss-lite, cmake</step>
         <step>fluxibri devstack --build && ./fluxibri up</step>

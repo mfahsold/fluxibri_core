@@ -7,17 +7,6 @@ import (
 	"gonum.org/v1/gonum/mat"
 )
 
-// firstComponent returns the first principal component of the given embeddings.
-// Embeddings must all share the same dimensionality. The result slice has the
-// same length and is normalised to unit length.
-func firstComponent(embeds [][]float32) ([]float64, error) {
-	pcs, err := pcaComponents(embeds, 1)
-	if err != nil {
-		return nil, err
-	}
-	return pcs[0], nil
-}
-
 // pcaComponents extracts the first n principal components from the given
 // embeddings. The returned components are normalised to unit length.
 func pcaComponents(embeds [][]float32, n int) ([][]float64, error) {

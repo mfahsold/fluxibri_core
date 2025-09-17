@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Simple smoke test sequence for local development
 set -euo pipefail
-cd "$(dirname "$0")/.."
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+cd "$(flux_repo_root)"
 
 source scripts/check_go_version.sh
 

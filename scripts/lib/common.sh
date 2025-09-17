@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Common utilities shared by Fluxibri shell scripts
+
+# Guard against multiple sourcing
+if [[ -n "${__FLUX_COMMON_SOURCED:-}" ]]; then
+  return 0
+fi
+__FLUX_COMMON_SOURCED=1
+
+# shellcheck disable=SC2034
+FLUX_COMMON_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FLUX_REPO_ROOT="${FLUX_REPO_ROOT:-$(cd "$FLUX_COMMON_LIB_DIR/.." && pwd)}"
+
+flux_repo_root() {
+  printf '%s' "$FLUX_REPO_ROOT"
+}
+
+flux_log_info() {
+  printf 'ℹ️  %s\n' "$*"
+}
+
+flux_log_warn() {
+  printf '⚠️  %s\n' "$*" >&2
+}
+
+flux_log_error() {
+  printf '❌ %s\n' "$*" >&2
+}
+
+flux_log_success() {
+  printf '✅ %s\n' "$*"
+}
+
+flux_die() {
+  flux_log_error "$*"
+  exit 1
+}
+
+flux_require_command() {
+  local missing=0 cmd
+  for cmd in "$@"; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      flux_log_error "Required command '$cmd' not found"
+      missing=1
+    fi
+  done
+  (( missing == 0 )) || exit 1
+}
+
+flux_require_sudo() {
+  if [[ $(id -u) -ne 0 ]]; then
+    if command -v sudo >/dev/null 2>&1; then
+      sudo -v
+    else
+      flux_die "sudo not available"
+    fi
+  fi
+}
+
+flux_script_dir() {
+  local depth="${1:-0}"
+  local src="${BASH_SOURCE[$depth]}"
+  if [[ -z "$src" ]]; then
+    printf '.'
+    return 0
+  fi
+  cd "$(dirname "$src")" && pwd
+}
+
+flux_run_step() {
+  local title="$1"; shift || true
+  local start_ts
+  start_ts=$(date +%s)
+  printf '▶ %s\n' "$title"
+  if [[ $# -eq 0 ]]; then
+    flux_log_warn "flux_run_step called without a command"
+    return 0
+  fi
+  ( "$@" ) &
+  local pid=$!
+  local i=0
+  while kill -0 "$pid" 2>/dev/null; do
+    (( i++ ))
+    if (( i % 10 == 0 )); then
+      printf '.'
+    fi
+    sleep 0.1
+  done
+  wait "$pid"; local rc=$?
+  local dur=$(( $(date +%s) - start_ts ))
+  if (( rc == 0 )); then
+    printf '\r   done in %ss\n' "$dur"
+  else
+    printf '\r   failed in %ss\n' "$dur"
+  fi
+  return "$rc"
+}
+
+flux_run_step_sh() {
+  local title="$1"; shift || true
+  local cmd="$*"
+  flux_run_step "$title" bash -lc "$cmd"
+}
+
+flux_silence_mise() {
+  if command -v mise >/dev/null 2>&1; then
+    mise settings add idiomatic_version_file_enable_tools python >/dev/null 2>&1 || true
+  fi
+}
+
+flux_load_dotenv() {
+  local file="${1:-.env}"
+  if [[ -f "$file" ]]; then
+    set +u
+    set -o allexport
+    # shellcheck disable=SC1090
+    source "$file"
+    set +o allexport
+    set -u
+  fi
+}
+
+flux_ensure_dir() {
+  local dir="$1"
+  mkdir -p "$dir"
+}
+
+flux_abs_path() {
+  local target="$1"
+  if command -v realpath >/dev/null 2>&1; then
+    realpath "$target"
+  else
+    readlink -f "$target"
+  fi
+}

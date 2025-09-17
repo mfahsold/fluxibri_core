@@ -40,7 +40,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find go: %v", err)
 	}
-	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.24.1 linux/amd64; exit 0; fi\nexec "+realGo+" \"$@\"\n")
+	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo+" \"$@\"\n")
 	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
@@ -112,7 +112,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find go: %v", err)
 	}
-	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.24.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
+	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
 
 	cleanup := testhelpers.WithPath(t, binDir)
 	defer cleanup()

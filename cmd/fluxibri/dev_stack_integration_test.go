@@ -33,7 +33,7 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 	for _, tname := range tools {
 		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
 	}
-	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"))
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)
@@ -80,7 +80,7 @@ func TestRunDevStackSkipModelSetup(t *testing.T) {
 	for _, tname := range tools {
 		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
 	}
-	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"))
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)
@@ -133,7 +133,7 @@ func TestRunDevStackProbeOffline(t *testing.T) {
 	for _, tname := range tools {
 		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
 	}
-	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"))
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)
@@ -175,7 +175,7 @@ func TestRunDevStackProbeError(t *testing.T) {
 	for _, tname := range tools {
 		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
 	}
-	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"))
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)
@@ -232,7 +232,7 @@ func TestRunDevStackModelCache(t *testing.T) {
 	for _, tname := range tools {
 		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
 	}
-	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"))
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)

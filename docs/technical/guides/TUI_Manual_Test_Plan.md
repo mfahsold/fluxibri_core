@@ -1,7 +1,7 @@
 ---
 title: TUI Manual Test Plan
 summary: Hands-on checks for Logs, Self‑Check, Quick Up Wizard, Dev Up logs, and Honey Badger budget
-updated: 2025-09-16
+updated: 2026-10-15
 ---
 
 # TUI Manual Test Plan
@@ -50,5 +50,15 @@ updated: 2025-09-16
 - Expect: orchestrator logs show "[honeybadger] power budget set to 120.000".
 - Metrics: open `http://localhost:PORT/metrics` (see logs for port) → contains `power_budget 120`.
 
-Takeaway: The TUI now keeps logs streaming in the background, summarises self‑check results, validates worker/controller inputs, tees service logs for diagnosis, and exposes a simple power budget path for Honey Badger.
+Takeaway: The TUI now keeps logs streaming in the background, summarises self-check results, validates worker/controller inputs, tees service logs for diagnosis, and exposes a simple power budget path for Honey Badger.
 
+## 6) Monitor — Redis/Retriever/Orchestrator pulse check
+- Run: `./fluxibri up` → “Monitor”.
+- Expect: header spinner, three rows (Redis, Retriever, Orchestrator) and a footer legend showing `q/Esc` only.
+- Behaviour:
+  - Within the first refresh, Redis shows ✔ when `redis.NewClient().Ping` succeeds; incorrect passwords bubble up inline.
+  - Retriever row displays the resolved address from `resolveRetrieverAddrInteractive()` and transitions to ✔ when gRPC health returns `SERVING`.
+  - Orchestrator row shows ✔ once `LLMService.Ping` succeeds; failures keep the spinner and print the gRPC error message.
+- Quit with `q` -> returns to the main menu immediately.
+
+Takeaway: Operators can confirm the control plane is alive without tailing logs.

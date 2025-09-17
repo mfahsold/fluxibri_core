@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-script_dir="$(dirname "$0")"
-# shellcheck disable=SC1090
-source "$script_dir/redis_helpers.sh"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/lib/redis.sh"
 
-# load environment variables safely
-set +u
-if [ -f .env ]; then
-  set -o allexport
-  source .env
-  set +o allexport
-fi
-set -u
+
+flux_load_dotenv .env
 
 name=$(redis_container_name)
 echo "▶ ensure $name container"
@@ -35,26 +31,8 @@ fi
 # ensure persistent volume
 docker volume create redis_data >/dev/null
 
-REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
-# resolve to an absolute path when possible
-if command -v realpath >/dev/null; then
-  REDIS_CONF_PATH=$(realpath "$REDIS_CONF_PATH")
-else
-  REDIS_CONF_PATH=$(readlink -f "$REDIS_CONF_PATH")
-fi
-# docker treats plain strings without a leading './' or '/' as named volumes
-case "$REDIS_CONF_PATH" in
-  /*|./*) ;;
-  *) REDIS_CONF_PATH="$(pwd)/$REDIS_CONF_PATH" ;;
-esac
-if [ ! -e "$REDIS_CONF_PATH" ]; then
-  echo "redis.conf not found: $REDIS_CONF_PATH" >&2
-  exit 1
-fi
-if [ -d "$REDIS_CONF_PATH" ]; then
-  echo "redis.conf path is a directory: $REDIS_CONF_PATH" >&2
-  exit 1
-fi
+REDIS_CONF_PATH="${REDIS_CONF:-$(flux_repo_root)/redis.conf}"
+REDIS_CONF_PATH="$(flux_redis_resolve_conf "$REDIS_CONF_PATH")"
 health_cmd="redis-cli ping"
 # Pick desired port: argument > env REDIS_PORT > default
 port="${1:-${REDIS_PORT:-6379}}"

@@ -1,0 +1,20 @@
+2025-09-16T23:26:24+02:00	FATAL	fluxibri/main.go:2531	missing prerequisites: SMALL_MODEL_PATH not set; third_party/llama.cpp/build/amd64/libggml-cpu.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2531
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-17T07:26:52+02:00	FATAL	fluxibri/main.go:2531	missing prerequisites: SMALL_MODEL_PATH not set; third_party/llama.cpp/build/amd64/libggml-cpu.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2531
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-17T08:00:59+02:00	FATAL	fluxibri/main.go:2531	missing prerequisites: SMALL_MODEL_PATH not set; third_party/llama.cpp/build/amd64/libggml-cpu.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2531
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-17T08:43:32+02:00	FATAL	fluxibri/main.go:2531	missing prerequisites: SMALL_MODEL_PATH not set; third_party/llama.cpp/build/amd64/libggml-cpu.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2531
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285

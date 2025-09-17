@@ -58,11 +58,11 @@ type proc struct {
 }
 
 func startProcess(cmd *exec.Cmd) (*proc, error) {
-    cmd.Stdout = os.Stdout
-    cmd.Stderr = os.Stderr
-    if cmd.Stdin == nil {
-        cmd.Stdin = os.Stdin
-    }
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if cmd.Stdin == nil {
+		cmd.Stdin = os.Stdin
+	}
 	if len(cmd.Env) == 0 {
 		cmd.Env = os.Environ()
 	}
@@ -77,26 +77,26 @@ func startProcess(cmd *exec.Cmd) (*proc, error) {
 // startProcessLogged starts cmd and tees stdout/stderr to on-disk service logs
 // under logs/serv_<name>_YYYYMMDD-HHMMSS.log while printing to console.
 func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
-    _ = os.MkdirAll("logs", 0o755)
-    ts := time.Now().Format("20060102-150405")
-    path := filepath.Join("logs", fmt.Sprintf("serv_%s_%s.log", name, ts))
-    f, _ := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-    if cmd.Stdin == nil {
-        cmd.Stdin = os.Stdin
-    }
-    if f != nil {
-        cmd.Stdout = io.MultiWriter(os.Stdout, f)
-        cmd.Stderr = io.MultiWriter(os.Stderr, f)
-    } else {
-        cmd.Stdout = os.Stdout
-        cmd.Stderr = os.Stderr
-    }
-    if err := cmd.Start(); err != nil {
-        return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
-    }
-    p := &proc{cmd: cmd, done: make(chan error, 1)}
-    go func() { p.done <- cmd.Wait() }()
-    return p, nil
+	_ = os.MkdirAll("logs", 0o755)
+	ts := time.Now().Format("20060102-150405")
+	path := filepath.Join("logs", fmt.Sprintf("serv_%s_%s.log", name, ts))
+	f, _ := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if cmd.Stdin == nil {
+		cmd.Stdin = os.Stdin
+	}
+	if f != nil {
+		cmd.Stdout = io.MultiWriter(os.Stdout, f)
+		cmd.Stderr = io.MultiWriter(os.Stderr, f)
+	} else {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
+	}
+	p := &proc{cmd: cmd, done: make(chan error, 1)}
+	go func() { p.done <- cmd.Wait() }()
+	return p, nil
 }
 
 // resolveRetrieverAddrInteractive tries to find a reachable retriever address.
@@ -344,57 +344,57 @@ func ensureModelCache() error {
 }
 
 func buildRedisArgs(bin, conf string, port int) ([]string, error) {
-    args := []string{bin}
-    if conf != "" {
-        if _, err := os.Stat(conf); err != nil {
-            return nil, fmt.Errorf("redis config '%s' not found", conf)
-        }
-        args = append(args, conf)
-    }
-    args = append(args, "--port", strconv.Itoa(port))
-    // Only set --dir when no external config is provided. When using a
-    // config file, the 'dir' there should be authoritative (we rewrite it
-    // via ensureLocalRedisConf for bare‑metal runs).
-    if conf == "" {
-        dataDir := filepath.Join(".", "redis_data")
-        args = append(args, "--dir", dataDir)
-    }
+	args := []string{bin}
+	if conf != "" {
+		if _, err := os.Stat(conf); err != nil {
+			return nil, fmt.Errorf("redis config '%s' not found", conf)
+		}
+		args = append(args, conf)
+	}
+	args = append(args, "--port", strconv.Itoa(port))
+	// Only set --dir when no external config is provided. When using a
+	// config file, the 'dir' there should be authoritative (we rewrite it
+	// via ensureLocalRedisConf for bare‑metal runs).
+	if conf == "" {
+		dataDir := filepath.Join(".", "redis_data")
+		args = append(args, "--dir", dataDir)
+	}
 
-    _ = bin // modules now baked into redis-stack image
-    return args, nil
+	_ = bin // modules now baked into redis-stack image
+	return args, nil
 }
 
 // ensureLocalRedisConf rewrites the provided Redis config so that the 'dir'
 // points to the specified dataDir. This avoids using '/data' from the Docker
 // config when running bare-metal. Returns the path to the rewritten config.
 func ensureLocalRedisConf(conf, dataDir string) (string, error) {
-    b, err := os.ReadFile(conf)
-    if err != nil {
-        return "", err
-    }
-    lines := strings.Split(string(b), "\n")
-    out := make([]string, 0, len(lines))
-    replaced := false
-    for _, ln := range lines {
-        t := strings.TrimSpace(ln)
-        if strings.HasPrefix(t, "dir ") {
-            out = append(out, "dir "+dataDir)
-            replaced = true
-            continue
-        }
-        out = append(out, ln)
-    }
-    if !replaced {
-        out = append(out, "dir "+dataDir)
-    }
-    if err := os.MkdirAll("redis_data", 0o755); err != nil {
-        return "", err
-    }
-    outPath := filepath.Join("redis_data", "redis_local.conf")
-    if err := os.WriteFile(outPath, []byte(strings.Join(out, "\n")), 0o644); err != nil {
-        return "", err
-    }
-    return outPath, nil
+	b, err := os.ReadFile(conf)
+	if err != nil {
+		return "", err
+	}
+	lines := strings.Split(string(b), "\n")
+	out := make([]string, 0, len(lines))
+	replaced := false
+	for _, ln := range lines {
+		t := strings.TrimSpace(ln)
+		if strings.HasPrefix(t, "dir ") {
+			out = append(out, "dir "+dataDir)
+			replaced = true
+			continue
+		}
+		out = append(out, ln)
+	}
+	if !replaced {
+		out = append(out, "dir "+dataDir)
+	}
+	if err := os.MkdirAll("redis_data", 0o755); err != nil {
+		return "", err
+	}
+	outPath := filepath.Join("redis_data", "redis_local.conf")
+	if err := os.WriteFile(outPath, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+		return "", err
+	}
+	return outPath, nil
 }
 
 func buildDockerRedisArgs(port int) []string {
@@ -407,9 +407,14 @@ func buildDockerRedisArgs(port int) []string {
 		"-p", fmt.Sprintf("%d:6379", port),
 		"-v", "./redis.conf:/redis.conf:ro",
 		"-v", "redis_data:/data",
-		"--health-cmd=redis-cli ping", "--health-interval=10s",
+		"-e", "REDIS_PASSWORD",
+		"--health-cmd=redis-cli ping",
+		"--health-interval=10s",
+		"--health-retries=10",
+		"--health-start-period=30s",
 		"redis/redis-stack-server:latest",
-		"redis-stack-server", "/redis.conf",
+		"sh", "-c",
+		"grep -v '^bind 127\\.0\\.0\\.1' /redis.conf | grep -v '^bind ::1' > /tmp/redis.conf && echo 'bind 0.0.0.0' >> /tmp/redis.conf && if [ -n \"$REDIS_PASSWORD\" ]; then echo \"requirepass $REDIS_PASSWORD\" >> /tmp/redis.conf; fi; redis-stack-server /tmp/redis.conf",
 	)
 	return args
 }
@@ -481,47 +486,47 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 // orchestrator, worker). Falls back to `go run` when build fails to keep
 // behavior compatible.
 func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-    // Determine tags based on backend
-    var tags []string
-    switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
-    case "onnx":
-        tags = append(tags, "onnx")
-    case "", "llama.cpp", "llama":
-        tags = append(tags, "llama")
-    case "bitnet":
-        tags = append(tags, "bitnet")
-    }
-    base := filepath.Base(subCmd)
-    outDir := filepath.Join("build")
-    _ = os.MkdirAll(outDir, 0o755)
-    out := filepath.Join(outDir, base)
-    // Build binary
-    buildArgs := []string{"build", "-o", out}
-    if len(tags) > 0 {
-        buildArgs = append(buildArgs, "-tags="+strings.Join(tags, ","))
-    }
-    buildArgs = append(buildArgs, subCmd)
-    bcmd := execCommand("go", buildArgs...)
-    bcmd.Env = os.Environ()
-    if debug {
-        fmt.Println("DBG build:", strings.Join(bcmd.Args, " "))
-    }
-    if err := bcmd.Run(); err != nil {
-        // Fallback to go run on build error
-        if debug {
-            fmt.Println("DBG build failed, falling back to go run:", err)
-        }
-        return startGoProcess(subCmd, extraEnv, debug, args...)
-    }
-    // Start the compiled binary with service log tee
-    cmd := execCommand(out, args...)
-    env := os.Environ()
-    for k, v := range extraEnv {
-        env = append(env, fmt.Sprintf("%s=%s", k, v))
-    }
-    cmd.Env = env
-    baseName := filepath.Base(subCmd)
-    return startProcessLogged(baseName, cmd)
+	// Determine tags based on backend
+	var tags []string
+	switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
+	case "onnx":
+		tags = append(tags, "onnx")
+	case "", "llama.cpp", "llama":
+		tags = append(tags, "llama")
+	case "bitnet":
+		tags = append(tags, "bitnet")
+	}
+	base := filepath.Base(subCmd)
+	outDir := filepath.Join("build")
+	_ = os.MkdirAll(outDir, 0o755)
+	out := filepath.Join(outDir, base)
+	// Build binary
+	buildArgs := []string{"build", "-o", out}
+	if len(tags) > 0 {
+		buildArgs = append(buildArgs, "-tags="+strings.Join(tags, ","))
+	}
+	buildArgs = append(buildArgs, subCmd)
+	bcmd := execCommand("go", buildArgs...)
+	bcmd.Env = os.Environ()
+	if debug {
+		fmt.Println("DBG build:", strings.Join(bcmd.Args, " "))
+	}
+	if err := bcmd.Run(); err != nil {
+		// Fallback to go run on build error
+		if debug {
+			fmt.Println("DBG build failed, falling back to go run:", err)
+		}
+		return startGoProcess(subCmd, extraEnv, debug, args...)
+	}
+	// Start the compiled binary with service log tee
+	cmd := execCommand(out, args...)
+	env := os.Environ()
+	for k, v := range extraEnv {
+		env = append(env, fmt.Sprintf("%s=%s", k, v))
+	}
+	cmd.Env = env
+	baseName := filepath.Base(subCmd)
+	return startProcessLogged(baseName, cmd)
 }
 
 func waitForPort(addr string, timeout time.Duration) error {
@@ -564,17 +569,85 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 			if cmd != nil && processAlive(cmd) {
 				_ = cmd.Process.Kill()
 			}
-			return errors.New("redis not reachable on localhost")
+			return fmt.Errorf("redis not reachable on %s:%d", host, port)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 }
 
 func runDevUp(debug bool) {
+	if st, err := readDevUpState(); err == nil {
+		entries := activeStateEntries(st)
+		autoClean := os.Getenv("FLUXIBRI_AUTO_CLEAN") == "1" || !isTTY()
+		if len(entries) > 0 {
+			fmt.Println("⚠️  Found a previous Dev Up run:")
+			for _, entry := range entries {
+				fmt.Println("   " + entry)
+			}
+			proceed := autoClean
+			if autoClean {
+				fmt.Println("Attempting to stop the previous run automatically …")
+			} else {
+				proceed = askYes("Stop the previous run now? [Y/n] ")
+			}
+			if proceed {
+				if err := stopDevUpState(st, os.Stdout); err != nil {
+					fmt.Printf("⚠️  cleanup failed: %v\n", err)
+					fmt.Printf("State kept at %s\n", statePath())
+					os.Exit(1)
+				}
+				removeDevUpState()
+				fmt.Println("Previous Dev Up run stopped. Continuing …")
+			} else {
+				fmt.Println("Aborting. Run 'fluxibri dev-down' to stop the existing stack.")
+				os.Exit(1)
+			}
+		} else {
+			removeDevUpState()
+		}
+	}
+	// Load env and export CGO flags early so child builds can link llama
+	if err := config.LoadAll(); err != nil {
+		logging.Logger.Sugar().Warnf("load env: %v", err)
+	}
+	if err := config.WriteLocalEnv(); err != nil {
+		logging.Logger.Sugar().Warnf("write llama env: %v", err)
+	}
+	// Ensure PKG_CONFIG_PATH contains the local llama.pc path
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+		if absPC, err := filepath.Abs(pcDir); err == nil {
+			cur := os.Getenv("PKG_CONFIG_PATH")
+			if cur == "" {
+				_ = os.Setenv("PKG_CONFIG_PATH", absPC)
+			} else if !strings.Contains(cur, absPC) {
+				_ = os.Setenv("PKG_CONFIG_PATH", absPC+":"+cur)
+			}
+		}
+	}
 	config.ApplyCGOEnv()
+	// Default to energy‑saving mode unless explicitly set
+	if os.Getenv("ENERGY_MODE") == "" {
+		_ = os.Setenv("ENERGY_MODE", "eco")
+	}
 	if config.DevUpTest() == "init" {
 		return
 	}
+	// simple step recorder
+	type step struct {
+		name string
+		dur  time.Duration
+	}
+	steps := make([]step, 0, 6)
+	prev := time.Now()
+
 	// set the Prometheus port
 	promPort := config.PrometheusPortInt()
 	if !portutil.IsFree(promPort) {
@@ -584,6 +657,8 @@ func runDevUp(debug bool) {
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	logging.Logger.Sugar().Infof("[dev-up] Prometheus exporter on port %d", promPort)
 	logBootBar("metrics configured", 1, 6)
+	steps = append(steps, step{"metrics configured", time.Since(prev)})
+	prev = time.Now()
 	orchProm := portutil.FindFree()
 	retrProm := portutil.FindFree()
 	workerProm := portutil.FindFree()
@@ -608,6 +683,8 @@ func runDevUp(debug bool) {
 	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
 	logging.Logger.Sugar().Infof("[dev-up] retriever on port %d", retrPort)
 	logBootBar("service ports assigned", 2, 6)
+	steps = append(steps, step{"service ports assigned", time.Since(prev)})
+	prev = time.Now()
 
 	// Ensure that Go is available
 	goBin, err := exec.LookPath(config.GoBinary())
@@ -617,6 +694,8 @@ func runDevUp(debug bool) {
 	logging.Logger.Sugar().Infof("[dev-up] using go binary at %s", goBin)
 
 	var redisProc *proc
+	redisWasContainer := false
+	redisContainerName := config.RedisContainerName()
 	skipRedis := config.RedisSkipStart()
 	host := config.RedisHost()
 	rport := config.RedisPort()
@@ -645,6 +724,8 @@ func runDevUp(debug bool) {
 		if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
 			logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after extended timeout: %v", err)
 		}
+		steps = append(steps, step{"redis ready", time.Since(prev)})
+		prev = time.Now()
 	} else {
 		redisBin := config.RedisServerBin()
 		useDocker := redisBin == ""
@@ -662,7 +743,7 @@ func runDevUp(debug bool) {
 			if err := pullCmd.Run(); err != nil {
 				logging.Logger.Sugar().Fatalf("[dev-up] unable to pull redis image: %v", err)
 			}
-			logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
+			logging.Logger.Sugar().Infof("[dev-up] starting %s container", redisContainerName)
 			if err := os.MkdirAll("redis_data", 0o755); err != nil {
 				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
 			}
@@ -670,38 +751,43 @@ func runDevUp(debug bool) {
 			if err != nil {
 				logging.Logger.Sugar().Fatal(err)
 			}
+			redisWasContainer = true
 			// Wait for Redis, ignoring docker run process exit (extended timeout)
 			if err := waitForRedis(nil, host, rport, 60*time.Second); err != nil {
 				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
 			}
-        } else {
-            conf := config.RedisConf()
-            if conf != "" {
-                // Rewrite config 'dir' to the local data directory to avoid '/data'
-                // from container-oriented configs.
-                dataDir, _ := filepath.Abs(filepath.Join(".", "redis_data"))
-                if rc, err := ensureLocalRedisConf(conf, dataDir); err == nil {
-                    logging.Logger.Sugar().Infof("[dev-up] using redis config %s (sanitized for %s)", rc, dataDir)
-                    conf = rc
-                } else {
-                    logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
-                }
-            }
-            redisArgs, err := buildRedisArgs(redisBin, conf, rport)
-            if err != nil {
-                logging.Logger.Sugar().Fatal(err)
-            }
-            if err := os.MkdirAll("redis_data", 0o755); err != nil {
-                logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
-            }
-            redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
-            if err != nil {
-                logging.Logger.Sugar().Fatal(err)
-            }
+			steps = append(steps, step{"redis ready", time.Since(prev)})
+			prev = time.Now()
+		} else {
+			conf := config.RedisConf()
+			if conf != "" {
+				// Rewrite config 'dir' to the local data directory to avoid '/data'
+				// from container-oriented configs.
+				dataDir, _ := filepath.Abs(filepath.Join(".", "redis_data"))
+				if rc, err := ensureLocalRedisConf(conf, dataDir); err == nil {
+					logging.Logger.Sugar().Infof("[dev-up] using redis config %s (sanitized for %s)", rc, dataDir)
+					conf = rc
+				} else {
+					logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
+				}
+			}
+			redisArgs, err := buildRedisArgs(redisBin, conf, rport)
+			if err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
+			if err := os.MkdirAll("redis_data", 0o755); err != nil {
+				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
+			}
+			redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
+			if err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
 			// Wait for Redis server startup (extended timeout)
 			if err := waitForRedis(redisProc.cmd, host, rport, 60*time.Second); err != nil {
 				logging.Logger.Sugar().Fatalf("[dev-up] Redis not reachable after timeout: %v", err)
 			}
+			steps = append(steps, step{"redis ready", time.Since(prev)})
+			prev = time.Now()
 		}
 	}
 	// CTX_STORE currently supports "memvid" or "redissearch".
@@ -721,17 +807,47 @@ func runDevUp(debug bool) {
 		logging.Logger.Sugar().Infof("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
 	}
 
+	// Ensure required models from .env exist before starting services
+	ensureModel := func(envKey string) bool {
+		p := strings.TrimSpace(os.ExpandEnv(viper.GetString(envKey)))
+		if p == "" {
+			return true
+		}
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return true
+		}
+		logging.Logger.Sugar().Infof("[dev-up] %s missing: %s", envKey, p)
+		return false
+	}
+	haveSmall := ensureModel("SMALL_MODEL_PATH")
+	haveMicro := ensureModel("MICRO_MODEL_PATH")
+	haveBig := ensureModel("BIG_MODEL_PATH")
+	needModels := !haveSmall || !haveMicro || !haveBig
+	if needModels {
+		logging.Logger.Sugar().Info("[dev-up] fetching models defined in .env …")
+		c := execCommand(os.Args[0], "model", "env", "--download")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		c.Stdin = os.Stdin
+		if err := c.Run(); err != nil {
+			logging.Logger.Sugar().Warnf("[dev-up] model fetch failed: %v", err)
+		} else {
+			// Reload env so paths from model env are visible
+			_ = config.LoadAll()
+		}
+	}
+
 	// helper to start Go processes with debug enabled
-    startSvc := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
-        return buildOrRunBinary(subCmd, extraEnv, debug, args...)
-    }
+	startSvc := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
+		return buildOrRunBinary(subCmd, extraEnv, debug, args...)
+	}
 
 	llamaLib := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH, "libllama.a")
 	if _, err := os.Stat(llamaLib); err != nil {
 		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
 	}
 
-    retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
+	retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
@@ -739,7 +855,9 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
-    orchProc, err := startSvc("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
+	steps = append(steps, step{"retriever ready", time.Since(prev)})
+	prev = time.Now()
+	orchProc, err := startSvc("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
 	if err != nil {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
@@ -749,17 +867,51 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
-    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
+	steps = append(steps, step{"orchestrator ready", time.Since(prev)})
+	prev = time.Now()
+	workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
 
+	// Persist runtime state for later graceful shutdown
+	st := devUpState{
+		StartedAt:  time.Now(),
+		EnergyMode: os.Getenv("ENERGY_MODE"),
+		PIDs: map[string]int{
+			"retriever":    retrProc.cmd.Process.Pid,
+			"orchestrator": orchProc.cmd.Process.Pid,
+			"worker_small": workerProc.cmd.Process.Pid,
+		},
+		Ports: map[string]int{
+			"prometheus":        promPort,
+			"orchestrator":      orchPort,
+			"retriever":         retrPort,
+			"retriever_prom":    retrProm,
+			"orchestrator_prom": orchProm,
+			"worker_prom":       workerProm,
+			"redis":             rport,
+		},
+	}
+	st.RedisContainerName = redisContainerName
+	st.RedisContainerStarted = redisWasContainer
+	writeDevUpState(st)
+	steps = append(steps, step{"worker started", time.Since(prev)})
+
 	procs := []*proc{orchProc, retrProc, workerProc}
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
 	}
+	// Summary output
+	total := time.Duration(0)
+	fmt.Println("\nDev Up summary:")
+	for i, s := range steps {
+		total += s.dur
+		fmt.Printf("  [%d/%d] %s — %0.1fs\n", i+1, len(steps), s.name, s.dur.Seconds())
+	}
+	fmt.Printf("  total — %0.1fs\n\n", total.Seconds())
 	logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
 	// Run a self-check once to show green status after boot
 	if err := runSelfCheck(); err != nil {
@@ -779,51 +931,79 @@ func runDevUp(debug bool) {
 		return
 	}
 	<-sig
+	cleanupFailed := false
 	for _, p := range procs {
 		stopProcess(p)
+		if p != nil && p.cmd != nil && pidAlive(p.cmd.Process.Pid) {
+			cleanupFailed = true
+		}
 	}
+	if redisWasContainer {
+		fmt.Printf("Stopping redis container '%s' … ", redisContainerName)
+		if err := removeDockerContainer(redisContainerName); err != nil {
+			fmt.Printf("failed (%v)\n", err)
+			cleanupFailed = true
+		} else {
+			fmt.Println("removed")
+		}
+	}
+	if cleanupFailed {
+		fmt.Printf("State kept at %s for manual cleanup.\n", statePath())
+		return
+	}
+	if remaining := activeStateEntries(st); len(remaining) > 0 {
+		fmt.Println("⚠️  Some services still detected after shutdown:")
+		for _, entry := range remaining {
+			fmt.Println("   " + entry)
+		}
+		fmt.Printf("State kept at %s for manual cleanup.\n", statePath())
+		return
+	}
+	removeDevUpState()
 }
 
 // runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
 func runSelfCheck() error {
-    start := time.Now()
-    var redOK, retrOK, orchOK bool
-    fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
-    rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
-    if err := rdb.Ping(ctx).Err(); err != nil {
-        return fmt.Errorf("✖ redis ping: %w", err)
-    }
-    redOK = true
-    fmt.Println("✔ Redis reachable")
-    // Optional RediSearch module detection (explicit for bare-metal)
-    if os.Getenv("REDIS_SERVER_BIN") != "" {
-        if _, err := rdb.Do(context.Background(), "FT._LIST").Result(); err != nil {
-            if strings.Contains(strings.ToLower(err.Error()), "unknown") || strings.Contains(strings.ToLower(err.Error()), "module") {
-                fmt.Println("⚠️  RediSearch module not loaded — vector/FT operations may fail. Use redis-stack-server or load the module.")
-            }
-        }
-    }
+	start := time.Now()
+	var redOK, retrOK, orchOK bool
+	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
+	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("✖ redis ping: %w", err)
+	}
+	redOK = true
+	fmt.Println("✔ Redis reachable")
+	// Optional RediSearch module detection (explicit for bare-metal)
+	if os.Getenv("REDIS_SERVER_BIN") != "" {
+		if _, err := rdb.Do(context.Background(), "FT._LIST").Result(); err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "unknown") || strings.Contains(strings.ToLower(err.Error()), "module") {
+				fmt.Println("⚠️  RediSearch module not loaded — vector/FT operations may fail. Use redis-stack-server or load the module.")
+			}
+		}
+	}
 
 	fmt.Println("▶ Self-Check: Step 2/3 — Retriever health")
 	retrAddr := resolveRetrieverAddrInteractive()
 	fmt.Println("• Using retriever address:", retrAddr)
-	rc, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	rc, err := grpc.NewClient(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	if err != nil {
 		return fmt.Errorf("✖ retriever dial: %w", err)
 	}
-	defer rc.Close()
+	defer func() {
+		_ = rc.Close()
+	}()
 	h := healthpb.NewHealthClient(rc)
 	hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
 	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
 	cancelH()
-    if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-        return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
-            retrAddr, err, resp.GetStatus())
-    }
-    retrOK = true
-    fmt.Println("✔ Retriever healthy")
+	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
+			retrAddr, err, resp.GetStatus())
+	}
+	retrOK = true
+	fmt.Println("✔ Retriever healthy")
 
 	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
 	orchAddr := os.Getenv("ORCHESTRATOR_ADDR")
@@ -839,33 +1019,40 @@ func runSelfCheck() error {
 		}
 	}
 	fmt.Println("• Using orchestrator address:", orchAddr)
-	oc, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	if err != nil {
 		return fmt.Errorf("✖ orchestrator dial: %w", err)
 	}
-	defer oc.Close()
+	defer func() {
+		_ = oc.Close()
+	}()
 	cl := pb.NewLLMServiceClient(oc)
 	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
-    if err != nil {
-        return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
-    }
-    orchOK = true
-    fmt.Println("✔ Orchestrator reachable")
+	if err != nil {
+		return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+	}
+	orchOK = true
+	fmt.Println("✔ Orchestrator reachable")
 
-    // Summary footer
-    elapsed := time.Since(start)
-    fmt.Println("\nSummary:")
-    fmt.Printf("  Redis @ %s: %s\n", config.RedisAddr(), ternary(redOK, "OK", "FAIL"))
-    fmt.Printf("  Retriever @ %s: %s\n", retrAddr, ternary(retrOK, "OK", "FAIL"))
-    fmt.Printf("  Orchestrator @ %s: %s\n", orchAddr, ternary(orchOK, "OK", "FAIL"))
-    fmt.Printf("  Time-to-first-log: ~%d ms\n", elapsed.Milliseconds())
-    fmt.Println("Self‑check complete.")
-    return nil
+	// Summary footer
+	elapsed := time.Since(start)
+	fmt.Println("\nSummary:")
+	fmt.Printf("  Redis @ %s: %s\n", config.RedisAddr(), ternary(redOK, "OK", "FAIL"))
+	fmt.Printf("  Retriever @ %s: %s\n", retrAddr, ternary(retrOK, "OK", "FAIL"))
+	fmt.Printf("  Orchestrator @ %s: %s\n", orchAddr, ternary(orchOK, "OK", "FAIL"))
+	fmt.Printf("  Time-to-first-log: ~%d ms\n", elapsed.Milliseconds())
+	fmt.Println("Self‑check complete.")
+	return nil
 }
 
-func ternary(ok bool, a, b string) string { if ok { return a }; return b }
+func ternary(ok bool, a, b string) string {
+	if ok {
+		return a
+	}
+	return b
+}
 
 // runQuickUp performs the legacy 'up' steps headlessly:
 // strict check -> auto-install if needed -> build & start stack (docker).
@@ -1133,7 +1320,7 @@ func runInstall(autoYes, verbose bool) error {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("homebrew not found; install it from https://brew.sh first")
 		}
-        pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg"}
+		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg"}
 		brewArgs := []string{}
 		if verbose {
 			brewArgs = append(brewArgs, "-v")
@@ -1183,9 +1370,9 @@ func runInstall(autoYes, verbose bool) error {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-        pkgs = append(pkgs,
-            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
-        )
+		pkgs = append(pkgs,
+			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+		)
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
@@ -1462,6 +1649,33 @@ func RunE() error {
 	devUpCmd.Flags().StringVar(&devUpBackend, "backend", "", "override backend for workers (e.g., bitnet, llama)")
 	rootCmd.AddCommand(devUpCmd)
 
+	// dev-down: gracefully stop previous Dev Up run using recorded state
+	var devDownCmd = &cobra.Command{Use: "dev-down", Short: "Gracefully stop Dev Up processes and cleanup",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			st, err := readDevUpState()
+			if err != nil {
+				fmt.Println("No previous Dev Up state found (nothing to stop)")
+				return nil
+			}
+			entries := activeStateEntries(st)
+			if len(entries) == 0 {
+				removeDevUpState()
+				fmt.Println("No active services found. Cleared stale Dev Up state.")
+				return nil
+			}
+			fmt.Println("Stopping Fluxibri services…")
+			if err := stopDevUpState(st, os.Stdout); err != nil {
+				fmt.Printf("⚠️  Cleanup incomplete: %v\n", err)
+				fmt.Printf("State kept at %s for manual cleanup.\n", statePath())
+				return err
+			}
+			removeDevUpState()
+			fmt.Println("Done. Previous Dev Up state cleared.")
+			return nil
+		},
+	}
+	rootCmd.AddCommand(devDownCmd)
+
 	var devstackDebug bool
 	var devstackBackend string
 	var dryRun bool
@@ -1594,11 +1808,13 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
+			defer func() {
+				_ = conn.Close()
+			}()
 			client := pb.NewLLMServiceClient(conn)
 			ctx := context.Background()
 			if askTimeout > 0 {
@@ -1634,11 +1850,13 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
+			defer func() {
+				_ = conn.Close()
+			}()
 			client := pb.NewLLMServiceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
@@ -1663,11 +1881,13 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
+			defer func() {
+				_ = conn.Close()
+			}()
 			hc := honeybadgerpb.NewHoneyNegotiatorClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
@@ -1693,11 +1913,13 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
+			defer func() {
+				_ = conn.Close()
+			}()
 			client := pb.NewLLMServiceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
@@ -1748,11 +1970,13 @@ func RunE() error {
 					grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 				)
 			}
-			conn, err := grpc.Dial(addr, opts...)
+			conn, err := grpc.NewClient(addr, opts...)
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
+			defer func() {
+				_ = conn.Close()
+			}()
 			client := pb.NewLLMServiceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
@@ -2103,24 +2327,42 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 						return err
 					}
 					switch choice {
-                    case actionQuickUp:
-                        if upRole == "" { upRole = os.Getenv("FLUXIBRI_ROLE") }
-                        if upController == "" { upController = os.Getenv("FLUXIBRI_CONTROLLER") }
-                        if upPlatforms == "" { upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS") }
-                        // Launch a small wizard to confirm/collect role params
-                        if r, c, p, err := runQuickUpWizard(upRole, upController, upPlatforms); err == nil {
-                            upRole, upController, upPlatforms = r, c, p
-                        }
-                        if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
-                            return err
-                        }
-                        continue
-                    case actionDevStack:
-                        // Bare-metal preferred per PRD: use dev-up instead of docker devstack
-                        if err := runDevUpTUI(); err != nil {
-                            return err
-                        }
-                        continue
+					case actionQuickUp:
+						if upRole == "" {
+							upRole = os.Getenv("FLUXIBRI_ROLE")
+						}
+						if upController == "" {
+							upController = os.Getenv("FLUXIBRI_CONTROLLER")
+						}
+						if upPlatforms == "" {
+							upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
+						}
+						// Launch a small wizard to confirm/collect role params
+						if r, c, p, em, err := runQuickUpWizard(upRole, upController, upPlatforms); err == nil {
+							upRole, upController, upPlatforms = r, c, p
+							// Persist ENERGY_MODE to .env.local and process env
+							if em == "" {
+								em = "eco"
+							}
+							_ = os.Setenv("ENERGY_MODE", em)
+							if vars, err := godotenv.Read(".env.local"); err == nil {
+								vars["ENERGY_MODE"] = em
+								_ = godotenv.Write(vars, ".env.local")
+							} else {
+								// create minimal overlay
+								_ = godotenv.Write(map[string]string{"ENERGY_MODE": em}, ".env.local")
+							}
+						}
+						if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
+							return err
+						}
+						continue
+					case actionDevStack:
+						// Bare-metal preferred per PRD: use dev-up instead of docker devstack
+						if err := runDevUpTUI(); err != nil {
+							return err
+						}
+						continue
 					case actionAPIServer:
 						return runAPIServer()
 					case actionSelfCheck:
@@ -2128,11 +2370,11 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 							return err
 						}
 						continue
-                    case actionDoctor:
-                        if err := runDoctorInteractiveTUI(); err != nil {
-                            return err
-                        }
-                        continue
+					case actionDoctor:
+						if err := runDoctorInteractiveTUI(); err != nil {
+							return err
+						}
+						continue
 					case actionLogs:
 						if err := runLogsViewerTUI(); err != nil {
 							return err
@@ -2290,6 +2532,170 @@ func main() {
 	}
 }
 func mustJSON(v any) []byte {
-    b, _ := json.Marshal(v)
-    return b
+	b, _ := json.Marshal(v)
+	return b
+}
+
+// devUpState persists PIDs/ports so 'dev-down' can stop a previous run.
+type devUpState struct {
+	StartedAt             time.Time      `json:"started_at"`
+	EnergyMode            string         `json:"energy_mode"`
+	PIDs                  map[string]int `json:"pids"`
+	Ports                 map[string]int `json:"ports"`
+	RedisContainerStarted bool           `json:"redis_container_started"`
+	RedisContainerName    string         `json:"redis_container_name"`
+}
+
+func statePath() string {
+	_ = os.MkdirAll("logs", 0o755)
+	return filepath.Join("logs", "devup_state.json")
+}
+
+func writeDevUpState(st devUpState) {
+	f, err := os.Create(statePath())
+	if err != nil {
+		return
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	enc := json.NewEncoder(f)
+	_ = enc.Encode(st)
+}
+
+func readDevUpState() (devUpState, error) {
+	var st devUpState
+	b, err := os.ReadFile(statePath())
+	if err != nil {
+		return st, err
+	}
+	err = json.Unmarshal(b, &st)
+	return st, err
+}
+
+func removeDevUpState() { _ = os.Remove(statePath()) }
+
+func pidAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	// Signal 0: on Unix checks existence
+	return p.Signal(syscall.Signal(0)) == nil
+}
+
+func killPIDGracefully(name string, pid int, timeout time.Duration) error {
+	if pid <= 0 {
+		return nil
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return err
+	}
+	_ = p.Signal(syscall.SIGTERM)
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if !pidAlive(pid) {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	_ = p.Kill()
+	if !pidAlive(pid) {
+		return nil
+	}
+	return fmt.Errorf("%s (pid=%d) did not exit", name, pid)
+}
+
+func dockerContainerStatus(name string) (string, error) {
+	if name == "" {
+		return "", fmt.Errorf("container name empty")
+	}
+	if _, err := exec.LookPath("docker"); err != nil {
+		return "", err
+	}
+	out, err := exec.Command("docker", "inspect", "-f", "{{.State.Status}}", name).Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func removeDockerContainer(name string) error {
+	if name == "" {
+		return nil
+	}
+	if _, err := exec.LookPath("docker"); err != nil {
+		return err
+	}
+	cmd := exec.Command("docker", "rm", "-f", name)
+	cmd.Stdout = io.Discard
+	cmd.Stderr = io.Discard
+	return cmd.Run()
+}
+
+func activeStateEntries(st devUpState) []string {
+	order := []string{"worker_small", "worker_micro", "worker_big", "orchestrator", "retriever"}
+	seen := map[string]struct{}{}
+	entries := make([]string, 0, len(order)+1)
+	for _, name := range order {
+		pid := st.PIDs[name]
+		if pidAlive(pid) {
+			entries = append(entries, fmt.Sprintf("%s (pid=%d)", name, pid))
+			seen[name] = struct{}{}
+		}
+	}
+	for name, pid := range st.PIDs {
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		if pidAlive(pid) {
+			entries = append(entries, fmt.Sprintf("%s (pid=%d)", name, pid))
+		}
+	}
+	if st.RedisContainerStarted && st.RedisContainerName != "" {
+		if status, err := dockerContainerStatus(st.RedisContainerName); err == nil && status != "" {
+			entries = append(entries, fmt.Sprintf("redis container '%s' (%s)", st.RedisContainerName, status))
+		}
+	}
+	return entries
+}
+
+func stopDevUpState(st devUpState, out io.Writer) error {
+	if out == nil {
+		out = io.Discard
+	}
+	var errs []string
+	order := []string{"worker_small", "orchestrator", "retriever"}
+	for _, name := range order {
+		pid := st.PIDs[name]
+		if pid <= 0 || !pidAlive(pid) {
+			continue
+		}
+		fmt.Fprintf(out, " - %s (pid=%d) … ", name, pid)
+		if err := killPIDGracefully(name, pid, 2*time.Second); err != nil {
+			fmt.Fprintf(out, "failed (%v)\n", err)
+			errs = append(errs, fmt.Sprintf("%s: %v", name, err))
+		} else {
+			fmt.Fprintln(out, "stopped")
+		}
+	}
+	if st.RedisContainerStarted && st.RedisContainerName != "" {
+		if status, err := dockerContainerStatus(st.RedisContainerName); err == nil && status != "" {
+			fmt.Fprintf(out, " - redis container '%s' … ", st.RedisContainerName)
+			if err := removeDockerContainer(st.RedisContainerName); err != nil {
+				fmt.Fprintf(out, "failed (%v)\n", err)
+				errs = append(errs, fmt.Sprintf("redis container: %v", err))
+			} else {
+				fmt.Fprintln(out, "removed")
+			}
+		}
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
 }

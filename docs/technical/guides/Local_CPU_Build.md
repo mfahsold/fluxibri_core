@@ -12,7 +12,7 @@ This guide summarises how to compile the C++ bindings, set up the environment an
 
 ## 1. Prepare the Repository
 
-1. Install Go >= 1.24 and CMake.
+1. Install Go >= 1.25 and CMake.
 2. Clone the repository and initialise the llama submodule:
    ```bash
    git clone https://github.com/mfahsold/llm_local.git

@@ -1,30 +1,4 @@
 services:
-  orchestrator:
-    environment:
-      # Unset REDIS_URL from .env so the container uses host:port vars
-      - REDIS_URL=
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      # Point orchestrator at the retriever service inside the compose network
-      - RETRIEVER_ADDR=retriever:9001
   retriever:
     ports:
-      - "9001:9001"
-  worker_small:
-    environment:
-      - FLUXIBRI_BACKEND=llama-server
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
-      - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-      - ORCHESTRATOR_HOST=orchestrator
-      - ORCHESTRATOR_GRPC_PORT=9000
-    # image entrypoint is already /usr/local/bin/worker_small – pass only flags here
-    command: ["--insecure"]
-  worker_micro:
-    environment:
-      - FLUXIBRI_BACKEND=llama-server
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
-      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-      - ORCHESTRATOR_HOST=orchestrator
-      - ORCHESTRATOR_GRPC_PORT=9000
-    # image entrypoint is the worker binary – pass only flags
-    command: ["--insecure"]
+      - "9008:9001"

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-04
+updated: 2026-10-15
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -76,7 +76,6 @@ Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, 
 - CLI-02 — Quickstart docs for devstack (`docs/snippets/quickstart_commands.md`). Owner: Docs
 - RET-01 — Memvid → RedisSearch fallback logic verified. Owner: Retriever
 - RET-02 — Ensure `emb_idx` via `redisutil.EnsureIndex`. Owner: Retriever
-- ✔ RET-03 — Mini-corpus and query examples under `context_builder/documents/`. Owner: Docs
 - EM-01 — energy_manager→orchestrator `SetEnergyMode` wiring. Owner: Energy
 - EM-02 — Global power budget CLI and `POWER_BUDGET` default. Owner: CLI/Energy
 - HB-01 — Negotiator `UpdateBudget` path receives value; server logs applied budget. Owner: Orchestrator
@@ -167,7 +166,6 @@ Takeaway: First harden devstack/build and networking; enforce energy policy earl
 - Expand the prompt framework with role-aware defaults and diagrams.
 - Integrate extended four-tier prompt library with meta-knowledge cheat-sheets.
 - Automate cheat-sheet injection from `prompts/meta/` so templates reference frameworks dynamically.
-- ✔ Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
 - Prototype a concurrent planner using `errgroup` to explore branches in parallel.
 - Use a scoring reducer to pick the best branch after the parallel run.
 - Add pipelined planner with retries and per-tier metrics.
@@ -194,7 +192,6 @@ Takeaway: First harden devstack/build and networking; enforce energy policy earl
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
 - Cache `libllama.a` via GitHub Actions keyed on commit hash to shrink build times.
-- ✔ Swap Miniredis for a Redis container in integration tests.
 - Expose Redis connection pool metrics and tune `REDIS_POOL_SIZE` and
   `REDIS_POOL_TIMEOUT_MS` via `.env`.
 - Add gRPC keepalive parameters for all services with configurable
@@ -205,7 +202,6 @@ Takeaway: First harden devstack/build and networking; enforce energy policy earl
 - Tune `OMP_PROC_BIND=true` for ggml when running on x86-64.
 - Prototype a NUMA-aware memory pool in `llama_memory.cpp`.
 - Export ggml counters to Prometheus and craft a Grafana dashboard.
-- ✔ Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
 - Host ADRs in a dedicated repo following Michael Nygard's template.
 - Freeze features for v0.5 in six weeks and plan the beta two months later.
 - Experiment with Mixture-of-Recursions layers to halve KV cache use.
@@ -250,23 +246,8 @@ This file collects open ideas for improving the documentation structure.
 - Build a hardware benchmark suite measuring RAM and tokens per second.
 - Cache `pkg-config` results so CGO builds work via `make dist`.
 - Publish a public roadmap and invite early feedback via a community Discord.
-- ✔ Harden `scripts/start_redis_stack.sh` so it reads `.env` before `set -u`.
-- ✔ Document manual `llama.cpp` builds under `build/arm64` with `cmake --install .`.
-- ✔ Mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the Quickstart.
-- ✔ Outline extended model downloads using `curl -m 600` or `hf_transfer` when `context deadline exceeded` appears.
-
 - Note that tests stall when `pkg-config` cannot resolve `llama.pc`. Ensure `scripts/setup_llama_cpp.sh` prints the `PKG_CONFIG_PATH` export line and update docs to source `local_env/llama_env.sh` before running `go test`.
 - Detect missing Redis credentials early: `scripts/start_redis_stack.sh` should source `.env` before `set -u` so integration tests fail fast instead of timing out.
-- ✔ Document troubleshooting steps when the `redis-stack` container reports `unhealthy`. Added helper script `scripts/wait_for_redis.sh` which polls `docker inspect` until the container is healthy before starting tests.
-
-
-    - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
-    - `hardware_inventory` already exists in Go and gains a flag to output YAML.
-    - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
-    - `./fluxibri model env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
-
-  stack responds to a basic gRPC health check once models are present.
-
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   `fluxibri devstack` passes `GOTOOLCHAIN` via `env`, fixing the previous
@@ -285,23 +266,18 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 ### Tooling
 
 
+- INF-06 — Expose GC budget toggles (`GOGC`, `GOMEMLIMIT`) in the CLI launchers so `fluxibri dev-up` can set per-role defaults before spawning orchestrator, retriever and workers (`cmd/fluxibri/main.go`, `cmd/worker_small/main.go`). Document recommended envelopes for single-node vs multi-node rigs.
+- API-01 — Benchmark `jsoniter`/`easyjson` against the current `encoding/json` usage in latency-sensitive paths (`cmd/api_server/main.go`, `cmd/build_coordinator/main.go`, `pkg/noderegistry/redis_service.go`) and decide whether to swap or code-generate structs.
+- OPS-14 — Add a `make power-prof` wrapper that runs `go test -bench` with `perf stat power/energy-cores/` (and optional `powertop`) so energy deltas land in `metrics/` alongside existing latency numbers.
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
-- ✔ Summarise `net_watch.log` failures into Prometheus metrics. The
-  `net_watch_exporter` command reads the log and writes a Prometheus textfile.
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
 - Research CPU-based LoRA mixing (meta-generation) as in arXiv:2507.01806. Prototype a tool that merges adapters via JS divergence or MMD and benchmark against baseline LoRAs.
-- ✔ Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 - Document the model-loading priority: local cache (`$MODEL_CACHE`) → network share (`$MODEL_CACHE_SERVER` mounted via `scripts/mount_model_cache.sh`) → download. Only SMALL and MICRO models auto-download; BIG models require explicit activation.
 - Monitor upstream splits of ggml libraries. Update `llama_flags` and `CheckLlamaEnv` whenever new archives appear so our Go bindings keep linking.
 - Verify `REDIS_SERVER_BIN` exists on Raspberry Pi builds and print a hint to run `fluxibri install --yes` when missing.
 - Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
-- ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
-- ✔ Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
-- ✔ Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
-- ✔ `scripts/setup_buildx_builder.sh` creates a multiarch Buildx builder and stores caches under `~/.cache/fluxibri/buildx`.
-
 ### Local-first build workflow
 *A nimble setup keeps developers on the ground.*
 - Ensure Buildx and QEMU registration via `fluxibri check`.
@@ -310,7 +286,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Cross-compile via `FROM --platform=$BUILDPLATFORM` and `GOOS/$TARGETARCH` arguments.
 
   ```Dockerfile
-  FROM --platform=$BUILDPLATFORM golang:1.24 AS build
+  FROM --platform=$BUILDPLATFORM golang:1.25 AS build
   WORKDIR /src
   COPY . .
   ARG TARGETOS TARGETARCH
@@ -364,10 +340,8 @@ Ensure docs reference the `docs/technical` directories. Symlinks remain for benc
 - Log per-request kWh and CO₂ estimates on each worker and summarise them daily.
 - Explore micro-batching to reduce GPU run time per request without extra latency.
 - Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
-- ✔ Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
-- ✔ Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
 with a `strings.Builder` for fewer allocations. The
 [Builder documentation](https://pkg.go.dev/strings#Builder) notes that calling
 `Grow` reserves space so subsequent writes avoid extra copies.
@@ -446,33 +420,20 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 4. **Lock privacy narrative.** Encrypted swap + reproducible builds directly answer Ollama’s plaintext concern ([GitHub][16]).
 
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
-- ✔ Replace the temporary token history vector with a ringbuffer for lower memory usage.
-
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
   any model path is missing. The command reloads `.env` so subsequent downloads
   use the configured locations.
-- ✔ **Future feature:** load models from the local cache first, fall back to an optional network share via `scripts/mount_model_cache.sh`, then download if needed. Big models remain optional.
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
-- ✔ Improve `scripts/install_go_local.sh` so it detects the host architecture and
-  downloads the matching Go archive automatically.
-- ✔ Consolidate script prerequisites in a single guide; quickstart now auto-builds
-  `llama.cpp` and the `fluxibri` binary, verifying the environment to avoid race
-  conditions.
-- ✔ `scripts/quickstart.sh` fetches the `third_party/llama.cpp` submodule automatically so a fresh clone builds without extra steps.
-
  - Prototype an **energy-aware hybrid runtime** that schedules inference across CPU, GPU and NPU. The GGUF–ONNX container idea appears in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
  - Use **ephemeral Buildx builders** with remote caches to speed up small images. See the discussion in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
 - Add **Self‑RAG loops** that retry weak answers via DRAGIN for improved retrieval. Refer to [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
 - Explore **hybrid retrieval modes** that query Memvid and RediSearch in tandem for speed and recall. The approach is noted in [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
 - Kick off the **Graph‑RAG YCbCr project** to compress embeddings and store them in Memvid. Begin with Sprint S‑00/S‑01 from [Graph_RAG_YCbCr_Project](Graph_RAG_YCbCr_Project.md) and log early energy & latency metrics.
-- ✔ Prototype a **√N retrieval tree** for on-device RAG. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md) for the design and benchmarking plan.
-- ✔ KISS review complete. Consolidated scheduler and memvid usage; see [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#kiss-review).
-
 - Summarise the new analysis with Williams' *Simulating Time With Square-Root Space* (25-02-2025). Context splits into √N blocks; tree summaries and on-demand leaves keep memory O(√N log N).
 - Combine the findings from GraphRAG, Memvid compression and GPU JPEG decode into a "Warp‑Core" retrieval design. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#warp-core-design).
 - Capture the comparison with Memvid: our warp-core uses YCbCr PCA, GPU decode and adaptive retrieval unlike the QR-frame approach. Document novelty in [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#existing-systems).
@@ -574,9 +535,8 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
 - Integrate the final vector logo and gradient palette into the Hugo docs once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
-- ✔ Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Benchmark the orchestrator, retriever and worker binaries with PGO and the generational GC. They handle most CPU and memory load and should benefit the most.
-- Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
+- Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.25+ tooling stabilises.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
 - Prototype "Prompt Graph Explorer" module to branch prompts via GoT/ToT loops.
@@ -679,7 +639,6 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 
 - Prefetch weight segments in parallel using worker threads so slow storage does not stall generation.
 - Cache frequently used embeddings in Redis to avoid recomputation.
-- ✔ Use a Redis pipeline in `handleJob` to publish tokens and push final results. Tokens now stream via direct `rdb.Publish` calls for lower latency.
 - Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
@@ -692,7 +651,7 @@ I'll report back once the full procedure is ready.
 
 ## 1. System requirements and repository clone
 
-* **Install Go & tools:** Ensure Go (version ≥ 1.24) and required build tools are present. Install CMake for the C++ components. On Ubuntu for example:
+* **Install Go & tools:** Ensure Go (version ≥ 1.25) and required build tools are present. Install CMake for the C++ components. On Ubuntu for example:
 
   ```bash
   sudo apt-get install -y build-essential cmake
@@ -1001,7 +960,6 @@ This section lists planned improvements for a faster build. Each task includes a
   ```
 - Bundle a `LoadedModel` struct holding `model` and `tokenizer` for easy orchestrator registration.
 - Create a `fluxibri smoke` helper that generates a short test reply after loading a model.
-- ✔ Summarise insights from llama.cpp, Ollama and vLLM in a new `Model_Pull_Best_Practices.md` guide.
 - Profile common desktop CPUs and GPUs to map suitable model sizes. Capture results in `benchmarks/Local_Model_Profiles.md`.
 - Outline an inference pipeline with optional tool calling and note how the orchestrator selects tools per job.
 - Investigate multimodal models with `llama-server` and log benchmarks in `benchmarks/mm_pipeline.md`.
@@ -1018,8 +976,6 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A watchful hummingbird orchestrates every request.*
 
-- ✔ Summarise the multi-node architecture in `technical/concepts/Prompt2Answer_Pipeline.md`.
-- ✔ Register workers in Redis with `status` and `modelClass` fields, plus heartbeat TTL.
 - Implement gRPC endpoints so the orchestrator dispatches prompts directly. See
   [gRPC CPU Pipeline](../technical/concepts/GRPC_CPU_Pipeline.md).
   - Update the proto files with a dedicated `PromptService`.
@@ -1027,7 +983,6 @@ This section lists planned improvements for a faster build. Each task includes a
   - Enable TLS via the self-signed certificate script in `scripts/`.
 - Expose a Redis Pub/Sub fallback for offline or buffered mode.
 - Mix LoRA adapters on demand via a small `lora.MetaMix()` helper.
-- ✔ Fetch context from memvid before dispatch and pass it to the worker.
 - Balance load by tracking active jobs per worker.
 - Write an integration test that spins up two workers and checks round‑trip answers.
 - Factor out Redis queue names into config variables so environments share one template.
@@ -1036,15 +991,11 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A quick flutter verifies our foundations before we soar.*
 
-- ✔ Ensure the Redis Stack container reports `healthy` before the retriever starts.
 - Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
 - Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
-- ✔ Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` so health checks and
-  a quick prompt run automatically. Abort on failure.
 - Detect a missing `fluxibri` binary early and suggest running
   `./fluxibri devstack` or adding the CLI to `PATH`.
-- ✔ Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
 - `context_builder` now calls `redisutil.EnsureIndex` for automatic RediSearch setup when started with `--redis` or `CTX_INDEX_REDIS=1`.
 - The index schema includes an HNSW vector field so `context_builder` can push embeddings directly.
 - `simpleworker` closes the pending recovery channel to avoid timeouts in `TestPendingRecovery`.
