@@ -54,6 +54,7 @@ service LLMService {
   option (pact_contract) = "tests/pacts/llmservice.json";
   rpc Generate(GenerateRequest) returns (GenerateResponse);
   rpc GenerateStream(GenerateRequest) returns (stream GenerateResponse);
+  rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
   rpc Ping(PingRequest) returns (PingReply);
   rpc WakeWorker(WakeWorkerRequest) returns (WakeWorkerReply);
   rpc SetEnergyMode(SetEnergyModeRequest) returns (SetEnergyModeReply);
@@ -70,6 +71,25 @@ message GenerateRequest {
 message GenerateResponse {
   string output_text = 1;
   bool eos = 2;
+}
+
+message TranscribeRequest {
+  string audio_path = 1;
+  string language = 2;
+  int32 sample_rate = 3;
+  int32 channels = 4;
+  string prompt = 5;
+}
+
+message TranscriptSegment {
+  float start = 1;
+  float end = 2;
+  string text = 3;
+}
+
+message TranscribeResponse {
+  string transcript = 1;
+  repeated TranscriptSegment segments = 2;
 }
 
 // ------------------------------------------------------------------

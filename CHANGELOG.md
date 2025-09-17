@@ -7,11 +7,17 @@ updated: 2026-09-01
 # Changelog
 
 ## [Unreleased]
+- New: Added a Whisper Mini audio pipeline with a dedicated voice worker so Redis streams can carry speech-to-text jobs alongside LLM prompts. (`pkg/voice`, `pkg/voiceworker`, `cmd/worker_voice`, `scripts/testbin/whisper-dummy`)
+- New: Orchestrator and API now expose `Transcribe`/`/v1/audio/transcriptions`, enqueuing voice jobs with metadata and returning transcripts (including optional segments). (`proto/fluxibri/orchestrator`, `pkg/orchestrator`, `cmd/api_server`)
+- Docs: Captured the distributed backend roadmap covering runtime quantisation, shard-aware scheduling and expert recovery. (`docs/technical/concepts/Distributed_Backend_Plan.md`)
+- Docs: Documented the Whisper Mini bundle workflow and integration test knobs so voice workers can be provisioned consistently. (`docs/technical/guides/Whisper_Mini_Setup.md`)
 - Fixed: Build cache repair script now keeps existing Buildx indexes unless a repair is forced, allowing Bake to reuse cached layers between runs. (`scripts/repair_buildx_cache.sh`)
 - DX: Build pipeline now grants BuildKit read entitlements for local caches (including parent directories) so Bake can reuse layers without manual flags. (`scripts/build_everything.sh`)
 - Build: llama.cpp setup probes for compiler-supported `-flto` variants (jobs → auto → serial) and exports the chosen flag so CGO links run with parallel LTO without the lto-wrapper warning. (`scripts/setup_llama_cpp.sh`)
 - Build: Quickstart/env helpers now propagate the selected `LLAMA_LTO_PLUGIN_FLAGS` into CGO flags (no duplicated OpenMP args) so downstream builds automatically reuse the tuned LTO setting. (`scripts/setup_llama_cpp.sh`, `pkg/config/env.go`, `cmd/llama_flags/main.go`)
 - DX: Introduced `scripts/lib/common.sh` and `scripts/lib/redis.sh` so quickstart, Redis helpers, and Go tool installers share logging/env utilities; legacy shims (`mise_silence.sh`, `sudo_prompt.sh`, `redis_helpers.sh`) now forward to the library. (`scripts/lib/common.sh`, `scripts/lib/redis.sh`, `scripts/quickstart.sh`, `scripts/start_redis_stack.sh`, `scripts/check_prereqs.sh`, `scripts/wait_for_redis.sh`, `scripts/install_go_local.sh`)
+- DX: Restructured `scripts/` into lifecycle folders (`bootstrap/`, `build/`, `ops/`, `checks/`, `extras/`), added unified helpers (`build/buildx.sh`, `ops/network.sh`) and migrated operational/benchmark utilities accordingly, while keeping thin wrappers for backward compatibility. (`scripts/bootstrap/*.sh`, `scripts/build/buildx.sh`, `scripts/ops/*.sh`, `scripts/extras/*.sh`, `docs/technical/guides/Script_Atlas.md`)
+- DX: Migrated CI/pre-commit helpers into `scripts/checks/` and rewired them through `lib/common.sh` (coverage, env docs/front matter, quickstart snippets, symlinks, links, llama env, module updates). (`scripts/checks/*.sh`)
 - Docs: Updated the Script Atlas with the new shared library status and refreshed next-step guidance. (`docs/technical/guides/Script_Atlas.md`)
 - DX: Quickstart respects `QUICKSTART_SKIP_INSTALL=1` to bypass the interactive prerequisite install on systems where sudo prompts would block automation. (`scripts/quickstart.sh`)
 - Fixed: Quickstart now rebuilds `llama.cpp` when the CMake cache is missing and compares the actual C compiler (`x86_64-linux-gnu-gcc` when present) against the recorded version to avoid LTO plugin mismatches (e.g., "LTO version 11.3 instead of 14.0"). (`scripts/quickstart.sh`, `scripts/setup_llama_cpp.sh`)

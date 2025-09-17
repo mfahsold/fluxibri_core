@@ -217,7 +217,7 @@ Use these Make targets for common checks:
 
 _Tiny wings sign each handshake._
 
-Run `scripts/setup_tls.sh` to generate self-signed certificates before `make orchestrator-tests` or any gRPC tests that rely on TLS.
+Run `scripts/ops/setup_tls.sh` to generate self-signed certificates before `make orchestrator-tests` or any gRPC tests that rely on TLS.
 
 ### Smoke suite
 

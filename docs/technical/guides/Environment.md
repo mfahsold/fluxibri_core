@@ -258,7 +258,7 @@ follow this default.
 Clients also use these values when dialing other gRPC services so idle
 connections drop quickly.
 
-A tiny helper signs the wings for local flights. Run `scripts/setup_tls.sh` to
+A tiny helper signs the wings for local flights. Run `scripts/ops/setup_tls.sh` to
 generate self-signed certs. Integration tests rely on the resulting files.
 
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |

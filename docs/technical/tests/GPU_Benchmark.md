@@ -26,7 +26,7 @@ pip install "vllm[cu118]"
 Execute the helper script from the repository root:
 
 ```bash
-bash scripts/run_vllm_benchmark.sh mistralai/Mistral-7B-Instruct-v0.2
+bash scripts/extras/run_vllm_benchmark.sh mistralai/Mistral-7B-Instruct-v0.2
 ```
 
 The script prints the first generated text, model load time and tokens per second. Use this to compare different GPUs or quantisation settings.

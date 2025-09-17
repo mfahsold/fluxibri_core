@@ -1,0 +1,48 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/voiceworker"
+)
+
+func workerName() string {
+	if v := os.Getenv("WORKER_NAME"); v != "" {
+		return v
+	}
+	return "worker_voice"
+}
+
+func RunE() error {
+	if err := logging.InitFromEnv("info"); err != nil {
+		return err
+	}
+	defer logging.Shutdown()
+
+	flag.Parse()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	opt := voiceworker.Options{
+		Name:         workerName(),
+		QueueEnv:     "VOICE_QUEUE",
+		DefaultQueue: "jobs.voice",
+	}
+	if err := voiceworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		logging.Logger.Sugar().Fatal(err)
+	}
+}

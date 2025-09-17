@@ -12,7 +12,7 @@ A vigilant hummingbird spots every gap before danger takes flight.
 
 Fluxibri communicates over gRPC. Use TLS certificates to encrypt traffic between services. For local testing the orchestrator accepts plain HTTP, but production deployments should enable TLS with the `--tls-cert` and `--tls-key` flags. To verify clients as well, supply `--client-ca` and turn on mTLS.
 
-For quick local tests run `scripts/setup_tls.sh [dir]` (set `DAYS` to adjust the
+For quick local tests run `scripts/ops/setup_tls.sh [dir]` (set `DAYS` to adjust the
 validity period). It creates temporary certificates under `dir` (default
 `certs/`). Generate a private CA and sign both server and client certificates for
 real deployments. Distribute the public certificate to all nodes and keep the

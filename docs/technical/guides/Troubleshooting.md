@@ -226,7 +226,7 @@ git push
   ```bash
   scripts/setup_llama_cpp.sh
   ```
-  The script compiles `libllama.a` from `third_party/llama.cpp`. Use `--arch` to specify targets or run `scripts/build_llama_examples.sh` for the bundled demo tools. The library is rebuilt automatically when missing.
+  The script compiles `libllama.a` from `third_party/llama.cpp`. Use `--arch` to specify targets or run `scripts/build/build_llama_examples.sh` for the bundled demo tools. The library is rebuilt automatically when missing.
   Export the CGO flags for linking in three steps:
 
   ```bash
@@ -508,4 +508,3 @@ rm -rf .venv
 ```
 
 Download the latest Docker Desktop and install it fresh, then reinstall Go via Homebrew or the tarball from [https://go.dev/dl/](https://go.dev/dl/). Finally follow [Go and ko Setup](Go_Ko_Setup.md) to restore the toolchain.
-

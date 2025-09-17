@@ -58,10 +58,10 @@ Takeaway: build once, copy often—this keeps our wings uncluttered and speeds u
 
 ## TLS certificates
 
-New connections deserve a secure perch. Generate quick test certificates with `scripts/setup_tls.sh` and pass them to each binary:
+New connections deserve a secure perch. Generate quick test certificates with `scripts/ops/setup_tls.sh` and pass them to each binary:
 
 ```bash
-bash scripts/setup_tls.sh certs
+bash scripts/ops/setup_tls.sh certs
 ./fluxibri orchestrator --tls-cert certs/orchestrator.crt --tls-key certs/orchestrator.key
 ./fluxibri worker --tls-cert certs/worker.crt --tls-key certs/worker.key --ca-cert certs/orchestrator.crt
 # Skip verification only for quick tests with self-signed certificates:

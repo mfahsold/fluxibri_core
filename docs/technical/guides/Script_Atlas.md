@@ -14,20 +14,19 @@ _A bright trill rallies the nestlings for launch._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/quickstart.sh` | Full developer provisioning (modules, llama.cpp, Redis, tests) | Direct CLI, docs, CI smoke; calls `install_go_local.sh`, `setup_llama_cpp.sh`, `start_redis_stack.sh`, `run_smoke_tests.sh` | Primary onboarding path; mixes provisioning, build, and verification logic. |
-| `scripts/setup_llama_cpp.sh` | Build/install llama.cpp archives & pkg-config data | `quickstart.sh`, `build_everything.sh`, manual | Now exports selected LTO/OpenMP flags; contains reusable logging/env helpers. |
-| `scripts/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `quickstart.sh`, `run_smoke_tests.sh`, docs | Assumes sudo when necessary; overlaps with `check_go_version.sh`. |
-| `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `docker_build_and_push_all.sh`, `start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
-| `scripts/setup_bitnet.sh` | Build BitNet helper libs | Optional flows when `FLUXIBRI_BACKEND=bitnet` | Shares cross-compilation logic with llama setup. |
-| `scripts/setup_buildx_builder.sh` | Configure Docker Buildx driver & cache | `build_everything.sh`, manual | Could become generic build helper. |
-| `scripts/setup_mkdocs.sh` | Install MkDocs env | `run_doc_server.sh` | Similar pattern to other setup scripts. |
-| `scripts/setup_onnxruntime.sh` | Download/configure ONNX Runtime dependencies | manual, automation when enabling ORT backend | Shares env detection logic with llama. |
-| `scripts/setup_tls.sh` | Generate TLS assets for local stack | devops flows | Could live in ops bucket. |
-| `scripts/install_cross_compiler.sh` | Apt-based install of cross compilers | cross builds, `setup_llama_cpp.sh` docs | Largely referenced by arm build instructions. |
-| `scripts/setup_conky.sh` | Configure Conky dashboards | manual | Rarely used; candidate for optional extras. |
-| `scripts/harden_system_redis.sh` | Apply Redis hardening from `.env` | `quickstart.sh`, docs | Part of runtime ops but tightly coupled to bootstrap. |
-| `scripts/setup_hf_cli.sh` | Install Hugging Face CLI | manual | Adjacent to model management. |
-| `scripts/setup_tls.sh` | Generate TLS certificates for dev services | manual | Could relocate to `scripts/ops/`. |
+| `scripts/bootstrap/quickstart.sh` | Full developer provisioning (modules, llama.cpp, Redis, tests) | Direct CLI, docs, CI smoke; `scripts/quickstart.sh` remains as wrapper | Primary onboarding path; mixes provisioning, build, and verification logic. |
+| `scripts/bootstrap/setup_llama_cpp.sh` | Build/install llama.cpp archives & pkg-config data | `bootstrap/quickstart.sh`, `build/build_everything.sh`, manual | Exports selected LTO/OpenMP flags via shared lib helpers. |
+| `scripts/bootstrap/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `bootstrap/quickstart.sh`, docs | Uses shared sudo/env helpers; overlaps with `checks/check_go_version.sh`. |
+| `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `build/build_everything.sh`, `ops/start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
+| `scripts/setup_bitnet.sh` | Wrapper around `bootstrap/setup_bitnet.sh` | Optional flows when `FLUXIBRI_BACKEND=bitnet` | Shares cross-compilation logic with llama setup. |
+| `scripts/build/buildx.sh` | Configure Docker Buildx driver & cache (`check_buildx_version.sh`, etc. now wrap this) | `build/build_everything.sh`, manual | Consolidated version/node/setup helpers into one entry point. |
+| `scripts/bootstrap/setup_mkdocs.sh` | Install MkDocs env | `build/run_doc_server.sh` | Similar pattern to other setup scripts. |
+| `scripts/bootstrap/setup_onnxruntime.sh` | Download/configure ONNX Runtime dependencies | manual, ORT backend enablement | Shares env detection logic with llama. |
+| `scripts/ops/setup_tls.sh` | Generate TLS assets for local stack | devops flows | Self-signed cert helper. |
+| `scripts/bootstrap/install_cross_compiler.sh` | Apt-based install of cross compilers | cross builds, llama/bitnet setup | Largely referenced by arm build instructions. |
+| `scripts/ops/setup_conky.sh` | Configure Conky dashboards | manual | Rarely used; candidate for optional extras. |
+| `scripts/ops/harden_system_redis.sh` | Apply Redis hardening from `.env` | `bootstrap/quickstart.sh`, docs | Part of runtime ops but tightly coupled to bootstrap. |
+| `scripts/bootstrap/setup_hf_cli.sh` | Install Hugging Face CLI | manual | Adjacent to model management. |
 
 **Takeaway:** Bootstrap scripts handle environment provisioning but share duplicated installers, logging, and env detection that we can centralise.
 
@@ -36,21 +35,19 @@ _A hummingbird beats its wings in steady cadence to forge the airflow._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/build_everything.sh` | End-to-end build of binaries, images, llama libs | CI, release engineers; calls `setup_buildx_builder.sh`, `setup_llama_cpp.sh`, `docker_build_and_push_all.sh` | Acts as orchestration hub for build stage. |
-| `scripts/docker_build_and_push_all.sh` | Build/push Docker images | CI | Shares env handling with build_everything. |
-| `scripts/cross_compile.sh` | Cross compile Go binaries | manual | Duplicates toolchain detection from quickstart. |
-| `scripts/run_go_tests.sh` | Execute Go test suites with tags | CI wrappers | Thin wrapper around `go test`. |
-| `scripts/run_smoke_tests.sh` | Launch targeted smoke tests | `quickstart.sh`, CI | Sources `check_go_version.sh`; orchestrates CLI commands. |
-| `scripts/run_fluxi_chain.sh` | Multi-stage pipeline test | manual regression | Relies on llama setup; heavy user of env helpers. |
-| `scripts/run_vllm_benchmark.sh` | Benchmark alt backend | manual experiments | Rare; candidate to rehome under `experiments/`. |
-| `scripts/staticcheck.sh` | Invoke staticcheck | pre-commit | Could fold into `dev_precommit.sh`. |
-| `scripts/dev_precommit.sh` | Batch run lint/test targets | developer convenience | Wraps gofmt, staticcheck, go test. |
-| `scripts/test_fluxi_chain.sh` | Validate quickstart chain | manual | Calls llama setup in dry-run. |
-| `scripts/verify_build.sh` | Ensure released assets exist | release QA | Could be part of CI suite. |
-| `scripts/run_doc_server.sh` | Build docs and run mkdocs serve | docs authors | Mixes build & runtime tasks. |
-| `scripts/benchmark_tokens.sh` | Quick performance benchmark | manual | Shares `check_go_version.sh`. |
-| `scripts/build_llama_examples.sh` | Build example binaries | manual | Similar to llama setup; seldom run. |
-| `scripts/update_llama.sh` | Pull latest llama.cpp and rebuild | maintainers | A thin wrapper around `setup_llama_cpp.sh`. |
+| `scripts/build/build_everything.sh` | End-to-end build of binaries, images, llama libs | CI, release engineers; wrappers call into subdir | Acts as orchestration hub for build stage. |
+| `scripts/build/docker_build_and_push_all.sh` | Build/push Docker images | CI | Shares env handling with build_everything. |
+| `scripts/build/cross_compile.sh` | Cross compile Go binaries | manual | Duplicates toolchain detection from quickstart. |
+| `scripts/checks/run_go_tests.sh` | Execute Go test suites with tags | CI wrappers | Thin wrapper around `go test`. |
+| `scripts/checks/run_smoke_tests.sh` | Launch targeted smoke tests | `bootstrap/quickstart.sh`, CI | Uses shared common helpers. |
+| `scripts/extras/run_vllm_benchmark.sh` | Benchmark alt backend | manual experiments | Requires curl/jq/bc. |
+| `scripts/checks/staticcheck.sh` | Invoke staticcheck | pre-commit | Supports `--exclude` flag. |
+| `scripts/checks/dev_precommit.sh` | Batch run lint/test targets | developer convenience | Wraps gofmt, staticcheck, go test. |
+| `scripts/checks/test_fluxi_chain.sh` | Validate quickstart chain | manual | Calls llama setup in dry-run with stubs. |
+| `scripts/build/verify_build.sh` | Ensure released assets exist | release QA | Could be part of CI suite. |
+| `scripts/build/run_doc_server.sh` | Build docs and run mkdocs serve | docs authors | Mixes build & runtime tasks. |
+| `scripts/build/build_llama_examples.sh` | Build example binaries | manual | Similar to llama setup; seldom run. |
+| `scripts/build/update_llama.sh` | Pull latest llama.cpp and rebuild | maintainers | A thin wrapper around `bootstrap/setup_llama_cpp.sh`. |
 
 **Takeaway:** Build/test scripts already orbit around a few orchestration hubs; consolidating shared env/bootstrap logic will reduce the number of bespoke wrappers.
 
@@ -59,22 +56,25 @@ _A hummingbird skims the canopy to keep every bloom in balance._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/start_redis_stack.sh` | Launch Redis container or system service | `quickstart.sh`, devstack flows | Uses `redis_helpers.sh`. |
-| `scripts/wait_for_redis.sh` | Health-check Redis endpoint | quickstart, tests, ops | Shares logging pattern with other waiters. |
+| `scripts/ops/start_redis_stack.sh` | Launch Redis container or system service | `bootstrap/quickstart.sh`, devstack flows | Uses shared redis helpers; root wrapper preserved. |
+| `scripts/ops/wait_for_redis.sh` | Health-check Redis endpoint | quickstart, tests, ops | Shares logging pattern with other waiters. |
 | `scripts/redis_helpers.sh` | Common Redis helper functions | `check_prereqs.sh`, start scripts | Compatibility shim around `lib/redis.sh`. |
-| `scripts/cleanup_dev_stack.sh` | Stop dev stack processes | dev ops | Interacts with pid/state files created by CLI. |
-| `scripts/cleanup_registry.sh` | Remove local Docker registry data | manual | Single-purpose; candidate for ops bucket. |
-| `scripts/rotate_logs.sh` | Rotate Fluxibri logs | ops | Could merge into log maintenance suite. |
-| `scripts/collect_env_info.sh` | Gather environment diagnostics | support | Consumes other helpers. |
-| `scripts/net_check.sh` / `scripts/net_watch.sh` | Network reachability monitoring | support | Share logic; can be merged into one script with modes. |
-| `scripts/mount_model_cache.sh` | Bind model cache volumes | ops | Works alongside devstack. |
+| `scripts/ops/cleanup_dev_stack.sh` | Stop dev stack processes | dev ops | Interacts with pid/state files created by CLI. |
+| `scripts/ops/cleanup_registry.sh` | Remove local Docker registry data | manual | Single-purpose; candidate for ops bucket. |
+| `scripts/ops/collect_env_info.sh` | Gather environment diagnostics | support | Consumes other helpers. |
+| `scripts/ops/chaos_monkey.sh` | Kill random worker processes | experiments | Useful for resilience drills. |
+| `scripts/ops/debug_compose.sh` | Debug docker-compose stacks | ops | Co-located with devstack tooling. |
+| `scripts/ops/harden_system_redis.sh` | Apply Redis configs | quickstart | Uses shared redis helpers and runtime fallback. |
+| `scripts/ops/mount_model_cache.sh` | Bind model cache volumes | ops | Works alongside devstack. |
+| `scripts/ops/network.sh` | Network reachability monitoring (`net_check.sh` / `net_watch.sh` wrappers) | support | Provides `check` and `watch` subcommands with shared logging. |
+| `scripts/ops/nfs_heal.sh` | Heal NFS mounts | ops experiments | Rare use. |
+| `scripts/ops/rotate_logs.sh` | Manage log rotation | ops | Uses logrotate or gzip fallback. |
 | `scripts/reset_repo_keep_models.sh` | Reset git repo without models | support | Danger script; needs gating. |
-| `scripts/run_small_model.sh` | Launch lightweight model for manual smoke | manual | Wraps CLI commands. |
-| `scripts/run_doc_server.sh` | Start docs server | docs authors | Lives between build & ops. |
-| `scripts/debug_compose.sh` | Debug docker-compose stacks | ops | Should co-locate with devstack tooling. |
-| `scripts/dev_check.sh` | Quick health check harness | manual | Calls CLI, tests, env checks. |
-| `scripts/rotate_logs.sh` | Manage log rotation | ops | Could join maintenance suite. |
-| `scripts/raspi_sync.sh` | Deploy assets to Raspberry Pi | ops | Candidate for hardware-specific folder. |
+| `scripts/ops/raspi_sync.sh` | Deploy assets to Raspberry Pi | ops | Candidate for hardware-specific folder. |
+| `scripts/ops/setup_conky.sh` | Install/start Conky monitor | ops | Optional desktop telemetry. |
+| `scripts/ops/setup_fluxibri.sh` | Build images and start dev stack | ops | Wraps `fluxibri build`/`devstack`. |
+| `scripts/ops/setup_tls.sh` | Generate local TLS certs | ops | Self-signed cert helper. |
+| `scripts/ops/wait_for_docker.sh` | Wait for Docker daemon availability | support | Used by other ops scripts. |
 
 **Takeaway:** Runtime helpers overlap heavily; centralising Redis, network, and log utilities into reusable libs plus grouping by lifecycle will clarify responsibilities.
 
@@ -83,22 +83,24 @@ _A hummingbird listens for discordant notes among the leaves._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/check_prereqs.sh` | Verify required services/binaries | quickstart, CI, doc flows | Sources `redis_helpers.sh`; outputs actionable hints. |
-| `scripts/check_go_version.sh` | Ensure Go version matches requirements | quickstart, smoke tests, benchmarks | Exposes functions other scripts source. |
-| `scripts/env_check.sh` / `scripts/env_check_common.sh` | Aggregate env sanity checks | support | Good candidate for shared library. |
-| `scripts/check_module_updates.sh` | Track Go module updates | maintainers | Could integrate into dev_precommit. |
-| `scripts/check_front_matter.sh` | Validate Markdown front matter | pre-commit | Already generic. |
-| `scripts/check_env_docs.sh` | Ensure env docs up to date | pre-commit | Works with docs. |
-| `scripts/check_llama_env.sh` | Verify llama artifacts | quickstart fallback, tests | Could become subcommand instead of standalone script. |
-| `scripts/check_quickstart_snippets.sh` | Validate doc snippets | pre-commit | Candidate for docs tooling folder. |
-| `scripts/check_symlinks.sh` | Ensure symlinks valid | pre-commit | Generic. |
-| `scripts/check_links.sh` | Markdown link check | docs CI | Possibly move to docs toolkit. |
-| `scripts/check_buildx_version.sh` / `check_buildx_node.sh` | Buildx validation | build_everything | Could merge. |
-| `scripts/shell_checklist.sh` | Guided env verification | support | Wraps check_prereqs. |
+| `scripts/checks/check_prereqs.sh` | Verify required services/binaries | quickstart, CI, doc flows | Uses shared redis helpers; root wrapper preserved. |
+| `scripts/checks/check_go_version.sh` | Ensure Go version matches requirements | quickstart, smoke tests, benchmarks | Exposes functions other scripts source. |
+| `scripts/checks/env_check.sh` / `scripts/checks/lib/env_check_common.sh` | Aggregate env sanity checks | support | Good candidate for further consolidation. |
+| `scripts/checks/check_module_updates.sh` | Track Go module updates | maintainers | Could integrate into dev_precommit. |
+| `scripts/checks/check_front_matter.sh` | Validate Markdown front matter | pre-commit | Already generic. |
+| `scripts/checks/check_env_docs.sh` | Ensure env docs up to date | pre-commit | Works with docs. |
+| `scripts/checks/check_llama_env.sh` | Verify llama artifacts | quickstart fallback, tests | Wraps the Go checker and rebuilds on failure. |
+| `scripts/checks/check_quickstart_snippets.sh` | Validate doc snippets | pre-commit | Candidate for docs tooling folder. |
+| `scripts/checks/check_symlinks.sh` | Ensure symlinks valid | pre-commit | Generic. |
+| `scripts/checks/check_links.sh` | Markdown link check | docs CI | Possibly move to docs toolkit. |
+| `scripts/build/buildx.sh` (`check` / `node` wrappers) | Buildx validation | build_everything | Consolidated version/node/setup helpers. |
+| `scripts/checks/staticcheck.sh` | Invoke staticcheck | pre-commit | Supports optional `--exclude`. |
+| `scripts/checks/shell_checklist.sh` | Guided env verification | support | Wraps check_prereqs. |
+| `scripts/checks/dev_check.sh` | Quick health check harness | manual | Runs Redis smoke, tool checks, short Go suite. |
 | `scripts/validate_nodes.go` | Validate worker nodes | ops | Only Go script; may live under tools/. |
 | `scripts/testbin` | Test harness for go test env | go tooling | Might merge into go helpers. |
-| `scripts/git_cleanup_and_rebase.sh` | Git hygiene script | developers | Should be optional extras. |
-| `scripts/dev_precommit.sh` | Aggregates formatting/lints | developers | Lives across diagnostics/build. |
+| `scripts/extras/git_cleanup_and_rebase.sh` | Git hygiene script | developers | Should be optional extras. |
+| `scripts/checks/dev_precommit.sh` | Aggregates formatting/lints | developers | Lives across diagnostics/build. |
 
 **Takeaway:** Diagnostics scripts mostly revolve around a few primitives (Go version, Redis, docs consistency); consolidating these primitives into reusable libraries will shrink the surface area.
 
@@ -107,15 +109,18 @@ _A hummingbird flits through side gardens to sample future nectar._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/fetch_datasets.sh` | Download benchmark datasets | research | Could move under `data/`. |
+| `scripts/extras/fetch_datasets.sh` | Download benchmark datasets | research | Lives in extras; keeps local samples in sync. |
+| `scripts/extras/benchmark_tokens.sh` | Measure worker throughput via gRPC | ops/benchmarks | Wraps `cmd/benchmark_tokens`. |
+| `scripts/extras/run_vllm_benchmark.sh` | Benchmark a vLLM HTTP endpoint | experiments | Requires curl/jq/bc; reports tokens/sec. |
+| `scripts/extras/run_small_model.sh` | Launch llama-cli with the small model | manual | Helpful smoke test for local builds. |
 | `scripts/convert-static-textures.mjs` | Convert UI assets | UI pipeline | Node-based; unique runtime. |
-| `scripts/harden_system_redis.sh` | Apply Redis configs | quickstart | Could be folded into unified redis module. |
+| `scripts/ops/harden_system_redis.sh` | Apply Redis configs | quickstart | Uses shared redis helpers and runtime fallback. |
 | `scripts/mise_silence.sh` | Suppress mise warnings | sourced by many scripts | Now a compatibility shim that forwards to `lib/common.sh`. |
 | `scripts/sudo_prompt.sh` | Standardise sudo prompts | multiple scripts | Shim that delegates to `lib/common.sh` (`flux_require_sudo`). |
-| `scripts/nfs_heal.sh` | Heal NFS mounts | ops experiments | Rare use. |
-| `scripts/rotate_logs.sh` | Manage log rotation | ops | Already listed above but straddles categories. |
-| `scripts/update_llama.sh` | Pull & rebuild llama | maintainers | Already in build ensemble. |
-| `scripts/run_doc_server.sh` | Serve docs | docs authors | Already referenced elsewhere. |
+| `scripts/ops/nfs_heal.sh` | Heal NFS mounts | ops experiments | Rare use. |
+| `scripts/ops/rotate_logs.sh` | Manage log rotation | ops | Already listed above but straddles categories. |
+| `scripts/build/update_llama.sh` | Pull & rebuild llama | maintainers | Already in build ensemble. |
+| `scripts/build/run_doc_server.sh` | Serve docs | docs authors | Already referenced elsewhere. |
 
 **Takeaway:** Utility scripts either become shared libraries (mise, sudo, redis) or belong in specialised subdirectories to keep the root tidy.
 

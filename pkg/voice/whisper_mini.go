@@ -1,0 +1,96 @@
+package voice
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+)
+
+// WhisperMiniConfig configures the whisper-mini transcriber.
+type WhisperMiniConfig struct {
+	BinPath   string
+	ModelPath string
+	Threads   int
+	ExtraArgs []string
+}
+
+// WhisperMini invokes a whisper.cpp-compatible binary to obtain transcripts.
+type WhisperMini struct {
+	binPath   string
+	modelPath string
+	threads   int
+	extraArgs []string
+}
+
+// NewWhisperMini constructs a new WhisperMini transcriber.
+func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
+	if cfg.BinPath == "" {
+		return nil, fmt.Errorf("voice: WHISPER_BIN not configured")
+	}
+	if cfg.ModelPath == "" {
+		return nil, fmt.Errorf("voice: WHISPER_MODEL_PATH not configured")
+	}
+	return &WhisperMini{
+		binPath:   cfg.BinPath,
+		modelPath: cfg.ModelPath,
+		threads:   cfg.Threads,
+		extraArgs: cfg.ExtraArgs,
+	}, nil
+}
+
+// NewWhisperMiniFromEnv creates a WhisperMini using environment variables.
+func NewWhisperMiniFromEnv() (*WhisperMini, error) {
+	cfg := WhisperMiniConfig{
+		BinPath:   os.Getenv("WHISPER_BIN"),
+		ModelPath: os.Getenv("WHISPER_MODEL_PATH"),
+	}
+	if v := os.Getenv("WHISPER_THREADS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.Threads = n
+		}
+	}
+	if v := os.Getenv("WHISPER_ARGS"); v != "" {
+		cfg.ExtraArgs = strings.Fields(v)
+	}
+	return NewWhisperMini(cfg)
+}
+
+// Transcribe executes the whisper binary and collects the transcript.
+func (w *WhisperMini) Transcribe(ctx context.Context, req Request) (Result, error) {
+	if req.AudioPath == "" {
+		return Result{}, fmt.Errorf("voice: audio path missing")
+	}
+	args := []string{"--model", w.modelPath, "--output-format", "plain", "--print-progress", "false"}
+	if req.Language != "" {
+		args = append(args, "--language", req.Language)
+	}
+	if req.Prompt != "" {
+		args = append(args, "--prompt", req.Prompt)
+	}
+	if w.threads > 0 {
+		args = append(args, "--threads", strconv.Itoa(w.threads))
+	}
+	args = append(args, w.extraArgs...)
+	args = append(args, req.AudioPath)
+
+	cmd := exec.CommandContext(ctx, w.binPath, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return Result{}, fmt.Errorf("voice: whisper-mini: %s", msg)
+	}
+	text := strings.TrimSpace(stdout.String())
+	if text == "" {
+		return Result{}, fmt.Errorf("voice: whisper-mini returned empty transcript")
+	}
+	return Result{Transcript: text}, nil
+}
