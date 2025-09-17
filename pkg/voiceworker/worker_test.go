@@ -35,7 +35,9 @@ func TestRunProcessesJob(t *testing.T) {
 	t.Setenv("VOICE_CONSUMER", "voice-test")
 
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rdb.Close()
+	defer func() {
+		_ = rdb.Close()
+	}()
 
 	pipe := &testPipeline{result: voice.Result{Transcript: "hello world"}}
 

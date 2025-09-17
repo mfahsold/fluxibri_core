@@ -2,6 +2,7 @@ package build
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -40,31 +41,31 @@ func ensureDir(dir string) error {
 	return os.MkdirAll(dir, 0o755)
 }
 
-// ensureIndex writes a minimal OCI index.json stub when the file is missing or
-// appears empty. This prevents buildx local cache race conditions on first use.
-func ensureIndex(path string) error {
-	const stub = `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{"mediaType":"application/vnd.oci.image.manifest.v1+json","size":2,"digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","annotations":{"org.opencontainers.image.ref.name":"latest"}}]}`
+// resetIndex removes placeholder index.json files so Buildx can initialise
+// fresh caches without referencing non-existent digests (which manifest as
+// "failed to configure local cache importer" warnings).
+func resetIndex(path string) error {
 	b, err := os.ReadFile(path)
-	if err == nil {
-		s := strings.TrimSpace(string(b))
-		if s != "" && strings.Contains(s, "ref.name") {
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-	}
-	if err := ensureDir(filepath.Dir(path)); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(stub), 0o644)
+	s := strings.TrimSpace(string(b))
+	if s == "" || strings.Contains(s, "0000000000000000000000000000000000000000000000000000000000000000") {
+		return os.Remove(path)
+	}
+	return nil
 }
 
-// ensureCacheLayout prepares per-target local cache directories and a stub
-// index.json so buildx can reuse caches without initialization races.
+// ensureCacheLayout prepares per-target local cache directories and prunes
+// stale indexes so Buildx can populate them without import errors.
 func ensureCacheLayout(root string) error {
 	if err := ensureDir(root); err != nil {
 		return err
 	}
-	// root index + ingest
-	if err := ensureIndex(filepath.Join(root, "index.json")); err != nil {
+	if err := resetIndex(filepath.Join(root, "index.json")); err != nil {
 		return err
 	}
 	_ = ensureDir(filepath.Join(root, "ingest"))
@@ -86,7 +87,7 @@ func ensureCacheLayout(root string) error {
 		if err := ensureDir(dir); err != nil {
 			return err
 		}
-		if err := ensureIndex(filepath.Join(dir, "index.json")); err != nil {
+		if err := resetIndex(filepath.Join(dir, "index.json")); err != nil {
 			return err
 		}
 		_ = ensureDir(filepath.Join(dir, "ingest"))
@@ -256,10 +257,17 @@ func Build(builder, platform string, registry, verbose bool) error {
 		env = append(env, "REGISTRY="+reg)
 	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
-	if os.Getenv("HOME") == "" {
+	home := os.Getenv("HOME")
+	if home == "" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
-			env = append(env, "HOME="+h)
+			home = h
+		} else {
+			home = filepath.Join(os.TempDir(), "fluxibri-home")
+			_ = os.MkdirAll(home, 0o755)
 		}
+	}
+	if home != "" {
+		env = append(env, "HOME="+home)
 	}
 	// Only enable registry cache when explicitly requested.
 	// Previously, we mirrored REGISTRY into CACHE_REGISTRY by default which

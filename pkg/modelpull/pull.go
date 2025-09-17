@@ -65,19 +65,23 @@ func localFilePath(url string) (string, bool) {
 	return "", false
 }
 
-func copyLocalFile(src, dest string, progress func(written, total int64)) error {
+func copyLocalFile(src, dest string, progress func(written, total int64)) (err error) {
 	info, err := os.Stat(src)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err = os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() {
+		if cerr := in.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 
 	perm := info.Mode().Perm()
 	if perm == 0 {
@@ -87,7 +91,11 @@ func copyLocalFile(src, dest string, progress func(written, total int64)) error 
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() {
+		if cerr := out.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 
 	reader := io.Reader(in)
 	if progress != nil {

@@ -34,6 +34,11 @@ func NewPipeline(cfg PipelineConfig) (*Pipeline, error) {
 	if cfg.Transcriber == nil {
 		return nil, fmt.Errorf("voice: transcriber not configured")
 	}
+	if cfg.FFmpegPath == "" {
+		if resolved, err := exec.LookPath("ffmpeg"); err == nil {
+			cfg.FFmpegPath = resolved
+		}
+	}
 	p := &Pipeline{
 		transcriber:      cfg.Transcriber,
 		ffmpegPath:       cfg.FFmpegPath,
@@ -106,14 +111,19 @@ func (p *Pipeline) normalise(ctx context.Context, job Job) (string, func(), erro
 		return "", nil, err
 	}
 	tmpPath := tmp.Name()
-	tmp.Close()
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return "", nil, err
+	}
 
 	args := []string{"-y", "-i", job.AudioPath, "-ar", strconv.Itoa(p.targetSampleRate), "-ac", strconv.Itoa(p.targetChannels), tmpPath}
 	cmd := exec.CommandContext(ctx, p.ffmpegPath, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		os.Remove(tmpPath)
+		if remErr := os.Remove(tmpPath); remErr != nil {
+			err = fmt.Errorf("%w (cleanup failed: %v)", err, remErr)
+		}
 		if stderr.Len() > 0 {
 			return "", nil, fmt.Errorf("voice: ffmpeg: %s", strings.TrimSpace(stderr.String()))
 		}

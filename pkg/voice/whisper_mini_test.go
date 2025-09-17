@@ -12,9 +12,16 @@ func TestWhisperMiniTranscribe(t *testing.T) {
 	if _, err := os.Stat(bin); err != nil {
 		t.Skip("whisper dummy missing")
 	}
+	model, err := os.CreateTemp(t.TempDir(), "model-*.bin")
+	if err != nil {
+		t.Fatalf("Temp model: %v", err)
+	}
+	if err := model.Close(); err != nil {
+		t.Fatalf("Close model: %v", err)
+	}
 	cfg := WhisperMiniConfig{
 		BinPath:   bin,
-		ModelPath: "/tmp/model.bin",
+		ModelPath: model.Name(),
 	}
 	w, err := NewWhisperMini(cfg)
 	if err != nil {

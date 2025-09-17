@@ -75,7 +75,7 @@ New essentials:
 *One endpoint, many tools.*
 - Base URL: `http://127.0.0.1:8100/v1`
 - API Key: any placeholder (e.g., `fluxibri`)
-- Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`
+- Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`, `/v1/audio/transcriptions`
 Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally.
 
 *A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.

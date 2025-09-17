@@ -158,7 +158,9 @@ func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rdb.Close()
+	defer func() {
+		_ = rdb.Close()
+	}()
 
 	srv := &Server{
 		RDB:        rdb,
