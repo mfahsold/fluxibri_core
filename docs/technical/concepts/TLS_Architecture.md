@@ -30,7 +30,7 @@ Below is a simplified view of how certificates secure each path:
 
 - **Orchestrator**: run with `--tls-cert`, `--tls-key` and optionally `--client-ca`.
 - **Retriever and Workers**: start with their own certificate via `--tls-cert` and `--tls-key`.
-- Use `scripts/setup_tls.sh` to generate self-signed certs for quick tests.
+- Use `scripts/ops/setup_tls.sh` to generate self-signed certs for quick tests.
 
 Certificates signed by a private CA ensure that only trusted nodes join the cluster. Distribute the CA certificate to every service when enabling mutual TLS.
 

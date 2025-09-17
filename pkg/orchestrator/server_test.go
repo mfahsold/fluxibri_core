@@ -20,6 +20,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/llm_local/pkg/voice"
 	"github.com/mfahsold/llm_local/pkg/workerregistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -150,6 +151,48 @@ func TestAssemblePromptTemplate(t *testing.T) {
 	}
 	if strings.Contains(out, "Answer precisely") {
 		t.Fatalf("default text should be omitted")
+	}
+}
+
+func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+
+	srv := &Server{
+		RDB:        rdb,
+		QueueVoice: "jobs.voice",
+		JobTimeout: 2 * time.Second,
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		deadline := time.Now().Add(time.Second)
+		for time.Now().Before(deadline) {
+			entries, err := rdb.XRange(context.Background(), "jobs.voice", "-", "+").Result()
+			if err == nil && len(entries) > 0 {
+				val, _ := entries[0].Values["data"].(string)
+				var job voice.Job
+				if err := json.Unmarshal([]byte(val), &job); err != nil {
+					return
+				}
+				payload, _ := json.Marshal(map[string]any{"output": "hello"})
+				rdb.RPush(context.Background(), "result:"+job.JobID, string(payload))
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+
+	resp, err := srv.Transcribe(context.Background(), &pb.TranscribeRequest{AudioPath: "sample.wav"})
+	if err != nil {
+		t.Fatalf("Transcribe: %v", err)
+	}
+	<-done
+	if resp.GetTranscript() != "hello" {
+		t.Fatalf("unexpected transcript %q", resp.GetTranscript())
 	}
 }
 

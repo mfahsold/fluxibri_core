@@ -36,6 +36,14 @@ type chatRequest struct {
 	Temperature float32       `json:"temperature"`
 }
 
+type audioRequest struct {
+	AudioPath  string `json:"audio_path"`
+	Language   string `json:"language,omitempty"`
+	SampleRate int    `json:"sample_rate,omitempty"`
+	Channels   int    `json:"channels,omitempty"`
+	Prompt     string `json:"prompt,omitempty"`
+}
+
 func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
@@ -166,6 +174,48 @@ func RunE() error {
 			}
 			reply := map[string]any{"data": []map[string]any{{"embedding": vec}}}
 			body, _ := json.Marshal(reply)
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
+
+		case "/v1/audio/transcriptions":
+			if !ctx.IsPost() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			var req audioRequest
+			if err := json.Unmarshal(ctx.PostBody(), &req); err != nil {
+				ctx.Error("bad request", fasthttp.StatusBadRequest)
+				return
+			}
+			if req.AudioPath == "" {
+				ctx.Error("audio_path required", fasthttp.StatusBadRequest)
+				return
+			}
+			c, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			resp, err := client.Transcribe(c, &pb.TranscribeRequest{
+				AudioPath:  req.AudioPath,
+				Language:   req.Language,
+				SampleRate: int32(req.SampleRate),
+				Channels:   int32(req.Channels),
+				Prompt:     req.Prompt,
+			})
+			if err != nil {
+				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
+				return
+			}
+			segments := make([]map[string]any, len(resp.GetSegments()))
+			for i, seg := range resp.GetSegments() {
+				segments[i] = map[string]any{
+					"start": seg.GetStart(),
+					"end":   seg.GetEnd(),
+					"text":  seg.GetText(),
+				}
+			}
+			body, _ := json.Marshal(map[string]any{
+				"text":     resp.GetTranscript(),
+				"segments": segments,
+			})
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 

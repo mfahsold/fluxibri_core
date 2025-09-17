@@ -53,6 +53,52 @@ func ModelURL(path, registry string) string {
 	return fmt.Sprintf("%s/%s", base, path)
 }
 
+func localFilePath(url string) (string, bool) {
+	if strings.HasPrefix(url, "file://") {
+		path := strings.TrimPrefix(url, "file://")
+		// Preserve absolute paths while normalising separators for the host OS.
+		if path == "" {
+			return "", true
+		}
+		return filepath.FromSlash(path), true
+	}
+	return "", false
+}
+
+func copyLocalFile(src, dest string, progress func(written, total int64)) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	perm := info.Mode().Perm()
+	if perm == 0 {
+		perm = 0o644
+	}
+	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	reader := io.Reader(in)
+	if progress != nil {
+		total := info.Size()
+		progress(0, total)
+		reader = io.TeeReader(in, &progressWriter{total: total, cb: progress})
+	}
+	_, err = io.CopyBuffer(out, reader, make([]byte, 32*1024))
+	return err
+}
+
 // sha256File returns the hex encoded SHA256 of the given file. It streams the
 // content so even large model files fit into memory while computing the digest.
 func sha256File(path string) (string, error) {
@@ -155,8 +201,14 @@ func (pw *progressWriter) Write(p []byte) (int, error) {
 // the SHA256 digest of the downloaded file so callers can store or compare it.
 func Pull(src, dest, registry, wantHash string, checkHeader bool, progress func(written, total int64)) (string, error) {
 	url := ModelURL(src, registry)
-	if err := Download(url, dest, progress); err != nil {
-		return "", err
+	if local, ok := localFilePath(url); ok {
+		if err := copyLocalFile(local, dest, progress); err != nil {
+			return "", err
+		}
+	} else {
+		if err := Download(url, dest, progress); err != nil {
+			return "", err
+		}
 	}
 	digest, err := sha256File(dest)
 	if err != nil {

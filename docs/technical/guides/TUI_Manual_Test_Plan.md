@@ -29,10 +29,11 @@ updated: 2026-10-15
 ## 3) Quick Up Wizard — Role selection and controller validation
 - Start: `./fluxibri up` → “Install (Quick Up)”.
 - Steps:
-  - Role: press `S` (single) or `W` (workers) or `C` (controller).
+  - Role: use ↑/↓ (or `S`/`C`/`W`) to highlight the node type, then press Enter.
   - Workers: enter controller as `host:port` → invalid format shows an inline error; valid input proceeds.
   - Optional build platforms, then Enter to confirm.
 - Run proceeds with the standard Quick Up flow.
+- Reference: see **Script & CLI Integration** in `Bubble_Tea_TUI_Integration.md` for the exact CLI commands and scripts triggered per step.
 
 ## 4) Dev Up — Per-service logs (retriever/orchestrator/worker)
 - Run: `./fluxibri dev-up`.

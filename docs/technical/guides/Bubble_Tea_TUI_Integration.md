@@ -17,7 +17,7 @@ The CLI exposes a few interactive screens built with Bubble Tea:
 - Monitor: Redis/Retriever/Orchestrator health probe with three-second polling
 - Logs: Background LogHub viewer with filters (`o/r/w/a`, `b`)
 - Settings: Configuration editor for `.env` / `.env.local`
-- Picker: `fluxibri up` menu (Quick Up, Dev Stack, API Server, Self‑Check, Doctor, Monitor, Logs, Settings, Exit)
+- Picker: `fluxibri up` menu (Quick Up, Dev Stack, API Server, Self-Check, Doctor, Monitor, Logs, Settings, Exit) with grouped sections, numeric shortcuts, and an inline filter prompt (`/`)
 
 Takeaway: Each screen is a Bubble Tea model that renders a `viewport` with streaming logs and a compact footer legend.
 
@@ -38,6 +38,24 @@ Key files and entry points:
 - `cmd/fluxibri/tui_theme.go`: styles, scrollbar, legends, version tag
 
 Takeaway: The Update function owns all state transitions; Views stay pure.
+
+## Script & CLI Integration
+
+A hummingbird links air-currents; our TUIs bridge to CLI and scripts the same way.
+
+| TUI screen / step | CLI invoked | Script touchpoints (wrappers) | Notes |
+| --- | --- | --- | --- |
+| Quick Up – Doctor | `fluxibri doctor --fix -v` | `scripts/bootstrap/setup_llama_cpp.sh`, `scripts/build/buildx.sh`, `scripts/ops/start_redis_stack.sh` | Ensures llama.cpp archives, Buildx builder, and local registry/Redis when needed. |
+| Quick Up – Check & Install | `fluxibri check --strict -v` → `fluxibri install --yes -v` | `scripts/checks/check_prereqs.sh`, `scripts/bootstrap/install_go_local.sh` | Validates prerequisites, installs Go/tooling as required. |
+| Quick Up – Build & Start Stack | `fluxibri install stack --mode docker --build --compose -v` | `scripts/build/build_everything.sh`, `scripts/ops/start_redis_stack.sh` | Builds binaries/images, reuses Buildx/registry, then launches the compose stack. |
+| Quick Up – Self-Check | `fluxibri self-check` | — | Runs inline diagnostics; no external script needed. |
+| Dev Up | `fluxibri dev-up` | `scripts/build/build_everything.sh`, `scripts/ops/start_redis_stack.sh` | Prebuilds binaries, starts native services; mirrors Quick Up build step. |
+| Doctor (standalone) | `fluxibri doctor --fix -v` | Same as Quick Up – Doctor | The TUI Doctor shortcut reuses the shared flow. |
+| Self-Check (standalone) | `fluxibri self-check` | — | Shares implementation with Quick Up step 4. |
+| Monitor | `fluxibri monitor` (internal Tea model) | — | Pure Go health probes for Redis/Retriever/Orchestrator. |
+| Logs | `fluxibri logs` | — | Streams from persisted log files; no shell helper. |
+
+Takeaway: Each TUI action wraps a CLI command, and those commands now route through the new `scripts/bootstrap/`, `scripts/build/`, and `scripts/ops/` entry points for shared setup.
 
 ## Layout & Viewport
 

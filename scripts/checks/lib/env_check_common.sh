@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # env_check_common.sh - shared functions for environment check scripts
-set -euo pipefail
 
 check_ffmpeg_dummy() {
   echo "## ffmpeg-dummy"

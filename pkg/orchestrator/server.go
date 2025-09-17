@@ -19,6 +19,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	"github.com/mfahsold/llm_local/pkg/scheduler"
+	"github.com/mfahsold/llm_local/pkg/voice"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -82,6 +83,7 @@ type Server struct {
 	QueueMicro  string
 	QueueSmall  string
 	QueueBig    string
+	QueueVoice  string
 	Mode        atomic.Value
 	Decorators  PromptDecorators
 	poolCancel  context.CancelFunc
@@ -169,6 +171,7 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 		QueueMicro:  config.JobQueueMicro(),
 		QueueSmall:  config.JobQueueSmall(),
 		QueueBig:    config.JobQueueBig(),
+		QueueVoice:  config.JobQueueVoice(),
 		Decorators: PromptDecorators{
 			PepTalk:      config.PepTalk(),
 			FantasyWorld: config.FantasyWorld(),
@@ -295,6 +298,12 @@ type job struct {
 	PreferBackend string   `json:"prefer_backend,omitempty"`
 }
 
+type jobResult struct {
+	Output   string          `json:"output"`
+	Error    string          `json:"error"`
+	Segments []voice.Segment `json:"segments,omitempty"`
+}
+
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 	q := s.QueueSmall
 	if node == "worker_micro" {
@@ -309,6 +318,18 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
 }
 
+func (s *Server) enqueueVoiceJob(ctx context.Context, j voice.Job) error {
+	stream := s.QueueVoice
+	if stream == "" {
+		stream = config.JobQueueVoice()
+	}
+	data, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": string(data)}}).Err()
+}
+
 func preferBackendForMode(mode string) string {
 	// eco -> bitnet (CPU-first); performance -> llama (GPU-friendly)
 	if mode == "performance" {
@@ -318,10 +339,18 @@ func preferBackendForMode(mode string) string {
 }
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
+	res, err := s.awaitJobResult(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	return res.Output, nil
+}
+
+func (s *Server) awaitJobResult(ctx context.Context, jobID string) (jobResult, error) {
 	key := "result:" + jobID
 	for {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return jobResult{}, ctx.Err()
 		}
 		ctxRead, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
 		res, err := s.RDB.BRPop(ctxRead, 0, key).Result()
@@ -330,18 +359,19 @@ func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) 
 			if errors.Is(err, context.DeadlineExceeded) {
 				continue
 			}
-			return "", err
+			return jobResult{}, err
 		}
 		if len(res) != 2 {
 			continue
 		}
-		var out struct {
-			Output string `json:"output"`
-		}
+		var out jobResult
 		if err := json.Unmarshal([]byte(res[1]), &out); err != nil {
-			return "", err
+			continue
 		}
-		return out.Output, nil
+		if out.Error != "" {
+			return jobResult{}, errors.New(out.Error)
+		}
+		return out, nil
 	}
 }
 
@@ -426,6 +456,40 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 			return ctx.Err()
 		}
 	}
+}
+
+func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb.TranscribeResponse, error) {
+	if req.GetAudioPath() == "" {
+		return nil, status.Error(codes.InvalidArgument, "audio_path required")
+	}
+	jobID := uuid.NewString()
+	job := voice.Job{
+		JobID:      jobID,
+		AudioPath:  req.GetAudioPath(),
+		Language:   req.GetLanguage(),
+		SampleRate: int(req.GetSampleRate()),
+		Channels:   int(req.GetChannels()),
+		Prompt:     req.GetPrompt(),
+		TimeoutSec: int(s.JobTimeout.Seconds()),
+	}
+	if err := s.enqueueVoiceJob(ctx, job); err != nil {
+		return nil, err
+	}
+	wCtx, cancel := context.WithTimeout(ctx, s.JobTimeout)
+	defer cancel()
+	res, err := s.awaitJobResult(wCtx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	resp := &pb.TranscribeResponse{Transcript: res.Output}
+	if len(res.Segments) > 0 {
+		segments := make([]*pb.TranscriptSegment, len(res.Segments))
+		for i, seg := range res.Segments {
+			segments[i] = &pb.TranscriptSegment{Start: float32(seg.Start), End: float32(seg.End), Text: seg.Text}
+		}
+		resp.Segments = segments
+	}
+	return resp, nil
 }
 
 func (s *Server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb.WakeWorkerReply, error) {
