@@ -45,13 +45,13 @@ func NewBitNetService(path string) (Service, error) {
 	return &bitnetService{Service: s}, nil
 }
 
-func (b *bitnetService) Generate(prompt string, _ int, cb func(string) bool) error {
+func (b *bitnetService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
 	if b.cli == "" {
 		if b.ctx != nil {
 			return b.ctx.Generate(prompt, cb)
 		}
 		// delegate to fallback llama Service
-		return b.Service.Generate(prompt, 0, cb)
+		return b.Service.Generate(prompt, opts, cb)
 	}
 	// External CLI mode. Convention: bitnet-cli --prompt <text>
 	// If the CLI expects stdin, set BITNET_STDIN=1 and we will write the prompt to stdin.

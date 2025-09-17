@@ -15,7 +15,7 @@ var (
 	dummyID int
 )
 
-func (d *DummyService) Generate(_ string, _ int, cb func(string) bool) error {
+func (d *DummyService) Generate(_ string, _ llm_service.GenerateOptions, cb func(string) bool) error {
 	cb("dummy")
 	return nil
 }

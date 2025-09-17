@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 	"unsafe"
 )
 
@@ -80,13 +81,18 @@ func NewWithModel(m *Model) Service {
 	return &llamaService{model: m}
 }
 
-func (l *llamaService) Generate(prompt string, maxTok int, cb func(string) bool) error {
+func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
 	if l.model == nil || l.model.ctx == nil {
 		return fmt.Errorf("model closed")
 	}
 
 	ctx := l.model.ctx
 	vocab := C.llama_model_get_vocab(C.llama_get_model(ctx))
+
+	maxTok := opts.MaxTokens
+	if maxTok < 0 {
+		maxTok = 0
+	}
 
 	cPrompt := C.CString(prompt)
 	defer C.free(unsafe.Pointer(cPrompt))
@@ -110,7 +116,19 @@ func (l *llamaService) Generate(prompt string, maxTok int, cb func(string) bool)
 		return fmt.Errorf("sampler init failed")
 	}
 	defer C.llama_sampler_free(sampler)
-	C.llama_sampler_chain_add(sampler, C.llama_sampler_init_greedy())
+	if opts.Temperature > 0 {
+		tempSampler := C.llama_sampler_init_temp(C.float(opts.Temperature))
+		if tempSampler != nil {
+			C.llama_sampler_chain_add(sampler, tempSampler)
+		}
+		seed := C.uint32_t(uint32(time.Now().UnixNano()))
+		dist := C.llama_sampler_init_dist(seed)
+		if dist != nil {
+			C.llama_sampler_chain_add(sampler, dist)
+		}
+	} else {
+		C.llama_sampler_chain_add(sampler, C.llama_sampler_init_greedy())
+	}
 
 	for i := 0; maxTok <= 0 || i < maxTok; i++ {
 		id := C.llama_sampler_sample(sampler, ctx, -1)

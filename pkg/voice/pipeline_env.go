@@ -4,6 +4,13 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+)
+
+const (
+	transcriberBackendEnv = "VOICE_STT_BACKEND"
+	backendWhisper        = "whisper"
+	backendGranite        = "granite"
 )
 
 // NewPipelineFromEnv builds a Pipeline using environment variables.
@@ -16,8 +23,14 @@ import (
 //	FFMPEG_BIN           – overrides ffmpeg executable (optional)
 //	VOICE_SAMPLE_RATE    – target sample rate (default 16000)
 //	VOICE_CHANNELS       – target channels (default 1)
+//	VOICE_STT_BACKEND    – select transcriber backend (default "whisper")
+//	VOICE_CORRECTOR      – select transcript corrector (default "none")
 func NewPipelineFromEnv() (*Pipeline, error) {
-	transcriber, err := NewWhisperMiniFromEnv()
+	transcriber, err := newTranscriberFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	corrector, err := newCorrectorFromEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -39,9 +52,25 @@ func NewPipelineFromEnv() (*Pipeline, error) {
 	}
 	cfg := PipelineConfig{
 		Transcriber:      transcriber,
+		Corrector:        corrector,
 		FFmpegPath:       os.Getenv("FFMPEG_BIN"),
 		TargetSampleRate: sampleRate,
 		TargetChannels:   channels,
 	}
 	return NewPipeline(cfg)
+}
+
+func newTranscriberFromEnv() (Transcriber, error) {
+	backend := strings.ToLower(strings.TrimSpace(os.Getenv(transcriberBackendEnv)))
+	if backend == "" {
+		backend = backendWhisper
+	}
+	switch backend {
+	case backendWhisper:
+		return NewWhisperMiniFromEnv()
+	case backendGranite:
+		return nil, fmt.Errorf("voice: granite speech backend not yet implemented")
+	default:
+		return nil, fmt.Errorf("voice: unsupported %s %q", transcriberBackendEnv, backend)
+	}
 }

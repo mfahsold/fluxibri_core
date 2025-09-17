@@ -35,7 +35,7 @@ func waitTCP(addr string, timeout time.Duration) error {
 	return fmt.Errorf("%s not reachable after %s", addr, timeout)
 }
 
-func dockerComposeUp(compose string, verbose bool, role, controller string) error {
+func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool) error {
 	if compose == "" {
 		compose = filepath.Join("deploy", "compose", "docker-compose.yml")
 	}
@@ -131,6 +131,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 		args = append(args, "-f", override)
 	}
 	upArgs := append(append([]string(nil), args...), "up", "-d")
+	if skipBuild {
+		upArgs = append(upArgs, "--no-build")
+	}
 	downArgs := append(append([]string(nil), args...), "down", "--remove-orphans", "--timeout", "30")
 	// Remove containers from previous runs that could conflict with Compose names.
 	stale := []string{
@@ -153,12 +156,15 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 	}
 	// Prepare docker command for bringing the stack up
 	c := execCommand("docker", upArgs...)
-	// Prefer Bake delegation for compose builds when present
+	// Prefer Bake delegation for compose builds when present unless we explicitly skip builds
 	env := os.Environ()
 	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
 	env = append(env, "MODEL_CACHE=")
-	env = append(env, "COMPOSE_BAKE=true")
-	env = append(env, "COMPOSE_DOCKER_CLI_BUILD=1")
+	if skipBuild {
+		env = append(env, "COMPOSE_BAKE=0", "COMPOSE_DOCKER_CLI_BUILD=0")
+	} else {
+		env = append(env, "COMPOSE_BAKE=true", "COMPOSE_DOCKER_CLI_BUILD=1")
+	}
 	// Ensure MODEL_CACHE is available for compose variable substitution
 	{
 		// Ensure MODEL_CACHE is expanded (no $HOME or ~ remains)
@@ -554,7 +560,8 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if verbose {
 				fmt.Println("[up] Starting services with docker compose up (plain progress)…")
 			}
-			if err := dockerComposeUp("", verbose, role, controller); err != nil {
+			skipComposeBuild := !doBuild || os.Getenv("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
+			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild); err != nil {
 				return err
 			}
 			// Wait for orchestrator on host:9000

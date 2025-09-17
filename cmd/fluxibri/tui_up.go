@@ -68,7 +68,7 @@ type upModel struct {
 func newUpModel() upModel {
 	items := []list.Item{
 		// Install & Start
-		upItem{"Install (Quick Up)", "Install prerequisites, ensure models, build & start stack", "Start", []string{"1", "q"}, actionQuickUp},
+		upItem{"Install (Quick Up)", "Install prerequisites, ensure models, start stack (requires preflight build)", "Start", []string{"1", "q"}, actionQuickUp},
 		upItem{"Start (Bare‑Metal)", "Start Redis + services without Docker (preferred dev path)", "Start", []string{"2", "b"}, actionDevStack},
 		// Diagnose & Fix
 		upItem{"Diagnose (Doctor)", "Auto-fix common issues (.env, llama.cpp, Docker/Buildx)", "Diagnose", []string{"3", "d"}, actionDoctor},

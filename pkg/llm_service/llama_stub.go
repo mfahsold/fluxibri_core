@@ -15,7 +15,7 @@ func NewLLama(string) (Service, error) {
 }
 
 // Generate always fails in the stub build.
-func (l *llamaService) Generate(string, int, func(string) bool) error {
+func (l *llamaService) Generate(string, GenerateOptions, func(string) bool) error {
 	return fmt.Errorf("llama backend unavailable")
 }
 

@@ -27,13 +27,16 @@ import (
 
 type stubService struct{}
 
-func (stubService) Generate(_ string, _ int, cb func(string) bool) error { cb("pong"); return nil }
-func (stubService) Embed(string) ([]float64, error)                      { return nil, nil }
-func (stubService) Close() error                                         { return nil }
+func (stubService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
+	cb("pong")
+	return nil
+}
+func (stubService) Embed(string) ([]float64, error) { return nil, nil }
+func (stubService) Close() error                    { return nil }
 
 type stubStreamService struct{ tokens []string }
 
-func (s stubStreamService) Generate(_ string, _ int, cb func(string) bool) error {
+func (s stubStreamService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	tokens := s.tokens
 	if tokens == nil {
 		tokens = []string{"p", "o", "n", "g"}
@@ -50,7 +53,7 @@ func (stubStreamService) Close() error                    { return nil }
 
 type rrService struct{ out string }
 
-func (s rrService) Generate(_ string, _ int, cb func(string) bool) error {
+func (s rrService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	<-ctx.Done()

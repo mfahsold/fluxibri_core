@@ -11,9 +11,9 @@ func NewShardService(shards []Service) Service { return &ShardService{shards: sh
 
 // Generate forwards the prompt to all shards sequentially.
 // It stops on the first error.
-func (s *ShardService) Generate(prompt string, maxTok int, cb func(string) bool) error {
+func (s *ShardService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
 	for _, svc := range s.shards {
-		if err := svc.Generate(prompt, maxTok, cb); err != nil {
+		if err := svc.Generate(prompt, opts, cb); err != nil {
 			return err
 		}
 	}

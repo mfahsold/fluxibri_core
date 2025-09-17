@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
@@ -24,6 +25,7 @@ type Options struct {
 	QueueEnv        string
 	DefaultQueue    string
 	PipelineFactory func() (Pipeline, error)
+	WakeFactory     func() (voice.WakeWatcher, error)
 }
 
 // Pipeline defines the methods required by the worker to transcribe audio.
@@ -83,6 +85,20 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	if err != nil {
 		return err
 	}
+	if closer, ok := pipe.(interface{ Close() error }); ok {
+		defer func() {
+			_ = closer.Close()
+		}()
+	}
+	var wake voice.WakeWatcher
+	if opt.WakeFactory != nil {
+		wake, err = opt.WakeFactory()
+	} else {
+		wake, err = voice.NewWakeWatcherFromEnv()
+	}
+	if err != nil {
+		return err
+	}
 	status := voice.StatusFromEnv()
 	log := logging.Logger.Sugar()
 	if status.Ready {
@@ -98,6 +114,34 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			issues = []string{"unknown voice pipeline issue"}
 		}
 		log.Warnf("voice worker not fully configured: %s", strings.Join(issues, "; "))
+	}
+	if wake != nil {
+		label := opt.Name
+		if label == "" {
+			label = "worker_voice"
+		}
+		log.Infof("voice wake watcher enabled: kind=%s source=%s", wake.Kind(), wake.Source())
+		wakeCtx, cancelWake := context.WithCancel(ctx)
+		go func() {
+			if err := wake.Run(wakeCtx); err != nil && !errors.Is(err, context.Canceled) {
+				log.Warnf("voice wake watcher halted: %v", err)
+			}
+		}()
+		go func() {
+			for {
+				select {
+				case <-wakeCtx.Done():
+					return
+				case ts, ok := <-wake.Events():
+					if !ok {
+						return
+					}
+					metrics.VoiceWakeEvents.WithLabelValues(label).Inc()
+					metrics.VoiceWakeTimestamp.WithLabelValues(label).Set(float64(ts.Unix()))
+				}
+			}
+		}()
+		defer cancelWake()
 	}
 
 	if ready != nil {
@@ -148,15 +192,18 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					jobTimeout = time.Duration(job.TimeoutSec) * time.Second
 				}
 				jobCtx, cancelJob := context.WithTimeout(ctx, jobTimeout)
-				result, err := pipe.Process(jobCtx, job)
-				if err == nil {
-					streamSegments(jobCtx, rdb, job.JobID, result)
-				}
-				cancelJob()
 				label := opt.Name
 				if label == "" {
 					label = "worker_voice"
 				}
+				timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(label))
+				result, err := pipe.Process(jobCtx, job)
+				timer.ObserveDuration()
+				if err == nil {
+					streamSegments(jobCtx, rdb, job.JobID, result)
+				}
+				cancelJob()
+				wakeTime := wakeTimeFromJob(job, wake)
 				if err != nil {
 					logger.Errorf("voice job %s failed: %v", job.JobID, err)
 					payload := map[string]any{"error": err.Error()}
@@ -168,6 +215,13 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					payload := map[string]any{"output": result.Transcript, "duration_ms": time.Since(start).Milliseconds()}
 					if len(result.Segments) > 0 {
 						payload["segments"] = result.Segments
+					}
+					if !wakeTime.IsZero() {
+						payload["wake_unix_ms"] = wakeTime.UnixMilli()
+						if latency := time.Since(wakeTime); latency > 0 {
+							metrics.VoiceWakeLatency.WithLabelValues(label).Observe(latency.Seconds())
+							payload["wake_latency_ms"] = latency.Milliseconds()
+						}
 					}
 					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
 					saveResult(saveCtx, rdb, job.JobID, payload, label)
@@ -214,4 +268,14 @@ func saveResult(ctx context.Context, rdb *redis.Client, jobID string, payload ma
 	}
 	_ = rdb.RPush(ctx, resultKey(jobID), string(data)).Err()
 	metrics.JobsProcessed.WithLabelValues(worker).Inc()
+}
+
+func wakeTimeFromJob(job voice.Job, watcher voice.WakeWatcher) time.Time {
+	if job.WakeUnixMS > 0 {
+		return time.UnixMilli(job.WakeUnixMS)
+	}
+	if watcher != nil {
+		return watcher.LastWake()
+	}
+	return time.Time{}
 }

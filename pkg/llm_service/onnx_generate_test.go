@@ -34,7 +34,7 @@ func TestGenerateValidShape(t *testing.T) {
 	}
 	defer svc.Close()
 
-	err = svc.Generate("hi", 0, func(string) bool { return false })
+	err = svc.Generate("hi", GenerateOptions{}, func(string) bool { return false })
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestGenerateTokens(t *testing.T) {
 	defer svc.Close()
 
 	var out string
-	if err := svc.Generate("hello world", 0, func(tok string) bool {
+	if err := svc.Generate("hello world", GenerateOptions{}, func(tok string) bool {
 		out += tok
 		return len(out) < 12
 	}); err != nil {

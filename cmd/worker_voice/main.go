@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/voice"
 	"github.com/mfahsold/llm_local/pkg/voiceworker"
 )
 
@@ -34,6 +35,9 @@ func RunE() error {
 		Name:         workerName(),
 		QueueEnv:     "VOICE_QUEUE",
 		DefaultQueue: "jobs.voice",
+		WakeFactory: func() (voice.WakeWatcher, error) {
+			return voice.NewWakeWatcherFromEnv()
+		},
 	}
 	if err := voiceworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

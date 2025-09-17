@@ -54,8 +54,11 @@ func workerName() string {
 }
 
 type job struct {
-	JobID  string `json:"job_id"`
-	Prompt string `json:"prompt"`
+	JobID       string  `json:"job_id"`
+	Prompt      string  `json:"prompt"`
+	MaxTokens   int     `json:"max_tokens,omitempty"`
+	Temperature float32 `json:"temperature,omitempty"`
+	Role        string  `json:"role,omitempty"`
 }
 
 type config struct {
@@ -276,7 +279,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 	}
 	var parts []string
-	err := l.Generate(prompt, cfg.threads, func(tok string) bool {
+	opts := llmservice.GenerateOptions{
+		Threads:     cfg.threads,
+		MaxTokens:   j.MaxTokens,
+		Temperature: j.Temperature,
+		Role:        j.Role,
+	}
+	err := l.Generate(prompt, opts, func(tok string) bool {
 		if ctx.Err() != nil {
 			return false
 		}
