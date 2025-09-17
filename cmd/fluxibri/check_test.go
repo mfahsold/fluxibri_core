@@ -41,6 +41,7 @@ func TestRunCheckMissingTool(t *testing.T) {
 		if tname == "nm" {
 			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\n"
 			content += "echo 'T quantize_row_q4_0'\n"
+			content += "echo 'T ggml_backend_cpu_reg'\n"
 		} else {
 			content += "exit 0\n"
 		}
@@ -90,6 +91,7 @@ func TestRunCheckEnvFile(t *testing.T) {
 		if tname == "nm" {
 			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\n"
 			content += "echo 'T quantize_row_q4_0'\n"
+			content += "echo 'T ggml_backend_cpu_reg'\n"
 		}
 		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
 			t.Fatalf("stub %s: %v", tname, err)
@@ -126,7 +128,8 @@ func TestRunCheckEnvFile(t *testing.T) {
 	}
 
 	cpuSrc := filepath.Join(tmp, "cpu.c")
-	if err := os.WriteFile(cpuSrc, []byte("void quantize_row_q4_0(){}"), 0o644); err != nil {
+	cpuBody := "void quantize_row_q4_0(){}\nvoid ggml_backend_cpu_reg(){}"
+	if err := os.WriteFile(cpuSrc, []byte(cpuBody), 0o644); err != nil {
 		t.Fatalf("write cpu src: %v", err)
 	}
 	cpuObj := filepath.Join(libDir, "cpu.o")
