@@ -18,6 +18,7 @@ _A bright trill rallies the nestlings for launch._
 | `scripts/bootstrap/setup_llama_cpp.sh` | Build/install llama.cpp archives & pkg-config data | `bootstrap/quickstart.sh`, `build/build_everything.sh`, manual | Exports selected LTO/OpenMP flags via shared lib helpers. |
 | `scripts/bootstrap/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `bootstrap/quickstart.sh`, docs | Uses shared sudo/env helpers; overlaps with `checks/check_go_version.sh`. |
 | `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `build/build_everything.sh`, `ops/start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
+| `scripts/checks/tui_preflight.sh` | Minimal preflight for the TUI (build CLI, install packages, verify env) | Developers before `fluxibri up` | Delegates installs/checks to Go commands; keeps TUI flows DRY. |
 | `scripts/setup_bitnet.sh` | Wrapper around `bootstrap/setup_bitnet.sh` | Optional flows when `FLUXIBRI_BACKEND=bitnet` | Shares cross-compilation logic with llama setup. |
 | `scripts/build/buildx.sh` | Configure Docker Buildx driver & cache (`check_buildx_version.sh`, etc. now wrap this) | `build/build_everything.sh`, manual | Consolidated version/node/setup helpers into one entry point. |
 | `scripts/bootstrap/setup_mkdocs.sh` | Install MkDocs env | `build/run_doc_server.sh` | Similar pattern to other setup scripts. |

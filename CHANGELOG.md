@@ -1,16 +1,20 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2026-09-01
+updated: 2026-09-17
 ---
 
 # Changelog
 
 ## [Unreleased]
+- DX: Added a TUI preflight helper (`scripts/checks/tui_preflight.sh`) and `make tui-preflight` target to install prerequisites and re-check the environment before launching the menu, with documentation in the new TUI Preflight guide and updated Script Atlas. (`scripts/checks/tui_preflight.sh`, `Makefile`, `docs/technical/guides/TUI_Preflight.md`, `docs/technical/guides/Script_Atlas.md`)
+- New: Voice pipeline now validates binaries and models, surfaces `/v1/audio/status`, and ships CLI/TUI helpers so operators can inspect readiness and submit transcripts locally. (`pkg/voice`, `pkg/voiceworker`, `cmd/api_server`, `cmd/fluxibri`)
+- Docs: Documented the hardened voice workflow, covering status checks, API usage, and the new TUI panel. (`docs/technical/guides/Voice_Pipeline_Status.md`)
 - New: Added a Whisper Mini audio pipeline with a dedicated voice worker so Redis streams can carry speech-to-text jobs alongside LLM prompts. (`pkg/voice`, `pkg/voiceworker`, `cmd/worker_voice`, `scripts/testbin/whisper-dummy`)
 - New: Orchestrator and API now expose `Transcribe`/`/v1/audio/transcriptions`, enqueuing voice jobs with metadata and returning transcripts (including optional segments). (`proto/fluxibri/orchestrator`, `pkg/orchestrator`, `cmd/api_server`)
 - Docs: Captured the distributed backend roadmap covering runtime quantisation, shard-aware scheduling and expert recovery. (`docs/technical/concepts/Distributed_Backend_Plan.md`)
 - Docs: Documented the Whisper Mini bundle workflow and integration test knobs so voice workers can be provisioned consistently. (`docs/technical/guides/Whisper_Mini_Setup.md`)
+- Fixed: Hardened voice status reporting, pipeline cleanup, and copy helpers so errcheck/staticcheck pass without manual ignores. (`cmd/fluxibri`, `pkg/modelpull`, `pkg/voice`, `pkg/voiceworker`, `pkg/orchestrator`)
 - Fixed: Build cache repair script now keeps existing Buildx indexes unless a repair is forced, allowing Bake to reuse cached layers between runs. (`scripts/repair_buildx_cache.sh`)
 - DX: Build pipeline now grants BuildKit read entitlements for local caches (including parent directories) so Bake can reuse layers without manual flags. (`scripts/build_everything.sh`)
 - Build: llama.cpp setup probes for compiler-supported `-flto` variants (jobs → auto → serial) and exports the chosen flag so CGO links run with parallel LTO without the lto-wrapper warning. (`scripts/setup_llama_cpp.sh`)

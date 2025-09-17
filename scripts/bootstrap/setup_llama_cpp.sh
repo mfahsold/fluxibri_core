@@ -558,8 +558,9 @@ echo "#   # go build will call pkg-config via cgo"
 
   # verify required symbols. ggml moved ggml_backend_cpu_repack_buffer_type
   # from libllama.a into libggml-cpu.a. Accept either location so older builds
-  # remain compatible.
-  for sym in ggml_backend_cpu_repack_buffer_type; do
+  # remain compatible. Also ensure ggml_backend_cpu_reg is exported so the
+  # registration call added in ggml 0.0.6497 links correctly in Go binaries.
+  for sym in ggml_backend_cpu_repack_buffer_type ggml_backend_cpu_reg; do
     set +o pipefail
     nm -g "$dir/libllama.a" | grep -q "$sym" || true
     ll_status=$?
@@ -586,6 +587,9 @@ for a in "${ARCHES[@]}"; do
   libs_line="-L\${libdir} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++"
   if (( OPENMP )); then
     libs_line+=" -fopenmp -lgomp"
+  fi
+  if [[ -n $SELECTED_LTO_FLAG ]]; then
+    libs_line+=" ${SELECTED_LTO_FLAG}"
   fi
   cat > "$pcdir/llama.pc" <<EOF
 prefix=$install_dir

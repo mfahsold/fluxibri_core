@@ -21,6 +21,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/portutil"
+	"github.com/mfahsold/llm_local/pkg/voice"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
@@ -74,6 +75,38 @@ func RunE() error {
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {
+
+		case "/v1/models":
+			if !ctx.IsGet() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			status := voice.StatusFromEnv()
+			modelID := status.ModelName
+			if modelID == "" {
+				modelID = "unknown-voice-model"
+			}
+			resp := map[string]any{
+				"data": []map[string]any{
+					{
+						"id":          modelID,
+						"object":      "model",
+						"owned_by":    "fluxibri",
+						"ready":       status.Ready,
+						"type":        "transcription",
+						"binary":      status.BinaryExec,
+						"ffmpeg":      status.FFmpegPath,
+						"sample_rate": status.SampleRate,
+						"channels":    status.Channels,
+					},
+				},
+			}
+			if issues := status.Issues(); len(issues) > 0 {
+				resp["warnings"] = issues
+			}
+			body, _ := json.Marshal(resp)
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
 
 		case "/v1/chat/completions":
 			if !ctx.IsPost() {
@@ -216,6 +249,16 @@ func RunE() error {
 				"text":     resp.GetTranscript(),
 				"segments": segments,
 			})
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
+
+		case "/v1/audio/status":
+			if !ctx.IsGet() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			status := voice.StatusFromEnv()
+			body, _ := json.Marshal(status)
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 

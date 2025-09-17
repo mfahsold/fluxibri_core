@@ -10,7 +10,8 @@ updated: 2026-10-15
 
 - Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans. Expose a simple `fluxibri energy budget --set` CLI and honour `POWER_BUDGET`. Map ENERGY_MODE to thread/offload profiles (eco/balanced/perf).
 - Retrieval & Knowledge: Plan Warp‑Core vector store (YCbCr compressed embeddings + √N tree) with hybrid BM25+FAISS mode; keep RedisSearch as stable default until Warp‑Core beta. Add rebuild/compaction windows; optional Qdrant backend for remote stores.
-- Models & Quality: Quantised small models as defaults; MoE routing heuristics later; longer context via paged KV where feasible.
+- Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; MoE routing heuristics later; longer context via paged KV where feasible.
+- Build & Delivery: Spin up a lightweight distributed Buildx pool that emits per-role binaries (worker_voice, bitnet, GPU) with baked tags; push build metadata into the node registry so the orchestrator can schedule features only on compatible revisions.
 - UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
 
 Takeaway: Prioritise energy-impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.

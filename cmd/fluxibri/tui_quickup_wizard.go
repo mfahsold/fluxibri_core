@@ -8,6 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 type qwizStep int
@@ -23,7 +25,8 @@ const (
 var (
 	optionStyle        = lipgloss.NewStyle()
 	optionActiveStyle  = lipgloss.NewStyle().Bold(true)
-	optionPointerStyle = hintStyle.Copy().Bold(true)
+	optionPointerStyle = hintStyle.Bold(true)
+	optionTitleCaser   = cases.Title(language.English)
 )
 
 type qwizModel struct {
@@ -76,8 +79,6 @@ func (m qwizModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if idx := keyToIndex(r, m.roleOpts); idx >= 0 {
 					m.roleIdx = idx
 					m.role = m.roleOpts[idx]
-				} else if r != "\n" && r != "" {
-					// treat typed characters as controller input once we reach that step
 				}
 			case qwizEnergy:
 				if idx := keyToIndex(r, m.energyOpts); idx >= 0 {
@@ -231,7 +232,7 @@ func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string,
 func renderOptions(opts []string, active int, labels map[string]string) string {
 	var b strings.Builder
 	for i, opt := range opts {
-		label := strings.Title(opt)
+		label := optionTitleCaser.String(opt)
 		if pretty, ok := labels[opt]; ok {
 			label = pretty
 		}
@@ -272,7 +273,7 @@ func indexOf(target string, opts []string) int {
 		return 0
 	}
 	for i, opt := range opts {
-		if strings.ToLower(opt) == strings.ToLower(target) {
+		if strings.EqualFold(opt, target) {
 			return i
 		}
 	}

@@ -163,6 +163,9 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if !quantRe.Match(out) {
 		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", cpu)
 	}
+	if !bytes.Contains(out, []byte("ggml_backend_cpu_reg")) {
+		return fmt.Errorf("%s missing ggml_backend_cpu_reg. Run scripts/setup_llama_cpp.sh --force", cpu)
+	}
 	defs := map[string]struct{}{}
 	for _, l := range libs {
 		out, err := exec.CommandContext(cmdCtx, "nm", "-g", l).Output()

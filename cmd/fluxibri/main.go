@@ -39,6 +39,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/mfahsold/llm_local/pkg/model"
+	"github.com/mfahsold/llm_local/pkg/voice"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
@@ -1799,6 +1800,83 @@ func RunE() error {
 	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
 	rootCmd.AddCommand(cleanupCmd)
 
+	// voice helpers
+	var voiceStatusJSON bool
+	var voiceStatusWatch bool
+	var voiceStatusRefresh time.Duration
+	var voiceLanguage string
+	var voicePrompt string
+	var voiceSampleRate int
+	var voiceChannels int
+	var voiceTimeout int
+	voiceCmd := &cobra.Command{Use: "voice", Short: "Voice transcription helpers"}
+	voiceStatusCmd := &cobra.Command{Use: "status", Short: "Inspect voice pipeline readiness",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if voiceStatusWatch {
+				if voiceStatusRefresh <= 0 {
+					voiceStatusRefresh = 5 * time.Second
+				}
+				return runVoiceStatusTUI(voiceStatusRefresh)
+			}
+			status := voice.StatusFromEnv()
+			if voiceStatusJSON {
+				enc := json.NewEncoder(os.Stdout)
+				enc.SetIndent("", "  ")
+				return enc.Encode(status)
+			}
+			printVoiceStatus(os.Stdout, status)
+			return nil
+		},
+	}
+	voiceStatusCmd.Flags().BoolVar(&voiceStatusJSON, "json", false, "print status as JSON")
+	voiceStatusCmd.Flags().BoolVar(&voiceStatusWatch, "watch", false, "watch status in a live TUI")
+	voiceStatusCmd.Flags().DurationVar(&voiceStatusRefresh, "refresh", 5*time.Second, "refresh interval when watching")
+	voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file to the orchestrator for transcription", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			if err != nil {
+				return err
+			}
+			defer func() { _ = conn.Close() }()
+			client := pb.NewLLMServiceClient(conn)
+			ctx := context.Background()
+			if voiceTimeout > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
+				defer cancel()
+			}
+			req := &pb.TranscribeRequest{
+				AudioPath:  args[0],
+				Language:   voiceLanguage,
+				Prompt:     voicePrompt,
+				SampleRate: int32(voiceSampleRate),
+				Channels:   int32(voiceChannels),
+			}
+			resp, err := client.Transcribe(ctx, req)
+			if err != nil {
+				return err
+			}
+			fmt.Println(strings.TrimSpace(resp.GetTranscript()))
+			if segs := resp.GetSegments(); len(segs) > 0 {
+				for _, seg := range segs {
+					fmt.Printf("[%05.2f-%05.2f] %s\n", seg.GetStart(), seg.GetEnd(), seg.GetText())
+				}
+			}
+			return nil
+		},
+	}
+	voiceTranscribeCmd.Flags().StringVar(&voiceLanguage, "lang", "", "language hint (e.g. en)")
+	voiceTranscribeCmd.Flags().StringVar(&voicePrompt, "prompt", "", "optional initial prompt to steer transcription")
+	voiceTranscribeCmd.Flags().IntVar(&voiceSampleRate, "sample-rate", 0, "override sample rate (Hz)")
+	voiceTranscribeCmd.Flags().IntVar(&voiceChannels, "channels", 0, "override channel count")
+	voiceTranscribeCmd.Flags().IntVar(&voiceTimeout, "timeout", 90, "timeout in seconds")
+	voiceCmd.AddCommand(voiceStatusCmd, voiceTranscribeCmd)
+	rootCmd.AddCommand(voiceCmd)
+
 	// ask command
 	var askTranslate bool
 	var askTimeout int
@@ -2698,4 +2776,51 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+func printVoiceStatus(w io.Writer, status voice.Status) {
+	_, _ = fmt.Fprintf(w, "Ready: %t\n", status.Ready)
+	if status.BinaryExec != "" {
+		_, _ = fmt.Fprintf(w, "Binary: %s\n", status.BinaryExec)
+	} else if status.BinaryPath != "" {
+		_, _ = fmt.Fprintf(w, "Binary: %s\n", status.BinaryPath)
+	}
+	if status.BinaryVersion != "" {
+		_, _ = fmt.Fprintf(w, "Binary version: %s\n", status.BinaryVersion)
+	}
+	if status.BinaryError != "" {
+		_, _ = fmt.Fprintf(w, "Binary issue: %s\n", status.BinaryError)
+	}
+	if status.ModelPath != "" {
+		_, _ = fmt.Fprintf(w, "Model: %s\n", status.ModelPath)
+	}
+	if status.ModelName != "" {
+		_, _ = fmt.Fprintf(w, "Model name: %s\n", status.ModelName)
+	}
+	if status.ModelSize > 0 {
+		_, _ = fmt.Fprintf(w, "Model size: %d bytes\n", status.ModelSize)
+	}
+	if status.ModelError != "" {
+		_, _ = fmt.Fprintf(w, "Model issue: %s\n", status.ModelError)
+	}
+	if status.FFmpegPath != "" {
+		_, _ = fmt.Fprintf(w, "FFmpeg: %s\n", status.FFmpegPath)
+	}
+	if status.FFmpegError != "" {
+		_, _ = fmt.Fprintf(w, "FFmpeg issue: %s\n", status.FFmpegError)
+	}
+	if status.Threads > 0 {
+		_, _ = fmt.Fprintf(w, "Threads: %d\n", status.Threads)
+	}
+	_, _ = fmt.Fprintf(w, "Sample rate: %d Hz\n", status.SampleRate)
+	_, _ = fmt.Fprintf(w, "Channels: %d\n", status.Channels)
+	if len(status.ExtraArgs) > 0 {
+		_, _ = fmt.Fprintf(w, "Extra args: %s\n", strings.Join(status.ExtraArgs, " "))
+	}
+	if status.TempDir != "" {
+		_, _ = fmt.Fprintf(w, "Temp dir: %s\n", status.TempDir)
+	}
+	if issues := status.Issues(); len(issues) > 0 {
+		_, _ = fmt.Fprintf(w, "Warnings: %s\n", strings.Join(issues, "; "))
+	}
 }

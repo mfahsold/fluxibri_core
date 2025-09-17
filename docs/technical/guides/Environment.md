@@ -271,6 +271,7 @@ generate self-signed certs. Integration tests rely on the resulting files.
 | `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                        |
 | `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                        |
 | `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                            |
+| `JOB_QUEUE_VOICE`           | Redis stream for the voice worker queue (default `jobs.voice`)                        |
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
@@ -279,6 +280,21 @@ generate self-signed certs. Integration tests rely on the resulting files.
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL
 for each segment once the endpoint is present.
+
+## Voice worker
+
+*A gentle trill keeps the audio path in tune.*
+
+| Variable             | Description                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `VOICE_QUEUE`        | Redis stream read by `worker_voice` (default `jobs.voice`).                            |
+| `WHISPER_BIN`        | Path to the `whisper` executable compiled from `whisper.cpp`. Required for transcription. |
+| `WHISPER_MODEL_PATH` | GGML model used by the voice worker. Required for transcription.                        |
+| `WHISPER_THREADS`    | Optional worker thread count forwarded to the binary.                                  |
+| `WHISPER_ARGS`       | Extra CLI flags appended when invoking the binary.                                     |
+| `VOICE_SAMPLE_RATE`  | Target sample rate (Hz) when normalising audio with ffmpeg (default `16000`).          |
+| `VOICE_CHANNELS`     | Target channel count when normalising audio (default `1`).                             |
+
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
 | `LLAMA_GPU_LAYERS`          | Number of model layers to offload to the GPU (`0` keeps everything on CPU)                                                  |
