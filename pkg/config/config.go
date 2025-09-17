@@ -333,5 +333,5 @@ func NodeTTL() time.Duration {
 // PowerBudget returns the optional global power budget (e.g., watts) used by
 // the Honey Badger scheduler. A value of 0 means "unset/ignore".
 func PowerBudget() int {
-    return getInt("POWER_BUDGET", 0)
+	return getInt("POWER_BUDGET", 0)
 }

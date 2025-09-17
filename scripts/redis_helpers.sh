@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# redis_helpers.sh - common Redis container utilities
+# Compatibility shim for legacy scripts sourcing redis helpers
 set -euo pipefail
 
-redis_container_name() {
-  echo "${REDIS_CONTAINER_NAME:-redis-stack}"
-}
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/redis.sh"

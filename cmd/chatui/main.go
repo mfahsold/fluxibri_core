@@ -23,7 +23,6 @@ type chatModel struct {
 	vp      viewport.Model
 	input   textarea.Model
 	sending bool
-	status  string
 	apiURL  string
 	width   int
 	height  int

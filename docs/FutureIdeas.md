@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-09-04
+updated: 2026-10-15
 ---
 *A curious hummingbird peers toward new horizons.*
 
@@ -13,7 +13,32 @@ updated: 2025-09-04
 - Models & Quality: Quantised small models as defaults; MoE routing heuristics later; longer context via paged KV where feasible.
 - UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
 
-Takeaway: Prioritise energy‑impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.
+Takeaway: Prioritise energy-impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.
+
+## Energy & Network Research Seeds
+*Fresh currents from the latest papers keep our planning agile.*
+
+- Energy-aware Redis pipelines: apply Roque (TU Delft, 2024) to measure dump/pipeline spikes and ship a go-redis helper that batches writes, tunes eviction policies, and flags container overhead before roll-outs.
+- gRPC-first orchestration: codify Georgiou & Štefanič (2021) findings by tracking REST vs gRPC power draw in CI, then default all microservices and build orchestration traffic to Protobuf channels with an opt-out flag only for legacy webhooks.
+- ML scheduling for microservices: prototype a Sinan-inspired controller that watches Redis/gRPC latency, predicts load, and reallocates pods or goroutines to hit QoS and energy targets on dev clusters.
+- Edge build caches: adapt EdgeKV (Sonbol et al., 2023) into a Redis Cluster profile that replicates build artefacts near workers, with topology hints carried over gRPC metadata to trim long-haul transfers.
+- CRDT build ledgers: explore a Goronjic (TU Wien, 2024) style CRDT middleware so distributed builds synchronise status without locks while keeping power consumption ~27% lower than transactional approaches.
+- Predictive scaling & QoS: evaluate GIRP (Yuan et al., 2025) multi-task RL to pre-scale workers and Redis pools for nightly build bursts, learning budget vs latency trade-offs from historical telemetry.
+
+Takeaway: Grounding future experiments in peer-reviewed energy research keeps Fluxibri efficient as the surface area grows.
+
+## Green Go Programming Trailmap
+*A thrifty wingbeat keeps the runtime lean.*
+
+- GC guard rails: allow `fluxibri dev-up` and the worker launchers (`cmd/fluxibri/main.go`, `cmd/worker_small/main.go`, `cmd/worker_big/main.go`) to surface `GOGC`/`GOMEMLIMIT` defaults so orchestrator, retriever and workers can ship with tuned memory envelopes per node class.
+- Escape analysis drill: add a CI helper that runs `go build -gcflags "-m"` on hot paths like `cmd/api_server`, `pkg/llm_service`, and `pkg/noderegistry` to flag unexpected heap escapes before releases.
+- Lean JSON plumbing: benchmark drop-in replacements such as `jsoniter` or `easyjson` for high-frequency endpoints handled in `cmd/api_server/main.go`, `cmd/build_coordinator/main.go`, and Redis serializers in `pkg/noderegistry/redis_service.go`.
+- Bounded build concurrency: refactor the goroutine-per-job pattern in `cmd/build_coordinator/main.go:47` into a worker pool so batched builds stay energy-aware and schedulable under load.
+- Energy-aware profiling kit: script a `make power-prof` flow that wraps `go test -bench` runs with `perf stat`/`powertop`, storing watt-minute samples beside `metrics/` for regression tracking.
+- Carbon-aware deployments: extend `cmd/energy_manager` to read live carbon intensity (e.g., ElectricityMap/WattTime) and defer non-urgent build or retraining jobs until the grid mix drops below a configured threshold.
+- Slim binaries: document the `-ldflags "-s -w"` + `upx` path in `scripts/quickstart.sh` and bake size checks into CI so cold-start-heavy utilities (menu, build coordinator) minimise deployment energy.
+
+Takeaway: Balancing heap, JSON, goroutines and deployment knobs lets Fluxibri sip watts without sacrificing developer ergonomics.
 
 ## Consolidated Research Ideas 2026
 *New nectar sources worth exploring.*
@@ -121,6 +146,7 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - **Upgrade CGO builds to Go 1.22+** for improved `-trimpath` handling across architectures, simplifying Raspberry Pi setups.
 - **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures [^1] [^2]
 - **Swiss Table maps** debuted in Go 1.24 for faster map operations [^3]. ByteSizeGo explains the benefits [^4] and DoltHub details its early adoption [^5]. The Go team measured up to 60% faster map operations and a ~1.5% CPU time gain overall [^6].
+- **Flight Recorder telemetry** landed in Go 1.25, giving us low-overhead production traces via `runtime/trace`. Fluxibri enables this behind `ENABLE_FLIGHT_RECORDER` so operators can capture traces on demand [^7].
 - **All caches benefit** because Go's built-in map now uses Swiss Tables under the hood. The NodeRegistry, Memvid store and energy manager's price cache all keep good lookup performance even when the data grows or is touched frequently during hardware-near operations.
 - **Tune the garbage collector** via the `GOGC` environment variable. Cloudflare shows that adjusting `GOGC` and enabling `GODEBUG=gctrace=1` reveals collection impact.
 - **Crypto performance** can jump dramatically with Cloudflare's Go fork, which reports AES‑128‑GCM at over 2 GB/s—about 23× faster than Go 1.4.2.
@@ -144,12 +170,11 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
 - Set `env.HOME` for BuildKit so `docker buildx` avoids privilege prompts.
 - Push and pull remote build caches from `ghcr.io/cache:buildx`.
-- ✔ Keep `third_party/llama.cpp` in the build context and confirm all `docker-bake.hcl` targets use `context = "."`.
 - Lint scripts and Go sources via `shellcheck`, `gofumpt` and `golangci-lint`.
 - Verify `pkg-config --libs llama` on amd64 and arm64 during CI.
 - TinyML frameworks:
   - TensorFlow Lite Micro or microTVM as options for microcontrollers
-  - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
+  - Currently viable only for ultra-small LMs, so it stays off the main roadmap for now
 - Explore the **sLLAMA** approach to shrink LLaMA layers even further. A tailored checkpoint might let Fluxibri run under one billion parameters on everyday notebooks.
 - Add a pre-commit hook to warn about non-English text in documentation files. Exceptions would be the outreach translations under `docs/business/nerdtime`.
 - Evaluate `rueidis` as a high-performance alternative to `go-redis`.
@@ -668,6 +693,7 @@ func ExploreGraph(ctx context.Context, root Node, w WorkerClient, plan *deeprese
 [^4]: ByteSizeGo – Swiss Table deep dive. <https://www.bytesizego.com/swiss-map>
 [^5]: DoltHub blog on early adoption. <https://www.dolthub.com/blog/2024-04-30-golang-swiss-table/>
 [^6]: Go team benchmarking results. <https://go.dev/blog/go1.24-performance>
+[^7]: Go 1.25 release notes – runtime flight recorder. <https://go.dev/doc/go1.25#runtime>
 [^7]: oneDNN project documentation. <https://github.com/oneapi-src/oneDNN>
 [^8]: XNNPACK repository. <https://github.com/google/XNNPACK>
 [^9]: Apache TVM documentation. <https://tvm.apache.org/>

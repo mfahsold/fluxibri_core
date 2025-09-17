@@ -28,7 +28,7 @@ func TestFlagForwarding(t *testing.T) {
 	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}
 	outFile := filepath.Join(tmp, "args")
@@ -75,10 +75,10 @@ func TestMissingScript(t *testing.T) {
 }
 
 func TestAutoLoadEnv(t *testing.T) {
-    tests.RequireLlamaLib(t)
-    _, file, _, _ := runtime.Caller(0)
-    root := filepath.Join(filepath.Dir(file), "..", "..")
-    tmp := t.TempDir()
+	tests.RequireLlamaLib(t)
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	tmp := t.TempDir()
 	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
 	loadenvDir := filepath.Join(tmp, "cmd", "loadenv")
 	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
@@ -87,10 +87,10 @@ func TestAutoLoadEnv(t *testing.T) {
 	if err := os.MkdirAll(loadenvDir, 0o755); err != nil {
 		t.Fatalf("mkdir loadenv: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod fluxi: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod loadenv: %v", err)
 	}
 	outFile := filepath.Join(tmp, "env")
@@ -117,29 +117,32 @@ func main() {
 	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
-    // Ensure PATH only contains our stubs so docker is not detected
-    // (the test validates env forwarding, not docker/compose health).
-    binDir := filepath.Join(tmp, "bin")
-    if err := os.Mkdir(binDir, 0o755); err != nil {
-        t.Fatalf("mkdir bin: %v", err)
-    }
-    realGo, err := exec.LookPath(config.GoBinary())
-    if err != nil {
-        t.Fatalf("find go: %v", err)
-    }
-    goStub := fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGo)
-    if err := os.WriteFile(filepath.Join(binDir, "go"), []byte(goStub), 0o755); err != nil {
-        t.Fatalf("write go stub: %v", err)
-    }
-    cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
-    cmd.Env = append(os.Environ(),
-        "OUT_FILE="+outFile,
-        "CGO_CFLAGS=",
-        "CGO_LDFLAGS=",
-        "FLUXIBRI_DIR="+fluxiDir,
-        "FLUXIBRI_LOADENV_DIR="+loadenvDir,
-        "PATH="+binDir,
-    )
+	// Ensure PATH only contains our stubs so docker is not detected
+	// (the test validates env forwarding, not docker/compose health).
+	binDir := filepath.Join(tmp, "bin")
+	if err := os.Mkdir(binDir, 0o755); err != nil {
+		t.Fatalf("mkdir bin: %v", err)
+	}
+	realGo, err := exec.LookPath(config.GoBinary())
+	if err != nil {
+		t.Fatalf("find go: %v", err)
+	}
+	goStub := fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGo)
+	if err := os.WriteFile(filepath.Join(binDir, "go"), []byte(goStub), 0o755); err != nil {
+		t.Fatalf("write go stub: %v", err)
+	}
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
+	cmd.Env = append(os.Environ(),
+		"OUT_FILE="+outFile,
+		"CGO_CFLAGS=",
+		"CGO_LDFLAGS=",
+		// Ensure this pure-Go test invocation does not require a system C compiler
+		// when PATH is intentionally minimized.
+		"CGO_ENABLED=0",
+		"FLUXIBRI_DIR="+fluxiDir,
+		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
+		"PATH="+binDir,
+	)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
 	}
@@ -165,10 +168,10 @@ func TestMissingEnvFile(t *testing.T) {
 	if err := os.MkdirAll(loadenvDir, 0o755); err != nil {
 		t.Fatalf("mkdir loadenv: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod fluxi: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod loadenv: %v", err)
 	}
 	fluxiStub := `package main
@@ -210,7 +213,7 @@ func TestRunSmokeTests(t *testing.T) {
 	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
 		t.Fatalf("mkdir fluxi: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.25"), 0o644); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte("package main\nfunc main() {}"), 0o644); err != nil {

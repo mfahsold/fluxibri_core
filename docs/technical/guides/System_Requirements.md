@@ -28,7 +28,7 @@ Fluxibri was tested on:
 Install the following tools before the first build:
 
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
-- **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
+- **Go** 1.25 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
 - **redis/redis-stack-server** container (default). Set `REDIS_USE_DOCKER=1` to force the container even when `REDIS_SERVER_BIN` points to a local binary. Use `REDIS_SERVER_BIN` when you prefer a stand-alone service.
 - `git`
@@ -127,7 +127,7 @@ up to date:
 docker --version            # 20.10 or newer
 docker info                 # daemon reachable
 docker buildx version       # 0.11 or newer
-go version                  # 1.24 or newer
+go version                  # 1.25 or newer
 ko version                  # v0.18 or newer
 git --version               # 2.34 or newer
 gh --version                # GitHub CLI

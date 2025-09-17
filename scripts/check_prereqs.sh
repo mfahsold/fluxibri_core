@@ -2,9 +2,13 @@
 # check_prereqs.sh - verify llama.cpp archives and Redis Stack health
 # Prints basic tool versions so issues are easier to spot.
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/lib/redis.sh"
 GO_BIN=${GO_BINARY:-go}
-cd "$(dirname "$0")/.."
-source scripts/redis_helpers.sh
+cd "$(flux_repo_root)"
 env_file="local_env/llama_env.sh"
 if [ -f "$env_file" ]; then
 	# shellcheck disable=SC1090
@@ -101,8 +105,11 @@ name=$(redis_container_name)
 if ! docker ps --filter "name=$name" --format '{{.Names}}' | grep -q "$name"; then
 if systemctl is-active --quiet redis-stack-server ||
                 [[ $(systemctl is-active redis-stack-server 2>/dev/null) == "active" ]] ||
-                pgrep -f redis-stack-server >/dev/null 2>&1; then
-                echo "ℹ️ redis-stack-server process detected" >&2
+                pgrep -f redis-stack-server >/dev/null 2>&1 ||
+                systemctl is-active --quiet redis-server ||
+                [[ $(systemctl is-active redis-server 2>/dev/null) == "active" ]] ||
+                pgrep -f redis-server >/dev/null 2>&1; then
+                echo "ℹ️ redis process detected" >&2
                 exit 0
 fi
         echo "❌ $name container not running" >&2

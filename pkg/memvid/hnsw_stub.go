@@ -8,6 +8,8 @@ type hnswIndex struct{}
 func newHNSW(m int) *hnswIndex                      { return newHNSWMetric(m, "L2") }
 func newHNSWMetric(m int, metric string) *hnswIndex { return &hnswIndex{} }
 
+var _ = newHNSW
+
 // Add is a no-op in the stub implementation.
 func (h *hnswIndex) Add(id int, vec []float64) {}
 

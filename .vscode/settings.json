@@ -2,5 +2,6 @@
   "gopls": {
     "buildFlags": ["-tags=llama"]
   },
-  "chatgpt.openOnStartup": true
+  "chatgpt.openOnStartup": true,
+  "chatgpt.commentCodeLensEnabled": true
 }

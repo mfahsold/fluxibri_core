@@ -14,7 +14,10 @@ The CLI exposes a few interactive screens built with Bubble Tea:
 
 - Quick Up: Doctor → Check/Install → Build & Start (Docker) → Self‑Check (final health)
 - Ops screens: Doctor, Self‑Check, Dev Stack (native processes)
-- Picker: `fluxibri up` menu (Quick Up, Dev Stack, API Server, Self‑Check, Doctor, Configure)
+- Monitor: Redis/Retriever/Orchestrator health probe with three-second polling
+- Logs: Background LogHub viewer with filters (`o/r/w/a`, `b`)
+- Settings: Configuration editor for `.env` / `.env.local`
+- Picker: `fluxibri up` menu (Quick Up, Dev Stack, API Server, Self‑Check, Doctor, Monitor, Logs, Settings, Exit)
 
 Takeaway: Each screen is a Bubble Tea model that renders a `viewport` with streaming logs and a compact footer legend.
 
@@ -77,7 +80,7 @@ Takeaway: Users always get live logs, even when the PTY path misbehaves.
 
 ## Persistent Logging
 
-Quick Up writes a per‑run transcript to `logs/quickup_YYYYMMDD‑HHMMSS.log`.
+Quick Up writes a per-run transcript to `logs/quickup_YYYYMMDD‑HHMMSS.log`.
 
 - Includes: version, role/controller/platforms, step banners, raw console lines.
 - Discoverability: the log path is shown under the viewport.
@@ -87,7 +90,18 @@ Env toggles (for terminals/tools):
 
 - Optional: `FLUXIBRI_TUI_DEBUG=1` writes a Bubble Tea debug log to `logs/`.
 
-Takeaway: Transcripts enable support and post‑mortem debugging without reruns.
+Takeaway: Transcripts enable support and post-mortem debugging without reruns.
+
+## Monitor Screen
+
+Feather-light checks keep the flock alert. A dedicated monitor model spins every three seconds to watch our core services.
+
+- Redis: `redis.NewClient` pings with the configured password and pool timeouts. Failures surface as inline error text.
+- Retriever: gRPC health probe (`healthpb.NewHealthClient`) ensures the worker registry endpoint reports `SERVING`.
+- Orchestrator: direct `LLMService.Ping` verifies control-plane reachability and shows the resolved address.
+- Legend: minimal footer (`q/Esc`) keeps the view focused; the header spinner indicates the last refresh.
+
+Takeaway: One glance shows whether data, retrieval and orchestration are still beating in rhythm.
 
 ## Keys, Mouse, Input Modes
 

@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-11-18
+updated: 2025-09-16
 ---
 
 *A humble hummingbird ushers us in.*
@@ -21,7 +21,7 @@ build workflows.
 
 ## Requirements
 
-- Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
+- Go 1.25 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
 - running `redis/redis-stack-server` via Docker (recommended). `./fluxibri up` starts the container automatically.
   Installing `redis-stack-server` with `apt` is optional when you prefer a persistent host service.
@@ -47,6 +47,44 @@ this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
 when you need a custom build or cross‑compilation. See the
 [Onboarding Overview](../../onboarding/README.md) for manual build details.
 Add `--start-model-server` to launch the demo server.
+
+### One-Command Up
+
+*A single hum threads the stack together.* Use this consolidated command when
+you want Fluxibri to install prerequisites, ensure models, build images, and
+start the Docker stack in one sweep.
+
+```bash
+# 1) Point to your local registry (if using the included registry compose)
+export REGISTRY=127.0.0.1:5050
+
+# 2) Ensure models from .env or MODELS_FILE (optional flag validates GGUF headers)
+fluxibri model ensure --verify-header
+
+# 3) Build and start everything (prompts to install prerequisites if missing)
+fluxibri up -v   # launches an interactive TUI menu by default
+# Headless mode for CI/scripting:
+#   FLUXIBRI_NONINTERACTIVE=1 fluxibri up -v
+#   or: fluxibri up --non-interactive -v
+
+# Distributed roles (controller/workers)
+# Controller node:
+fluxibri up --role controller -v
+# Worker nodes (point to controller’s overlay IP, e.g., Tailscale):
+fluxibri up --role workers --controller 100.64.0.10 -v
+# env overrides also work:
+#   REDIS_URL=redis://100.64.0.10:6379/0 \
+#   LLAMA_SERVER_ENDPOINT=http://100.64.0.10:8080 \
+#   fluxibri up --role workers -v
+
+# The 'up' command will:
+#  - run a prerequisite check and optionally 'fluxibri install --yes'
+#  - ensure configured models exist (download only when needed)
+#  - build images and start the compose stack using TAG=$(git rev-parse --short HEAD)
+```
+
+Takeaway: `fluxibri up` now guides you via a Bubble Tea TUI by default; use the
+non-interactive flags when scripting deployments.
 
 
 Run `./fluxibri` directly in the examples below.

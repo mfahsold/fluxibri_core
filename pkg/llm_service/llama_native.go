@@ -4,12 +4,14 @@ package llm_service
 
 /*
 // Avoid relying on system-wide pkg-config in developer IDEs.
-// Point headers to the vendored llama.cpp sources so cgo can
-// parse types during analysis without needing an installed PC file.
-// Linking is still controlled by the build environment (CGO_LDFLAGS).
+// Point headers to the vendored llama.cpp sources so cgo can parse types
+// during analysis without needing an installed PC file. For linking, prefer
+// pkg-config so builds automatically pick the correct archives produced by
+// scripts/setup_llama_cpp.sh (via llama.pc and PKG_CONFIG_PATH).
 // These paths are relative to this Go package directory.
 // third_party layout: ../../third_party/llama.cpp/{include,common,ggml/include}
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include -I${SRCDIR}/../../third_party/llama.cpp/common -I${SRCDIR}/../../third_party/llama.cpp/ggml/include
+#cgo pkg-config: llama
 #include <stdlib.h>
 #include "llama.h"
 */

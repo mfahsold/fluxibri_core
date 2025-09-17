@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,7 +71,18 @@ func LlamaFlags() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	return strings.TrimSpace(string(cflags)), strings.TrimSpace(string(ldflags)), nil
+	ld := strings.TrimSpace(string(ldflags))
+	if plugin := strings.TrimSpace(os.Getenv("LLAMA_LTO_PLUGIN_FLAGS")); plugin != "" && !strings.Contains(ld, plugin) {
+		ld = strings.TrimSpace(ld + " " + plugin)
+	}
+	openmp := os.Getenv("LLAMA_OPENMP")
+	if openmp == "0" {
+		ld = strings.ReplaceAll(ld, "-fopenmp", "")
+		ld = strings.ReplaceAll(ld, "-lgomp", "")
+	} else if strings.Contains(openmp, "1") && !strings.Contains(ld, "-fopenmp") {
+		ld = strings.TrimSpace(ld + " -fopenmp -lgomp")
+	}
+	return strings.TrimSpace(string(cflags)), ld, nil
 }
 
 // llamaFlags points to LlamaFlags for tests to override.
@@ -95,7 +107,7 @@ func WriteLlamaEnv() error {
 	if err != nil {
 		return err
 	}
-	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
+	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
 		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
 	}
@@ -305,8 +317,8 @@ var defaults = map[string]string{
 	"FFMPEG_PATH":                "ffmpeg",
 	"GRPC_KEEPALIVE_TIME_SEC":    "300",
 	"GRPC_KEEPALIVE_TIMEOUT_SEC": "20",
-    "NODE_TTL_SEC":               "90",
-    "POWER_BUDGET":              "0",
+	"NODE_TTL_SEC":               "90",
+	"POWER_BUDGET":               "0",
 }
 
 // envLoaded tracks whether LoadEnv has processed the .env file.
@@ -452,6 +464,12 @@ func CheckPrerequisites(ctx context.Context) error {
 	}
 	status := strings.TrimSpace(string(out))
 	if status != "healthy" {
+		// If a local Redis is already reachable, accept it and avoid noisy
+		// warnings about a not-yet-healthy container (developers often run a
+		// system service instead of the container).
+		if reachableRedis(ctx) {
+			return nil
+		}
 		if err := waitForRedis(ctx, name, 60*time.Second, 2*time.Second); err != nil {
 			detail, _ := dockerCommand(cmdCtx, "inspect", "--format", "{{json .State.Health}}", name).CombinedOutput()
 			logs, _ := dockerCommand(cmdCtx, "logs", "--tail", "10", name).CombinedOutput()
@@ -459,6 +477,43 @@ func CheckPrerequisites(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// reachableRedis returns true if a Redis server is reachable on the configured
+// host:port. Prefers redis-cli when present, otherwise falls back to a simple
+// TCP dial check so developers without redis-cli installed don't get noisy
+// warnings during quickstart.
+func reachableRedis(ctx context.Context) bool {
+	host := RedisHost()
+	port := fmt.Sprint(RedisPort())
+	// Try redis-cli when available
+	if _, err := exec.LookPath("redis-cli"); err == nil {
+		pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
+		defer cancelPing()
+		args := []string{"-h", host, "-p", port, "PING"}
+		if pw := RedisPassword(); pw != "" {
+			args = append([]string{"-a", pw}, args...)
+		}
+		if pong, pingErr := exec.CommandContext(pingCtx, "redis-cli", args...).CombinedOutput(); pingErr == nil && strings.TrimSpace(string(pong)) == "PONG" {
+			return true
+		}
+	}
+	// Fallback: plain TCP connect
+	d := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	if err == nil {
+		_ = conn.Close()
+		return true
+	}
+	// Try localhost fallbacks
+	for _, h := range []string{"127.0.0.1", "localhost"} {
+		conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(h, port))
+		if err == nil {
+			_ = conn.Close()
+			return true
+		}
+	}
+	return false
 }
 
 func waitForRedis(ctx context.Context, name string, timeout, interval time.Duration) error {

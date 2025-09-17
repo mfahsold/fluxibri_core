@@ -69,7 +69,7 @@ if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   create_builder
 else
   echo "▶ reuse builder '$BUILDER'"
-  if ! docker buildx inspect "$BUILDER" | grep -Eq 'worker\.network:[[:space:]]*host'; then
+  if ! docker buildx inspect "$BUILDER" | grep -Eq '(worker\.network|org\.mobyproject\.buildkit\.worker\.network)[^:]*:[[:space:]]*host'; then
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
     create_builder

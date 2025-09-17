@@ -45,6 +45,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 	if _, err := exec.LookPath("docker"); err != nil {
 		return fmt.Errorf("docker not found in PATH")
 	}
+	// Remove stale redis container so compose can reuse the canonical name.
+	if name := config.RedisContainerName(); name != "" {
+		_ = execCommand("docker", "rm", "-f", name).Run()
+	}
 	// Prepare a runtime env-file for compose with resolved paths and ports
 	runtimeEnv := map[string]string{}
 	// Resolve HOME
@@ -126,8 +130,29 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 	if exposeRetriever {
 		args = append(args, "-f", override)
 	}
-	args = append(args, "up", "-d")
-	c := execCommand("docker", args...)
+	upArgs := append(append([]string(nil), args...), "up", "-d")
+	downArgs := append(append([]string(nil), args...), "down", "--remove-orphans", "--timeout", "30")
+	// Remove containers from previous runs that could conflict with Compose names.
+	stale := []string{
+		config.RedisContainerName(),
+		"orchestrator",
+		"worker_small",
+		"worker_micro",
+		"worker_big",
+		"retriever",
+		"api_server",
+		"context_builder",
+		"energy_manager",
+		"compose-llama_server-1",
+	}
+	for _, name := range stale {
+		if name == "" {
+			continue
+		}
+		_ = exec.Command("docker", "rm", "-f", name).Run()
+	}
+	// Prepare docker command for bringing the stack up
+	c := execCommand("docker", upArgs...)
 	// Prefer Bake delegation for compose builds when present
 	env := os.Environ()
 	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
@@ -212,13 +237,21 @@ func dockerComposeUp(compose string, verbose bool, role, controller string) erro
 		}
 		// Auto-scale workers based on memory: disable worker_big on low-memory nodes
 		if memTotalGB() < 12 {
-			args = append(args, "--scale", "worker_big=0")
+			c.Args = append(c.Args, "--scale", "worker_big=0")
 		}
 	case "single", "":
 		env = append(env, "COMPOSE_PROFILES=single")
 	default:
 		env = append(env, "COMPOSE_PROFILES=single")
 	}
+	// Bring the stack down before starting to avoid container name conflicts.
+	if downCmd := execCommand("docker", downArgs...); downCmd != nil {
+		downCmd.Env = env
+		downCmd.Stdout = os.Stdout
+		downCmd.Stderr = os.Stderr
+		_ = downCmd.Run()
+	}
+	// Finally start the stack
 	// If a local registry compose is part of COMPOSE_FILE, avoid port clashes
 	// by falling back from 5000 to 5050 when 5000 is already in use.
 	regPort := os.Getenv("REGISTRY_PORT")

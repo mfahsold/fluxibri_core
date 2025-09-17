@@ -11,8 +11,8 @@ import (
 
 // startFakeRedis starts a minimal redis-like server responding to PING.
 func startFakeRedis(t *testing.T, addr string) (func(), error) {
-    t.Helper()
-    ln, err := net.Listen("tcp", addr)
+	t.Helper()
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}

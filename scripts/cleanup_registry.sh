@@ -2,8 +2,9 @@
 # Remove the flux-registry container and free the chosen port.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$script_dir/sudo_prompt.sh"
-require_sudo
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+flux_require_sudo
 REGISTRY_PORT="${1:-5000}"
 
 command -v ss >/dev/null 2>&1 || {
@@ -19,4 +20,3 @@ if [ -n "$pids" ]; then
 fi
 sudo systemctl restart docker
 $(dirname "$0")/wait_for_docker.sh 30
-
