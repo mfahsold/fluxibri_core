@@ -1,0 +1,1 @@
+{"started_at":"2025-09-17T15:32:26.379255982+02:00","energy_mode":"eco","pids":{"orchestrator":3558453,"retriever":3558353,"worker_small":3558612},"ports":{"orchestrator":9007,"orchestrator_prom":39977,"prometheus":8000,"redis":39179,"retriever":32813,"retriever_prom":45585,"worker_prom":43833},"redis_container_started":true,"redis_container_name":"redis"}

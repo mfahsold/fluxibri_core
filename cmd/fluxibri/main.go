@@ -577,6 +577,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 }
 
 func runDevUp(debug bool) {
+	testMode := config.DevUpTest()
 	if st, err := readDevUpState(); err == nil {
 		entries := activeStateEntries(st)
 		autoClean := os.Getenv("FLUXIBRI_AUTO_CLEAN") == "1" || !isTTY()
@@ -638,7 +639,7 @@ func runDevUp(debug bool) {
 	if os.Getenv("ENERGY_MODE") == "" {
 		_ = os.Setenv("ENERGY_MODE", "eco")
 	}
-	if config.DevUpTest() == "init" {
+	if testMode == "init" {
 		return
 	}
 	// simple step recorder
@@ -791,6 +792,10 @@ func runDevUp(debug bool) {
 			prev = time.Now()
 		}
 	}
+	if testMode == "ports" {
+		logging.Logger.Sugar().Info("[dev-up] test mode 'ports' detected; skipping service startup")
+		return
+	}
 	// CTX_STORE currently supports "memvid" or "redissearch".
 	// Planned hybrid and parallel modes will also depend on RediSearch.
 	store := config.CTXStore()
@@ -925,7 +930,7 @@ func runDevUp(debug bool) {
 	// cleanly even when fluxibri is terminated via `kill` or system
 	// shutdown.
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	if config.DevUpTest() != "" {
+	if testMode != "" {
 		for _, p := range procs {
 			stopProcess(p)
 		}
