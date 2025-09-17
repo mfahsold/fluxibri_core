@@ -1,11 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
@@ -13,10 +11,6 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/config"
 )
-
-func writeStub(path, content string) error {
-	return os.WriteFile(path, []byte(content), 0o755)
-}
 
 // Test that runDevUp picks a different port when the default is taken.
 func TestRunDevUpPortBusy(t *testing.T) {
@@ -32,41 +26,34 @@ func TestRunDevUpPortBusy(t *testing.T) {
 	// skip .env so defaults are predictable for this test
 	config.Load()
 	viper.Set("PROM_PORT", port)
+	viper.Set("DEVUP_TEST", "ports")
+	t.Cleanup(func() { viper.Set("DEVUP_TEST", "") })
 	os.Setenv("CTX_STORE", "memvid")
 	t.Cleanup(func() { os.Unsetenv("CTX_STORE") })
 
-	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
-	os.MkdirAll(libDir, 0o755)
-	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
-	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
-	defer l.Close()
-
 	tmp := t.TempDir()
-	stub := filepath.Join(tmp, "go")
-	goLog := filepath.Join(tmp, "go.log")
-	script := fmt.Sprintf(`#!/bin/sh
-echo "$@" >> "%s"
-last=""
-for a in "$@"; do last=$a; done
-if [ "$last" = ./cmd/retriever ]; then port=$RETRIEVER_PORT
-elif [ "$last" = ./cmd/orchestrator ]; then port=$ORCHESTRATOR_GRPC_PORT
-else port=
-fi
-if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; wait $pid; fi
-`, goLog)
-	if err := writeStub(stub, script); err != nil {
-		t.Fatalf("stub go: %v", err)
+	small := filepath.Join(tmp, "small.gguf")
+	micro := filepath.Join(tmp, "micro.gguf")
+	big := filepath.Join(tmp, "big.gguf")
+	for _, model := range []string{small, micro, big} {
+		if err := os.WriteFile(model, []byte("x"), 0o644); err != nil {
+			t.Fatalf("stub model: %v", err)
+		}
 	}
-
-	oldPath := os.Getenv("PATH")
-	os.Setenv("PATH", tmp+":"+oldPath)
-	defer os.Setenv("PATH", oldPath)
+	viper.Set("SMALL_MODEL_PATH", small)
+	viper.Set("MICRO_MODEL_PATH", micro)
+	viper.Set("BIG_MODEL_PATH", big)
+	t.Cleanup(func() {
+		viper.Set("SMALL_MODEL_PATH", "")
+		viper.Set("MICRO_MODEL_PATH", "")
+		viper.Set("BIG_MODEL_PATH", "")
+	})
+	defer l.Close()
 
 	mr := miniredis.RunT(t)
 	viper.Set("REDIS_HOST", "localhost")
 	viper.Set("REDIS_PORT", mr.Port())
 	viper.Set("REDIS_SKIP_START", true)
-	viper.Set("DEVUP_TEST", "1")
 
 	runDevUp(false)
 

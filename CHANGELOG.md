@@ -8,6 +8,7 @@ updated: 2026-09-17
 
 ## [Unreleased]
 - DX: Added a TUI preflight helper (`scripts/checks/tui_preflight.sh`) and `make tui-preflight` target to install prerequisites and re-check the environment before launching the menu, with documentation in the new TUI Preflight guide and updated Script Atlas. (`scripts/checks/tui_preflight.sh`, `Makefile`, `docs/technical/guides/TUI_Preflight.md`, `docs/technical/guides/Script_Atlas.md`)
+- DX: `fluxibri dev-up` now honours `DEVUP_TEST=ports` to short-circuit service startup during unit tests, and the associated tests stub models/tools instead of invoking Docker or long-running go builds. (`cmd/fluxibri/main.go`, `cmd/fluxibri/dev_stack_test.go`, `cmd/fluxibri/check_test.go`, `cmd/fluxibri/main_test.go`)
 - New: Voice pipeline now validates binaries and models, surfaces `/v1/audio/status`, and ships CLI/TUI helpers so operators can inspect readiness and submit transcripts locally. (`pkg/voice`, `pkg/voiceworker`, `cmd/api_server`, `cmd/fluxibri`)
 - Docs: Documented the hardened voice workflow, covering status checks, API usage, and the new TUI panel. (`docs/technical/guides/Voice_Pipeline_Status.md`)
 - New: Added a Whisper Mini audio pipeline with a dedicated voice worker so Redis streams can carry speech-to-text jobs alongside LLM prompts. (`pkg/voice`, `pkg/voiceworker`, `cmd/worker_voice`, `scripts/testbin/whisper-dummy`)

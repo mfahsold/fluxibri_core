@@ -27,6 +27,7 @@ func TestBuildDockerRedisArgs(t *testing.T) {
 	require.Contains(t, args, "4321:6379")
 	require.Contains(t, args, "./redis.conf:/redis.conf:ro")
 	require.Contains(t, args, "redis_data:/data")
-	require.Equal(t, "redis-stack-server", args[len(args)-2])
-	require.Equal(t, "/redis.conf", args[len(args)-1])
+	require.Equal(t, "sh", args[len(args)-3])
+	require.Equal(t, "-c", args[len(args)-2])
+	require.Contains(t, args[len(args)-1], "redis-stack-server /tmp/redis.conf")
 }
