@@ -58,6 +58,8 @@ check-llama:
 
 check-prereqs:
 	bash scripts/check_prereqs.sh
+tui-preflight:
+	scripts/checks/tui_preflight.sh
 devstack:
 	./fluxibri devstack --build
 

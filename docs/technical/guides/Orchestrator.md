@@ -22,7 +22,7 @@ The server now verifies connectivity before serving requests. On launch the orch
 
 ## gRPC endpoints
 
-- **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Ping` and `WakeWorker` RPCs.
+- **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Transcribe`, `Ping` and `WakeWorker` RPCs.
 - **NodeRegistry** – manage worker entries via `RegisterNode`, `ListNodes`, `Heartbeat`, `ActiveSince`, `UpdateHardwareInfo`, `GetHardwareInfo`, `ListHardwareInfo` and `DeleteNode`.
 - **BackchannelService** – optional streaming RPC so workers can request extra context while generating an answer.
 - **APIFetcher** – performs outbound HTTP requests for workers.
@@ -33,8 +33,10 @@ All services are defined in [grpc_api.proto](https://github.com/mfahsold/llm_loc
 
 1. A `Generate` call creates a job with a UUID and optional context from the retriever.
 2. The orchestrator consults the [Node Registry](NodeRegistry.md) and selects a worker via the `scheduler` package. See [Weighted Scoring](../concepts/Scheduler.md#weighted-scoring) for an example of how nodes can be prioritised.
-3. Jobs are written to the Redis streams defined by `JOB_QUEUE_MICRO`, `JOB_QUEUE_SMALL` and `JOB_QUEUE_BIG` (defaults `jobs.micro`, `jobs.small` and `jobs.big`).
-4. Workers read from their stream, process the prompt and push results back via `result:<job_id>` and `stream:<job_id>`.
+3. Jobs are written to the Redis streams defined by `JOB_QUEUE_MICRO`, `JOB_QUEUE_SMALL`, `JOB_QUEUE_BIG` and, for audio, `JOB_QUEUE_VOICE` (defaults `jobs.micro`, `jobs.small`, `jobs.big`, `jobs.voice`).
+4. Workers read from their stream, process the prompt or audio request and push results back via `result:<job_id>` and `stream:<job_id>`.
+
+Voice transcription uses the same pattern: `Transcribe` enqueues a `voice.Job`, the voice worker normalises the audio, runs Whisper Mini and streams JSON fragments (with `text`, `start`, `end`) on the job channel while writing the final transcript to `result:<job_id>`.
 
 If no suitable node is reported by the registry, the orchestrator falls back to the energy mode when deciding the queue.
 

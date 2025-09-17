@@ -21,7 +21,9 @@ type WhisperMiniConfig struct {
 // WhisperMini invokes a whisper.cpp-compatible binary to obtain transcripts.
 type WhisperMini struct {
 	binPath   string
+	binExec   string
 	modelPath string
+	modelName string
 	threads   int
 	extraArgs []string
 }
@@ -34,9 +36,22 @@ func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
 	if cfg.ModelPath == "" {
 		return nil, fmt.Errorf("voice: WHISPER_MODEL_PATH not configured")
 	}
+	resolvedBin, err := resolveExecutable(cfg.BinPath)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(cfg.ModelPath)
+	if err != nil {
+		return nil, fmt.Errorf("voice: model not reachable: %w", err)
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("voice: model path points to directory")
+	}
 	return &WhisperMini{
 		binPath:   cfg.BinPath,
+		binExec:   resolvedBin,
 		modelPath: cfg.ModelPath,
+		modelName: info.Name(),
 		threads:   cfg.Threads,
 		extraArgs: cfg.ExtraArgs,
 	}, nil
@@ -77,7 +92,7 @@ func (w *WhisperMini) Transcribe(ctx context.Context, req Request) (Result, erro
 	args = append(args, w.extraArgs...)
 	args = append(args, req.AudioPath)
 
-	cmd := exec.CommandContext(ctx, w.binPath, args...)
+	cmd := exec.CommandContext(ctx, w.binExec, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

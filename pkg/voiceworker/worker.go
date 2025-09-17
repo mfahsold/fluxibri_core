@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -70,7 +71,9 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		DB:       db,
 		Password: os.Getenv("REDIS_PASSWORD"),
 	})
-	defer rdb.Close()
+	defer func() {
+		_ = rdb.Close()
+	}()
 
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		return fmt.Errorf("voice worker: redis ping: %w", err)
@@ -79,6 +82,22 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	pipe, err := opt.PipelineFactory()
 	if err != nil {
 		return err
+	}
+	status := voice.StatusFromEnv()
+	log := logging.Logger.Sugar()
+	if status.Ready {
+		log.Infof("voice worker ready: binary=%s model=%s threads=%d sample_rate=%d channels=%d", status.BinaryExec, status.ModelName, status.Threads, status.SampleRate, status.Channels)
+		if status.FFmpegPath != "" {
+			log.Infof("voice worker ffmpeg: %s", status.FFmpegPath)
+		} else if status.FFmpegError != "" {
+			log.Warnf("voice worker ffmpeg unavailable: %s", status.FFmpegError)
+		}
+	} else {
+		issues := status.Issues()
+		if len(issues) == 0 {
+			issues = []string{"unknown voice pipeline issue"}
+		}
+		log.Warnf("voice worker not fully configured: %s", strings.Join(issues, "; "))
 	}
 
 	if ready != nil {

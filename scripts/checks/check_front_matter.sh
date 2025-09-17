@@ -17,27 +17,48 @@ files=$(git diff --cached --name-only --diff-filter=ACM \
 
 missing=0
 for f in $files; do
-  content=$(git show ":$f" || true)
-  if ! printf '%s\n' "$content" | head -n 1 | grep -q '^---'; then
+  tmpfile=$(mktemp)
+  if ! git show ":$f" >"$tmpfile" 2>/dev/null; then
     flux_log_error "$f missing YAML front matter"
     missing=1
+    rm -f "$tmpfile"
     continue
   fi
-  header=$(printf '%s\n' "$content" | awk 'NR==1{next} /^---$/{exit} {print}')
+
+  first_line=$(head -n 1 "$tmpfile" 2>/dev/null || true)
+  if [[ "$first_line" != '---' ]]; then
+    flux_log_error "$f missing YAML front matter"
+    missing=1
+    rm -f "$tmpfile"
+    continue
+  fi
+
+  header=$(awk 'NR==1{next} /^---$/{exit} {print}' "$tmpfile")
   for field in title summary updated; do
-    if ! printf '%s\n' "$header" | grep -q "^$field:"; then
+    if [[ "$header" != $field:* && "$header" != *$'\n'$field:* ]]; then
       flux_log_error "$f missing '$field'"
       missing=1
     fi
   done
+
+  rm -f "$tmpfile"
 done
 
 for f in $files; do
-  content=$(git show ":$f" || true)
-  if ! printf '%s\n' "$content" | grep -qi '[A-Za-z]'; then
+  tmpfile=$(mktemp)
+  if ! git show ":$f" >"$tmpfile" 2>/dev/null; then
+    flux_log_error "$f appears to lack English text"
+    missing=1
+    rm -f "$tmpfile"
+    continue
+  fi
+
+  if ! grep -qi '[A-Za-z]' "$tmpfile"; then
     flux_log_error "$f appears to lack English text"
     missing=1
   fi
+
+  rm -f "$tmpfile"
 done
 
 if (( missing )); then
