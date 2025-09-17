@@ -252,7 +252,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			logging.Logger.Sugar().Warnf("publish: %v", err)
 		}
 	}
-	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
+	opts := llmservice.GenerateOptions{
+		Threads:     cfg.threads,
+		MaxTokens:   j.MaxTokens,
+		Temperature: j.Temperature,
+		Role:        j.Role,
+	}
+	err := l.Generate(j.Prompt, opts, func(tok string) bool {
 		if jobCtx.Err() != nil {
 			return false
 		}
@@ -589,6 +595,9 @@ type job struct {
 	Adapters      []string `json:"adapters,omitempty"`
 	Timeout       int      `json:"timeout,omitempty"`
 	PreferBackend string   `json:"prefer_backend,omitempty"`
+	MaxTokens     int      `json:"max_tokens,omitempty"`
+	Temperature   float32  `json:"temperature,omitempty"`
+	Role          string   `json:"role,omitempty"`
 }
 
 // loadAdapter parses a whitespace separated list of floats from path.

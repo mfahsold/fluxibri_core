@@ -38,7 +38,7 @@ func TestONNXServiceGenerate(t *testing.T) {
 	defer svc.Close()
 
 	var out string
-	if err := svc.Generate("hello world", 0, func(tok string) bool {
+	if err := svc.Generate("hello world", llmservice.GenerateOptions{}, func(tok string) bool {
 		out += tok
 		return true
 	}); err != nil {

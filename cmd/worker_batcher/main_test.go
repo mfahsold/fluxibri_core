@@ -11,12 +11,13 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 )
 
 type stubService struct{ calls [][]string }
 
-func (s *stubService) Generate(p string, _ int, cb func(string) bool) error {
+func (s *stubService) Generate(p string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	s.calls = append(s.calls, []string{p})
 	cb(p + "_out")
 	return nil

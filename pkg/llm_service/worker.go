@@ -39,7 +39,7 @@ func (w *Worker) Start() {
 			select {
 			case r := <-w.reqCh:
 				var sb strings.Builder
-				_ = w.svc.Generate(r.prompt, 0, func(tok string) bool {
+				_ = w.svc.Generate(r.prompt, GenerateOptions{}, func(tok string) bool {
 					sb.WriteString(tok)
 					return true
 				})

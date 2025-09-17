@@ -172,7 +172,7 @@ Takeaway: First harden devstack/build and networking; enforce energy policy earl
 - Build a unified planner interface to choose sequential, concurrent, pipeline or hybrid strategies.
 - Research a hybrid ToT+RAG approach for deep analysis prompts.
 - Develop `PlannerFSM` service to run tier sequences and push metrics to Prometheus.
-- Respect request parameters like `temperature`, `max_tokens` and `role` when
+- ✔ Respect request parameters like `temperature`, `max_tokens` and `role` when
   forwarding prompts from the orchestrator to the worker.
 - See [`buildRequest` helper](../technical/concepts/Prompt_Planner_Design.md#parameter-injection) for a sketch.
 - Add fallback worker routing that swaps to CPU when GPU queues exceed 5 jobs.

@@ -16,9 +16,18 @@ import (
 // shared HTTP client for all network backends
 var client = &http.Client{Timeout: 30 * time.Second}
 
+// GenerateOptions tunes how backends produce text. All fields are optional;
+// zero values keep the backend defaults.
+type GenerateOptions struct {
+	Threads     int
+	MaxTokens   int
+	Temperature float32
+	Role        string
+}
+
 // Service defines the interface for all LLM backends.
 type Service interface {
-	Generate(prompt string, threads int, cb func(string) bool) error
+	Generate(prompt string, opts GenerateOptions, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
 	Close() error
 }
@@ -29,8 +38,15 @@ type vllmService struct{ endpoint string }
 // NewVLLM returns a Service that calls a vLLM HTTP endpoint.
 func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRight(url, "/")} }
 
-func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error {
-	data, _ := json.Marshal(map[string]any{"prompt": prompt, "stream": true})
+func (v *vllmService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
+	payload := map[string]any{"prompt": prompt, "stream": true}
+	if opts.MaxTokens > 0 {
+		payload["max_tokens"] = opts.MaxTokens
+	}
+	if opts.Temperature > 0 {
+		payload["temperature"] = opts.Temperature
+	}
+	data, _ := json.Marshal(payload)
 	req, err := http.NewRequest(http.MethodPost, v.endpoint+"/generate", bytes.NewReader(data))
 	if err != nil {
 		return err
@@ -93,8 +109,14 @@ func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
 
-func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool) error {
+func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
 	req := map[string]any{"prompt": prompt, "stream": true}
+	if opts.MaxTokens > 0 {
+		req["max_tokens"] = opts.MaxTokens
+	}
+	if opts.Temperature > 0 {
+		req["temperature"] = opts.Temperature
+	}
 	data, _ := json.Marshal(req)
 	httpReq, err := http.NewRequest(http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
 	if err != nil {

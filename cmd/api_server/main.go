@@ -123,11 +123,17 @@ func RunE() error {
 				return
 			}
 
-			prompt := req.Messages[len(req.Messages)-1].Content
+			last := req.Messages[len(req.Messages)-1]
+			prompt := last.Content
+			role := last.Role
+			if role == "" {
+				role = "user"
+			}
 			gReq := &pb.GenerateRequest{
 				Prompt:      prompt,
 				MaxTokens:   int32(req.MaxTokens),
 				Temperature: req.Temperature,
+				Role:        role,
 			}
 
 			if req.Stream {

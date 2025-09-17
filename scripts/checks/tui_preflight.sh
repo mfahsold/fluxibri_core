@@ -15,6 +15,7 @@ flux_log_info "Starting Fluxibri TUI preflight (log: $LOG_FILE)"
 
 SKIP_BUILD=0
 SKIP_CHECK=0
+SKIP_STACK_BUILD=0
 while (( $# > 0 )); do
   case "$1" in
     --skip-build)
@@ -23,14 +24,18 @@ while (( $# > 0 )); do
     --skip-check)
       SKIP_CHECK=1
       ;;
+    --skip-stack-build)
+      SKIP_STACK_BUILD=1
+      ;;
     --help|-h)
       cat <<USAGE
-Usage: scripts/checks/tui_preflight.sh [--skip-build] [--skip-check]
+Usage: scripts/checks/tui_preflight.sh [--skip-build] [--skip-check] [--skip-stack-build]
 
 Runs the minimal setup needed before launching the Fluxibri TUI.
  - Builds the local fluxibri CLI unless --skip-build is set.
  - Installs system prerequisites via 'fluxibri install --yes'.
  - Verifies the environment with 'fluxibri check --strict -v' unless --skip-check is set.
+ - Builds the Docker stack images (no compose) unless --skip-stack-build is set.
 Logs are stored in $LOG_FILE.
 USAGE
       exit 0
@@ -54,6 +59,12 @@ if (( SKIP_CHECK == 0 )); then
   flux_run_step "Verify environment" ./fluxibri check --strict -v
 else
   flux_log_info "Skipping environment verification (--skip-check)"
+fi
+
+if (( SKIP_STACK_BUILD == 0 )); then
+  flux_run_step "Build stack images" ./fluxibri install stack --mode docker --build --compose=false --push=false -v
+else
+  flux_log_info "Skipping stack image build (--skip-stack-build)"
 fi
 
 flux_log_success "Preflight complete. Launch the TUI with './fluxibri up' when ready."

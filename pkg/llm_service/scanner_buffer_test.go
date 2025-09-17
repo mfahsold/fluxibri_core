@@ -30,7 +30,7 @@ func TestVLLMScannerLongLine(t *testing.T) {
 
 	v := NewVLLM("http://example.com").(*vllmService)
 	called := false
-	if err := v.Generate("hi", 0, func(tok string) bool {
+	if err := v.Generate("hi", GenerateOptions{}, func(tok string) bool {
 		called = true
 		if tok != longText {
 			t.Errorf("unexpected token length %d", len(tok))

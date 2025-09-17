@@ -1060,8 +1060,24 @@ func ternary(ok bool, a, b string) string {
 	return b
 }
 
+func applyEnergyMode(mode string) {
+	if mode == "" {
+		mode = "eco"
+	}
+	_ = os.Setenv("ENERGY_MODE", mode)
+	vars, err := godotenv.Read(".env.local")
+	if err != nil {
+		if os.IsNotExist(err) {
+			_ = godotenv.Write(map[string]string{"ENERGY_MODE": mode}, ".env.local")
+		}
+		return
+	}
+	vars["ENERGY_MODE"] = mode
+	_ = godotenv.Write(vars, ".env.local")
+}
+
 // runQuickUp performs the legacy 'up' steps headlessly:
-// strict check -> auto-install if needed -> build & start stack (docker).
+// strict check -> auto-install if needed -> start stack with pre-built images (docker).
 func runQuickUp(upVerbose bool, role, controller string, platforms string) error {
 	if err := runCheck(true, upVerbose); err != nil {
 		if ierr := runInstall(true, upVerbose); ierr != nil {
@@ -1080,15 +1096,15 @@ func runQuickUp(upVerbose bool, role, controller string, platforms string) error
 		fmt.Println("[up] Step 2: Prerequisites OK (tools, env)")
 	}
 	if os.Getenv("FLUXIBRI_NONINTERACTIVE") == "" {
-		if !askYes("Build images and start Docker stack now? [Y/n] ") {
+		if !askYes("Start Docker stack now? [Y/n] ") {
 			return nil
 		}
 	}
 	if upVerbose {
-		fmt.Printf("[up] Step 3: Building images and starting stack (role=%s) …\n", role)
+		fmt.Printf("[up] Step 3: Starting stack with existing images (role=%s) …\n", role)
 	}
 	// Model ensure + compose is performed inside runInstallStack.
-	if err := runInstallStack("docker", true, false, true, false, upVerbose, role, controller, platforms); err != nil {
+	if err := runInstallStack("docker", false, false, true, false, upVerbose, role, controller, platforms); err != nil {
 		return err
 	}
 	if upVerbose {
@@ -1905,7 +1921,7 @@ func RunE() error {
 				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
 				defer cancel()
 			}
-			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate})
+			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate, Role: "user"})
 			if err != nil {
 				return err
 			}
@@ -2063,7 +2079,7 @@ func RunE() error {
 			client := pb.NewLLMServiceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
-			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery}
+			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery, Role: "user"}
 			if stream {
 				s, err := client.GenerateStream(ctx, req)
 				if err != nil {
@@ -2395,14 +2411,35 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	envCmd.AddCommand(envValidateCmd)
 	rootCmd.AddCommand(envCmd)
 
-	// up command: TUI picker by default; non-interactive fallback keeps old behavior
+	// up command: TUI picker by default; optional preflight/quick modes streamline startup
 	var upVerbose bool
 	var upNonInteractive bool
+	var upQuick bool
+	var upPreflight bool
+	var upPreflightOnly bool
+	var upPreflightSkipBuild bool
+	var upPreflightSkipCheck bool
+	var upPreflightSkipStackBuild bool
 	var upRole string
 	var upController string
 	var upPlatforms string
-	upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, build & start stack (TUI)",
+	upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, start stack (TUI)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if upPreflightOnly {
+				upPreflight = true
+			}
+			if upPreflight {
+				if err := runTUIPreflight(upPreflightSkipBuild, upPreflightSkipCheck, upPreflightSkipStackBuild); err != nil {
+					return err
+				}
+				if upPreflightOnly {
+					return nil
+				}
+			}
+			if upQuick {
+				_, _, _, err := runQuickUpAction(upNonInteractive, upVerbose, upRole, upController, upPlatforms)
+				return err
+			}
 			if !upNonInteractive {
 				for {
 					choice, err := runUpTUI()
@@ -2411,33 +2448,10 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 					}
 					switch choice {
 					case actionQuickUp:
-						if upRole == "" {
-							upRole = os.Getenv("FLUXIBRI_ROLE")
-						}
-						if upController == "" {
-							upController = os.Getenv("FLUXIBRI_CONTROLLER")
-						}
-						if upPlatforms == "" {
-							upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
-						}
-						// Launch a small wizard to confirm/collect role params
-						if r, c, p, em, err := runQuickUpWizard(upRole, upController, upPlatforms); err == nil {
-							upRole, upController, upPlatforms = r, c, p
-							// Persist ENERGY_MODE to .env.local and process env
-							if em == "" {
-								em = "eco"
-							}
-							_ = os.Setenv("ENERGY_MODE", em)
-							if vars, err := godotenv.Read(".env.local"); err == nil {
-								vars["ENERGY_MODE"] = em
-								_ = godotenv.Write(vars, ".env.local")
-							} else {
-								// create minimal overlay
-								_ = godotenv.Write(map[string]string{"ENERGY_MODE": em}, ".env.local")
-							}
-						}
-						if err := runQuickUpTUI(upRole, upController, upPlatforms); err != nil {
-							return err
+						var qErr error
+						upRole, upController, upPlatforms, qErr = runQuickUpAction(false, upVerbose, upRole, upController, upPlatforms)
+						if qErr != nil {
+							return qErr
 						}
 						continue
 					case actionDevStack:
@@ -2478,7 +2492,6 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 					}
 				}
 			}
-			// Non-interactive fallback performs the previous up logic
 			if upRole == "" {
 				upRole = os.Getenv("FLUXIBRI_ROLE")
 			}
@@ -2493,6 +2506,12 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	}
 	upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")
 	upCmd.Flags().BoolVar(&upNonInteractive, "non-interactive", false, "disable TUI and run headless")
+	upCmd.Flags().BoolVar(&upQuick, "quick", false, "run Quick Up directly without showing the menu")
+	upCmd.Flags().BoolVar(&upPreflight, "preflight", false, "run TUI preflight before launching the menu")
+	upCmd.Flags().BoolVar(&upPreflightOnly, "preflight-only", false, "run TUI preflight and exit")
+	upCmd.Flags().BoolVar(&upPreflightSkipBuild, "preflight-skip-build", false, "skip CLI rebuild during preflight")
+	upCmd.Flags().BoolVar(&upPreflightSkipCheck, "preflight-skip-check", false, "skip environment verification during preflight")
+	upCmd.Flags().BoolVar(&upPreflightSkipStackBuild, "preflight-skip-stack-build", false, "skip stack image build during preflight")
 	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
 	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
 	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")
@@ -2817,6 +2836,12 @@ func printVoiceStatus(w io.Writer, status voice.Status) {
 	if status.Threads > 0 {
 		_, _ = fmt.Fprintf(w, "Threads: %d\n", status.Threads)
 	}
+	if status.Backend != "" {
+		_, _ = fmt.Fprintf(w, "Transcriber backend: %s\n", status.Backend)
+	}
+	if status.Corrector != "" {
+		_, _ = fmt.Fprintf(w, "Transcript corrector: %s\n", status.Corrector)
+	}
 	_, _ = fmt.Fprintf(w, "Sample rate: %d Hz\n", status.SampleRate)
 	_, _ = fmt.Fprintf(w, "Channels: %d\n", status.Channels)
 	if len(status.ExtraArgs) > 0 {
@@ -2824,6 +2849,18 @@ func printVoiceStatus(w io.Writer, status voice.Status) {
 	}
 	if status.TempDir != "" {
 		_, _ = fmt.Fprintf(w, "Temp dir: %s\n", status.TempDir)
+	}
+	if status.WakeSource != "" {
+		if status.WakeKind != "" {
+			_, _ = fmt.Fprintf(w, "Wake source: %s (%s)\n", status.WakeSource, status.WakeKind)
+		} else {
+			_, _ = fmt.Fprintf(w, "Wake source: %s\n", status.WakeSource)
+		}
+		if status.WakeLastUnix > 0 {
+			_, _ = fmt.Fprintf(w, "Last wake: %s\n", time.Unix(status.WakeLastUnix, 0).Format(time.RFC3339))
+		}
+	} else {
+		_, _ = fmt.Fprintf(w, "Wake source: disabled\n")
 	}
 	if issues := status.Issues(); len(issues) > 0 {
 		_, _ = fmt.Fprintf(w, "Warnings: %s\n", strings.Join(issues, "; "))

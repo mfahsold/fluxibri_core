@@ -11,6 +11,7 @@ type Job struct {
 	Channels   int    `json:"channels,omitempty"`
 	Prompt     string `json:"prompt,omitempty"`
 	TimeoutSec int    `json:"timeout_sec,omitempty"`
+	WakeUnixMS int64  `json:"wake_unix_ms,omitempty"`
 }
 
 // Segment contains a single transcription segment with optional timestamps.

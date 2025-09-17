@@ -21,8 +21,11 @@ import (
 )
 
 type job struct {
-	ID     string `json:"id"`
-	Prompt string `json:"prompt"`
+	ID          string  `json:"id"`
+	Prompt      string  `json:"prompt"`
+	MaxTokens   int     `json:"max_tokens,omitempty"`
+	Temperature float32 `json:"temperature,omitempty"`
+	Role        string  `json:"role,omitempty"`
 }
 
 type worker struct {
@@ -114,7 +117,7 @@ func (w *worker) generateBatch(prompts []string) ([]string, error) {
 	outs := make([]string, len(prompts))
 	for i, p := range prompts {
 		var parts []string
-		err := w.svc.Generate(p, 0, func(tok string) bool {
+		err := w.svc.Generate(p, llmservice.GenerateOptions{}, func(tok string) bool {
 			parts = append(parts, tok)
 			return true
 		})

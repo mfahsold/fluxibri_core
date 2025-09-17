@@ -75,7 +75,7 @@ func newModelClient(addr string) (*modelClient, error) {
 	return &modelClient{c, conn}, nil
 }
 
-func (m *modelClient) Generate(prompt string, _ int, cb func(string) bool) error {
+func (m *modelClient) Generate(prompt string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	resp, err := m.LLMServiceClient.Generate(context.Background(), &pb.GenerateRequest{Prompt: prompt})
 	if err != nil {
 		return err
