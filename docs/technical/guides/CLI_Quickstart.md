@@ -427,6 +427,8 @@ The table below lists each script and whether an equivalent command exists.
 | chaos_monkey.sh | Go command (cmd/chaos_monkey) |
 | check_buildx_node.sh | keep |
 | check_buildx_version.sh | keep |
+> Scripts now live under `scripts/bootstrap/`, `scripts/build/`, `scripts/checks/`, `scripts/ops/`, and `scripts/extras/`. The wrappers listed here remain for backwards compatibility.
+
 | check_coverage_xml.sh | keep |
 | check_front_matter.sh | keep |
 | check_go_version.sh | keep |

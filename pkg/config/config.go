@@ -167,6 +167,10 @@ func JobQueueBig() string {
 	return getString("JOB_QUEUE_BIG", "jobs.big")
 }
 
+func JobQueueVoice() string {
+	return getString("JOB_QUEUE_VOICE", "jobs.voice")
+}
+
 // JobTimeout returns the job timeout duration.
 func JobTimeout() time.Duration {
 	sec := getInt("JOB_TIMEOUT_SEC", 60)

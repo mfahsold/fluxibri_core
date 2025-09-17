@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type qwizStep int
@@ -19,6 +20,12 @@ const (
 	qwizConfirm
 )
 
+var (
+	optionStyle        = lipgloss.NewStyle()
+	optionActiveStyle  = lipgloss.NewStyle().Bold(true)
+	optionPointerStyle = hintStyle.Copy().Bold(true)
+)
+
 type qwizModel struct {
 	step       qwizStep
 	role       string
@@ -26,14 +33,34 @@ type qwizModel struct {
 	controller string
 	platforms  string
 	err        string
+	roleIdx    int
+	energyIdx  int
+	roleOpts   []string
+	energyOpts []string
 }
 
 func newQwizModel(defRole, defCtl, defPlats string) qwizModel {
-	defEnergy := os.Getenv("ENERGY_MODE")
-	if strings.TrimSpace(defEnergy) == "" {
-		defEnergy = "eco"
+	roleOpts := []string{"single", "controller", "workers"}
+	energyOpts := []string{"eco", "balanced", "performance"}
+
+	roleIdx := indexOf(strings.ToLower(defRole), roleOpts)
+	energyIdx := indexOf(strings.ToLower(defaultString(os.Getenv("ENERGY_MODE"), "eco")), energyOpts)
+
+	model := qwizModel{
+		step:       qwizRole,
+		role:       strings.ToLower(defRole),
+		energy:     energyOpts[energyIdx],
+		controller: defCtl,
+		platforms:  defPlats,
+		roleIdx:    roleIdx,
+		energyIdx:  energyIdx,
+		roleOpts:   roleOpts,
+		energyOpts: energyOpts,
 	}
-	return qwizModel{step: qwizRole, role: defRole, energy: strings.ToLower(defEnergy), controller: defCtl, platforms: defPlats}
+	if model.role == "" {
+		model.role = roleOpts[model.roleIdx]
+	}
+	return model
 }
 
 func (m qwizModel) Init() tea.Cmd { return nil }
@@ -43,43 +70,50 @@ func (m qwizModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch v.Type {
 		case tea.KeyRunes:
-			r := string(v.Runes)
+			r := strings.ToLower(string(v.Runes))
 			switch m.step {
 			case qwizRole:
-				// quick role selection by hotkeys
-				switch strings.ToLower(r) {
-				case "s":
-					m.role = "single"
-					m.step = qwizEnergy
-				case "c":
-					m.role = "controller"
-					m.step = qwizEnergy
-				case "w":
-					m.role = "workers"
-					m.step = qwizEnergy
+				if idx := keyToIndex(r, m.roleOpts); idx >= 0 {
+					m.roleIdx = idx
+					m.role = m.roleOpts[idx]
+				} else if r != "\n" && r != "" {
+					// treat typed characters as controller input once we reach that step
 				}
-				return m, nil
 			case qwizEnergy:
-				switch strings.ToLower(r) {
-				case "e":
-					m.energy = "eco"
-				case "b":
-					m.energy = "balanced"
-				case "t":
-					m.energy = "performance"
+				if idx := keyToIndex(r, m.energyOpts); idx >= 0 {
+					m.energyIdx = idx
+					m.energy = m.energyOpts[idx]
 				}
-				return m, nil
 			case qwizController:
 				if r != "\n" {
-					m.controller += r
+					m.controller += string(v.Runes)
 				}
-				return m, nil
 			case qwizPlatforms:
 				if r != "\n" {
-					m.platforms += r
+					m.platforms += string(v.Runes)
 				}
-				return m, nil
 			}
+			return m, nil
+		case tea.KeyUp, tea.KeyLeft, tea.KeyCtrlP:
+			switch m.step {
+			case qwizRole:
+				m.roleIdx = clampIndex(m.roleIdx-1, len(m.roleOpts))
+				m.role = m.roleOpts[m.roleIdx]
+			case qwizEnergy:
+				m.energyIdx = clampIndex(m.energyIdx-1, len(m.energyOpts))
+				m.energy = m.energyOpts[m.energyIdx]
+			}
+			return m, nil
+		case tea.KeyDown, tea.KeyRight, tea.KeyCtrlN:
+			switch m.step {
+			case qwizRole:
+				m.roleIdx = clampIndex(m.roleIdx+1, len(m.roleOpts))
+				m.role = m.roleOpts[m.roleIdx]
+			case qwizEnergy:
+				m.energyIdx = clampIndex(m.energyIdx+1, len(m.energyOpts))
+				m.energy = m.energyOpts[m.energyIdx]
+			}
+			return m, nil
 		case tea.KeyBackspace:
 			switch m.step {
 			case qwizController:
@@ -96,29 +130,35 @@ func (m qwizModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch m.step {
 			case qwizRole:
 				if m.role == "" {
-					m.err = "Pick role: [S]ingle, [C]ontroller, [W]orkers"
+					m.err = "Select a role with ↑/↓ or S/C/W"
 					return m, nil
 				}
 				m.step = qwizEnergy
+				m.err = ""
 			case qwizEnergy:
 				if m.role == "workers" {
 					m.step = qwizController
 				} else {
 					m.step = qwizPlatforms
 				}
+				m.err = ""
 			case qwizController:
-				if strings.TrimSpace(m.controller) == "" {
+				trimmed := strings.TrimSpace(m.controller)
+				if trimmed == "" {
 					m.err = "Enter controller host:port"
 					return m, nil
 				}
-				// basic validation of host:port
-				if _, _, err := net.SplitHostPort(strings.TrimSpace(m.controller)); err != nil {
+				if _, _, err := net.SplitHostPort(trimmed); err != nil {
 					m.err = "Controller must be host:port"
 					return m, nil
 				}
+				m.controller = trimmed
 				m.step = qwizPlatforms
+				m.err = ""
 			case qwizPlatforms:
+				m.platforms = strings.TrimSpace(m.platforms)
 				m.step = qwizConfirm
+				m.err = ""
 			case qwizConfirm:
 				return m, tea.Quit
 			}
@@ -131,37 +171,46 @@ func (m qwizModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m qwizModel) View() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Fluxibri Quick Up — Role Wizard\n\n")
+	var body strings.Builder
+	fmt.Fprintf(&body, "Fluxibri Quick Up — Role Wizard\n\n")
+
 	switch m.step {
 	case qwizRole:
-		fmt.Fprintf(&b, "Pick node role: [S]ingle | [C]ontroller | [W]orkers\n")
-		if m.role != "" {
-			fmt.Fprintf(&b, "Selected: %s\n", m.role)
-		}
+		fmt.Fprintf(&body, "%s\n", renderOptions(m.roleOpts, m.roleIdx, map[string]string{
+			"single":     "Single node",
+			"controller": "Controller",
+			"workers":    "Workers",
+		}))
 	case qwizEnergy:
-		fmt.Fprintf(&b, "Pick energy profile: [E]co | [B]alanced | [T]urbo\n")
-		fmt.Fprintf(&b, "Current: %s\n", m.energy)
+		fmt.Fprintf(&body, "%s\n", renderOptions(m.energyOpts, m.energyIdx, map[string]string{
+			"eco":         "Eco",
+			"balanced":    "Balanced",
+			"performance": "Performance",
+		}))
 	case qwizController:
-		fmt.Fprintf(&b, "Workers mode: enter controller address (host:port) then Enter\n> %s", m.controller)
+		fmt.Fprintf(&body, "Workers mode: enter controller address (host:port) then press Enter\n> %s", m.controller)
 	case qwizPlatforms:
-		fmt.Fprintf(&b, "Optional build platforms (comma separated, Enter to continue)\n> %s", m.platforms)
+		fmt.Fprintf(&body, "Optional build platforms (comma separated)\n> %s", m.platforms)
 	case qwizConfirm:
-		fmt.Fprintf(&b, "Summary:\n  role: %s\n  energy: %s\n  controller: %s\n  platforms: %s\n\nPress Enter to start, Esc to cancel.\n", m.role, m.energy, m.controller, m.platforms)
+		fmt.Fprintf(&body, "Summary:\n  role: %s\n  energy: %s\n  controller: %s\n  platforms: %s\n\nPress Enter to launch, Esc to cancel.\n",
+			m.role, m.energy, m.controller, m.platforms)
 	}
+
 	if m.err != "" {
-		fmt.Fprintf(&b, "\n%s\n", m.err)
+		fmt.Fprintf(&body, "\n%s\n", errorStyle.Render(m.err))
 	}
-	return b.String()
+
+	legend := []string{"↑/↓", "choose", "Enter", "confirm", "Esc", "cancel"}
+	if m.step == qwizController || m.step == qwizPlatforms {
+		legend = append([]string{"Type", "input"}, legend...)
+	}
+
+	return renderScreen("", body.String(), legend...)
 }
 
 func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string, string, error) {
-	// If not a TTY, just pass through defaults
 	if os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
-		defEnergy := os.Getenv("ENERGY_MODE")
-		if defEnergy == "" {
-			defEnergy = "eco"
-		}
+		defEnergy := defaultString(os.Getenv("ENERGY_MODE"), "eco")
 		return defRole, defCtl, defPlats, defEnergy, nil
 	}
 	m := newQwizModel(defRole, defCtl, defPlats)
@@ -171,11 +220,82 @@ func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string,
 		return defRole, defCtl, defPlats, m.energy, err
 	}
 	if out, ok := res.(qwizModel); ok {
-		// If user escaped, keep defaults
 		if out.step != qwizConfirm {
 			return defRole, defCtl, defPlats, m.energy, nil
 		}
 		return out.role, out.controller, out.platforms, out.energy, nil
 	}
 	return defRole, defCtl, defPlats, m.energy, nil
+}
+
+func renderOptions(opts []string, active int, labels map[string]string) string {
+	var b strings.Builder
+	for i, opt := range opts {
+		label := strings.Title(opt)
+		if pretty, ok := labels[opt]; ok {
+			label = pretty
+		}
+		pointer := "  "
+		style := optionStyle
+		if i == active {
+			pointer = optionPointerStyle.Render("➜ ")
+			style = optionActiveStyle
+		}
+		fmt.Fprintf(&b, "%s%s\n", pointer, style.Render(label))
+	}
+	return b.String()
+}
+
+func keyToIndex(key string, opts []string) int {
+	if key == "" {
+		return -1
+	}
+	switch key {
+	case "s":
+		return indexOf("single", opts)
+	case "c":
+		return indexOf("controller", opts)
+	case "w":
+		return indexOf("workers", opts)
+	case "e":
+		return indexOf("eco", opts)
+	case "b":
+		return indexOf("balanced", opts)
+	case "p", "t":
+		return indexOf("performance", opts)
+	}
+	return -1
+}
+
+func indexOf(target string, opts []string) int {
+	if target == "" {
+		return 0
+	}
+	for i, opt := range opts {
+		if strings.ToLower(opt) == strings.ToLower(target) {
+			return i
+		}
+	}
+	return 0
+}
+
+func clampIndex(idx, length int) int {
+	if length == 0 {
+		return 0
+	}
+	if idx < 0 {
+		return length - 1
+	}
+	if idx >= length {
+		return 0
+	}
+	return idx
+}
+
+func defaultString(val, fallback string) string {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return fallback
+	}
+	return strings.ToLower(val)
 }

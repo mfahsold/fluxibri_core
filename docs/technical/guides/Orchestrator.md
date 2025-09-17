@@ -75,7 +75,7 @@ The orchestrator refreshes configured models in the background. Define sources a
 
 Sturdy nests keep the colony safe. The new [TLS Architecture](../concepts/TLS_Architecture.md) sketch shows how certificates link each service. Follow these steps to enable TLS in a local setup:
 
-1. Execute `scripts/setup_tls.sh [dir]`. It stores the files under `dir` (default
+1. Execute `scripts/ops/setup_tls.sh [dir]`. It stores the files under `dir` (default
    `certs/`). Set `DAYS` to change the certificate lifetime. By default it writes
    `certs/orchestrator.crt`, `certs/orchestrator.key`, `certs/worker.crt` and
    `certs/worker.key`.
@@ -105,7 +105,7 @@ Sturdy nests keep the colony safe. The new [TLS Architecture](../concepts/TLS_Ar
    same CA when generating your certificates.
 
 Replace the generated files with CA-signed pairs for production. The
-`scripts/setup_tls.sh` helper is meant for local experiments and short-lived
+`scripts/ops/setup_tls.sh` helper is meant for local experiments and short-lived
 clusters.
 
 ## gRPC Credentials
@@ -122,4 +122,3 @@ srv, err := orchestrator.NewServer(reg, insecure.NewCredentials())
 
 **Takeaway:** Supply credentials explicitly and only rely on the insecure
 variant on trusted networks.
-

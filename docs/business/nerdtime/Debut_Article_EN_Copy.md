@@ -298,7 +298,7 @@ One common issue is simply **missing the static library**. If you run `go build`
 ```bash
 scripts/setup_llama_cpp.sh --arch amd64 --arch arm64
 # Optional: compile example binaries
-scripts/build_llama_examples.sh --arch amd64 --arch arm64
+scripts/build/build_llama_examples.sh --arch amd64 --arch arm64
 ```
 
 The script downloads `llama.cpp` when needed and places the archives under `third_party/llama.cpp/build/<arch>/`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
@@ -531,5 +531,4 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 7. VS Code integrated terminal basics – <https://code.visualstudio.com/docs/terminal/basics>
 8. The Art of Command Line – <https://github.com/jlevy/the-art-of-command-line>
 9. Command line for beginners – <https://www.freecodecamp.org/news/command-line-for-beginners/>
-
 

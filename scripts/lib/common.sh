@@ -9,7 +9,7 @@ __FLUX_COMMON_SOURCED=1
 
 # shellcheck disable=SC2034
 FLUX_COMMON_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FLUX_REPO_ROOT="${FLUX_REPO_ROOT:-$(cd "$FLUX_COMMON_LIB_DIR/.." && pwd)}"
+FLUX_REPO_ROOT="${FLUX_REPO_ROOT:-$(cd "$FLUX_COMMON_LIB_DIR/../.." && pwd)}"
 
 flux_repo_root() {
   printf '%s' "$FLUX_REPO_ROOT"

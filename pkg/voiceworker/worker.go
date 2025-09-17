@@ -1,0 +1,198 @@
+package voiceworker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/llm_local/pkg/voice"
+)
+
+// Options configures the voice worker runtime.
+type Options struct {
+	Name            string
+	QueueEnv        string
+	DefaultQueue    string
+	PipelineFactory func() (Pipeline, error)
+}
+
+// Pipeline defines the methods required by the worker to transcribe audio.
+type Pipeline interface {
+	Process(ctx context.Context, job voice.Job) (voice.Result, error)
+}
+
+// Run executes the voice worker loop until the context is cancelled.
+func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
+	if opt.QueueEnv == "" {
+		opt.QueueEnv = "VOICE_QUEUE"
+	}
+	if opt.DefaultQueue == "" {
+		opt.DefaultQueue = "jobs.voice"
+	}
+	if opt.Name == "" {
+		opt.Name = "worker_voice"
+	}
+	if opt.PipelineFactory == nil {
+		opt.PipelineFactory = func() (Pipeline, error) {
+			return voice.NewPipelineFromEnv()
+		}
+	}
+
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	port := os.Getenv("REDIS_PORT")
+	if port == "" {
+		port = "6379"
+	}
+	db := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			db = n
+		}
+	}
+	queue := os.Getenv(opt.QueueEnv)
+	if queue == "" {
+		queue = opt.DefaultQueue
+	}
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     fmt.Sprintf("%s:%s", host, port),
+		DB:       db,
+		Password: os.Getenv("REDIS_PASSWORD"),
+	})
+	defer rdb.Close()
+
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("voice worker: redis ping: %w", err)
+	}
+
+	pipe, err := opt.PipelineFactory()
+	if err != nil {
+		return err
+	}
+
+	if ready != nil {
+		select {
+		case ready <- struct{}{}:
+		default:
+		}
+	}
+
+	lastID := "0"
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		res, err := rdb.XRead(ctx, &redis.XReadArgs{
+			Streams: []string{queue, lastID},
+			Count:   1,
+			Block:   time.Second,
+		}).Result()
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, redis.Nil) {
+				continue
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("voice worker: xread: %w", err)
+		}
+		for _, stream := range res {
+			for _, msg := range stream.Messages {
+				lastID = msg.ID
+				val, ok := msg.Values["data"].(string)
+				if !ok {
+					rdb.XDel(ctx, queue, msg.ID)
+					continue
+				}
+				var job voice.Job
+				if json.Unmarshal([]byte(val), &job) != nil || job.JobID == "" {
+					rdb.XDel(ctx, queue, msg.ID)
+					continue
+				}
+				start := time.Now()
+				logger := logging.Logger.Sugar()
+				jobTimeout := cfgpkg.JobTimeout()
+				if job.TimeoutSec > 0 {
+					jobTimeout = time.Duration(job.TimeoutSec) * time.Second
+				}
+				jobCtx, cancelJob := context.WithTimeout(ctx, jobTimeout)
+				result, err := pipe.Process(jobCtx, job)
+				if err == nil {
+					streamSegments(jobCtx, rdb, job.JobID, result)
+				}
+				cancelJob()
+				label := opt.Name
+				if label == "" {
+					label = "worker_voice"
+				}
+				if err != nil {
+					logger.Errorf("voice job %s failed: %v", job.JobID, err)
+					payload := map[string]any{"error": err.Error()}
+					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
+					saveResult(saveCtx, rdb, job.JobID, payload, label)
+					cancelSave()
+					rdb.Publish(ctx, streamKey(job.JobID), fmt.Sprintf("[error] %s", err.Error()))
+				} else {
+					payload := map[string]any{"output": result.Transcript, "duration_ms": time.Since(start).Milliseconds()}
+					if len(result.Segments) > 0 {
+						payload["segments"] = result.Segments
+					}
+					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
+					saveResult(saveCtx, rdb, job.JobID, payload, label)
+					cancelSave()
+					rdb.Publish(ctx, streamKey(job.JobID), "[DONE]")
+				}
+				rdb.XDel(ctx, queue, msg.ID)
+			}
+		}
+	}
+}
+
+func streamKey(jobID string) string { return "stream:" + jobID }
+
+func resultKey(jobID string) string { return "result:" + jobID }
+
+func streamSegments(ctx context.Context, rdb *redis.Client, jobID string, res voice.Result) {
+	if len(res.Segments) == 0 {
+		if res.Transcript != "" {
+			_ = rdb.Publish(ctx, streamKey(jobID), res.Transcript).Err()
+		}
+		return
+	}
+	for _, seg := range res.Segments {
+		if seg.Text == "" {
+			continue
+		}
+		payload, err := json.Marshal(map[string]any{
+			"text":  seg.Text,
+			"start": seg.Start,
+			"end":   seg.End,
+		})
+		if err != nil {
+			continue
+		}
+		_ = rdb.Publish(ctx, streamKey(jobID), string(payload)).Err()
+	}
+}
+
+func saveResult(ctx context.Context, rdb *redis.Client, jobID string, payload map[string]any, worker string) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	_ = rdb.RPush(ctx, resultKey(jobID), string(data)).Err()
+	metrics.JobsProcessed.WithLabelValues(worker).Inc()
+}

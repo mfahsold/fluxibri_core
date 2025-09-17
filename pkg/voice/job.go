@@ -1,0 +1,39 @@
+package voice
+
+import "context"
+
+// Job describes an audio transcription request pulled from the voice queue.
+type Job struct {
+	JobID      string `json:"job_id"`
+	AudioPath  string `json:"audio_path"`
+	Language   string `json:"language,omitempty"`
+	SampleRate int    `json:"sample_rate,omitempty"`
+	Channels   int    `json:"channels,omitempty"`
+	Prompt     string `json:"prompt,omitempty"`
+	TimeoutSec int    `json:"timeout_sec,omitempty"`
+}
+
+// Segment contains a single transcription segment with optional timestamps.
+type Segment struct {
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+	Text  string  `json:"text"`
+}
+
+// Result bundles the aggregated transcript and optional segments.
+type Result struct {
+	Transcript string    `json:"transcript"`
+	Segments   []Segment `json:"segments,omitempty"`
+}
+
+// Request passes normalised audio to a transcriber implementation.
+type Request struct {
+	AudioPath string
+	Language  string
+	Prompt    string
+}
+
+// Transcriber turns normalised audio into text.
+type Transcriber interface {
+	Transcribe(ctx context.Context, req Request) (Result, error)
+}

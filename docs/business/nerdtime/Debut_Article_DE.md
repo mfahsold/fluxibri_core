@@ -300,7 +300,7 @@ Ein gemeinsames Problem ist einfach ** Die statische Bibliothek **.Wenn Sie "Go 
 ```bash
 scripts/setup_llama_cpp.sh --arch amd64 --arch arm64
 # Optional die Beispielprogramme bauen
-scripts/build_llama_examples.sh --arch amd64 --arch arm64
+scripts/build/build_llama_examples.sh --arch amd64 --arch arm64
 ```
 
 Die Skripte speichern die Archive unter `third_party/llama.cpp/build/<arch>/`. Passen Sie Ihren `cgo_ldflags -L` Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.

@@ -208,6 +208,30 @@ func TestPull(t *testing.T) {
 	}
 }
 
+func TestPullFileURL(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "local.gguf")
+	if err := os.WriteFile(src, []byte("hello"), 0o644); err != nil {
+		t.Fatalf("write src: %v", err)
+	}
+	dest := filepath.Join(dir, "copy.gguf")
+	var steps int
+	_, err := Pull("file://"+src, dest, "", "", false, func(_, _ int64) { steps++ })
+	if err != nil {
+		t.Fatalf("Pull file: %v", err)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatalf("read dest: %v", err)
+	}
+	if string(got) != "hello" {
+		t.Fatalf("copy mismatch: %q", got)
+	}
+	if steps == 0 {
+		t.Fatalf("expected progress callback")
+	}
+}
+
 func TestPullONNX(t *testing.T) {
 	data := []byte("ONNX")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

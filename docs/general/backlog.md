@@ -580,7 +580,7 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.
-- Remind contributors to run `scripts/setup_tls.sh` (customise with `DAYS` and an output directory) or supply their own certificates when enabling TLS.
+- Remind contributors to run `scripts/ops/setup_tls.sh` (customise with `DAYS` and an output directory) or supply their own certificates when enabling TLS.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
