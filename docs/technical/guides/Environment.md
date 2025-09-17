@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-21
+updated: 2025-09-16
 ---
 _A humble hummingbird ushers us in._
 
@@ -357,6 +357,7 @@ See [Logging](Logging.md) for more details.
 contains `local_env/llama_env.sh` |
 | `GO_BINARY` | Path to the go executable (default `go`) |
 | `PKG_CONFIG_BIN` | pkg-config executable used for CGO (default `pkg-config`) |
+| `WEBUI_PORT`        | Port for the optional llama.cpp Web UI served by quickstart helpers (default `8080`) |
 
 The project focuses on the TUI and CLI flows; there is no web UI.
 | `KOCACHE` | Cache directory used by `ko build` (default `~/.cache/ko`) |
@@ -507,6 +508,7 @@ A nimble worker dances through queued prompts—see [Worker_Batcher.md](Worker_B
 | `ENG_PERF_PRICE`           | Price threshold (cents) for performance                                                                                                     |
 | `ENERGY_ENDPOINT`          | Endpoint for retrieving energy data                                                                                                         |
 | `ENERGY_MODE`              | Override the current mode (`eco` or `performance`)                                                                                          |
+| `POWER_BUDGET`             | Default global power budget forwarded to Honey Badger (watts-like units, `0` keeps the previous budget)                                     |
 | `ENERGY_MANAGER_GRPC_PORT` | Port for the SetEnergyMode RPC (default `9101`)                                                                                             |
 
 `ENG_TARIFF_URL` typically points to an hourly market price API, for example

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # env_check.sh - verify local tooling and run a minimal test suite
 set -euo pipefail
-cd "$(dirname "$0")/.."
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+cd "$(flux_repo_root)"
 source scripts/env_check_common.sh
 
 cleanup() {

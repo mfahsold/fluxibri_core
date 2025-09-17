@@ -302,9 +302,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	writeDirs = append(writeDirs, filepath.Join(cacheDir, "worker_big"))
 	// when CACHE_LOCAL=1, more targets write local caches
 	if os.Getenv("CACHE_LOCAL") == "1" {
-		for _, d := range readDirs { // readDirs mirrors per-target paths
-			writeDirs = append(writeDirs, d)
-		}
+		writeDirs = append(writeDirs, readDirs...)
 	}
 	// de-duplicate and append flags
 	seen := map[string]bool{}

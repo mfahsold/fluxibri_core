@@ -7,16 +7,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Verify Go 1.24+ is present because go.work requires it
+# Verify Go 1.25+ is present because go.work requires it
 if ! command -v go >/dev/null; then
-  echo "✗ 'go' not found. Install Go 1.24 or newer." >&2
+  echo "✗ 'go' not found. Install Go 1.25 or newer." >&2
   exit 1
 fi
 GO_VERSION=$(GOTOOLCHAIN=local go version | awk '{print $3}' | sed 's/go//')
 case $GO_VERSION in
-  1.2[4-9]*|2.*) ;;
+  1.2[5-9]*|2.*) ;;
   *)
-    echo "✗ Go 1.24+ required, found ${GO_VERSION}" >&2
+    echo "✗ Go 1.25+ required, found ${GO_VERSION}" >&2
     exit 1
     ;;
 esac
@@ -40,5 +40,4 @@ echo "$UPDATES"
 if [[ -n "${MODULE_UPDATE_EMAIL:-}" ]]; then
   echo "[stub] Would send update summary to $MODULE_UPDATE_EMAIL" >&2
 fi
-
 

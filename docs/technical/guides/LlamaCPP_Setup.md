@@ -229,7 +229,7 @@ ar --version | head -n1
 cmake --version | head -n1
 ```
 
-Ensure Go ≥ 1.24 and recent GCC/CMake are available.
+Ensure Go ≥ 1.25 and recent GCC/CMake are available.
 
 ### 2. Verify static archives
 

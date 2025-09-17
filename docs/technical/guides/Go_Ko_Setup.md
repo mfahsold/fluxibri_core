@@ -26,10 +26,10 @@ sudo snap install go --classic
 go version
 ```
 
-`scripts/install_go_local.sh` downloads `go1.24.3.linux-<arch>.tar.gz` when the
+`scripts/install_go_local.sh` downloads `go1.25.1.linux-<arch>.tar.gz` when the
 archive is missing and picks `<arch>` automatically based on your machine
 (typically `amd64` or `arm64`). Place the tarball in the repository root for
-completely offline setups. The codebase expects Go **1.24.3** or newer, so you
+completely offline setups. The codebase expects Go **1.25.1** or newer, so you
 can also grab a newer archive from <https://go.dev/dl/> and pass it to the
 script.
 The helper extracts it under `/usr/local/go` and updates your profile.
@@ -55,8 +55,8 @@ brew install go
 Alternatively download the archive from <https://go.dev/dl/> and extract it to `/usr/local/go`. Update your shell profile accordingly:
 
 ```bash
-wget https://go.dev/dl/go1.24.3.darwin-amd64.tar.gz
-sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.24.3.darwin-amd64.tar.gz
+wget https://go.dev/dl/go1.25.1.darwin-amd64.tar.gz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.25.1.darwin-amd64.tar.gz
 echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.zprofile && source ~/.zprofile
 go version
 ```
@@ -238,4 +238,3 @@ General build problems are covered in [Troubleshooting](Troubleshooting.md). Spe
   ```
 
 Once Go and `ko` are ready, continue with the [Quickstart section](../../README.md#quickstart) to build and run the stack.
-

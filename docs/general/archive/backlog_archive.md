@@ -58,6 +58,34 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Create Instagram carousel text snippets from the German draft.
   - ✔ Remove the German draft after migrating its key points.
   - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
+
+### Backlog cleanup 2026-10-15
+A quick hover this season moved finished work out of the active queue.
+
+- ✔ RET-03 — Mini-corpus and query examples under `context_builder/documents/`.
+- ✔ Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
+- ✔ Swap Miniredis for a Redis container in integration tests.
+- ✔ Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
+- ✔ Harden `scripts/start_redis_stack.sh` so it reads `.env` before `set -u`.
+- ✔ Document manual `llama.cpp` builds under `build/arm64` with `cmake --install .`.
+- ✔ Mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the Quickstart.
+- ✔ Outline extended model downloads using `curl -m 600` or `hf_transfer` when `context deadline exceeded` appears.
+- ✔ Document troubleshooting steps when the `redis-stack` container reports `unhealthy` and introduced `scripts/wait_for_redis.sh`.
+- ✔ Summarise `net_watch.log` failures into Prometheus metrics via the textfile exporter.
+- ✔ Summarise monitoring setups from related projects and draft a Prometheus & Grafana starter example.
+- ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent and document `REDIS_USE_DOCKER=1`.
+- ✔ Provide `fluxibri check` alongside `scripts/setup_buildx_builder.sh` for multi-arch Buildx validation and cache setup.
+- ✔ Summarise documentation-management research and align with the docs-as-code workflow.
+- ✔ Replace the temporary token history vector with a ring buffer for lower memory in the worker path.
+- ✔ Future feature note on local-first model loading routed through `scripts/mount_model_cache.sh`.
+- ✔ Consolidate script prerequisites and ensure `scripts/quickstart.sh` fetches `third_party/llama.cpp` automatically.
+- ✔ Prototype √N retrieval tree follow-up, including the KISS review and Phase 1 contexttree implementation.
+- ✔ Summarise key changes in Go 1.25 and evaluate the toolchain upgrade impact.
+- ✔ Use Redis pipelines in `handleJob` for streaming tokens with lower latency.
+- ✔ Summarise insights from llama.cpp, Ollama and vLLM in `Model_Pull_Best_Practices.md`.
+- ✔ Summarise the multi-node architecture in `technical/concepts/Prompt2Answer_Pipeline.md`.
+- ✔ Register workers in Redis with `status`/`modelClass`, fetch context from memvid, and ensure Redis Stack health before starting the retriever.
+- ✔ Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` and trigger `setup_rs_index` automatically on first boot.
   - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](../../technical/guides/Xgo_Cross_Compile.md).
   - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
   - ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.

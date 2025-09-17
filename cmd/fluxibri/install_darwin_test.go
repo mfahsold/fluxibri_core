@@ -34,19 +34,19 @@ func TestRunInstallDarwin(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
 
-	os.Setenv("REQUIRED_GO", "1.24")
+	os.Setenv("REQUIRED_GO", "1.25")
 	defer os.Unsetenv("REQUIRED_GO")
 
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
 	}
 
-    expected := []string{
-        "brew update",
-        "brew install git git-lfs go cmake pkg-config redis curl pre-commit ffmpeg",
-        "go version",
-        "bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
-    }
+	expected := []string{
+		"brew update",
+		"brew install git git-lfs go cmake pkg-config redis curl pre-commit ffmpeg",
+		"go version",
+		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
+	}
 	if len(calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(calls), calls)
 	}

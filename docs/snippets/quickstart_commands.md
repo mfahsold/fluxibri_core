@@ -21,41 +21,6 @@ The quickstart script sets `NO_DOTENV=1` so the unit tests ignore `.env` values.
 
 If `REDIS_PASSWORD` is set, the quickstart scripts automatically include `-a $REDIS_PASSWORD` in the Redis health check. Leave the variable empty for local testing or add the flag yourself when running the container manually.
 
-### One‑Command Up {#up}
-
-Our hummingbird prefers one clean swoop — up and flutter.
-
-Use the consolidated command to install prerequisites, ensure models, build images and start the Docker stack.
-
-```bash
-# 1) Point to your local registry (if using the included registry compose)
-export REGISTRY=127.0.0.1:5050
-
-# 2) Ensure models from .env or MODELS_FILE (optional flag validates GGUF headers)
-fluxibri model ensure --verify-header
-
-# 3) Build and start everything (prompts to install prerequisites if missing)
-fluxibri up -v   # launches an interactive TUI menu by default
-# Headless mode for CI/scripting:
-#   FLUXIBRI_NONINTERACTIVE=1 fluxibri up -v
-#   or: fluxibri up --non-interactive -v
-
-# Distributed roles (controller/workers)
-# Controller node:
-fluxibri up --role controller -v
-# Worker nodes (point to controller’s overlay IP, e.g., Tailscale):
-fluxibri up --role workers --controller 100.64.0.10 -v
-# env overrides also work:
-#   REDIS_URL=redis://100.64.0.10:6379/0 \
-#   LLAMA_SERVER_ENDPOINT=http://100.64.0.10:8080 \
-#   fluxibri up --role workers -v
-
-# The 'up' command will:
-#  - run a prerequisite check and optionally 'fluxibri install --yes'
-#  - ensure configured models exist (download only when needed)
-#  - build images and start the compose stack using TAG=$(git rev-parse --short HEAD)
-```
-
 ## Troubleshooting
 
 - If you use the bundled registry, start it once: `docker compose -f docker-compose.registry.yml up -d`
@@ -69,5 +34,3 @@ fluxibri up --role workers --controller 100.64.0.10 -v
 - Set `MODEL_REGISTRY` and `HF_TOKEN` for private Hugging Face downloads.
 - Inspect running services: `docker compose -f deploy/compose/docker-compose.yml ps`
 - Tail logs: `fluxibri logs` or `docker compose -f deploy/compose/docker-compose.yml logs -f orchestrator retriever`
-
-Takeaway: `fluxibri up` now guides you via a Bubble Tea TUI by default; use the non‑interactive options for scripts.

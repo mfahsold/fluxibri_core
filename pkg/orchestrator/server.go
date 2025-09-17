@@ -102,6 +102,14 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 			DB:   viper.GetInt("REDIS_DB"),
 		}
 	}
+	// Respect REDIS_PASSWORD when using host:port configuration
+	if rOpts.Password == "" {
+		if pw := viper.GetString("REDIS_PASSWORD"); pw != "" {
+			rOpts.Password = pw
+		} else if pw := os.Getenv("REDIS_PASSWORD"); pw != "" {
+			rOpts.Password = pw
+		}
+	}
 	rOpts.PoolSize = config.RedisPoolSize()
 	rOpts.PoolTimeout = config.RedisPoolTimeout()
 	rdb := redis.NewClient(rOpts)

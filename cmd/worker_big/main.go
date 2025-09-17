@@ -82,6 +82,9 @@ func sendBackchannelRequest(jobID, q string, k int) {
 	}
 }
 
+// reference optional helper for optional backchannel usage
+var _ = sendBackchannelRequest
+
 func checkModelPath(path string) {
 	if path == "" {
 		fatalf("BIG_MODEL_PATH is unset; see docs/technical/guides/Environment.md")

@@ -1,8 +1,11 @@
+# shellcheck shell=bash
 #!/bin/bash
 set -e
-script_dir="$(dirname "$0")"
-# shellcheck disable=SC1090
-source "$script_dir/redis_helpers.sh"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/lib/redis.sh"
 source "$script_dir/env_check_common.sh"
 
 echo "## Redis-Container"

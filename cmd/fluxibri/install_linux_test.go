@@ -37,7 +37,7 @@ func TestRunInstallLinux(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-	os.Setenv("REQUIRED_GO", "1.24")
+	os.Setenv("REQUIRED_GO", "1.25")
 	defer os.Unsetenv("REQUIRED_GO")
 
 	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
@@ -52,12 +52,12 @@ func TestRunInstallLinux(t *testing.T) {
 		t.Fatalf("runInstall: %v", err)
 	}
 
-    expected := []string{
-        "sudo -v",
-        "sudo apt-get update",
-        "apt-cache show redis-stack-server",
+	expected := []string{
+		"sudo -v",
+		"sudo apt-get update",
+		"apt-cache show redis-stack-server",
 
-        "sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit ffmpeg binutils docker-compose-plugin",
+		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit ffmpeg binutils docker-compose-plugin",
 
 		"go version",
 		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),

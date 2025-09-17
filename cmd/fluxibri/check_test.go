@@ -31,7 +31,7 @@ func TestRunCheckMissingTool(t *testing.T) {
 	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "nm"}
 	for _, tname := range tools {
 		if tname == "go" {
-			content := "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"
+			content := "#!/bin/sh\necho go version go1.25.1 linux/amd64\n"
 			if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
 				t.Fatalf("stub %s: %v", tname, err)
 			}
@@ -85,7 +85,7 @@ func TestRunCheckEnvFile(t *testing.T) {
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
-			content += "echo go version go1.24.1 linux/amd64\n"
+			content += "echo go version go1.25.1 linux/amd64\n"
 		}
 		if tname == "nm" {
 			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\n"
@@ -173,7 +173,7 @@ func TestRunCheckBigModelMissing(t *testing.T) {
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
-			content += "echo go version go1.24.1 linux/amd64\n"
+			content += "echo go version go1.25.1 linux/amd64\n"
 		}
 		if tname == "nm" {
 			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\n"
@@ -212,7 +212,7 @@ func TestRunCheckNetworkError(t *testing.T) {
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
-			content += "echo go version go1.24.1 linux/amd64\n"
+			content += "echo go version go1.25.1 linux/amd64\n"
 		}
 		if tname == "nm" {
 			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\n"

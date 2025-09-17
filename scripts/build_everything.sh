@@ -193,7 +193,7 @@ ensure_index(){
 ensure_index "$CACHE_DIR/index.json"
 
 # Pre-create per-target cache directories to avoid buildx race conditions
-for t in base orchestrator api_server worker_small worker_big context_builder energy_manager llama-build; do
+for t in base orchestrator api_server retriever worker_small worker_micro worker_big context_builder energy_manager llama-build; do
   dir="$CACHE_DIR/$t"
   mkdir -p "$dir/ingest"
   ensure_index "$dir/index.json"
@@ -214,9 +214,38 @@ if [[ -n ${CACHE_REGISTRY:-} && -n ${CACHE_TAG:-} ]]; then
   cache_args+=(--set "*.cache-from=type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}")
   cache_args+=(--set "*.cache-to=type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max")
 fi
-TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
+allow_args=()
+cache_dir_real=$(cd "$CACHE_DIR" 2>/dev/null && pwd -P || echo "$CACHE_DIR")
+allow_args+=("--allow=fs.read=$cache_dir_real")
+allow_args+=("--allow=fs=$cache_dir_real")
+cache_dir_parent=$(cd "$CACHE_DIR/.." 2>/dev/null && pwd -P || echo "$CACHE_DIR/..")
+allow_args+=("--allow=fs.read=$cache_dir_parent")
+allow_args+=("--allow=fs=$cache_dir_parent")
+if rel_cache_dir=$(python3 - <<'PY'
+import os
+root = os.getcwd()
+cache = os.path.abspath(os.environ.get('CACHE_DIR', root))
+rel = os.path.relpath(cache, root)
+print(rel)
+PY
+); then
+  allow_args+=("--allow=fs.read=$rel_cache_dir")
+  allow_args+=("--allow=fs=$rel_cache_dir")
+  allow_args+=("--allow=fs.read=$(dirname "$rel_cache_dir")")
+  allow_args+=("--allow=fs=$(dirname "$rel_cache_dir")")
+fi
+for allow_dir in base orchestrator api_server retriever worker_small worker_micro worker_big context_builder energy_manager llama-build; do
+  allow_args+=("--allow=fs.read=$cache_dir_real/$allow_dir")
+  allow_args+=("--allow=fs=$cache_dir_real/$allow_dir")
+  if [[ -n ${rel_cache_dir:-} ]]; then
+    allow_args+=("--allow=fs.read=$rel_cache_dir/$allow_dir")
+    allow_args+=("--allow=fs=$rel_cache_dir/$allow_dir")
+  fi
+done
+HOME="$HOME" TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
   --set "*.platform=$PLATFORM" \
-  "${cache_args[@]}"
+  "${cache_args[@]}" \
+  "${allow_args[@]}"
 
 echo "🎉 Build pipeline completed – images tagged with '$TAG'"

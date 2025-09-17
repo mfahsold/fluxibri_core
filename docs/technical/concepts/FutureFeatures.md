@@ -457,6 +457,7 @@ The Go community continually introduces new ideas that could benefit Fluxibri:
 - **SwissMap**: Go 1.24 replaces the internal map implementation with the faster "Swiss Tables" design.
 - **testing.B.Loop**: benchmarks can use `b.Loop()` for cleaner setup.
 - **os.Root**: also new in Go 1.24 for restricting file access to a specific directory tree.
+- **Flight Recorder telemetry**: Go 1.25 promotes the runtime flight recorder. Fluxibri now exposes it via `ENABLE_FLIGHT_RECORDER` so operators can dump traces without restarting services.
 
 ## Security and Safety Mechanisms
 

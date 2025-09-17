@@ -1,48 +1,38 @@
 #!/usr/bin/env bash
-# wait_for_redis.sh - poll docker health until redis-stack is ready
+# wait_for_redis.sh - poll docker health until Redis is ready
 set -euo pipefail
-source "$(dirname "$0")/mise_silence.sh" 2>/dev/null || true
-name="${REDIS_CONTAINER_NAME:-redis-stack}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/lib/redis.sh"
+
+flux_load_dotenv "$(flux_repo_root)/.env"
+flux_load_dotenv "$(flux_repo_root)/.env.local"
+name="${REDIS_CONTAINER_NAME:-redis}"
 timeout=${TIMEOUT_SEC:-60}
 interval=${INTERVAL_SEC:-2}
 host=${REDIS_HOST:-127.0.0.1}
 port=${REDIS_PORT:-6379}
 pass=${REDIS_PASSWORD:-}
+dbg=${REDIS_WAIT_DEBUG:-}
 
 ping_redis() {
-  if command -v redis-cli >/dev/null; then
-    # Try without auth first (covers the common case where no password is set)
-    for h in "$host" 127.0.0.1 localhost; do
-      pong=$(redis-cli -h "$h" -p "$port" ping 2>/dev/null || true)
-      if [[ "$pong" == "PONG" ]]; then
-        return 0
-      fi
-    done
-    # If a password is configured, try with auth
-    if [[ -n "$pass" ]]; then
-      for h in "$host" 127.0.0.1 localhost; do
-        pong=$(redis-cli -h "$h" -p "$port" -a "$pass" ping 2>/dev/null || true)
-        if [[ "$pong" == "PONG" ]]; then
-          return 0
-        fi
-      done
-      # Handle the case: client sent AUTH but server has no password; retry no-auth
-      for h in "$host" 127.0.0.1 localhost; do
-        pong=$(redis-cli -h "$h" -p "$port" ping 2>/dev/null || true)
-        if [[ "$pong" == "PONG" ]]; then
-          return 0
-        fi
-      done
+  local h
+  for h in "$host" 127.0.0.1 localhost; do
+    [[ -n "$dbg" ]] && echo "DBG: PING $h:$port" >&2
+    if flux_redis_ping "$h" "$port" "$pass"; then
+      return 0
     fi
-    return 1
-  fi
-  # best-effort TCP check via nc when redis-cli is unavailable
+  done
   nc -z "$host" "$port" 2>/dev/null || nc -z 127.0.0.1 "$port" 2>/dev/null || nc -z localhost "$port" 2>/dev/null
 }
 
 end=$((SECONDS+timeout))
 while (( SECONDS < end )); do
-  status=$(docker inspect --format '{{.State.Health.Status}}' "$name" 2>/dev/null || echo missing)
+  status=$(docker inspect --format '{{.State.Health.Status}}' "$name" 2>/dev/null | tr -d '\r' | tr -d '\n' || true)
+  [[ -z "$status" ]] && status=missing
+  [[ -n "$dbg" ]] && echo "DBG: docker health status='$status'" >&2
   if [[ $status == healthy ]]; then
     echo "$name healthy"
     exit 0

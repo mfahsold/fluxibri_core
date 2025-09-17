@@ -106,7 +106,7 @@ services:
       llama_server:
         condition: service_healthy
     ports:
-      - "9000:9000"
+      - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
 
   api_server:
     profiles: ["controller", "single"]

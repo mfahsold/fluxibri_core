@@ -41,7 +41,7 @@ Takeaway: flip `LOG_FORMAT` when machines need to chatter in structured prose.
 Hummingbirds dart between branches, and our containers follow a similar dance. Each Dockerfile starts with a builder stage that compiles the Go binaries and the `libllama.a` archive from `llama.cpp`. The final stage only copies these artifacts so the images stay lightweight.
 
 ```Dockerfile
-FROM golang:1.24 AS gobuild
+FROM golang:1.25 AS gobuild
 RUN make -C /src/third_party/llama.cpp libllama.a NO_CUDA=1
 RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
