@@ -250,6 +250,7 @@ const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONT
 // finally the defaultPromptTemplate fills in any remaining gaps.
 type PromptOptions struct {
 	PromptTemplate string
+	Role           string
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
@@ -287,6 +288,10 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
 	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
 	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
+	if opts.Role != "" {
+		cleanRole := sanitizeText(opts.Role)
+		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
+	}
 	return tmpl
 }
 
@@ -296,6 +301,9 @@ type job struct {
 	Adapters      []string `json:"adapters,omitempty"`
 	Timeout       int      `json:"timeout,omitempty"`
 	PreferBackend string   `json:"prefer_backend,omitempty"`
+	MaxTokens     int      `json:"max_tokens,omitempty"`
+	Temperature   float32  `json:"temperature,omitempty"`
+	Role          string   `json:"role,omitempty"`
 }
 
 type jobResult struct {
@@ -304,7 +312,7 @@ type jobResult struct {
 	Segments []voice.Segment `json:"segments,omitempty"`
 }
 
-func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
+func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
 	q := s.QueueSmall
 	if node == "worker_micro" {
 		q = s.QueueMicro
@@ -313,9 +321,9 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 	}
 	data, err := json.Marshal(j)
 	if err != nil {
-		return err
+		return q, err
 	}
-	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
+	return q, s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
 }
 
 func (s *Server) enqueueVoiceJob(ctx context.Context, j voice.Job) error {
@@ -394,7 +402,6 @@ func (s *Server) SelectWorker() string {
 		}
 		return "worker_small"
 	}
-	logging.Logger.Sugar().Infof("job scheduled on %s", node)
 	metrics.JobsScheduled.WithLabelValues(node).Inc()
 	return node
 }
@@ -405,18 +412,53 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+	role := strings.TrimSpace(req.GetRole())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
+	maxTok := int(req.GetMaxTokens())
+	if maxTok < 0 {
+		maxTok = 0
+	}
+	temp := req.GetTemperature()
+	if temp < 0 {
+		temp = 0
+	}
+	j := job{
+		JobID:         jobID,
+		Prompt:        combined,
+		Timeout:       int(s.JobTimeout.Seconds()),
+		PreferBackend: preferBackendForMode(s.CurrentMode()),
+		MaxTokens:     maxTok,
+		Temperature:   temp,
+		Role:          role,
+	}
 	node := s.SelectWorker()
-	if err := s.enqueueJob(ctx, j, node); err != nil {
+	queue, err := s.enqueueJob(ctx, j, node)
+	if err != nil {
 		return nil, err
 	}
+	logging.Logger.Sugar().Infow("job enqueued",
+		"job_id", jobID,
+		"node", node,
+		"queue", queue,
+		"max_tokens", maxTok,
+		"temperature", temp,
+		"role", role,
+	)
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
 	out, err := s.awaitResult(c, jobID)
 	if err != nil {
+		logging.Logger.Sugar().Errorw("job failed",
+			"job_id", jobID,
+			"node", node,
+			"error", err,
+		)
 		return nil, err
 	}
+	logging.Logger.Sugar().Infow("job completed",
+		"job_id", jobID,
+		"node", node,
+	)
 	return &pb.GenerateResponse{OutputText: out, Eos: true}, nil
 }
 
@@ -424,14 +466,50 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
 	defer cancel()
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds()), PreferBackend: preferBackendForMode(s.CurrentMode())}
+	role := strings.TrimSpace(req.GetRole())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
+	maxTok := int(req.GetMaxTokens())
+	if maxTok < 0 {
+		maxTok = 0
+	}
+	temp := req.GetTemperature()
+	if temp < 0 {
+		temp = 0
+	}
+	j := job{
+		JobID:         jobID,
+		Prompt:        combined,
+		Timeout:       int(s.JobTimeout.Seconds()),
+		PreferBackend: preferBackendForMode(s.CurrentMode()),
+		MaxTokens:     maxTok,
+		Temperature:   temp,
+		Role:          role,
+	}
 	node := s.SelectWorker()
-	if err := s.enqueueJob(ctx, j, node); err != nil {
+	queue, err := s.enqueueJob(ctx, j, node)
+	if err != nil {
+		logging.Logger.Sugar().Errorw("enqueue failed",
+			"job_id", jobID,
+			"node", node,
+			"error", err,
+		)
 		return err
 	}
+	logging.Logger.Sugar().Infow("job enqueued",
+		"job_id", jobID,
+		"node", node,
+		"queue", queue,
+		"max_tokens", maxTok,
+		"temperature", temp,
+		"role", role,
+	)
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
 	if _, err := pubsub.ReceiveTimeout(ctx, config.RedisPubSubTimeout()); err != nil {
+		logging.Logger.Sugar().Errorw("stream subscribe failed",
+			"job_id", jobID,
+			"node", node,
+			"error", err,
+		)
 		return err
 	}
 	defer pubsub.Close()
@@ -443,16 +521,37 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		case msg := <-ch:
 			if msg != nil {
 				if err := stream.Send(&pb.GenerateResponse{OutputText: msg.Payload, Eos: false}); err != nil {
+					logging.Logger.Sugar().Errorw("stream send failed",
+						"job_id", jobID,
+						"node", node,
+						"error", err,
+					)
 					return err
 				}
 			}
 		case <-ticker.C:
 			exists, _ := s.RDB.Exists(ctx, "result:"+jobID).Result()
 			if exists == 1 {
-				stream.Send(&pb.GenerateResponse{OutputText: "", Eos: true})
+				if err := stream.Send(&pb.GenerateResponse{OutputText: "", Eos: true}); err != nil {
+					logging.Logger.Sugar().Errorw("stream send failed",
+						"job_id", jobID,
+						"node", node,
+						"error", err,
+					)
+					return err
+				}
+				logging.Logger.Sugar().Infow("job completed",
+					"job_id", jobID,
+					"node", node,
+				)
 				return nil
 			}
 		case <-ctx.Done():
+			logging.Logger.Sugar().Errorw("job cancelled",
+				"job_id", jobID,
+				"node", node,
+				"error", ctx.Err(),
+			)
 			return ctx.Err()
 		}
 	}

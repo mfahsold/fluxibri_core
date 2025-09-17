@@ -190,7 +190,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	return data, outputs[1:], nil
 }
 
-func (o *onnxService) Generate(prompt string, _ int, cb func(string) bool) error {
+func (o *onnxService) Generate(prompt string, _ GenerateOptions, cb func(string) bool) error {
 	ids := tokenize(prompt)
 	if _, _, err := o.run(ids); err != nil {
 		return err

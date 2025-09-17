@@ -66,6 +66,7 @@ message GenerateRequest {
   float temperature = 3;
   // whether the orchestrator should translate the prompt before retrying retrieval
   bool translate = 4;
+  string role = 5;
 }
 
 message GenerateResponse {

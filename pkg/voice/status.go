@@ -15,23 +15,31 @@ import (
 
 // Status captures the readiness of the voice pipeline components.
 type Status struct {
-	Ready         bool     `json:"ready"`
-	BinaryPath    string   `json:"binary_path"`
-	BinaryExec    string   `json:"binary_exec"`
-	BinaryError   string   `json:"binary_error,omitempty"`
-	BinaryName    string   `json:"binary_name,omitempty"`
-	BinaryVersion string   `json:"binary_version,omitempty"`
-	ModelPath     string   `json:"model_path"`
-	ModelName     string   `json:"model_name,omitempty"`
-	ModelSize     int64    `json:"model_size_bytes,omitempty"`
-	ModelError    string   `json:"model_error,omitempty"`
-	Threads       int      `json:"threads"`
-	SampleRate    int      `json:"sample_rate"`
-	Channels      int      `json:"channels"`
-	FFmpegPath    string   `json:"ffmpeg_path"`
-	FFmpegError   string   `json:"ffmpeg_error,omitempty"`
-	ExtraArgs     []string `json:"extra_args,omitempty"`
-	TempDir       string   `json:"temp_dir,omitempty"`
+	Ready          bool     `json:"ready"`
+	BinaryPath     string   `json:"binary_path"`
+	BinaryExec     string   `json:"binary_exec"`
+	BinaryError    string   `json:"binary_error,omitempty"`
+	BinaryName     string   `json:"binary_name,omitempty"`
+	BinaryVersion  string   `json:"binary_version,omitempty"`
+	ModelPath      string   `json:"model_path"`
+	ModelName      string   `json:"model_name,omitempty"`
+	ModelSize      int64    `json:"model_size_bytes,omitempty"`
+	ModelError     string   `json:"model_error,omitempty"`
+	Threads        int      `json:"threads"`
+	SampleRate     int      `json:"sample_rate"`
+	Channels       int      `json:"channels"`
+	FFmpegPath     string   `json:"ffmpeg_path"`
+	FFmpegError    string   `json:"ffmpeg_error,omitempty"`
+	ExtraArgs      []string `json:"extra_args,omitempty"`
+	TempDir        string   `json:"temp_dir,omitempty"`
+	Backend        string   `json:"backend"`
+	BackendError   string   `json:"backend_error,omitempty"`
+	Corrector      string   `json:"corrector"`
+	CorrectorError string   `json:"corrector_error,omitempty"`
+	WakeKind       string   `json:"wake_kind,omitempty"`
+	WakeSource     string   `json:"wake_source,omitempty"`
+	WakeLastUnix   int64    `json:"wake_last_unix,omitempty"`
+	WakeError      string   `json:"wake_error,omitempty"`
 }
 
 // Issues returns a slice with any blocking problems discovered while building the status.
@@ -45,6 +53,15 @@ func (s Status) Issues() []string {
 	}
 	if s.FFmpegError != "" {
 		issues = append(issues, s.FFmpegError)
+	}
+	if s.BackendError != "" {
+		issues = append(issues, s.BackendError)
+	}
+	if s.CorrectorError != "" {
+		issues = append(issues, s.CorrectorError)
+	}
+	if s.WakeSource != "" && s.WakeError != "" {
+		issues = append(issues, s.WakeError)
 	}
 	return issues
 }
@@ -72,6 +89,48 @@ func StatusFromEnv() Status {
 
 	status.BinaryPath = os.Getenv("WHISPER_BIN")
 	status.ModelPath = os.Getenv("WHISPER_MODEL_PATH")
+	status.Backend = strings.ToLower(strings.TrimSpace(os.Getenv(transcriberBackendEnv)))
+	if status.Backend == "" {
+		status.Backend = backendWhisper
+	}
+	switch status.Backend {
+	case backendWhisper:
+	case backendGranite:
+		status.BackendError = "voice: granite speech backend not yet implemented"
+	default:
+		status.BackendError = fmt.Sprintf("voice: unsupported %s %q", transcriberBackendEnv, status.Backend)
+	}
+
+	status.Corrector = strings.ToLower(strings.TrimSpace(os.Getenv(correctorModeEnv)))
+	if status.Corrector == "" {
+		status.Corrector = correctorNone
+	}
+	switch status.Corrector {
+	case correctorNone:
+	case correctorLLM:
+		modelPath := strings.TrimSpace(os.Getenv(correctorModelPathEnv))
+		if modelPath == "" {
+			modelPath = strings.TrimSpace(os.Getenv("SMALL_MODEL_PATH"))
+		}
+		if modelPath == "" {
+			status.CorrectorError = "voice: llm corrector requires SMALL_MODEL_PATH or VOICE_CORRECTOR_MODEL_PATH"
+		}
+	default:
+		status.CorrectorError = fmt.Sprintf("voice: unsupported %s %q", correctorModeEnv, status.Corrector)
+	}
+
+	wakeFile := strings.TrimSpace(os.Getenv(wakeFileEnv))
+	if wakeFile != "" {
+		status.WakeKind = "file"
+		status.WakeSource = wakeFile
+		if info, err := os.Stat(wakeFile); err == nil {
+			status.WakeLastUnix = info.ModTime().Unix()
+		} else if errors.Is(err, os.ErrNotExist) {
+			status.WakeError = fmt.Sprintf("voice: wake file %s missing", wakeFile)
+		} else if err != nil {
+			status.WakeError = fmt.Sprintf("voice: wake file %s: %v", wakeFile, err)
+		}
+	}
 
 	binPath, binErr := resolveExecutable(status.BinaryPath)
 	if binErr != nil {

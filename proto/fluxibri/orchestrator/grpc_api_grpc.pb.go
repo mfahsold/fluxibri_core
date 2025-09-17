@@ -97,7 +97,7 @@ var Orchestrator_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 // RetrieverClient is the client API for Retriever service.
@@ -183,7 +183,7 @@ var Retriever_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 // LLMServiceClient is the client API for LLMService service.
@@ -477,7 +477,7 @@ var LLMService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 // BackchannelServiceClient is the client API for BackchannelService service.
@@ -595,7 +595,7 @@ var BackchannelService_ServiceDesc = grpc.ServiceDesc{
 			ClientStreams: true,
 		},
 	},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 // NodeRegistryClient is the client API for NodeRegistry service.
@@ -933,7 +933,7 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 // APIFetcherClient is the client API for APIFetcher service.
@@ -1019,5 +1019,5 @@ var APIFetcher_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }

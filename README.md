@@ -43,6 +43,11 @@ for details.
 - Vollautomatischer Start (installiert Go/Prereqs bei Bedarf):
   - `bash scripts/quickstart.sh`
   - Danach: `./fluxibri up`
+- Ein-Kommando-Start inklusive Preflight und Quick Up:
+  - `go run ./cmd/fluxibri up --preflight --quick`
+  - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
+
+Nutze `--preflight-only`, wenn du nur die Vorbereitung fahren möchtest, oder `--quick`, um das Menü zu überspringen und direkt den Quick-Up-Flug zu starten.
 
 Standard ist Bare‑Metal (energieeffizient, robust). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet. Falls keiner läuft, startet Quickstart einen Container auf einem freien Port und setzt `REDIS_PORT` in `.env.local`.
 

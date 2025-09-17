@@ -25,6 +25,19 @@ var (
 		Help:    "Time spent processing a job",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"worker"})
+	VoiceWakeEvents = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "voice_wake_events_total",
+		Help: "Wake-word activations observed by the voice worker",
+	}, []string{"worker"})
+	VoiceWakeTimestamp = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "voice_wake_last_timestamp",
+		Help: "Unix timestamp (seconds) of the last wake-word event per worker",
+	}, []string{"worker"})
+	VoiceWakeLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "voice_wake_latency_seconds",
+		Help:    "Latency between wake-word activation and completed transcript",
+		Buckets: []float64{0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 13},
+	}, []string{"worker"})
 	JobsScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "orchestrator_jobs_scheduled_total",
 		Help: "Jobs assigned to workers by the orchestrator",
@@ -117,6 +130,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 		reg.MustRegister(
 			JobsProcessed,
 			JobDuration,
+			VoiceWakeEvents,
+			VoiceWakeTimestamp,
+			VoiceWakeLatency,
 			JobsScheduled,
 			ModelSyncs,
 			TasksScheduled,

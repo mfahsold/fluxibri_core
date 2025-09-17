@@ -14,6 +14,7 @@ import (
 // PipelineConfig configures how audio is normalised before transcription.
 type PipelineConfig struct {
 	Transcriber      Transcriber
+	Corrector        Corrector
 	FFmpegPath       string
 	TargetSampleRate int
 	TargetChannels   int
@@ -23,6 +24,7 @@ type PipelineConfig struct {
 // Pipeline normalises audio and forwards it to a transcriber backend.
 type Pipeline struct {
 	transcriber      Transcriber
+	corrector        Corrector
 	ffmpegPath       string
 	targetSampleRate int
 	targetChannels   int
@@ -41,10 +43,14 @@ func NewPipeline(cfg PipelineConfig) (*Pipeline, error) {
 	}
 	p := &Pipeline{
 		transcriber:      cfg.Transcriber,
+		corrector:        cfg.Corrector,
 		ffmpegPath:       cfg.FFmpegPath,
 		targetSampleRate: cfg.TargetSampleRate,
 		targetChannels:   cfg.TargetChannels,
 		tempDir:          cfg.TempDir,
+	}
+	if p.corrector == nil {
+		p.corrector = NoopCorrector{}
 	}
 	if p.targetSampleRate == 0 {
 		p.targetSampleRate = 16000
@@ -95,7 +101,30 @@ func (p *Pipeline) Process(ctx context.Context, job Job) (Result, error) {
 		}
 		res.Transcript = strings.TrimSpace(sb.String())
 	}
+	if p.corrector != nil {
+		corrected, err := p.corrector.Correct(ctx, job, res)
+		if err != nil {
+			return corrected, err
+		}
+		res = corrected
+	}
 	return res, nil
+}
+
+// Close releases any resources held by the transcriber or corrector when they implement Close.
+func (p *Pipeline) Close() error {
+	var err error
+	if closer, ok := p.corrector.(interface{ Close() error }); ok {
+		if cerr := closer.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}
+	if closer, ok := p.transcriber.(interface{ Close() error }); ok {
+		if cerr := closer.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}
+	return err
 }
 
 func (p *Pipeline) normalise(ctx context.Context, job Job) (string, func(), error) {

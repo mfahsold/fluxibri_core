@@ -82,6 +82,24 @@ func (m voiceStatusModel) View() string {
 	if m.status.ModelName != "" {
 		body.WriteString(fmt.Sprintf("Model: %s\n", m.status.ModelName))
 	}
+	if m.status.Backend != "" {
+		body.WriteString(fmt.Sprintf("Backend: %s\n", m.status.Backend))
+	}
+	if m.status.Corrector != "" {
+		body.WriteString(fmt.Sprintf("Corrector: %s\n", m.status.Corrector))
+	}
+	if m.status.WakeSource != "" {
+		if m.status.WakeKind != "" {
+			body.WriteString(fmt.Sprintf("Wake: %s (%s)\n", m.status.WakeSource, m.status.WakeKind))
+		} else {
+			body.WriteString(fmt.Sprintf("Wake: %s\n", m.status.WakeSource))
+		}
+		if m.status.WakeLastUnix > 0 {
+			body.WriteString(fmt.Sprintf("Last wake: %s\n", time.Unix(m.status.WakeLastUnix, 0).Format("15:04:05")))
+		}
+	} else {
+		body.WriteString("Wake: disabled\n")
+	}
 	body.WriteString(fmt.Sprintf("Sample rate: %d Hz\n", m.status.SampleRate))
 	body.WriteString(fmt.Sprintf("Channels: %d\n", m.status.Channels))
 	if m.status.Threads > 0 {

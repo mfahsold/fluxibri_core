@@ -1,14 +1,14 @@
 ---
 title: Voice Pipeline Status
 summary: Inspect and steer the hardened voice pathway across CLI, API, and TUI.
-updated: 2026-09-17
+updated: 2027-05-09
 ---
 
 *A shimmering hum threads readiness lights through the canopy.*
 
 ## Voice Pipeline Snapshot
 *A curious hummingbird tilts its head toward the audio perch.*
-The `voice.StatusFromEnv` probe now validates the Whisper binary, GGML model, FFmpeg helper, and normalisation knobs before any job leaves the queue. Surface the full report from the shell with `fluxibri voice status`, export it as JSON for dashboards, or watch it refresh live via the `--watch` flag. The summary lists the resolved binary path, detected version string, active sample rate/channels, optional thread pinning, and any blocking issues so operators can answer “is the model loaded?” without tailing logs.
+The `voice.StatusFromEnv` probe now validates the Whisper binary, GGML model, FFmpeg helper, wake-word watcher, and transcript corrector before any job leaves the queue. Surface the full report from the shell with `fluxibri voice status`, export it as JSON for dashboards, or watch it refresh live via the `--watch` flag. The summary lists the resolved binary path, detected version string, active sample rate/channels, optional thread pinning, selected STT backend, LLM corrector mode, wake source, and the timestamp of the last wake-word event—so operators can answer “is the model loaded and waiting for wake events?” without tailing logs.
 
 **Takeaway:** One command reveals whether the hummingbird’s voice stack can lift off or needs a missing binary or model corrected.
 
@@ -33,6 +33,6 @@ Launch `fluxibri voice status --watch` to open the new Bubble Tea pane that mirr
 
 ## Worker Logging And Local Runs
 *A bright chirp echoes from the worker nest.*
-The voice worker logs its resolved binary, model, FFmpeg helper, and channel settings on boot, including warnings when prerequisites are missing. Operators can drive ad-hoc checks or smoke tests with `fluxibri voice transcribe <audio.wav>` to route a local file through the orchestrator and receive a transcript (segments included when available). These hooks double as regression sentinels during deployments: pair a CLI run with the status output to verify end-to-end readiness.
+The voice worker logs its resolved binary, model, FFmpeg helper, corrector, and wake watcher on boot, including warnings when prerequisites are missing. Operators can drive ad-hoc checks or smoke tests with `fluxibri voice transcribe <audio.wav>` to route a local file through the orchestrator and receive a transcript (segments included when available). The result payload now includes `wake_unix_ms` and `wake_latency_ms`, and Prometheus exports `voice_wake_latency_seconds` so latency regressions surface quickly. These hooks double as regression sentinels during deployments: pair a CLI run with the status output to verify end-to-end readiness.
 
 **Takeaway:** Hardened logging plus a direct CLI transcribe path let the team prove the voice circuit end-to-end before user traffic arrives.

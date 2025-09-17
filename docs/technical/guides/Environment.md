@@ -294,6 +294,12 @@ for each segment once the endpoint is present.
 | `WHISPER_ARGS`       | Extra CLI flags appended when invoking the binary.                                     |
 | `VOICE_SAMPLE_RATE`  | Target sample rate (Hz) when normalising audio with ffmpeg (default `16000`).          |
 | `VOICE_CHANNELS`     | Target channel count when normalising audio (default `1`).                             |
+| `VOICE_STT_BACKEND`  | Selects the transcription backend (`whisper`, future backends like `granite`).         |
+| `VOICE_CORRECTOR`    | Transcript correction stage (`none`, `llm`).                                           |
+| `VOICE_CORRECTOR_MODEL_PATH` | Override GGUF path for the LLM corrector (falls back to `SMALL_MODEL_PATH`).         |
+| `VOICE_CORRECTOR_PROMPT` | Custom prompt shown to the LLM corrector (defaults to a Fluxibri-specific instruction). |
+| `VOICE_CORRECTOR_MAX_TOKENS` | Maximum tokens the corrector may emit (default `64`).                             |
+| `VOICE_WAKE_FILE`    | Path to a watched file updated by the wake-word detector; touches mark activation.    |
 
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |

@@ -45,7 +45,7 @@ type quickUpModel struct {
 	child  *exec.Cmd
 	reader *bufio.Reader
 	ptyF   *os.File
-	// parsed build progress
+	// parsed progress counters when structured logs are available
 	progCur   int
 	progTot   int
 	lastStep  string
@@ -89,7 +89,7 @@ type quickUpModel struct {
 }
 
 // keep method symbol referenced so static analyzers don't flag it as unused
-var _ = (*quickUpModel).startBuild
+var _ = (*quickUpModel).startStack
 
 type stepDoneMsg struct {
 	idx int
@@ -108,7 +108,7 @@ func newQuickUpModel(role, controller, platforms string) quickUpModel {
 	steps := []quickUpStep{
 		{title: "Doctor (auto-fix)", status: stepPending},
 		{title: "Check & Install", status: stepPending},
-		{title: "Build & Start Stack", status: stepPending},
+		{title: "Start Stack", status: stepPending},
 		{title: "Self-Check", status: stepPending},
 	}
 	vp := viewport.New(80, 20)
@@ -207,8 +207,8 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.appendLine(">> Starting: Check & Install")
 				return m, tea.Batch(m.spin.Tick, m.startCheck())
 			case 2:
-				m.appendLine(">> Starting: Build & Start Stack")
-				return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+				m.appendLine(">> Starting: Start Stack (compose only; run scripts/checks/tui_preflight.sh to rebuild images)")
+				return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 			case 3:
 				m.appendLine(">> Starting: Self-Check")
 				return m, tea.Batch(m.spin.Tick, m.startSelfCheck())
@@ -247,8 +247,8 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.steps[1].status = stepDone
 				m.idx = 2
 				m.steps[2].status = stepRunning
-				m.appendLine(">> Starting: Build & Start Stack")
-				return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+				m.appendLine(">> Starting: Start Stack (compose only; run scripts/checks/tui_preflight.sh to rebuild images)")
+				return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 			case 1: // install
 				// After install always re-check
 				m.checkPhase = 2
@@ -263,11 +263,11 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.steps[1].status = stepDone
 				m.idx = 2
 				m.steps[2].status = stepRunning
-				m.appendLine(">> Starting: Build & Start Stack")
-				return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+				m.appendLine(">> Starting: Start Stack")
+				return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 			}
 		case 2:
-			// Build & Start finished
+			// Stack start finished
 			if msg.err != nil {
 				m.steps[2].status = stepError
 				m.steps[2].err = msg.err
@@ -305,13 +305,13 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.appendLine("(attached via pipes)")
 		}
-		// schedule a no-output watchdog when using PTY during Build step
+		// schedule a no-output watchdog when using PTY during the stack step
 		var cmds []tea.Cmd
 		cmds = append(cmds, m.spin.Tick, readNext(msg.reader), m.waitChild(msg.cmd))
 		// In some terminals (e.g., VS Code), PTY output may not flow. If we
 		// started a PTY-backed child, arm a watchdog to fall back to pipes.
 		if m.ptyF != nil {
-			// Doctor (0), Build (2), Self-Check (3)
+			// Doctor (0), Start stack (2), Self-Check (3)
 			switch m.idx {
 			case 0, 2, 3:
 				cmds = append(cmds, noOutputAfter(3*time.Second))
@@ -497,7 +497,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case 0:
 				return m, tea.Batch(m.startDoctorWith(false))
 			case 2:
-				return m, tea.Batch(m.startBuildWith(false))
+				return m, tea.Batch(m.startStackWith(false))
 			case 3:
 				return m, tea.Batch(m.startSelfCheckWith(false))
 			}
@@ -524,8 +524,8 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(m.spin.Tick, m.startCheck())
 		}
 		if m.idx == 2 {
-			m.appendLine(">> Starting: Build & Start Stack")
-			return m, tea.Batch(m.spin.Tick, m.startBuildWith(false))
+			m.appendLine(">> Starting: Start Stack (compose only; run scripts/checks/tui_preflight.sh to rebuild images)")
+			return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 		}
 	}
 	var cmd tea.Cmd
@@ -574,9 +574,9 @@ func (m quickUpModel) View() string {
 		b.WriteString(hintStyle.Render("Last log at: ") + m.lastLog.Format("15:04:05"))
 		b.WriteString("\n")
 	}
-	// Build/compose summary under the log
+	// Stack summary under the log
 	if m.progTot > 0 {
-		b.WriteString(runningStyle.Render(fmt.Sprintf("Build progress: %d/%d", m.progCur, m.progTot)))
+		b.WriteString(runningStyle.Render(fmt.Sprintf("Start progress: %d/%d", m.progCur, m.progTot)))
 		b.WriteString("\n")
 	}
 	if m.lastStep != "" {
@@ -597,7 +597,7 @@ func (m quickUpModel) View() string {
 		}
 	}
 	if active > 0 {
-		b.WriteString(hintStyle.Render(fmt.Sprintf("Active builds: %d", active)) + "\n")
+		b.WriteString(hintStyle.Render(fmt.Sprintf("Active tasks: %d", active)) + "\n")
 	}
 	shown := 0
 	for i := len(m.svcOrder) - 1; i >= 0 && shown < 4; i-- {
@@ -606,10 +606,10 @@ func (m quickUpModel) View() string {
 		b.WriteString(fmt.Sprintf("%-16s %s\n", name+":", st))
 		shown++
 	}
-	// If the build step is running but we haven't received output yet, hint that we're waiting
+	// If the stack step is running but we haven't received output yet, hint that we're waiting
 	if m.idx == 2 && m.steps[2].status == stepRunning {
 		if m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second {
-			b.WriteString(hintStyle.Render("Waiting for build logs … (ensure Docker is running)"))
+			b.WriteString(hintStyle.Render("Waiting for stack logs … (ensure Docker is running and images are built via preflight)"))
 			if strings.ToLower(os.Getenv("TERM_PROGRAM")) == "vscode" && m.ptyF != nil {
 				b.WriteString(" ")
 				b.WriteString(hintStyle.Render("(VS Code terminal detected; will fall back to pipes)"))
@@ -652,7 +652,7 @@ func (m quickUpModel) View() string {
 			b.WriteString("  - Run 'fluxibri check --strict -v'. If it reports missing tools, run 'fluxibri install -v' then retry.\n")
 		}
 		if m.steps[2].status == stepError {
-			b.WriteString("  - Run 'fluxibri install stack --mode docker --build --compose -v' and inspect 'docker compose ps'/'docker compose logs'.\n")
+			b.WriteString("  - Run 'scripts/checks/tui_preflight.sh --skip-build --skip-check' to rebuild images, then inspect 'docker compose ps'/'docker compose logs'.\n")
 		}
 	}
 	// no confirm prompt; q/Esc aborts immediately
@@ -712,7 +712,7 @@ func (m *quickUpModel) reservedLines() int {
 			countBars++
 		}
 	}
-	// Optional Active builds line
+	// Optional Active tasks line
 	// We can't cheaply recompute 'active' here; approximate by presence of any bar not done
 	// Count as 1 when at least one bar exists
 	if countBars > 0 {
@@ -854,15 +854,16 @@ func (m *quickUpModel) startCheck() tea.Cmd {
 	}
 }
 
-// startBuild runs the installer (build & compose) and streams output
-func (m *quickUpModel) startBuild() tea.Cmd {
-	return m.startBuildWith(m.preferPTY)
+// startStack runs the installer in compose-only mode so the stack starts using
+// previously built images.
+func (m *quickUpModel) startStack() tea.Cmd {
+	return m.startStackWith(m.preferPTY)
 }
 
-// startBuildWith allows choosing PTY or pipes explicitly
-func (m *quickUpModel) startBuildWith(usePTY bool) tea.Cmd {
+// startStackWith allows choosing PTY or pipes explicitly
+func (m *quickUpModel) startStackWith(usePTY bool) tea.Cmd {
 	return func() tea.Msg {
-		args := []string{"install", "stack", "--mode", "docker", "--build", "--compose", "-v"}
+		args := []string{"install", "stack", "--mode", "docker", "--build=false", "--push=false", "--compose", "-v"}
 		if m.role != "" {
 			args = append(args, "--role", m.role)
 		}
@@ -875,8 +876,8 @@ func (m *quickUpModel) startBuildWith(usePTY bool) tea.Cmd {
 		c := exec.Command(os.Args[0], args...)
 		c.Env = append(os.Environ(),
 			"COMPOSE_PROGRESS=plain",
-			"BUILDKIT_PROGRESS=plain",
 			"DOCKER_BUILDKIT=1",
+			"FLUXIBRI_SKIP_COMPOSE_BUILD=1",
 			"NO_COLOR=1",
 		)
 		// Attach PTY when requested
@@ -889,14 +890,14 @@ func (m *quickUpModel) startBuildWith(usePTY bool) tea.Cmd {
 		}
 		stdout, err1 := c.StdoutPipe()
 		if err1 != nil {
-			return childExitMsg{err: fmt.Errorf("build stdout: %w", err1)}
+			return childExitMsg{err: fmt.Errorf("stack stdout: %w", err1)}
 		}
 		stderr, err2 := c.StderrPipe()
 		if err2 != nil {
-			return childExitMsg{err: fmt.Errorf("build stderr: %w", err2)}
+			return childExitMsg{err: fmt.Errorf("stack stderr: %w", err2)}
 		}
 		if err := c.Start(); err != nil {
-			return childExitMsg{err: fmt.Errorf("build start: %w", err)}
+			return childExitMsg{err: fmt.Errorf("stack start: %w", err)}
 		}
 		r := mergeReaders(stdout, stderr)
 		return childStartedMsg{cmd: c, reader: r, ptyF: nil}

@@ -225,6 +225,79 @@ func TestSelectWorker(t *testing.T) {
 	}
 }
 
+func TestGenerateForwardsOptions(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer func() { _ = rdb.Close() }()
+
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer func() { _ = reg.Close() }()
+	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	reg.UpdateHeartbeat("worker_small")
+	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
+
+	srv := &Server{
+		RDB:         rdb,
+		Retriever:   stubRetriever{},
+		Registry:    reg,
+		JobTimeout:  time.Second,
+		RetrTimeout: time.Second,
+		QueueSmall:  "jobs.small",
+	}
+
+	type queuedJob struct {
+		JobID       string  `json:"job_id"`
+		MaxTokens   int     `json:"max_tokens"`
+		Temperature float32 `json:"temperature"`
+		Role        string  `json:"role"`
+	}
+
+	jobCh := make(chan queuedJob, 1)
+	go func() {
+		defer close(jobCh)
+		deadline := time.Now().Add(250 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
+			if err == nil && len(entries) > 0 {
+				val, _ := entries[0].Values["data"].(string)
+				var q queuedJob
+				if json.Unmarshal([]byte(val), &q) == nil {
+					jobCh <- q
+					payload, _ := json.Marshal(map[string]string{"output": "ok"})
+					rdb.RPush(context.Background(), "result:"+q.JobID, string(payload))
+				}
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+
+	req := &pb.GenerateRequest{Prompt: "hello", MaxTokens: 42, Temperature: 0.7, Role: "critic"}
+	resp, err := srv.Generate(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if resp.GetOutputText() != "ok" {
+		t.Fatalf("unexpected response %q", resp.GetOutputText())
+	}
+	queued, ok := <-jobCh
+	if !ok {
+		t.Fatalf("job not captured")
+	}
+	if queued.MaxTokens != 42 {
+		t.Fatalf("max tokens not forwarded: %+v", queued)
+	}
+	if diff := float64(queued.Temperature) - 0.7; diff < -0.001 || diff > 0.001 {
+		t.Fatalf("temperature not forwarded: %v", queued.Temperature)
+	}
+	if queued.Role != "critic" {
+		t.Fatalf("role not forwarded: %q", queued.Role)
+	}
+}
+
 func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
