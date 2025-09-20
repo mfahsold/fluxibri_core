@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -47,32 +46,6 @@ func countLines(s string) int {
 		}
 	}
 	return c
-}
-
-func sanitizeFilename(s string) string {
-	out := make([]rune, 0, len(s))
-	for _, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			out = append(out, r)
-		} else if r == ' ' {
-			out = append(out, '_')
-		}
-	}
-	if len(out) == 0 {
-		return "op"
-	}
-	return strings.ToLower(string(out))
-}
-
-func writeJSONLEvent(w io.Writer, m map[string]any) {
-	if w == nil || m == nil {
-		return
-	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return
-	}
-	_, _ = w.Write(append(b, '\n'))
 }
 
 func errorString(err error) string {

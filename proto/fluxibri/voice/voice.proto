@@ -1,0 +1,132 @@
+syntax = "proto3";
+
+package fluxibri.voice;
+
+option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/voice;voicepb";
+
+// VoiceService exposes offline-first STT, TTS and a higher-level
+// voice-order pipeline for kiosk-like domains.
+service VoiceService {
+  // TranscribeAudio performs offline STT on a single audio blob.
+  rpc TranscribeAudio(TranscribeAudioRequest) returns (TranscribeAudioResponse);
+
+  // SynthesizeSpeech performs offline TTS and returns a WAV clip.
+  rpc SynthesizeSpeech(SynthesizeSpeechRequest) returns (SynthesizeSpeechResponse);
+
+  // ProcessVoiceOrder runs the full pipeline: STT -> (optional) translate ->
+  // grammar-first parse -> (optional) LLM fallback -> (optional) TTS confirmation.
+  rpc ProcessVoiceOrder(ProcessVoiceOrderRequest) returns (ProcessVoiceOrderResponse);
+
+  // Health indicates readiness of underlying engines and model presence.
+  rpc Health(HealthRequest) returns (HealthResponse);
+
+  // --- Streaming (v2) ---
+  // Low-latency duplex streaming STT: clients push small audio chunks and
+  // receive partial transcripts until finalization.
+  rpc TranscribeStream(stream AudioChunk) returns (stream TranscriptEvent);
+
+  // Server-streamed TTS: returns WAV chunks as they are synthesized.
+  rpc SynthesizeStream(SynthesizeSpeechRequest) returns (stream AudioChunk);
+
+  // Wake events stream: emits wake timestamps and sources for dashboards/UIs.
+  rpc WakeEvents(WakeEventsRequest) returns (stream WakeEvent);
+}
+
+enum AudioEncoding {
+  AUDIO_ENCODING_UNSPECIFIED = 0;
+  AUDIO_ENCODING_LINEAR16 = 1; // 16-bit PCM WAV
+}
+
+message AudioBlob {
+  bytes data = 1;           // Raw audio bytes (WAV if encoding=LINEAR16)
+  AudioEncoding encoding = 2;
+  int32 sample_rate_hz = 3; // e.g., 16000
+  int32 channels = 4;       // e.g., 1 (mono)
+}
+
+message TranscribeAudioRequest {
+  AudioBlob audio = 1;
+  string conversation_id = 2;
+  string location_id = 3;
+  string hint_language = 4; // optional BCP-47 code, e.g., "de" or "en"
+}
+
+message TranscribeAudioResponse {
+  string transcript = 1;
+  string detected_language = 2; // BCP-47 code
+  float confidence = 3;         // 0..1
+  int64 latency_ms = 4;
+}
+
+message SynthesizeSpeechRequest {
+  string text = 1;
+  string language = 2; // BCP-47 code, e.g., "de_DE"
+  string voice = 3;    // engine-specific voice name
+  int32 sample_rate_hz = 4; // desired output rate
+}
+
+message SynthesizeSpeechResponse {
+  AudioBlob audio = 1;   // WAV audio returned
+  int64 latency_ms = 2;
+}
+
+// Streaming audio payload and transcript events
+message AudioChunk {
+  bytes data = 1;             // raw audio bytes (WAV if LINEAR16)
+  int64 seq = 2;              // monotonically increasing sequence
+  bool last = 3;              // true if this is the final chunk
+  int32 sample_rate_hz = 4;   // e.g., 16000
+  int32 channels = 5;         // e.g., 1 (mono)
+}
+
+message TranscriptEvent {
+  string text = 1;    // partial or final transcript text
+  bool final = 2;     // true when the segment/utterance is final
+  float start = 3;    // optional: segment start
+  float end = 4;      // optional: segment end
+}
+
+message OrderItem {
+  string item_id = 1;
+  string name = 2;
+  int32 quantity = 3;
+  float confidence = 4; // 0..1
+}
+
+message ProcessVoiceOrderRequest {
+  AudioBlob audio = 1;
+  string conversation_id = 2;
+  string location_id = 3;
+  bool enable_tts = 4;
+}
+
+message ProcessVoiceOrderResponse {
+  string transcript = 1;            // raw transcript from STT
+  string parsed_text = 2;           // text used for parsing (after translate)
+  repeated OrderItem items = 3;     // structured order
+  bool needs_clarification = 4;     // true if a follow-up is needed
+  string prompt = 5;                // suggested follow-up prompt
+  AudioBlob tts = 6;                // optional confirmation audio
+  float parse_confidence_avg = 7;   // 0..1
+  float parse_confidence_min = 8;   // 0..1
+}
+
+message HealthRequest {}
+message HealthResponse {
+  bool ready = 1;                   // overall readiness
+  bool stt_ready = 2;               // whisper.cpp model available
+  bool vad_ready = 3;               // VAD engine available
+  bool tts_ready = 4;               // piper voice available
+  bool translate_ready = 5;         // argos models available (optional)
+  string message = 6;               // diagnostic summary
+}
+
+message WakeEventsRequest {
+  bool since_last = 1;              // if true, only emit when a new event occurs
+}
+
+message WakeEvent {
+  int64 unix_ms = 1;                // event timestamp in ms
+  string source = 2;                // source path or identifier
+  string kind = 3;                  // implementation kind (e.g., "file")
+}

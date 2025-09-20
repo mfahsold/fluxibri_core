@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2026-10-15
+updated: 2025-09-21
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -25,6 +25,20 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 | [Business](../business/strategy/Business_Backlog.md) | Cooperative launch | confirm founding members; open account; venue choice; legal counsel; funding plan & trademark registration |
 
 *Takeaway: a single perch helps the whole flock stay focused.*
+
+## Fluxibri + Speakeasy Integration TODOs
+*A synchronous duet guides the flock's next loops.*
+
+- **Global flightpath:**
+  - Stand up the Raspberry Pi 5 as both K3s control plane and baseline CPU worker, wiring Honey Badger telemetry and power auction policies so GPU nodes only wake when surplus energy is available.
+  - Containerise orchestrator, retriever, Honey Badger, and the new voice worker with shared FluxShare mounts and Redis so the cluster can be deployed reproducibly via `fluxibri up` or K3s manifests.
+- **Specific maneuvers:**
+  - Implement the Go voice worker that wraps Whisper.cpp, Silero VAD, LibreTranslate, and Piper through gRPC endpoints, delivering transcripts plus confidence metrics to `QueueVoice` callers.
+  - Refactor Speakeasy’s cafe backend into a standalone order microservice with grammar-first intent parsing and a Fluxibri LLM fallback path for low-confidence transcripts.
+  - Extend the orchestrator routing tables so voice tasks can escalate from micro workers to GPU workers based on Honey Badger’s budget decisions and task complexity signals.
+  - Ship setup scripts that preload shared model assets (Whisper, Argos packs, Piper voices, micro LLM weights) into `/mnt/fluxibri-models`, with integrity checks for Pi and amd64 nodes.
+
+Takeaway: Aligning global cluster groundwork with concrete voice and kiosk tasks lets the flock merge Speakeasy’s strengths into Fluxibri without losing energy discipline.
 
 ## Iteration 0.1 — PRD Alignment (Sep 2025)
 *A swift hummingbird plots a clean first loop.*
@@ -71,6 +85,26 @@ Goal: Deliver a usable offline E2E path on one machine using existing components
 
 Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, energy manager, devstack) to ship a dependable offline path with clear knobs and quick checks.
 
+## Epic E8 — Speakeasy Convergence
+*A duet of hummingbirds harmonises voice and text.*
+
+- Task: Promote the Speakeasy voice pipeline to a first-class Fluxibri worker.
+  - Ship a Go service that wraps Whisper.cpp + Silero VAD, LibreTranslate/Argos, and Piper, exposing gRPC endpoints for `TranscribeAudio`/`SynthesizeSpeech` and registering against `QueueVoice`.
+  - Provide a repeatable asset pull script that stages voice/STT/TTS models in FluxShare so Pi and GPU nodes reuse the same cache.
+  - Instrument latency, confidence, and power metrics so Honey Badger can throttle or reroute voice jobs under tight budgets.
+- Task: Stage the kiosk domain as an optional module instead of a monolith.
+  - Extract menu, order, and queue handling into a standalone service with REST/gRPC APIs that the kiosk UI and other verticals can consume.
+  - Add CLI/TUI wiring so operators can enable or disable the kiosk package without touching the core orchestrator build.
+- Task: Codify the hybrid cluster runbook.
+  - Author K3s manifests (or Compose overlays) that pin orchestrator + micro models to the Pi while scheduling GPU workers and the voice service to heavier nodes with declared power envelopes.
+  - Document structured concurrency expectations (goroutine pools, `sync.Pool` reuse) for workers so CPU↔GPU hand-offs stay smooth even when the voice service backfills job queues.
+- Accept:
+  - Voice worker spins up via the dev stack, answers a sample transcript in ≤ 2.5 s on Pi-only hardware, and downgrades gracefully when GPU nodes are offline.
+  - Honey Badger exposes per-queue energy metrics covering voice jobs and enforces caps without starving micro/pico workers.
+  - Operators can deploy the kiosk service separately and still submit orders end-to-end using Fluxibri’s gRPC/REST APIs.
+
+Takeaway: This epic turns Speakeasy’s kiosk success into a reusable, energy-aware voice cornerstone that any Fluxibri deployment can toggle on alongside its LLM workers.
+
 ### Tickets (IDs, Owner)
 - CLI-01 — Devstack boots all services; free ports picked. Owner: CLI
 - CLI-02 — Quickstart docs for devstack (`docs/snippets/quickstart_commands.md`). Owner: Docs
@@ -87,51 +121,51 @@ Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, 
 - OBS-01 — Metrics endpoints verified (or noted if N/A). Owner: Orchestrator
 - OBS-02 — Structured JSON logs with request/job IDs. Owner: Core
 
-## Refactoring Priority — Next Sprint (2–3 weeks)
-*A focused hummingbird trims branches before building anew.*
+## Integration Priority — Voice Cluster MVP (2–3 weeks)
+*Two wings beat in time: voice and energy.*
 
-Goal: Stabilise build/devstack and core networking, advance energy policy enforcement, and keep the retriever on the proven backend until Warp‑Drive lands.
+Goal: Bring Speakeasy’s offline voice into Fluxibri under energy-aware orchestration. Prioritise the voice worker, orchestrator routing, and a minimal K3s/Kustomize baseline on Raspberry Pi 5 with shared model storage. Keep retrieval on RedisSearch until Warp‑Core is ready.
 
 P0 — Must do first
-- CLI-10 — Devstack hardening
-  - Scope: Ensure free‑port picking for gRPC/metrics; clearer fatal messages; consistent cleanup on failure paths.
-  - Accept: Boots ≤ 45 s on amd64 laptop; Ctrl‑C shuts down all procs; smoke test passes.
-- BUILD-10 — Llama build idempotence
-  - Scope: Make `scripts/setup_llama_cpp.sh` idempotent across arches; always refresh `local_env/llama_env.sh`; standardise `PKG_CONFIG_PATH` export lines.
-  - Accept: Re‑running does not rebuild when stamps match; cross‑arch exports valid; `check_llama_env` passes.
+- VOICE-10 — Voice worker (STT/VAD/TTS/Translate)
+  - Scope: Go service exposing `TranscribeAudio` and `SynthesizeSpeech` over gRPC; wraps Whisper.cpp (STT), Silero VAD (ONNX), Argos/LibreTranslate (optional), and Piper (TTS). Stream transcripts + confidence; read model/binary paths from env; export `/metrics`.
+  - Accept: On Pi 5, 16‑kHz mono WAV transcribes and speaks back locally; confidence and latency metrics present; service runs without Internet when models are preloaded.
+- ORC-12 — Voice queue + escalation
+  - Scope: Add `QueueVoice` handling to orchestrator with layered intent path: grammar‑first parser (Speakeasy) → LLM fallback. Escalate to GPU workers based on Honey Badger budget + transcript complexity.
+  - Accept: Low‑confidence transcripts trigger LLM fallback; logs include budget decisions; happy‑path stays under target p95 latency on CPU‑only Pi.
+- K3S-10 — Minimal K3s baseline on Pi 5
+  - Scope: Single‑node K3s server on Pi; container images for orchestrator, voice, retriever; Helm/Kustomize manifests with FluxShare mount (`/mnt/fluxibri-models`), Redis service, and Prometheus scrape.
+  - Accept: `kubectl get pods` shows healthy `orchestrator`, `voice`, `retriever`, `redis`; models mounted read‑only; `/metrics` scraped.
+- MODELS-10 — Model asset preloader
+  - Scope: Script/Go command to fetch and verify Whisper GGML, Piper voices (e.g., de_DE), and Argos packages into FluxShare; checksum + size checks; arch‑aware paths.
+  - Accept: Single command primes `/mnt/fluxibri-models`; idempotent; fails fast on missing disk space; produces manifest JSON for audits.
 - NET-10 — Distributed networking baseline
-  - Scope: Harden NodeRegistry (register/heartbeat), persistent gRPC channels, keepalive + backoff, orchestrator `Ping` sanity, Redis connectivity timeouts, optional TLS. Document static IPs or `.env` addresses; ensure `docker-compose.registry.yml` and Redis ports are consistent.
-  - Accept: Nodes auto‑register and survive brief disconnects; `grpc_health` responds; backoff retries visible in logs; Wake‑on‑LAN path tested; Network Basics updated.
-- ORC-10 — Energy policy segregation & gating
-  - Scope: Extract `policy.Decide` (mode, budget, QoS) into a small package; call before dispatch; persist `ENERGY_MODE` atomically. Honour `SetEnergyMode` from energy_manager with ≤ 2 s P95 latency.
-  - Accept: Existing tests green; new test verifies dispatch gating when budget is low; mode persists; logs show decisions.
-- RET-10 — Retriever default path (RedisSearch)
-  - Scope: Default to `CTX_STORE=redissearch`; keep `memvid` explicit opt‑in; `newWarpBackend()` behind tag returns nil with a clear log.
-  - Accept: With only Redis running, `Retrieve` succeeds and logs backend; explicit `CTX_STORE=memvid` works when index present; integration test covers both.
+  - Scope: Harden NodeRegistry (register/heartbeat), persistent gRPC with keepalive/backoff, Redis timeouts; optional TLS. Document static IPs/`.env`.
+  - Accept: Nodes auto‑register; survive brief disconnects; `grpc_health` passes; retry logs visible.
 
 P1 — Important
-- EM-10 — Tokens/Joule metric (deferred)
-  - Scope: After P0, add TPJ and J/token via NVML with GPU‑absent fallback; sampling cadence documented.
-  - Accept: `tokens_per_joule` and `energy_j_per_token` exported; estimator tests; Metrics & Privacy updated.
-- DOC-10 — Scoreboard automation
-  - Scope: Summariser updates `docs/general/Metrics_Privacy.md` from `benchmarks/latest.json`.
-  - Accept: Single command updates values; CI dry‑run.
-- ORC-11 — Scheduler metrics
-  - Scope: Expose `budget_headroom` and `tokens_per_watt` gauges.
-  - Accept: Metrics visible; thresholds documented.
+- KIOSK-10 — Order microservice extraction
+  - Scope: Extract Speakeasy cafe backend into a standalone service with grammar‑first parser + REST/gRPC endpoints (`PlaceOrder`, `GetMenu`, `StreamQueue`).
+  - Accept: E2E: voice → transcript → parser → structured order; SQLite persists orders; SSE/WebSocket updates flow.
+- EM-10 — Tokens/Joule metric
+  - Scope: Export `tokens_per_joule` and `energy_j_per_token`; NVML sampling cadence documented; CPU‑only fallback estimator.
+  - Accept: Metrics visible; estimator unit‑tested; privacy doc updated.
+- BUILD-10 — Llama build idempotence
+  - Scope: Make `scripts/setup_llama_cpp.sh` idempotent across arches; refresh `local_env/llama_env.sh`; standardise `PKG_CONFIG_PATH` lines.
+  - Accept: Re‑runs skip work when stamps match; cross‑arch exports valid.
 
 P2 — Nice to have
-- QDR-10 — Optional Qdrant adapter behind flag; parity tests vs RedisSearch on mini‑corpus.
-- RET-11 — Memvid compaction invariants + unit tests.
-- CI-10 — Remote cache for Buildx in CI; keep local cache layout.
+- DOC-10 — Scoreboard automation from `benchmarks/latest.json`.
+- ORC-11 — Scheduler gauges: `budget_headroom`, `tokens_per_watt`.
+- QDR-10 — Optional Qdrant adapter behind flag; parity vs RedisSearch on mini‑corpus.
 
 Dependencies & Notes
-- `pkg/noderegistry` & orchestrator gRPC: registration, health, keepalive.
-- `pkg/retriever/service.go`: backend selection; `newWarpBackend()` behaviour.
-- `pkg/orchestrator/server.go`: insert `policy.Decide` pre‑dispatch; persist mode.
-- Scripts: `scripts/setup_llama_cpp.sh`, `scripts/check_llama_env.sh` idempotence.
+- `pkg/orchestrator/server.go`: route `QueueVoice`; call `policy.Decide` pre‑dispatch; persist mode.
+- `pkg/noderegistry`: registration, health, keepalive.
+- `pkg/retriever/service.go`: backend selection; RedisSearch default.
+- Scripts: model preloader; `scripts/setup_llama_cpp.sh`, `scripts/check_llama_env.sh` idempotence.
 
-Takeaway: First harden devstack/build and networking; enforce energy policy early; keep retrieval on RedisSearch until Warp‑Drive is ready; add energy metrics afterwards.
+Takeaway: Ship a self‑contained offline voice MVP under energy‑aware control on Pi 5, then layer in kiosk extraction and efficiency metrics.
 ## Sprint Focus (2026 Revised)
 | Sprint | Tech / Org Focus | Output |
 |-------|------------------|--------|

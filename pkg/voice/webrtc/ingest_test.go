@@ -1,0 +1,11 @@
+package webrtc
+
+import "testing"
+
+func TestNewIngestStub(t *testing.T) {
+    ing, err := NewIngest(IngestConfig{SampleRate: 16000, Channels: 1}, func([]byte) error { return nil })
+    if err == nil || err != ErrNotSupported {
+        t.Fatalf("expected ErrNotSupported, got ing=%v err=%v", ing, err)
+    }
+}
+

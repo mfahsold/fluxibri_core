@@ -86,6 +86,7 @@ share/
 ${MODEL_CACHE}/phi-3-mini-4bit
 
 # Local overrides & binaries
+bin/
 Fluxibri_local/
 redis-stack-server_7.4.0-v5_amd64.deb
 local_env/
@@ -93,13 +94,18 @@ llama-out/
 check_prereqs
 share/
 *.tar.gz
+cmd/**/build/
+cmd/**/logs/
+cmd/**/local_env/
+cmd/**/redis_data/
+pkg/**/local_env/
 
 # Ko cache & other temp files
 ~/.cache/ko/bin/
 ~/.cache/ko/img/
 
 # Logs
-logs/*.log
+logs/
 
 # Lock files in docs
 docs/business/.~lock.nda_deutsch.odt#

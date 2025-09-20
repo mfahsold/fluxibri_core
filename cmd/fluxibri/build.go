@@ -8,13 +8,55 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
+	"github.com/mfahsold/llm_local/pkg/workspace"
 	"github.com/spf13/cobra"
 )
 
-func runBuild(builderName, platform string, registry bool, verbose bool) error {
-	return builderpkg.Build(builderName, platform, registry, verbose)
+func runBuild(builderName, platform string, registry bool, verbose bool) (err error) {
+	start := time.Now()
+	logger, logErr := workspace.NewOperationLoggerWithTime("cli", "build", start)
+	if logErr != nil {
+		fmt.Fprintf(os.Stderr, "⚠️  build log disabled: %v\n", logErr)
+	}
+	logger.WriteHeader("fluxibri build", versionString())
+	logger.LogJSON(map[string]any{
+		"type":     "cli_build_start",
+		"ts":       logger.StartedAt().Format(time.RFC3339Nano),
+		"builder":  builderName,
+		"platform": platform,
+		"registry": registry,
+		"verbose":  verbose,
+		"version":  versionString(),
+	})
+	if path := logger.Path(); path != "" {
+		logger.Errorf("Log file: %s\n", path)
+	}
+	defer func() {
+		logger.LogJSON(map[string]any{
+			"type":  "cli_build_exit",
+			"ts":    time.Now().Format(time.RFC3339Nano),
+			"ok":    err == nil,
+			"error": errorString(err),
+		})
+		_ = logger.Close()
+	}()
+
+	err = withBuilderWriters(logger.Stdout(), logger.Stderr(), func() error {
+		return builderpkg.Build(builderName, platform, registry, verbose)
+	})
+	return err
+}
+
+func withBuilderWriters(out, err io.Writer, fn func() error) error {
+	prevOut, prevErr := builderpkg.Stdout, builderpkg.Stderr
+	builderpkg.Stdout, builderpkg.Stderr = out, err
+	defer func() {
+		builderpkg.Stdout, builderpkg.Stderr = prevOut, prevErr
+	}()
+	return fn()
 }
 
 func buildCmd() *cobra.Command {
