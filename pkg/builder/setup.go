@@ -32,8 +32,8 @@ func run(opts SetupOptions, args ...string) error {
 		return nil
 	}
 	cmd := ExecCommand("docker", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stdout = Stdout
+	cmd.Stderr = Stderr
 	return cmd.Run()
 }
 

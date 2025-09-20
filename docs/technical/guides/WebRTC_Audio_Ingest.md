@@ -1,0 +1,44 @@
+---
+title: WebRTC Audio Ingest (Design)
+summary: Pion-based audio ingress to feed the voice pipeline with low-latency chunks
+updated: 2025-09-21
+---
+
+*A swift link carries song from browser to nest.*
+
+## Overview
+A minimal WebRTC ingress accepts microphone audio from browsers/devices, decodes to PCM, and streams chunks into `pkg/voice` for STT. We gate finalization via VAD and aggregate partials for responsive UX.
+
+**Takeaway:** Use WebRTC for transport, keep decoding/light DSP local, and forward normalized PCM into the existing pipeline.
+
+## Package Layout
+- `pkg/voice/webrtc`
+  - `ingest.go` – public API and stubs (no build tag).
+  - `ingest_pion_webrtc.go` – Pion implementation behind `webrtc` build tag.
+
+Build without WebRTC by default. Enable with `-tags webrtc` when the binary needs WebRTC support.
+
+```bash
+go build -tags webrtc ./cmd/voice_service
+```
+
+## API Sketch
+```go
+type IngestConfig struct { SampleRate int; Channels int }
+type PCMChunkHandler func(pcm []byte) error
+type Ingest interface {
+  Offer(ctx context.Context, remote io.Reader) (io.Reader, error) // SDP in, SDP out
+  Close() error
+}
+// NewIngest(IngestConfig, handler) (Ingest, error)
+```
+
+**Takeaway:** The handler receives 16‑bit PCM chunks, which the voice pipeline already handles via ffmpeg normalization.
+
+## Next Steps
+- Add Opus depay/decoder to turn RTP → PCM and resample to `16 kHz` mono.
+- Gate segments via Silero/WebRTC VAD and stream partial transcripts over gRPC (`TranscribeStream`).
+- TUI/CLI: add `voice webrtc` subcommand that prints the local SDP answer and copies candidates to clipboard.
+
+**Takeaway:** Keep transport and decoding orthogonal to STT; evolve in small steps without touching the existing worker.
+
