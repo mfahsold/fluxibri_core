@@ -27,6 +27,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/modelupdate"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
+	"github.com/mfahsold/llm_local/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -41,6 +42,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/model"
 	"github.com/mfahsold/llm_local/pkg/voice"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -1330,11 +1332,40 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	return nil
 }
 
-func runInstall(autoYes, verbose bool) error {
+func runInstall(autoYes, verbose bool) (err error) {
+	start := time.Now()
+	logger, logErr := workspace.NewOperationLoggerWithTime("cli", "install", start)
+	if logErr != nil {
+		fmt.Fprintf(os.Stderr, "⚠️  install log disabled: %v\n", logErr)
+	}
+	logger.WriteHeader("fluxibri install", versionString())
+	logger.LogJSON(map[string]any{
+		"type":     "cli_install_start",
+		"ts":       logger.StartedAt().Format(time.RFC3339Nano),
+		"auto_yes": autoYes,
+		"verbose":  verbose,
+		"version":  versionString(),
+	})
+	if path := logger.Path(); path != "" {
+		logger.Errorf("Log file: %s\n", path)
+	}
+	defer func() {
+		logger.LogJSON(map[string]any{
+			"type":  "cli_install_exit",
+			"ts":    time.Now().Format(time.RFC3339Nano),
+			"ok":    err == nil,
+			"error": errorString(err),
+		})
+		_ = logger.Close()
+	}()
+
 	// keep sudo credentials alive so later steps run without extra prompts
 	if getEuid() != 0 {
 		if _, err := lookPath("sudo"); err == nil {
-			_ = execCommand("sudo", "-v").Run()
+			cmd := execCommand("sudo", "-v")
+			cmd.Stdout = logger.Stdout()
+			cmd.Stderr = logger.Stderr()
+			_ = cmd.Run()
 		}
 	}
 
@@ -1349,14 +1380,14 @@ func runInstall(autoYes, verbose bool) error {
 		}
 		if autoYes || askYes("Install required packages using brew? [y/N] ") {
 			c := execCommand("brew", append([]string{"update"}, brewArgs...)...)
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = logger.Stdout()
+			c.Stderr = logger.Stderr()
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("brew update failed: %w", err)
 			}
 			c = execCommand("brew", append([]string{"install"}, append(brewArgs, pkgs...)...)...)
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = logger.Stdout()
+			c.Stderr = logger.Stderr()
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("brew install failed: %w", err)
 			}
@@ -1417,12 +1448,12 @@ func runInstall(autoYes, verbose bool) error {
 				if codename == "" {
 					codename = "jammy"
 				}
-				fmt.Printf("▶ Adding packages.redis.io repository for Redis (%s)\n", codename)
+				logger.Printf("▶ Adding packages.redis.io repository for Redis (%s)\n", codename)
 				keyring := "/usr/share/keyrings/redis-archive-keyring.gpg"
 				if _, err := os.Stat(keyring); os.IsNotExist(err) {
 					c = exec.Command("bash", "-c", fmt.Sprintf("curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o %s", keyring))
-					c.Stdout = os.Stdout
-					c.Stderr = os.Stderr
+					c.Stdout = logger.Stdout()
+					c.Stderr = logger.Stderr()
 					if err := c.Run(); err != nil {
 						return err
 					}
@@ -1432,23 +1463,22 @@ func runInstall(autoYes, verbose bool) error {
 					echoLine := fmt.Sprintf("deb [signed-by=%s] https://packages.redis.io/deb %s main", keyring, codename)
 					c = exec.Command("sudo", "tee", listFile)
 					c.Stdin = strings.NewReader(echoLine)
-					c.Stdout = os.Stdout
-					c.Stderr = os.Stderr
+					c.Stdout = logger.Stdout()
+					c.Stderr = logger.Stderr()
 					if err := c.Run(); err != nil {
 						return err
 					}
 				}
 				c = aptCmd("update", "-y")
-				c.Stdout = os.Stdout
-				c.Stderr = os.Stderr
+				c.Stdout = logger.Stdout()
+				c.Stderr = logger.Stderr()
 				if err := c.Run(); err != nil {
 					return fmt.Errorf("apt update failed: %w", err)
 				}
 			}
 			c = aptCmd(updateArgs...)
-
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = logger.Stdout()
+			c.Stderr = logger.Stderr()
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("apt update failed: %w", err)
 			}
@@ -1458,8 +1488,8 @@ func runInstall(autoYes, verbose bool) error {
 			}
 			args := append(installArgs, pkgs...)
 			c = aptCmd(args...)
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = logger.Stdout()
+			c.Stderr = logger.Stderr()
 			c.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("apt install failed: %w", err)
@@ -1471,12 +1501,12 @@ func runInstall(autoYes, verbose bool) error {
 				}
 				groupOut, err := exec.Command("id", "-nG", user).Output()
 				if err == nil && !strings.Contains(string(groupOut), "docker") {
-					fmt.Printf("▶ Adding %s to docker group\n", user)
+					logger.Printf("▶ Adding %s to docker group\n", user)
 					_ = exec.Command("sudo", "usermod", "-aG", "docker", user).Run()
-					fmt.Println("ℹ️  Please log out and back in for group changes to take effect")
+					logger.Println("ℹ️  Please log out and back in for group changes to take effect")
 					infoCmd := exec.Command("docker", "info")
 					if out, err := infoCmd.CombinedOutput(); err != nil && bytes.Contains(out, []byte("permission denied")) {
-						fmt.Println("ℹ️  Docker still denies access. Run `newgrp docker` or re-login.")
+						logger.Println("ℹ️  Docker still denies access. Run `newgrp docker` or re-login.")
 						if _, err := exec.LookPath("newgrp"); err == nil {
 							_ = exec.Command("newgrp", "docker", "-c", "docker info >/dev/null").Run()
 						}
@@ -1485,14 +1515,14 @@ func runInstall(autoYes, verbose bool) error {
 				if runtime.GOOS == "linux" {
 					if _, err := lookPath("systemctl"); err == nil {
 						if err := exec.Command("sudo", "systemctl", "is-active", "--quiet", "docker").Run(); err != nil {
-							fmt.Println("▶ Starting Docker")
+							logger.Println("▶ Starting Docker")
 							_ = exec.Command("sudo", "systemctl", "start", "docker").Run()
 						}
 					} else {
-						fmt.Println("⚠️  systemctl not found; ensure Docker is running")
+						logger.Println("⚠️  systemctl not found; ensure Docker is running")
 					}
 				} else {
-					fmt.Println("ℹ️  Please start Docker manually - systemctl not available on", runtime.GOOS)
+					logger.Printf("ℹ️  Please start Docker manually - systemctl not available on %s\n", runtime.GOOS)
 				}
 			}
 		} else {
@@ -1520,8 +1550,8 @@ func runInstall(autoYes, verbose bool) error {
 			tar = fmt.Sprintf("go%s.%s-%s.tar.gz", reqGo, runtime.GOOS, runtime.GOARCH)
 		}
 		sc := execCommand("bash", "scripts/install_go_local.sh", tar)
-		sc.Stdout = os.Stdout
-		sc.Stderr = os.Stderr
+		sc.Stdout = logger.Stdout()
+		sc.Stderr = logger.Stderr()
 		if err := sc.Run(); err != nil {
 			return err
 		}
@@ -1852,13 +1882,65 @@ func RunE() error {
 	voiceStatusCmd.Flags().BoolVar(&voiceStatusJSON, "json", false, "print status as JSON")
 	voiceStatusCmd.Flags().BoolVar(&voiceStatusWatch, "watch", false, "watch status in a live TUI")
 	voiceStatusCmd.Flags().DurationVar(&voiceStatusRefresh, "refresh", 5*time.Second, "refresh interval when watching")
-	voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file to the orchestrator for transcription", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+    voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file for transcription (tries VoiceService, falls back to orchestrator)", Args: cobra.ExactArgs(1),
+        RunE: func(cmd *cobra.Command, args []string) error {
+            // First try the dedicated VoiceService (blob-based).
+            if err := func() error {
+                addr := os.Getenv("VOICE_SERVICE_ADDR")
+                if addr == "" {
+                    host := os.Getenv("VOICE_SERVICE_HOST")
+                    if host == "" { host = "localhost" }
+                    port := os.Getenv("VOICE_SERVICE_PORT")
+                    if port == "" { port = "59052" }
+                    addr = net.JoinHostPort(host, port)
+                }
+                ctx := context.Background()
+                if voiceTimeout > 0 {
+                    var cancel context.CancelFunc
+                    ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
+                    defer cancel()
+                }
+                conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+                if err != nil {
+                    return err
+                }
+                defer func() { _ = conn.Close() }()
+                vclient := voicepb.NewVoiceServiceClient(conn)
+                // Lightweight health probe to avoid long dial time when service is absent.
+                hctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+                _, herr := vclient.Health(hctx, &voicepb.HealthRequest{})
+                cancel()
+                if herr != nil {
+                    return herr
+                }
+                data, err := os.ReadFile(args[0])
+                if err != nil {
+                    return err
+                }
+                // Assume WAV/LINEAR16 when file ends with .wav; otherwise still pass as LINEAR16.
+                req := &voicepb.TranscribeAudioRequest{
+                    Audio: &voicepb.AudioBlob{
+                        Data:         data,
+                        Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
+                        SampleRateHz: int32(voiceSampleRate),
+                        Channels:     int32(voiceChannels),
+                    },
+                    HintLanguage: voiceLanguage,
+                }
+                resp, err := vclient.TranscribeAudio(ctx, req)
+                if err != nil {
+                    return err
+                }
+                fmt.Println(strings.TrimSpace(resp.GetTranscript()))
+                return nil
+            }(); err == nil {
+                return nil
+            }
+            addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+            if viper.GetString("ORCHESTRATOR_HOST") == "" {
+                addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+            }
+            conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}

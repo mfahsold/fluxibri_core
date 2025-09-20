@@ -124,8 +124,8 @@ func Build(builder, platform string, registry, verbose bool) error {
 
 	{
 		c := ExecCommand("git", "submodule", "update", "--init", "third_party/llama.cpp")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
+		c.Stdout = Stdout
+		c.Stderr = Stderr
 		_ = c.Run()
 		entries, err := os.ReadDir("third_party/llama.cpp")
 		if err != nil || len(entries) == 0 {
@@ -162,8 +162,8 @@ func Build(builder, platform string, registry, verbose bool) error {
 		// Remove stale container to ensure port mapping changes are applied
 		_ = ExecCommand("docker", "rm", "-f", "flux-registry").Run()
 		c := ExecCommand("docker", "compose", "-f", "docker-compose.registry.yml", "up", "-d")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
+		c.Stdout = Stdout
+		c.Stderr = Stderr
 		c.Env = env
 		if err := c.Run(); err != nil {
 			return err
@@ -198,14 +198,14 @@ func Build(builder, platform string, registry, verbose bool) error {
 		}
 		for _, args := range cmds {
 			c := ExecCommand(args[0], args[1:]...)
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = Stdout
+			c.Stderr = Stderr
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("%s failed: %w", args[0], err)
 			}
 		}
 	} else if verbose {
-		fmt.Println("\u25B6 skipping Go tests")
+		fmt.Fprintln(Stdout, "\u25B6 skipping Go tests")
 	}
 
 	cacheDir := os.Getenv("CACHE_DIR")
@@ -334,8 +334,8 @@ func Build(builder, platform string, registry, verbose bool) error {
 	}
 	c := ExecCommand("docker", bakeArgs...)
 	c.Env = env
-	c.Stdout = os.Stdout
-	c.Stderr = os.Stderr
+	c.Stdout = Stdout
+	c.Stderr = Stderr
 	start := time.Now()
 	err := c.Run()
 	metrics.BuildDuration.WithLabelValues(builder).Observe(time.Since(start).Seconds())

@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -17,6 +16,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	ptypkg "github.com/creack/pty"
 	"syscall"
+
+	"github.com/mfahsold/llm_local/pkg/workspace"
 )
 
 type logMsg string
@@ -60,16 +61,21 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 	sp := spinner.New()
 	sp.Spinner = spinner.MiniDot
 	// tee log to file by default
-	_ = os.MkdirAll("logs", 0o755)
-	ts := time.Now().Format("20060102-150405")
-	slug := sanitizeFilename(title)
-	logPath := fmt.Sprintf("logs/op_%s_%s.log", slug, ts)
-	lf, _ := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	now := time.Now()
+	lf, logPath, err := workspace.OpenOperationLog("op", title, now)
+	if err != nil && logPath != "" {
+		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", logPath, err)
+	}
 	m := opModel{title: title, cmd: cmd, outR: bufio.NewReader(ptyFile), ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath}
 	if lf != nil {
-		fmt.Fprintf(lf, "%s — %s\n", title, ts)
+		fmt.Fprintf(lf, "%s — %s\n", title, now.Format("20060102-150405"))
 		fmt.Fprintf(lf, "Version: %s\n\n", versionString())
-		writeJSONLEvent(lf, map[string]any{"type": "op_start", "title": title, "ts": time.Now().Format(time.RFC3339Nano), "version": versionString()})
+		workspace.WriteJSONEvent(lf, map[string]any{
+			"type":    "op_start",
+			"title":   title,
+			"ts":      now.Format(time.RFC3339Nano),
+			"version": versionString(),
+		})
 	}
 	return m
 }
@@ -181,7 +187,13 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case procExit:
 		m.err = msg.err
 		if m.logFile != nil {
-			writeJSONLEvent(m.logFile, map[string]any{"type": "op_exit", "title": m.title, "ok": m.err == nil, "error": errorString(m.err), "ts": time.Now().Format(time.RFC3339Nano)})
+			workspace.WriteJSONEvent(m.logFile, map[string]any{
+				"type":  "op_exit",
+				"title": m.title,
+				"ok":    m.err == nil,
+				"error": errorString(m.err),
+				"ts":    time.Now().Format(time.RFC3339Nano),
+			})
 			_ = m.logFile.Close()
 		}
 		return m, nil

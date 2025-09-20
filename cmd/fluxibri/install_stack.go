@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/modelupdate"
+	"github.com/mfahsold/llm_local/pkg/workspace"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -35,7 +37,13 @@ func waitTCP(addr string, timeout time.Duration) error {
 	return fmt.Errorf("%s not reachable after %s", addr, timeout)
 }
 
-func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool) error {
+func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool, stdout, stderr io.Writer) error {
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	if stderr == nil {
+		stderr = os.Stderr
+	}
 	if compose == "" {
 		compose = filepath.Join("deploy", "compose", "docker-compose.yml")
 	}
@@ -253,8 +261,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Bring the stack down before starting to avoid container name conflicts.
 	if downCmd := execCommand("docker", downArgs...); downCmd != nil {
 		downCmd.Env = env
-		downCmd.Stdout = os.Stdout
-		downCmd.Stderr = os.Stderr
+		downCmd.Stdout = stdout
+		downCmd.Stderr = stderr
 		_ = downCmd.Run()
 	}
 	// Finally start the stack
@@ -319,11 +327,11 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// De‑duplicate environment (ensure our overrides win)
 	c.Env = dedupeEnv(env)
 	if verbose {
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
+		c.Stdout = stdout
+		c.Stderr = stderr
 	} else {
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
+		c.Stdout = stdout
+		c.Stderr = stderr
 	}
 	return c.Run()
 }
@@ -392,7 +400,6 @@ func smokeTestAPI(base string, timeout time.Duration) error {
 	if len(m.Choices) == 0 || strings.TrimSpace(m.Choices[0].Message.Content) == "" {
 		return errors.New("empty API response")
 	}
-	fmt.Println("[up] API smoke test OK")
 	return nil
 }
 
@@ -460,9 +467,15 @@ func memTotalGB() int {
 	return 0
 }
 
-func kubectlApplyManifests(files []string, verbose bool) error {
+func kubectlApplyManifests(files []string, verbose bool, stdout, stderr io.Writer) error {
 	if _, err := exec.LookPath("kubectl"); err != nil {
 		return fmt.Errorf("kubectl not found in PATH")
+	}
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	if stderr == nil {
+		stderr = os.Stderr
 	}
 	for _, f := range files {
 		if _, err := os.Stat(f); err != nil {
@@ -470,8 +483,8 @@ func kubectlApplyManifests(files []string, verbose bool) error {
 		}
 		c := execCommand("kubectl", "apply", "-f", f)
 		if verbose {
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = stdout
+			c.Stderr = stderr
 		}
 		if err := c.Run(); err != nil {
 			return fmt.Errorf("kubectl apply %s: %w", f, err)
@@ -480,18 +493,68 @@ func kubectlApplyManifests(files []string, verbose bool) error {
 	return nil
 }
 
-func rolloutWait(kindName string, timeout time.Duration) error {
+func rolloutWait(kindName string, timeout time.Duration, stdout, stderr io.Writer) error {
 	if _, err := exec.LookPath("kubectl"); err != nil {
 		return nil // skip silently when kubectl is unavailable
 	}
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	if stderr == nil {
+		stderr = os.Stderr
+	}
 	_ = context.Background() // no-op to satisfy import when rollout is skipped
 	c := execCommand("kubectl", "rollout", "status", kindName, "--timeout", timeout.String())
-	c.Stdout = os.Stdout
-	c.Stderr = os.Stderr
+	c.Stdout = stdout
+	c.Stderr = stderr
 	return c.Run()
 }
 
-func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool, role, controller, platforms string) error {
+func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool, role, controller, platforms string) (err error) {
+	logger, logErr := workspace.NewOperationLoggerWithTime("cli", "install_stack", time.Now())
+	if logErr != nil {
+		fmt.Fprintf(os.Stderr, "⚠️  install stack log disabled: %v\n", logErr)
+	}
+	logger.WriteHeader("fluxibri install stack", versionString())
+	defer func() {
+		logger.LogJSON(map[string]any{
+			"type":    "cli_install_stack_exit",
+			"ts":      time.Now().Format(time.RFC3339Nano),
+			"ok":      err == nil,
+			"error":   errorString(err),
+			"mode":    mode,
+			"role":    role,
+			"build":   doBuild,
+			"push":    doPush,
+			"compose": doCompose,
+			"k3s":     doK3s,
+		})
+		_ = logger.Close()
+	}()
+
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		mode = "docker"
+	}
+
+	logger.LogJSON(map[string]any{
+		"type":       "cli_install_stack_start",
+		"ts":         logger.StartedAt().Format(time.RFC3339Nano),
+		"mode":       mode,
+		"build":      doBuild,
+		"push":       doPush,
+		"compose":    doCompose,
+		"k3s":        doK3s,
+		"verbose":    verbose,
+		"role":       role,
+		"controller": controller,
+		"platforms":  platforms,
+		"version":    versionString(),
+	})
+	if path := logger.Path(); path != "" {
+		logger.Errorf("Log file: %s\n", path)
+	}
+
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
@@ -545,23 +608,25 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 		// Optional build/push via builder package
 		if doBuild {
 			if verbose {
-				fmt.Println("[up] Building images with docker buildx bake (plain progress)…")
+				logger.Println("[up] Building images with docker buildx bake (plain progress)…")
 			}
 			// Ensure llama library exists locally (best-effort)
 			_ = buildLlamaIfMissing(verbose)
 			if platforms == "" {
 				platforms = "linux/amd64"
 			}
-			if err := builderpkg.Build("llmbuilder", platforms, true, verbose); err != nil {
+			if err := withBuilderWriters(logger.Stdout(), logger.Stderr(), func() error {
+				return builderpkg.Build("llmbuilder", platforms, true, verbose)
+			}); err != nil {
 				return err
 			}
 		}
 		if doCompose {
 			if verbose {
-				fmt.Println("[up] Starting services with docker compose up (plain progress)…")
+				logger.Println("[up] Starting services with docker compose up (plain progress)…")
 			}
 			skipComposeBuild := !doBuild || os.Getenv("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
-			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild); err != nil {
+			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild, logger.Stdout(), logger.Stderr()); err != nil {
 				return err
 			}
 			// Wait for orchestrator on host:9000
@@ -570,23 +635,27 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}
 			// Seed RAG into Redis (optional; best-effort). Pushes demo docs when available.
 			if verbose {
-				fmt.Println("[up] Seeding retrieval index into Redis …")
+				logger.Println("[up] Seeding retrieval index into Redis …")
 			}
 			seed := execCommand("go", "run", "./cmd/context_builder", "-redis")
 			seed.Env = os.Environ()
 			// Keep these short to avoid delaying startup if docs push is slow
-			seed.Stdout = os.Stdout
-			seed.Stderr = os.Stderr
+			seed.Stdout = logger.Stdout()
+			seed.Stderr = logger.Stderr()
 			_ = seed.Run()
 
 			// Basic API smoke test
 			if verbose {
-				fmt.Println("[up] Running API smoke test …")
+				logger.Println("[up] Running API smoke test …")
 			}
-			if err := smokeTestAPI("http://localhost:"+os.Getenv("API_PORT"), 15*time.Second); err != nil {
-				// If API_PORT not set, try default 8100
-				if os.Getenv("API_PORT") == "" {
-					_ = smokeTestAPI("http://localhost:8100", 15*time.Second)
+			apiPort := strings.TrimSpace(os.Getenv("API_PORT"))
+			if apiPort != "" {
+				if err := smokeTestAPI("http://localhost:"+apiPort, 15*time.Second); err == nil {
+					logger.Println("[up] API smoke test OK")
+				}
+			} else {
+				if err := smokeTestAPI("http://localhost:8100", 15*time.Second); err == nil {
+					logger.Println("[up] API smoke test OK")
 				}
 			}
 			// Optional retrieval smoke if retriever is exposed
@@ -598,7 +667,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				os.Setenv("RETRIEVER_ADDR", "localhost:"+hostPort)
 				// Reuse self-check to validate Redis, Retriever health and Orchestrator ping
 				if verbose {
-					fmt.Println("[up] Running Retrieval/Health self-check …")
+					logger.Println("[up] Running Retrieval/Health self-check …")
 				}
 				_ = runSelfCheck()
 			}
@@ -612,8 +681,8 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				return errors.New("bash not found for docker_build_and_push_all.sh")
 			}
 			c := execCommand("bash", "scripts/docker_build_and_push_all.sh")
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
+			c.Stdout = logger.Stdout()
+			c.Stderr = logger.Stderr()
 			if err := c.Run(); err != nil {
 				return err
 			}
@@ -625,10 +694,10 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				filepath.Join("deploy", "k3s", "orchestrator.yaml"),
 				filepath.Join("deploy", "k3s", "worker-small.yaml"),
 			}
-			if err := kubectlApplyManifests(files, verbose); err != nil {
+			if err := kubectlApplyManifests(files, verbose, logger.Stdout(), logger.Stderr()); err != nil {
 				return err
 			}
-			_ = rolloutWait("deployment/flux-orchestrator", 120*time.Second)
+			_ = rolloutWait("deployment/flux-orchestrator", 120*time.Second, logger.Stdout(), logger.Stderr())
 		}
 		return nil
 	default:

@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Docs: Captured Fluxibri + Speakeasy integration roadmap across the PRD, backlog, and future ideas, including global versus specific follow-up tasks and long-range ecosystem concepts.
+- Docs: Reprioritized backlog for Voice Cluster MVP (VOICE-10, ORC-12, K3S-10, MODELS-10) and added background research notes at `docs/technical/research/Speakeasy_Fluxibri_Background_Research.md`.
+- New: Added gRPC proto for VoiceService at `proto/fluxibri/voice/voice.proto` and API guides at `docs/technical/guides/Voice_Service_API.md` and `docs/technical/guides/Voice_Pipeline_Integration.md`.
+- Scripts: Added skeleton `scripts/models/preload_voice_models.sh` to prepare FluxShare directories and optionally fetch voice assets.
 - Fixed: IDE cgo errors by replacing `pkg-config: llama` with direct header includes in `pkg/llm_service/llama_native.go` so `gopls` can analyze without a global `PKG_CONFIG_PATH` (no runtime behavior change). [docs: see AGENTS.md]
 - Fixed: Lint warnings in Fluxibri TUI and tests (`readLogsNonBlocking`/`startBuild` marked as referenced; `startFakeRedis` uses `t.Helper()`).
 - Tests: Stabilized env-sensitive tests
