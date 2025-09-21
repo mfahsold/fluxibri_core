@@ -58,7 +58,9 @@ func newCfgModel() cfgModel {
 		mk("FLUXIBRI_ROLE", "Role", "single"),
 		mk("FLUXIBRI_CONTROLLER", "Controller host (workers)", "100.64.0.10"),
 		mk("MODEL_CACHE", "Model cache directory", "$HOME/fluxibri-models"),
+		mk("FLUXIBRI_BACKEND", "LLM backend", "llama.cpp"),
 		mk("LLAMA_SERVER_HOST_PORT", "LLaMA server host port", "8081"),
+		mk("VOICE_SIGNAL_ADDR", "Voice signaling addr (WebRTC)", ":59053"),
 		mk("API_PORT", "API server port", "8100"),
 		mk("ORCHESTRATOR_GRPC_PORT", "Orchestrator gRPC port", "9000"),
 		mk("RETRIEVER_HOST_PORT", "Retriever host port (if exposed)", "9001"),
@@ -72,6 +74,8 @@ func newCfgModel() cfgModel {
 			fields[i].choices = []string{"single", "controller", "workers"}
 		case "CTX_STORE":
 			fields[i].choices = []string{"redissearch", "memvid"}
+		case "FLUXIBRI_BACKEND":
+			fields[i].choices = []string{"llama.cpp", "llama-server", "onnx", "vllm"}
 		}
 		if len(fields[i].choices) > 0 {
 			cur := strings.ToLower(strings.TrimSpace(fields[i].ti.Value()))
@@ -87,6 +91,9 @@ func newCfgModel() cfgModel {
 	toggles := []cfgToggle{
 		{key: "EXPOSE_RETRIEVER", label: "Expose retriever to host", val: os.Getenv("EXPOSE_RETRIEVER") == "1"},
 		{key: "FLUXIBRI_NONINTERACTIVE", label: "Non-interactive Up (skip prompts)", val: os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1"},
+		{key: "QUICKSTART_ENABLE_WEBRTC", label: "Enable WebRTC ingest (voice_service)", val: os.Getenv("QUICKSTART_ENABLE_WEBRTC") == "1"},
+		{key: "K3S_AUTO_PREP", label: "Prepare k3s on this host (install + PVCs)", val: os.Getenv("K3S_AUTO_PREP") == "1"},
+		{key: "QUICKSTART_SKIP_VOICE", label: "Skip voice auto-setup (Whisper Mini)", val: os.Getenv("QUICKSTART_SKIP_VOICE") == "1"},
 	}
 	if len(fields) > 0 {
 		fields[0].ti.Focus()

@@ -75,6 +75,46 @@ func RunE() error {
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {
+		case "/api/v1/voice/webrtc/offer":
+			if !ctx.IsPost() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			// Bridge kiosk SDP offers to the voice_service signaling endpoint.
+			// Configure VOICE_SIGNAL_URL (e.g., http://127.0.0.1:59100) or VOICE_SIGNAL_ADDR (host:port)
+			// The voice_service must expose /webrtc/offer on that base URL.
+			base := os.Getenv("VOICE_SIGNAL_URL")
+			if base == "" {
+				if addr := os.Getenv("VOICE_SIGNAL_ADDR"); addr != "" {
+					base = "http://" + addr
+				}
+			}
+			if base == "" {
+				ctx.Error("voice signaling not configured", fasthttp.StatusNotImplemented)
+				return
+			}
+			target := base + "/webrtc/offer"
+			var req fasthttp.Request
+			var resp fasthttp.Response
+			req.Header.SetMethod(fasthttp.MethodPost)
+			req.Header.SetContentType("application/sdp")
+			req.SetRequestURI(target)
+			req.SetBody(ctx.PostBody())
+			client := fasthttp.Client{ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+			if err := client.Do(&req, &resp); err != nil {
+				ctx.Error(err.Error(), fasthttp.StatusBadGateway)
+				return
+			}
+			// Mirror response (SDP answer expected)
+			ctx.Response.SetStatusCode(resp.StatusCode())
+			// Preserve content-type if provided, else default to application/sdp
+			ct := string(resp.Header.ContentType())
+			if ct == "" {
+				ct = "application/sdp"
+			}
+			ctx.Response.Header.SetContentType(ct)
+			ctx.Response.SetBodyRaw(resp.Body())
+			return
 
 		case "/v1/models":
 			if !ctx.IsGet() {

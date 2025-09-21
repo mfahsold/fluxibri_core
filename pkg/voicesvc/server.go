@@ -1,282 +1,610 @@
 package voicesvc
 
 import (
-    "context"
-    "io"
-    "net"
-    "os"
-    "path/filepath"
-    "time"
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"time"
 
-    "github.com/google/uuid"
-    voice "github.com/mfahsold/llm_local/pkg/voice"
-    voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
-    "google.golang.org/grpc"
-    "google.golang.org/grpc/codes"
-    "google.golang.org/grpc/status"
+	"github.com/google/uuid"
+	voice "github.com/mfahsold/llm_local/pkg/voice"
+	"github.com/mfahsold/llm_local/pkg/voice/vad"
+	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Server implements the VoiceService gRPC API.
 type Server struct {
-    voicepb.UnimplementedVoiceServiceServer
+	voicepb.UnimplementedVoiceServiceServer
 
-    // PipelineFactory builds a Pipeline instance on demand.
-    // Defaults to voice.NewPipelineFromEnv.
-    PipelineFactory func() (*voice.Pipeline, error)
+	// PipelineFactory builds a Pipeline instance on demand.
+	// Defaults to voice.NewPipelineFromEnv.
+	PipelineFactory func() (*voice.Pipeline, error)
 }
 
 // NewServer returns a VoiceService server.
 func NewServer() *Server {
-    return &Server{PipelineFactory: voice.NewPipelineFromEnv}
+	return &Server{PipelineFactory: voice.NewPipelineFromEnv}
 }
 
 // Health reports readiness and probes environment configuration.
 func (s *Server) Health(ctx context.Context, _ *voicepb.HealthRequest) (*voicepb.HealthResponse, error) {
-    st := voice.StatusFromEnv()
-    // Consider STT ready when backend resolves and binary+model are valid.
-    sttReady := st.BackendError == "" && st.BinaryError == "" && st.ModelError == ""
-    var msg string
-    if issues := st.Issues(); len(issues) > 0 {
-        // Simple summary concatenation; callers can surface status via CLI/TUI.
-        for i, it := range issues {
-            if i > 0 {
-                msg += "; "
-            }
-            msg += it
-        }
-    }
-    return &voicepb.HealthResponse{
-        Ready:           st.Ready,
-        SttReady:        sttReady,
-        VadReady:        false,
-        TtsReady:        false,
-        TranslateReady:  false,
-        Message:         msg,
-    }, nil
+	st := voice.StatusFromEnv()
+	// Consider STT ready when backend resolves and binary+model are valid.
+	sttReady := st.BackendError == "" && st.BinaryError == "" && st.ModelError == ""
+	var msg string
+	if issues := st.Issues(); len(issues) > 0 {
+		// Simple summary concatenation; callers can surface status via CLI/TUI.
+		for i, it := range issues {
+			if i > 0 {
+				msg += "; "
+			}
+			msg += it
+		}
+	}
+	return &voicepb.HealthResponse{
+		Ready:          st.Ready,
+		SttReady:       sttReady,
+		VadReady:       false,
+		TtsReady:       false,
+		TranslateReady: false,
+		Message:        msg,
+	}, nil
 }
 
 // TranscribeAudio accepts a single audio blob (WAV/LINEAR16) and runs the pipeline.
 func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAudioRequest) (*voicepb.TranscribeAudioResponse, error) {
-    if req == nil || req.Audio == nil || len(req.Audio.Data) == 0 {
-        return nil, status.Error(codes.InvalidArgument, "audio blob required")
-    }
-    // Persist to a temp WAV so the existing pipeline can normalise via ffmpeg when needed.
-    tmpDir := os.TempDir()
-    if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
-        tmpDir = v
-    }
-    // Use .wav extension to allow Pipeline.normalise short-circuit when already suitable.
-    f, err := os.CreateTemp(tmpDir, "voice-*.wav")
-    if err != nil {
-        return nil, status.Errorf(codes.Internal, "create temp: %v", err)
-    }
-    tmpPath := f.Name()
-    if _, err := f.Write(req.Audio.Data); err != nil {
-        _ = f.Close()
-        _ = os.Remove(tmpPath)
-        return nil, status.Errorf(codes.Internal, "write temp wav: %v", err)
-    }
-    if err := f.Close(); err != nil {
-        _ = os.Remove(tmpPath)
-        return nil, status.Errorf(codes.Internal, "close temp wav: %v", err)
-    }
-    defer func() { _ = os.Remove(tmpPath) }()
+	if req == nil || req.Audio == nil || len(req.Audio.Data) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "audio blob required")
+	}
+	// Persist to a temp WAV so the existing pipeline can normalise via ffmpeg when needed.
+	tmpDir := os.TempDir()
+	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+		tmpDir = v
+	}
+	// Use .wav extension to allow Pipeline.normalise short-circuit when already suitable.
+	f, err := os.CreateTemp(tmpDir, "voice-*.wav")
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "create temp: %v", err)
+	}
+	tmpPath := f.Name()
+	if _, err := f.Write(req.Audio.Data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return nil, status.Errorf(codes.Internal, "write temp wav: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return nil, status.Errorf(codes.Internal, "close temp wav: %v", err)
+	}
+	defer func() { _ = os.Remove(tmpPath) }()
 
-    // Build pipeline lazily per call (simple and robust).
-    factory := s.PipelineFactory
-    if factory == nil {
-        factory = voice.NewPipelineFromEnv
-    }
-    pipe, err := factory()
-    if err != nil {
-        return nil, status.Errorf(codes.FailedPrecondition, "pipeline: %v", err)
-    }
-    defer func() { _ = pipe.Close() }()
+	// Build pipeline lazily per call (simple and robust).
+	factory := s.PipelineFactory
+	if factory == nil {
+		factory = voice.NewPipelineFromEnv
+	}
+	pipe, err := factory()
+	if err != nil {
+		return nil, status.Errorf(codes.FailedPrecondition, "pipeline: %v", err)
+	}
+	defer func() { _ = pipe.Close() }()
 
-    start := time.Now()
-    jobID := uuid.NewString()
-    res, err := pipe.Process(ctx, voice.Job{
-        JobID:      jobID,
-        AudioPath:  tmpPath,
-        Language:   req.GetHintLanguage(),
-        SampleRate: int(req.Audio.GetSampleRateHz()),
-        Channels:   int(req.Audio.GetChannels()),
-    })
-    if err != nil {
-        return nil, status.Errorf(codes.Internal, "process: %v", err)
-    }
-    latency := time.Since(start).Milliseconds()
-    return &voicepb.TranscribeAudioResponse{
-        Transcript:       res.Transcript,
-        DetectedLanguage: req.GetHintLanguage(),
-        Confidence:       0, // unknown for whisper-mini path today
-        LatencyMs:        latency,
-    }, nil
+	start := time.Now()
+	jobID := uuid.NewString()
+	res, err := pipe.Process(ctx, voice.Job{
+		JobID:      jobID,
+		AudioPath:  tmpPath,
+		Language:   req.GetHintLanguage(),
+		SampleRate: int(req.Audio.GetSampleRateHz()),
+		Channels:   int(req.Audio.GetChannels()),
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "process: %v", err)
+	}
+	latency := time.Since(start).Milliseconds()
+	return &voicepb.TranscribeAudioResponse{
+		Transcript:       res.Transcript,
+		DetectedLanguage: req.GetHintLanguage(),
+		Confidence:       0, // unknown for whisper-mini path today
+		LatencyMs:        latency,
+	}, nil
 }
 
 // Register attaches the service to a gRPC server.
 func (s *Server) Register(gs *grpc.Server) {
-    voicepb.RegisterVoiceServiceServer(gs, s)
+	voicepb.RegisterVoiceServiceServer(gs, s)
 }
 
 // Serve starts a gRPC server on the given listener.
 func (s *Server) Serve(lis net.Listener) error {
-    gs := grpc.NewServer()
-    s.Register(gs)
-    return gs.Serve(lis)
+	gs := grpc.NewServer()
+	s.Register(gs)
+	return gs.Serve(lis)
 }
 
-// TranscribeStream implements duplex streaming STT by buffering PCM chunks into a
-// temporary WAV file and returning a single final transcript event. Partial
-// results are not emitted yet; this preserves API compatibility and enables
-// WebRTC clients to stream audio without blocking on a single blob.
+// TranscribeStream implements duplex streaming STT by buffering PCM chunks into
+// utterances (energy‑VAD) and emitting throttled partial TranscriptEvents during
+// speech plus a final event when an utterance ends.
 func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamServer) error {
-    ctx := stream.Context()
-    // Create temp WAV with default 16 kHz mono unless client specifies
-    sampleRate := 16000
-    channels := 1
-    // temp file path (ensure cleanup)
-    tmpDir := os.TempDir()
-    if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
-        tmpDir = v
-    }
-    f, err := os.CreateTemp(tmpDir, "voice-stream-*.wav")
-    if err != nil {
-        return status.Errorf(codes.Internal, "create temp wav: %v", err)
-    }
-    tmpPath := f.Name()
-    // WAV writer handles header and size bookkeeping
-    ww, err := NewWAVWriter(f, sampleRate, channels)
-    if err != nil {
-        _ = f.Close()
-        _ = os.Remove(tmpPath)
-        return status.Errorf(codes.Internal, "wav init: %v", err)
-    }
-    var gotAny bool
-    for {
-        if ctx.Err() != nil {
-            _ = ww.Close()
-            _ = os.Remove(tmpPath)
-            return ctx.Err()
-        }
-        chunk, err := stream.Recv()
-        if err == io.EOF {
-            break
-        }
-        if err != nil {
-            _ = ww.Close()
-            _ = os.Remove(tmpPath)
-            return err
-        }
-        if sr := int(chunk.GetSampleRateHz()); sr > 0 && sr != sampleRate {
-            sampleRate = sr
-            ww.SetFormat(sampleRate, channels)
-        }
-        if ch := int(chunk.GetChannels()); ch > 0 && ch != channels {
-            channels = ch
-            ww.SetFormat(sampleRate, channels)
-        }
-        if data := chunk.GetData(); len(data) > 0 {
-            if _, err := ww.Write(data); err != nil {
-                _ = ww.Close()
-                _ = os.Remove(tmpPath)
-                return status.Errorf(codes.Internal, "wav write: %v", err)
-            }
-            gotAny = true
-        }
-        if chunk.GetLast() {
-            break
-        }
-    }
-    if err := ww.Close(); err != nil {
-        _ = os.Remove(tmpPath)
-        return status.Errorf(codes.Internal, "wav close: %v", err)
-    }
-    defer func() { _ = os.Remove(tmpPath) }()
-    if !gotAny {
-        return status.Error(codes.InvalidArgument, "no audio received")
-    }
-    factory := s.PipelineFactory
-    if factory == nil {
-        factory = voice.NewPipelineFromEnv
-    }
-    pipe, err := factory()
-    if err != nil {
-        return status.Errorf(codes.FailedPrecondition, "pipeline: %v", err)
-    }
-    defer func() { _ = pipe.Close() }()
-    res, err := pipe.Process(ctx, voice.Job{JobID: "stream", AudioPath: tmpPath, SampleRate: sampleRate, Channels: channels})
-    if err != nil {
-        return status.Errorf(codes.Internal, "process: %v", err)
-    }
-    // Emit a single final transcript event (partial streaming to follow)
-    ev := &voicepb.TranscriptEvent{Text: res.Transcript, Final: true}
-    if err := stream.Send(ev); err != nil {
-        return err
-    }
-    return nil
+	ctx := stream.Context()
+	// Default audio format, overridable by incoming chunks
+	sampleRate := 16000
+	channels := 1
+
+	// Prepare pipeline once and reuse across utterances within the stream
+	factory := s.PipelineFactory
+	if factory == nil {
+		factory = voice.NewPipelineFromEnv
+	}
+	pipe, err := factory()
+	if err != nil {
+		return status.Errorf(codes.FailedPrecondition, "pipeline: %v", err)
+	}
+	defer func() { _ = pipe.Close() }()
+
+	sileroModel := os.Getenv("SILERO_VAD_MODEL_PATH")
+	buildDetector := func(sr, ch int) vad.Detector {
+		if sileroModel != "" && sr == 16000 {
+			det, err := vad.NewSilero(vad.SileroConfig{ModelPath: sileroModel, SampleRate: sr})
+			if err == nil {
+				return det
+			}
+			fmt.Printf("[voice_service] Silero VAD unavailable: %v\n", err)
+		}
+		return vad.NewEnergy(vad.Config{SampleRate: sr, Channels: ch, WindowMs: 20, Threshold: 0.02, MaxSilenceMs: 300})
+	}
+	detector := buildDetector(sampleRate, channels)
+	defer func() {
+		detector.Close()
+	}()
+
+	// Buffer raw PCM for the current utterance
+	var pcmBuf []byte
+	var gotAny bool
+	var inSpeech bool
+	// Partials: throttle interim transcriptions while in speech
+	partialInterval := 800 * time.Millisecond
+	if v := os.Getenv("VOICE_PARTIAL_INTERVAL_MS"); v != "" {
+		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
+			partialInterval = time.Duration(ms) * time.Millisecond
+		}
+	}
+	lastPartial := time.Unix(0, 0)
+	partialSem := make(chan struct{}, 1)
+
+	// Helper to flush current utterance buffer through the pipeline and emit a final event
+	flush := func() error {
+		if len(pcmBuf) == 0 {
+			return nil
+		}
+		tmpDir := os.TempDir()
+		if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+			tmpDir = v
+		}
+		f, err := os.CreateTemp(tmpDir, "voice-stream-utt-*.wav")
+		if err != nil {
+			return status.Errorf(codes.Internal, "create temp wav: %v", err)
+		}
+		path := f.Name()
+		ww, err := NewWAVWriter(f, sampleRate, channels)
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(path)
+			return status.Errorf(codes.Internal, "wav init: %v", err)
+		}
+		if _, err := ww.Write(pcmBuf); err != nil {
+			_ = ww.Close()
+			_ = os.Remove(path)
+			return status.Errorf(codes.Internal, "wav write: %v", err)
+		}
+		if err := ww.Close(); err != nil {
+			_ = os.Remove(path)
+			return status.Errorf(codes.Internal, "wav close: %v", err)
+		}
+		// Ensure cleanup after processing
+		defer func() { _ = os.Remove(path) }()
+
+		res, err := pipe.Process(ctx, voice.Job{JobID: "stream", AudioPath: path, SampleRate: sampleRate, Channels: channels})
+		if err != nil {
+			return status.Errorf(codes.Internal, "process: %v", err)
+		}
+		ev := &voicepb.TranscriptEvent{Text: res.Transcript, Final: true}
+		if err := stream.Send(ev); err != nil {
+			return err
+		}
+		// Reset buffer and VAD state for a potential next utterance
+		pcmBuf = pcmBuf[:0]
+		detector.Reset()
+		inSpeech = false
+		return nil
+	}
+
+	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		chunk, err := stream.Recv()
+		if err == io.EOF {
+			// Stream ended: flush any remaining speech
+			if err := flush(); err != nil {
+				return err
+			}
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if sr := int(chunk.GetSampleRateHz()); sr > 0 && sr != sampleRate {
+			sampleRate = sr
+			detector.Close()
+			detector = buildDetector(sampleRate, channels)
+			detector.Reset()
+		}
+		if ch := int(chunk.GetChannels()); ch > 0 && ch != channels {
+			channels = ch
+			detector.Close()
+			detector = buildDetector(sampleRate, channels)
+			detector.Reset()
+		}
+		if data := chunk.GetData(); len(data) > 0 {
+			pcmBuf = append(pcmBuf, data...)
+			gotAny = true
+			// Feed VAD and flush when end-of-speech is detected
+			startEvt, endEvt := detector.Push(data)
+			if startEvt {
+				inSpeech = true
+			}
+			if endEvt {
+				if err := flush(); err != nil {
+					return err
+				}
+			} else if inSpeech {
+				// Maybe send a partial if enough time passed and no partial is running
+				if time.Since(lastPartial) >= partialInterval {
+					select {
+					case partialSem <- struct{}{}:
+						// Launch partial in background using a snapshot of current buffer
+						snapshot := make([]byte, len(pcmBuf))
+						copy(snapshot, pcmBuf)
+						go func(sr, ch int) {
+							defer func() { <-partialSem }()
+							tmpDir := os.TempDir()
+							if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+								tmpDir = v
+							}
+							f, err := os.CreateTemp(tmpDir, "voice-stream-partial-*.wav")
+							if err != nil {
+								return
+							}
+							path := f.Name()
+							ww, err := NewWAVWriter(f, sr, ch)
+							if err != nil {
+								_ = f.Close()
+								_ = os.Remove(path)
+								return
+							}
+							if _, err := ww.Write(snapshot); err != nil {
+								_ = ww.Close()
+								_ = os.Remove(path)
+								return
+							}
+							if err := ww.Close(); err != nil {
+								_ = os.Remove(path)
+								return
+							}
+							defer func() { _ = os.Remove(path) }()
+							// Short deadline to keep partials snappy
+							pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+							defer cancel()
+							res, err := pipe.Process(pctx, voice.Job{JobID: "partial", AudioPath: path, SampleRate: sr, Channels: ch})
+							if err != nil {
+								return
+							}
+							_ = stream.Send(&voicepb.TranscriptEvent{Text: res.Transcript, Final: false})
+						}(sampleRate, channels)
+						lastPartial = time.Now()
+					default:
+						// partial already in progress; skip
+					}
+				}
+			}
+		}
+		if chunk.GetLast() {
+			// Explicit final chunk
+			if err := flush(); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	if !gotAny {
+		return status.Error(codes.InvalidArgument, "no audio received")
+	}
+	return nil
 }
 
 // SynthesizeSpeech is not yet implemented; TTS pipeline (Piper) integration pending.
 func (s *Server) SynthesizeSpeech(ctx context.Context, req *voicepb.SynthesizeSpeechRequest) (*voicepb.SynthesizeSpeechResponse, error) {
-    return nil, status.Error(codes.Unimplemented, "tts not implemented")
+	txt := req.GetText()
+	if txt == "" {
+		return nil, status.Error(codes.InvalidArgument, "text required")
+	}
+	if sr, ch, data, err := synthesizeWithPiper(ctx, txt); err == nil {
+		return &voicepb.SynthesizeSpeechResponse{Audio: &voicepb.AudioBlob{Data: data, Encoding: voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16, SampleRateHz: int32(sr), Channels: int32(ch)}}, nil
+	}
+	// Fallback: generate a short beep WAV
+	sr := int(req.GetSampleRateHz())
+	if sr == 0 {
+		sr = 16000
+	}
+	ch := 1
+	durMs := 600
+	if n := len(txt); n > 0 {
+		durMs = 400 + (n/10)*40
+		if durMs < 400 {
+			durMs = 400
+		}
+		if durMs > 2000 {
+			durMs = 2000
+		}
+	}
+	pcm := pcmSine(sr, durMs, 440)
+	tmpDir := os.TempDir()
+	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+		tmpDir = v
+	}
+	f, err := os.CreateTemp(tmpDir, "tts-*.wav")
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "tts temp: %v", err)
+	}
+	path := f.Name()
+	ww, err := NewWAVWriter(f, sr, ch)
+	if err != nil {
+		_ = f.Close()
+		_ = os.Remove(path)
+		return nil, status.Errorf(codes.Internal, "wav init: %v", err)
+	}
+	if _, err := ww.Write(pcm); err != nil {
+		_ = ww.Close()
+		_ = os.Remove(path)
+		return nil, status.Errorf(codes.Internal, "wav write: %v", err)
+	}
+	if err := ww.Close(); err != nil {
+		_ = os.Remove(path)
+		return nil, status.Errorf(codes.Internal, "wav close: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	_ = os.Remove(path)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "wav read: %v", err)
+	}
+	return &voicepb.SynthesizeSpeechResponse{Audio: &voicepb.AudioBlob{Data: data, Encoding: voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16, SampleRateHz: int32(sr), Channels: int32(ch)}}, nil
 }
 
 // SynthesizeStream is not yet implemented.
 func (s *Server) SynthesizeStream(req *voicepb.SynthesizeSpeechRequest, stream voicepb.VoiceService_SynthesizeStreamServer) error {
-    return status.Error(codes.Unimplemented, "tts stream not implemented")
+	txt := req.GetText()
+	if txt == "" {
+		return status.Error(codes.InvalidArgument, "text required")
+	}
+	if sr, ch, data, err := synthesizeWithPiper(stream.Context(), txt); err == nil {
+		// Parse WAV and stream body in ~200ms chunks
+		wavSr, wavCh, body, err := parseWAV(data)
+		if err == nil {
+			sr = wavSr
+			ch = wavCh
+			data = body
+		}
+		frameMs := 200
+		bytesPerSample := 2 * ch
+		bytesPerMs := (sr * bytesPerSample) / 1000
+		pos := 0
+		for pos < len(data) {
+			sz := bytesPerMs * frameMs
+			if pos+sz > len(data) {
+				sz = len(data) - pos
+			}
+			chunk := data[pos : pos+sz]
+			pos += sz
+			if err := stream.Send(&voicepb.AudioChunk{Data: chunk, SampleRateHz: int32(sr), Channels: int32(ch), Last: pos >= len(data)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	// Fallback: stream a 440Hz beep
+	sr := int(req.GetSampleRateHz())
+	if sr == 0 {
+		sr = 16000
+	}
+	ch := 1
+	durMs := 1000
+	if n := len(txt); n > 0 {
+		durMs = 400 + (n/10)*40
+		if durMs < 400 {
+			durMs = 400
+		}
+		if durMs > 3000 {
+			durMs = 3000
+		}
+	}
+	frameMs := 50
+	remain := durMs
+	for remain > 0 {
+		m := frameMs
+		if m > remain {
+			m = remain
+		}
+		pcm := pcmSine(sr, m, 440)
+		if err := stream.Send(&voicepb.AudioChunk{Data: pcm, SampleRateHz: int32(sr), Channels: int32(ch), Last: m == remain}); err != nil {
+			return err
+		}
+		remain -= m
+	}
+	return nil
+}
+
+// pcmSine generates 16-bit PCM mono sine wave of durationMs at freq Hz.
+func pcmSine(sampleRate, durationMs int, freq float64) []byte {
+	totalSamples := sampleRate * durationMs / 1000
+	out := make([]byte, totalSamples*2)
+	twoPiF := 2.0 * 3.1415926535 * freq
+	for i := 0; i < totalSamples; i++ {
+		t := float64(i) / float64(sampleRate)
+		v := int16(0.25 * 32767.0 * mathSin(twoPiF*t))
+		out[2*i] = byte(v)
+		out[2*i+1] = byte(v >> 8)
+	}
+	return out
+}
+
+// Small fast sine approximation for audio tone.
+func mathSin(x float64) float64 {
+	// Reduce x to [-pi, pi]
+	const pi = 3.1415926535
+	for x > pi {
+		x -= 2 * pi
+	}
+	for x < -pi {
+		x += 2 * pi
+	}
+	x2 := x * x
+	return x * (1 - x2/6 + x2*x2/120)
+}
+
+// synthesizeWithPiper runs Piper CLI if configured; returns (sr, ch, WAV bytes).
+func synthesizeWithPiper(ctx context.Context, text string) (int, int, []byte, error) {
+	bin := os.Getenv("PIPER_BIN")
+	if bin == "" {
+		if p, err := exec.LookPath("piper"); err == nil {
+			bin = p
+		}
+	}
+	model := os.Getenv("PIPER_MODEL_PATH")
+	if bin == "" || model == "" {
+		return 0, 0, nil, errors.New("piper not configured")
+	}
+	tmpDir := os.TempDir()
+	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+		tmpDir = v
+	}
+	out, err := os.CreateTemp(tmpDir, "piper-*.wav")
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	outPath := out.Name()
+	_ = out.Close()
+	// Try short flags first, then long
+	cmd := exec.CommandContext(ctx, bin, "-m", model, "-f", outPath)
+	cmd.Stdin = bytes.NewBufferString(text + "\n")
+	if err := cmd.Run(); err != nil {
+		cmd = exec.CommandContext(ctx, bin, "--model", model, "--output_file", outPath)
+		cmd.Stdin = bytes.NewBufferString(text + "\n")
+		if err2 := cmd.Run(); err2 != nil {
+			_ = os.Remove(outPath)
+			return 0, 0, nil, err2
+		}
+	}
+	data, err := os.ReadFile(outPath)
+	_ = os.Remove(outPath)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	// Validate header and return
+	sr, ch, _, err := parseWAV(data)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	return sr, ch, data, nil
+}
+
+// parseWAV extracts sr/ch and returns PCM body slice.
+func parseWAV(b []byte) (int, int, []byte, error) {
+	if len(b) < 44 {
+		return 0, 0, nil, errors.New("wav too short")
+	}
+	if !bytes.Equal(b[0:4], []byte("RIFF")) || !bytes.Equal(b[8:12], []byte("WAVE")) {
+		return 0, 0, nil, errors.New("not wav")
+	}
+	ch := int(binary.LittleEndian.Uint16(b[22:24]))
+	sr := int(binary.LittleEndian.Uint32(b[24:28]))
+	off := 12
+	for off+8 <= len(b) {
+		id := string(b[off : off+4])
+		size := int(binary.LittleEndian.Uint32(b[off+4 : off+8]))
+		if id == "data" {
+			start := off + 8
+			if start+size > len(b) {
+				size = len(b) - start
+			}
+			return sr, ch, b[start : start+size], nil
+		}
+		off += 8 + size
+	}
+	return 0, 0, nil, errors.New("wav data chunk not found")
 }
 
 // WakeEvents streams wake-word events when a watcher is configured via env.
 func (s *Server) WakeEvents(req *voicepb.WakeEventsRequest, stream voicepb.VoiceService_WakeEventsServer) error {
-    ctx := stream.Context()
-    watcher, err := voice.NewWakeWatcherFromEnv()
-    if err != nil {
-        return status.Errorf(codes.FailedPrecondition, "wake watcher: %v", err)
-    }
-    if watcher == nil {
-        return status.Error(codes.FailedPrecondition, "wake watcher disabled")
-    }
-    // Emit current (last) when not since_last
-    if !req.GetSinceLast() {
-        if ts := watcher.LastWake(); !ts.IsZero() {
-            _ = stream.Send(&voicepb.WakeEvent{UnixMs: ts.UnixMilli(), Source: watcher.Source(), Kind: watcher.Kind()})
-        }
-    }
-    // Run watcher in background and forward events
-    cctx, cancel := context.WithCancel(ctx)
-    defer cancel()
-    go func() { _ = watcher.Run(cctx) }()
-    for {
-        select {
-        case <-ctx.Done():
-            return ctx.Err()
-        case ts, ok := <-watcher.Events():
-            if !ok {
-                return nil
-            }
-            if err := stream.Send(&voicepb.WakeEvent{UnixMs: ts.UnixMilli(), Source: watcher.Source(), Kind: watcher.Kind()}); err != nil {
-                return err
-            }
-        }
-    }
+	ctx := stream.Context()
+	watcher, err := voice.NewWakeWatcherFromEnv()
+	if err != nil {
+		return status.Errorf(codes.FailedPrecondition, "wake watcher: %v", err)
+	}
+	if watcher == nil {
+		return status.Error(codes.FailedPrecondition, "wake watcher disabled")
+	}
+	// Emit current (last) when not since_last
+	if !req.GetSinceLast() {
+		if ts := watcher.LastWake(); !ts.IsZero() {
+			_ = stream.Send(&voicepb.WakeEvent{UnixMs: ts.UnixMilli(), Source: watcher.Source(), Kind: watcher.Kind()})
+		}
+	}
+	// Run watcher in background and forward events
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() { _ = watcher.Run(cctx) }()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case ts, ok := <-watcher.Events():
+			if !ok {
+				return nil
+			}
+			if err := stream.Send(&voicepb.WakeEvent{UnixMs: ts.UnixMilli(), Source: watcher.Source(), Kind: watcher.Kind()}); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 // AddrFromEnv returns the listening address for the service.
 // VOICE_SERVICE_ADDR takes precedence; VOICE_SERVICE_HOST/PORT are fallback; default ":59052".
 func AddrFromEnv() string {
-    if v := os.Getenv("VOICE_SERVICE_ADDR"); v != "" {
-        return v
-    }
-    host := os.Getenv("VOICE_SERVICE_HOST")
-    if host == "" {
-        host = "0.0.0.0"
-    }
-    port := os.Getenv("VOICE_SERVICE_PORT")
-    if port == "" {
-        port = "59052"
-    }
-    return net.JoinHostPort(host, port)
+	if v := os.Getenv("VOICE_SERVICE_ADDR"); v != "" {
+		return v
+	}
+	host := os.Getenv("VOICE_SERVICE_HOST")
+	if host == "" {
+		host = "0.0.0.0"
+	}
+	port := os.Getenv("VOICE_SERVICE_PORT")
+	if port == "" {
+		port = "59052"
+	}
+	return net.JoinHostPort(host, port)
 }
 
 // TempWAVPath returns a path hint for tests; not used by production.

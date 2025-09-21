@@ -3,102 +3,112 @@
 package webrtc
 
 import (
-    "context"
-    "io"
-    "strings"
+	"context"
+	"io"
+	"strings"
 
-    pionwebrtc "github.com/pion/webrtc/v3"
-    // rtp imported in audio_dsp.go helpers
-    gopus "layeh.com/gopus"
+	pionwebrtc "github.com/pion/webrtc/v3"
+	// rtp imported in audio_dsp.go helpers
+	gopus "layeh.com/gopus"
 )
 
 // pionIngest implements Ingest using pion/webrtc.
 type pionIngest struct {
-    api    *pionwebrtc.API
-    pc     *pionwebrtc.PeerConnection
-    cfg    IngestConfig
-    handle PCMChunkHandler
+	api    *pionwebrtc.API
+	pc     *pionwebrtc.PeerConnection
+	cfg    IngestConfig
+	handle PCMChunkHandler
 }
 
 // NewIngest constructs a pion/webrtc-backed ingest when built with the 'webrtc' tag.
 func NewIngest(cfg IngestConfig, handler PCMChunkHandler) (Ingest, error) {
-    s := &pionIngest{cfg: cfg, handle: handler}
-    m := pionwebrtc.MediaEngine{}
-    // Register minimal audio codecs (Opus for transport; we will decode to PCM via RTP depay if needed)
-    if err := m.RegisterDefaultCodecs(); err != nil {
-        return nil, err
-    }
-    api := pionwebrtc.NewAPI(pionwebrtc.WithMediaEngine(&m))
-    s.api = api
-    return s, nil
+	s := &pionIngest{cfg: cfg, handle: handler}
+	m := pionwebrtc.MediaEngine{}
+	// Register minimal audio codecs (Opus for transport; we will decode to PCM via RTP depay if needed)
+	if err := m.RegisterDefaultCodecs(); err != nil {
+		return nil, err
+	}
+	api := pionwebrtc.NewAPI(pionwebrtc.WithMediaEngine(&m))
+	s.api = api
+	return s, nil
 }
 
 // Offer accepts a remote SDP offer (as text) and returns a local SDP answer (as text reader).
 func (s *pionIngest) Offer(ctx context.Context, remote io.Reader) (io.Reader, error) {
-    // Create a new PeerConnection per session
-    pc, err := s.api.NewPeerConnection(pionwebrtc.Configuration{})
-    if err != nil {
-        return nil, err
-    }
-    s.pc = pc
+	// Create a new PeerConnection per session
+	pc, err := s.api.NewPeerConnection(pionwebrtc.Configuration{})
+	if err != nil {
+		return nil, err
+	}
+	s.pc = pc
 
-    // On incoming tracks, decode Opus → PCM16 and feed handler in small chunks.
-    pc.OnTrack(func(track *pionwebrtc.TrackRemote, _ *pionwebrtc.RTPReceiver) {
-        if track.Kind() != pionwebrtc.RTPCodecTypeAudio {
-            return
-        }
-        codec := track.Codec()
-        // Default WebRTC Opus clock is 48 kHz
-        srcRate := int(codec.ClockRate)
-        if srcRate == 0 {
-            srcRate = 48000
-        }
-        // Assume mono from mic unless SDP signals stereo explicitly.
-        srcChannels := 1
-        // Create Opus decoder
-        dec, err := gopus.NewDecoder(48000, srcChannels)
-        if err != nil {
-            // Can't surface to caller easily here; drop track
-            return
-        }
-        // Use ReadRTP to obtain payloads in order; keep a small buffer for PCM
-        // and forward after resampling to target cfg.
-        for ctx.Err() == nil {
-            pkt, _, err := track.ReadRTP()
-            if err != nil {
-                return
-            }
-            // Only handle Opus
-            if !strings.EqualFold(codec.MimeType, pionwebrtc.MimeTypeOpus) {
-                continue
-            }
-            pcm, err := decodeOpusPacket(dec, pkt)
-            if err != nil {
-                // skip corrupt packet
-                continue
-            }
-            // Resample/mix to desired output
-            out := resampleMixPCM16(pcm, srcRate, srcChannels, s.cfg.SampleRate, s.cfg.Channels)
-            if len(out) == 0 {
-                continue
-            }
-            // Fire-and-forget; handler decides on aggregation/cadence
-            _ = s.handle(out)
-        }
-    })
+	// On incoming tracks, decode Opus → PCM16 and feed handler in small chunks.
+	pc.OnTrack(func(track *pionwebrtc.TrackRemote, _ *pionwebrtc.RTPReceiver) {
+		if track.Kind() != pionwebrtc.RTPCodecTypeAudio {
+			return
+		}
+		codec := track.Codec()
+		// Default WebRTC Opus clock is 48 kHz
+		srcRate := int(codec.ClockRate)
+		if srcRate == 0 {
+			srcRate = 48000
+		}
+		// Assume mono from mic unless SDP signals stereo explicitly.
+		srcChannels := 1
+		// Create Opus decoder
+		dec, err := gopus.NewDecoder(48000, srcChannels)
+		if err != nil {
+			// Can't surface to caller easily here; drop track
+			return
+		}
+		// Use ReadRTP to obtain payloads in order; keep a small buffer for PCM
+		// and forward after resampling to target cfg.
+		for ctx.Err() == nil {
+			pkt, _, err := track.ReadRTP()
+			if err != nil {
+				return
+			}
+			// Only handle Opus
+			if !strings.EqualFold(codec.MimeType, pionwebrtc.MimeTypeOpus) {
+				continue
+			}
+			pcm, err := decodeOpusPacket(dec, pkt)
+			if err != nil {
+				// skip corrupt packet
+				continue
+			}
+			// Resample/mix to desired output
+			out := resampleMixPCM16(pcm, srcRate, srcChannels, s.cfg.SampleRate, s.cfg.Channels)
+			if len(out) == 0 {
+				continue
+			}
+			// Fire-and-forget; handler decides on aggregation/cadence
+			_ = s.handle(out)
+		}
+	})
 
-    // Read remote SDP
-    var b strings.Builder
-    if _, err := io.Copy(&b, remote); err != nil { return nil, err }
-    offer := pionwebrtc.SessionDescription{Type: pionwebrtc.SDPTypeOffer, SDP: b.String()}
-    if err := pc.SetRemoteDescription(offer); err != nil { return nil, err }
-    answer, err := pc.CreateAnswer(nil)
-    if err != nil { return nil, err }
-    if err := pc.SetLocalDescription(answer); err != nil { return nil, err }
-    return strings.NewReader(answer.SDP), nil
+	// Read remote SDP
+	var b strings.Builder
+	if _, err := io.Copy(&b, remote); err != nil {
+		return nil, err
+	}
+	offer := pionwebrtc.SessionDescription{Type: pionwebrtc.SDPTypeOffer, SDP: b.String()}
+	if err := pc.SetRemoteDescription(offer); err != nil {
+		return nil, err
+	}
+	answer, err := pc.CreateAnswer(nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := pc.SetLocalDescription(answer); err != nil {
+		return nil, err
+	}
+	return strings.NewReader(answer.SDP), nil
 }
 
 func (s *pionIngest) Close() error {
-    if s.pc != nil { _ = s.pc.Close() }
-    return nil
+	if s.pc != nil {
+		_ = s.pc.Close()
+	}
+	return nil
 }

@@ -1,9 +1,9 @@
 package webrtc
 
 import (
-    "context"
-    "errors"
-    "io"
+	"context"
+	"errors"
+	"io"
 )
 
 // ErrNotSupported is returned when WebRTC support is not compiled in.
@@ -11,9 +11,9 @@ var ErrNotSupported = errors.New("webrtc: not supported (build without 'webrtc' 
 
 // IngestConfig configures a WebRTC audio ingress.
 type IngestConfig struct {
-    // Target sample rate/channels for downstream STT pipeline
-    SampleRate int
-    Channels   int
+	// Target sample rate/channels for downstream STT pipeline
+	SampleRate int
+	Channels   int
 }
 
 // PCMChunkHandler receives raw PCM frames (16-bit LE) for further processing.
@@ -22,10 +22,9 @@ type PCMChunkHandler func(pcm []byte) error
 
 // Ingest represents a WebRTC audio session that delivers PCM to a handler.
 type Ingest interface {
-    // Serve answers or ICE candidates to the remote peer as needed.
-    // Implementations may expose SDP via returned Reader (e.g., a JSON blob).
-    Offer(ctx context.Context, remote io.Reader) (local io.Reader, err error)
-    // Close tears down the underlying transports.
-    Close() error
+	// Serve answers or ICE candidates to the remote peer as needed.
+	// Implementations may expose SDP via returned Reader (e.g., a JSON blob).
+	Offer(ctx context.Context, remote io.Reader) (local io.Reader, err error)
+	// Close tears down the underlying transports.
+	Close() error
 }
-

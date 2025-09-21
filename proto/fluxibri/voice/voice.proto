@@ -30,6 +30,12 @@ service VoiceService {
 
   // Wake events stream: emits wake timestamps and sources for dashboards/UIs.
   rpc WakeEvents(WakeEventsRequest) returns (stream WakeEvent);
+
+  // WebRTC SDP negotiation via gRPC (optional; alternative to HTTP signaling).
+  // Clients send a browser SDP offer and receive an SDP answer. Implementations
+  // may keep the underlying PeerConnection alive internally. The returned
+  // session_id can be used for diagnostics or optional teardown in future RPCs.
+  rpc NegotiateWebRTC(WebRTCOffer) returns (WebRTCAnswer);
 }
 
 enum AudioEncoding {
@@ -130,3 +136,7 @@ message WakeEvent {
   string source = 2;                // source path or identifier
   string kind = 3;                  // implementation kind (e.g., "file")
 }
+
+// WebRTC signaling payloads (SDP text).
+message WebRTCOffer { string sdp = 1; }
+message WebRTCAnswer { string sdp = 1; string session_id = 2; }
