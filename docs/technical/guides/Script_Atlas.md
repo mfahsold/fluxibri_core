@@ -16,6 +16,7 @@ _A bright trill rallies the nestlings for launch._
 | --- | --- | --- | --- |
 | `scripts/bootstrap/quickstart.sh` | Full developer provisioning (modules, llama.cpp, Redis, tests) | Direct CLI, docs, CI smoke; `scripts/quickstart.sh` remains as wrapper | Primary onboarding path; mixes provisioning, build, and verification logic. |
 | `scripts/bootstrap/setup_llama_cpp.sh` | Build/install llama.cpp archives & pkg-config data | `bootstrap/quickstart.sh`, `build/build_everything.sh`, manual | Exports selected LTO/OpenMP flags via shared lib helpers. |
+| `scripts/bootstrap/setup_whisper_mini.sh` | Download Whisper.cpp binary + small GGML model; write `.env.local` | `bootstrap/quickstart.sh` (guided), manual | Sets WHISPER_BIN/WHISPER_MODEL_PATH and 16 kHz mono defaults; prints Voice status. |
 | `scripts/bootstrap/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `bootstrap/quickstart.sh`, docs | Uses shared sudo/env helpers; overlaps with `checks/check_go_version.sh`. |
 | `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `build/build_everything.sh`, `ops/start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
 | `scripts/checks/tui_preflight.sh` | Minimal preflight for the TUI (build CLI, install packages, verify env, bake Docker images) | Developers before `fluxibri up` | Delegates installs/checks to Go commands; keeps TUI flows DRY. `fluxibri up --preflight` wraps the same routine inside the CLI and now exposes `--preflight-skip-stack-build` for image control. |
@@ -28,6 +29,8 @@ _A bright trill rallies the nestlings for launch._
 | `scripts/ops/setup_conky.sh` | Configure Conky dashboards | manual | Rarely used; candidate for optional extras. |
 | `scripts/ops/harden_system_redis.sh` | Apply Redis hardening from `.env` | `bootstrap/quickstart.sh`, docs | Part of runtime ops but tightly coupled to bootstrap. |
 | `scripts/bootstrap/setup_hf_cli.sh` | Install Hugging Face CLI | manual | Adjacent to model management. |
+| `scripts/k3s/install_k3s.sh` | Install single-node k3s server | quickstart (`--k3s-prepare`), manual | Idempotent; reuses upstream installer. |
+| `scripts/k3s/prepare_node.sh` | Prepare storage + registries for k3s | quickstart (`--k3s-prepare`) | Applies `deploy/k3s/storage-local.yaml`, updates `registries.yaml` when present. |
 
 **Takeaway:** Bootstrap scripts handle environment provisioning but share duplicated installers, logging, and env detection that we can centralise.
 

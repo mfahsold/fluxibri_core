@@ -19,6 +19,45 @@ GO_BIN=${GO_BINARY:-go}
 PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 cd "$(flux_repo_root)"
 
+# Helper: check if a binary is newer than all source files in given paths.
+# Usage: up_to_date BIN PATH... (files or directories)
+up_to_date() {
+  local bin="$1"; shift || true
+  [[ -x "$bin" ]] || return 1
+  local p
+  for p in "$@"; do
+    if [[ -d "$p" ]]; then
+      # any Go file or go.mod/sum newer than bin triggers rebuild
+      if find "$p" \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -type f -newer "$bin" -print -quit | grep -q .; then
+        return 1
+      fi
+    elif [[ -f "$p" ]]; then
+      [[ "$p" -nt "$bin" ]] && return 1
+    fi
+  done
+  return 0
+}
+
+# Helper: build Go binary only when needed
+build_go_bin() {
+  local title="$1"; shift
+  local out="$1"; shift
+  local tags="$1"; shift
+  local pkg="$1"; shift
+  local arch="$($GO_BIN env GOARCH)"
+  local libdir="third_party/llama.cpp/build/$arch"
+  local check_paths=(cmd pkg go.mod go.sum "$libdir/libllama.a" "$libdir/libggml-cpu.a" "$libdir/libggml.a" "$libdir/libggml-base.a")
+  if up_to_date "$out" "${check_paths[@]}"; then
+    echo "↺ $title up to date — skipping build"
+    return 0
+  fi
+  local cmd=("$GO_BIN" build -o "$out")
+  if [[ -n "$tags" ]]; then
+    cmd=("$GO_BIN" build -tags "$tags" -o "$out")
+  fi
+  flux_run_step "$title" "${cmd[@]}" "$pkg"
+}
+
 # Optional transcript logging (enabled by default)
 if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
   mkdir -p logs
@@ -29,10 +68,22 @@ if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
 fi
 
 start_model_server=0
+ENABLE_WEBRTC=0
+DO_K3S_PREP=0
+DO_K3S_APPLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --start-model-server)
       start_model_server=1
+      ;;
+    --webrtc)
+      ENABLE_WEBRTC=1
+      ;;
+    --k3s-prepare)
+      DO_K3S_PREP=1
+      ;;
+    --k3s-apply)
+      DO_K3S_APPLY=1
       ;;
     --no-tests)
       RUN_TESTS=0
@@ -48,7 +99,7 @@ while [[ $# -gt 0 ]]; do
       PREPARE_ONLY=1
       ;;
     *)
-      echo "Usage: $0 [--start-model-server] [--no-tests] [--no-redis] [--energy-profile {eco|balanced|turbo}] [--prepare-only]" >&2
+      echo "Usage: $0 [--start-model-server] [--webrtc] [--k3s-prepare] [--k3s-apply] [--no-tests] [--no-redis] [--energy-profile {eco|balanced|turbo}] [--prepare-only]" >&2
       exit 1
       ;;
   esac
@@ -65,8 +116,26 @@ if (( PREPARE_ONLY )); then START_REDIS=0; fi
 echo "▶ go mod tidy"
 $GO_BIN mod tidy
 
-echo "▶ building fluxibri CLI"
-CGO_ENABLED=1 $GO_BIN build -tags llama -o fluxibri ./cmd/fluxibri
+echo "▶ building fluxibri CLI (minimal, no llama tag)"
+# Build a minimal CLI first so we can run install/check flows before llama.cpp is built.
+if up_to_date ./fluxibri cmd pkg go.mod go.sum; then
+  echo "↺ fluxibri (minimal) up to date — skipping build"
+else
+  $GO_BIN build -o fluxibri ./cmd/fluxibri
+fi
+
+# If WebRTC ingest is requested, ensure libopus is present on Debian/Ubuntu.
+if (( ENABLE_WEBRTC )); then
+  if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+    missing_pkgs=()
+    dpkg -s libopus0 >/dev/null 2>&1 || missing_pkgs+=(libopus0)
+    dpkg -s libopus-dev >/dev/null 2>&1 || missing_pkgs+=(libopus-dev)
+    if (( ${#missing_pkgs[@]} )); then
+      echo "▶ installing WebRTC audio deps: ${missing_pkgs[*]}"
+      if [[ $EUID -ne 0 ]]; then sudo apt-get update -y; sudo apt-get install -y "${missing_pkgs[@]}"; else apt-get update -y; apt-get install -y "${missing_pkgs[@]}"; fi
+    fi
+  fi
+fi
 
 # 2) Fetch submodules when missing
 echo "▶ ensuring submodules"
@@ -77,12 +146,19 @@ if [[ ${FETCH_LATEST_LLAMA:-1} -eq 1 ]]; then
   git submodule update --remote --recursive third_party/llama.cpp
 fi
 
-# 3) Install system prerequisites
+# 3) Install system prerequisites (only if checks fail)
 if [[ "${QUICKSTART_SKIP_INSTALL:-0}" == "1" ]]; then
   echo "▶ skipping system prerequisite install (QUICKSTART_SKIP_INSTALL=1)"
 else
-  echo "▶ installing prerequisites"
-  ./fluxibri install --yes
+  echo "▶ checking prerequisites"
+  if ./fluxibri check --strict -v; then
+    echo "✅ prerequisites OK — skipping install"
+  else
+    echo "▶ installing prerequisites (check failed)"
+    ./fluxibri install --yes
+    echo "▶ re-checking prerequisites"
+    ./fluxibri check --strict -v || echo "⚠️  environment check still reports issues; continuing"
+  fi
 fi
 
 # Apply optional energy profile early (writes .env.local)
@@ -179,6 +255,16 @@ mkdir -p local_env
 flux_run_step_sh "Writing llama CGO flags" "$GO_BIN run ./cmd/llama_flags > local_env/llama_env.sh"
 source local_env/llama_env.sh
 
+# Rebuild fluxibri with llama tag now that llama.cpp and pkg-config are ready (only when needed)
+PKG_OK=1
+if ! $PKGCONFIG_BIN --exists llama >/dev/null 2>&1; then PKG_OK=0; fi
+if up_to_date ./fluxibri cmd pkg go.mod go.sum "$pkgdir/llama.pc" && (( PKG_OK == 1 )); then
+  echo "↺ fluxibri (llama) up to date — skipping rebuild"
+else
+  echo "▶ rebuilding fluxibri CLI with -tags llama"
+  CGO_ENABLED=1 $GO_BIN build -tags llama -o fluxibri ./cmd/fluxibri
+fi
+
 if check_output=$($GO_BIN run ./cmd/check_llama_env 2>&1); then
   status=0
 else
@@ -224,16 +310,35 @@ if ! ./fluxibri check --quiet; then
   ./fluxibri check --quiet || exit 1
 fi
 
-# 6) Run unit tests
+# 6) Run unit tests (only when sources changed since last run)
 if (( ${ran_tests:-0} == 0 )) && (( RUN_TESTS )); then
-  flux_run_step "Running unit tests (-tags llama)" env NO_DOTENV=1 CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+  stamp="logs/.tests_stamp"
+  need_tests=1
+  if [[ -f "$stamp" ]]; then
+    if ! find cmd pkg proto -type f -name '*.go' -newer "$stamp" -print -quit | grep -q . && \
+       ! find . -maxdepth 1 -type f \( -name 'go.mod' -o -name 'go.sum' \) -newer "$stamp" -print -quit | grep -q .; then
+      need_tests=0
+    fi
+  fi
+  if (( need_tests )); then
+    flux_run_step "Running unit tests (-tags llama)" env NO_DOTENV=1 CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+    touch "$stamp"
+  else
+    echo "↺ sources unchanged — skipping unit tests"
+  fi
 else
   echo "ℹ️  Skipping unit tests (RUN_TESTS=$RUN_TESTS, ran_tests=$ran_tests)"
 fi
 
-# 7) Build binaries
-flux_run_step "Building llama_runner" $GO_BIN build -tags llama -o llama_runner ./cmd/llama_runner
-flux_run_step "Building menu CLI" $GO_BIN build -tags llama -o menu ./cmd/menu
+# 7) Build binaries (only when needed)
+build_go_bin "Building llama_runner" llama_runner "llama" ./cmd/llama_runner
+build_go_bin "Building menu CLI" menu "llama" ./cmd/menu
+# Build voice_service (gRPC bridge for voice pipeline) after llama is ready
+vs_tags="llama"
+if (( ENABLE_WEBRTC )); then
+  vs_tags+=" ,webrtc"
+fi
+build_go_bin "Building voice_service" voice_service "$vs_tags" ./cmd/voice_service
 
 # 8) Install dependencies
 if ! command -v pre-commit >/dev/null; then
@@ -258,9 +363,53 @@ flux_run_step "Refreshing model env" ./fluxibri --quiet model env --download
 # 10) Verify the CLI
 flux_run_step "Verifying CLI help" ./fluxibri --help
 
+# Voice prerequisites (optional guided setup)
+ensure_voice_ready() {
+  local bin="${WHISPER_BIN:-}"
+  local model="${WHISPER_MODEL_PATH:-}"
+  local need=0
+  [[ -z "$bin" || ! -x "$bin" ]] && need=1
+  [[ -z "$model" || ! -f "$model" ]] && need=1
+  if (( need )); then
+    echo "⚠️  Voice prerequisites missing (WHISPER_BIN/WHISPER_MODEL_PATH)."
+    if [[ "${QUICKSTART_SETUP_VOICE:-0}" == "1" ]]; then
+      scripts/bootstrap/setup_whisper_mini.sh || true
+    else
+      echo -n "Install Whisper Mini now (binary + small model)? [y/N] "
+      read -r ans || true
+      case "${ans:-N}" in
+        y|Y) scripts/bootstrap/setup_whisper_mini.sh || true ;;
+        *) echo "Skipping voice setup (see docs/technical/guides/Whisper_Mini_Setup.md)" ;;
+      esac
+    fi
+    # Load env updated by the helper for subsequent status step
+    flux_load_dotenv .env.local
+  fi
+}
+ensure_voice_ready
+
+# Voice pipeline preflight — prints readiness and common issues (no hard fail)
+echo "▶ voice pipeline status"
+if ./fluxibri voice status --json >/dev/null 2>&1; then
+  ./fluxibri voice status || true
+else
+  echo "ℹ️  Voice status helper unavailable in this build; skip"
+fi
+
 if (( start_model_server )); then
   echo "▶ starting model server"
   $GO_BIN run ./cmd/model_server &
+fi
+
+# Optional k3s preparation and manifest apply helpers
+if (( DO_K3S_PREP )); then
+  echo "▶ preparing k3s single-node (install + storage PVCs)"
+  bash scripts/k3s/install_k3s.sh || true
+  bash scripts/k3s/prepare_node.sh || true
+fi
+if (( DO_K3S_APPLY )); then
+  echo "▶ applying k3s manifests (redis, orchestrator, worker-small, voice-service)"
+  ./fluxibri install stack --mode k3s --apply --build=false --push=false || true
 fi
 
 # 11) Start the development stack (unless prepare-only)

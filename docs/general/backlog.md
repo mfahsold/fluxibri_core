@@ -33,7 +33,18 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
   - Stand up the Raspberry Pi 5 as both K3s control plane and baseline CPU worker, wiring Honey Badger telemetry and power auction policies so GPU nodes only wake when surplus energy is available.
   - Containerise orchestrator, retriever, Honey Badger, and the new voice worker with shared FluxShare mounts and Redis so the cluster can be deployed reproducibly via `fluxibri up` or K3s manifests.
 - **Specific maneuvers:**
-  - Implement the Go voice worker that wraps Whisper.cpp, Silero VAD, LibreTranslate, and Piper through gRPC endpoints, delivering transcripts plus confidence metrics to `QueueVoice` callers.
+- Implement the Go voice worker that wraps Whisper.cpp, Silero VAD, LibreTranslate, and Piper through gRPC endpoints, delivering transcripts plus confidence metrics to `QueueVoice` callers.
+
+- WebRTC + Streaming Voice (new)
+  - [ ] Implement `VoiceService.TranscribeStream` with partial transcript events.
+  - [x] Decode Opus from WebRTC (Pion) to 16‑kHz mono PCM and resample if needed. (behind `-tags webrtc`)
+  - [ ] Integrate VAD to segment utterances and finalize transcripts.
+    - Note: Added lightweight energy‑based VAD as a fallback; Silero‑VAD integration pending.
+  - [ ] Implement `SynthesizeSpeech` via Piper; return WAV or stream over WebRTC.
+  - [ ] Implement `ProcessVoiceOrder` (grammar‑first + LLM fallback) with domain lexicon config.
+  - [ ] Reduce queue latency (shorter Redis XREAD block) and token flush interval (≈50–80 ms).
+  - [x] UI signaling: HTTP endpoint to exchange SDP offer/answer. Minimal browser demo at `/demo`. Datachannel for partials pending.
+  - [ ] K3s manifests for orchestrator/voice/UI + shared model volume; optional Prometheus scrape.
   - Refactor Speakeasy’s cafe backend into a standalone order microservice with grammar-first intent parsing and a Fluxibri LLM fallback path for low-confidence transcripts.
   - Extend the orchestrator routing tables so voice tasks can escalate from micro workers to GPU workers based on Honey Badger’s budget decisions and task complexity signals.
   - Ship setup scripts that preload shared model assets (Whisper, Argos packs, Piper voices, micro LLM weights) into `/mnt/fluxibri-models`, with integrity checks for Pi and amd64 nodes.

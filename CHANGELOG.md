@@ -7,6 +7,16 @@ updated: 2026-09-17
 # Changelog
 
 ## [Unreleased]
+- DX: Quickstart gains `--webrtc` to install libopus and build `voice_service` with `-tags webrtc`; adds `--k3s-prepare` and `--k3s-apply` to install k3s, create local PVCs and apply manifests in one go. (`scripts/bootstrap/quickstart.sh`, `scripts/k3s/*`)
+- K3s: Added `deploy/k3s/voice-service.yaml` (gRPC + optional WebRTC signaling) and local-path PVCs via `deploy/k3s/storage-local.yaml`. Included voice service in `fluxibri install stack --mode k3s`. (`deploy/k3s/*`, `cmd/fluxibri/install_stack.go`)
+- Containers: New `infra/docker/go/voice_service.Dockerfile` with optional `BUILD_TAGS` (e.g., `webrtc`) and libopus runtime; build/push wired into `scripts/build/docker_build_and_push_all.sh`. (`infra/docker/go/voice_service.Dockerfile`, `scripts/build/docker_build_and_push_all.sh`)
+- Installers: Debian/Ubuntu package list now includes `libopus0` and `libopus-dev` for WebRTC ingest. (`cmd/fluxibri/main.go`)
+- New: WebRTC ingest (behind `-tags webrtc`) now decodes Opus RTP to 16 kHz mono PCM via libopus (`layeh.com/gopus`), includes a lightweight resampler, and wires a basic energy‑based VAD to segment utterances for downstream STT. Also ships a minimal browser demo page at `/demo` and an HTTP signaling endpoint (`VOICE_SIGNAL_ADDR` → `/webrtc/offer`). (`pkg/voice/webrtc`, `cmd/voice_service`)
+- Changed: Exported a simple WAV writer to reuse in streaming/ingest paths (`pkg/voicesvc/wav.go` → `WAVWriter`).
+- DX: Quickstart is more idempotent: skips install when `check --strict` passes, rebuilds Go binaries only when inputs are newer (sources or `libllama.a`), and runs tests only when sources changed since the last run. (`scripts/bootstrap/quickstart.sh`)
+- DX: Quickstart now builds `voice_service` and prints a voice pipeline readiness summary after setup, so `WHISPER_BIN`/`WHISPER_MODEL_PATH` and `ffmpeg` issues surface early. (`scripts/bootstrap/quickstart.sh`)
+- New: Added `scripts/bootstrap/setup_whisper_mini.sh` to fetch a prebuilt Whisper.cpp binary and a compact GGML model, updating `.env.local` accordingly. Quickstart can invoke it on demand when voice prerequisites are missing. (`scripts/bootstrap/setup_whisper_mini.sh`, `scripts/bootstrap/quickstart.sh`)
+- Docs: Added a Speakeasy ↔ Fluxibri integration plan (gRPC + WebRTC), backlog items for streaming STT/Opus/VAD/TTS, and extended Script Atlas with the new voice setup helper. (`docs/technical/guides/Speakeasy_Integration_Plan.md`, `docs/general/backlog.md`, `docs/technical/guides/Script_Atlas.md`)
 - New: Added a dedicated gRPC VoiceService with Health and TranscribeAudio (blob-based) and a runnable binary at `cmd/voice_service`. The server wraps the existing `pkg/voice` pipeline (`voice.StatusFromEnv`, `Pipeline.Process`) and accepts WAV/LINEAR16 audio bytes. (`cmd/voice_service`, `pkg/voicesvc`)
 - New: Generated Go stubs for `proto/fluxibri/voice/voice.proto` and vendored them into the repo for consumers. (`proto/fluxibri/voice/voice.pb.go`, `proto/fluxibri/voice/voice_grpc.pb.go`)
 - Changed: CLI `fluxibri voice transcribe` now prefers the new `VoiceService.TranscribeAudio` (configurable via `VOICE_SERVICE_ADDR`), with automatic fallback to the orchestrator’s path-based `LLMService.Transcribe` for compatibility. (`cmd/fluxibri/main.go`)
