@@ -1,3 +1,5 @@
+//go:build smoke
+
 package tests
 
 import (
@@ -19,7 +21,7 @@ import (
 )
 
 // TestKeepaliveTimeout verifies that connections drop after the ping timeout.
-func TestKeepaliveTimeout(t *testing.T) {
+func TestSmokeKeepaliveTimeout(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}

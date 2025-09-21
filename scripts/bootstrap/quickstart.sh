@@ -25,6 +25,11 @@ cd "$(flux_repo_root)"
 flux_load_dotenv .env
 flux_load_dotenv .env.local
 
+# Keep llama.cpp quiet during heavy tests unless the user explicitly opts in.
+export LLAMA_LOG_LEVEL="${LLAMA_LOG_LEVEL:-0}"
+export GGML_LOG_LEVEL="${GGML_LOG_LEVEL:-0}"
+# Allow reenabling warnings by exporting LLAMA_ALLOW_WARNINGS=1 before running quickstart.
+
 # Voice prerequisites (default auto-setup; skip with QUICKSTART_SKIP_VOICE=1)
 ensure_voice_ready() {
   local bin="${WHISPER_BIN:-}"
@@ -42,6 +47,63 @@ ensure_voice_ready() {
     fi
     # Load env updated by the helper for subsequent status step
     flux_load_dotenv .env.local
+  fi
+}
+
+gpu_capable() {
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v rocm-smi >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v lspci >/dev/null 2>&1 && lspci | grep -qi '\(vga\|3d\).*\(nvidia\|amd\)'; then
+    return 0
+  fi
+  return 1
+}
+
+install_memvid_prereqs() {
+  # Native memvid encoder relies on qrencode + zbar; install them when missing.
+  local deb_pkgs=(libqrencode-dev libzbar-dev)
+  local rpm_pkgs=(qrencode-devel zbar-devel)
+  if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+    local missing=()
+    local pkg
+    for pkg in "${deb_pkgs[@]}"; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if (( ${#missing[@]} )); then
+      echo "▶ installing memvid native deps: ${missing[*]}"
+      if [[ $EUID -ne 0 ]]; then
+        sudo apt-get update -y
+        sudo apt-get install -y "${missing[@]}"
+      else
+        apt-get update -y
+        apt-get install -y "${missing[@]}"
+      fi
+    fi
+  elif command -v dnf >/dev/null 2>&1; then
+    local missing=()
+    local pkg
+    for pkg in "${rpm_pkgs[@]}"; do
+      rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if (( ${#missing[@]} )); then
+      echo "▶ installing memvid native deps via dnf: ${missing[*]}"
+      sudo dnf install -y "${missing[@]}"
+    fi
+  elif command -v brew >/dev/null 2>&1; then
+    local brew_pkgs=(qrencode zbar)
+    local missing=()
+    local pkg
+    for pkg in "${brew_pkgs[@]}"; do
+      brew list --versions "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if (( ${#missing[@]} )); then
+      echo "▶ installing memvid native deps via Homebrew: ${missing[*]}"
+      brew install "${missing[@]}" || true
+    fi
   fi
 }
 
@@ -77,7 +139,9 @@ ensure_silero_ready() {
   flux_ensure_dir "$(dirname "$model_path")"
 
   if [[ ! -f "$model_path" ]]; then
-    local base_url="${SILERO_VAD_URL:-https://huggingface.co/snakers4/silero-vad/resolve/main/model.onnx}"
+    local base_url="${SILERO_VAD_URL:-https://huggingface.co/snakers4/silero-vad/resolve/main/silero_vad.onnx}"
+    local mirror_url="${SILERO_VAD_MIRROR_URL:-https://raw.githubusercontent.com/snakers4/silero-vad/master/src/silero_vad/data/silero_vad.onnx}"
+    local expected_sha="597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
     local token="${HUGGINGFACE_TOKEN:-${HF_TOKEN:-}}"
     local curl_args=("-fSL")
     if [[ -n "$token" ]]; then
@@ -85,15 +149,35 @@ ensure_silero_ready() {
     fi
 
     flux_log_info "Fetching Silero VAD model"
-    if ! curl "${curl_args[@]}" -o "$model_path" "$base_url"; then
-      # fallback to stable mirror
-      local alt_url="https://raw.githubusercontent.com/snakers4/silero-vad/master/files/silero_vad.onnx"
-      if ! curl -fSL -o "$model_path" "$alt_url"; then
-        flux_log_warn "Failed to download Silero VAD model; falling back to energy VAD"
+    local tmp_model
+    tmp_model="$(mktemp "${TMPDIR:-/tmp}/silero_vad.XXXXXX")"
+
+    if ! curl "${curl_args[@]}" -o "$tmp_model" "$base_url"; then
+      flux_log_warn "Primary Silero download failed (url=${base_url})."
+      if [[ "$base_url" == *"huggingface.co"* && -z "$token" ]]; then
+        flux_log_info "Hugging Face now requires an access token; set HUGGINGFACE_TOKEN or HF_TOKEN to enable direct downloads."
+      fi
+
+      flux_log_info "Trying Silero mirror"
+      if ! curl -fSL -o "$tmp_model" "$mirror_url"; then
+        flux_log_warn "Failed to download Silero VAD model from mirror (url=${mirror_url}); falling back to energy VAD"
+        rm -f "$tmp_model"
         ENABLE_SILERO=0
         return 0
       fi
     fi
+
+    mv "$tmp_model" "$model_path"
+
+    if command -v sha256sum >/dev/null 2>&1 && [[ -z "${SILERO_SKIP_CHECKSUM:-}" ]]; then
+      local actual_sha
+      actual_sha="$(sha256sum "$model_path" | awk '{print $1}')"
+      if [[ "$actual_sha" != "$expected_sha" ]]; then
+        flux_log_warn "Silero VAD checksum mismatch (expected ${expected_sha}, got ${actual_sha}); verify the model source before production use."
+      fi
+    fi
+  else
+    flux_log_info "Silero VAD model already present at ${model_path}"
   fi
 
   if [[ -f "$model_path" ]]; then
@@ -259,6 +343,10 @@ if (( ENABLE_WEBRTC )); then
   fi
 fi
 
+# Ensure native memvid prerequisites (qrencode/zbar) are present so the optional
+# cgo encoder can run without manual package juggling.
+install_memvid_prereqs
+
 # 2) Fetch submodules when missing
 echo "▶ ensuring submodules"
 git submodule sync --recursive
@@ -418,6 +506,8 @@ fi
 mkdir -p local_env
 flux_run_step_sh "Writing llama CGO flags" "$GO_BIN run ./cmd/llama_flags > local_env/llama_env.sh"
 source local_env/llama_env.sh
+export CGO_CFLAGS_ALLOW='-f.*'
+export CGO_LDFLAGS_ALLOW='-f.*'
 
 # Rebuild fluxibri with llama tag now that llama.cpp and pkg-config are ready (only when needed)
 PKG_OK=1
@@ -485,7 +575,15 @@ if (( ${ran_tests:-0} == 0 )) && (( RUN_TESTS )); then
     fi
   fi
   if (( need_tests )); then
-    flux_run_step "Running unit tests (-tags llama)" env NO_DOTENV=1 CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+    default_tests=(./pkg/... ./cmd/api_server ./cmd/orchestrator ./cmd/voice_service ./cmd/worker_big ./cmd/worker_small ./cmd/worker_micro ./tests)
+    tests=()
+    if [[ -n "${QUICKSTART_TEST_TARGETS:-}" ]]; then
+      # shellcheck disable=SC2206  # intentional word splitting for user-provided list
+      tests=(${QUICKSTART_TEST_TARGETS})
+    else
+      tests=("${default_tests[@]}")
+    fi
+    flux_run_step "Running unit tests (-tags llama)" env NO_DOTENV=1 CGO_ENABLED=1 $GO_BIN test -tags llama "${tests[@]}"
     touch "$stamp"
   else
     echo "↺ sources unchanged — skipping unit tests"

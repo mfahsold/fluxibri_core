@@ -1,3 +1,5 @@
+//go:build smoke
+
 package tests
 
 import (
@@ -19,7 +21,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-func TestDevstackRoundTrip(t *testing.T) {
+func TestSmokeDevstackRoundTrip(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}

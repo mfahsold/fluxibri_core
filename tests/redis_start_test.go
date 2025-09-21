@@ -1,3 +1,5 @@
+//go:build smoke
+
 package tests
 
 import (
@@ -12,7 +14,7 @@ import (
 	"github.com/mfahsold/llm_local/testhelpers"
 )
 
-func TestRedisStartScript(t *testing.T) {
+func TestSmokeRedisStartScript(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}

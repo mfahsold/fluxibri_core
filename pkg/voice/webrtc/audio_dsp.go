@@ -77,12 +77,15 @@ func resampleMixPCM16(pcm []int16, srcRate, srcCh, dstRate, dstCh int) []byte {
 		return nil
 	}
 	res := make([]int16, dstLen)
+	step := float64(srcRate) / float64(dstRate)
+	phase := 0.0
 	for i := 0; i < dstLen; i++ {
-		srcIdx := int(math.Round(float64(i) / ratio))
+		srcIdx := int(phase)
 		if srcIdx >= len(mixed) {
 			srcIdx = len(mixed) - 1
 		}
 		res[i] = mixed[srcIdx]
+		phase += step
 	}
 	out := make([]byte, len(res)*2)
 	for i, v := range res {

@@ -33,23 +33,32 @@ type procDone struct{ err error }
 type procExit struct{ err error }
 
 type opModel struct {
-	title     string
-	cmd       *exec.Cmd
-	outR      *bufio.Reader
-	ptyF      *os.File
-	vp        viewport.Model
-	spin      spinner.Model
-	running   bool
-	err       error
-	content   string
-	lineCount int
-	maxLines  int
-	mouseOn   bool
-	inputOn   bool
-	logFile   *os.File
-	logPath   string
-	lastLog   time.Time
-	fellBack  bool
+	title      string
+	cmd        *exec.Cmd
+	outR       *bufio.Reader
+	ptyF       *os.File
+	vp         viewport.Model
+	spin       spinner.Model
+	running    bool
+	err        error
+	content    string
+	lines      []string
+	logBuilder strings.Builder
+	lineCount  int
+	maxLines   int
+	mouseOn    bool
+	inputOn    bool
+	logFile    *os.File
+	logPath    string
+	lastLog    time.Time
+	fellBack   bool
+}
+
+var logReadBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 4096)
+		return &buf
+	},
 }
 
 func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
@@ -66,7 +75,7 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 	if err != nil && logPath != "" {
 		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", logPath, err)
 	}
-	m := opModel{title: title, cmd: cmd, outR: bufio.NewReader(ptyFile), ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath}
+	m := opModel{title: title, cmd: cmd, outR: bufio.NewReader(ptyFile), ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath, lines: make([]string, 0, 512)}
 	if lf != nil {
 		fmt.Fprintf(lf, "%s — %s\n", title, now.Format("20060102-150405"))
 		fmt.Fprintf(lf, "Version: %s\n\n", versionString())
@@ -120,17 +129,11 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case logMsg:
 		wasBottom := m.vp.AtBottom()
 		line := string(msg)
-		m.content += line + "\n"
-		m.vp.SetContent(m.content)
+		m.appendLogLine(line)
 		if m.logFile != nil {
 			_, _ = m.logFile.WriteString(line + "\n")
 		}
 		m.lastLog = time.Now()
-		m.lineCount++
-		if m.lineCount > m.maxLines {
-			m.content, m.lineCount = dropFirstNLines(m.content, 200)
-			m.vp.SetContent(m.content)
-		}
 		if wasBottom {
 			m.vp.GotoBottom()
 		}
@@ -148,8 +151,7 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Fallback to pipes if PTY produced no logs for a few seconds.
 		if m.ptyF != nil && !m.fellBack && (m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second) {
 			// Inform the user in the viewport
-			m.content += "!! No logs received via PTY — falling back to pipes …\n"
-			m.vp.SetContent(m.content)
+			m.appendLogLine("!! No logs received via PTY — falling back to pipes …")
 			// Kill current child and close PTY
 			if m.cmd != nil && processAlive(m.cmd) {
 				_ = m.cmd.Process.Kill()
@@ -265,7 +267,12 @@ func readNext(r *bufio.Reader) tea.Cmd {
 	return func() tea.Msg {
 		// Blocking read loop running in a Bubble Tea command goroutine.
 		// It only returns when data or an error is available to keep the UI responsive.
-		buf := make([]byte, 4096)
+		bufPtr := logReadBufPool.Get().(*[]byte)
+		buf := *bufPtr
+		defer func() {
+			*bufPtr = buf
+			logReadBufPool.Put(bufPtr)
+		}()
 		for {
 			n, err := r.Read(buf)
 			if n > 0 {
@@ -307,6 +314,40 @@ func waitForExit(c *exec.Cmd) tea.Cmd {
 // whether to act (e.g., fallback from PTY to pipes in Quick Up build step).
 func noOutputAfter(d time.Duration) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return noOutputTimeout{} })
+}
+
+func (m *opModel) appendLogLine(line string) {
+	if m.lines == nil {
+		m.lines = make([]string, 0, 512)
+	}
+	m.lines = append(m.lines, line)
+	if len(m.lines) > m.maxLines {
+		drop := 200
+		if drop >= len(m.lines) {
+			drop = len(m.lines) / 2
+			if drop < 1 {
+				drop = 1
+			}
+		}
+		copy(m.lines, m.lines[drop:])
+		m.lines = m.lines[:len(m.lines)-drop]
+		m.lineCount = len(m.lines)
+		m.rebuildLogBuilder()
+	} else {
+		m.logBuilder.WriteString(line)
+		m.logBuilder.WriteByte('\n')
+		m.lineCount = len(m.lines)
+	}
+	m.content = m.logBuilder.String()
+	m.vp.SetContent(m.content)
+}
+
+func (m *opModel) rebuildLogBuilder() {
+	m.logBuilder.Reset()
+	for _, ln := range m.lines {
+		m.logBuilder.WriteString(ln)
+		m.logBuilder.WriteByte('\n')
+	}
 }
 
 // runSelfCheckTUI streams the self-check output.

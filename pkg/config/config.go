@@ -32,6 +32,7 @@ func Load() {
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
+	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -196,6 +197,15 @@ func ClientTimeout() time.Duration {
 		sec = 120
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// DefaultMaxTokens limits LLM responses when callers omit an explicit cap.
+func DefaultMaxTokens() int {
+	max := getInt("LLM_DEFAULT_MAX_TOKENS", 512)
+	if max < 32 {
+		return 32
+	}
+	return max
 }
 
 // BigModelWOLPort returns the UDP port used for Wake-on-LAN.

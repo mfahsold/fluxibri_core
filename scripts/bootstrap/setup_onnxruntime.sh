@@ -40,14 +40,38 @@ warn(){ flux_log_warn "$@"; }
 err(){ flux_log_error "$@"; }
 
 
-# check if library already present
-# check if library already present
-if ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+# Check if library already present without tripping pipefail on SIGPIPE
+onnxruntime_already_present() {
+  local cache
+  cache="$(ldconfig -p 2>/dev/null || true)"
+  if grep -Fq 'libonnxruntime' <<<"$cache"; then
+    return 0
+  fi
+  return 1
+}
+
+if onnxruntime_already_present; then
   if (( FORCE == 0 )); then
     flux_log_success "onnxruntime already installed"
     exit 0
   fi
 fi
+
+gpu_capable(){
+  if [[ "${ONNX_FORCE_GPU:-0}" == "1" ]]; then
+    return 0
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v rocm-smi >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v lspci >/dev/null 2>&1 && lspci | grep -qi '\(vga\|3d\).*\(nvidia\|amd\)'; then
+    return 0
+  fi
+  return 1
+}
 
 install_via_apt(){
   if ! command -v apt-get >/dev/null; then
@@ -59,6 +83,13 @@ install_via_apt(){
   sudo apt-get update -y
 
   local packages=()
+  if gpu_capable; then
+    for pkg in onnxruntime-gpu libonnxruntime-gpu libonnxruntime-providers-cuda1; do
+      if apt-cache show "$pkg" >/dev/null 2>&1; then
+        packages+=("$pkg")
+      fi
+    done
+  fi
   for pkg in onnxruntime onnxruntime-dev libonnxruntime-dev libonnxruntime1; do
     if apt-cache show "$pkg" >/dev/null 2>&1; then
       packages+=("$pkg")

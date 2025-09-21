@@ -46,6 +46,25 @@ var (
 		Name: "orchestrator_model_sync_total",
 		Help: "Number of successful model syncs",
 	}, []string{"model"})
+	PromptChars = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "orchestrator_prompt_chars",
+		Help:    "Rune-length of prompts sent to workers",
+		Buckets: []float64{32, 64, 128, 256, 512, 1024, 2048, 4096, 8192},
+	}, []string{"mode"})
+	ResponseChars = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "orchestrator_response_chars",
+		Help:    "Rune-length of responses returned by workers",
+		Buckets: []float64{32, 64, 128, 256, 512, 1024, 2048, 4096, 8192},
+	}, []string{"mode"})
+	RequestedMaxTokens = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "orchestrator_requested_max_tokens",
+		Help:    "Max token caps requested per generation",
+		Buckets: []float64{32, 64, 128, 256, 512, 768, 1024, 1536, 2048},
+	}, []string{"mode"})
+	ActiveGenerations = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "orchestrator_active_generations",
+		Help: "Concurrent generation jobs handled by the orchestrator",
+	}, []string{"mode"})
 
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -135,6 +154,10 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			VoiceWakeLatency,
 			JobsScheduled,
 			ModelSyncs,
+			PromptChars,
+			ResponseChars,
+			RequestedMaxTokens,
+			ActiveGenerations,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,
