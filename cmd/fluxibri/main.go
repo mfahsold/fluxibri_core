@@ -1423,11 +1423,11 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-        pkgs = append(pkgs,
-            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
-            // WebRTC ingest (pion+gopus) runtime/build deps
-            "libopus0", "libopus-dev",
-        )
+		pkgs = append(pkgs,
+			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+			// WebRTC ingest (pion+gopus) runtime/build deps
+			"libopus0", "libopus-dev",
+		)
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
@@ -1884,65 +1884,69 @@ func RunE() error {
 	voiceStatusCmd.Flags().BoolVar(&voiceStatusJSON, "json", false, "print status as JSON")
 	voiceStatusCmd.Flags().BoolVar(&voiceStatusWatch, "watch", false, "watch status in a live TUI")
 	voiceStatusCmd.Flags().DurationVar(&voiceStatusRefresh, "refresh", 5*time.Second, "refresh interval when watching")
-    voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file for transcription (tries VoiceService, falls back to orchestrator)", Args: cobra.ExactArgs(1),
-        RunE: func(cmd *cobra.Command, args []string) error {
-            // First try the dedicated VoiceService (blob-based).
-            if err := func() error {
-                addr := os.Getenv("VOICE_SERVICE_ADDR")
-                if addr == "" {
-                    host := os.Getenv("VOICE_SERVICE_HOST")
-                    if host == "" { host = "localhost" }
-                    port := os.Getenv("VOICE_SERVICE_PORT")
-                    if port == "" { port = "59052" }
-                    addr = net.JoinHostPort(host, port)
-                }
-                ctx := context.Background()
-                if voiceTimeout > 0 {
-                    var cancel context.CancelFunc
-                    ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
-                    defer cancel()
-                }
-                conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
-                if err != nil {
-                    return err
-                }
-                defer func() { _ = conn.Close() }()
-                vclient := voicepb.NewVoiceServiceClient(conn)
-                // Lightweight health probe to avoid long dial time when service is absent.
-                hctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
-                _, herr := vclient.Health(hctx, &voicepb.HealthRequest{})
-                cancel()
-                if herr != nil {
-                    return herr
-                }
-                data, err := os.ReadFile(args[0])
-                if err != nil {
-                    return err
-                }
-                // Assume WAV/LINEAR16 when file ends with .wav; otherwise still pass as LINEAR16.
-                req := &voicepb.TranscribeAudioRequest{
-                    Audio: &voicepb.AudioBlob{
-                        Data:         data,
-                        Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
-                        SampleRateHz: int32(voiceSampleRate),
-                        Channels:     int32(voiceChannels),
-                    },
-                    HintLanguage: voiceLanguage,
-                }
-                resp, err := vclient.TranscribeAudio(ctx, req)
-                if err != nil {
-                    return err
-                }
-                fmt.Println(strings.TrimSpace(resp.GetTranscript()))
-                return nil
-            }(); err == nil {
-                return nil
-            }
-            addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-            if viper.GetString("ORCHESTRATOR_HOST") == "" {
-                addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-            }
-            conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file for transcription (tries VoiceService, falls back to orchestrator)", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// First try the dedicated VoiceService (blob-based).
+			if err := func() error {
+				addr := os.Getenv("VOICE_SERVICE_ADDR")
+				if addr == "" {
+					host := os.Getenv("VOICE_SERVICE_HOST")
+					if host == "" {
+						host = "localhost"
+					}
+					port := os.Getenv("VOICE_SERVICE_PORT")
+					if port == "" {
+						port = "59052"
+					}
+					addr = net.JoinHostPort(host, port)
+				}
+				ctx := context.Background()
+				if voiceTimeout > 0 {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
+					defer cancel()
+				}
+				conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+				if err != nil {
+					return err
+				}
+				defer func() { _ = conn.Close() }()
+				vclient := voicepb.NewVoiceServiceClient(conn)
+				// Lightweight health probe to avoid long dial time when service is absent.
+				hctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+				_, herr := vclient.Health(hctx, &voicepb.HealthRequest{})
+				cancel()
+				if herr != nil {
+					return herr
+				}
+				data, err := os.ReadFile(args[0])
+				if err != nil {
+					return err
+				}
+				// Assume WAV/LINEAR16 when file ends with .wav; otherwise still pass as LINEAR16.
+				req := &voicepb.TranscribeAudioRequest{
+					Audio: &voicepb.AudioBlob{
+						Data:         data,
+						Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
+						SampleRateHz: int32(voiceSampleRate),
+						Channels:     int32(voiceChannels),
+					},
+					HintLanguage: voiceLanguage,
+				}
+				resp, err := vclient.TranscribeAudio(ctx, req)
+				if err != nil {
+					return err
+				}
+				fmt.Println(strings.TrimSpace(resp.GetTranscript()))
+				return nil
+			}(); err == nil {
+				return nil
+			}
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 			if err != nil {
 				return err
 			}

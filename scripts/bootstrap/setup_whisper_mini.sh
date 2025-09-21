@@ -6,8 +6,8 @@
 # defaults into .env.local and prints a short readiness summary.
 #
 # Defaults target a fast CPU‑only setup:
-#  - binary:  whisper-v1.5.0 for the current arch
-#  - model:   ggml-small.en-q5_1.bin
+#  - binary:  prebuilt whisper CLI when available; otherwise build from source
+#  - model:   ggml-small.en-q5_1.bin (fallback to ggml-base.en.bin if unavailable)
 #  - audio:   16 kHz mono
 set -euo pipefail
 
@@ -16,7 +16,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/../lib/common.sh"
 cd "$(flux_repo_root)"
 
-WHISPER_VER=${WHISPER_VER:-v1.5.0}
+WHISPER_VER=${WHISPER_VER:-v1.6.2}
 MODEL_FILE=${WHISPER_MODEL_FILE:-ggml-small.en-q5_1.bin}
 MODEL_URL=${WHISPER_MODEL_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL_FILE}}
 
@@ -41,27 +41,65 @@ tmpdir=$(mktemp -d)
 cleanup() { rm -rf "$tmpdir"; }
 trap cleanup EXIT
 
-echo "▶ Downloading whisper binary ($WHISPER_VER, $asset_arch)"
+hf_token="${HUGGINGFACE_TOKEN:-${HF_TOKEN:-}}"
+curl_args=("-fSL")
+if [[ -n "$hf_token" ]]; then
+  curl_args+=("-H" "Authorization: Bearer $hf_token")
+fi
+
+echo "▶ Acquiring whisper binary ($asset_arch)"
+have_bin=0
+# Try prebuilt release asset first
 url="https://github.com/ggerganov/whisper.cpp/releases/download/${WHISPER_VER}/whisper-${WHISPER_VER}-${asset_arch}.tar.gz"
 tarball="$tmpdir/whisper.tar.gz"
-if ! curl -fsSL "$url" -o "$tarball"; then
-  flux_log_error "Failed to download $url"
+if curl "${curl_args[@]}" "$url" -o "$tarball"; then
+  tar -xzf "$tarball" -C "$tmpdir"
+  found_bin=$(find "$tmpdir" -type f -name whisper -perm -u+x | head -n1 || true)
+  if [[ -n "$found_bin" ]]; then
+    install -m 0755 "$found_bin" "$bin_dir/whisper"
+    have_bin=1
+  else
+    flux_log_warn "whisper binary not found in release archive; will build from source"
+  fi
+else
+  flux_log_warn "No prebuilt whisper asset at $url; will build from source"
+fi
+
+if (( have_bin == 0 )); then
+  echo "▶ Building whisper.cpp from source"
+  srcdir="$tmpdir/whisper.cpp"
+  git clone --depth 1 https://github.com/ggerganov/whisper.cpp "$srcdir" >/dev/null 2>&1 || git clone https://github.com/ggerganov/whisper.cpp "$srcdir"
+  # Prefer faster build; rely on make default which builds CLI as 'main'
+  make -C "$srcdir" -j"$(nproc || echo 2)"
+  for candidate in \
+    "$srcdir/build/bin/whisper-cli" \
+    "$srcdir/build/bin/main" \
+    "$srcdir/main"; do
+    if [[ -x "$candidate" ]]; then
+      install -m 0755 "$candidate" "$bin_dir/whisper"
+      have_bin=1
+      break
+    fi
+  done
+fi
+
+if (( have_bin == 0 )); then
+  flux_log_error "Failed to acquire a whisper binary (prebuilt and source build both failed)"
   exit 1
 fi
-tar -xzf "$tarball" -C "$tmpdir"
-found_bin=$(find "$tmpdir" -type f -name whisper -perm -u+x | head -n1 || true)
-if [[ -z "$found_bin" ]]; then
-  flux_log_error "whisper binary not found in archive"
-  exit 1
-fi
-install -m 0755 "$found_bin" "$bin_dir/whisper"
 
 echo "▶ Downloading model: $MODEL_FILE"
 dest_model="$model_dir/$MODEL_FILE"
 if [[ ! -f "$dest_model" ]]; then
-  if ! curl -fL "$MODEL_URL" -o "$dest_model"; then
-    flux_log_error "Failed to download model from $MODEL_URL"
-    exit 1
+  if ! curl "${curl_args[@]}" "$MODEL_URL" -o "$dest_model"; then
+    flux_log_warn "Model not found at $MODEL_URL — falling back to ggml-base.en.bin"
+    MODEL_FILE_FALLBACK="ggml-base.en.bin"
+    MODEL_URL_FALLBACK="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL_FILE_FALLBACK}"
+    dest_model="$model_dir/$MODEL_FILE_FALLBACK"
+    if ! curl "${curl_args[@]}" "$MODEL_URL_FALLBACK" -o "$dest_model"; then
+      flux_log_error "Failed to download fallback model from $MODEL_URL_FALLBACK"
+      exit 1
+    fi
   fi
 else
   echo "↺ model exists — skipping download"
@@ -92,4 +130,3 @@ if [[ -x ./fluxibri ]]; then
   flux_load_dotenv .env.local
   ./fluxibri voice status || true
 fi
-

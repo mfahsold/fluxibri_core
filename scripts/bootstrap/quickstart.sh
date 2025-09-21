@@ -9,6 +9,8 @@ RUN_TESTS=1
 START_REDIS=1
 PREPARE_ONLY=0
 ENERGY_PROFILE=""
+ENABLE_SILERO=1
+FETCH_LATEST_LLAMA=${FETCH_LATEST_LLAMA:-0}
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -18,6 +20,110 @@ flux_silence_mise
 GO_BIN=${GO_BINARY:-go}
 PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 cd "$(flux_repo_root)"
+
+# Load existing env to reuse tokens/paths
+flux_load_dotenv .env
+flux_load_dotenv .env.local
+
+# Voice prerequisites (default auto-setup; skip with QUICKSTART_SKIP_VOICE=1)
+ensure_voice_ready() {
+  local bin="${WHISPER_BIN:-}"
+  local model="${WHISPER_MODEL_PATH:-}"
+  local need=0
+  [[ -z "$bin" || ! -x "$bin" ]] && need=1
+  [[ -z "$model" || ! -f "$model" ]] && need=1
+  if (( need )); then
+    echo "⚠️  Voice prerequisites missing (WHISPER_BIN/WHISPER_MODEL_PATH)."
+    if [[ "${QUICKSTART_SKIP_VOICE:-0}" != "1" ]]; then
+      echo "▶ installing Whisper Mini (binary + small model)"
+      scripts/bootstrap/setup_whisper_mini.sh || true
+    else
+      echo "ℹ️  Skipping voice setup (QUICKSTART_SKIP_VOICE=1). See docs/technical/guides/Whisper_Mini_Setup.md"
+    fi
+    # Load env updated by the helper for subsequent status step
+    flux_load_dotenv .env.local
+  fi
+}
+
+persist_env_var() {
+  local key="$1" value="$2"
+  touch .env.local
+  if grep -q "^${key}=" .env.local; then
+    python3 - "$key" "$value" <<'PY'
+import sys
+key, value = sys.argv[1:]
+path = ".env.local"
+lines = []
+with open(path, "r", encoding="utf-8") as f:
+    for line in f:
+        if line.startswith(f"{key}="):
+            lines.append(f"{key}={value}\n")
+        else:
+            lines.append(line)
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(lines)
+PY
+  else
+    printf '%s=%s\n' "$key" "$value" >> .env.local
+  fi
+}
+
+ensure_silero_ready() {
+  if (( ENABLE_SILERO != 1 )); then
+    return 0
+  fi
+  local default_model="models/voice/silero/silero_vad.onnx"
+  local model_path="${SILERO_VAD_MODEL_PATH:-$default_model}"
+  flux_ensure_dir "$(dirname "$model_path")"
+
+  if [[ ! -f "$model_path" ]]; then
+    local base_url="${SILERO_VAD_URL:-https://huggingface.co/snakers4/silero-vad/resolve/main/model.onnx}"
+    local token="${HUGGINGFACE_TOKEN:-${HF_TOKEN:-}}"
+    local curl_args=("-fSL")
+    if [[ -n "$token" ]]; then
+      curl_args+=("-H" "Authorization: Bearer ${token}")
+    fi
+
+    flux_log_info "Fetching Silero VAD model"
+    if ! curl "${curl_args[@]}" -o "$model_path" "$base_url"; then
+      # fallback to stable mirror
+      local alt_url="https://raw.githubusercontent.com/snakers4/silero-vad/master/files/silero_vad.onnx"
+      if ! curl -fSL -o "$model_path" "$alt_url"; then
+        flux_log_warn "Failed to download Silero VAD model; falling back to energy VAD"
+        ENABLE_SILERO=0
+        return 0
+      fi
+    fi
+  fi
+
+  if [[ -f "$model_path" ]]; then
+    local abs="$(flux_abs_path "$model_path")"
+    export SILERO_VAD_MODEL_PATH="$abs"
+    persist_env_var SILERO_VAD_MODEL_PATH "$abs"
+  else
+    ENABLE_SILERO=0
+  fi
+}
+
+get_llama_commit() {
+  git -C third_party/llama.cpp rev-parse HEAD 2>/dev/null || echo ""
+}
+
+get_compiler_major() {
+  local cc="${1:-$(command -v x86_64-linux-gnu-gcc || command -v gcc || command -v cc || true)}"
+  if [[ -z "$cc" ]]; then
+    echo ""
+    return 0
+  fi
+  "$cc" -dumpfullversion 2>/dev/null || "$cc" -dumpversion 2>/dev/null || echo ""
+}
+
+record_llama_stamp() {
+  local stamp="$1" commit="$2" compiler="$3"
+  if [[ -n "$commit" ]]; then
+    printf '%s %s\n' "$commit" "$compiler" >"$stamp"
+  fi
+}
 
 # Helper: check if a binary is newer than all source files in given paths.
 # Usage: up_to_date BIN PATH... (files or directories)
@@ -68,7 +174,8 @@ if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
 fi
 
 start_model_server=0
-ENABLE_WEBRTC=0
+# Enable WebRTC ingest by default; can be disabled via QUICKSTART_SKIP_WEBRTC=1
+ENABLE_WEBRTC=1
 DO_K3S_PREP=0
 DO_K3S_APPLY=0
 while [[ $# -gt 0 ]]; do
@@ -91,6 +198,9 @@ while [[ $# -gt 0 ]]; do
     --no-redis)
       START_REDIS=0
       ;;
+    --no-silero)
+      ENABLE_SILERO=0
+      ;;
     --energy-profile)
       ENERGY_PROFILE=${2:-}
       shift
@@ -99,7 +209,7 @@ while [[ $# -gt 0 ]]; do
       PREPARE_ONLY=1
       ;;
     *)
-      echo "Usage: $0 [--start-model-server] [--webrtc] [--k3s-prepare] [--k3s-apply] [--no-tests] [--no-redis] [--energy-profile {eco|balanced|turbo}] [--prepare-only]" >&2
+      echo "Usage: $0 [--start-model-server] [--webrtc] [--k3s-prepare] [--k3s-apply] [--no-tests] [--no-redis] [--no-silero] [--energy-profile {eco|balanced|turbo}] [--prepare-only]" >&2
       exit 1
       ;;
   esac
@@ -111,6 +221,13 @@ if [[ "${QUICKSTART_SKIP_TESTS:-}" == "1" ]]; then RUN_TESTS=0; fi
 if [[ "${QUICKSTART_SKIP_REDIS:-}" == "1" ]]; then START_REDIS=0; fi
 # In prepare-only mode, do not touch Redis at all
 if (( PREPARE_ONLY )); then START_REDIS=0; fi
+# WebRTC enable/disable via env
+if [[ "${QUICKSTART_SKIP_WEBRTC:-}" == "1" ]]; then ENABLE_WEBRTC=0; fi
+if [[ "${QUICKSTART_ENABLE_WEBRTC:-}" == "1" ]]; then ENABLE_WEBRTC=1; fi
+# K3s prepare via env
+if [[ "${K3S_AUTO_PREP:-}" == "1" ]]; then DO_K3S_PREP=1; fi
+# Silero enable via env
+if [[ "${QUICKSTART_SKIP_SILERO:-}" == "1" ]]; then ENABLE_SILERO=0; fi
 
 # 1) Ensure Go modules
 echo "▶ go mod tidy"
@@ -134,6 +251,11 @@ if (( ENABLE_WEBRTC )); then
       echo "▶ installing WebRTC audio deps: ${missing_pkgs[*]}"
       if [[ $EUID -ne 0 ]]; then sudo apt-get update -y; sudo apt-get install -y "${missing_pkgs[@]}"; else apt-get update -y; apt-get install -y "${missing_pkgs[@]}"; fi
     fi
+  elif command -v brew >/dev/null 2>&1; then
+    if ! brew list --versions opus >/dev/null 2>&1; then
+      echo "▶ installing 'opus' via Homebrew for WebRTC"
+      brew install opus || true
+    fi
   fi
 fi
 
@@ -141,7 +263,7 @@ fi
 echo "▶ ensuring submodules"
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
-if [[ ${FETCH_LATEST_LLAMA:-1} -eq 1 ]]; then
+if [[ ${FETCH_LATEST_LLAMA} -eq 1 ]]; then
   echo "▶ updating submodules to latest revision"
   git submodule update --remote --recursive third_party/llama.cpp
 fi
@@ -159,6 +281,24 @@ else
     echo "▶ re-checking prerequisites"
     ./fluxibri check --strict -v || echo "⚠️  environment check still reports issues; continuing"
   fi
+fi
+
+# Early voice prerequisites + silero setup
+if (( ENABLE_SILERO )); then
+  set +e
+  flux_run_step "Ensuring onnxruntime runtime" scripts/bootstrap/setup_onnxruntime.sh
+  silero_runtime_rc=$?
+  set -e
+  if (( silero_runtime_rc != 0 )); then
+    flux_log_warn "onnxruntime setup failed; disabling Silero VAD (falling back to energy VAD)"
+    ENABLE_SILERO=0
+  fi
+fi
+
+# Early voice prerequisites check (so users see it up front)
+ensure_voice_ready
+if (( ENABLE_SILERO )); then
+  ensure_silero_ready
 fi
 
 # Apply optional energy profile early (writes .env.local)
@@ -206,6 +346,14 @@ fi
 # 5) Build llama.cpp when static libraries are missing and start Redis Stack
 arch=$($GO_BIN env GOARCH)
 libdir="third_party/llama.cpp/build/$arch"
+stamp_file="$libdir/.build_stamp"
+current_commit=$(get_llama_commit)
+compiler_major=$(get_compiler_major)
+stamp_commit=""
+stamp_compiler=""
+if [[ -f "$stamp_file" ]]; then
+  read -r stamp_commit stamp_compiler <"$stamp_file"
+fi
 missing=0
 for l in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
   if [[ ! -f "$libdir/$l" ]]; then
@@ -214,37 +362,53 @@ for l in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
   fi
 done
 extra=()
-if [[ ${FETCH_LATEST_LLAMA:-1} -eq 1 ]]; then
+if [[ ${FETCH_LATEST_LLAMA} -eq 1 ]]; then
   extra+=(--latest)
 fi
 if (( missing )); then
   echo "▶ building llama.cpp"
   scripts/setup_llama_cpp.sh --arch "$arch" "${extra[@]}"
+  build_rc=$?
+  if (( build_rc != 0 )); then
+    flux_die "llama.cpp build failed"
+  fi
+  current_commit=$(get_llama_commit)
+  compiler_major=$(get_compiler_major)
+  record_llama_stamp "$stamp_file" "$current_commit" "$compiler_major"
+  stamp_commit="$current_commit"
+  stamp_compiler="$compiler_major"
 else
-  echo "▶ static libraries present – skipping llama.cpp build"
-  # Detect GCC/CMake toolchain mismatch that causes LTO link failures.
-  # Prefer the actual compiler driver used by CGO on amd64 (x86_64-linux-gnu-gcc)
-  # and fall back to gcc. If no CMake cache exists, rebuild to avoid stale
-  # prebuilt archives compiled with a different LTO plugin.
   cmake_cache="third_party/llama.cpp/build/$arch/CMakeCache.txt"
-  cc_bin="$(command -v x86_64-linux-gnu-gcc || command -v gcc || true)"
-  if [[ ! -f "$cmake_cache" ]]; then
-    echo "ℹ️  No CMake cache found for llama.cpp — rebuilding to ensure toolchain match"
+  need_rebuild=0
+  rebuild_reason=""
+  if [[ ${FETCH_LATEST_LLAMA} -eq 1 ]]; then
+    need_rebuild=1
+    rebuild_reason="FETCH_LATEST_LLAMA=1"
+  elif [[ ! -f "$cmake_cache" ]]; then
+    need_rebuild=1
+    rebuild_reason="CMake cache missing"
+  elif [[ -n "$current_commit" && "$stamp_commit" != "$current_commit" ]]; then
+    need_rebuild=1
+    rebuild_reason="submodule commit changed"
+  elif [[ -n "$compiler_major" && "$stamp_compiler" != "$compiler_major" ]]; then
+    need_rebuild=1
+    rebuild_reason="compiler version changed"
+  fi
+
+  if (( need_rebuild )); then
+    echo "ℹ️  Rebuilding llama.cpp (${rebuild_reason})"
     scripts/setup_llama_cpp.sh --arch "$arch" --force "${extra[@]}"
-  else
-    if [[ -n "$cc_bin" ]]; then
-      cur_gcc=$("$cc_bin" -dumpfullversion 2>/dev/null || "$cc_bin" -dumpversion 2>/dev/null || echo "")
-      cur_major=${cur_gcc%%.*}
-      built_ver=$(awk -F= '/^CMAKE_C_COMPILER_VERSION:/{print $2}' "$cmake_cache" | tr -d '\r')
-      built_major=${built_ver%%.*}
-      if [[ -z "$built_ver" ]]; then
-        echo "ℹ️  CMake cache lacks CMAKE_C_COMPILER_VERSION — rebuilding llama.cpp to avoid LTO mismatch"
-        scripts/setup_llama_cpp.sh --arch "$arch" --force "${extra[@]}"
-      elif [[ -n "$cur_major" && -n "$built_major" && "$cur_major" != "$built_major" ]]; then
-        echo "ℹ️  C compiler major changed (built=$built_ver, current=$cur_gcc) — rebuilding llama.cpp to avoid LTO mismatch"
-        scripts/setup_llama_cpp.sh --arch "$arch" --force "${extra[@]}"
-      fi
+    build_rc=$?
+    if (( build_rc != 0 )); then
+      flux_die "llama.cpp rebuild failed"
     fi
+    current_commit=$(get_llama_commit)
+    compiler_major=$(get_compiler_major)
+    record_llama_stamp "$stamp_file" "$current_commit" "$compiler_major"
+    stamp_commit="$current_commit"
+    stamp_compiler="$compiler_major"
+  else
+    echo "▶ static libraries present – skipping llama.cpp build"
   fi
 fi
 pkgdir="third_party/llama.cpp/build/$arch/install/lib/pkgconfig"
@@ -336,9 +500,28 @@ build_go_bin "Building menu CLI" menu "llama" ./cmd/menu
 # Build voice_service (gRPC bridge for voice pipeline) after llama is ready
 vs_tags="llama"
 if (( ENABLE_WEBRTC )); then
-  vs_tags+=" ,webrtc"
+  vs_tags+=" webrtc"
 fi
-build_go_bin "Building voice_service" voice_service "$vs_tags" ./cmd/voice_service
+if (( ENABLE_SILERO )); then
+  vs_tags+=" onnx"
+fi
+if (( ENABLE_SILERO )); then
+  set +e
+  build_go_bin "Building voice_service" voice_service "$vs_tags" ./cmd/voice_service
+  build_rc=$?
+  set -e
+  if (( build_rc != 0 )); then
+    flux_log_warn "voice_service build with Silero failed; rebuilding without Silero"
+    ENABLE_SILERO=0
+    vs_tags="llama"
+    if (( ENABLE_WEBRTC )); then
+      vs_tags+=" webrtc"
+    fi
+    build_go_bin "Building voice_service" voice_service "$vs_tags" ./cmd/voice_service
+  fi
+else
+  build_go_bin "Building voice_service" voice_service "$vs_tags" ./cmd/voice_service
+fi
 
 # 8) Install dependencies
 if ! command -v pre-commit >/dev/null; then
@@ -359,34 +542,20 @@ if [[ ! -f .env ]]; then
 fi
 
 flux_run_step "Refreshing model env" ./fluxibri --quiet model env --download
+# Ensure llama backend is explicit for services which consult env
+touch .env.local
+if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
+  echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
+fi
 
 # 10) Verify the CLI
 flux_run_step "Verifying CLI help" ./fluxibri --help
 
-# Voice prerequisites (optional guided setup)
-ensure_voice_ready() {
-  local bin="${WHISPER_BIN:-}"
-  local model="${WHISPER_MODEL_PATH:-}"
-  local need=0
-  [[ -z "$bin" || ! -x "$bin" ]] && need=1
-  [[ -z "$model" || ! -f "$model" ]] && need=1
-  if (( need )); then
-    echo "⚠️  Voice prerequisites missing (WHISPER_BIN/WHISPER_MODEL_PATH)."
-    if [[ "${QUICKSTART_SETUP_VOICE:-0}" == "1" ]]; then
-      scripts/bootstrap/setup_whisper_mini.sh || true
-    else
-      echo -n "Install Whisper Mini now (binary + small model)? [y/N] "
-      read -r ans || true
-      case "${ans:-N}" in
-        y|Y) scripts/bootstrap/setup_whisper_mini.sh || true ;;
-        *) echo "Skipping voice setup (see docs/technical/guides/Whisper_Mini_Setup.md)" ;;
-      esac
-    fi
-    # Load env updated by the helper for subsequent status step
-    flux_load_dotenv .env.local
-  fi
-}
+# Voice prerequisites already ensured earlier; keep the function call idempotent
 ensure_voice_ready
+if (( ENABLE_SILERO )); then
+  ensure_silero_ready
+fi
 
 # Voice pipeline preflight — prints readiness and common issues (no hard fail)
 echo "▶ voice pipeline status"
@@ -402,6 +571,10 @@ if (( start_model_server )); then
 fi
 
 # Optional k3s preparation and manifest apply helpers
+# Auto-enable k3s prepare on Raspberry Pi unless explicitly skipped
+if [[ -z "${QUICKSTART_SKIP_K3S:-}" ]] && [[ -r /proc/device-tree/model ]] && grep -qi "raspberry pi" /proc/device-tree/model 2>/dev/null; then
+  DO_K3S_PREP=1
+fi
 if (( DO_K3S_PREP )); then
   echo "▶ preparing k3s single-node (install + storage PVCs)"
   bash scripts/k3s/install_k3s.sh || true
@@ -418,14 +591,38 @@ if (( PREPARE_ONLY )); then
   echo "   Next: run './fluxibri up' and choose Quick Up or Dev Up."
   exit 0
 fi
-mkdir -p logs
-log_file="logs/fluxi.log"
+
 if [[ ${RUN_SMOKE_TESTS:-0} -eq 1 ]]; then
+  mkdir -p logs
+  log_file="logs/fluxi.log"
   RUN_SMOKE_TESTS=0 ./fluxibri devstack --build 2>&1 | tee "$log_file" &
   devstack_pid=$!
   scripts/run_smoke_tests.sh --attach
   kill "$devstack_pid"
   wait "$devstack_pid" 2>/dev/null || true
-else
-  ./fluxibri devstack --build 2>&1 | tee "$log_file"
+  echo
+  echo "✅ Smoke tests complete. Launch the TUI with './fluxibri up' when ready."
+  exit 0
 fi
+
+echo
+echo "▶ launching Fluxibri TUI (./fluxibri up)"
+echo "    - Quick Up: start stack with defaults"
+echo "    - Dev Up: configure settings before boot"
+echo "    - Configure → Voice: set WHISPER_BIN / WHISPER_MODEL_PATH and optional VOICE_SIGNAL_ADDR"
+echo "    - Configure → Environment: set PIPER_BIN / PIPER_MODEL_PATH, ENERGY_MODE, etc."
+echo "    - Tools → Voice Status shows current STT/TTS readiness"
+echo
+
+./fluxibri up
+
+echo
+echo "✅ Quickstart finished. Suggested follow-ups:"
+echo "  - Start voice_service (gRPC + optional WebRTC demo):"
+echo "      VOICE_SIGNAL_ADDR=127.0.0.1:59100 ./voice_service"
+echo "  - Bridge kiosk SDP offers through orchestrator:"
+echo "      export VOICE_SIGNAL_URL=http://127.0.0.1:59100"
+echo "      curl -H 'Content-Type: application/sdp' --data-binary @offer.sdp \
+           http://localhost:9000/api/v1/voice/webrtc/offer > answer.sdp"
+echo "  - Logs: ./fluxibri logs (or TUI → Logs)"
+echo "  - Re-run quickstart with --prepare-only for unattended preparation"
