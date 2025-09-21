@@ -72,9 +72,23 @@ func TestRunProcessesJob(t *testing.T) {
 	}).Err(); err != nil {
 		t.Fatalf("XAdd: %v", err)
 	}
-	msgs, err := rdb.XRange(context.Background(), "jobs.voice", "-", "+").Result()
+	var (
+		msgs []redis.XMessage
+		err  error
+	)
+	deadlineProbe := time.Now().Add(200 * time.Millisecond)
+	for time.Now().Before(deadlineProbe) {
+		msgs, err = rdb.XRange(context.Background(), "jobs.voice", "-", "+").Result()
+		if err == nil && len(msgs) > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	if err != nil {
 		t.Fatalf("XRange: %v", err)
+	}
+	if len(msgs) == 0 {
+		t.Fatal("expected at least one stream entry after XAdd")
 	}
 	if _, ok := msgs[0].Values["data"].(string); !ok {
 		t.Fatalf("unexpected type %T for stream data", msgs[0].Values["data"])

@@ -43,7 +43,7 @@ _A hummingbird beats its wings in steady cadence to forge the airflow._
 | `scripts/build/docker_build_and_push_all.sh` | Build/push Docker images | CI | Shares env handling with build_everything. |
 | `scripts/build/cross_compile.sh` | Cross compile Go binaries | manual | Duplicates toolchain detection from quickstart. |
 | `scripts/checks/run_go_tests.sh` | Execute Go test suites with tags | CI wrappers | Thin wrapper around `go test`. |
-| `scripts/checks/run_smoke_tests.sh` | Launch targeted smoke tests | `bootstrap/quickstart.sh`, CI | Uses shared common helpers. |
+| `scripts/test_smoke.sh` | Launch extended smoke + integration suites (`-tags smoke`, `-tags memvid_integration`) | manual, CI smoke stage | Keeps slow ffmpeg/buildx checks out of the default `go test ./...` loop. |
 | `scripts/extras/run_vllm_benchmark.sh` | Benchmark alt backend | manual experiments | Requires curl/jq/bc. |
 | `scripts/checks/staticcheck.sh` | Invoke staticcheck | pre-commit | Supports `--exclude` flag. |
 | `scripts/checks/dev_precommit.sh` | Batch run lint/test targets | developer convenience | Wraps gofmt, staticcheck, go test. |

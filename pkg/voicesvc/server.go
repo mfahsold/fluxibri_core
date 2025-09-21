@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,6 +31,13 @@ type Server struct {
 	// PipelineFactory builds a Pipeline instance on demand.
 	// Defaults to voice.NewPipelineFromEnv.
 	PipelineFactory func() (*voice.Pipeline, error)
+}
+
+var partialBufferPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 0, 64*1024)
+		return &buf
+	},
 }
 
 // NewServer returns a VoiceService server.
@@ -275,10 +283,11 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 					select {
 					case partialSem <- struct{}{}:
 						// Launch partial in background using a snapshot of current buffer
-						snapshot := make([]byte, len(pcmBuf))
+						snapshot, releaseSnapshot := borrowPartialBuf(len(pcmBuf))
 						copy(snapshot, pcmBuf)
-						go func(sr, ch int) {
+						go func(sr, ch int, buf []byte, release func()) {
 							defer func() { <-partialSem }()
+							defer release()
 							tmpDir := os.TempDir()
 							if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
 								tmpDir = v
@@ -294,7 +303,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 								_ = os.Remove(path)
 								return
 							}
-							if _, err := ww.Write(snapshot); err != nil {
+							if _, err := ww.Write(buf); err != nil {
 								_ = ww.Close()
 								_ = os.Remove(path)
 								return
@@ -312,7 +321,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 								return
 							}
 							_ = stream.Send(&voicepb.TranscriptEvent{Text: res.Transcript, Final: false})
-						}(sampleRate, channels)
+						}(sampleRate, channels, snapshot, releaseSnapshot)
 						lastPartial = time.Now()
 					default:
 						// partial already in progress; skip
@@ -332,6 +341,27 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 		return status.Error(codes.InvalidArgument, "no audio received")
 	}
 	return nil
+}
+
+func borrowPartialBuf(n int) ([]byte, func()) {
+	bufPtr := partialBufferPool.Get().(*[]byte)
+	buf := *bufPtr
+	if cap(buf) < n {
+		buf = make([]byte, n)
+	} else {
+		buf = buf[:n]
+	}
+	*bufPtr = buf
+	released := false
+	release := func() {
+		if released {
+			return
+		}
+		*bufPtr = (*bufPtr)[:0]
+		partialBufferPool.Put(bufPtr)
+		released = true
+	}
+	return buf, release
 }
 
 // SynthesizeSpeech is not yet implemented; TTS pipeline (Piper) integration pending.

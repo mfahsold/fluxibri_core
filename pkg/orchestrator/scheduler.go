@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"sort"
 	"sync/atomic"
 	"time"
 
@@ -84,6 +85,7 @@ func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[stri
 	if len(ties) == 1 {
 		return ties[0], nil
 	}
+	sort.Strings(ties)
 	idx := atomic.AddUint64(&rrCounter, 1) - 1
 	return ties[idx%uint64(len(ties))], nil
 }

@@ -9,12 +9,15 @@ updated: 2025-09-21
 *Wings tilt toward the closest thermals.*
 
 - Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans. Expose a simple `fluxibri energy budget --set` CLI and honour `POWER_BUDGET`. Map ENERGY_MODE to thread/offload profiles (eco/balanced/perf).
+- Serving Plateau Playbooks: Mirror vLLM-style dynamic batching so the orchestrator hovers near ~100 concurrent requests, the point where recent studies saw Joule/req flattening; log achieved concurrency and energy deltas for trending ([arxiv.org]).
+- Orchestrator Spine: Keep Honey Badger always-on as the cluster entrypoint, wire per-worker inventory (model shards, KV cache health, Joules/token envelopes), and formalise routing policies that flip between single-node execution and sharded MoE bursts without client awareness.
 - Retrieval & Knowledge: Plan Warp‑Core vector store (YCbCr compressed embeddings + √N tree) with hybrid BM25+FAISS mode; keep RedisSearch as stable default until Warp‑Core beta. Add rebuild/compaction windows; optional Qdrant backend for remote stores.
-- Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; MoE routing heuristics later; longer context via paged KV where feasible.
+- Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; lock in worker tiers (`large`, `small micro`, `pico`) with MoE routing rules so Honey Badger can mix experts on demand; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; document how voice/chat flows stay on `pico`/`micro` paths while video or research jobs shard onto `large` tiers; longer context via paged KV where feasible.
+- FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
 - Build & Delivery: Spin up a lightweight distributed Buildx pool that emits per-role binaries (worker_voice, bitnet, GPU) with baked tags; push build metadata into the node registry so the orchestrator can schedule features only on compatible revisions.
 - UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
 
-Takeaway: Prioritise energy-impacting ideas and quality upgrades that align with the current code paths; defer UI and marketplace until the core stays measurably efficient.
+Takeaway: Prioritise energy-impacting ideas like concurrency plateaus and FP8 trials while instrumenting the journey; defer UI and marketplace until the core stays measurably efficient.
 
 ## Energy & Network Research Seeds
 *Fresh currents from the latest papers keep our planning agile.*
@@ -22,6 +25,7 @@ Takeaway: Prioritise energy-impacting ideas and quality upgrades that align with
 - Energy-aware Redis pipelines: apply Roque (TU Delft, 2024) to measure dump/pipeline spikes and ship a go-redis helper that batches writes, tunes eviction policies, and flags container overhead before roll-outs.
 - gRPC-first orchestration: codify Georgiou & Štefanič (2021) findings by tracking REST vs gRPC power draw in CI, then default all microservices and build orchestration traffic to Protobuf channels with an opt-out flag only for legacy webhooks.
 - ML scheduling for microservices: prototype a Sinan-inspired controller that watches Redis/gRPC latency, predicts load, and reallocates pods or goroutines to hit QoS and energy targets on dev clusters.
+- Adaptive routing heuristics from EuroMLSys 2025: pair lightweight performance/energy estimators with small/large model gating so we skip energy-heavy CoT and majority voting except when complexity warrants it ([euromlsys.eu]).
 - Edge build caches: adapt EdgeKV (Sonbol et al., 2023) into a Redis Cluster profile that replicates build artefacts near workers, with topology hints carried over gRPC metadata to trim long-haul transfers.
 - CRDT build ledgers: explore a Goronjic (TU Wien, 2024) style CRDT middleware so distributed builds synchronise status without locks while keeping power consumption ~27% lower than transactional approaches.
 - Predictive scaling & QoS: evaluate GIRP (Yuan et al., 2025) multi-task RL to pre-scale workers and Redis pools for nightly build bursts, learning budget vs latency trade-offs from historical telemetry.
@@ -39,6 +43,18 @@ Takeaway: Grounding future experiments in peer-reviewed energy research keeps Fl
 - Hardening track: rehearse failover from GPU to CPU-only voice service, cache essential assets locally, and script kiosk fallback modes that keep touch-first ordering alive whenever the network wavers.
 
 Takeaway: Treating Speakeasy’s voice flow as a modular capability unlocks richer multimodal services, broader device participation, and smarter energy instincts across the whole Fluxibri flock.
+
+## Memvid Horizons
+*An iridescent wingbeat replays the memory reel with new colours.*
+
+- Multi-modal tracks: extend `pkg/memvid/store.go` with typed channels so a single MP4 can bundle text, image CLIP embeddings, audio fingerprints, and micro-video snippets for richer RAG payloads.
+- Metadata-driven recall: surface filters over `pkg/memvid/memory.go` so callers can slice results by source, timestamp, or tenant, mirroring the roadmap in `docs/technical/concepts/MemvidVectorStore.md`.
+- First-class connectors: publish LangChain/LlamaIndex adapters plus a WASM retriever so browsers can query Memvid files locally without backend hops.
+- Trick-play UI: prototype a scrubber that previews snippets while the MP4 plays, giving operators a fast “video debugger” for long-term memory audits.
+- Fleet partitions: codify multi-tenant strategies—either per-file isolation or collection namespaces inside the same store—to keep large deployments tidy.
+- Open spec cadence: finish the Memvid v1.0 format write-up with encryption, Arrow/SQLite index notes, and compatibility tests so third-party tooling stays aligned.
+
+Takeaway: Broadening Memvid’s format and ecosystem lets Fluxibri hand every agent a carry-on memory file that streams, filters, and delights across devices.
 
 ## Green Go Programming Trailmap
 *A thrifty wingbeat keeps the runtime lean.*

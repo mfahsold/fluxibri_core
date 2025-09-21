@@ -79,8 +79,13 @@ func LlamaFlags() (string, string, error) {
 	if openmp == "0" {
 		ld = strings.ReplaceAll(ld, "-fopenmp", "")
 		ld = strings.ReplaceAll(ld, "-lgomp", "")
-	} else if strings.Contains(openmp, "1") && !strings.Contains(ld, "-fopenmp") {
-		ld = strings.TrimSpace(ld + " -fopenmp -lgomp")
+	} else {
+		if !strings.Contains(ld, "-fopenmp") {
+			ld = strings.TrimSpace(ld + " -fopenmp")
+		}
+		if !strings.Contains(ld, "-lgomp") {
+			ld = strings.TrimSpace(ld + " -lgomp")
+		}
 	}
 	return strings.TrimSpace(string(cflags)), ld, nil
 }

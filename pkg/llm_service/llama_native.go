@@ -13,7 +13,15 @@ package llm_service
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include -I${SRCDIR}/../../third_party/llama.cpp/common -I${SRCDIR}/../../third_party/llama.cpp/ggml/include
 #cgo pkg-config: llama
 #include <stdlib.h>
+#include <stdio.h>
 #include "llama.h"
+
+void llama_go_log_squelch(enum ggml_log_level level, const char * text, void * user_data) {
+    if (level >= GGML_LOG_LEVEL_ERROR) {
+        fputs(text, stderr);
+        fflush(stderr);
+    }
+}
 */
 import "C"
 
@@ -21,12 +29,27 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 	"unsafe"
 )
 
+var installLlamaLogOnce sync.Once
+
+func ensureLlamaLogSquelch() {
+	if allow := strings.ToLower(os.Getenv("LLAMA_ALLOW_WARNINGS")); allow == "1" || allow == "true" {
+		return
+	}
+	installLlamaLogOnce.Do(func() {
+		C.llama_log_set((C.ggml_log_callback)(C.llama_go_log_squelch), nil)
+	})
+}
+
 // Load opens the GGUF model at path and returns a context with the new API.
 func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
+	ensureLlamaLogSquelch()
+
 	cPath := C.CString(path)
 	defer C.free(unsafe.Pointer(cPath))
 

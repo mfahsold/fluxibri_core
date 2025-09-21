@@ -8,12 +8,12 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/valyala/fasthttp"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
@@ -43,45 +43,57 @@ func TestChatEndpoint(t *testing.T) {
 		lis.Close()
 	}()
 
-	port := 0
 	addr := lis.Addr().String()
-	// choose free HTTP port
-	httpLis, err := net.Listen("tcp", "127.0.0.1:0")
+	tcpLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("http listen: %v", err)
+		t.Fatalf("port probe: %v", err)
 	}
-	port = httpLis.Addr().(*net.TCPAddr).Port
-	httpLis.Close()
+	port := tcpLis.Addr().(*net.TCPAddr).Port
+	tcpLis.Close()
 
-	cmd := exec.Command(config.GoBinary(), "run", ".")
-	cmd.Env = append(os.Environ(), fmt.Sprintf("ORCHESTRATOR_ADDR=%s", addr), fmt.Sprintf("API_PORT=%d", port))
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("start server: %v", err)
+	ready := make(chan struct{})
+	done := make(chan error, 1)
+	var srv *fasthttp.Server
+	oldListen := listenAndServe
+	listenAndServe = func(addr string, handler fasthttp.RequestHandler) error {
+		srv = &fasthttp.Server{Handler: handler}
+		close(ready)
+		err := srv.ListenAndServe(addr)
+		if err == nil || strings.Contains(err.Error(), "use of closed network connection") {
+			return nil
+		}
+		return err
 	}
-	defer func() { _ = cmd.Process.Kill() }()
+	defer func() {
+		listenAndServe = oldListen
+	}()
 
-	// wait for server ready
-	ready := false
-	// go run compiles the server first which may take a few seconds.
-	// wait up to roughly 10s for the ready message
-	for i := 0; i < 200; i++ {
-		if strings.Contains(out.String(), fmt.Sprintf(":%d", port)) {
-			ready = true
+	os.Setenv("ORCHESTRATOR_ADDR", addr)
+	os.Setenv("API_PORT", fmt.Sprintf("%d", port))
+
+	go func() {
+		done <- RunE()
+	}()
+
+	timeout := time.After(5 * time.Second)
+	select {
+	case <-ready:
+	case <-timeout:
+		t.Fatal("server did not start in time")
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	var resp *http.Response
+	for {
+		body := bytes.NewBufferString(`{"messages":[{"role":"user","content":"hi"}]}`)
+		resp, err = http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", body)
+		if err == nil {
 			break
 		}
+		if time.Now().After(deadline) {
+			t.Fatalf("post: %v", err)
+		}
 		time.Sleep(50 * time.Millisecond)
-	}
-	if !ready {
-		t.Fatalf("server not ready: %s", out.String())
-	}
-
-	body := bytes.NewBufferString(`{"messages":[{"role":"user","content":"hi"}]}`)
-	resp, err := http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", body)
-	if err != nil {
-		t.Fatalf("post: %v", err)
 	}
 	defer resp.Body.Close()
 	var m struct {
@@ -96,5 +108,18 @@ func TestChatEndpoint(t *testing.T) {
 	}
 	if len(m.Choices) == 0 || m.Choices[0].Message.Content != "stub" {
 		t.Fatalf("unexpected response: %v", m)
+	}
+
+	if srv != nil {
+		_ = srv.Shutdown()
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("RunE returned error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("server did not shut down")
 	}
 }

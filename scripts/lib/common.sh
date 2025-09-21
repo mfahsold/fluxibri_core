@@ -76,10 +76,17 @@ flux_run_step() {
     flux_log_warn "flux_run_step called without a command"
     return 0
   fi
+  local had_errexit=0
+  case $- in
+    *e*) had_errexit=1; set +e ;;
+  esac
   ( "$@" ) &
   local pid=$!
   local i=0
-  while kill -0 "$pid" 2>/dev/null; do
+  while true; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      break
+    fi
     (( i++ ))
     if (( i % 10 == 0 )); then
       printf '.'
@@ -87,6 +94,9 @@ flux_run_step() {
     sleep 0.1
   done
   wait "$pid"; local rc=$?
+  if (( had_errexit )); then
+    set -e
+  fi
   local dur=$(( $(date +%s) - start_ts ))
   if (( rc == 0 )); then
     printf '\r   done in %ss\n' "$dur"
