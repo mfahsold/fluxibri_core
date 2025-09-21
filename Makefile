@@ -16,10 +16,16 @@ fmt:
 vet:
 	go vet ./...
 
-test: deps check-llama test-only
+test: deps check-llama test-quick
+
+test-quick: test-only
 
 test-only:
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...
+
+test-smoke:
+	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+		go test -count=1 -tags smoke ./tests -run Smoke
 
 build: deps check-llama build-only
 
@@ -49,7 +55,7 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-smoke:
+smoke: test-smoke
 	bash scripts/run_smoke_tests.sh
 
 # Ensure libllama.a and CGO flags are present

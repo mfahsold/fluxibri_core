@@ -57,6 +57,10 @@ var newRedisClient = redis.NewClient
 
 var workerName string
 
+// jobTimeoutUnit allows tests to scale timeout durations without introducing
+// multi-second sleeps. Production code uses seconds.
+var jobTimeoutUnit = time.Second
+
 // Options configures a simple llama worker.
 type Options struct {
 	Name         string
@@ -125,28 +129,33 @@ func loadConfig(opt Options) config {
 		}
 	}
 	threads := runtime.NumCPU()
+	explicitThreads := false
 	if v := os.Getenv("WORKER_THREADS"); v != "" {
 		if t, err := strconv.Atoi(v); err == nil {
 			threads = t
+			explicitThreads = true
 		}
 	}
-	// Mini-optimization: adapt threads by ENERGY_MODE to reduce energy use.
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
-	case "eco":
-		cap := runtime.NumCPU() / 2
-		if cap < 1 {
-			cap = 1
-		}
-		if threads > cap {
-			threads = cap
-		}
-	case "balanced":
-		cap := (runtime.NumCPU() * 3) / 4
-		if cap < 1 {
-			cap = 1
-		}
-		if threads > cap {
-			threads = cap
+	// Mini-optimization: adapt threads by ENERGY_MODE to reduce energy use when
+	// the user did not explicitly request a thread count.
+	if !explicitThreads {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
+		case "eco":
+			cap := runtime.NumCPU() / 2
+			if cap < 1 {
+				cap = 1
+			}
+			if threads > cap {
+				threads = cap
+			}
+		case "balanced":
+			cap := (runtime.NumCPU() * 3) / 4
+			if cap < 1 {
+				cap = 1
+			}
+			if threads > cap {
+				threads = cap
+			}
 		}
 	}
 	if threads <= 0 {
@@ -206,7 +215,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	jobCtx := ctx
 	var cancel context.CancelFunc
 	if j.Timeout > 0 {
-		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*time.Second)
+		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
 	} else {
 		jobCtx, cancel = context.WithTimeout(ctx, cfgpkg.JobTimeout())
 	}

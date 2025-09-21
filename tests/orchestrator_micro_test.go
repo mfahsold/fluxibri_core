@@ -1,3 +1,5 @@
+//go:build smoke
+
 package tests
 
 import (
@@ -143,7 +145,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	return lis.Addr().String(), cleanup
 }
 
-func TestOrchestratorWorkerMicro(t *testing.T) {
+func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -203,7 +205,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 	}
 }
 
-func TestGenerateStreamIncremental(t *testing.T) {
+func TestSmokeGenerateStreamIncremental(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -276,7 +278,7 @@ func TestGenerateStreamIncremental(t *testing.T) {
 	}
 }
 
-func TestGenerateStream(t *testing.T) {
+func TestSmokeGenerateStream(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -340,7 +342,7 @@ func TestGenerateStream(t *testing.T) {
 	}
 }
 
-func TestRoundRobinByJobs(t *testing.T) {
+func TestSmokeRoundRobinByJobs(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -394,7 +396,7 @@ func TestRoundRobinByJobs(t *testing.T) {
 	}
 }
 
-func TestRoundRobinByJobsStream(t *testing.T) {
+func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}

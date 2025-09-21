@@ -25,6 +25,8 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
+var listenAndServe = fasthttp.ListenAndServe
+
 type chatMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
@@ -321,7 +323,10 @@ func RunE() error {
 		return fmt.Errorf("port %d busy", p)
 	}
 	logging.Logger.Sugar().Infof("OpenAI-compatible API listening on :%s", port)
-	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
+	// Emit a plain stdout line so integration tests waiting on the ready message do not
+	// depend on the structured logger configuration.
+	fmt.Printf("OpenAI-compatible API listening on :%s\n", port)
+	if err := listenAndServe(":"+port, handler); err != nil {
 		return err
 	}
 	return nil

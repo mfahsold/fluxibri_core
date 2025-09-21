@@ -94,7 +94,10 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 
 func TestAssemblePrompt(t *testing.T) {
 	os.Unsetenv("SYSTEM_PROMPT")
-	srv := &Server{Retriever: stubRetriever{results: []string{"alpha", "beta"}}}
+	srv := &Server{
+		Retriever:   stubRetriever{results: []string{"alpha", "beta"}},
+		RetrTimeout: time.Second,
+	}
 	out := srv.assemblePrompt(context.Background(), "foo {bar}", true, PromptOptions{})
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
 	if out != exp {
@@ -103,7 +106,10 @@ func TestAssemblePrompt(t *testing.T) {
 }
 
 func TestAssemblePromptOverride(t *testing.T) {
-	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
+	srv := &Server{
+		Retriever:   stubRetriever{results: []string{"alpha"}},
+		RetrTimeout: time.Second,
+	}
 	opts := PromptOptions{PromptTemplate: "Override"}
 	out := srv.assemblePrompt(context.Background(), "bar", true, opts)
 	if out != "Override" {
@@ -126,7 +132,7 @@ func TestAssemblePromptTranslate(t *testing.T) {
 		return "question", nil
 	}
 	tr := &translatingRetriever{}
-	srv := &Server{Retriever: tr}
+	srv := &Server{Retriever: tr, RetrTimeout: time.Second}
 	os.Unsetenv("SYSTEM_PROMPT")
 	out := srv.assemblePrompt(context.Background(), "Frage", true, PromptOptions{})
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
@@ -143,7 +149,10 @@ func TestAssemblePromptTranslate(t *testing.T) {
 
 func TestAssemblePromptTemplate(t *testing.T) {
 	os.Unsetenv("SYSTEM_PROMPT")
-	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
+	srv := &Server{
+		Retriever:   stubRetriever{results: []string{"alpha"}},
+		RetrTimeout: time.Second,
+	}
 	opts := PromptOptions{PromptTemplate: "T: {prompt} + {context}"}
 	out := srv.assemblePrompt(context.Background(), "bar", false, opts)
 	if out != "T: bar + alpha" {
@@ -195,6 +204,76 @@ func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
 	<-done
 	if resp.GetTranscript() != "hello" {
 		t.Fatalf("unexpected transcript %q", resp.GetTranscript())
+	}
+}
+
+func TestAskReturnsAnswerAndDocs(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer func() { _ = rdb.Close() }()
+
+	tdir := t.TempDir()
+	nodesPath := filepath.Join(tdir, "nodes.yaml")
+	hwPath := filepath.Join(tdir, "hardware.yaml")
+	reg := noderegistry.NewWithHardware(nodesPath, hwPath)
+	defer func() { _ = reg.Close() }()
+	if err := reg.Register("worker_small", "127.0.0.1", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	reg.UpdateHeartbeat("worker_small")
+	infoBytes, err := json.Marshal(&pb.HardwareInfo{Cores: 4, MemoryGb: 8, HasGpu: false})
+	if err != nil {
+		t.Fatalf("marshal hw: %v", err)
+	}
+	if ok := reg.SetHardwareInfo("worker_small", infoBytes); !ok {
+		t.Fatalf("set hardware info failed")
+	}
+
+	srv := &Server{
+		RDB:         rdb,
+		Retriever:   stubRetriever{results: []string{"first doc", "second doc"}},
+		RetrTimeout: time.Second,
+		JobTimeout:  time.Second,
+		QueueSmall:  "jobs.small",
+		Registry:    reg,
+	}
+	srv.Mode.Store("eco")
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
+			if err == nil && len(entries) > 0 {
+				val, _ := entries[0].Values["data"].(string)
+				var j job
+				if err := json.Unmarshal([]byte(val), &j); err != nil {
+					return
+				}
+				payload, _ := json.Marshal(jobResult{Output: "answer text"})
+				rdb.RPush(context.Background(), "result:"+j.JobID, string(payload))
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+
+	resp, err := srv.Ask(context.Background(), &pb.QueryRequest{SessionId: "sess-1", QueryText: "Hello?"})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	<-done
+	if got := resp.GetAnswerText(); got != "answer text" {
+		t.Fatalf("unexpected answer %q", got)
+	}
+	docs := resp.GetRetrievedDocs()
+	if len(docs) != 2 {
+		t.Fatalf("expected 2 docs, got %d", len(docs))
+	}
+	if docs[0].GetContent() != "first doc" {
+		t.Fatalf("unexpected first doc %q", docs[0].GetContent())
 	}
 }
 
@@ -295,6 +374,75 @@ func TestGenerateForwardsOptions(t *testing.T) {
 	}
 	if queued.Role != "critic" {
 		t.Fatalf("role not forwarded: %q", queued.Role)
+	}
+}
+
+func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("LLM_DEFAULT_MAX_TOKENS", "160")
+	config.Load()
+
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer func() { _ = rdb.Close() }()
+
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer func() { _ = reg.Close() }()
+	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	reg.UpdateHeartbeat("worker_small")
+	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
+
+	srv := &Server{
+		RDB:         rdb,
+		Retriever:   stubRetriever{},
+		Registry:    reg,
+		JobTimeout:  time.Second,
+		RetrTimeout: time.Second,
+		QueueSmall:  "jobs.small",
+	}
+
+	type queuedJob struct {
+		JobID     string `json:"job_id"`
+		MaxTokens int    `json:"max_tokens"`
+	}
+
+	jobCh := make(chan queuedJob, 1)
+	go func() {
+		defer close(jobCh)
+		deadline := time.Now().Add(250 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
+			if err == nil && len(entries) > 0 {
+				val, _ := entries[0].Values["data"].(string)
+				var q queuedJob
+				if json.Unmarshal([]byte(val), &q) == nil {
+					jobCh <- q
+					payload, _ := json.Marshal(map[string]string{"output": "short"})
+					rdb.RPush(context.Background(), "result:"+q.JobID, string(payload))
+				}
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+
+	req := &pb.GenerateRequest{Prompt: "keep it short"}
+	resp, err := srv.Generate(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if resp.GetOutputText() != "short" {
+		t.Fatalf("unexpected response %q", resp.GetOutputText())
+	}
+	queued, ok := <-jobCh
+	if !ok {
+		t.Fatalf("job not captured")
+	}
+	if queued.MaxTokens != 160 {
+		t.Fatalf("default max tokens not applied: %+v", queued)
 	}
 }
 

@@ -6,14 +6,12 @@ package memvid
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"hash/fnv"
-	"image"
-	"image/color"
-	"image/draw"
 	"image/png"
 	"io"
 	"io/fs"
@@ -56,6 +54,9 @@ type Store struct {
 	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
 	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
 	ffmpegArgs  []string         // additional ffmpeg arguments for encoding
+	ffmpegFast  bool             // request moov atom at the start for streaming
+	ffmpegIntra bool             // enforce intra-only frames for random access
+	ffmpegAccel string           // optional hwaccel hint (cuda, vaapi, qsv, ...)
 	jobs        int              // number of parallel workers when building
 	hnsw        *hnswIndex       // optional approximate index
 	embed       func(string) ([]float64, error)
@@ -124,6 +125,9 @@ func NewStore(dataDir, videoPath string) *Store {
 			cache = make(map[string]cacheEntry)
 		}
 	}
+	faststart := envBool("MEMVID_FASTSTART", true)
+	intra := envBool("MEMVID_INTRA_ONLY", false)
+	accel := strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))
 	s := &Store{
 		dataDir:     dataDir,
 		videoPath:   videoPath,
@@ -131,23 +135,28 @@ func NewStore(dataDir, videoPath string) *Store {
 		ffmpegPath:  ff,
 		ffmpegCodec: codec,
 		ffmpegArgs:  args,
+		ffmpegFast:  faststart,
+		ffmpegIntra: intra,
+		ffmpegAccel: accel,
 		jobs:        jobs,
 		keepText:    keepText,
 		index:       make(map[uint64][]int),
 		hnsw:        newHNSWMetric(8, os.Getenv("HNSW_DISTANCE")),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
-		enc:         ffmpegCLI{},
+		enc:         defaultEncoder(),
 		cache:       cache,
 		cacheTTL:    cacheTTL,
 	}
 	if bin != "" {
 		logging.Logger.Sugar().Infof("using memvid-rs binary %s", bin)
-	} else {
+	} else if _, ok := s.enc.(ffmpegCLI); ok {
 		if _, err := exec.LookPath(ff); err != nil {
 			logging.Logger.Sugar().Warnf("memvid backend not available – %s not found", ff)
 		} else {
 			logging.Logger.Sugar().Infof("memvid using ffmpeg binary %s", ff)
 		}
+	} else {
+		logging.Logger.Sugar().Info("memvid native encoder active")
 	}
 	if cacheTTL > 0 {
 		go func() {
@@ -602,7 +611,17 @@ func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
 	if codec == "" {
 		codec = "libx264rgb"
 	}
-	args := []string{"-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", codec, "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24"}
+	args := []string{"-loglevel", "error", "-y"}
+	if s.ffmpegAccel != "" {
+		args = append(args, "-hwaccel", s.ffmpegAccel)
+	}
+	args = append(args, "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", codec, "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24")
+	if s.ffmpegFast {
+		args = append(args, "-movflags", "+faststart")
+	}
+	if s.ffmpegIntra {
+		args = append(args, "-g", "1", "-keyint_min", "1", "-sc_threshold", "0", "-bf", "0")
+	}
 	args = append(args, s.ffmpegArgs...)
 	args = append(args, s.videoPath)
 	cmd := exec.Command(s.ffmpegPath, args...)
@@ -616,18 +635,24 @@ func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
 		return err
 	}
 	bw := bufio.NewWriter(w)
-	for _, seg := range segs {
-		img := segmentImage(seg)
-		if err := png.Encode(bw, img); err != nil {
-			w.Close()
-			return err
-		}
+	writeErr := writeSegments(bw, segs, s.jobs)
+	flushErr := bw.Flush()
+	closeErr := w.Close()
+	if writeErr != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return writeErr
 	}
-	if err := bw.Flush(); err != nil {
-		w.Close()
-		return err
+	if flushErr != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return flushErr
 	}
-	w.Close()
+	if closeErr != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return closeErr
+	}
 	return cmd.Wait()
 }
 
@@ -701,47 +726,6 @@ func (s *Store) getSegment(idx int) string {
 	return ""
 }
 
-// segmentImage converts the text into an image where each pixel encodes up to
-// three bytes of data.
-func segmentImage(seg string) image.Image {
-	data := []byte(seg)
-	width := 64
-	height := (len(data)+2)/3/width + 1
-	if height%2 != 0 {
-		height++
-	}
-	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.Draw(img, img.Bounds(), &image.Uniform{color.Black}, image.Point{}, draw.Src)
-	for i := 0; i < len(data); i += 3 {
-		r := data[i]
-		g := byte(0)
-		b := byte(0)
-		if i+1 < len(data) {
-			g = data[i+1]
-		}
-		if i+2 < len(data) {
-			b = data[i+2]
-		}
-		x := (i / 3) % width
-		y := (i / 3) / width
-		img.SetRGBA(x, y, color.RGBA{r, g, b, 255})
-	}
-	return img
-}
-
-// decodeImage reconstructs the original text from segmentImage output.
-func decodeImage(img image.Image) string {
-	b := make([]byte, 0, img.Bounds().Dx()*img.Bounds().Dy()*3)
-	for y := 0; y < img.Bounds().Dy(); y++ {
-		for x := 0; x < img.Bounds().Dx(); x++ {
-			r, g, b2, _ := img.At(x, y).RGBA()
-			b = append(b, byte(r>>8), byte(g>>8), byte(b2>>8))
-		}
-	}
-	b = bytes.TrimRight(b, "\x00")
-	return string(b)
-}
-
 // textVec creates a naive embedding by counting letter frequencies.
 func textVec(text string) []float64 {
 	vec := make([]float64, 26)
@@ -751,6 +735,135 @@ func textVec(text string) []float64 {
 		}
 	}
 	return vec
+}
+
+func envBool(key string, def bool) bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	if v == "" {
+		return def
+	}
+	switch v {
+	case "0", "false", "no", "off":
+		return false
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return def
+	}
+}
+
+type segmentJob struct {
+	idx int
+	seg string
+}
+
+type segmentResult struct {
+	idx  int
+	data []byte
+	err  error
+}
+
+func encodeSegment(seg string) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, segmentImage(seg)); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func writeSegments(w io.Writer, segs []string, workers int) error {
+	if len(segs) == 0 {
+		return nil
+	}
+	if workers <= 1 {
+		for _, seg := range segs {
+			data, err := encodeSegment(seg)
+			if err != nil {
+				return err
+			}
+			if _, err := w.Write(data); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if workers > len(segs) {
+		workers = len(segs)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	jobs := make(chan segmentJob)
+	results := make(chan segmentResult, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobs {
+				data, err := encodeSegment(job.seg)
+				select {
+				case results <- segmentResult{idx: job.idx, data: data, err: err}:
+				case <-ctx.Done():
+					return
+				}
+				if err != nil {
+					cancel()
+					return
+				}
+			}
+		}()
+	}
+	go func() {
+		defer func() {
+			close(jobs)
+			wg.Wait()
+			close(results)
+		}()
+	dispatch:
+		for idx, seg := range segs {
+			select {
+			case jobs <- segmentJob{idx: idx, seg: seg}:
+			case <-ctx.Done():
+				break dispatch
+			}
+		}
+	}()
+	pending := make(map[int][]byte)
+	next := 0
+	var writeErr error
+	for res := range results {
+		if res.err != nil {
+			writeErr = res.err
+			break
+		}
+		pending[res.idx] = res.data
+		for {
+			data, ok := pending[next]
+			if !ok {
+				break
+			}
+			if _, err := w.Write(data); err != nil {
+				writeErr = err
+				cancel()
+				break
+			}
+			delete(pending, next)
+			next++
+		}
+		if writeErr != nil {
+			cancel()
+			break
+		}
+	}
+	if writeErr != nil {
+		for range results {
+		}
+		return writeErr
+	}
+	if next != len(segs) {
+		return fmt.Errorf("encoded %d/%d segments", next, len(segs))
+	}
+	return nil
 }
 
 // ffmpegCLI uses the external ffmpeg binary for encoding and decoding.

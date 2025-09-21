@@ -102,7 +102,15 @@ flowchart TD
 
 ## Usage
 
-Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_PATH`). `FFMPEG_CODEC` can switch to a hardware encoder such as `h264_nvenc` and `MEMVID_ARGS` passes extra flags for professional codecs like ProRes or DNxHD. `MEMVID_JOBS` spawns multiple workers when scanning documents. If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
+Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_PATH`). Encoding is now parallel by default: `MEMVID_JOBS` controls the worker count (defaults to the machine’s CPU cores) so large corpora can be rasterised quickly. Additional knobs keep the MP4 friendly for streaming and hardware acceleration:
+
+- `FFMPEG_CODEC` selects the video encoder (e.g. `libx264rgb`, `h264_nvenc`, `hevc_qsv`).
+- `MEMVID_HWACCEL` hints the `-hwaccel` flag (`cuda`, `vaapi`, `qsv`, ...), so NVENC/VAAPI paths switch on without extra shell scripts.
+- `MEMVID_FASTSTART=0/1` toggles `-movflags +faststart`. It defaults to `1`, pushing the `moov` atom in front so CDNs can begin streaming the file immediately.
+- `MEMVID_INTRA_ONLY=0/1` appends `-g 1 -keyint_min 1 -sc_threshold 0 -bf 0`, ensuring every frame is a keyframe—perfect for fast random access and HTTP range reads.
+- `FFMPEG_ARGS` remains available for bespoke tuning (ProRes, DNxHD, AV1, etc.).
+
+If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
 By default the retriever relies on `CTX_STORE=redissearch`. The Docker-based Redis Stack container already ships with the module so no extra download is needed. `dev-up` simply waits until the container reports a healthy status before starting the services.
 

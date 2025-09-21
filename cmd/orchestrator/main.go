@@ -192,6 +192,7 @@ func RunE() error {
 	}
 
 	pb.RegisterLLMServiceServer(s, srv)
+	pb.RegisterOrchestratorServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
 	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())

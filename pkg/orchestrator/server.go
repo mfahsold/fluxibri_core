@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mfahsold/llm_local/pkg/logging"
 
@@ -73,6 +74,7 @@ var translate = func(text string) (string, error) {
 // Server implements the orchestrator gRPC service.
 type Server struct {
 	pb.UnimplementedLLMServiceServer
+	pb.UnimplementedOrchestratorServer
 	RDB         *redis.Client
 	Retriever   pb.RetrieverClient
 	RetrConn    *grpc.ClientConn
@@ -240,6 +242,59 @@ func sanitizeText(s string) string {
 	return s
 }
 
+func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, error) {
+	if topK <= 0 {
+		topK = ctxTopK()
+	}
+	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
+	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	docs := resp.GetResults()
+	if allowTranslate && len(docs) == 0 && translate != nil {
+		if eng, tErr := translate(query); tErr == nil && eng != query {
+			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
+			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
+			cancel2()
+			if err != nil {
+				return nil, err
+			}
+			docs = resp.GetResults()
+		}
+	}
+	return docs, nil
+}
+
+func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts PromptOptions) string {
+	snippets := make([]string, 0, len(docs))
+	for _, d := range docs {
+		text := sanitizeText(strings.TrimSpace(d.GetContent()))
+		if text != "" {
+			snippets = append(snippets, text)
+		}
+	}
+	joined := strings.Join(snippets, "\n")
+	tmpl := opts.PromptTemplate
+	if tmpl == "" {
+		tmpl = viper.GetString("SYSTEM_PROMPT")
+	}
+	if tmpl == "" {
+		tmpl = defaultPromptTemplate
+	}
+	cleanPrompt := sanitizeText(prompt)
+	cleanPrompt = s.Decorators.Apply(cleanPrompt)
+	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
+	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
+	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
+	if opts.Role != "" {
+		cleanRole := sanitizeText(opts.Role)
+		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
+	}
+	return tmpl
+}
+
 func ctxTopK() int { return config.CTXTopK() }
 
 const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
@@ -254,45 +309,11 @@ type PromptOptions struct {
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
-	topK := ctxTopK()
-	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
-	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
-	cancel()
-	var snippets []string
-	if doTranslate && err == nil && len(resp.GetResults()) == 0 && translate != nil {
-		if eng, tErr := translate(prompt); tErr == nil && eng != prompt {
-			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
-			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
-			cancel2()
-		}
-	}
-	if err == nil {
-		for _, d := range resp.GetResults() {
-			snippets = append(snippets, sanitizeText(strings.TrimSpace(d.GetContent())))
-		}
-	} else {
+	docs, err := s.retrieveDocuments(ctx, prompt, ctxTopK(), doTranslate)
+	if err != nil {
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
-	joined := strings.Join(snippets, "\n")
-	tmpl := opts.PromptTemplate
-	if tmpl == "" {
-		tmpl = viper.GetString("SYSTEM_PROMPT")
-	}
-	if tmpl == "" {
-		tmpl = defaultPromptTemplate
-	}
-
-	cleanPrompt := sanitizeText(prompt)
-	cleanPrompt = s.Decorators.Apply(cleanPrompt)
-
-	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
-	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
-	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
-	if opts.Role != "" {
-		cleanRole := sanitizeText(opts.Role)
-		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
-	}
-	return tmpl
+	return s.renderPromptFromDocs(prompt, docs, opts)
 }
 
 type job struct {
@@ -410,14 +431,96 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 	return &pb.PingReply{Msg: "pong"}, nil
 }
 
+func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	query := strings.TrimSpace(req.GetQueryText())
+	if query == "" {
+		return nil, status.Error(codes.InvalidArgument, "query_text is required")
+	}
+	topK := int(req.GetTopK())
+	if topK <= 0 {
+		topK = ctxTopK()
+	}
+	docs, err := s.retrieveDocuments(ctx, query, topK, true)
+	if err != nil {
+		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
+		return nil, status.Error(codes.Internal, "context retrieval failed")
+	}
+	promptText := s.renderPromptFromDocs(query, docs, PromptOptions{})
+	jobID := uuid.NewString()
+	j := job{
+		JobID:         jobID,
+		Prompt:        promptText,
+		Timeout:       int(s.JobTimeout.Seconds()),
+		PreferBackend: preferBackendForMode(s.CurrentMode()),
+	}
+	node := s.SelectWorker()
+	queue, err := s.enqueueJob(ctx, j, node)
+	if err != nil {
+		logging.Logger.Sugar().Errorw("rag enqueue failed",
+			"job_id", jobID,
+			"session_id", req.GetSessionId(),
+			"node", node,
+			"error", err,
+		)
+		return nil, status.Error(codes.Internal, "rag enqueue failed")
+	}
+	logging.Logger.Sugar().Infow("rag job enqueued",
+		"job_id", jobID,
+		"session_id", req.GetSessionId(),
+		"node", node,
+		"queue", queue,
+		"top_k", topK,
+	)
+	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
+	defer cancel()
+	answer, err := s.awaitResult(c, jobID)
+	if err != nil {
+		code := codes.Internal
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			code = codes.DeadlineExceeded
+		case errors.Is(err, context.Canceled):
+			code = codes.Canceled
+		}
+		logging.Logger.Sugar().Errorw("rag job failed",
+			"job_id", jobID,
+			"session_id", req.GetSessionId(),
+			"node", node,
+			"error", err,
+		)
+		return nil, status.Error(code, err.Error())
+	}
+	logging.Logger.Sugar().Infow("rag job completed",
+		"job_id", jobID,
+		"session_id", req.GetSessionId(),
+		"node", node,
+	)
+	retrieved := make([]*pb.Document, 0, len(docs))
+	for _, d := range docs {
+		retrieved = append(retrieved, &pb.Document{
+			DocId:    d.GetDocId(),
+			Content:  strings.TrimSpace(d.GetContent()),
+			Metadata: d.GetMetadata(),
+		})
+	}
+	return &pb.QueryResponse{AnswerText: answer, RetrievedDocs: retrieved}, nil
+}
+
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
 	role := strings.TrimSpace(req.GetRole())
 	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
-	maxTok := int(req.GetMaxTokens())
-	if maxTok < 0 {
-		maxTok = 0
+	mode := s.CurrentMode()
+	if n := utf8.RuneCountInString(combined); n > 0 {
+		metrics.PromptChars.WithLabelValues(mode).Observe(float64(n))
 	}
+	maxTok := int(req.GetMaxTokens())
+	if maxTok <= 0 {
+		maxTok = config.DefaultMaxTokens()
+	}
+	metrics.RequestedMaxTokens.WithLabelValues(mode).Observe(float64(maxTok))
+	metrics.ActiveGenerations.WithLabelValues(mode).Inc()
+	defer metrics.ActiveGenerations.WithLabelValues(mode).Dec()
 	temp := req.GetTemperature()
 	if temp < 0 {
 		temp = 0
@@ -426,7 +529,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 		JobID:         jobID,
 		Prompt:        combined,
 		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: preferBackendForMode(s.CurrentMode()),
+		PreferBackend: preferBackendForMode(mode),
 		MaxTokens:     maxTok,
 		Temperature:   temp,
 		Role:          role,
@@ -455,6 +558,9 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 		)
 		return nil, err
 	}
+	if n := utf8.RuneCountInString(out); n > 0 {
+		metrics.ResponseChars.WithLabelValues(mode).Observe(float64(n))
+	}
 	logging.Logger.Sugar().Infow("job completed",
 		"job_id", jobID,
 		"node", node,
@@ -468,10 +574,18 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	jobID := uuid.NewString()
 	role := strings.TrimSpace(req.GetRole())
 	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
-	maxTok := int(req.GetMaxTokens())
-	if maxTok < 0 {
-		maxTok = 0
+	mode := s.CurrentMode()
+	if n := utf8.RuneCountInString(combined); n > 0 {
+		metrics.PromptChars.WithLabelValues(mode).Observe(float64(n))
 	}
+	maxTok := int(req.GetMaxTokens())
+	if maxTok <= 0 {
+		maxTok = config.DefaultMaxTokens()
+	}
+	metrics.RequestedMaxTokens.WithLabelValues(mode).Observe(float64(maxTok))
+	metrics.ActiveGenerations.WithLabelValues(mode).Inc()
+	defer metrics.ActiveGenerations.WithLabelValues(mode).Dec()
+	var emittedRunes int
 	temp := req.GetTemperature()
 	if temp < 0 {
 		temp = 0
@@ -480,7 +594,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		JobID:         jobID,
 		Prompt:        combined,
 		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: preferBackendForMode(s.CurrentMode()),
+		PreferBackend: preferBackendForMode(mode),
 		MaxTokens:     maxTok,
 		Temperature:   temp,
 		Role:          role,
@@ -516,10 +630,18 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	ch := pubsub.Channel()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	defer func() {
+		if emittedRunes > 0 {
+			metrics.ResponseChars.WithLabelValues(mode).Observe(float64(emittedRunes))
+		}
+	}()
 	for {
 		select {
 		case msg := <-ch:
 			if msg != nil {
+				if payload := msg.Payload; payload != "" {
+					emittedRunes += utf8.RuneCountInString(payload)
+				}
 				if err := stream.Send(&pb.GenerateResponse{OutputText: msg.Payload, Eos: false}); err != nil {
 					logging.Logger.Sugar().Errorw("stream send failed",
 						"job_id", jobID,

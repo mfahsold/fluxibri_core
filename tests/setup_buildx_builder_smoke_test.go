@@ -1,3 +1,5 @@
+//go:build smoke
+
 package tests
 
 import (
@@ -10,7 +12,7 @@ import (
 	"github.com/mfahsold/llm_local/testhelpers"
 )
 
-func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
+func TestSmokeSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)

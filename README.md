@@ -204,7 +204,15 @@ export BUILDX_BAKE_ENTITLEMENTS_FS=0
 
 Missing tools such as `ffmpeg`, `docker` or `pkg-config` also cause failures. Run `./fluxibri install --yes` or see
 [Check Prerequisites](docs/technical/guides/Check_Prerequisites.md) for the full list.
-Tests that depend on these tools use the `integration` build tag. Run them with `go test -tags integration ./...`.
+The default `go test ./...` run focuses on fast unit coverage (no ffmpeg builds, no Docker side-effects).
+Use the new smoke harness when you need the full end-to-end checks:
+
+```bash
+./scripts/test_smoke.sh           # runs `-tags smoke` and memvid integration suites
+go test -tags memvid_integration ./pkg/memvid   # mp4/ffmpeg pipeline only
+```
+
+`scripts/test_smoke.sh` wraps the previously slow buildx + ffmpeg flows so CI and developers can opt in explicitly.
 If gRPC TLS errors appear, generate certificates with `scripts/ops/setup_tls.sh` (see [Environment](docs/technical/guides/Environment.md#grpc-server)).
 
 More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).

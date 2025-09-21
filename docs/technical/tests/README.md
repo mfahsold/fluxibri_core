@@ -38,20 +38,46 @@ also writes `local_env/llama_env.sh` so new shells can reuse the CGO flags.
 
 Then run the suite:
 
+### Quick communication suite
+
+A nimble hum checks each perch without straining the wings.
+
+Run the fast communication pass with:
+
 ```bash
+make test-quick
+# or
 go test ./...
 ```
 
-The test suite now flutters with a lighter touch: `tests/TestMain` loads `.env`
-via `godotenv` and sets `CI=1` before any checks run. Environment variables
-defined there are available automatically, so manual `source .env` steps are
-optional and no interactive prompts appear.
+The default `TestMain` keeps `CI=1`, loads `.env`, and skips anything tagged for
+smoke so these tests finish quickly while still exercising command wiring and
+component handshakes. Use `NO_DOTENV=1` inside individual tests when they expect
+a clean environment.
 
-Integration tests that require Docker and Redis are skipped by default. Set
-`SKIP_INTEGRATION_TESTS=0` to enable them when running `go test`.
-Set `NO_DOTENV=1` when a test expects an empty environment so `config.Load()`
-skips `.env`. All integration tests rely on this variable to keep our
-environment pristine.
+**Takeaway:** the quick suite validates surface communication in minutes and
+remains the default for `make test` and CI.
+
+### Smoke resilience suite
+
+A deeper buzz dives into turbulent air to prove the flock can endure it.
+
+Run the heavy smoke checks once Docker and Redis are reachable:
+
+```bash
+make test-smoke
+# or manually
+RUN_DEVSTACK_TESTS=1 go test -tags smoke ./tests -run Smoke
+```
+
+The smoke-specific `TestMain` unsets `SKIP_INTEGRATION_TESTS`, primes
+`RUN_DEVSTACK_TESTS=1`, and reuses `.env` so orchestrator/worker round trips,
+Redis startup, and builder flows execute under real conditions.
+`make smoke` chains this suite before `scripts/run_smoke_tests.sh` for full
+system verification.
+
+**Takeaway:** keep the heavy suite in your rotation after major changes—about a
+dozen targeted Go tests verify the system across realistic deployments.
 
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
 then generate and source `local_env/llama_env.sh` via `mkdir -p local_env && go run ./cmd/llama_flags > local_env/llama_env.sh` before `go test` for a smooth lift-off.

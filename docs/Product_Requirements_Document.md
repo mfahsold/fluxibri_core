@@ -1,3 +1,9 @@
+---
+title: "Fluxibri - Product Requirements Document"
+summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
+updated: 2025-09-21
+---
+
 Fluxibri – Product Requirements Document (PRD)
 Date: September 15, 2025 – Hamburg, Germany
 Product: Fluxibri – Energy‑aware AI Platform
@@ -97,12 +103,12 @@ GitHub
 . Machines with under 4 GB RAM are not recommended due to memory demands
 GitHub
 .
-Distributed Nodes: In later phases, clusters of Fluxibri nodes can cooperate, but initially the focus is on single-node deployments (with possibly multiple local models on one node).
+Distributed Nodes: Fluxibri now assumes every deployment may grow into a mini-swarm. Even single-node installs boot the orchestrator stack so additional workers—GPU towers, Pi satellites, or edge laptops—can join live without a rebuild.
 Deployment Modes:
 Bare-Metal CLI: The primary distribution is a direct installation on a host machine. A setup script (setup_fluxibri.sh) and Go binaries are provided for a straightforward install. This covers installing dependencies (e.g. NVIDIA drivers, Redis) and setting up services. Developers may also use a Docker Compose stack for an isolated dev environment
 GitHub
 .
-Distributed Orchestration: Future versions will support multi-node orchestration (e.g. Kubernetes or Docker Swarm). In such a mode, a central scheduler coordinates multiple Fluxibri nodes (instances) over gRPC. This is planned after the MVP, to scale out to a mini-cloud of co-op nodes
+Distributed Orchestration: The current roadmap hardens multi-node orchestration (K3s, Compose, or bare-metal). Honey Badger sits at the center by default, speaking gRPC to every worker, keeping a shared registry of model shards, and planning MoE fan-out or sharded inference runs on demand. This unlocks pairing lightweight pico experts with heavyweight GPU shards while keeping coordination latency predictable across the LAN
 GitHub
 .
 Local Model Registry: Users can manage models locally. A fluxibri pull command fetches model weights from specified URLs (e.g. HuggingFace) and verifies SHA-256 checksums

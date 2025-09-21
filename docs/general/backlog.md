@@ -14,6 +14,32 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - 🔗 Review the founder network on [Foundersbase](https://www.founderio.com/de) for potential mentors and collaborators.
 - 🌱 Track renewable energy news from [Startup City Hamburg](https://startupcity.hamburg/trends-and-topics/renewable-energies) to inspire sustainability features.
 
+## High Priority Performance Nectar
+*A hummingbird's quick heartbeat fuels these bursts of speed.*
+
+- [x] PERF-01 — Priority: High — Pool the 4 KB scratch buffer in `cmd/fluxibri/tui_ops.go:268` so `readNext` stops allocating every tick during long Quick Up runs.
+- [x] PERF-02 — Priority: High — Swap `opModel`'s string concatenation for a bounded ring buffer in `cmd/fluxibri/tui_ops.go:123` to keep viewport updates from copying megabytes of logs.
+- [x] PERF-03 — Priority: High — Refactor `resampleMixPCM16` in `pkg/voice/webrtc/audio_dsp.go:61` to use an incremental phase accumulator instead of per-sample `math.Round`, trimming float math in the hot path.
+- [x] PERF-04 — Priority: High — Reuse partial transcript PCM snapshots via a `sync.Pool` in `pkg/voicesvc/server.go:278` to avoid copying the entire voice buffer for every VAD tick.
+- [ ] PERF-05 — Priority: High — Feed partial transcribes through an in-memory WAV writer in `pkg/voicesvc/server.go:286` to skip temp-file churn and shorten latency.
+- [ ] PERF-06 — Priority: High — Replace the `KEYS node:*` scan in `pkg/noderegistry/redis_registry.go:75` with an iterative `SCAN` iterator so large fleets don't stall Redis.
+- [ ] PERF-07 — Priority: High — Batch the `Register` writes in `pkg/noderegistry/redis_registry.go:37` with a Redis pipeline/transaction to slash round trips on every heartbeat.
+- [ ] PERF-08 — Priority: High — Share the 32 KiB scratch buffers in `pkg/modelpull/pull.go:106` and `pkg/modelpull/pull.go:179` via a `sync.Pool` to keep model downloads allocation-light.
+- [ ] PERF-09 — Priority: High — Configure `httpClient` in `pkg/modelpull/pull.go:34` with a tuned `Transport` (`MaxIdleConnsPerHost`, timeouts) so back-to-back pulls reuse sockets instead of redialing.
+- [ ] PERF-10 — Priority: High — Preallocate and reuse the attention mask slice in `pkg/llm_service/onnx.go:275` to shave per-token heap churn in the ONNX forward loop.
+
+Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
+
+## Test Flight Patterns
+*A hummingbird listens for echoes between distant nests.*
+
+- [ ] TEST-01 — Priority: High — Communication: Extract docker/journalctl selectors in `cmd/fluxibri/tui_loghub.go` behind an injectable runner and add `tests/tui_loghub_comm_test.go` verifying multi-source fan-out, subscriber churn, and log persistence under simulated docker output.
+- [ ] TEST-02 — Priority: High — Communication: Refactor `cmd/fluxibri/tui_monitor.go` to accept gRPC + Redis clients so a unit harness asserts Redis PING, retriever health, and orchestrator `Ping` RPC wiring without touching live infra.
+- [ ] TEST-03 — Priority: Medium — Heavy load: Add a smoke test (e.g., `tests/devstack_regression_smoke_test.go`) that runs `fluxibri devstack --compose` with synthetic long-running steps, captures more than one thousand log lines through the TUI op model, and ensures structured logs land in `logs/op_*.log`.
+- [ ] TEST-04 — Priority: Medium — Heavy load: Provide a `scripts/smoke/voice_stream.sh` curl harness hitting `voice_service` WebRTC -> gRPC translation with concurrent streams, logging timing and CPU stats to validate energy-mode safeguards.
+
+Takeaway: Sharpening these checks keeps the flock's chatter reliable even when workloads surge.
+
 ## Backlog Overview
 
 *Wings flutter so you don't miss a task.*
@@ -51,6 +77,16 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
   - Ship setup scripts that preload shared model assets (Whisper, Argos packs, Piper voices, micro LLM weights) into `/mnt/fluxibri-models`, with integrity checks for Pi and amd64 nodes.
 
 Takeaway: Aligning global cluster groundwork with concrete voice and kiosk tasks lets the flock merge Speakeasy’s strengths into Fluxibri without losing energy discipline.
+
+## Distributed Orchestrator & Sharding Enhancements
+*A patient hummingbird maps wider loops across the canopy.*
+
+- ORC-20 — Sharded inference prototype: Stand up a two-node pipeline run (Pi + GPU tower) that stripes decoder layers across `large` and `small micro` workers, measures per-hop latency, and reports Joules/token deltas back to Honey Badger telemetry.
+- ORC-21 — Worker tier registry: Extend the worker heartbeat to declare role (`large`, `small micro`, `pico`), model inventory, and warm-cache status so the orchestrator can route MoE fan-out intelligently and persist placements when rebalancing.
+- ORC-22 — Use-case aware policies: Encode voice/chat/video profiles that bias toward `pico`/`micro` workers for low latency or auto-trigger sharding on `large` tiers for heavy media jobs; surface profile overrides in CLI (`fluxibri orchestrator profile set voice`).
+- ORC-23 — Aggregation and result stitching: Implement orchestrator fan-in that collects partial outputs from multiple experts (e.g. retrieval micro + reasoning large) and emits a single response with provenance, ensuring MoE blends stay deterministic under retries.
+
+Takeaway: Solidifying these loops means the cluster can glide between MoE routing and full sharding without losing its energy instincts.
 
 ## Next Iteration — Fluxi Kiosk Streaming Integration
 *A light chirp cues a faster loop.*
@@ -126,10 +162,13 @@ Goal: Deliver a usable offline E2E path on one machine using existing components
 ## Epic E7 — Energy‑Efficient Inference
 *A thriftier wingbeat per token.*
 
-- Task: Integrate research‑backed mechanisms for energy efficiency:
+- Task: Integrate research-backed mechanisms for energy efficiency:
   - Quantization (BitNet/llama.cpp Q4/Q8), MoE sparsity, adaptive CPU/GPU offload.
-  - Adaptive batching / token scheduling; early‑exit on confident logits.
-  - Workload‑aware scheduling (eco/balanced/performance) mapped to threads/offload.
+  - Adaptive batching / token scheduling; early-exit on confident logits.
+  - Workload-aware scheduling (eco/balanced/performance) mapped to threads/offload.
+  - Queue bundling to hover near the ~100 concurrent-request plateau shown in recent vLLM studies, keeping GPUs saturated while Joules/token drop ([arxiv.org]).
+  - Prompt templates and default max-token caps that coach concise answers so decoding time shrinks alongside energy draw ([arxiv.org], [euromlsys.eu]).
+  - Observability hooks for prompt length, requested tokens, and live concurrency so ML.ENERGY dashboards rest on measured data instead of GPU TDP guesses ([arxiv.org]).
 - Accept:
   - ECO mode reduces CPU threads; Dev‑Up path honors ENERGY_MODE.
   - Pub/Sub token coalescing reduces message count without hurting UX.
@@ -139,8 +178,12 @@ Goal: Deliver a usable offline E2E path on one machine using existing components
 - INF-01 — ECO/Balanced thread caps in workers (DONE).
 - INF-02 — Coalesce token publishes during streaming (DONE).
 - INF-03 — Offload policy: auto-select CPU/GPU based on ENERGY_MODE.
-- INF-04 — Add optional early‑exit threshold when backend exposes logits.
+- INF-04 — Add optional early-exit threshold when backend exposes logits.
 - INF-05 — Adaptive mini-batching for concurrent requests in worker.
+- INF-06 — Queue bundling keeps concurrent requests near the efficient plateau while preserving latency promises.
+- INF-07 — Evaluate FP8 inference on H100/MI300x and log Joules/token baselines for flagship models.
+- INF-08 — Default prompt brevity via configurable max-token caps tuned per energy mode (DONE).
+- INF-09 — Export prompt/response length and concurrency metrics for energy dashboards and regression tracking (DONE).
 
 Takeaway: This slice leverages what’s already in the tree (memvid/RediSearch, energy manager, devstack) to ship a dependable offline path with clear knobs and quick checks.
 
@@ -636,6 +679,21 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
 - Introduce an `APIFetcher` gRPC service that stores responses in Redis so workers can pull fresh snippets on demand.
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
+
+## Memvid Performance Bloom
+*A darting hummingbird lattices the video grove for speed and safety.*
+
+- [ ] MEMVID-01 — Priority: High — Add IVF/PQ search tiers alongside the existing HNSW path so queries on 100 M+ vectors stay sub-second; wire the planner through `pkg/memvid/store.go:124` and extend the ANN backends in `pkg/memvid/hnsw_enabled.go:12`.
+- [ ] MEMVID-02 — Priority: High — Prototype PCA-based dimension reduction with residual re-ranking to shrink memory while keeping recall high; layer the coarse pass inside `pkg/memvid/store.go:703` and record benchmarks via `pkg/memvid/search_benchmark_test.go:1`.
+- [x] MEMVID-03 — Priority: High — Parallelise encoding with worker pools and optional GPU codecs (NVENC/VAAPI) by honouring `MEMVID_JOBS` in `pkg/memvid/store.go:214` and extending the segment encoder in `pkg/memvid/store.go:774`.
+- [x] MEMVID-04 — Priority: High — Ensure video artifacts stream instantly over the network by forcing "moov-at-front" and adaptive intra-frame codecs; surface knobs in `pkg/memvid/store.go:602` and log the guidance in `docs/technical/concepts/MemvidVectorStore.md:105`.
+- [ ] MEMVID-05 — Priority: High — Teach the retriever to service HTTP range requests so clusters can seek frames from S3/CDN without local copies; abstract the frame reader behind an `io.ReadSeeker` in `pkg/memvid/store.go:668`.
+- [ ] MEMVID-06 — Priority: High — Design append-friendly segments that write delta tracks instead of full rebuilds, guarded by manifest updates; implement the merge planner in `pkg/memvid/store.go:171` and `pkg/memvid/memory.go:1`.
+- [ ] MEMVID-07 — Priority: High — Add mutual integrity checks by embedding video hashes inside the index and verifying QR decode parity; extend load paths in `pkg/memvid/store.go:189` and augment docs under `docs/technical/concepts/MemvidVectorStore.md:200`.
+- [ ] MEMVID-08 — Priority: High — Ship AES-GCM encryption hooks so MP4 blobs stay private at rest; wrap encode/decode buffers in `pkg/memvid/store.go:592` and expose key management guidance in `docs/technical/concepts/MemvidVectorStore.md:210`.
+- [ ] MEMVID-09 — Priority: High — Replace the JSON sidecar with a memory-mappable Arrow/SQLite index for multi-million chunk corpora; prototype the binary writer in `pkg/memvid/store.go:331` and note migration steps in `docs/technical/concepts/MemvidVectorStore.md:230`.
+
+Takeaway: These bloom tasks align with the PERF-08…PERF-10 backlog focus so Memvid's video memory keeps pace with our broader performance goals.
 
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
