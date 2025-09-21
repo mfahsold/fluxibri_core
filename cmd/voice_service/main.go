@@ -1,14 +1,22 @@
 package main
 
 import (
+    "context"
     "flag"
     "fmt"
+    "io"
     "net"
+    "net/http"
     "os"
     "os/signal"
     "syscall"
 
+    "github.com/mfahsold/llm_local/pkg/voice/webrtc"
     "github.com/mfahsold/llm_local/pkg/voicesvc"
+    voice "github.com/mfahsold/llm_local/pkg/voice"
+    "github.com/mfahsold/llm_local/pkg/voice/vad"
+    voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+    "google.golang.org/grpc"
 )
 
 func main() {
@@ -38,7 +46,138 @@ func main() {
     }()
 
     fmt.Printf("[voice_service] listening on %s\n", lis.Addr())
+
+    // Optional: start a simple HTTP signaling endpoint for WebRTC offers when configured.
+    if sigAddr := os.Getenv("VOICE_SIGNAL_ADDR"); sigAddr != "" {
+        go func() {
+            mux := http.NewServeMux()
+            // Tiny demo page: lets a browser send an SDP offer
+            mux.HandleFunc("/demo", func(w http.ResponseWriter, r *http.Request) {
+                w.Header().Set("Content-Type", "text/html")
+                _, _ = io.WriteString(w, demoHTML)
+            })
+            // POST /webrtc/offer -> returns SDP answer as plain text
+            mux.HandleFunc("/webrtc/offer", func(w http.ResponseWriter, r *http.Request) {
+                defer r.Body.Close()
+                // Dial our own gRPC endpoint for streaming once a VAD segment ends
+                // Prefer 127.0.0.1 with the same port the gRPC server is listening on
+                _, port, _ := net.SplitHostPort(lis.Addr().String())
+                grpcAddr := net.JoinHostPort("127.0.0.1", port)
+                // Build a lazy pipeline for one-shot transcribe when VAD closes an utterance
+                pipeFactory := voicesvc.NewServer().PipelineFactory
+                // Simple energy VAD (20ms window, 300ms hangover)
+                v := vad.NewEnergy(vad.Config{SampleRate: 16000, Channels: 1, WindowMs: 20, Threshold: 0.02, MaxSilenceMs: 300})
+                var utterBuf []byte
+                ctx := r.Context()
+                ing, err := webrtc.NewIngest(webrtc.IngestConfig{SampleRate: 16000, Channels: 1}, func(pcm []byte) error {
+                    // Feed VAD and buffer during speech
+                    start, end := v.Push(pcm)
+                    if start {
+                        utterBuf = utterBuf[:0]
+                    }
+                    if len(pcm) > 0 {
+                        utterBuf = append(utterBuf, pcm...)
+                    }
+                    if end && len(utterBuf) > 0 {
+                        // Transcribe the utterance via the existing pipeline in a goroutine
+                        data := make([]byte, len(utterBuf))
+                        copy(data, utterBuf)
+                        go func() {
+                            // Prefer gRPC streaming path for forward-compat; fallback to local pipeline if needed
+                            if err := transcribeViaGRPC(ctx, grpcAddr, data, 16000, 1); err != nil {
+                                // Fallback to local pipeline
+                                _ = transcribeViaPipeline(ctx, pipeFactory, data, 16000, 1)
+                            }
+                        }()
+                    }
+                    return nil
+                })
+                if err != nil {
+                    http.Error(w, err.Error(), http.StatusNotImplemented)
+                    return
+                }
+                answer, err := ing.Offer(r.Context(), r.Body)
+                if err != nil {
+                    http.Error(w, err.Error(), http.StatusBadRequest)
+                    return
+                }
+                w.Header().Set("Content-Type", "application/sdp")
+                if _, err := io.Copy(w, answer); err != nil {
+                    _ = ing.Close()
+                }
+                // keep ingest session alive; GC prevented by closure capture until client closes
+            })
+            fmt.Printf("[voice_service] WebRTC signaling on %s\n", sigAddr)
+            _ = http.ListenAndServe(sigAddr, mux)
+        }()
+    }
     <-done
     fmt.Println("[voice_service] shutting down")
 }
 
+// transcribeViaGRPC streams a single utterance PCM buffer to TranscribeStream.
+func transcribeViaGRPC(ctx context.Context, addr string, pcm []byte, sampleRate, channels int) error {
+    conn, err := grpc.DialContext(ctx, addr, grpc.WithInsecure())
+    if err != nil { return err }
+    defer conn.Close()
+    client := voicepb.NewVoiceServiceClient(conn)
+    stream, err := client.TranscribeStream(ctx)
+    if err != nil { return err }
+    // Send as a single chunk and mark last
+    if err := stream.Send(&voicepb.AudioChunk{Data: pcm, Seq: 1, SampleRateHz: int32(sampleRate), Channels: int32(channels)}); err != nil { return err }
+    if err := stream.Send(&voicepb.AudioChunk{Seq: 2, Last: true, SampleRateHz: int32(sampleRate), Channels: int32(channels)}); err != nil { return err }
+    // Receive final event and print to stdout (placeholder)
+    for {
+        ev, err := stream.Recv()
+        if err != nil { break }
+        fmt.Printf("[webrtc] transcript: final=%v text=%q\n", ev.GetFinal(), ev.GetText())
+        if ev.GetFinal() { break }
+    }
+    return nil
+}
+
+// transcribeViaPipeline writes PCM as a temp WAV and invokes the voice pipeline directly.
+func transcribeViaPipeline(ctx context.Context, factory func() (*voice.Pipeline, error), pcm []byte, sampleRate, channels int) error {
+    // Create temp WAV
+    tmp, err := os.CreateTemp(os.TempDir(), "webrtc-utt-*.wav")
+    if err != nil { return err }
+    path := tmp.Name()
+    ww, err := voicesvc.NewWAVWriter(tmp, sampleRate, channels)
+    if err != nil { _ = tmp.Close(); _ = os.Remove(path); return err }
+    if _, err := ww.Write(pcm); err != nil { _ = ww.Close(); _ = os.Remove(path); return err }
+    if err := ww.Close(); err != nil { _ = os.Remove(path); return err }
+    defer os.Remove(path)
+    pipe, err := factory()
+    if err != nil { return err }
+    defer pipe.Close()
+    res, err := pipe.Process(ctx, voice.Job{JobID: "webrtc", AudioPath: path, SampleRate: sampleRate, Channels: channels})
+    if err == nil {
+        fmt.Printf("[webrtc] transcript: %s\n", res.Transcript)
+    }
+    return err
+}
+
+// demoHTML is a minimal browser page for manual signaling tests.
+const demoHTML = `<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>Fluxibri WebRTC Demo</title>
+<style> body{font-family:sans-serif;max-width:680px;margin:2rem auto} pre{background:#f5f5f5;padding:1rem;border-radius:8px;white-space:pre-wrap}</style>
+<h1>Fluxibri WebRTC Audio Demo</h1>
+<p>Press Connect, allow mic, and speak. Server will log transcripts.</p>
+<button id="go">Connect</button>
+<pre id="log"></pre>
+<script>
+const log = (m)=>{ document.querySelector('#log').textContent += m+"\n" }
+document.querySelector('#go').onclick = async () => {
+  const pc = new RTCPeerConnection();
+  const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  for (const t of stream.getAudioTracks()) pc.addTrack(t, stream);
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  const res = await fetch('/webrtc/offer', {method:'POST', body: offer.sdp, headers:{'Content-Type':'application/sdp'}});
+  const answer = await res.text();
+  await pc.setRemoteDescription({type:'answer', sdp:answer});
+  log('Peer connected. Speak into the mic...');
+};
+</script>
+`

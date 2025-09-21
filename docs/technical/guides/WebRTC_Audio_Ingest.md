@@ -36,9 +36,12 @@ type Ingest interface {
 **Takeaway:** The handler receives 16‑bit PCM chunks, which the voice pipeline already handles via ffmpeg normalization.
 
 ## Next Steps
-- Add Opus depay/decoder to turn RTP → PCM and resample to `16 kHz` mono.
+- Opus depay/decoder to turn RTP → PCM and resample to `16 kHz` mono. [DONE]
 - Gate segments via Silero/WebRTC VAD and stream partial transcripts over gRPC (`TranscribeStream`).
 - TUI/CLI: add `voice webrtc` subcommand that prints the local SDP answer and copies candidates to clipboard.
 
 **Takeaway:** Keep transport and decoding orthogonal to STT; evolve in small steps without touching the existing worker.
 
+## Status
+- Build with `-tags webrtc` enables a Pion-backed ingest that decodes Opus → PCM16 and forwards 16 kHz mono chunks to a handler. A minimal energy-based VAD segments utterances; Silero VAD remains a follow-up.
+- `cmd/voice_service` exposes a simple signaling endpoint at `/webrtc/offer` (set `VOICE_SIGNAL_ADDR`) and serves a tiny browser demo at `/demo` for quick manual tests.

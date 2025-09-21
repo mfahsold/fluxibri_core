@@ -1423,9 +1423,11 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-		pkgs = append(pkgs,
-			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
-		)
+        pkgs = append(pkgs,
+            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+            // WebRTC ingest (pion+gopus) runtime/build deps
+            "libopus0", "libopus-dev",
+        )
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
