@@ -266,6 +266,21 @@ Takeaway: Observability is considered a first-class product feature. A resilient
 GitHub
 .
 7. Honey Badger Orchestrator (Energy-Aware Scheduler)
+A vigilant hummingbird now conducts every wingbeat across the cluster.
+
+The Honey Badger orchestrator graduates from “optional helper” to the mandatory nerve center for all inference traffic. Every client, kiosk, or batch job enters through this always-on coordinator so it can fuse routing, sharding, and policy in one place. That central vantage point lets Honey Badger reason about two complementary distribution modes:
+
+- **Workload distribution (single-node execution):** fast-path requests land on one worker—typically a `micro` or `pico` profile—to keep latency low and exploit warm caches. This is the preferred path for conversational voice turns, kiosk intents, and other short-lived jobs.
+- **Model sharding (multi-node execution):** Honey Badger can now plan pipeline-style slices when the model footprint or latency target demands more muscle. It stripes large attention blocks or decoder stages across heterogeneous workers—`large` GPU shards, `small` CPU helpers, and optional `micro` cache holders—so a single request can borrow the memory and compute of multiple nodes.
+
+A refreshed Mixture-of-Experts (MoE) taxonomy underpins those decisions:
+
+- `large` workers host full-precision or tensor-parallel experts for heavy prompts, act as shard anchors, and maintain bulk KV caches when the energy budget allows.
+- `small micro` workers keep quantized or distilled experts ready for medium tiers; they can either answer solo or provide intermediate activations to a `large` shard during pipeline runs.
+- `pico` workers specialise in edge-tier intents (grammar-first voice flows, rule engines) and serve as graceful fallback experts when Honey Badger throttles energy-hungry models.
+
+Honey Badger tags every worker with live Joules-per-token telemetry, load, and model inventory, then picks between single-node and sharded execution on a per-request basis. The orchestrator also plans MoE fan-out: it can broadcast to multiple experts, gather the top-scoring hypothesis, and optionally stitch together partial outputs (e.g. voice intent + retrieval + large-model reasoning). This sets the stage for adaptive policies—voice profiles bias toward `micro` experts, while video analysis or multi-modal builds intentionally shard onto `large` tiers.
+
 The Honey Badger orchestrator is Fluxibri’s scheduling brain, focused on managing tasks under energy and performance constraints. Its primary objective is to honor the configured energy budget while maintaining good QoS:
 Scheduling Objective: Energy budget first. The scheduler ensures that energy-intensive jobs run only when sufficient solar or battery power is available
 GitHub

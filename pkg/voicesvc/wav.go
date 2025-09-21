@@ -1,83 +1,109 @@
 package voicesvc
 
 import (
-    "encoding/binary"
-    "io"
-    "os"
+	"encoding/binary"
+	"io"
+	"os"
 )
 
 // wavWriter writes a simple PCM s16le WAV file with a fixed header updated on Close.
 type WAVWriter struct {
-    f          *os.File
-    sampleRate int
-    channels   int
-    dataBytes  int64
+	f          *os.File
+	sampleRate int
+	channels   int
+	dataBytes  int64
 }
 
 func NewWAVWriter(f *os.File, sampleRate, channels int) (*WAVWriter, error) {
-    w := &WAVWriter{f: f, sampleRate: sampleRate, channels: channels}
-    if err := w.writeHeader(); err != nil {
-        return nil, err
-    }
-    return w, nil
+	w := &WAVWriter{f: f, sampleRate: sampleRate, channels: channels}
+	if err := w.writeHeader(); err != nil {
+		return nil, err
+	}
+	return w, nil
 }
 
 func (w *WAVWriter) SetFormat(sampleRate, channels int) {
-    // format is only finalized on Close; no-op for mid-stream changes
-    if sampleRate > 0 {
-        w.sampleRate = sampleRate
-    }
-    if channels > 0 {
-        w.channels = channels
-    }
+	// format is only finalized on Close; no-op for mid-stream changes
+	if sampleRate > 0 {
+		w.sampleRate = sampleRate
+	}
+	if channels > 0 {
+		w.channels = channels
+	}
 }
 
 func (w *WAVWriter) Write(p []byte) (int, error) {
-    n, err := w.f.Write(p)
-    w.dataBytes += int64(n)
-    return n, err
+	n, err := w.f.Write(p)
+	w.dataBytes += int64(n)
+	return n, err
 }
 
 func (w *WAVWriter) Close() error {
-    // finalize header with sizes
-    if _, err := w.f.Seek(0, io.SeekStart); err != nil {
-        return err
-    }
-    if err := w.writeHeader(); err != nil {
-        return err
-    }
-    // place file cursor to end for completeness
-    if _, err := w.f.Seek(0, io.SeekEnd); err != nil {
-        return err
-    }
-    return w.f.Close()
+	// finalize header with sizes
+	if _, err := w.f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if err := w.writeHeader(); err != nil {
+		return err
+	}
+	// place file cursor to end for completeness
+	if _, err := w.f.Seek(0, io.SeekEnd); err != nil {
+		return err
+	}
+	return w.f.Close()
 }
 
 func (w *WAVWriter) writeHeader() error {
-    // Constants
-    bitsPerSample := 16
-    byteRate := w.sampleRate * w.channels * bitsPerSample / 8
-    blockAlign := w.channels * bitsPerSample / 8
+	// Constants
+	bitsPerSample := 16
+	byteRate := w.sampleRate * w.channels * bitsPerSample / 8
+	blockAlign := w.channels * bitsPerSample / 8
 
-    // RIFF header
-    if _, err := w.f.Write([]byte("RIFF")); err != nil { return err }
-    // ChunkSize = 36 + Subchunk2Size
-    chunkSize := uint32(36 + w.dataBytes)
-    if err := binary.Write(w.f, binary.LittleEndian, chunkSize); err != nil { return err }
-    if _, err := w.f.Write([]byte("WAVE")); err != nil { return err }
+	// RIFF header
+	if _, err := w.f.Write([]byte("RIFF")); err != nil {
+		return err
+	}
+	// ChunkSize = 36 + Subchunk2Size
+	chunkSize := uint32(36 + w.dataBytes)
+	if err := binary.Write(w.f, binary.LittleEndian, chunkSize); err != nil {
+		return err
+	}
+	if _, err := w.f.Write([]byte("WAVE")); err != nil {
+		return err
+	}
 
-    // fmt subchunk
-    if _, err := w.f.Write([]byte("fmt ")); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint32(16)); err != nil { return err } // Subchunk1Size
-    if err := binary.Write(w.f, binary.LittleEndian, uint16(1)); err != nil { return err }  // AudioFormat PCM
-    if err := binary.Write(w.f, binary.LittleEndian, uint16(w.channels)); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint32(w.sampleRate)); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint32(byteRate)); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint16(blockAlign)); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint16(bitsPerSample)); err != nil { return err }
+	// fmt subchunk
+	if _, err := w.f.Write([]byte("fmt ")); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint32(16)); err != nil {
+		return err
+	} // Subchunk1Size
+	if err := binary.Write(w.f, binary.LittleEndian, uint16(1)); err != nil {
+		return err
+	} // AudioFormat PCM
+	if err := binary.Write(w.f, binary.LittleEndian, uint16(w.channels)); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint32(w.sampleRate)); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint32(byteRate)); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint16(blockAlign)); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint16(bitsPerSample)); err != nil {
+		return err
+	}
 
-    // data subchunk
-    if _, err := w.f.Write([]byte("data")); err != nil { return err }
-    if err := binary.Write(w.f, binary.LittleEndian, uint32(w.dataBytes)); err != nil { return err }
-    return nil
+	// data subchunk
+	if _, err := w.f.Write([]byte("data")); err != nil {
+		return err
+	}
+	if err := binary.Write(w.f, binary.LittleEndian, uint32(w.dataBytes)); err != nil {
+		return err
+	}
+	return nil
 }

@@ -94,6 +94,7 @@ llama-out/
 check_prereqs
 share/
 *.tar.gz
+local_tools/whisper/models/
 cmd/**/build/
 cmd/**/logs/
 cmd/**/local_env/

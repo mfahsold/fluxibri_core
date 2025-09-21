@@ -36,20 +36,68 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Implement the Go voice worker that wraps Whisper.cpp, Silero VAD, LibreTranslate, and Piper through gRPC endpoints, delivering transcripts plus confidence metrics to `QueueVoice` callers.
 
 - WebRTC + Streaming Voice (new)
-  - [ ] Implement `VoiceService.TranscribeStream` with partial transcript events.
+  - [x] Implement `VoiceService.TranscribeStream` with partial transcript events.
   - [x] Decode Opus from WebRTC (Pion) to 16‑kHz mono PCM and resample if needed. (behind `-tags webrtc`)
-  - [ ] Integrate VAD to segment utterances and finalize transcripts.
-    - Note: Added lightweight energy‑based VAD as a fallback; Silero‑VAD integration pending.
-  - [ ] Implement `SynthesizeSpeech` via Piper; return WAV or stream over WebRTC.
+  - [x] Integrate VAD to segment utterances and finalize transcripts.
+    - Silero VAD (ONNX) runs by default when the model + onnxruntime are available; lightweight energy VAD remains a fallback.
+  - [x] Implement `SynthesizeSpeech`/`SynthesizeStream` with Piper‑CLI when available (`PIPER_BIN`, `PIPER_MODEL_PATH`); falls back to a short WAV beep for dev/testing.
   - [ ] Implement `ProcessVoiceOrder` (grammar‑first + LLM fallback) with domain lexicon config.
   - [ ] Reduce queue latency (shorter Redis XREAD block) and token flush interval (≈50–80 ms).
   - [x] UI signaling: HTTP endpoint to exchange SDP offer/answer. Minimal browser demo at `/demo`. Datachannel for partials pending.
+  - [~] gRPC signaling: `NegotiateWebRTC` defined in proto; codegen wiring pending for runtime use.
   - [ ] K3s manifests for orchestrator/voice/UI + shared model volume; optional Prometheus scrape.
   - Refactor Speakeasy’s cafe backend into a standalone order microservice with grammar-first intent parsing and a Fluxibri LLM fallback path for low-confidence transcripts.
   - Extend the orchestrator routing tables so voice tasks can escalate from micro workers to GPU workers based on Honey Badger’s budget decisions and task complexity signals.
   - Ship setup scripts that preload shared model assets (Whisper, Argos packs, Piper voices, micro LLM weights) into `/mnt/fluxibri-models`, with integrity checks for Pi and amd64 nodes.
 
 Takeaway: Aligning global cluster groundwork with concrete voice and kiosk tasks lets the flock merge Speakeasy’s strengths into Fluxibri without losing energy discipline.
+
+## Next Iteration — Fluxi Kiosk Streaming Integration
+*A light chirp cues a faster loop.*
+
+- KIOSK-20 — WebRTC VoiceClient module
+  - Implement `RTCPeerConnection` setup, SDP offer via backend, mic capture (Opus), ordered data channel for transcripts, reconnection with backoff.
+- KIOSK-21 — Live transcript overlay and states
+  - Show partials, mark finals, confidence/language hint; states: listening → thinking → confirming.
+- KIOSK-22 — Fallback and mid-stream errors
+  - Auto‑fallback to legacy WAV upload when WebRTC unsupported/fails; user notice; telemetry to backend; retry UI.
+- KIOSK-23 — Voice workflow state machine
+  - Push‑to‑talk entry, clarify questions when needed, session_id continuity across turns.
+- KIOSK-24 — Rename & config sweep
+  - Update user‑facing names to “Fluxi Kiosk”; keep legacy `speakeasy_*` env/localStorage keys; verify endpoints.
+
+- VOICE-20 — Finalize proto (v2 streaming + WebRTC)
+  - Confirm `AudioChunk`/`TranscriptEvent` fields; add `NegotiateWebRTC` RPC for SDP bridging.
+- VOICE-21 — Implement `TranscribeStream`
+  - Stream partials promptly; `final=true` at VAD end‑of‑speech; metrics: active streams, p95 per‑utterance.
+- VOICE-22 — Implement `SynthesizeStream`
+  - Stream Piper chunks; also feed optional WebRTC return audio track.
+- VOICE-23 — WebRTC ingest bridge
+- Pion ingest, Opus→PCM16 at 16 kHz mono, Silero VAD / energy fallback, jitter handling.
+- VOICE-24 — Warm models + instrumentation
+  - One‑time model init (Whisper, Piper); health endpoints; Prometheus counters/histograms.
+
+- ORC-20 — Signaling bridge endpoint
+  - `POST /api/v1/voice/webrtc/offer` with token auth + timeouts; forwards to voice `NegotiateWebRTC`.
+- ORC-21 — Legacy voice fallback
+  - Keep `POST /api/v1/voice-order` behind flag; internally call gRPC pipeline; plan deprecation window.
+
+- LLM-20 — Orchestrator.Ask integration tests
+  - Validate Retriever + LLM path, session memory, low‑confidence voice fallback to LLM; sample prompts.
+
+- RAG-20 — Domain index & pruning
+  - Ensure menu/ingredients/allergens/FAQ indexed; remove off‑topic corpora.
+- RAG-21 — Chunking & preprocessing
+  - Tune chunk size; clean text; multilingual query hints where needed.
+- RAG-22 — Ranking thresholds
+  - Increase similarity threshold; drop low‑relevance hits; verify top‑k quality.
+- RAG-23 — Scenario tests
+  - Typical kiosk Qs: allergens, popularity, prices; measure factuality; adjust prompts/templates.
+
+- RENAME-20 — Repository naming cleanup
+  - Adopt “Fluxibri” (backend) and “Fluxi Kiosk” (UI) in docs/config/build; keep env key compatibility.
+
+Takeaway: These tickets move us from proto rails to a live, resilient streaming experience with tested LLM answers and clear fallbacks.
 
 ## Iteration 0.1 — PRD Alignment (Sep 2025)
 *A swift hummingbird plots a clean first loop.*

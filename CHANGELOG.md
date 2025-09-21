@@ -7,7 +7,13 @@ updated: 2026-09-17
 # Changelog
 
 ## [Unreleased]
-- DX: Quickstart gains `--webrtc` to install libopus and build `voice_service` with `-tags webrtc`; adds `--k3s-prepare` and `--k3s-apply` to install k3s, create local PVCs and apply manifests in one go. (`scripts/bootstrap/quickstart.sh`, `scripts/k3s/*`)
+- New: Streaming partial transcripts — `VoiceService.TranscribeStream` now emits throttled partial `TranscriptEvent` messages during speech and a final event per utterance (energy‑VAD based). (`pkg/voicesvc/server.go`)
+- New: Piper TTS — `SynthesizeSpeech` and `SynthesizeStream` use Piper when configured (`PIPER_BIN`, `PIPER_MODEL_PATH`); falls back to a short tone otherwise. (`pkg/voicesvc/server.go`)
+- New: Silero VAD — When `SILERO_VAD_MODEL_PATH` and onnxruntime are present the voice service runs the Silero ONNX detector for streaming STT; quickstart installs onnxruntime, fetches the model (needs `HUGGINGFACE_TOKEN`), and builds `voice_service` with the `onnx` tag. (`pkg/voice/vad`, `pkg/voicesvc/server.go`, `scripts/bootstrap/quickstart.sh`)
+- Proto: Added optional `NegotiateWebRTC(WebRTCOffer) -> (WebRTCAnswer)` for gRPC‑based signaling; server wiring will follow after regenerating stubs in environments where WebRTC is compiled in. (`proto/fluxibri/voice/voice.proto`)
+- DX: Quickstart now prints a concise Next Steps guide (TUI usage, voice signaling, kiosk bridge) at the end. (`scripts/bootstrap/quickstart.sh`)
+- Test: Updated Linux installer test to expect `libopus0` and `libopus-dev` as WebRTC deps on Debian/Ubuntu. (`cmd/fluxibri/install_linux_test.go`)
+- DX: Quickstart installs voice prerequisites (Whisper binary + small model) by default; set `QUICKSTART_SKIP_VOICE=1` to opt out. Also gains `--webrtc` to install libopus and build `voice_service` with `-tags webrtc`; and `--k3s-prepare`/`--k3s-apply` to install k3s, create local PVCs and apply manifests. (`scripts/bootstrap/quickstart.sh`, `scripts/k3s/*`)
 - K3s: Added `deploy/k3s/voice-service.yaml` (gRPC + optional WebRTC signaling) and local-path PVCs via `deploy/k3s/storage-local.yaml`. Included voice service in `fluxibri install stack --mode k3s`. (`deploy/k3s/*`, `cmd/fluxibri/install_stack.go`)
 - Containers: New `infra/docker/go/voice_service.Dockerfile` with optional `BUILD_TAGS` (e.g., `webrtc`) and libopus runtime; build/push wired into `scripts/build/docker_build_and_push_all.sh`. (`infra/docker/go/voice_service.Dockerfile`, `scripts/build/docker_build_and_push_all.sh`)
 - Installers: Debian/Ubuntu package list now includes `libopus0` and `libopus-dev` for WebRTC ingest. (`cmd/fluxibri/main.go`)
@@ -25,6 +31,11 @@ updated: 2026-09-17
 - Proto: Extended `VoiceService` with streaming RPCs (`TranscribeStream`, `SynthesizeStream`, `WakeEvents`) and added `AudioChunk`/`TranscriptEvent` messages to pave the way for low-latency UX. (`proto/fluxibri/voice/voice.proto`)
 - Docs: Added a WebRTC ingest design guide and scaffolded a Pion-based WebRTC audio ingress behind a build tag, with a default stub so regular builds and tests remain unchanged. (`docs/technical/guides/WebRTC_Audio_Ingest.md`, `pkg/voice/webrtc`)
 - Docs: Wove the Fluxibri↔Speakeasy integration plan into the PRD, backlog, and Future Ideas, covering the voice worker, K3s cluster layout, and hybrid energy scheduling roadmap. (`docs/Product_Requirements_Document.md`, `docs/general/backlog.md`, `docs/FutureIdeas.md`)
+- Docs: Added "Fluxi Kiosk ↔ Fluxibri: Next Iteration Integration Plan" detailing WebRTC streaming + gRPC control, kiosk UI for live transcripts, fallbacks, and LLM/RAG validation; expanded backlog with KIOSK‑20..RENAME‑20 tickets. (`docs/plans/Fluxi_Kiosk_WebRTC_gRPC_Integration_Plan.md`, `docs/general/backlog.md`)
+- API: Added `POST /api/v1/voice/webrtc/offer` to bridge kiosk SDP offers to the voice service signaling endpoint. Configure `VOICE_SIGNAL_URL` or `VOICE_SIGNAL_ADDR`. (`cmd/api_server/main.go`)
+
+Fixed
+- Build: Guarded `pkg/voice/webrtc/audio_dsp.go` with `-tags webrtc` so default builds don’t require `gopus`/Opus. (`pkg/voice/webrtc/audio_dsp.go`)
 - DX: CLI install/build flows now tee console output into timestamped log files via the new workspace helpers; builder routines respect caller-configured writers and the repo ignores generated bins/logs to keep local artefacts out of git. (`cmd/fluxibri/build.go`, `cmd/fluxibri/install_stack.go`, `cmd/fluxibri/main.go`, `pkg/workspace`, `pkg/builder`, `.gitignore`)
 - Changed: Orchestrator now forwards `max_tokens`, `temperature`, and `role` details with each job, workers apply the options to llama-backed generation, and logs include job IDs for traceability. (`proto/fluxibri/orchestrator`, `pkg/orchestrator`, `pkg/simpleworker`, `pkg/llm_service`, `cmd/api_server`, `cmd/fluxibri`, `cmd/worker_big`)
 - Changed: Quick Up no longer triggers image builds inside the TUI; the compose step now runs with `--no-build` while the preflight helper takes care of building Docker images ahead of time (including a new skip flag). (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/install_stack.go`, `cmd/fluxibri/main.go`, `cmd/fluxibri/tui_preflight.go`, `scripts/checks/tui_preflight.sh`)
