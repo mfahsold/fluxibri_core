@@ -1,3 +1,5 @@
+//go:build !webrtc
+
 package webrtc
 
 import "testing"
@@ -8,4 +10,3 @@ func TestNewIngestStub(t *testing.T) {
         t.Fatalf("expected ErrNotSupported, got ing=%v err=%v", ing, err)
     }
 }
-

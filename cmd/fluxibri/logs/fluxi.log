@@ -18,3 +18,8 @@ main.main
 	/home/codeai/llm_local/cmd/fluxibri/main.go:2531
 runtime.main
 	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T02:02:12+02:00	FATAL	fluxibri/main.go:2715	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2715
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285

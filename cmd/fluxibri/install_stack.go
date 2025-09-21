@@ -688,15 +688,16 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}
 		}
 		if doK3s {
-			// Apply minimal manifests (redis, orchestrator, worker-small)
-			files := []string{
-				filepath.Join("deploy", "k3s", "redis.yaml"),
-				filepath.Join("deploy", "k3s", "orchestrator.yaml"),
-				filepath.Join("deploy", "k3s", "worker-small.yaml"),
-			}
-			if err := kubectlApplyManifests(files, verbose, logger.Stdout(), logger.Stderr()); err != nil {
-				return err
-			}
+        // Apply minimal manifests (redis, orchestrator, worker-small, voice-service)
+        files := []string{
+            filepath.Join("deploy", "k3s", "redis.yaml"),
+            filepath.Join("deploy", "k3s", "orchestrator.yaml"),
+            filepath.Join("deploy", "k3s", "worker-small.yaml"),
+            filepath.Join("deploy", "k3s", "voice-service.yaml"),
+        }
+        if err := kubectlApplyManifests(files, verbose, logger.Stdout(), logger.Stderr()); err != nil {
+            return err
+        }
 			_ = rolloutWait("deployment/flux-orchestrator", 120*time.Second, logger.Stdout(), logger.Stderr())
 		}
 		return nil

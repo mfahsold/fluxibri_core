@@ -8,6 +8,8 @@ import (
     "strings"
 
     pionwebrtc "github.com/pion/webrtc/v3"
+    // rtp imported in audio_dsp.go helpers
+    gopus "layeh.com/gopus"
 )
 
 // pionIngest implements Ingest using pion/webrtc.
@@ -40,15 +42,48 @@ func (s *pionIngest) Offer(ctx context.Context, remote io.Reader) (io.Reader, er
     }
     s.pc = pc
 
-    // On incoming tracks, gather audio and invoke handler.
+    // On incoming tracks, decode Opus → PCM16 and feed handler in small chunks.
     pc.OnTrack(func(track *pionwebrtc.TrackRemote, _ *pionwebrtc.RTPReceiver) {
-        // Note: A full implementation would depay/opus-decode and resample to cfg.SampleRate/Channels.
-        // Here we just drain RTP for skeleton completeness.
-        buf := make([]byte, 1500)
+        if track.Kind() != pionwebrtc.RTPCodecTypeAudio {
+            return
+        }
+        codec := track.Codec()
+        // Default WebRTC Opus clock is 48 kHz
+        srcRate := int(codec.ClockRate)
+        if srcRate == 0 {
+            srcRate = 48000
+        }
+        // Assume mono from mic unless SDP signals stereo explicitly.
+        srcChannels := 1
+        // Create Opus decoder
+        dec, err := gopus.NewDecoder(48000, srcChannels)
+        if err != nil {
+            // Can't surface to caller easily here; drop track
+            return
+        }
+        // Use ReadRTP to obtain payloads in order; keep a small buffer for PCM
+        // and forward after resampling to target cfg.
         for ctx.Err() == nil {
-            _, _, err := track.Read(buf)
-            if err != nil { return }
-            // Decoding to PCM intentionally omitted in this scaffold.
+            pkt, _, err := track.ReadRTP()
+            if err != nil {
+                return
+            }
+            // Only handle Opus
+            if !strings.EqualFold(codec.MimeType, pionwebrtc.MimeTypeOpus) {
+                continue
+            }
+            pcm, err := decodeOpusPacket(dec, pkt)
+            if err != nil {
+                // skip corrupt packet
+                continue
+            }
+            // Resample/mix to desired output
+            out := resampleMixPCM16(pcm, srcRate, srcChannels, s.cfg.SampleRate, s.cfg.Channels)
+            if len(out) == 0 {
+                continue
+            }
+            // Fire-and-forget; handler decides on aggregation/cadence
+            _ = s.handle(out)
         }
     })
 
@@ -67,4 +102,3 @@ func (s *pionIngest) Close() error {
     if s.pc != nil { _ = s.pc.Close() }
     return nil
 }
-

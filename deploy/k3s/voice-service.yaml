@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flux-voice-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flux-voice-service
+  template:
+    metadata:
+      labels:
+        app: flux-voice-service
+    spec:
+      containers:
+      - name: voice-service
+        image: localhost:5000/fluxibri-voice_service:latest
+        env:
+        - name: VOICE_SERVICE_ADDR
+          value: "0.0.0.0:59052"
+        # Optional: enable HTTP signaling for WebRTC offer → answer flow
+        # Expose this via Service below if used (NodePort recommended on LAN)
+        - name: VOICE_SIGNAL_ADDR
+          value: ":59053"
+        - name: WHISPER_BIN
+          value: "/root/fluxibri-models/whisper/bin/whisper"
+        - name: WHISPER_MODEL_PATH
+          value: "/root/fluxibri-models/whisper/model.bin"
+        volumeMounts:
+        - mountPath: /root/fluxibri-models
+          name: model-cache
+        - mountPath: /app/logs
+          name: logs
+        ports:
+        - containerPort: 59052
+        - containerPort: 59053
+      volumes:
+      - name: model-cache
+        persistentVolumeClaim:
+          claimName: flux-model-cache
+      - name: logs
+        persistentVolumeClaim:
+          claimName: flux-logs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flux-voice-service
+spec:
+  selector:
+    app: flux-voice-service
+  ports:
+  - name: grpc
+    port: 59052
+    targetPort: 59052
+  - name: signaling
+    port: 59053
+    targetPort: 59053
+
