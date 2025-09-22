@@ -16,6 +16,33 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - ☀️ Blueprint the solar-aware service loop: capture pv_w and battery_soc from balcony arrays, feed Honey Badger forecasts, and note doc updates for kiosk & worker orchestration.
 - 🎟️ Document Fluxi Kiosk’s off-grid dance: spell out voice/queue throttles, kiosk UX prompts, and user-facing deferral advice when clouds pinch the budget.
 
+## Business Packaging Rollout
+*A tidy wingbeat aligns offers and docs.*
+
+- [ ] Publish Non‑Profit License page + form; add nav link in `mkdocs.yml`.
+- [ ] Draft tier matrix (Service vs Business) and website copy; validate with 3 pilots.
+- [ ] Define two bundles (Starter, Integration) with deliverables/acceptance.
+- [ ] Update Investor Pitch/Playbook references and pricing footnotes after pilot feedback.
+- [ ] Add license‑key issuance flow and renewal reminders (cron + email template).
+
+## NPL CRM (gated by gRPC API readiness)
+*We hover until the air is smooth.*
+
+- [ ] Define gRPC proto (Application, Evidence, Screening, License, Audit services).
+- [ ] Scaffold `licensing-api` + `licensing-worker` with queue and metrics.
+- [ ] Admin UI list/detail + decision flow; audit trail.
+- [ ] OCR/extraction + policy RAG prompt pack; baseline rule‑scoring.
+- [ ] 1–2 registry adapters (country TBD); manual verify fallback.
+- [ ] Renewal scheduler + email templates.
+
+## Generic CRM (optional slice)
+*One spine, multiple perches.*
+
+- [ ] Add Deals/Cases entities + pipelines behind a feature flag.
+- [ ] Global search + activity timelines across entities.
+- [ ] Webhooks (HMAC) + event stream schemas + contract tests.
+- [ ] SDKs (Go/TS) from generated protos; example client.
+
 ## High Priority Performance Nectar
 *A hummingbird's quick heartbeat fuels these bursts of speed.*
 
@@ -30,17 +57,22 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] PERF-09 — Priority: High — Configure `httpClient` in `pkg/modelpull/pull.go:34` with a tuned `Transport` (`MaxIdleConnsPerHost`, timeouts) so back-to-back pulls reuse sockets instead of redialing.
 - [ ] PERF-10 — Priority: High — Preallocate and reuse the attention mask slice in `pkg/llm_service/onnx.go:275` to shave per-token heap churn in the ONNX forward loop.
 - [ ] PERF-11 — Priority: Medium — Swap `ListHardwareInfo` in `pkg/noderegistry/redis_registry.go:166` from `KEYS hardware:*` to a paged `SCAN` + pipelined `GET` so large inventories stop blocking Redis.
-- [ ] PERF-12 — Priority: Medium — Cache the `docker compose ps --format json` output in `cmd/fluxibri/main.go:{139,175,208}` so repeated port detection reuses one shell call per run.
+- [x] PERF-12 — Priority: Medium — Cache the `docker compose ps --format json` output in `cmd/fluxibri/main.go:{139,175,208}` so repeated port detection reuses one shell call per run.
 - [ ] PERF-13 — Priority: Medium — Teach `voice.Pipeline.Process` (`pkg/voice/pipeline.go:104`) to accept PCM buffers so `pkg/voicesvc/server.go:211` can flush streams without round-tripping through temp WAV files.
 - [ ] PERF-14 — Priority: Medium — Track a `lastPartialLen` watermark in `pkg/voicesvc/server.go:303` to copy only the newest PCM delta for partials instead of cloning the whole buffer each tick.
 - [ ] PERF-15 — Priority: Medium — Reuse a pooled download buffer in `pkg/model/model.go:151` so direct model fetches avoid allocating a fresh 32 KiB slice per run.
+- [x] PERF-16 — Priority: Medium — Reuse long-lived gRPC health/ping connections in `cmd/fluxibri/tui_monitor.go:76` so the monitor loop stops redialing every three seconds and keeps idle channels warm.
+- [x] PERF-17 — Priority: Low — Deduplicate PIDs in `killWithNetstat` (`cmd/fluxibri/main.go:207`) so we send a single terminate per process instead of looping over every TCP connection entry.
+- [ ] PERF-18 — Priority: Medium — Feed incremental writes into the viewport instead of rebuilding the entire string on every append in `cmd/fluxibri/tui_ops.go:222`, trimming quadratic copies during long builds.
+- [ ] PERF-19 — Priority: Low — Pool the whisper-mini stdout/stderr buffers in `pkg/voice/whisper_mini.go:85` so repeated transcribes reuse memory instead of allocating fresh `bytes.Buffer` pairs.
+- [ ] PERF-20 — Priority: Medium — Batch `XAck` acknowledgements in the simpleworker loop (`pkg/simpleworker/simpleworker.go:450`) so Redis round-trips drop when we drain bursts of jobs.
 
 Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
 
 ## Micro Optimization Flight Log
 *A curious hummingbird flits through every circuit to tune the shimmer.*
 
-- [ ] ROB-01 — Priority: Medium — Guard `opModel` against stale `procExit` signals after PTY kill so fallback runs remain green in `cmd/fluxibri/tui_ops.go:166`.
+- [x] ROB-01 — Priority: Medium — Guard `opModel` against stale `procExit` signals after PTY kill so fallback runs remain green in `cmd/fluxibri/tui_ops.go:166`.
 - [x] ROB-02 — Priority: Medium — Mirror previous command `Dir`/`SysProcAttr` when relaunching the pipe fallback in `cmd/fluxibri/tui_ops.go:239` to keep reruns in the same workspace.
 - [x] ROB-03 — Priority: Medium — Close failed log handles and emit a warning in `startProcessLogged` (`cmd/fluxibri/main.go:101`) so we stop leaking descriptors on start errors.
 - [ ] ROB-04 — Priority: Medium — Surface pipe fallback `Start` errors into the viewport in `cmd/fluxibri/tui_ops.go` instead of silently stalling when respawn fails.
@@ -48,13 +80,23 @@ Takeaway: Fast wins like these keep the flock agile while the deeper refactors w
 - [x] ROB-06 — Priority: Medium — Wrap docker compose port detection in a 2s context timeout via `detectComposePort` (`cmd/fluxibri/main.go:159`) so hung CLI calls do not freeze address detection.
 - [ ] ROB-07 — Priority: Medium — Ensure `modelpull.Download` removes or truncates the destination on copy errors (`pkg/modelpull/pull.go:161`) to prevent corrupt resume files.
 - [ ] ROB-08 — Priority: Medium — Create parent directories before renaming in `modelupdate.UpdateAll` (`pkg/modelupdate/modelupdate.go:45`) so first-time downloads succeed on nested paths.
-- [ ] ROB-09 — Priority: Medium — Reuse a shared Redis client inside `monitorModel.checkOnce` (`cmd/fluxibri/tui_monitor.go:93`) to cut connection churn every 3 seconds.
+- [x] ROB-09 — Priority: Medium — Reuse a shared Redis client inside `monitorModel.checkOnce` (`cmd/fluxibri/tui_monitor.go:93`) to cut connection churn every 3 seconds.
 - [ ] ROB-10 — Priority: Medium — Dial Retriever/Orchestrator with `grpc.DialContext` + timeout in `cmd/fluxibri/tui_monitor.go:108` to fail fast when services are offline.
 - [ ] ROB-11 — Priority: Low — Add light jitter to the monitor poll interval (`cmd/fluxibri/tui_monitor.go:47`) to avoid synchronized spikes when multiple terminals run.
 - [ ] ROB-12 — Priority: Medium — Swap `strings.Split` for `net.SplitHostPort` in `simpleworker.loadConfig` (`pkg/simpleworker/simpleworker.go:83`) to parse IPv6 Redis URLs correctly.
 - [ ] ROB-13 — Priority: Medium — Cache `workerutil.GPUNames` results (`pkg/workerutil/workerutil.go:64`) so hardware heartbeats skip repeated shell probes.
 - [ ] ROB-14 — Priority: Medium — Use `grpc.DialContext` with timeouts in `energy_manager.connectFetcher` (`cmd/energy_manager/main.go:98`) to avoid hanging when the orchestrator port is closed.
 - [ ] ROB-15 — Priority: Low — Default missing hash fields in `workerregistry.Info` (`pkg/workerregistry/workerregistry.go:58`) so empty maps do not return zero timestamps.
+- [x] ROB-16 — Priority: Medium — Decrement the active job counter when per-request service creation fails in `pkg/simpleworker/simpleworker.go:458` so dashboards stop reporting phantom load.
+- [ ] ROB-17 — Priority: Medium — When a resumed download receives HTTP 200 in `pkg/modelpull/pull.go:148`, truncate the destination before copying to avoid duplicating payloads on Range-blind servers.
+- [ ] ROB-18 — Priority: Low — Clamp `DecActiveJobs` to zero in `pkg/workerregistry/workerregistry.go:76` so mismatched ACK paths never push the counter negative.
+- [ ] ROB-19 — Priority: Medium — Wrap the Redis calls in `pkg/noderegistry/redis_registry.go:{34,69,133}` with short deadlines so a hung Redis instance cannot freeze registrations or listings indefinitely.
+- [ ] ROB-20 — Priority: Low — Clean up `docker-compose.override.yml` and surface stderr when `composeExposeRetriever` fails (`cmd/fluxibri/main.go:196`) to keep reruns from inheriting a half-written override.
+- [ ] ROB-21 — Priority: Medium — After the PTY fallback relaunches via pipes, re-arm the `noOutputAfter` watchdog in `cmd/fluxibri/tui_ops.go:205` so we still detect silent child processes.
+- [ ] ROB-22 — Priority: Medium — Publish stream deltas with a short timeout context in `pkg/simpleworker/simpleworker.go:232` so a stalled Redis connection cannot wedge job completion.
+- [ ] ROB-23 — Priority: Low — Give the workerregistry helpers (`pkg/workerregistry/workerregistry.go:20`) per-call deadlines instead of `context.Background()` to bound Redis stalls.
+- [ ] ROB-24 — Priority: Low — When `Content-Length` is known in `pkg/modelpull/pull.go:173`, verify the copied byte count and retry or clean up if the server closes early.
+- [ ] ROB-25 — Priority: Low — Downgrade missing `docker compose` binaries to a friendly hint in `composeHasService` (`cmd/fluxibri/main.go:173`) so address detection guides operators instead of surfacing exec errors.
 
 Takeaway: These trims steady the flock’s takeoff by taming hangs, noisy retries, and stray resource leaks before they grow fangs.
 

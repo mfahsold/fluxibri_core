@@ -36,8 +36,10 @@ else
   sleep 3
 fi
 
-# verify initial index
-scripts/check_rs_index.sh
+# verify initial index unless explicitly skipped by caller (quickstart harness)
+if [[ "${SMOKE_SKIP_EMB_SEED:-}" != "1" ]]; then
+  scripts/check_rs_index.sh
+fi
 
 # Check gRPC health
 if command -v grpcurl >/dev/null; then

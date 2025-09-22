@@ -12,6 +12,16 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 Fluxibri – Energy-aware AI. Local. Private. Renewable.
 
 For solar prospects see [PV_Strategic_Cases](../strategy/PV_Strategic_Cases.md), the outreach summary [PV Self-Consumption and Energy Management 2025](../strategy/PV_Energy_Management_2025.md), the extended report [Fluxibri Intelligent Solar Integration](../strategy/Fluxibri_Intelligent_Solar.md), the original German concept [Fluxibri: Intelligente Stromerzeugung](../community_pv/Fluxibri_PV_Concept_Paper.md) and our [PV Product Roadmap](../strategy/PV_Product_Roadmap.md). Outreach tasks live in the [Outreach Plan 2026](Outreach_Plan.md).
+
+## Packaging & Tiers
+
+*A swift hum distinguishes blossoms for each audience.*
+
+- OSS Core (Apache‑2.0) stays complete for local use.
+- Business tiers license modules with modest per‑node fees; non‑profits can apply for a free grant. See the [Non‑Profit License Policy](../strategy/NonProfit_License_Policy.md).
+- Service tiers (Basic/Standard/Enterprise) cover support SLAs and enablement; bundles group onboarding and integrations.
+
+Takeaway: We sell services and optional modules—never paywalling the core.
 ## Planning framework
 
 A curious hummingbird checks each milestone before we leap.
