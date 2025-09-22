@@ -37,16 +37,22 @@ go run ./cmd/fluxibri api chat "Hello" --stream
 Tokens arrive as Server-Sent Events until `[DONE]` signals the end of the
 response.
 
-Embedding requests stream the same way. Post your text to `/v1/embeddings`
-and watch the vector arrive:
+Embedding requests return a single JSON payload (no SSE). Post your text to
+`/v1/embeddings` and read the vector from the `data[0].embedding` field:
 
 ```bash
 curl -X POST http://localhost:8100/v1/embeddings \
   -H "Content-Type: application/json" \
-  -d '{"input":"fluxibri"}' --no-buffer
+  -d '{"input":"fluxibri"}' | jq
 ```
-The server sends one `data:` chunk with the encoded vector followed by
-`[DONE]`.
+Example response (truncated):
+```
+{
+  "data": [
+    { "embedding": [0.0123, -0.0456, ...] }
+  ]
+}
+```
 
 ## Takeaway
 

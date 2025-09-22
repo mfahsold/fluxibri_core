@@ -14,8 +14,10 @@ prepare=1
 build=1
 run_quick=1
 run_smoke=0
+run_preflight=1
 do_launch=0
 with_redis=${QUICKSTART_WITH_REDIS:-0}
+preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
 build_skip_cli=0
 build_skip_llama=0
 build_skip_go_mod=0
@@ -24,6 +26,7 @@ force_prepare=0
 force_build=0
 force_quick=0
 force_smoke=0
+force_preflight=0
 
 quick_timeout=${QUICKSTART_TEST_TIMEOUT:-900}
 smoke_timeout=${QUICKSTART_SMOKE_TIMEOUT:-1800}
@@ -32,6 +35,7 @@ smoke_timeout=${QUICKSTART_SMOKE_TIMEOUT:-1800}
 [[ "${RUN_SMOKE_TESTS:-}" == "1" ]] && run_smoke=1
 [[ "${QUICKSTART_SKIP_PREPARE:-}" == "1" ]] && prepare=0
 [[ "${QUICKSTART_SKIP_BUILD:-}" == "1" ]] && build=0
+[[ "${QUICKSTART_SKIP_PREFLIGHT:-}" == "1" ]] && run_preflight=0
 [[ "${QUICKSTART_SKIP_REDIS:-}" == "1" ]] && with_redis=0
 [[ "${QUICKSTART_FORCE_REDIS:-}" == "1" ]] && with_redis=1
 
@@ -46,6 +50,10 @@ Usage: quickstart.sh [options]
   --skip-tests        Skip quick tests (same as --tests=none)
   --tests=<mode>      Select tests: none|quick|smoke|all
   --smoke             Run smoke tests (alias for --tests=smoke if quick tests disabled)
+  --skip-preflight    Skip TUI preflight (install/check without stack build)
+  --preflight         Force running the TUI preflight phase
+  --preflight-stack-build
+                      Build Docker images during preflight (heavier, speeds up first TUI run)
   --launch            Launch the Fluxibri TUI after tests
   --no-launch         Do not launch the TUI (default)
   --with-redis        Start Redis as part of the build phase
@@ -54,6 +62,7 @@ Usage: quickstart.sh [options]
   --force-build       Force builds regardless of cache
   --force-tests       Force quick tests
   --force-smoke       Force smoke tests
+  --force-preflight   Force TUI preflight even if sources unchanged
   --quick-timeout N   Override quick test timeout (seconds)
   --smoke-timeout N   Override smoke test timeout (seconds)
   --skip-cli          Skip rebuilding the fluxibri CLI during build
@@ -67,8 +76,10 @@ Environment toggles:
   QUICKSTART_SKIP_TESTS=1      Skip all tests
   QUICKSTART_SKIP_PREPARE=1    Skip prepare phase
   QUICKSTART_SKIP_BUILD=1      Skip build phase
+  QUICKSTART_SKIP_PREFLIGHT=1  Skip TUI preflight
   QUICKSTART_SKIP_REDIS=1      Do not start Redis even if requested elsewhere
   QUICKSTART_WITH_REDIS=1      Start Redis during build
+  QUICKSTART_PREFLIGHT_STACK_BUILD=1  Build Docker images during preflight
   QUICKSTART_TEST_TIMEOUT=900  Quick test timeout (seconds)
   QUICKSTART_SMOKE_TIMEOUT=1800 Smoke test timeout (seconds)
 EOF
@@ -88,6 +99,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-build|--no-build)
       build=0
+      ;;
+    --skip-preflight|--no-preflight)
+      run_preflight=0
       ;;
     --build-only)
       prepare=0
@@ -127,6 +141,12 @@ while [[ $# -gt 0 ]]; do
     --smoke)
       run_smoke=1
       ;;
+    --preflight)
+      run_preflight=1
+      ;;
+    --preflight-stack-build)
+      preflight_stack_build=1
+      ;;
     --launch)
       do_launch=1
       ;;
@@ -156,6 +176,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --force-smoke)
       force_smoke=1
+      ;;
+    --force-preflight)
+      force_preflight=1
       ;;
     --quick-timeout)
       quick_timeout="$2"
@@ -238,6 +261,15 @@ smoke_sources=(
   "$repo_root/go.sum"
 )
 
+preflight_sources=(
+  "$repo_root/scripts/checks/tui_preflight.sh"
+  "$repo_root/cmd/fluxibri"
+  "$repo_root/cmd"
+  "$repo_root/pkg"
+  "$repo_root/go.mod"
+  "$repo_root/go.sum"
+)
+
 should_run_phase() {
   local force_flag="$1"; shift
   local phase="$1"; shift
@@ -255,6 +287,7 @@ should_run_phase() {
 phases_desc=()
 (( prepare )) && phases_desc+=(prepare)
 (( build )) && phases_desc+=(build)
+(( run_preflight )) && phases_desc+=(preflight)
 (( run_quick )) && phases_desc+=(quick-tests)
 (( run_smoke )) && phases_desc+=(smoke-tests)
 (( do_launch )) && phases_desc+=(launch)
@@ -307,6 +340,24 @@ if (( run_build )); then
   (( build_skip_llama )) && args+=(--skip-llama)
   (( build_skip_go_mod )) && args+=(--skip-go-mod)
   "$qs_dir/build.sh" "${args[@]}"
+fi
+
+run_pf=0
+if (( run_preflight )); then
+  if should_run_phase "$force_preflight" "preflight" "${preflight_sources[@]}"; then
+    run_pf=1
+  else
+    qs_phase_skip "preflight" "cached results (use --force-preflight to rerun)" "Preflight TUI prerequisites"
+  fi
+fi
+
+if (( run_pf )); then
+  args=()
+  # Build phase already compiled the CLI and wrote CGO flags
+  args+=(--skip-build)
+  # Skip heavy image build unless explicitly requested
+  (( preflight_stack_build == 0 )) && args+=(--skip-stack-build)
+  "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
 fi
 
 if (( run_quick )); then

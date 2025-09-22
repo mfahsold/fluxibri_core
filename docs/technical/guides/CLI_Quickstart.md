@@ -41,7 +41,7 @@ This compiles `llama.cpp` and starts all services at once. The helper waits for 
 
 ### Compile the CLI
 
-_Tiny wings craft the command for you._ `scripts/quickstart.sh` builds the `fluxibri` binary and then calls `fluxibri devstack --build`.
+_Tiny wings craft the command for you._ `scripts/quickstart.sh` builds the `fluxibri` binary and runs a light TUI preflight (installs prerequisites, verifies the environment). Use `--preflight-stack-build` to pre-build Docker images up front, or `--skip-preflight` to bypass this step. The helper can still call `fluxibri devstack --build` in scripted flows.
 The helper compiles the CLI automatically whenever the binary is missing, so
 this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
 when you need a custom build or cross‑compilation. See the

@@ -32,12 +32,32 @@ test-quick:
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
 		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $(QUICK_TEST_PACKAGES)
 
+# Like test-quick but focuses on CGO-gated packages to exercise those paths
+# without pulling in the entire suite (keeps flakiness and time low).
+CGO_QUICK_PACKAGES=\
+	./pkg/simpleworker \
+	./cmd/worker_small \
+	./cmd/worker_micro
+
+test-quick-cgo:
+	CGO_ENABLED=1 NO_DOTENV=1 \
+		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $(CGO_QUICK_PACKAGES)
+
 test-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...
 
 test-smoke:
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
 		go test -count=1 -tags smoke ./tests -run Smoke
+
+# Optional: verify BitNet native build if available (skips gracefully otherwise).
+test-bitnet:
+	@if pkg-config --exists bitnet >/dev/null 2>&1; then \
+		echo "▶ running BitNet tagged build/test"; \
+		CGO_ENABLED=1 NO_DOTENV=1 go test -count=1 -tags bitnet ./pkg/bitnet; \
+	else \
+		echo "⏭  skipping BitNet tests — pkg-config 'bitnet' not found"; \
+	fi
 
 build: deps check-llama build-only
 

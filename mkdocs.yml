@@ -118,6 +118,16 @@ nav:
             - Redis Streams: technical/concepts/Redis_Streams.md
             - Workshop Concept: technical/concepts/WorkshopConcept.md
             - LLM Project Overview: technical/guides/Project_Overview_LLM.md
+      - Reference:
+          - Overview: technical/reference/README.md
+          - Interface Overview: technical/reference/Fluxibri_Interface_Documentation.md
+          - Generated:
+              - CLI Reference: technical/reference/generated/cli/README.md
+              - gRPC Reference: technical/reference/generated/grpc/README.md
+              - gRPC: Voice: technical/reference/generated/grpc/voice.md
+              - gRPC: LLM: technical/reference/generated/grpc/llm.md
+              - gRPC: Build Coordinator: technical/reference/generated/grpc/build.md
+              - gRPC: Honeybadger: technical/reference/generated/grpc/honey.md
       - Status:
           - 2025-06-05: general/status/status_update_2025-06-05.md
       - Tests:
@@ -157,6 +167,8 @@ nav:
       - Fluxibri Brand Vision (EN): business/marketing/Flux_Brand_Vision_EN.md
       - Internal Planning:
           - Business Backlog: business/strategy/Business_Backlog.md
+          - NPL CRM PRD: business/strategy/NPL_CRM_PRD.md
+          - Non‑Profit License Policy: business/strategy/NonProfit_License_Policy.md
           - Investor Elevator Pitch: business/marketing/Investor_Elevator_Pitch.md
           - Investor Financial Plan: business/Investor_Financial_Plan.md
           - Marketing Playbook: business/marketing/Marketing_Playbook.md

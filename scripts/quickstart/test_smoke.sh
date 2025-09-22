@@ -64,7 +64,35 @@ if ! qs_timeout_cmd "$timeout_seconds" env NO_DOTENV=1 CGO_ENABLED=1 make test-s
 fi
 
 if (( run_attach )); then
-  flux_run_step "Running smoke harness" scripts/run_smoke_tests.sh --attach
+  flux_log_info "Starting devstack for smoke harness"
+  mkdir -p logs
+  ts=$(date '+%Y%m%d-%H%M%S')
+  log_file="logs/devstack_smoke_${ts}.log"
+  flux_cmd=("./fluxibri" devstack)
+  # Only build container images when explicitly requested
+  if [[ "${QUICKSTART_SMOKE_BUILD_IMAGES:-}" == "1" ]]; then
+    flux_cmd+=(--build-images)
+  fi
+  if [[ ! -x ./fluxibri ]]; then
+    flux_cmd=(go run ./cmd/fluxibri devstack)
+    if [[ "${QUICKSTART_SMOKE_BUILD_IMAGES:-}" == "1" ]]; then
+      flux_cmd+=(--build-images)
+    fi
+  fi
+  (
+    # Disable HF model auto-sync during smoke harness to avoid 401 noise and
+    # network stalls in CI or offline environments. Also run worker in insecure
+    # mode to skip TLS for local testing.
+    RUN_SMOKE_TESTS=0 HF_TOKEN= WORKER_INSECURE=1 "${flux_cmd[@]}" 2>&1 | tee "$log_file"
+  ) &
+  devstack_pid=$!
+  trap 'kill "$devstack_pid" 2>/dev/null || true' EXIT
+  SMOKE_SKIP_EMB_SEED=1 flux_run_step "Running smoke harness" scripts/run_smoke_tests.sh --attach
+  kill "$devstack_pid" 2>/dev/null || true
+  wait "$devstack_pid" 2>/dev/null || true
+  trap - EXIT
+else
+  SMOKE_SKIP_EMB_SEED=1 flux_run_step "Running smoke harness" scripts/run_smoke_tests.sh
 fi
 
 qs_phase_complete "$phase_id" "$phase_label"

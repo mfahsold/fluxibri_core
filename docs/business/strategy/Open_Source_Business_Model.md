@@ -1,6 +1,6 @@
 ---
 title: Conservative Open‑Source Business Model
-summary: A cautious, services‑first path for Fluxibri’s open‑source growth.
+summary: Services‑first OSS path with clear Service/Business tiers and a non‑profit license.
 updated: 2026-10-18
 ---
 
@@ -30,6 +30,38 @@ Tiny wings, clear rules.
 - Governance: Technical Steering Committee (TSC) with published RFC process and a quarterly community call. Map high‑impact decisions to documented RFCs in `docs/plans/`.
 
 Takeaway: Apache‑2.0 + DCO maximises adoption while trademarks keep brand clarity.
+
+## Packaging & Tiers
+
+A nimble hover separates blossoms: services here, business modules there.
+
+- OSS Core (Apache‑2.0)
+  - Orchestrator, workers, retriever/backends, CLI, metrics stubs, and docs stay free and complete for local use.
+  - Energy modes, basic budget knobs, and offline‑first operation remain part of the core promise.
+- Business Tiers (licensed modules)
+  - Business Essentials: packaged add‑ons like advanced reranking, policy packs, and convenience tooling. Modest per‑node license; non‑profits eligible for a free grant (see Non‑Profit License).
+  - Business Plus: higher‑touch modules (e.g., Energy Manager Pro, compliance adapters) and longer support windows. Per‑node or per‑site license; volume pricing for fleets.
+- Service Tiers (support subscriptions)
+  - Basic: best‑effort email (48 h), stable install playbooks, security notices.
+  - Standard: 24 h response, upgrade guidance, LTS channel access, incident templates.
+  - Enterprise: 4–8 h window, design reviews, runbooks, named engineer hours.
+
+Pricing note: Module fees are intentionally small and predictable; support is optional and separately priced. Validate numbers with pilots; publish public tier matrices once three customers complete onboarding.
+
+Takeaway: Core remains fully usable; modules and services are additive, not gates.
+
+## Non‑Profit License (NPL)
+
+A gentle glide opens free nectar for public‑interest gardens.
+
+- Eligibility: Registered non‑profits (e.g., e.V./gGmbH/501(c)(3)), public education, libraries, and community labs.
+- Scope: Free use of Business‑tier modules for non‑commercial projects; internal use only; redistribution prohibited; attribution required.
+- Term: 12‑month grant, renewable on request; revocable for misuse.
+- Verification: Provide legal form, registry ID/tax‑exempt proof, website, and a short use‑case statement.
+- Application: Submit the template in `docs/business/strategy/NonProfit_License_Policy.md` via email or the website form; decisions within 10 business days.
+- Data & privacy: No telemetry requirement; optional anonymised metrics may be shared to support impact reporting.
+
+Takeaway: We actively support public‑interest work without weakening the OSS core.
 
 ## Offerings (Services First)
 
@@ -101,10 +133,11 @@ Takeaway: We keep the core useful without paywalls; services monetise expertise.
 
 The bird circles back, guiding the flock.
 
-1) Validate pricing and tiers with 3 pilot customers; adjust within 60 days.
-2) Publish support policy and LTS cadence page in `docs/business`.
-3) Schedule the first two workshops; capture feedback and update materials.
-4) Define the TSC roster and RFC template; announce quarterly community calls.
+1) Validate pricing and the split between Business tiers and Service tiers with 3 pilots; adjust within 60 days.
+2) Publish the Non‑Profit License page and application form; list approved criteria and SLA for responses.
+3) Publish support policy and LTS cadence page in `docs/business`.
+4) Package two bundles (Starter, Integration) with clear deliverables and acceptance criteria.
+5) Schedule the first two workshops; capture feedback and update materials.
+6) Define the TSC roster and RFC template; announce quarterly community calls.
 
 Takeaway: Ship support structure, not hype—steady growth follows.
-
