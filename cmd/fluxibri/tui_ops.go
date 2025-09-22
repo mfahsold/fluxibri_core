@@ -30,7 +30,10 @@ type noOutputTimeout struct{}
 type procDone struct{ err error }
 
 // procExit carries the child process exit error/status from Cmd.Wait().
-type procExit struct{ err error }
+type procExit struct {
+	cmd *exec.Cmd
+	err error
+}
 
 type opModel struct {
 	title      string
@@ -204,6 +207,10 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case procExit:
+		if msg.cmd != nil && msg.cmd != m.cmd {
+			// Stale exit from a superseded child; ignore so the new run keeps streaming.
+			return m, nil
+		}
 		m.err = msg.err
 		if m.logFile != nil {
 			workspace.WriteJSONEvent(m.logFile, map[string]any{
@@ -320,10 +327,10 @@ func readNext(r *bufio.Reader) tea.Cmd {
 func waitForExit(c *exec.Cmd) tea.Cmd {
 	return func() tea.Msg {
 		if c == nil {
-			return procExit{err: fmt.Errorf("child not started")}
+			return procExit{cmd: c, err: fmt.Errorf("child not started")}
 		}
 		err := c.Wait()
-		return procExit{err: err}
+		return procExit{cmd: c, err: err}
 	}
 }
 

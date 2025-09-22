@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -49,11 +50,61 @@ import (
 
 	// optional runtime flight recorder (Go 1.25)
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
+
+	// cobra docs generation
+	"github.com/spf13/cobra/doc"
 )
 
 var execCommand = exec.Command
 var lookPath = exec.LookPath
 var getEuid = os.Geteuid
+
+type composePSRow struct {
+	Service string `json:"Service"`
+	Ports   string `json:"Ports"`
+}
+
+var (
+	composePSMu    sync.Mutex
+	composePSRows  []composePSRow
+	composePSValid bool
+)
+
+func composePSListing() ([]composePSRow, error) {
+	composePSMu.Lock()
+	if composePSValid {
+		rows := composePSRows
+		composePSMu.Unlock()
+		return rows, nil
+	}
+	composePSMu.Unlock()
+
+	base := filepath.Join("deploy", "compose", "docker-compose.yml")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", base, "ps", "--format", "json")
+	out, err := cmd.Output()
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	var rows []composePSRow
+	if err := json.Unmarshal(out, &rows); err != nil {
+		return nil, err
+	}
+	cache := append([]composePSRow(nil), rows...)
+	composePSMu.Lock()
+	composePSRows = cache
+	composePSValid = true
+	composePSMu.Unlock()
+	return rows, nil
+}
+
+func invalidateComposePSCache() {
+	composePSMu.Lock()
+	composePSValid = false
+	composePSRows = nil
+	composePSMu.Unlock()
+}
 
 type proc struct {
 	cmd  *exec.Cmd
@@ -141,19 +192,8 @@ func isTTY() bool {
 // detectRetrieverPortFromCompose returns the published host port for
 // retriever->9001 if available.
 func detectComposePort(service string, internalPort int) (int, bool) {
-	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", base, "ps", "--format", "json")
-	out, err := cmd.Output()
-	if err != nil || len(out) == 0 {
-		return 0, false
-	}
-	var rows []struct {
-		Service string `json:"Service"`
-		Ports   string `json:"Ports"`
-	}
-	if json.Unmarshal(out, &rows) != nil {
+	rows, err := composePSListing()
+	if err != nil {
 		return 0, false
 	}
 	needle := fmt.Sprintf("->%d/", internalPort)
@@ -190,13 +230,8 @@ func detectOrchestratorPortFromCompose() (int, bool) {
 
 // composeHasService checks if a compose service exists (regardless of ports).
 func composeHasService(name string) (bool, error) {
-	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
+	rows, err := composePSListing()
 	if err != nil {
-		return false, err
-	}
-	var rows []struct{ Service string }
-	if err := json.Unmarshal(out, &rows); err != nil {
 		return false, err
 	}
 	for _, r := range rows {
@@ -218,7 +253,9 @@ func composeExposeRetriever(hostPort string) error {
 	}
 	c := exec.Command("docker", "compose", "-f", base, "-f", override, "up", "-d", "retriever")
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
-	return c.Run()
+	err := c.Run()
+	invalidateComposePSCache()
+	return err
 }
 
 func killWithNetstat(port int) error {
@@ -227,10 +264,18 @@ func killWithNetstat(port int) error {
 		return err
 	}
 	killed := false
+	seen := make(map[int32]struct{})
 	for _, c := range conns {
 		if int(c.Laddr.Port) != port {
 			continue
 		}
+		if c.Pid <= 0 {
+			continue
+		}
+		if _, ok := seen[c.Pid]; ok {
+			continue
+		}
+		seen[c.Pid] = struct{}{}
 		p, err := process.NewProcess(c.Pid)
 		if err != nil {
 			continue
@@ -863,7 +908,12 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"orchestrator ready", time.Since(prev)})
 	prev = time.Now()
-	workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
+    // Allow opting into insecure gRPC for local smoke/dev runs to avoid TLS setup
+    workerArgs := []string{}
+    if os.Getenv("WORKER_INSECURE") == "1" {
+        workerArgs = append(workerArgs, "--insecure")
+    }
+    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
@@ -1736,7 +1786,33 @@ func RunE() error {
 			return rootCmd.GenPowerShellCompletionWithDesc(os.Stdout)
 		},
 	})
-	rootCmd.AddCommand(completionCmd)
+    rootCmd.AddCommand(completionCmd)
+
+	// docgen: generate CLI docs as Markdown
+	docgenCmd := &cobra.Command{Use: "docgen", Short: "Generate reference docs (CLI)"}
+	cliDocCmd := &cobra.Command{
+		Use:   "cli",
+		Short: "Generate CLI reference (Markdown)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			out, _ := cmd.Flags().GetString("out")
+			if out == "" {
+				out = "docs/technical/reference/generated/cli"
+			}
+			if err := os.MkdirAll(out, 0o755); err != nil {
+				return err
+			}
+			// filename/directory defaults
+			linkHandler := func(name string) string { return name }
+			if err := doc.GenMarkdownTreeCustom(rootCmd, out, func(s string) string { return s }, linkHandler); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "CLI docs written to %s\n", out)
+			return nil
+		},
+	}
+	cliDocCmd.Flags().String("out", "", "output directory for Markdown files")
+	docgenCmd.AddCommand(cliDocCmd)
+	rootCmd.AddCommand(docgenCmd)
 
 	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.
 	flightCmd := &cobra.Command{Use: "flight", Short: "Runtime flight recorder tools (Go 1.25+)"}

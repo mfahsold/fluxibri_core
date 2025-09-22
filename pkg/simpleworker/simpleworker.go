@@ -583,6 +583,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					}
 					if err != nil {
 						logging.Logger.Sugar().Errorf("model load: %v", err)
+						_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 						rdb.XAck(ctx, cfg.queue, group, msg.ID)
 						continue
 					}

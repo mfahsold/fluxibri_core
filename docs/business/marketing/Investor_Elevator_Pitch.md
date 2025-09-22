@@ -1,22 +1,22 @@
 ---
 title: Investor Elevator Pitch
-summary: Key selling points and monetization plan for potential investors.
-updated: 2025-07-05
+summary: Monetization via Service tiers + modest Business‑module licenses; non‑profit grants available.
+updated: 2025-09-22
 ---
 
 # Fluxibri Investor Pitch
 
 Fluxibri – Energy-aware AI. Local. Private. Renewable.
 
-Fluxibri delivers a lightweight, energy‑aware language model stack that runs on commodity hardware. Our open‑core approach keeps the base platform free while paid modules such as **Energy Manager Pro** and advanced reranking start at **€49/month** per node. Additional revenue stems from support packages, OEM hardware bundles and an optional update subscription.
+Fluxibri delivers a lightweight, energy‑aware language model stack that runs on commodity hardware. The open‑core platform stays free (Apache‑2.0). Monetization separates into:
+- **Service tiers** (Basic/Standard/Enterprise) for support and enablement.
+- **Business tiers** for add‑on modules under a modest per‑node license. Registered non‑profits can apply for a free license grant—see the Non‑Profit License Policy.
+Additional revenue stems from OEM hardware bundles and an optional update subscription.
 The core code ships under Apache-2.0. Commercial modules use a closed-source binary license with a 30-day evaluation. Enterprises embedding Fluxibri in proprietary products can sign a dual-license deal for source access and redistribution.
 
 A unique selling point is the sustainability angle: nodes run on renewable power and can sell surplus capacity on a **green token marketplace**. This creates recurring income even when demand is low and aligns with upcoming EU incentives.
 
-Assuming a conservative start with **100 paying nodes** the subscription revenue looks like this:
-1. **Monthly rate:** 100 nodes × €49 ≈ **€4,900**.
-2. **Annualized:** €4,900 × 12 ≈ **€58,800**.
-Token rewards could add a small upside, but early returns are uncertain, so we treat them as bonus income.
+Assuming a conservative start with **100 paying nodes**, blended revenue combines modest module licenses with support tiers. Using today’s baseline, that still equates to roughly **€4,900/month** across a typical mix (subject to pilot validation). Token rewards could add a small upside; we treat them as bonus income.
 
 ## CO₂ savings outlook
 
@@ -37,7 +37,7 @@ Fluxibri empowers organisations to deploy LLMs locally, earn from unused capacit
 * **Scalable community** – Fluxibri is built to grow. Early adopters shape the roadmap and gain visibility through shared sustainability metrics.
 * **Startup momentum** – lean code, passionate maintainers and transparent metrics create rapid iteration and open the door to impactful partnerships.
 
-By backing Fluxibri you invest in energy‑aware AI for everyone. Together we can build a sustainable inference layer that challenges hyperscalers and rewards local initiatives.
+By backing Fluxibri you invest in energy‑aware AI for everyone. Together we can build a sustainable inference layer that challenges hyperscalers and rewards local initiatives—while offering non‑profits full capability at no cost.
 
 ## Baseline outlook
 

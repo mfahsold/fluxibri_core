@@ -25,6 +25,16 @@ type monitorModel struct {
 	last     time.Time
 	interval time.Duration
 
+	// cached clients
+	redisClient   *redis.Client
+	redisAddr     string
+	retrConn      *grpc.ClientConn
+	retrHealth    healthpb.HealthClient
+	retrAddrCache string
+	orchConn      *grpc.ClientConn
+	orchClient    pb.LLMServiceClient
+	orchAddrCache string
+
 	// results
 	redisOK  bool
 	redisErr string
@@ -36,24 +46,30 @@ type monitorModel struct {
 	orchErr  string
 }
 
-type tickMsg struct{}
-
-func newMonitorModel() monitorModel {
-	sp := spinner.New()
-	sp.Spinner = spinner.MiniDot
-	return monitorModel{spin: sp, interval: 3 * time.Second}
+var monitorDialOpts = []grpc.DialOption{
+	grpc.WithTransportCredentials(insecure.NewCredentials()),
+	grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 3 * time.Second, Timeout: 1 * time.Second}),
 }
 
-func (m monitorModel) Init() tea.Cmd {
+type tickMsg struct{}
+
+func newMonitorModel() *monitorModel {
+	sp := spinner.New()
+	sp.Spinner = spinner.MiniDot
+	return &monitorModel{spin: sp, interval: 3 * time.Second}
+}
+
+func (m *monitorModel) Init() tea.Cmd {
 	return tea.Batch(m.spin.Tick, tea.Tick(10*time.Millisecond, func(time.Time) tea.Msg { return tickMsg{} }))
 }
 
-func (m monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c", "Q", "ctrl+q", "ctrl+\\":
 			m.quitting = true
+			m.closeClients()
 			return m, tea.Quit
 		}
 		return m, nil
@@ -68,7 +84,7 @@ func (m monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m monitorModel) View() string {
+func (m *monitorModel) View() string {
 	if m.quitting {
 		return ""
 	}
@@ -117,42 +133,41 @@ func (m *monitorModel) checkOnce() {
 	// Redis PING
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
-	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: 5, PoolTimeout: config.RedisPoolTimeout()})
-	if err := rdb.Ping(ctx).Err(); err != nil {
+	rdb := m.ensureRedisClient()
+	if rdb == nil {
+		m.redisOK = false
+		m.redisErr = "redis client unavailable"
+	} else if err := rdb.Ping(ctx).Err(); err != nil {
 		m.redisOK = false
 		m.redisErr = err.Error()
+		m.resetRedisClient()
 	} else {
 		m.redisOK = true
 		m.redisErr = ""
 	}
-	_ = rdb.Close()
 
 	// Retriever health
 	m.retrAddr = resolveRetrieverAddrInteractive()
-	func() {
-		conn, err := grpc.Dial(m.retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 3 * time.Second, Timeout: 1 * time.Second}))
-		if err != nil {
-			m.retrOK = false
-			m.retrErr = err.Error()
-			return
-		}
-		defer conn.Close()
-		hc := healthpb.NewHealthClient(conn)
+	if hc, err := m.ensureRetrieverClient(m.retrAddr); err != nil {
+		m.retrOK = false
+		m.retrErr = err.Error()
+	} else {
 		cctx, ccancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 		defer ccancel()
 		resp, err := hc.Check(cctx, &healthpb.HealthCheckRequest{})
 		if err != nil {
 			m.retrOK = false
 			m.retrErr = err.Error()
-			return
-		}
-		m.retrOK = resp.GetStatus() == healthpb.HealthCheckResponse_SERVING
-		if !m.retrOK {
-			m.retrErr = fmt.Sprintf("status=%v", resp.GetStatus())
+			m.resetRetrieverClient()
 		} else {
-			m.retrErr = ""
+			m.retrOK = resp.GetStatus() == healthpb.HealthCheckResponse_SERVING
+			if !m.retrOK {
+				m.retrErr = fmt.Sprintf("status=%v", resp.GetStatus())
+			} else {
+				m.retrErr = ""
+			}
 		}
-	}()
+	}
 
 	// Orchestrator ping
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
@@ -164,26 +179,112 @@ func (m *monitorModel) checkOnce() {
 		orch = fmt.Sprintf("%s:%d", host, config.OrchestratorPortInt())
 	}
 	m.orchAddr = orch
-	func() {
-		conn, err := grpc.Dial(orch, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 3 * time.Second, Timeout: 1 * time.Second}))
-		if err != nil {
-			m.orchOK = false
-			m.orchErr = err.Error()
-			return
-		}
-		defer conn.Close()
-		cl := pb.NewLLMServiceClient(conn)
+	if cl, err := m.ensureOrchestratorClient(orch); err != nil {
+		m.orchOK = false
+		m.orchErr = err.Error()
+	} else {
 		cctx, ccancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 		defer ccancel()
-		_, err = cl.Ping(cctx, &pb.PingRequest{})
+		_, err := cl.Ping(cctx, &pb.PingRequest{})
 		if err != nil {
 			m.orchOK = false
 			m.orchErr = err.Error()
-			return
+			m.resetOrchestratorClient()
+		} else {
+			m.orchOK = true
+			m.orchErr = ""
 		}
-		m.orchOK = true
-		m.orchErr = ""
-	}()
+	}
+}
+
+func (m *monitorModel) ensureRedisClient() *redis.Client {
+	addr := config.RedisAddr()
+	if m.redisClient != nil && m.redisAddr == addr {
+		return m.redisClient
+	}
+	if m.redisClient != nil {
+		_ = m.redisClient.Close()
+	}
+	m.redisAddr = addr
+	m.redisClient = redis.NewClient(&redis.Options{
+		Addr:        addr,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    5,
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
+	return m.redisClient
+}
+
+func (m *monitorModel) resetRedisClient() {
+	if m.redisClient != nil {
+		_ = m.redisClient.Close()
+		m.redisClient = nil
+	}
+	m.redisAddr = ""
+}
+
+func (m *monitorModel) ensureRetrieverClient(addr string) (healthpb.HealthClient, error) {
+	if addr == "" {
+		return nil, fmt.Errorf("retriever address empty")
+	}
+	if m.retrConn != nil && m.retrAddrCache == addr {
+		return m.retrHealth, nil
+	}
+	m.resetRetrieverClient()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if err != nil {
+		return nil, err
+	}
+	m.retrConn = conn
+	m.retrAddrCache = addr
+	m.retrHealth = healthpb.NewHealthClient(conn)
+	return m.retrHealth, nil
+}
+
+func (m *monitorModel) resetRetrieverClient() {
+	if m.retrConn != nil {
+		_ = m.retrConn.Close()
+		m.retrConn = nil
+	}
+	m.retrHealth = nil
+	m.retrAddrCache = ""
+}
+
+func (m *monitorModel) ensureOrchestratorClient(addr string) (pb.LLMServiceClient, error) {
+	if addr == "" {
+		return nil, fmt.Errorf("orchestrator address empty")
+	}
+	if m.orchConn != nil && m.orchAddrCache == addr {
+		return m.orchClient, nil
+	}
+	m.resetOrchestratorClient()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if err != nil {
+		return nil, err
+	}
+	m.orchConn = conn
+	m.orchAddrCache = addr
+	m.orchClient = pb.NewLLMServiceClient(conn)
+	return m.orchClient, nil
+}
+
+func (m *monitorModel) resetOrchestratorClient() {
+	if m.orchConn != nil {
+		_ = m.orchConn.Close()
+		m.orchConn = nil
+	}
+	m.orchClient = nil
+	m.orchAddrCache = ""
+}
+
+func (m *monitorModel) closeClients() {
+	m.resetRedisClient()
+	m.resetRetrieverClient()
+	m.resetOrchestratorClient()
 }
 
 func runMonitorTUI() error {

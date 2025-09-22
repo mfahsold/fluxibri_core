@@ -58,6 +58,23 @@ a clean environment.
 **Takeaway:** the quick suite validates surface communication in minutes and
 remains the default for `make test` and CI.
 
+### CGO quick pass
+
+A brisk hover exercises native-gated paths without diving into the storm.
+
+Run the CGO-enabled quick pass with:
+
+```bash
+make test-quick-cgo
+```
+
+This compiles and runs tests that are gated by `//go:build cgo` (e.g. small/micro
+worker and simpleworker tests) but still avoids the heavy `smoke` tag. No `llama`
+or vendor-specific tags are set here, so external C libraries are not required.
+
+**Takeaway:** use this pass when you want confidence across CGO codepaths while
+keeping turnaround fast.
+
 ### Smoke resilience suite
 
 A deeper buzz dives into turbulent air to prove the flock can endure it.
@@ -94,6 +111,22 @@ export GOMODCACHE=$HOME/go/pkg/mod
 ```
 
 **Takeaway:** persisting these directories speeds up `go test` on repeat executions.
+
+### BitNet optional pass
+
+Curiosity leads the bird to a new blossom—only when it’s blooming.
+
+If you installed the optional BitNet backend and have `bitnet.pc` on your
+`PKG_CONFIG_PATH`, you can verify the tagged build with:
+
+```bash
+make test-bitnet
+```
+
+When the backend isn’t present, this target skips gracefully.
+
+**Takeaway:** keep this out-of-band check handy for environments that enable
+the native BitNet path.
 
 ### Llama.cpp prerequisites
 
