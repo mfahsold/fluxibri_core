@@ -23,6 +23,7 @@ models/**/*.bin
 models/**/*.ggml
 models/**/*.pt
 models/**/*.ckpt
+models/**/*.onnx
 # Ignore downloaded Phi-3 weights
 models/phi-3-mini-4bit/
 # But don’t ignore config scripts or README in the models folder
@@ -95,11 +96,29 @@ check_prereqs
 share/
 *.tar.gz
 local_tools/whisper/models/
+api_server
+api_server.test
+bitnet_cli
+build_coordinator
+chatui
+check_llama_env
+devstack
+llama_runner
+llm_service.test
+menu
+orchestrator
+voice_service
 cmd/**/build/
 cmd/**/logs/
 cmd/**/local_env/
 cmd/**/redis_data/
 pkg/**/local_env/
+
+# Test and coverage artefacts
+coverage.out
+coverage.txt
+coverage.xml
+manual_validation_*.log
 
 # Ko cache & other temp files
 ~/.cache/ko/bin/
