@@ -246,6 +246,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 	// Partials: throttle interim transcriptions while in speech
 	partialInterval := config.VoicePartialInterval()
 	lastPartial := time.Unix(0, 0)
+	lastPartialLen := 0
 	partialSem := make(chan struct{}, 1)
 
 	// Helper to flush current utterance buffer through the pipeline and emit a final event
@@ -297,6 +298,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 		metrics.VoiceStreamCompletionLatency.WithLabelValues("grpc").Observe(time.Since(streamStart).Seconds())
 		// Reset buffer and VAD state for a potential next utterance
 		pcmBuf = pcmBuf[:0]
+		lastPartialLen = 0
 		detector.Reset()
 		inSpeech = false
 		return nil
@@ -352,9 +354,17 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 				if time.Since(lastPartial) >= partialInterval {
 					select {
 					case partialSem <- struct{}{}:
-						// Launch partial in background using a snapshot of current buffer
-						snapshot, releaseSnapshot := borrowPartialBuf(len(pcmBuf))
-						copy(snapshot, pcmBuf)
+						// Launch partial in background using only the newest delta
+						delta := len(pcmBuf) - lastPartialLen
+						if delta <= 0 {
+							// nothing new; skip scheduling
+							<-partialSem
+							break
+						}
+						snapshot, releaseSnapshot := borrowPartialBuf(delta)
+						copy(snapshot, pcmBuf[lastPartialLen:])
+						// update watermark now that we captured the delta
+						lastPartialLen = len(pcmBuf)
 						go func(sr, ch int, buf []byte, release func(), convID, lang string) {
 							defer func() { <-partialSem }()
 							defer release()
@@ -444,7 +454,7 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *voicepb.SynthesizeSp
 	if sr, ch, data, err := synthesizeWithPiper(ctx, txt); err == nil {
 		return &voicepb.SynthesizeSpeechResponse{Audio: &voicepb.AudioBlob{Data: data, Encoding: voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16, SampleRateHz: int32(sr), Channels: int32(ch)}}, nil
 	}
-	// Fallback: generate a short beep WAV
+	// Fallback: generate a short beep WAV (in-memory)
 	sr := int(req.GetSampleRateHz())
 	if sr == 0 {
 		sr = 16000
@@ -461,35 +471,7 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *voicepb.SynthesizeSp
 		}
 	}
 	pcm := pcmSine(sr, durMs, 440)
-	tmpDir := os.TempDir()
-	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
-		tmpDir = v
-	}
-	f, err := os.CreateTemp(tmpDir, "tts-*.wav")
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "tts temp: %v", err)
-	}
-	path := f.Name()
-	ww, err := NewWAVWriter(f, sr, ch)
-	if err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return nil, status.Errorf(codes.Internal, "wav init: %v", err)
-	}
-	if _, err := ww.Write(pcm); err != nil {
-		_ = ww.Close()
-		_ = os.Remove(path)
-		return nil, status.Errorf(codes.Internal, "wav write: %v", err)
-	}
-	if err := ww.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, status.Errorf(codes.Internal, "wav close: %v", err)
-	}
-	data, err := os.ReadFile(path)
-	_ = os.Remove(path)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "wav read: %v", err)
-	}
+	data := EncodeWAV(sr, ch, pcm)
 	return &voicepb.SynthesizeSpeechResponse{Audio: &voicepb.AudioBlob{Data: data, Encoding: voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16, SampleRateHz: int32(sr), Channels: int32(ch)}}, nil
 }
 

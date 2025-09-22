@@ -16,6 +16,22 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - ☀️ Blueprint the solar-aware service loop: capture pv_w and battery_soc from balcony arrays, feed Honey Badger forecasts, and note doc updates for kiosk & worker orchestration.
 - 🎟️ Document Fluxi Kiosk’s off-grid dance: spell out voice/queue throttles, kiosk UX prompts, and user-facing deferral advice when clouds pinch the budget.
 
+## OSS MVP Readiness
+*A crisp hover sets the stage for first contributors.*
+
+- [x] LICENSE clarity — Apache‑2.0 core; add `docs/business/strategy/Licensing_Overview.md` and README section.
+- [x] README front‑matter — sharpen value proposition (what, who, why OSS) in ≤ 3 lines.
+- [x] Quickstart — ensure a 5‑minute no‑prompts demo path on amd64 with a simple “hello orchestrator” check.
+- [ ] Architecture diagram — one image showing Orchestrator, Worker, Retriever, Energy Manager, Kiosk; embed in README and docs.
+- [ ] CI — GitHub Actions for lint, unit tests, and optional smoke E2E with cached Go modules.
+- [ ] E2E smoke — minimal kiosk/Ask path test and `scripts/test_smoke.sh` harness.
+- [ ] Benchmarks — initial “tokens per joule/tokens per watt” doc with a local baseline and Pi 5 notes.
+- [ ] Community onboarding — issue templates, PR template, labels (“good first issue”, “help wanted”).
+- [ ] Roadmap — 3 milestone passes with acceptance criteria; link epics; prune stale items.
+- [ ] Story pass — align README + landing “what is Fluxibri” and rename consistency (Fluxibri vs Fluxi Kiosk).
+
+Takeaway: Complete this list to present a credible OSS‑MVP to the world.
+
 ## Business Packaging Rollout
 *A tidy wingbeat aligns offers and docs.*
 
@@ -55,17 +71,18 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] PERF-07 — Priority: High — Batch the `Register` writes in `pkg/noderegistry/redis_registry.go:37` with a Redis pipeline/transaction to slash round trips on every heartbeat.
 - [x] PERF-08 — Priority: High — Share the 32 KiB scratch buffers in `pkg/modelpull/pull.go:106` and `pkg/modelpull/pull.go:179` via a `sync.Pool` to keep model downloads allocation-light.
 - [x] PERF-09 — Priority: High — Configure `httpClient` in `pkg/modelpull/pull.go:34` with a tuned `Transport` (`MaxIdleConnsPerHost`, timeouts) so back-to-back pulls reuse sockets instead of redialing.
-- [ ] PERF-10 — Priority: High — Preallocate and reuse the attention mask slice in `pkg/llm_service/onnx.go:275` to shave per-token heap churn in the ONNX forward loop.
-- [ ] PERF-11 — Priority: Medium — Swap `ListHardwareInfo` in `pkg/noderegistry/redis_registry.go:166` from `KEYS hardware:*` to a paged `SCAN` + pipelined `GET` so large inventories stop blocking Redis.
+- [x] PERF-10 — Priority: High — Preallocate and reuse the attention mask slice in `pkg/llm_service/onnx.go:275` to shave per-token heap churn in the ONNX forward loop.
+- [x] PERF-11 — Priority: Medium — Swap `ListHardwareInfo` in `pkg/noderegistry/redis_registry.go:166` from `KEYS hardware:*` to a paged `SCAN` + pipelined `GET` so large inventories stop blocking Redis.
 - [x] PERF-12 — Priority: Medium — Cache the `docker compose ps --format json` output in `cmd/fluxibri/main.go:{139,175,208}` so repeated port detection reuses one shell call per run.
-- [ ] PERF-13 — Priority: Medium — Teach `voice.Pipeline.Process` (`pkg/voice/pipeline.go:104`) to accept PCM buffers so `pkg/voicesvc/server.go:211` can flush streams without round-tripping through temp WAV files.
-- [ ] PERF-14 — Priority: Medium — Track a `lastPartialLen` watermark in `pkg/voicesvc/server.go:303` to copy only the newest PCM delta for partials instead of cloning the whole buffer each tick.
+- [~] PERF-13 — Priority: Medium — Teach `voice.Pipeline.Process` (`pkg/voice/pipeline.go:104`) to accept PCM buffers so `pkg/voicesvc/server.go:211` can flush streams without round-tripping through temp WAV files.
+  - groundwork: added in-memory WAV encoder and applied it to TTS fallback; STT path still uses temp files due to external binary requirements.
+ - [x] PERF-14 — Priority: Medium — Track a `lastPartialLen` watermark in `pkg/voicesvc/server.go:303` to copy only the newest PCM delta for partials instead of cloning the whole buffer each tick.
 - [ ] PERF-15 — Priority: Medium — Reuse a pooled download buffer in `pkg/model/model.go:151` so direct model fetches avoid allocating a fresh 32 KiB slice per run.
 - [x] PERF-16 — Priority: Medium — Reuse long-lived gRPC health/ping connections in `cmd/fluxibri/tui_monitor.go:76` so the monitor loop stops redialing every three seconds and keeps idle channels warm.
 - [x] PERF-17 — Priority: Low — Deduplicate PIDs in `killWithNetstat` (`cmd/fluxibri/main.go:207`) so we send a single terminate per process instead of looping over every TCP connection entry.
-- [ ] PERF-18 — Priority: Medium — Feed incremental writes into the viewport instead of rebuilding the entire string on every append in `cmd/fluxibri/tui_ops.go:222`, trimming quadratic copies during long builds.
-- [ ] PERF-19 — Priority: Low — Pool the whisper-mini stdout/stderr buffers in `pkg/voice/whisper_mini.go:85` so repeated transcribes reuse memory instead of allocating fresh `bytes.Buffer` pairs.
-- [ ] PERF-20 — Priority: Medium — Batch `XAck` acknowledgements in the simpleworker loop (`pkg/simpleworker/simpleworker.go:450`) so Redis round-trips drop when we drain bursts of jobs.
+- [x] PERF-18 — Priority: Medium — Feed incremental writes into the viewport instead of rebuilding the entire string on every append in `cmd/fluxibri/tui_ops.go:222`, trimming quadratic copies during long builds.
+- [x] PERF-19 — Priority: Low — Pool the whisper-mini stdout/stderr buffers in `pkg/voice/whisper_mini.go:85` so repeated transcribes reuse memory instead of allocating fresh `bytes.Buffer` pairs.
+- [~] PERF-20 — Priority: Medium — Batch `XAck` acknowledgements in the simpleworker loop (`pkg/simpleworker/simpleworker.go:450`) so Redis round-trips drop when we drain bursts of jobs.
 
 Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
 

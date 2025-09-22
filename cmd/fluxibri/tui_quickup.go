@@ -1,5 +1,7 @@
 package main
 
+//lint:file-ignore U1000 QuickUp TUI stubs are in progress
+
 import (
 	"bufio"
 	"fmt"

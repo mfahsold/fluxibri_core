@@ -1,6 +1,7 @@
 package voicesvc
 
 import (
+	"bytes"
 	"encoding/binary"
 	"io"
 	"os"
@@ -106,4 +107,34 @@ func (w *WAVWriter) writeHeader() error {
 		return err
 	}
 	return nil
+}
+
+// EncodeWAV builds a minimal PCM s16le WAV byte slice for the given PCM data.
+// The input pcm must be little-endian signed 16-bit samples interleaved by channel.
+func EncodeWAV(sampleRate, channels int, pcm []byte) []byte {
+	bitsPerSample := 16
+	byteRate := sampleRate * channels * bitsPerSample / 8
+	blockAlign := channels * bitsPerSample / 8
+	dataBytes := len(pcm)
+
+	buf := &bytes.Buffer{}
+	// RIFF
+	buf.WriteString("RIFF")
+	chunkSize := uint32(36 + dataBytes)
+	_ = binary.Write(buf, binary.LittleEndian, chunkSize)
+	buf.WriteString("WAVE")
+	// fmt chunk
+	buf.WriteString("fmt ")
+	_ = binary.Write(buf, binary.LittleEndian, uint32(16)) // PCM fmt size
+	_ = binary.Write(buf, binary.LittleEndian, uint16(1))  // PCM format
+	_ = binary.Write(buf, binary.LittleEndian, uint16(channels))
+	_ = binary.Write(buf, binary.LittleEndian, uint32(sampleRate))
+	_ = binary.Write(buf, binary.LittleEndian, uint32(byteRate))
+	_ = binary.Write(buf, binary.LittleEndian, uint16(blockAlign))
+	_ = binary.Write(buf, binary.LittleEndian, uint16(bitsPerSample))
+	// data chunk
+	buf.WriteString("data")
+	_ = binary.Write(buf, binary.LittleEndian, uint32(dataBytes))
+	buf.Write(pcm)
+	return buf.Bytes()
 }

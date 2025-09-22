@@ -1,3 +1,9 @@
+---
+title: "Fluxibri Interface Documentation"
+summary: CLI, HTTP, and gRPC interface reference with examples and generation
+updated: 2025-09-22
+---
+
 Hummingbird wings sketch contracts in air; interfaces sing in sync.
 
 # Fluxibri Interface Documentation
@@ -161,6 +167,11 @@ Protos live under `proto/fluxibri/`:
   - `SubmitBid(Bid)`, `UpdateBudget(UpdateBudgetRequest)` — experimental energy/latency/quality negotiation
 
 Generated reference: see `technical/reference/generated/grpc/` (run the generator below). It includes RPC methods, request/response messages, and enum definitions for each service.
+
+### Examples
+
+- Go duplex STT client: `docs/technical/reference/Voice_gRPC_Examples.md`
+- Browser WebRTC offer/answer via orchestrator: `docs/technical/reference/Voice_gRPC_Examples.md`
 
 ### Notes and Semantics
 

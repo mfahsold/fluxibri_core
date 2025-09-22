@@ -1,5 +1,7 @@
 package main
 
+//lint:file-ignore U1000 QuickUp wizard scaffolding; not yet integrated
+
 import (
 	"fmt"
 	"net"

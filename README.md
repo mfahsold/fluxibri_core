@@ -8,8 +8,10 @@ updated: 2025-08-10
 
 # Fluxibri
 
-Fluxibri orchestrates lightweight language models on everyday hardware.
-Energy-aware AI. Local. Private. Renewable.
+Fluxibri is an open‑source platform that orchestrates lightweight language models on everyday hardware with an energy‑adaptive runtime.
+It’s for developers and teams who want to run private, efficient AI services locally or at the edge — from laptops to small clusters.
+Why OSS: a permissive Apache‑2.0 core for transparency and extensibility, plus a clear path for contributions (energy modules, retrievers, edge benchmarks).
+
 *A curious hummingbird shows the way.* This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
 Detailed guides live in [docs/README.md](docs/README.md).
 See the Product Requirements Document at `docs/Product_Requirements_Document.md` for scope, KPIs and release gates.
@@ -22,6 +24,10 @@ See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-de
 
 *A hummingbird perches on your desktop.* Start the [Desktop Docs Viewer](docs/technical/guides/Desktop_Viewer_Guide.md) to browse everything offline. It's the recommended way to explore the documentation without a local server.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
+
+## Architecture Overview
+
+<img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />
 
 ## Warp-Core Retrieval
 
@@ -36,6 +42,10 @@ for details.
 ## Quickstart
 
 *A swift wingbeat prepares your workspace.*
+
+### 5‑Minute Demo: Hello Orchestrator
+- One command, no prompts; starts a lightweight dev stack (BitNet stub) and asks the orchestrator a question, then shuts down cleanly:
+  - `bash scripts/examples/hello_orchestrator.sh`
 
 ### Getting Started (TUI)
 - Easiest path (Go vorhanden):
@@ -255,3 +265,17 @@ git submodule update --init third_party/llama.cpp
 *Tiny pulses reveal the hummingbird's heartbeat.*
 
 Each service exposes Prometheus metrics when `PROM_PORT` is set. Browse `http://localhost:$PROM_PORT/metrics` in your browser. Integration tests override the variable with `PROM_PORT=0` to pick a free port automatically.
+
+## Licensing
+
+*Open wings, clear paths.*
+
+Fluxibri’s core is open source under the Apache License 2.0. Optional Business‑tier modules are commercially licensed, with a Non‑Profit License (NPL) for eligible organisations.
+
+- Core license: `LICENSE` (Apache‑2.0)
+- Notice: `NOTICE`
+- Overview: `docs/business/strategy/Licensing_Overview.md`
+- Non‑Profit policy: `docs/business/strategy/NonProfit_License_Policy.md`
+- Third‑party notices: `THIRD_PARTY_NOTICES.md`
+
+Takeaway: Use the permissive OSS core freely; apply for NPL or a Business license when you need advanced modules.

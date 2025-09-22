@@ -20,10 +20,10 @@ import (
 )
 
 type monitorModel struct {
-    spin     spinner.Model
-    quitting bool
-    last     time.Time
-    interval time.Duration
+	spin     spinner.Model
+	quitting bool
+	last     time.Time
+	interval time.Duration
 
 	// cached clients
 	redisClient   *redis.Client
@@ -31,24 +31,24 @@ type monitorModel struct {
 	retrConn      *grpc.ClientConn
 	retrHealth    healthpb.HealthClient
 	retrAddrCache string
-    orchConn      *grpc.ClientConn
-    orchClient    pb.LLMServiceClient
-    orchAddrCache string
-    orchNodes     pb.NodeRegistryClient
+	orchConn      *grpc.ClientConn
+	orchClient    pb.LLMServiceClient
+	orchAddrCache string
+	orchNodes     pb.NodeRegistryClient
 
 	// results
-	redisOK  bool
-	redisErr string
-    retrOK   bool
-    retrAddr string
-    retrErr  string
-    orchOK   bool
-    orchAddr string
-    orchErr  string
-    nodesOK  bool
-    nodesErr string
-    nodeCount int
-    nodeNames []string
+	redisOK   bool
+	redisErr  string
+	retrOK    bool
+	retrAddr  string
+	retrErr   string
+	orchOK    bool
+	orchAddr  string
+	orchErr   string
+	nodesOK   bool
+	nodesErr  string
+	nodeCount int
+	nodeNames []string
 }
 
 var monitorDialOpts = []grpc.DialOption{
@@ -117,24 +117,26 @@ func (m *monitorModel) View() string {
 			body += fmt.Sprintf("%s Retriever (%s): …\n", runningStyle.Render("…"), m.retrAddr)
 		}
 	}
-    // Orchestrator
-    if m.orchOK {
-        body += fmt.Sprintf("%s Orchestrator (%s): PING OK\n", doneStyle.Render("✔"), m.orchAddr)
-    } else {
-        if m.orchErr != "" {
-            body += fmt.Sprintf("%s Orchestrator (%s): %s\n", errorStyle.Render("✖"), m.orchAddr, m.orchErr)
-        } else {
-            body += fmt.Sprintf("%s Orchestrator (%s): …\n", runningStyle.Render("…"), m.orchAddr)
-        }
-    }
-    // Nodes (from orchestrator NodeRegistry)
-    if m.nodesOK {
-        names := strings.Join(m.nodeNames, ", ")
-        if names == "" { names = "—" }
-        body += fmt.Sprintf("%s Nodes: %d (%s)\n", doneStyle.Render("✔"), m.nodeCount, names)
-    } else if m.nodesErr != "" {
-        body += fmt.Sprintf("%s Nodes: %s\n", errorStyle.Render("✖"), m.nodesErr)
-    }
+	// Orchestrator
+	if m.orchOK {
+		body += fmt.Sprintf("%s Orchestrator (%s): PING OK\n", doneStyle.Render("✔"), m.orchAddr)
+	} else {
+		if m.orchErr != "" {
+			body += fmt.Sprintf("%s Orchestrator (%s): %s\n", errorStyle.Render("✖"), m.orchAddr, m.orchErr)
+		} else {
+			body += fmt.Sprintf("%s Orchestrator (%s): …\n", runningStyle.Render("…"), m.orchAddr)
+		}
+	}
+	// Nodes (from orchestrator NodeRegistry)
+	if m.nodesOK {
+		names := strings.Join(m.nodeNames, ", ")
+		if names == "" {
+			names = "—"
+		}
+		body += fmt.Sprintf("%s Nodes: %d (%s)\n", doneStyle.Render("✔"), m.nodeCount, names)
+	} else if m.nodesErr != "" {
+		body += fmt.Sprintf("%s Nodes: %s\n", errorStyle.Render("✖"), m.nodesErr)
+	}
 	if !m.last.IsZero() {
 		body += hintStyle.Render("Last update: ") + m.last.Format("15:04:05") + "\n"
 	}
@@ -182,8 +184,8 @@ func (m *monitorModel) checkOnce() {
 		}
 	}
 
-    // Orchestrator ping
-    orch := os.Getenv("ORCHESTRATOR_ADDR")
+	// Orchestrator ping
+	orch := os.Getenv("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		host := viper.GetString("ORCHESTRATOR_HOST")
 		if host == "" {
@@ -192,47 +194,53 @@ func (m *monitorModel) checkOnce() {
 		orch = fmt.Sprintf("%s:%d", host, config.OrchestratorPortInt())
 	}
 	m.orchAddr = orch
-    if cl, err := m.ensureOrchestratorClient(orch); err != nil {
-        m.orchOK = false
-        m.orchErr = err.Error()
-    } else {
-        cctx, ccancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-        defer ccancel()
-        _, err := cl.Ping(cctx, &pb.PingRequest{})
-        if err != nil {
-            m.orchOK = false
-            m.orchErr = err.Error()
-            m.resetOrchestratorClient()
-        } else {
-            m.orchOK = true
-            m.orchErr = ""
-            // Try to fetch nodes
-            if m.orchNodes == nil {
-                m.orchNodes = pb.NewNodeRegistryClient(m.orchConn)
-            }
-            nctx, ncancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-            defer ncancel()
-            if m.orchNodes != nil {
-                if nresp, nerr := m.orchNodes.ListNodes(nctx, &pb.ListNodesRequest{}); nerr == nil {
-                    m.nodesOK = true
-                    m.nodesErr = ""
-                    m.nodeCount = len(nresp.GetNodes())
-                    // List up to first 3 node names for quick glance
-                    m.nodeNames = m.nodeNames[:0]
-                    max := 3
-                    for i, nd := range nresp.GetNodes() {
-                        if i >= max { break }
-                        nm := strings.TrimSpace(nd.GetName())
-                        if nm == "" { nm = nd.GetIp() }
-                        if nm != "" { m.nodeNames = append(m.nodeNames, nm) }
-                    }
-                } else {
-                    m.nodesOK = false
-                    m.nodesErr = nerr.Error()
-                }
-            }
-        }
-    }
+	if cl, err := m.ensureOrchestratorClient(orch); err != nil {
+		m.orchOK = false
+		m.orchErr = err.Error()
+	} else {
+		cctx, ccancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer ccancel()
+		_, err := cl.Ping(cctx, &pb.PingRequest{})
+		if err != nil {
+			m.orchOK = false
+			m.orchErr = err.Error()
+			m.resetOrchestratorClient()
+		} else {
+			m.orchOK = true
+			m.orchErr = ""
+			// Try to fetch nodes
+			if m.orchNodes == nil {
+				m.orchNodes = pb.NewNodeRegistryClient(m.orchConn)
+			}
+			nctx, ncancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+			defer ncancel()
+			if m.orchNodes != nil {
+				if nresp, nerr := m.orchNodes.ListNodes(nctx, &pb.ListNodesRequest{}); nerr == nil {
+					m.nodesOK = true
+					m.nodesErr = ""
+					m.nodeCount = len(nresp.GetNodes())
+					// List up to first 3 node names for quick glance
+					m.nodeNames = m.nodeNames[:0]
+					max := 3
+					for i, nd := range nresp.GetNodes() {
+						if i >= max {
+							break
+						}
+						nm := strings.TrimSpace(nd.GetName())
+						if nm == "" {
+							nm = nd.GetIp()
+						}
+						if nm != "" {
+							m.nodeNames = append(m.nodeNames, nm)
+						}
+					}
+				} else {
+					m.nodesOK = false
+					m.nodesErr = nerr.Error()
+				}
+			}
+		}
+	}
 }
 
 func (m *monitorModel) ensureRedisClient() *redis.Client {
@@ -311,13 +319,13 @@ func (m *monitorModel) ensureOrchestratorClient(addr string) (pb.LLMServiceClien
 }
 
 func (m *monitorModel) resetOrchestratorClient() {
-    if m.orchConn != nil {
-        _ = m.orchConn.Close()
-        m.orchConn = nil
-    }
-    m.orchClient = nil
-    m.orchAddrCache = ""
-    m.orchNodes = nil
+	if m.orchConn != nil {
+		_ = m.orchConn.Close()
+		m.orchConn = nil
+	}
+	m.orchClient = nil
+	m.orchAddrCache = ""
+	m.orchNodes = nil
 }
 
 func (m *monitorModel) closeClients() {

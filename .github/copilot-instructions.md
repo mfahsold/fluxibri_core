@@ -1,4 +1,12 @@
+---
+title: "Copilot & AI Agent Instructions"
+summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
+updated: 2025-09-22
+---
+
 # Copilot & AI Agent Instructions for Fluxibri
+
+> Canonical rules for automated contributors live in `AGENTS.md`. This file mirrors key points for editor assistants and is not exhaustive.
 
 ## Project Overview
 - **Fluxibri** orchestrates lightweight language models (LLMs) across distributed, everyday hardware (PCs, Raspberry Pi, etc.).
@@ -16,20 +24,21 @@
   - All Go builds require `CGO_ENABLED=1` and the `llama` build tag.
   - Example: `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri`
 - **Testing:**
-  - Run unit tests with: `go test -tags llama ./...`
-  - Run integration tests with: `go test -tags integration ./...`
-  - Always run `pre-commit` before committing. Hooks are enforced.
+  - Docs-only or nocgo checks: `make test-quick`
+  - Full suite (with CGO + llama): `make test`
+  - Always run pre-commit: `make precommit` (or `pre-commit run --all-files`)
 - **Running the Stack:**
   - Use `docker compose -f deploy/compose/docker-compose.yml up -d` to launch services.
   - Alternatively, use the project's CLI: `fluxibri up`.
   - All runtime configuration is managed in `.env`.
 
 ## Conventions & Patterns
-- **Documentation Style:** Docs follow a playful "hummingbird" theme. Sections start with a poetic hook, then provide technical details, and end with a clear takeaway.
+- **Documentation Style:** Technical docs are concise and direct; marketing pages may open with a short hummingbird hook. See `docs/technical/guides/Writing_Style_Guide.md`.
 - **Changelog:** For any substantive change, add an entry to `CHANGELOG.md` under `[Unreleased]`.
 - **AI/LLM Agents:**
   - Always read and follow `AGENTS.md` before making changes.
   - Mention `AGENTS.md` in PR descriptions to confirm compliance.
+  - Supplemental machine-readable context: `docs/AGENT_README.xml`.
 
 ## Key Files & References
 - `README.md`: High-level overview and quickstart.
