@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/gguf"
@@ -31,7 +32,29 @@ func timeoutFromEnv() time.Duration {
 	return 30 * time.Second
 }
 
-var httpClient = &http.Client{Timeout: timeoutFromEnv()}
+var httpClient = newHTTPClient()
+
+func newHTTPClient() *http.Client {
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		MaxIdleConns:          64,
+		MaxIdleConnsPerHost:   16,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+	}
+	return &http.Client{
+		Timeout:   timeoutFromEnv(),
+		Transport: transport,
+	}
+}
+
+var copyBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 32*1024)
+		return &buf
+	},
+}
 
 // maxDownloadAttempts guards against transient network failures. Each retry
 // waits a little longer so unstable connections have a chance to recover.
@@ -97,13 +120,17 @@ func copyLocalFile(src, dest string, progress func(written, total int64)) (err e
 		}
 	}()
 
+	bufPtr := copyBufPool.Get().(*[]byte)
+	buf := *bufPtr
 	reader := io.Reader(in)
 	if progress != nil {
 		total := info.Size()
 		progress(0, total)
 		reader = io.TeeReader(in, &progressWriter{total: total, cb: progress})
 	}
-	_, err = io.CopyBuffer(out, reader, make([]byte, 32*1024))
+	_, err = io.CopyBuffer(out, reader, buf)
+	*bufPtr = buf
+	copyBufPool.Put(bufPtr)
 	return err
 }
 
@@ -176,7 +203,8 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			return err
 		}
 		defer f.Close()
-		buf := make([]byte, 32*1024)
+		bufPtr := copyBufPool.Get().(*[]byte)
+		buf := *bufPtr
 		var reader io.Reader = resp.Body
 		if progress != nil {
 			total := resp.ContentLength
@@ -188,6 +216,8 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			reader = io.TeeReader(resp.Body, pw)
 		}
 		_, err = io.CopyBuffer(f, reader, buf)
+		*bufPtr = buf
+		copyBufPool.Put(bufPtr)
 		return err
 	}
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)

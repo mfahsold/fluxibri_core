@@ -52,51 +52,77 @@ func (r *RedisRegistry) Register(name, ip, mac string) error {
 		return errors.New("duplicate MAC")
 	}
 
+	upperMAC := strings.ToUpper(mac)
 	// fetch previous values to clean maps
 	prev, _ := r.rdb.HGetAll(ctx, nodeKey(name)).Result()
+	pipe := r.rdb.TxPipeline()
 	if pIP, ok := prev["ip"]; ok && pIP != ip {
-		r.rdb.HDel(ctx, ipMapKey, pIP)
+		pipe.HDel(ctx, ipMapKey, pIP)
 	}
 	if pMAC, ok := prev["mac"]; ok && !strings.EqualFold(pMAC, mac) {
-		r.rdb.HDel(ctx, macMapKey, strings.ToUpper(pMAC))
+		pipe.HDel(ctx, macMapKey, strings.ToUpper(pMAC))
 	}
 
 	now := fmt.Sprint(time.Now().UnixMilli())
-	if err := r.rdb.HSet(ctx, nodeKey(name), map[string]string{"ip": ip, "mac": strings.ToUpper(mac), "last_seen": now}).Err(); err != nil {
-		return err
-	}
-	r.rdb.HSet(ctx, ipMapKey, ip, name)
-	r.rdb.HSet(ctx, macMapKey, strings.ToUpper(mac), name)
-	r.rdb.Set(ctx, hbKey(name), "1", r.ttl)
-	return nil
+	pipe.HSet(ctx, nodeKey(name), map[string]string{"ip": ip, "mac": upperMAC, "last_seen": now})
+	pipe.HSet(ctx, ipMapKey, ip, name)
+	pipe.HSet(ctx, macMapKey, upperMAC, name)
+	pipe.Set(ctx, hbKey(name), "1", r.ttl)
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 // List returns all registered nodes.
 func (r *RedisRegistry) List() []NodeEntry {
 	ctx := context.Background()
-	keys, err := r.rdb.Keys(ctx, "node:*").Result()
-	if err != nil {
-		return nil
-	}
 	var res []NodeEntry
-	for _, k := range keys {
-		if strings.HasSuffix(k, ":hb") || k == ipMapKey || k == macMapKey {
-			continue
+	var cursor uint64
+	for {
+		keys, next, err := r.rdb.Scan(ctx, cursor, "node:*", 256).Result()
+		if err != nil {
+			return res
 		}
-		fields, err := r.rdb.HGetAll(ctx, k).Result()
-		if err != nil || len(fields) == 0 {
-			continue
+		filtered := make([]string, 0, len(keys))
+		for _, k := range keys {
+			if strings.HasSuffix(k, ":hb") || k == ipMapKey || k == macMapKey {
+				continue
+			}
+			filtered = append(filtered, k)
 		}
-		var last int64
-		if ts, err := strconv.ParseInt(fields["last_seen"], 10, 64); err == nil {
-			last = ts
+		if len(filtered) > 0 {
+			pipe := r.rdb.Pipeline()
+			cmds := make([]*redis.MapStringStringCmd, len(filtered))
+			for i, k := range filtered {
+				cmds[i] = pipe.HGetAll(ctx, k)
+			}
+			if _, err := pipe.Exec(ctx); err != nil {
+				cursor = next
+				if cursor == 0 {
+					break
+				}
+				continue
+			}
+			for i, k := range filtered {
+				fields, err := cmds[i].Result()
+				if err != nil || len(fields) == 0 {
+					continue
+				}
+				var last int64
+				if ts, err := strconv.ParseInt(fields["last_seen"], 10, 64); err == nil {
+					last = ts
+				}
+				res = append(res, NodeEntry{
+					Name:     strings.TrimPrefix(k, "node:"),
+					IP:       fields["ip"],
+					MAC:      fields["mac"],
+					LastSeen: last,
+				})
+			}
 		}
-		res = append(res, NodeEntry{
-			Name:     strings.TrimPrefix(k, "node:"),
-			IP:       fields["ip"],
-			MAC:      fields["mac"],
-			LastSeen: last,
-		})
+		cursor = next
+		if cursor == 0 {
+			break
+		}
 	}
 	return res
 }
