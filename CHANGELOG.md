@@ -4,13 +4,18 @@ summary: List of notable changes by release.
 updated: 2025-09-24
 ---
 
-# Changelog
+## Changelog
 
 ## [Unreleased]
+
+- Fixed: Dev Up first-run startup now waits longer for services when a build falls back to `go run` and prints full build errors in debug mode. Avoids premature `connection refused` on port checks. (`cmd/fluxibri/main.go`)
+- Fixed: Config TUI no longer blocks saving when port fields are left empty; it loads `.env` defaults up front and treats blanks as “keep default”. (`cmd/fluxibri/tui_config.go`)
+- Fixed: Corrected llama static link order (ggml before ggml-cpu) in bootstrap script and local env to resolve `ggml_backend_cpu_reg` link errors on recent ggml splits. (`scripts/bootstrap/setup_llama_cpp.sh`, `local_env/llama_env.sh`, `cmd/llama_flags`)
+
 - Docs: Added required YAML front matter to `THIRD_PARTY_NOTICES.md` and emphasized the front‑matter policy in `AGENTS.md`, `README.md`, and `.github/copilot-instructions.md`. (mentions `AGENTS.md`)
-- Stability: Updated Bubble Tea/Lipgloss stack and added a safe viewport path; set `FLUXIBRI_TUI_NO_SCROLLBAR=1` to disable the custom scrollbar if terminals/toolchain exhibit ANSI/GC issues on Go 1.25. (`cmd/fluxibri/tui_*`, `go.mod`)
+ - Stability: Updated Bubble Tea/Lipgloss stack and added safe fallbacks: set `FLUXIBRI_TUI_NO_SCROLLBAR=1` to disable the custom scrollbar; set `FLUXIBRI_TUI_PLAIN=1` to use a plain, non‑Bubble Tea log viewer. On Go 1.25, Dev‑Up automatically falls back to plain mode for stability. (`cmd/fluxibri/tui_*`, `go.mod`)
 - DX: Added `make tui` and `make tui-quick` convenience targets to launch the TUI directly (preflight+Quick Up via `tui-quick`). Keeps setup KISS and avoids repeating long commands. (`Makefile`)
- - Docs: Reinforced typography self‑hosting policy (English) — added a production‑hosting note to the Global Guidelines, expanded the Cookbook with an explicit production policy and docs pipeline pointer. Removed the DE page to keep documentation English‑only. (`docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Typography_Implementation_Cookbook.md`, `mkdocs.yml`)
+- Docs: Reinforced typography self‑hosting policy (English) — added a production‑hosting note to the Global Guidelines, expanded the Cookbook with an explicit production policy and docs pipeline pointer. Removed the DE page to keep documentation English‑only. (`docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Typography_Implementation_Cookbook.md`, `mkdocs.yml`)
 - Docs: Deepened typography system — added weight name→number map, optical sizing defaults, conservative heading tracking, thicker/offset underlines for accessibility, CJK hyphenation guidance, and no‑ligatures for code. Updated the HTML style guide and docs CSS to match. (`docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Typography_Implementation_Cookbook.md`, `docs/technical/examples/typography_styleguide.html`, `docs/assets/css/custom.css`, `docs/technical/guides/Writing_Style_Guide.md`)
 - Docs: Unified docs typography — adopted Noto Sans/Serif/Mono across the docs site CSS, added a MkDocs integration note to the Global Typography Guidelines, and extended the Writing Style Guide with typographic essentials and cross‑links. (Style remains brand‑accented; links are now always underlined for accessibility.) (`docs/assets/css/custom.css`, `docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Writing_Style_Guide.md`)
 - Docs/Build: Added `scripts/bootstrap/get_fonts.sh` to self‑host WOFF2 Noto fonts under `docs/assets/fonts` and generate `assets/css/fonts.css`; wired into MkDocs so local fonts are used when present, with graceful fallbacks. Updated third‑party notices for Noto/OFL. (`scripts/bootstrap/get_fonts.sh`, `docs/assets/fonts/`, `docs/assets/css/fonts.css`, `mkdocs.yml`, `THIRD_PARTY_NOTICES.md`)
@@ -180,8 +185,8 @@ Fixed
 - Fixed: Quick Up install phase now uses a PTY and supports input passthrough (`i`) so sudo/password prompts no longer stall silently; streaming output remains live. (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_shared.go`)
 - Improved: Enabled high‑performance rendering for all log viewports to reduce flicker and keep up with fast streams. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
 - UX: Footer legend shows the current input mode (Input ON/OFF) and a numeric scroll indicator for consistency across screens. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
-- Streaming: Quick Up Build/Compose läuft jetzt per Default im PTY für schnell „durchrauschende“ Logs; Fallback zu Pipes via `FLUXIBRI_TUI_BUILD_PTY=0`. (`cmd/fluxibri/tui_quickup.go`)
-* Standardised on "Prompt-to-Answer" spelling across docs and regenerated docs index.
+ - Streaming: Quick Up Build/Compose läuft jetzt per Default im PTY für schnell „durchrauschende“ Logs; Fallback zu Pipes via `FLUXIBRI_TUI_BUILD_PTY=0`. (`cmd/fluxibri/tui_quickup.go`)
+- Standardised on "Prompt-to-Answer" spelling across docs and regenerated docs index.
 - Bumped Go module dependencies using `go get -u`.
 - Tidied `go.mod` and `go.sum`.
 - Added `worker_batcher` prototype with Redis queue, HTTP submission and KV cache reuse.

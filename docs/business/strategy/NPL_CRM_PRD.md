@@ -4,7 +4,7 @@ summary: Product requirements for a Non‑Profit Licensing CRM (UI, data model, 
 updated: 2025-09-22
 ---
 
-# 1. Vision & Scope
+## 1. Vision & Scope
 *A focused hummingbird maps the garden before the first sip.*
 
 Goal: Provide an audit‑ready, lightweight CRM to intake, screen, and decide Non‑Profit License (NPL) applications for Business‑tier modules, issue keys, and manage renewals. The OSS core remains Apache‑2.0; this CRM governs licensed add‑ons.
@@ -13,10 +13,11 @@ In scope (MVP): intake (web form/email), evidence uploads, AI‑assisted screeni
 
 Takeaway: A minimal, trustworthy back‑office that accelerates approvals without paywalling the core.
 
-# 1a. General CRM Capabilities (beyond NPL)
+## 1a. General CRM Capabilities (beyond NPL)
 *A broader garden invites more careful paths.*
 
 Scope additions to support generic CRM use cases alongside NPL:
+
 - Accounts & Contacts: organisations, people, hierarchies, ownership.
 - Activities & Tasks: emails, calls, meetings, todos with reminders and assignment.
 - Pipelines: configurable stages for Applications, Deals, or Support Cases.
@@ -29,7 +30,7 @@ Scope additions to support generic CRM use cases alongside NPL:
 
 Takeaway: The same spine that powers NPL can back simple deal/support flows.
 
-# 2. Users & Roles
+## 2. Users & Roles
 *Tiny wings, clear roles.*
 
 - Applicant (external): submits application and evidence via form or email.
@@ -39,7 +40,7 @@ Takeaway: The same spine that powers NPL can back simple deal/support flows.
 
 Takeaway: Keep roles simple; enforce least privilege (RBAC).
 
-# 3. Core Use Cases
+## 3. Core Use Cases
 *Quick darts cover the essentials.*
 
 - Submit application with organisation details and documents.
@@ -52,7 +53,7 @@ Takeaway: Keep roles simple; enforce least privilege (RBAC).
 
 Takeaway: Every action should be fast, reversible where safe, and auditable.
 
-# 4. UI Design (MVP Wireframe)
+## 4. UI Design (MVP Wireframe)
 *A graceful hover keeps the flow simple.*
 
 - Top nav: Applications, Licenses, Reports, Settings.
@@ -75,7 +76,7 @@ Takeaway: Every action should be fast, reversible where safe, and auditable.
 
 Takeaway: One list to work, one detail to decide—no labyrinths.
 
-# 4a. Generic CRM UI (extensible)
+## 4a. Generic CRM UI (extensible)
 *One perch, different views.*
 
 - Global search: accounts, contacts, applications, cases, licenses.
@@ -85,7 +86,7 @@ Takeaway: One list to work, one detail to decide—no labyrinths.
 
 Takeaway: Common patterns reduce cognitive load across flows.
 
-# 5. Data Model
+## 5. Data Model
 *Neat branches support a sturdy nest.*
 
 Core entities and suggested fields (types indicative; adapt per DB):
@@ -112,6 +113,7 @@ Core entities and suggested fields (types indicative; adapt per DB):
   - id, actor (user_id/null for system), action (text), entity (text), entity_id, before (jsonb), after (jsonb), at
 
 Generic CRM extensions:
+
 - Deal (deal): id, org_id, amount, currency, stage, probability, expected_close, owner_id, created_at
 - Case (case): id, org_id, contact_id, subject, priority, status, sla_due, owner_id, created_at, closed_at
 - Activity (activity): id, entity (type+id), type (email,call,meeting,task), when, duration, assignee, payload (jsonb), outcome
@@ -126,7 +128,7 @@ Indexes: composite on (status, score, submitted_at) for queues; unique (license.
 
 Takeaway: Minimal tables, explicit enums, JSONB for vendor‑specific checks.
 
-# 6. API Surface (gRPC first, REST optional)
+## 6. API Surface (gRPC first, REST optional)
 *Precise calls, swift returns.*
 
 - Service NPLCRM
@@ -143,6 +145,7 @@ Takeaway: Minimal tables, explicit enums, JSONB for vendor‑specific checks.
   - GetAudit(GetAuditFilter) → stream Audit
 
 Key messages (outline):
+
 - ApplicationForm { Org org; repeated string modules; string intent; bool non_commercial; repeated FileRef files; }
 - ApplicationFull { Application app; repeated Evidence ev; Screening screening; AIAnalysis ai; repeated Review reviews; }
 - DecisionRequest { string application_id; enum Decision { APPROVE, DENY, NEEDS_INFO } decision; string notes; }
@@ -150,7 +153,7 @@ Key messages (outline):
 
 Takeaway: Keep messages lean; stream lists; align enums with DB.
 
-# 6a. API Conventions (all CRM modules)
+## 6a. API Conventions (all CRM modules)
 *Shared wind for every flight.*
 
 - Versioning: proto packages `crm.v1`; REST under `/api/v1/…`. Backward‑compatible fields only; use feature flags for behaviour.
@@ -163,7 +166,7 @@ Takeaway: Keep messages lean; stream lists; align enums with DB.
 
 Takeaway: Stable, observable APIs lower integrator effort.
 
-# 6b. Integration Patterns & External Interfaces
+## 6b. Integration Patterns & External Interfaces
 *Signals travel cleanly between nests.*
 
 - Webhooks: signed (HMAC‑SHA256) with `X-Flux-Signature`, retries w/ backoff, at‑least‑once. Types: `npl.application.created`, `npl.application.flagged`, `npl.license.issued`, `crm.case.created`.
@@ -173,7 +176,8 @@ Takeaway: Stable, observable APIs lower integrator effort.
 - Rate limiting: token bucket per IP/client; burst friendly, fair across tenants (future multi‑tenant).
 
 Example webhook payload:
-```
+
+```json
 {
   "type": "npl.license.issued",
   "id": "evt_01H...",
@@ -185,7 +189,7 @@ Example webhook payload:
 
 Takeaway: Webhooks for partners; streams for internal reactions.
 
-# 6c. Fluxibri Interface Requirements
+## 6c. Fluxibri Interface Requirements
 *Interfaces fit the flock.*
 
 - License verification API: `VerifyKey` (gRPC) and `/license/verify` (REST) used by Business modules. Inputs: key, module, org_hint. Outputs: valid, scope, modules, term_end, reason. Caching: local TTL cache (default 10 min), offline grace (7 days) with signed receipts.
@@ -197,22 +201,24 @@ Takeaway: Webhooks for partners; streams for internal reactions.
 
 Takeaway: CRM slots into existing env, supports offline validation, and stays observable.
 
-# 7. Workflow & States
+## 7. Workflow & States
 *A steady pattern avoids wasted wingbeats.*
 
 States: new → screening → review → (needs_info ↔ review) → approved|denied. Approved spawns license issuance; renewals follow a scheduled check.
 
 Automation:
+
 - On create: enqueue OCR/AI extract; run registry adapters; compute score.
 - Auto‑approve ≥80 if no risk flags; auto‑flag ≤40; else assign to reviewer.
 - Reminders: needs_info (7/14 days), renewal (60/30/7 days).
 
 Takeaway: Deterministic states plus adjustable thresholds.
 
-# 7a. Cross‑Project Interface Blueprint
+## 7a. Cross‑Project Interface Blueprint
 *A shared map keeps future paths straight.*
 
 For other projects/integrations, adopt this contract style:
+
 - Resource URIs: `/api/v1/{resource}/{id}`; list endpoints use cursor pagination.
 - Events: dual delivery (webhook + stream); include `spec_version` and `schema_url` for validation.
 - Security: HMAC‑signed webhooks, OAuth2 client credentials, OIDC for humans.
@@ -220,7 +226,7 @@ For other projects/integrations, adopt this contract style:
 
 Takeaway: Consistent interfaces simplify partner integrations across the stack.
 
-# 8. Security, Privacy, Compliance
+## 8. Security, Privacy, Compliance
 *Light but secure plumage.*
 
 - DSGVO: data minimisation; configurable retention (e.g., applications 24 m; evidence 12 m after decision); right‑to‑erasure workflows.
@@ -230,7 +236,7 @@ Takeaway: Consistent interfaces simplify partner integrations across the stack.
 
 Takeaway: Default‑private, reviewable, and reproducible operations.
 
-# 9. Metrics & SLAs
+## 9. Metrics & SLAs
 *Measure the wingbeat.*
 
 - Time‑to‑First‑Response (P95 ≤ 2 bd), Time‑to‑Decision (median ≤ 10 bd), Auto‑Approve‑Rate, False‑Flag‑Rate, Renewal‑Success‑Rate, Backlog‑Aging.
@@ -238,7 +244,7 @@ Takeaway: Default‑private, reviewable, and reproducible operations.
 
 Takeaway: Favour cycle‑time and quality over volume vanity metrics.
 
-# 10. Dependencies & Constraints
+## 10. Dependencies & Constraints
 *We wait for the right wind.*
 
 - Dependency: Start CRM implementation after the gRPC API is final and kiosk testing has validated the flow.
@@ -247,7 +253,7 @@ Takeaway: Favour cycle‑time and quality over volume vanity metrics.
 
 Takeaway: Gate build after API readiness; avoid splitting focus.
 
-# 10a. Optimisations & Refactoring Areas
+## 10a. Optimisations & Refactoring Areas
 *Trim weight; keep speed.*
 
 - Separation of concerns: keep `licensing-api` (sync) thin; push heavy OCR/AI to `licensing-worker` (async). Consider CQRS for screening reads vs writes.
@@ -260,7 +266,7 @@ Takeaway: Gate build after API readiness; avoid splitting focus.
 
 Takeaway: Performance comes from clear boundaries and measured queues.
 
-# 11. Milestones & Acceptance Criteria (MVP)
+## 11. Milestones & Acceptance Criteria (MVP)
 *First hover, then sprint.*
 
 - M1 Data + Intake (Week 1)
@@ -278,14 +284,14 @@ Takeaway: Performance comes from clear boundaries and measured queues.
 
 Takeaway: Four crisp slices deliver a usable back‑office.
 
-# 12. Out of Scope (MVP)
+## 12. Out of Scope (MVP)
 *Not every flower this season.*
 
 - Payment/billing, complex contract workflows, multilingual applicant UI, deep sanctions screening, mobile admin app.
 
 Takeaway: Keep scope defendable to hit milestones.
 
-# 13. Open Questions
+## 13. Open Questions
 *Curiosity keeps flight agile.*
 
 - Preferred DB for prod (Postgres vs. MySQL)?

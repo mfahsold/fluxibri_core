@@ -120,6 +120,18 @@ func renderViewportWithScrollbar(vp viewport.Model) string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, " ", bar.String())
 }
 
+// renderViewportAuto selects a safe rendering path for the viewport depending on env.
+// If FLUXIBRI_TUI_NO_SCROLLBAR=1, skip the custom scrollbar and use the
+// viewport's own View() only. This avoids additional lipgloss composition and
+// provides a conservative fallback on terminals/toolchains where complex ANSI
+// wrapping is problematic.
+func renderViewportAuto(vp viewport.Model) string {
+	if strings.TrimSpace(os.Getenv("FLUXIBRI_TUI_NO_SCROLLBAR")) == "1" {
+		return vp.View()
+	}
+	return renderViewportWithScrollbar(vp)
+}
+
 // Version helpers for footer
 var (
 	verOnce sync.Once

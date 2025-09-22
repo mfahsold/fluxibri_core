@@ -563,8 +563,8 @@ func (m quickUpModel) View() string {
 		b.WriteString(stepTitleStyle.Render("Current Step: ") + m.steps[m.idx].title)
 		b.WriteString("\n")
 	}
-	// Live log viewport at the top
-	b.WriteString(renderViewportWithScrollbar(m.vp))
+	// Live log viewport at the top (safe auto path)
+	b.WriteString(renderViewportAuto(m.vp))
 	b.WriteString("\n")
 	// Show log path for discoverability
 	if m.logPath != "" {

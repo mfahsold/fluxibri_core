@@ -33,7 +33,8 @@ func RunE() error {
 	}
 
 	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
-	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
+	// Order mirrors setup_llama_cpp.sh and resolves ggml registration symbols
+	libs := []string{"libllama.a", "libggml.a", "libggml-cpu.a", "libggml-base.a"}
 	for _, name := range libs {
 		if _, err := os.Stat(filepath.Join(buildDir, name)); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %s missing\n", filepath.Join(buildDir, name))

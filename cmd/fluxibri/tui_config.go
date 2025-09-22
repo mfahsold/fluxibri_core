@@ -304,6 +304,8 @@ func (m cfgModel) View() string {
 }
 
 func runConfigTUI() error {
+	// Load .env + defaults so fields get sensible initial values
+	_ = cfgpkg.LoadAll()
 	p := tea.NewProgram(newCfgModel())
 	_, err := p.Run()
 	return err
@@ -399,8 +401,9 @@ func (m *cfgModel) hintFor(key, val string) (string, bool) {
 			return "Invalid store. Allowed: redissearch, memvid.", true
 		}
 	case "LLAMA_SERVER_HOST_PORT", "API_PORT", "ORCHESTRATOR_GRPC_PORT", "RETRIEVER_HOST_PORT":
+		// Allow empty values to mean: keep current/default from .env
 		if v == "" {
-			return "Port is required (1..65535)", true
+			return "Using default if left empty", false
 		}
 		if p, err := strconv.Atoi(v); err != nil || p < 1 || p > 65535 {
 			return fmt.Sprintf("Port must be 1..65535, got %q", v), true
