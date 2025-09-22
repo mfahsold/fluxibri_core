@@ -1,12 +1,17 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-22
+updated: 2025-09-23
 ---
 
 # Changelog
 
 ## [Unreleased]
+- Fixed: Quick Up fallbacks keep their working directory/SysProcAttr, warn when log mirroring cannot open a file, and bound docker compose port detection with a two-second timeout so CLI hangs stop stalling startup. (ROB-02/ROB-03/ROB-06) (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/main.go`)
+- Docs: Refreshed the PRD, SWOT und PV-Concept-Paper mit Bubble-Tea-TUI, Go-1.25-Flight-Recorder und klassischer BWL-Kalkulation (Deckungsbeiträge, Break-even, NPV, Sensitivitäten) für das Geschäftsmodell-Update. (`docs/Product_Requirements_Document.md`, `docs/business/marketing/FluxibriSwot.md`, `docs/business/community_pv/Fluxibri_PV_Concept_Paper.md`)
+- Voice: WebRTC sessions now ride the streaming STT/TTS RPCs, publish transcripts over a resilient `events` data channel, emit TTS chunks, and surface session metrics; the orchestrator gRPC bridge handles negotiation with HTTP fallback for older builds. (`pkg/voicesvc/*`, `pkg/voice/webrtc/*`, `pkg/metrics/metrics.go`, `cmd/api_server/main.go`)
+- Fixed: Paired the WebRTC voice helpers with legacy `// +build` markers and refreshed doc front matter so lint + front-matter gates stay green across toolchains. (`pkg/voicesvc/webrtc_*.go`, `docs/CHANGELOG.md`, `docs/FUTURE_IDEAS.md`)
+- Docs: Captured the Fluxi Kiosk ↔ Fluxibri WebRTC readiness status, flagged missing streaming/data-channel glue, and synced the backlog and future ideas with the rollout checkpoints. (`docs/general/backlog.md`, `docs/FUTURE_IDEAS.md`)
 - DX: Tightened .gitignore to ignore Node modules, generated `github.com/` proto outputs, and MkDocs `site/`; removed previously tracked `site/` pages from Git to keep clones lean and diffs clean. (`.gitignore`, `site/*`)
 - Docs: Wove the solar-aware kiosk, PV telemetry, and energy-mode workflow across the backlog, Future Ideas, PRD, and German brand overview so planning and storytelling stay aligned. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/business/marketing/Fluxibri_de.md`)
 - Docs: Synced the CLI quickstart snippet comment with the canonical commands so readers learn about the new `FETCH_LATEST_LLAMA` toggle in both spots. (`docs/technical/guides/CLI_Quickstart.md`, `docs/snippets/quickstart_commands.md`)
@@ -30,6 +35,7 @@ updated: 2025-09-22
 - Test: Stabilized simpleworker timeout coverage by streaming the first token immediately and relaxing assertions so truncated outputs remain valid. (`pkg/simpleworker/simpleworker_test.go`)
 - Fixed: `fluxibri up` now auto-builds missing Docker images before compose and forces in-cluster Redis/Llama endpoints so Docker services come up cleanly. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
 - Perf: Memvid encoding now honours `MEMVID_JOBS` with a worker pool, supports `-hwaccel` codecs, and enables fast-start/intra-only tuning for streaming MP4s; docs cover the new knobs. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/concepts/MemvidVectorStore.md`)
+- Perf: Memvid can now sample energy draw per call (Joule/call) behind `MEMVID_ENERGY_MONITOR`/`ENERGY_MONITOR_HEAVY`, publishes Prometheus metrics, and automatically rebuilds the index after load failures; environment docs list the new toggles. (`pkg/memvid/energy_monitor.go`, `pkg/memvid/store.go`, `pkg/memvid/energy_monitor_test.go`, `pkg/retriever/service.go`, `pkg/metrics/metrics.go`, `docs/technical/guides/Environment.md`)
 - Perf: TUI log reader reuses a pooled 4 KB buffer so long-running operations avoid per-read allocations while streaming logs. (`cmd/fluxibri/tui_ops.go`)
 - Perf: TUI op viewer now keeps a bounded slice-backed log buffer instead of repeated string concatenation, trimming history without quadratic copies. (`cmd/fluxibri/tui_ops.go`)
 - Perf: WebRTC resampler uses an incremental phase accumulator, avoiding per-sample `math.Round` overhead. (`pkg/voice/webrtc/audio_dsp.go`)

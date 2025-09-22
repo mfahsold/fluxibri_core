@@ -172,9 +172,19 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(m.cmd.Args) > 1 {
 				args = append(args, m.cmd.Args[1:]...)
 			}
+			prev := m.cmd
 			c := exec.Command(exe, args...)
-			if len(m.cmd.Env) > 0 {
-				c.Env = m.cmd.Env
+			if prev != nil {
+				if len(prev.Env) > 0 {
+					c.Env = append([]string(nil), prev.Env...)
+				}
+				if prev.Dir != "" {
+					c.Dir = prev.Dir
+				}
+				if prev.SysProcAttr != nil {
+					attrCopy := *prev.SysProcAttr
+					c.SysProcAttr = &attrCopy
+				}
 			}
 			stdout, err1 := c.StdoutPipe()
 			if err1 != nil {

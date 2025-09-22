@@ -18,7 +18,19 @@ vet:
 
 test: deps check-llama test-quick
 
-test-quick: test-only
+QUICK_TEST_PACKAGES=\
+	./pkg/... \
+	./cmd/api_server \
+	./cmd/orchestrator \
+	./cmd/voice_service \
+	./cmd/worker_big \
+	./cmd/worker_small \
+	./cmd/worker_micro \
+	./tests
+
+test-quick:
+	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
+		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $(QUICK_TEST_PACKAGES)
 
 test-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...

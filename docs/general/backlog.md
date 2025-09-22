@@ -1,9 +1,9 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-22
+updated: 2025-09-23
 ---
-* **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
+* **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
 
 This backlog collects ideas that have not yet been prioritized.
@@ -36,6 +36,27 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] PERF-15 — Priority: Medium — Reuse a pooled download buffer in `pkg/model/model.go:151` so direct model fetches avoid allocating a fresh 32 KiB slice per run.
 
 Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
+
+## Micro Optimization Flight Log
+*A curious hummingbird flits through every circuit to tune the shimmer.*
+
+- [ ] ROB-01 — Priority: Medium — Guard `opModel` against stale `procExit` signals after PTY kill so fallback runs remain green in `cmd/fluxibri/tui_ops.go:166`.
+- [x] ROB-02 — Priority: Medium — Mirror previous command `Dir`/`SysProcAttr` when relaunching the pipe fallback in `cmd/fluxibri/tui_ops.go:239` to keep reruns in the same workspace.
+- [x] ROB-03 — Priority: Medium — Close failed log handles and emit a warning in `startProcessLogged` (`cmd/fluxibri/main.go:101`) so we stop leaking descriptors on start errors.
+- [ ] ROB-04 — Priority: Medium — Surface pipe fallback `Start` errors into the viewport in `cmd/fluxibri/tui_ops.go` instead of silently stalling when respawn fails.
+- [ ] ROB-05 — Priority: Medium — Raise `readLogsNonBlocking` scanner buffer to 512 KiB and return errors in `cmd/fluxibri/tui_ops_helpers.go:17` to avoid clipping verbose build output.
+- [x] ROB-06 — Priority: Medium — Wrap docker compose port detection in a 2s context timeout via `detectComposePort` (`cmd/fluxibri/main.go:159`) so hung CLI calls do not freeze address detection.
+- [ ] ROB-07 — Priority: Medium — Ensure `modelpull.Download` removes or truncates the destination on copy errors (`pkg/modelpull/pull.go:161`) to prevent corrupt resume files.
+- [ ] ROB-08 — Priority: Medium — Create parent directories before renaming in `modelupdate.UpdateAll` (`pkg/modelupdate/modelupdate.go:45`) so first-time downloads succeed on nested paths.
+- [ ] ROB-09 — Priority: Medium — Reuse a shared Redis client inside `monitorModel.checkOnce` (`cmd/fluxibri/tui_monitor.go:93`) to cut connection churn every 3 seconds.
+- [ ] ROB-10 — Priority: Medium — Dial Retriever/Orchestrator with `grpc.DialContext` + timeout in `cmd/fluxibri/tui_monitor.go:108` to fail fast when services are offline.
+- [ ] ROB-11 — Priority: Low — Add light jitter to the monitor poll interval (`cmd/fluxibri/tui_monitor.go:47`) to avoid synchronized spikes when multiple terminals run.
+- [ ] ROB-12 — Priority: Medium — Swap `strings.Split` for `net.SplitHostPort` in `simpleworker.loadConfig` (`pkg/simpleworker/simpleworker.go:83`) to parse IPv6 Redis URLs correctly.
+- [ ] ROB-13 — Priority: Medium — Cache `workerutil.GPUNames` results (`pkg/workerutil/workerutil.go:64`) so hardware heartbeats skip repeated shell probes.
+- [ ] ROB-14 — Priority: Medium — Use `grpc.DialContext` with timeouts in `energy_manager.connectFetcher` (`cmd/energy_manager/main.go:98`) to avoid hanging when the orchestrator port is closed.
+- [ ] ROB-15 — Priority: Low — Default missing hash fields in `workerregistry.Info` (`pkg/workerregistry/workerregistry.go:58`) so empty maps do not return zero timestamps.
+
+Takeaway: These trims steady the flock’s takeoff by taming hangs, noisy retries, and stray resource leaks before they grow fangs.
 
 ## Test Flight Patterns
 *A hummingbird listens for echoes between distant nests.*
@@ -109,19 +130,21 @@ Takeaway: Solidifying these loops means the cluster can glide between MoE routin
 - KIOSK-24 — Rename & config sweep
   - Update user‑facing names to “Fluxi Kiosk”; keep legacy `speakeasy_*` env/localStorage keys; verify endpoints.
 
-- VOICE-20 — Finalize proto (v2 streaming + WebRTC)
-  - Confirm `AudioChunk`/`TranscriptEvent` fields; add `NegotiateWebRTC` RPC for SDP bridging.
-- VOICE-21 — Implement `TranscribeStream`
-  - Stream partials promptly; `final=true` at VAD end‑of‑speech; metrics: active streams, p95 per‑utterance.
-- VOICE-22 — Implement `SynthesizeStream`
-  - Stream Piper chunks; also feed optional WebRTC return audio track.
-- VOICE-23 — WebRTC ingest bridge
-- Pion ingest, Opus→PCM16 at 16 kHz mono, Silero VAD / energy fallback, jitter handling.
-- VOICE-24 — Warm models + instrumentation
-  - One‑time model init (Whisper, Piper); health endpoints; Prometheus counters/histograms.
+- [x] VOICE-20 — Finalize proto (v2 streaming + WebRTC)
+  - `AudioChunk`/`TranscriptEvent` carry session + language hints and `NegotiateWebRTC` lives in the proto plus server stubs (`proto/fluxibri/voice/voice.proto`, `pkg/voicesvc/webrtc_grpc.go`).
+- [x] VOICE-21 — Implement `TranscribeStream`
+  - Streaming STT is live with partial/final events and metrics hooks (`pkg/voicesvc/server.go:195`).
+- [x] VOICE-22 — Implement `SynthesizeStream`
+  - Piper-backed streaming TTS is wired with chunked fallbacks (`pkg/voicesvc/server.go:497`).
+- [x] VOICE-23 — WebRTC ingest bridge
+  - Pion ingest now pipes PCM into `TranscribeStream`, pushing transcript JSON over the kiosk data channel and dispatching TTS chunks via `SynthesizeStream` (`pkg/voicesvc/webrtc_session.go`).
+- [x] VOICE-25 — WebRTC session ↔ streaming glue
+  - `startWebRTCSession` reuses the streaming RPCs, exposes transcripts/TTS on the `events` data channel, and returns session IDs for telemetry.
+- [~] VOICE-26 — Session metrics and teardown
+  - Active peer gauge lands (`voice_webrtc_peers_active`), with teardown/error propagation emitting JSON payloads; ICE/Jitter telemetry still pending.
 
-- ORC-20 — Signaling bridge endpoint
-  - `POST /api/v1/voice/webrtc/offer` with token auth + timeouts; forwards to voice `NegotiateWebRTC`.
+- [x] ORC-20 — Signaling bridge endpoint
+  - `/api/v1/voice/webrtc/offer` now calls `VoiceService.NegotiateWebRTC` directly and falls back to HTTP only when the gRPC path is disabled (`cmd/api_server/main.go`).
 - ORC-21 — Legacy voice fallback
   - Keep `POST /api/v1/voice-order` behind flag; internally call gRPC pipeline; plan deprecation window.
 
@@ -140,7 +163,7 @@ Takeaway: Solidifying these loops means the cluster can glide between MoE routin
 - RENAME-20 — Repository naming cleanup
   - Adopt “Fluxibri” (backend) and “Fluxi Kiosk” (UI) in docs/config/build; keep env key compatibility.
 
-Takeaway: These tickets move us from proto rails to a live, resilient streaming experience with tested LLM answers and clear fallbacks.
+Takeaway: Proto and streaming groundwork are in, so the next flights wire WebRTC sessions into those gRPC lanes and harden kiosk fallbacks.
 
 ## Iteration 0.1 — PRD Alignment (Sep 2025)
 *A swift hummingbird plots a clean first loop.*
@@ -879,7 +902,7 @@ With the C++ library built and the CGO flags set, we can compile and run the Go 
 
   The script reads the values in `.env` and clones the corresponding HuggingFace repositories (requires `git-lfs` for large files). You can also run `fluxibri model pull <Repo-Name>` to download a model directly via the CLI. After downloading, `SMALL_MODEL_PATH` (and optionally `BIG_MODEL_PATH`) in `.env` should point to the downloaded files. *If you provide the model manually, copy it to a chosen location and set `SMALL_MODEL_PATH` accordingly.* Verify that the path exists—the most common reason for load failures is an incorrect or empty path.
 
-* **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
+* **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 
 * **Start the development stack locally:** Launch the infrastructure in development mode:
 

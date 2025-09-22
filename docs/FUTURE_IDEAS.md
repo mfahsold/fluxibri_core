@@ -1,3 +1,9 @@
+---
+title: Future Ideas
+summary: Playful sketches for upcoming Fluxibri experiments.
+updated: 2025-09-22
+---
+
 # Future Ideas
 
 *A hummingbird dreams of future blossoms.*
@@ -8,10 +14,11 @@
 - **Predictive energy duet** – feed Honey Badger solar telemetry and tariff forecasts so mode switches pre-empt power dips and swing GPU nodes online only when the flock can spare the watts.
 - **Multimodal worker roost** – add vision and diffusion workers that plug into the existing gRPC fabric, letting voice flows branch into image or sensor-based responses without new orchestration code.
 - **Voice kit packaging** – publish the Speakeasy-derived voice worker plus kiosk reference manifests as a reusable bundle so other verticals can adopt Fluxibri audio UX quickly.
+- **Datachannel humming** – shuttle `TranscriptEvent` payloads and TTS markers over a resilient WebRTC data channel so kiosks stay reactive even when media tracks hiccup.
 - **Edge device enlistment** – prototype Android/Mac joiners that can register as opportunistic workers, donating cycles when on trusted Wi-Fi and healthy battery levels.
 - **Developer flight school** – ship a Fluxibri SDK with gRPC stubs, sample apps, and energy-aware coding guides so partners can build domain services atop the shared cluster.
 
-Takeaway: Investing in energy-astute orchestration, multimodal services, and approachable kits keeps the merged ecosystem agile for future products.
+Takeaway: Investing in energy-astute orchestration, resilient kiosk streaming, multimodal services, and approachable kits keeps the merged ecosystem agile for future products.
 
 - **Meaningful friction puzzle** – small challenge before posting to discourage bots.
 - **Accessible modal controls** – add focus trapping and Escape key handling to `GuestbookModal` for better keyboard navigation.
