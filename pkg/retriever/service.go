@@ -106,6 +106,11 @@ func newMemvidBackend() Backend {
 	if _, err := os.Stat(vpath); err == nil {
 		if err := store.Load(); err != nil {
 			logging.Logger.Sugar().Errorf("memvid load failed: %v", err)
+			if rebuildErr := store.Build(); rebuildErr != nil {
+				logging.Logger.Sugar().Errorf("memvid rebuild failed after load error: %v", rebuildErr)
+			} else {
+				logging.Logger.Sugar().Info("memvid index rebuilt after load error")
+			}
 		}
 	} else {
 		if err := store.Build(); err != nil {

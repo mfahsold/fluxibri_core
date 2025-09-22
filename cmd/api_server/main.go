@@ -5,9 +5,11 @@ import (
 	"bufio"
 	"context"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -15,8 +17,11 @@ import (
 
 	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
@@ -25,9 +30,73 @@ import (
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/pkg/voice"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
+
+func dialGRPC(ctx context.Context, target string, timeout time.Duration, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	dialCtx := ctx
+	var cancel context.CancelFunc
+	if timeout > 0 {
+		dialCtx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	conn, err := grpc.NewClient(target, opts...)
+	if err != nil {
+		return nil, err
+	}
+	conn.Connect()
+	for {
+		state := conn.GetState()
+		if state == connectivity.Ready {
+			return conn, nil
+		}
+		if state == connectivity.Shutdown {
+			_ = conn.Close()
+			return nil, fmt.Errorf("grpc connection to %s shut down", target)
+		}
+		if state == connectivity.Idle {
+			conn.Connect()
+		}
+		if !conn.WaitForStateChange(dialCtx, state) {
+			err := dialCtx.Err()
+			_ = conn.Close()
+			if err == nil {
+				return nil, context.Canceled
+			}
+			return nil, err
+		}
+	}
+}
+
+func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), error) {
+	addr := os.Getenv("VOICE_SERVICE_ADDR")
+	if addr == "" {
+		host := os.Getenv("VOICE_SERVICE_HOST")
+		if host == "" {
+			host = "localhost"
+		}
+		port := os.Getenv("VOICE_SERVICE_PORT")
+		if port == "" {
+			port = "59052"
+		}
+		addr = net.JoinHostPort(host, port)
+	}
+	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}
+	conn, err := dialGRPC(ctx, addr, 5*time.Second, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keep))
+	if err != nil {
+		return nil, nil, err
+	}
+	client := voicepb.NewVoiceServiceClient(conn)
+	cleanup := func() { _ = conn.Close() }
+	return client, cleanup, nil
+}
+
+var dialVoiceServiceFunc = dialVoiceService
 
 type chatMessage struct {
 	Role    string `json:"role"`
@@ -49,6 +118,28 @@ type audioRequest struct {
 	Prompt     string `json:"prompt,omitempty"`
 }
 
+type voiceOrderRequest struct {
+	Audio          []byte `json:"audio"`
+	SampleRate     int    `json:"sample_rate,omitempty"`
+	Channels       int    `json:"channels,omitempty"`
+	Language       string `json:"language,omitempty"`
+	ConversationID string `json:"conversation_id,omitempty"`
+	LocationID     string `json:"location_id,omitempty"`
+	EnableTTS      bool   `json:"enable_tts,omitempty"`
+}
+
+type voiceOrderResponse struct {
+	UseLegacyPipeline  bool             `json:"use_legacy_pipeline"`
+	Transcript         string           `json:"transcript"`
+	ParsedText         string           `json:"parsed_text"`
+	NeedsClarification bool             `json:"needs_clarification"`
+	Items              []map[string]any `json:"items,omitempty"`
+	TTSAudio           string           `json:"tts_audio,omitempty"`
+	TTSEncoding        string           `json:"tts_encoding,omitempty"`
+	SampleRate         int              `json:"sample_rate_hz,omitempty"`
+	Channels           int              `json:"channels,omitempty"`
+}
+
 func RunE() error {
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
@@ -60,7 +151,7 @@ func RunE() error {
 		orch = "localhost:9000"
 	}
 	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
-	conn, err := grpc.Dial(orch,
+	conn, err := dialGRPC(context.Background(), orch, 5*time.Second,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithKeepaliveParams(keep),
 	)
@@ -88,9 +179,39 @@ func RunE() error {
 				writeLegacyFallback(ctx, fasthttp.StatusServiceUnavailable, "disabled", "webrtc disabled via config")
 				return
 			}
-			// Bridge kiosk SDP offers to the voice_service signaling endpoint.
-			// Configure VOICE_SIGNAL_URL (e.g., http://127.0.0.1:59100) or VOICE_SIGNAL_ADDR (host:port)
-			// The voice_service must expose /webrtc/offer on that base URL.
+			// Prefer the gRPC signaling bridge when available.
+			token := config.VoiceSignalToken()
+			if token != "" {
+				authz := strings.TrimSpace(string(ctx.Request.Header.Peek("Authorization")))
+				expected := "Bearer " + token
+				if subtle.ConstantTimeCompare([]byte(authz), []byte(expected)) != 1 {
+					writeLegacyFallback(ctx, fasthttp.StatusUnauthorized, "unauthorized", "missing or invalid token")
+					return
+				}
+			}
+			offer := string(ctx.PostBody())
+			if client, cleanup, err := dialVoiceServiceFunc(context.Background()); err == nil {
+				grpcCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				answer, grpcErr := client.NegotiateWebRTC(grpcCtx, &voicepb.WebRTCOffer{Sdp: offer})
+				cancel()
+				cleanup()
+				if grpcErr == nil {
+					ctx.Response.SetStatusCode(fasthttp.StatusOK)
+					ctx.Response.Header.SetContentType("application/sdp")
+					ctx.Response.Header.Set("Cache-Control", "no-store")
+					if sid := strings.TrimSpace(answer.GetSessionId()); sid != "" {
+						ctx.Response.Header.Set("Flux-Session-Id", sid)
+					}
+					ctx.Response.SetBodyString(answer.GetSdp())
+					return
+				}
+				s := status.Convert(grpcErr)
+				if s.Code() != codes.Unimplemented && s.Code() != codes.FailedPrecondition {
+					writeLegacyFallback(ctx, fasthttp.StatusBadGateway, "grpc_negotiation_failed", s.Message())
+					return
+				}
+			}
+			// Fall back to the HTTP bridge for older voice_service builds.
 			base := os.Getenv("VOICE_SIGNAL_URL")
 			if base == "" {
 				if addr := os.Getenv("VOICE_SIGNAL_ADDR"); addr != "" {
@@ -100,15 +221,6 @@ func RunE() error {
 			if base == "" {
 				writeLegacyFallback(ctx, fasthttp.StatusNotImplemented, "unconfigured", "voice signaling not configured")
 				return
-			}
-			token := config.VoiceSignalToken()
-			if token != "" {
-				authz := strings.TrimSpace(string(ctx.Request.Header.Peek("Authorization")))
-				expected := "Bearer " + token
-				if subtle.ConstantTimeCompare([]byte(authz), []byte(expected)) != 1 {
-					writeLegacyFallback(ctx, fasthttp.StatusUnauthorized, "unauthorized", "missing or invalid token")
-					return
-				}
 			}
 			target := base + "/webrtc/offer"
 			var req fasthttp.Request
@@ -130,9 +242,7 @@ func RunE() error {
 				writeLegacyFallback(ctx, status, "negotiation_failed", string(resp.Body()))
 				return
 			}
-			// Mirror response (SDP answer expected)
 			ctx.Response.SetStatusCode(resp.StatusCode())
-			// Preserve content-type if provided, else default to application/sdp
 			ct := string(resp.Header.ContentType())
 			if ct == "" {
 				ct = "application/sdp"
@@ -331,6 +441,60 @@ func RunE() error {
 			}
 			status := voice.StatusFromEnv()
 			body, _ := json.Marshal(status)
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
+
+		case "/api/v1/voice-order":
+			if !ctx.IsPost() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			var req voiceOrderRequest
+			if err := json.Unmarshal(ctx.PostBody(), &req); err != nil {
+				ctx.Error("bad request", fasthttp.StatusBadRequest)
+				return
+			}
+			if len(req.Audio) == 0 {
+				ctx.Error("audio required", fasthttp.StatusBadRequest)
+				return
+			}
+			c, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			voiceClient, cleanup, err := dialVoiceService(c)
+			if err != nil {
+				ctx.Error(err.Error(), fasthttp.StatusBadGateway)
+				return
+			}
+			defer cleanup()
+			blob := &voicepb.AudioBlob{
+				Data:         req.Audio,
+				Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
+				SampleRateHz: int32(req.SampleRate),
+				Channels:     int32(req.Channels),
+			}
+			resp, err := voiceClient.ProcessVoiceOrder(c, &voicepb.ProcessVoiceOrderRequest{
+				Audio:          blob,
+				ConversationId: req.ConversationID,
+				LocationId:     req.LocationID,
+				EnableTts:      req.EnableTTS,
+			})
+			if err != nil {
+				ctx.Error(err.Error(), fasthttp.StatusBadGateway)
+				return
+			}
+			out := voiceOrderResponse{
+				UseLegacyPipeline:  false,
+				Transcript:         resp.GetTranscript(),
+				ParsedText:         resp.GetParsedText(),
+				NeedsClarification: resp.GetNeedsClarification(),
+			}
+			if audio := resp.GetTts(); audio != nil && len(audio.GetData()) > 0 {
+				out.TTSAudio = base64.StdEncoding.EncodeToString(audio.GetData())
+				out.TTSEncoding = "base64_wav"
+				out.SampleRate = int(audio.GetSampleRateHz())
+				out.Channels = int(audio.GetChannels())
+			}
+			body, _ := json.Marshal(out)
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 

@@ -72,6 +72,55 @@ func (s *Server) Health(ctx context.Context, _ *voicepb.HealthRequest) (*voicepb
 	}, nil
 }
 
+// ProcessVoiceOrder currently runs the transcription path and optionally
+// synthesises TTS. Structured order parsing is left to upstream handlers.
+func (s *Server) ProcessVoiceOrder(ctx context.Context, req *voicepb.ProcessVoiceOrderRequest) (*voicepb.ProcessVoiceOrderResponse, error) {
+	if req == nil || req.Audio == nil || len(req.Audio.GetData()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "audio blob required")
+	}
+	transcribeReq := &voicepb.TranscribeAudioRequest{
+		Audio:          req.GetAudio(),
+		ConversationId: req.GetConversationId(),
+	}
+	tResp, err := s.TranscribeAudio(ctx, transcribeReq)
+	if err != nil {
+		return nil, err
+	}
+	transcript := strings.TrimSpace(tResp.GetTranscript())
+	resp := &voicepb.ProcessVoiceOrderResponse{
+		Transcript:         transcript,
+		ParsedText:         transcript,
+		NeedsClarification: transcript == "",
+	}
+	if req.GetEnableTts() && transcript != "" {
+		sr := req.Audio.GetSampleRateHz()
+		if sr == 0 {
+			sr = 16000
+		}
+		ch := req.Audio.GetChannels()
+		if ch == 0 {
+			ch = 1
+		}
+		synth, err := s.SynthesizeSpeech(ctx, &voicepb.SynthesizeSpeechRequest{
+			Text:         transcript,
+			Language:     tResp.GetDetectedLanguage(),
+			SampleRateHz: sr,
+		})
+		if err != nil {
+			metrics.VoiceFallbacks.WithLabelValues("tts_unavailable").Inc()
+		} else if audio := synth.GetAudio(); audio != nil {
+			if audio.SampleRateHz == 0 {
+				audio.SampleRateHz = sr
+			}
+			if audio.Channels == 0 {
+				audio.Channels = ch
+			}
+			resp.Tts = audio
+		}
+	}
+	return resp, nil
+}
+
 // TranscribeAudio accepts a single audio blob (WAV/LINEAR16) and runs the pipeline.
 func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAudioRequest) (*voicepb.TranscribeAudioResponse, error) {
 	if req == nil || req.Audio == nil || len(req.Audio.Data) == 0 {

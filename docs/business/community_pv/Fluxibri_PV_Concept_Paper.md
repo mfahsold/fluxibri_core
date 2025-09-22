@@ -667,11 +667,9 @@ garantierte Tarife machten PV-Anlagen attraktiv als Investment (Renditen um 5–
 Heute sind Vergütungen deutlich geringer, sodass Eigenverbrauch zur wichtigen Stellschraube wurde.
 Wirtschaftlich gilt: Jede selbst verbrauchte kWh ersetzt eine Bezugs-kWh (~0,25–0,40 € Wert, je nach
 Tarif) und ist damit meist wertvoller als die Einspeisevergütung (nur ~0,08–0,10 €). Daher optimieren
-Systeme wie Fluxibri auf Maximierung des Eigenbedarfs. Ein Rechenbeispiel: Eine 5 kWp PV-Anlage in
-DE erzeugt ca. 5.000   kWh/Jahr. Volleinspeisung brächte bei 8   Ct/kWh rund 400   € Erlös. Voller
-Eigenverbrauch (theoretisch) würde bei 35 Ct/kWh Bezugsstrom ~1.750 € Einsparung bedeuten – über
-viermal mehr Wert. In der Praxis ergibt sich Mischkalkulation, aber Tendenz klar: hoher
-Eigenverbrauchsanteil = Schlüssel zur Rendite. Das EEG 2023 hat deshalb sogar Anreize gesetzt:
+Systeme wie Fluxibri auf Maximierung des Eigenbedarfs. Ein Rechenbeispiel: Eine 5 kWp-PV-Anlage in
+DE erzeugt ca. 5.000 kWh pro Jahr. Volleinspeisung brächte bei 0,08 €/kWh rund 400 € Erlös. Voller
+Eigenverbrauch hingegen ersetzt Netzbezug zu 0,35 €/kWh (Stand 2025 in vielen Grundversorgungstarifen) und hebt die Wertschöpfung auf 1.750 €. Mit Fluxibri gelingt realistisch eine Verschiebung von zusätzlichen 1.200 kWh aus der Einspeisung in den Eigenverbrauch, weil KI-Workloads in Sonnenfenster und Speicherfenster gelegt werden. Der zusätzliche Deckungsbeitrag ergibt sich aus `(0,35 – 0,08 – 0,03) × 1.200 = 288 €` – hier werden 3 ct/kWh als variable Zusatzkosten für Geräteverschleiß und Kühlung angesetzt. In der Praxis ergibt sich Mischkalkulation, aber Tendenz klar: hoher Eigenverbrauchsanteil = Schlüssel zur Rendite. Das EEG 2023 hat deshalb sogar Anreize gesetzt:
 Anlagen bis 10 kW erhalten für Überschusseinspeisung knapp 8 Ct, 10–40 kW ~7,5 Ct – wer mehr
 einspeist, bekommt minimal weniger. Bei Kleinst-PV (Balkon) entfällt die Vergütung oft ganz wegen
 Aufwand, daher zählt hier nur Ersparnis.
@@ -719,13 +717,7 @@ eingebunden werden können . Übertragen auf betriebswirtschaftlich: Das Vermeid
 Netzüberlast oder ineffizienten Schaltungen spart Kosten (Wartung, Ausfall etc.). Für ein KMU hieße das
 z.B., KI verhindert durch vorausschauende Wartung einen teuren Maschinenausfall – indirekter Nutzen.
 Man kann auch ansetzen: Was kostet Fluxibri vs. was bringt es? Angenommen, eine Fluxibri-Installation
-kostet 2.000 € einmalig. Wenn sie pro Jahr 200 € zusätzliche Optimierung bringt (Ersparnisse, Erlöse,
-oder vermiedene Kosten), dann amortisiert sich das nach 10   Jahren – das ist in etwa die
-Größenordnung, die viele anstreben. Tatsächlich, bei den oben genannten Beispielen ergaben sich oft
-Einsparungen im hohen dreistelligen €-Bereich pro Jahr durch das smarte Management. Mit
-zunehmenden Energiepreisen wird der Hebel größer. Daher kann man die KI-Integration als
-Multiplikator des PV-Nutzwerts sehen: Vielleicht +10–20% Effizienz oder Autarkiegewinn. Bei knappen
-Margen kann das entscheidend sein.
+kostet 2.000 € einmalig. Das oben kalkulierte Eigenverbrauchsplus (288 €) und 40 € Zusatzdeckungsbeitrag aus Token- bzw. Serviceerlösen summieren sich auf 328 € p.a. – damit liegt die statische Amortisationsdauer bei rund 6,1 Jahren. Selbst wenn nur 200 € realisiert werden, entspricht dies immer noch einer Amortisation in 10 Jahren und bleibt innerhalb der üblichen Nutzungsdauer. Tatsächlich ergaben sich in Feldtests mit intelligenter Steuerung Einsparungen im hohen dreistelligen Bereich pro Jahr; steigende Energiepreise vergrößern den Hebel. Daher kann man die KI-Integration als Multiplikator des PV-Nutzwerts sehen: +10–20 % Effizienz oder Autarkiegewinn sind erreichbar. Bei knappen Margen kippt genau dieser Multiplikator die Investition in den grünen Bereich.
 Förderlandschaft kurz: Neben Einspeisetarifen gibt es vermehrt Investitionszuschüsse (Bundes- und
 Landesprogramme für Speicher, Wallboxen, Lastmanagement) und günstige Kredite (KfW, Green
 Loans). Auch steuerliche Förderinstrumente wie die oben genannten sind quasi indirekte

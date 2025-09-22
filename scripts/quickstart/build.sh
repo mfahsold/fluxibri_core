@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Quickstart build phase: compile required binaries when artefacts are stale.
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/common.sh"
+
+force=0
+with_redis=0
+skip_llama=0
+skip_cli=0
+skip_tidy=0
+
+usage() {
+  cat <<'EOF'
+Usage: build.sh [options]
+
+  --force           Rebuild all artefacts regardless of cache state
+  --with-redis      Start Redis stack after builds complete
+  --skip-llama      Skip llama.cpp static library checks
+  --skip-cli        Skip rebuilding the fluxibri CLI
+  --skip-go-mod     Skip 'go mod tidy' before builds
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --force)
+      force=1
+      ;;
+    --with-redis)
+      with_redis=1
+      ;;
+    --skip-llama)
+      skip_llama=1
+      ;;
+    --skip-cli)
+      skip_cli=1
+      ;;
+    --skip-go-mod)
+      skip_tidy=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      flux_die "Unknown build option: $1"
+      ;;
+  esac
+  shift
+done
+
+phase_id="build"
+phase_label="Build artefacts"
+qs_phase_start "$phase_id" "$phase_label"
+
+repo_root="$(qs_repo_root)"
+cd "$repo_root"
+
+go_bin="$(qs_go_bin)"
+
+if (( skip_tidy == 0 )); then
+  flux_run_step "Running go mod tidy" "$go_bin" mod tidy
+fi
+
+arch="$($go_bin env GOARCH)"
+libdir="third_party/llama.cpp/build/$arch"
+
+if (( skip_llama == 0 )); then
+  need_llama=$force
+  if (( need_llama == 0 )); then
+    for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
+      if [[ ! -f "$libdir/$lib" ]]; then
+        need_llama=1
+        break
+      fi
+    done
+  fi
+
+  if (( need_llama )); then
+    args=(--arch "$arch")
+    (( force )) && args+=(--force)
+    flux_run_step "Building llama.cpp" scripts/setup_llama_cpp.sh "${args[@]}"
+  else
+    qs_phase_skip "llama.cpp" "artifacts up to date"
+  fi
+
+  pkgdir="$libdir/install/lib/pkgconfig"
+  if [[ -d "$pkgdir" ]]; then
+    export PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  fi
+
+  mkdir -p local_env
+  flux_run_step_sh "Writing llama CGO flags" "$go_bin run ./cmd/llama_flags > local_env/llama_env.sh"
+  # shellcheck disable=SC1091
+  source local_env/llama_env.sh
+  export CGO_CFLAGS_ALLOW='-f.*'
+  export CGO_LDFLAGS_ALLOW='-f.*'
+fi
+
+if (( skip_cli == 0 )); then
+  rebuild=$force
+  if (( rebuild == 0 )); then
+    pkg_stamp="local_env/llama_env.sh"
+    if ! qs_up_to_date ./fluxibri cmd pkg go.mod go.sum "$pkg_stamp"; then
+      rebuild=1
+    fi
+  fi
+  if (( rebuild )); then
+    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build -tags llama -o fluxibri ./cmd/fluxibri
+  else
+    qs_phase_skip "fluxibri CLI" "binary up to date"
+  fi
+fi
+
+if (( with_redis )); then
+  flux_run_step "Starting Redis stack" scripts/start_redis_stack.sh
+  if ! scripts/wait_for_redis.sh; then
+    flux_log_warn "Redis did not become healthy; check logs/redis"
+  fi
+fi
+
+qs_phase_complete "$phase_id" "$phase_label"

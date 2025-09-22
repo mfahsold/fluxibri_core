@@ -23,13 +23,13 @@ source local_env/llama_env.sh
 HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh --start-model-server # set FETCH_LATEST_LLAMA=0 to skip submodule update; add --start-model-server to launch the demo server
 ```
 
-The quickstart script sets `NO_DOTENV=1` so the unit tests ignore `.env` values.
+Phases live under `scripts/quickstart/` (prepare ➝ build ➝ quick tests ➝ smoke ➝ launch). Each phase respects stamp files in `logs/.qs_*` so unchanged trees skip rebuilds; add `--force-*` flags when you need a fresh pass. Quick tests disable CGO by default and lean on the Go test cache so repeated runs finish in a few seconds, while the smoke target (`scripts/quickstart.sh --tests=smoke`) exercises the full llama/WebRTC stack.
 
 **Takeaway:** keep these commands handy and the flock will bootstrap in one smooth glide.
 
 ### Redis password {#redis-password}
 
-If `REDIS_PASSWORD` is set, the quickstart scripts automatically include `-a $REDIS_PASSWORD` in the Redis health check. Leave the variable empty for local testing or add the flag yourself when running the container manually.
+If `REDIS_PASSWORD` is set, the build phase forwards it to Redis health checks when `--with-redis` is enabled. Leave the variable empty for local testing or add the flag yourself when running the container manually.
 
 ## Troubleshooting
 
