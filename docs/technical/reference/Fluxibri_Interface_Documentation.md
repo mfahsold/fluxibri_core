@@ -61,12 +61,17 @@ OpenAI-compatible endpoints (served by `cmd/api_server`):
     {"data":[{"id":"phi3","object":"model","owned_by":"fluxibri","ready":true,"type":"transcription","binary":"…/whisper","ffmpeg":"/usr/bin/ffmpeg","sample_rate":16000,"channels":1}],"warnings":["piper voice missing"]}
   - Notes: voice readiness fields mirror `voice.StatusFromEnv()`
 - `POST /v1/chat/completions`
-  - Body: {"messages":[{"role":"user","content":"Hello"}], "stream": false}
+  - Body: {"messages":[{"role":"user","content":"Hello"}], "stream": false, "max_tokens": 0, "temperature": 0.0}
+  - Semantics: only the last message is used to build the prompt; earlier history is ignored by the server (stateless)
   - Stream mode: when `stream=true`, server emits Server‑Sent Events lines prefixed with `data:` and ending with `[DONE]`
   - Stream errors: if the stream cannot be started, HTTP status is set to 5xx; if an error occurs mid‑stream, the server closes with `data: [DONE]` (no error payload is streamed)
   - Non‑stream response: JSON with `choices[0].message.content` and `finish_reason` (no `id/created` fields)
   - Non‑stream example:
     {"choices":[{"message":{"role":"assistant","content":"Hello!"},"finish_reason":"stop","index":0}]}
+  - Stream example (SSE lines as sent by the server):
+    data: {"choices":[{"delta":{"content":"Hello"}}]}
+    data: {"choices":[{"delta":{"content":"!"}}]}
+    data: [DONE]
 - `POST /v1/embeddings`
   - Body: {"input":"text"} (string input only)
   - Response: {"data": [{"embedding": [float, …]}]}
@@ -100,9 +105,9 @@ Metrics (served by `pkg/metrics`):
 Flutter-quick tokens fly; streams arrive as soft, steady rain.
 
 - Chat stream (`/v1/chat/completions`, `stream=true`): Server‑Sent Events
-  - Example lines:
-    data: {"id":"…","object":"chat.completion.chunk","choices":[{"delta":{"content":"Hello"}}]}
-    data: {"id":"…","object":"chat.completion.chunk","choices":[{"delta":{"content":"!"}}]}
+  - Example lines actually emitted by the server:
+    data: {"choices":[{"delta":{"content":"Hello"}}]}
+    data: {"choices":[{"delta":{"content":"!"}}]}
     data: [DONE]
 - Error semantics:
   - 400 Bad Request: malformed JSON, missing fields, invalid audio
@@ -110,6 +115,7 @@ Flutter-quick tokens fly; streams arrive as soft, steady rain.
   - 502 Bad Gateway: downstream voice/LLM errors when bridging (e.g., WebRTC negotiation failure)
   - 503 Service Unavailable: disabled features or unready engines
   - 500 Internal Server Error: unexpected server failures
+  - Body shape: unless otherwise noted, error bodies are plain text; legacy voice fallbacks return JSON below
   - JSON fallback for legacy voice: {"use_legacy_pipeline":true, "reason":"…", "message":"…"}
 
 ### Security
@@ -121,6 +127,22 @@ Iridescent keys shimmer; only the right song opens the path.
 - Expose `/metrics` only to your monitoring plane.
 
 Takeaway: The HTTP layer exposes OpenAI-compatible routes for easy integration, plus minimal batcher and metrics endpoints for operations.
+
+### Curl Examples
+
+Featherlight requests; quick curls prove the path is true.
+
+- Non‑stream chat:
+  - `curl -s http://localhost:8100/v1/chat/completions -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Hello"}]}' | jq`
+- Stream chat:
+  - `curl -sN http://localhost:8100/v1/chat/completions -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Hello"}],"stream":true}'`
+- Embeddings (requires embeddings backend configured):
+  - `curl -s http://localhost:8100/v1/embeddings -H 'Content-Type: application/json' -d '{"input":"fluxibri"}' | jq`
+- Voice status and transcription:
+  - `curl -s http://localhost:8100/v1/audio/status | jq`
+  - `curl -s http://localhost:8100/v1/audio/transcriptions -H 'Content-Type: application/json' -d '{"audio_path":"/tmp/sample.wav","language":"en"}' | jq`
+
+Takeaway: These examples reflect the live payloads; the chat stream uses minimal SSE chunks without id/object fields and always terminates with `[DONE]`.
 
 ## gRPC Services
 
