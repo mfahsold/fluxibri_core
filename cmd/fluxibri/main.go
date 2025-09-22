@@ -83,9 +83,12 @@ func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
 	_ = os.MkdirAll("logs", 0o755)
 	ts := time.Now().Format("20060102-150405")
 	path := filepath.Join("logs", fmt.Sprintf("serv_%s_%s.log", name, ts))
-	f, _ := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if cmd.Stdin == nil {
 		cmd.Stdin = os.Stdin
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", path, err)
 	}
 	if f != nil {
 		cmd.Stdout = io.MultiWriter(os.Stdout, f)
@@ -95,6 +98,9 @@ func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
 		cmd.Stderr = os.Stderr
 	}
 	if err := cmd.Start(); err != nil {
+		if f != nil {
+			_ = f.Close()
+		}
 		return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
 	}
 	p := &proc{cmd: cmd, done: make(chan error, 1)}
@@ -134,32 +140,36 @@ func isTTY() bool {
 
 // detectRetrieverPortFromCompose returns the published host port for
 // retriever->9001 if available.
-func detectRetrieverPortFromCompose() (int, bool) {
+func detectComposePort(service string, internalPort int) (int, bool) {
 	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
-	if err == nil && len(out) > 0 {
-		var rows []struct {
-			Service string `json:"Service"`
-			Ports   string `json:"Ports"`
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", base, "ps", "--format", "json")
+	out, err := cmd.Output()
+	if err != nil || len(out) == 0 {
+		return 0, false
+	}
+	var rows []struct {
+		Service string `json:"Service"`
+		Ports   string `json:"Ports"`
+	}
+	if json.Unmarshal(out, &rows) != nil {
+		return 0, false
+	}
+	needle := fmt.Sprintf("->%d/", internalPort)
+	for _, r := range rows {
+		if strings.TrimSpace(r.Service) != service || r.Ports == "" {
+			continue
 		}
-		if json.Unmarshal(out, &rows) == nil {
-			for _, r := range rows {
-				if strings.TrimSpace(r.Service) != "retriever" || r.Ports == "" {
-					continue
-				}
-				// Examples: "0.0.0.0:9001->9001/tcp, [::]:9001->9001/tcp"
-				parts := strings.Split(r.Ports, ",")
-				for _, p := range parts {
-					p = strings.TrimSpace(p)
-					if i := strings.Index(p, "->9001/"); i > 0 {
-						// find host port between : and ->
-						seg := p[:i]
-						if j := strings.LastIndex(seg, ":"); j != -1 {
-							hp := strings.TrimSpace(seg[j+1:])
-							if v, e := strconv.Atoi(hp); e == nil {
-								return v, true
-							}
-						}
+		parts := strings.Split(r.Ports, ",")
+		for _, p := range parts {
+			p = strings.TrimSpace(p)
+			if i := strings.Index(p, needle); i > 0 {
+				seg := p[:i]
+				if j := strings.LastIndex(seg, ":"); j != -1 {
+					hp := strings.TrimSpace(seg[j+1:])
+					if v, e := strconv.Atoi(hp); e == nil {
+						return v, true
 					}
 				}
 			}
@@ -168,38 +178,14 @@ func detectRetrieverPortFromCompose() (int, bool) {
 	return 0, false
 }
 
+func detectRetrieverPortFromCompose() (int, bool) {
+	return detectComposePort("retriever", 9001)
+}
+
 // detectOrchestratorPortFromCompose returns the published host port for
 // orchestrator->9000 if available.
 func detectOrchestratorPortFromCompose() (int, bool) {
-	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	out, err := exec.Command("docker", "compose", "-f", base, "ps", "--format", "json").Output()
-	if err == nil && len(out) > 0 {
-		var rows []struct {
-			Service string `json:"Service"`
-			Ports   string `json:"Ports"`
-		}
-		if json.Unmarshal(out, &rows) == nil {
-			for _, r := range rows {
-				if strings.TrimSpace(r.Service) != "orchestrator" || r.Ports == "" {
-					continue
-				}
-				parts := strings.Split(r.Ports, ",")
-				for _, p := range parts {
-					p = strings.TrimSpace(p)
-					if i := strings.Index(p, "->9000/"); i > 0 {
-						seg := p[:i]
-						if j := strings.LastIndex(seg, ":"); j != -1 {
-							hp := strings.TrimSpace(seg[j+1:])
-							if v, e := strconv.Atoi(hp); e == nil {
-								return v, true
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-	return 0, false
+	return detectComposePort("orchestrator", 9000)
 }
 
 // composeHasService checks if a compose service exists (regardless of ports).

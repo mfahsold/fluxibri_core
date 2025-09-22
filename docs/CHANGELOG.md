@@ -1,3 +1,9 @@
+---
+title: Docs Changelog
+summary: Highlights of documentation updates across the flock.
+updated: 2025-09-22
+---
+
 # Changelog
 
 *Feathered scribes track each shimmer of progress.*
@@ -11,8 +17,13 @@ All notable changes to this project will be documented in this file.
 - Docs: Refreshed CLI guides with the Honey Badger power-budget command, updated TUI integration details for per-service logs and automatic mouse handling, and highlighted the Speakeasy voice bridge in the docs overview.
 - Docs: Added a conservative open‑source business model at `docs/business/strategy/Open_Source_Business_Model.md` and linked it from business indexes.
 - Docs: Added `docs/business/strategy/Energy_Aware_Platform_Brief.md` (PV/battery forecasting, modes, budget CLI) and `docs/business/marketing/Fluxi_Kiosk_Business_Case.md`.
-- Docs: Updated `Fluxibri_Intelligent_Solar.md` and `docs/business/README.md` to reflect energy‑aware orchestration and kiosk positioning.
+- Docs: Updated `Fluxibri_Intelligent_Solar.md` and `docs/business/README.md` to reflect energy-aware orchestration and kiosk positioning.
 - Docs: Established canonical index READMEs across the docs tree (technical/, plans/, snippets/, contributing/, general/archive/, general/status/, and technical subareas) and expanded `docs/README.md` with an Indexes section.
+- Scripts: Refactored quickstart into modular prepare/build/test/launch phases (`scripts/bootstrap/quickstart.sh`, `scripts/quickstart/*`), added cache-aware phase skipping, and aligned quick tests with the curated `make test-quick` target (CGO disabled + Go test cache) for faster reruns.
+- Tests: Added `voicesvc.HasWebRTC()` so integration tests skip WebRTC coverage when the binary is built without the `webrtc` tag (quick tests), while smoke runs still exercise the full pipeline.
+- Docs: Updated the Script Atlas and quickstart command snippets to describe the new phase-based workflow and flag behaviours.
+- Voice: Implemented gRPC `NegotiateWebRTC`, added a shared WebRTC session helper, wired the HTTP `/webrtc/offer` handler to the shared path, and enabled the API bridge to post audio orders via `ProcessVoiceOrder` (now returning transcripts + optional TTS). (`pkg/voicesvc/*`, `cmd/voice_service/main.go`, `cmd/api_server/main.go`)
+- Docs: Documented new voice/WebRTC environment variables (service addresses, signalling token, Piper/Silero paths). (`docs/technical/guides/Environment.md`)
 - New: Added gRPC proto for VoiceService at `proto/fluxibri/voice/voice.proto` and API guides at `docs/technical/guides/Voice_Service_API.md` and `docs/technical/guides/Voice_Pipeline_Integration.md`.
 - Scripts: Added skeleton `scripts/models/preload_voice_models.sh` to prepare FluxShare directories and optionally fetch voice assets.
 - Fixed: IDE cgo errors by replacing `pkg-config: llama` with direct header includes in `pkg/llm_service/llama_native.go` so `gopls` can analyze without a global `PKG_CONFIG_PATH` (no runtime behavior change). [docs: see AGENTS.md]

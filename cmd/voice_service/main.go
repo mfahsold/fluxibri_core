@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"crypto/subtle"
 	"flag"
 	"fmt"
@@ -13,15 +12,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/google/uuid"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/metrics"
-	voice "github.com/mfahsold/llm_local/pkg/voice"
-	"github.com/mfahsold/llm_local/pkg/voice/vad"
-	"github.com/mfahsold/llm_local/pkg/voice/webrtc"
 	"github.com/mfahsold/llm_local/pkg/voicesvc"
-	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
-	"google.golang.org/grpc"
 )
 
 func main() {
@@ -60,7 +53,9 @@ func main() {
 			// Tiny demo page: lets a browser send an SDP offer
 			mux.HandleFunc("/demo", func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/html")
-				_, _ = io.WriteString(w, demoHTML)
+				if _, err := io.WriteString(w, demoHTML); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
 			})
 			// POST /webrtc/offer -> returns SDP answer as plain text
 			mux.HandleFunc("/webrtc/offer", func(w http.ResponseWriter, r *http.Request) {
@@ -76,66 +71,20 @@ func main() {
 						return
 					}
 				}
-				// Dial our own gRPC endpoint for streaming once a VAD segment ends
-				// Prefer 127.0.0.1 with the same port the gRPC server is listening on
-				_, port, _ := net.SplitHostPort(lis.Addr().String())
-				grpcAddr := net.JoinHostPort("127.0.0.1", port)
-				// Build a lazy pipeline for one-shot transcribe when VAD closes an utterance
-				pipeFactory := voicesvc.NewServer().PipelineFactory
-				sileroModel := os.Getenv("SILERO_VAD_MODEL_PATH")
-				detector := func() vad.Detector {
-					if sileroModel != "" {
-						d, err := vad.NewSilero(vad.SileroConfig{ModelPath: sileroModel, SampleRate: 16000})
-						if err == nil {
-							return d
-						}
-						fmt.Printf("[voice_service] Silero VAD unavailable (demo): %v\n", err)
-					}
-					return vad.NewEnergy(vad.Config{SampleRate: 16000, Channels: 1, WindowMs: 20, Threshold: 0.02, MaxSilenceMs: 300})
-				}()
-				defer detector.Close()
-				var utterBuf []byte
-				ctx := r.Context()
-				ing, err := webrtc.NewIngest(webrtc.IngestConfig{SampleRate: 16000, Channels: 1}, func(pcm []byte) error {
-					// Feed VAD and buffer during speech
-					start, end := detector.Push(pcm)
-					if start {
-						utterBuf = utterBuf[:0]
-					}
-					if len(pcm) > 0 {
-						utterBuf = append(utterBuf, pcm...)
-					}
-					if end && len(utterBuf) > 0 {
-						// Transcribe the utterance via the existing pipeline in a goroutine
-						data := make([]byte, len(utterBuf))
-						copy(data, utterBuf)
-						go func() {
-							// Prefer gRPC streaming path for forward-compat; fallback to local pipeline if needed
-							if err := transcribeViaGRPC(ctx, grpcAddr, data, 16000, 1); err != nil {
-								metrics.VoiceFallbacks.WithLabelValues("grpc_stream_error").Inc()
-								// Fallback to local pipeline
-								_ = transcribeViaPipeline(ctx, pipeFactory, data, 16000, 1)
-							}
-						}()
-						detector.Reset()
-					}
-					return nil
-				})
+				offer, err := io.ReadAll(r.Body)
 				if err != nil {
-					http.Error(w, err.Error(), http.StatusNotImplemented)
-					return
-				}
-				answer, err := ing.Offer(r.Context(), r.Body)
-				if err != nil {
-					metrics.VoiceFallbacks.WithLabelValues("signal_offer_error").Inc()
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
 				}
-				w.Header().Set("Content-Type", "application/sdp")
-				if _, err := io.Copy(w, answer); err != nil {
-					_ = ing.Close()
+				session, err := srv.StartWebRTCSession(r.Context(), string(offer))
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusBadGateway)
+					return
 				}
-				// keep ingest session alive; GC prevented by closure capture until client closes
+				w.Header().Set("Content-Type", "application/sdp")
+				if _, err := io.WriteString(w, session.AnswerSDP); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
 			})
 			fmt.Printf("[voice_service] WebRTC signaling on %s\n", sigAddr)
 			_ = http.ListenAndServe(sigAddr, mux)
@@ -145,76 +94,6 @@ func main() {
 	}
 	<-done
 	fmt.Println("[voice_service] shutting down")
-}
-
-// transcribeViaGRPC streams a single utterance PCM buffer to TranscribeStream.
-func transcribeViaGRPC(ctx context.Context, addr string, pcm []byte, sampleRate, channels int) error {
-	conn, err := grpc.Dial(addr, grpc.WithInsecure())
-	if err != nil {
-		return err
-	}
-	defer func() { _ = conn.Close() }()
-	client := voicepb.NewVoiceServiceClient(conn)
-	stream, err := client.TranscribeStream(ctx)
-	if err != nil {
-		return err
-	}
-	convID := uuid.NewString()
-	// Send as a single chunk and mark last
-	if err := stream.Send(&voicepb.AudioChunk{Data: pcm, Seq: 1, SampleRateHz: int32(sampleRate), Channels: int32(channels), ConversationId: convID}); err != nil {
-		return err
-	}
-	if err := stream.Send(&voicepb.AudioChunk{Seq: 2, Last: true, SampleRateHz: int32(sampleRate), Channels: int32(channels), ConversationId: convID}); err != nil {
-		return err
-	}
-	// Receive final event and print to stdout (placeholder)
-	for {
-		ev, err := stream.Recv()
-		if err != nil {
-			break
-		}
-		fmt.Printf("[webrtc] transcript: final=%v text=%q\n", ev.GetFinal(), ev.GetText())
-		if ev.GetFinal() {
-			break
-		}
-	}
-	return nil
-}
-
-// transcribeViaPipeline writes PCM as a temp WAV and invokes the voice pipeline directly.
-func transcribeViaPipeline(ctx context.Context, factory func() (*voice.Pipeline, error), pcm []byte, sampleRate, channels int) error {
-	// Create temp WAV
-	tmp, err := os.CreateTemp(os.TempDir(), "webrtc-utt-*.wav")
-	if err != nil {
-		return err
-	}
-	path := tmp.Name()
-	ww, err := voicesvc.NewWAVWriter(tmp, sampleRate, channels)
-	if err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(path)
-		return err
-	}
-	if _, err := ww.Write(pcm); err != nil {
-		_ = ww.Close()
-		_ = os.Remove(path)
-		return err
-	}
-	if err := ww.Close(); err != nil {
-		_ = os.Remove(path)
-		return err
-	}
-	defer func() { _ = os.Remove(path) }()
-	pipe, err := factory()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = pipe.Close() }()
-	res, err := pipe.Process(ctx, voice.Job{JobID: "webrtc", AudioPath: path, SampleRate: sampleRate, Channels: channels})
-	if err == nil {
-		fmt.Printf("[webrtc] transcript: %s\n", res.Transcript)
-	}
-	return err
 }
 
 // demoHTML is a minimal browser page for manual signaling tests.

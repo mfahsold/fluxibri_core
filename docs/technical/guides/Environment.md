@@ -208,6 +208,9 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
 | `MEMVID_KEEP_TEXT`  | Keep segment text in memory after loading (`1`) or decode on demand (`0`, default `1`)     |
 | `MEMVID_CACHE_TTL`  | Duration search results remain cached (`0` disables)                                       |
+| `MEMVID_ENERGY_MONITOR` | Enable per-operation energy sampling for Memvid (`auto`/`1` to activate, default off) |
+| `MEMVID_ENERGY_FILE`    | Override the energy counter path used for sampling (defaults to first detected RAPL sensor) |
+| `MEMVID_ENERGY_WRAP_UJ` | Override wraparound range in microjoules when the energy counter resets (optional)     |
 *A quick wingbeat brings video support.* The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
 
 _Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to confirm the dependency. On Debian-based systems use
@@ -300,6 +303,16 @@ for each segment once the endpoint is present.
 | `VOICE_CORRECTOR_PROMPT` | Custom prompt shown to the LLM corrector (defaults to a Fluxibri-specific instruction). |
 | `VOICE_CORRECTOR_MAX_TOKENS` | Maximum tokens the corrector may emit (default `64`).                             |
 | `VOICE_WAKE_FILE`    | Path to a watched file updated by the wake-word detector; touches mark activation.    |
+| `VOICE_SERVICE_ADDR` | gRPC listen address for the standalone voice service (overrides `VOICE_SERVICE_HOST/PORT`). |
+| `VOICE_SERVICE_HOST` | Hostname for the voice service when `VOICE_SERVICE_ADDR` is unset (default `0.0.0.0`).      |
+| `VOICE_SERVICE_PORT` | Port for the voice service when `VOICE_SERVICE_ADDR` is unset (default `59052`).            |
+| `VOICE_SIGNAL_ADDR`  | Optional HTTP listen address for WebRTC signalling (`/webrtc/offer`).                       |
+| `VOICE_SIGNAL_URL`   | Base URL of the signalling endpoint used by the API server bridge (e.g., `http://127.0.0.1:59100`). |
+| `VOICE_SIGNAL_TOKEN` | Shared bearer token required by signalling endpoints (HTTP + REST bridge).                  |
+| `VOICE_WEBRTC_ENABLED` | Enables WebRTC features in the API server/voice service when set (`true`/`1`).             |
+| `PIPER_BIN`          | Path to the Piper TTS executable for `SynthesizeSpeech`.                                   |
+| `PIPER_MODEL_PATH`   | Path to the Piper voice model (`.onnx`) for TTS synthesis.                                  |
+| `SILERO_VAD_MODEL_PATH` | Optional Silero ONNX model path; when set, the voice service prefers Silero VAD.           |
 
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
@@ -530,6 +543,7 @@ A nimble worker dances through queued prompts—see [Worker_Batcher.md](Worker_B
 | `ENG_PERF_PRICE`           | Price threshold (cents) for performance                                                                                                     |
 | `ENERGY_ENDPOINT`          | Endpoint for retrieving energy data                                                                                                         |
 | `ENERGY_MODE`              | Override the current mode (`eco` or `performance`)                                                                                          |
+| `ENERGY_MONITOR_HEAVY`     | Global toggle for enabling per-operation energy sampling in heavy code paths (`auto`/`1` enables, default off)                              |
 | `POWER_BUDGET`             | Default global power budget forwarded to Honey Badger (watts-like units, `0` keeps the previous budget)                                     |
 | `ENERGY_MANAGER_GRPC_PORT` | Port for the SetEnergyMode RPC (default `9101`)                                                                                             |
 

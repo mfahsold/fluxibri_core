@@ -1,0 +1,25 @@
+//go:build !webrtc
+// +build !webrtc
+
+package voicesvc
+
+import (
+	"context"
+	"errors"
+)
+
+// WebRTCSession mirrors the structure returned in webrtc-enabled builds.
+type WebRTCSession struct {
+	SessionID string
+	AnswerSDP string
+}
+
+// startWebRTCSession is unavailable when the binary is built without the
+// `webrtc` build tag.
+func (s *Server) startWebRTCSession(context.Context, string) (*WebRTCSession, error) {
+	return nil, errors.New("webrtc: build without 'webrtc' tag")
+}
+
+func (s *Server) StartWebRTCSession(ctx context.Context, offer string) (*WebRTCSession, error) {
+	return s.startWebRTCSession(ctx, offer)
+}

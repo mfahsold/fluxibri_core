@@ -63,6 +63,7 @@ type Store struct {
 	enc         videoEncoder
 	cache       map[string]cacheEntry
 	cacheTTL    time.Duration
+	energy      *energyMonitor
 }
 
 type cacheEntry struct {
@@ -146,6 +147,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		enc:         defaultEncoder(),
 		cache:       cache,
 		cacheTTL:    cacheTTL,
+		energy:      newEnergyMonitor(),
 	}
 	if bin != "" {
 		logging.Logger.Sugar().Infof("using memvid-rs binary %s", bin)
@@ -182,13 +184,23 @@ func (s *Store) Loaded() bool {
 // `MEMVID_RS_BIN` is set the call is delegated to the Rust binary. Otherwise
 // ffmpeg must be available and is invoked to encode tiny PNG frames. A simple
 // in-memory index (and optional HNSW structure) is populated for searches.
-func (s *Store) Build() error {
+func (s *Store) Build() (err error) {
+	span := s.beginEnergy("build")
+	defer func() {
+		if span != nil {
+			status := "ok"
+			if err != nil {
+				status = "error"
+			}
+			span.end(status)
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.rustBin != "" {
-		out, err := exec.Command(s.rustBin, "encode", s.dataDir, "--output", s.videoPath).CombinedOutput()
-		if err != nil {
-			logging.Logger.Sugar().Errorf("memvid-rs encode failed: %v", err)
+		out, cmdErr := exec.Command(s.rustBin, "encode", s.dataDir, "--output", s.videoPath).CombinedOutput()
+		if cmdErr != nil {
+			logging.Logger.Sugar().Errorf("memvid-rs encode failed: %v", cmdErr)
 			logging.Logger.Sugar().Errorf("output: %s", string(out))
 		} else {
 			logging.Logger.Sugar().Infof("memvid-rs created %s", s.videoPath)
@@ -196,7 +208,8 @@ func (s *Store) Build() error {
 			return nil
 		}
 	}
-	if err := s.enc.check(s); err != nil {
+	if checkErr := s.enc.check(s); checkErr != nil {
+		err = checkErr
 		return err
 	}
 	files := make([]string, 0)
@@ -282,21 +295,34 @@ func (s *Store) Build() error {
 // Load reconstructs the in-memory structures from the MP4 file. When
 // `MEMVID_RS_BIN` is set the function simply checks that the video exists.
 // Otherwise ffmpeg is used to decode each frame back into text.
-func (s *Store) Load() error {
+func (s *Store) Load() (err error) {
+	span := s.beginEnergy("load")
+	defer func() {
+		if span != nil {
+			status := "ok"
+			if err != nil {
+				status = "error"
+			}
+			span.end(status)
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.rustBin != "" {
-		if _, err := os.Stat(s.videoPath); err != nil {
+		if _, statErr := os.Stat(s.videoPath); statErr != nil {
+			err = statErr
 			return err
 		}
 		s.loaded = true
 		return nil
 	}
-	if err := s.enc.check(s); err != nil {
+	if checkErr := s.enc.check(s); checkErr != nil {
+		err = checkErr
 		return err
 	}
-	segs, err := s.enc.decodeSegments(s)
-	if err != nil {
+	segs, decodeErr := s.enc.decodeSegments(s)
+	if decodeErr != nil {
+		err = decodeErr
 		return err
 	}
 	index := make(map[uint64][]int)
@@ -333,6 +359,13 @@ func (s *Store) Load() error {
 // configured the call is delegated to it; otherwise results come from
 // the in-memory index built during `Build` or `Load`.
 func (s *Store) Search(query string, topK int) []string {
+	span := s.beginEnergy("search")
+	status := "ok"
+	defer func() {
+		if span != nil {
+			span.end(status)
+		}
+	}()
 	if s.cache != nil {
 		s.mu.Lock()
 		s.cleanupCache()
@@ -349,6 +382,7 @@ func (s *Store) Search(query string, topK int) []string {
 		locked = false
 		s.mu.RUnlock()
 		logging.Logger.Sugar().Warnf("memvid Search() called before Build; returning empty")
+		status = "not_loaded"
 		return []string{}
 	}
 	if topK <= 0 {
@@ -375,14 +409,16 @@ func (s *Store) Search(query string, topK int) []string {
 				copy(out, res)
 				locked = false
 				s.mu.RUnlock()
+				status = "cache"
 				return out
 			}
 		}
 	}
 	if s.rustBin != "" {
-		out, err := exec.Command(s.rustBin, "search", query, "--video", s.videoPath).Output()
-		if err != nil {
-			logging.Logger.Sugar().Errorf("memvid-rs search failed: %v", err)
+		out, cmdErr := exec.Command(s.rustBin, "search", query, "--video", s.videoPath).Output()
+		if cmdErr != nil {
+			logging.Logger.Sugar().Errorf("memvid-rs search failed: %v", cmdErr)
+			status = "rust_error"
 		} else {
 			lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 			if len(lines) > 0 {
@@ -435,6 +471,12 @@ searchIndexed:
 		s.cleanupCache()
 		s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
 		s.mu.Unlock()
+	}
+	switch {
+	case status == "ok" && len(res) == 0:
+		status = "empty"
+	case status == "rust_error" && len(res) > 0:
+		status = "fallback"
 	}
 	return res
 }
@@ -577,6 +619,13 @@ func (s *Store) Sample(n int) []string {
 		res[i] = s.getSegment(i)
 	}
 	return res
+}
+
+func (s *Store) beginEnergy(op string) *energySpan {
+	if s == nil || s.energy == nil {
+		return nil
+	}
+	return s.energy.begin(op)
 }
 
 func tokenize(text string) []string {

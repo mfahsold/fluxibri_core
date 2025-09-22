@@ -119,6 +119,8 @@ APIs & Interfaces:
 External API: Fluxibri exposes a Fast HTTP REST API that is compatible with the OpenAI API schema (so existing AI clients can query it easily)
 GitHub
 . A GraphQL endpoint is possible down the line for more complex queries (like graph retrievals).
+Interactive TUI Cockpit: The `fluxibri up` Bubble Tea client now ships as an operations console. It handles quick preflight checks, port discovery, log tailing and backend switching (llama vs. bitnet) without leaving the terminal, reducing time-to-diagnosis for field deployments.
+Trace & Flight Recorder Hooks: When `ENABLE_FLIGHT_RECORDER` hums to life, operators can dump compact Go 1.25 runtime traces straight from the CLI, exporting snapshots into the observability pipeline without persistent overhead.
 Internal Interfaces: For inter-component communication, the system uses gRPC (for Node-to-Node or microservices communication within a node) and a Redis Stack instance for pub/sub messaging and task queues
 GitHub
 . A WebRTC data channel may be used for peer-to-peer streaming (e.g. transferring large embeddings or results between edge nodes)

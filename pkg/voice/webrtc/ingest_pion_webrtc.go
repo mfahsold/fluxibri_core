@@ -4,6 +4,7 @@ package webrtc
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 
@@ -18,6 +19,7 @@ type pionIngest struct {
 	pc     *pionwebrtc.PeerConnection
 	cfg    IngestConfig
 	handle PCMChunkHandler
+	dc     *pionwebrtc.DataChannel
 }
 
 // NewIngest constructs a pion/webrtc-backed ingest when built with the 'webrtc' tag.
@@ -41,6 +43,30 @@ func (s *pionIngest) Offer(ctx context.Context, remote io.Reader) (io.Reader, er
 		return nil, err
 	}
 	s.pc = pc
+
+	if cfg := s.cfg.DataChannel; cfg != nil && cfg.Label != "" {
+		dc, err := pc.CreateDataChannel(cfg.Label, nil)
+		if err != nil {
+			return nil, err
+		}
+		s.dc = dc
+		sender := &pionDataChannelSender{dc: dc}
+		dc.OnOpen(func() {
+			if cfg.OnOpen != nil {
+				cfg.OnOpen(sender)
+			}
+		})
+		dc.OnClose(func() {
+			if cfg.OnError != nil {
+				cfg.OnError(errors.New("data channel closed"))
+			}
+		})
+		dc.OnError(func(err error) {
+			if cfg.OnError != nil {
+				cfg.OnError(err)
+			}
+		})
+	}
 
 	// On incoming tracks, decode Opus → PCM16 and feed handler in small chunks.
 	pc.OnTrack(func(track *pionwebrtc.TrackRemote, _ *pionwebrtc.RTPReceiver) {
@@ -111,4 +137,22 @@ func (s *pionIngest) Close() error {
 		_ = s.pc.Close()
 	}
 	return nil
+}
+
+type pionDataChannelSender struct {
+	dc *pionwebrtc.DataChannel
+}
+
+func (s *pionDataChannelSender) SendText(msg string) error {
+	if s.dc == nil {
+		return errors.New("data channel closed")
+	}
+	return s.dc.SendText(msg)
+}
+
+func (s *pionDataChannelSender) Close() error {
+	if s.dc == nil {
+		return nil
+	}
+	return s.dc.Close()
 }

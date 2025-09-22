@@ -42,6 +42,10 @@ var (
 		Name: "voice_streams_active",
 		Help: "Active duplex voice streams by transport",
 	}, []string{"transport"})
+	VoiceWebRTCPeersActive = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "voice_webrtc_peers_active",
+		Help: "Current active WebRTC peers handled by the voice service",
+	})
 	VoiceStreamFirstPartialLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "voice_stream_first_partial_seconds",
 		Help:    "Time from stream start until first transcript is emitted",
@@ -83,6 +87,17 @@ var (
 		Name: "orchestrator_active_generations",
 		Help: "Concurrent generation jobs handled by the orchestrator",
 	}, []string{"mode"})
+
+	MemvidOperationEnergy = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "memvid_operation_energy_joules",
+		Help:    "Energy consumed per memvid operation",
+		Buckets: []float64{1e-5, 5e-5, 1e-4, 5e-4, 1e-3, 5e-3, 1e-2, 5e-2, 0.1, 0.5, 1, 2, 5},
+	}, []string{"operation", "status"})
+	MemvidOperationDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "memvid_operation_duration_seconds",
+		Help:    "Wall-clock time spent per memvid operation when monitoring is enabled",
+		Buckets: []float64{1e-3, 5e-3, 1e-2, 5e-2, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30},
+	}, []string{"operation", "status"})
 
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -171,6 +186,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			VoiceWakeTimestamp,
 			VoiceWakeLatency,
 			VoiceStreamsActive,
+			VoiceWebRTCPeersActive,
 			VoiceStreamFirstPartialLatency,
 			VoiceStreamCompletionLatency,
 			VoiceFallbacks,
@@ -180,6 +196,8 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			ResponseChars,
 			RequestedMaxTokens,
 			ActiveGenerations,
+			MemvidOperationEnergy,
+			MemvidOperationDuration,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

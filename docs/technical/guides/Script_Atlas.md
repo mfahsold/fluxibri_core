@@ -14,7 +14,12 @@ _A bright trill rallies the nestlings for launch._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/bootstrap/quickstart.sh` | Full developer provisioning (modules, llama.cpp, Redis, tests) | Direct CLI, docs, CI smoke; `scripts/quickstart.sh` remains as wrapper | Primary onboarding path; mixes provisioning, build, and verification logic. |
+| `scripts/bootstrap/quickstart.sh` | Orchestrate modular quickstart phases (prepare, build, tests, launch) | Direct CLI (`scripts/quickstart.sh` wrapper) | Calls phase scripts under `scripts/quickstart/`; honours caching stamps + flags. |
+| `scripts/quickstart/prepare.sh` | Prepare phase: load env, surface missing deps, update defaults | Orchestrator | Warns about voice/web deps without auto-installing. |
+| `scripts/quickstart/build.sh` | Build phase: rebuild llama + CLI when stale | Orchestrator | Respects `--with-redis`, `--skip-llama`, `--skip-cli`. |
+| `scripts/quickstart/test_quick.sh` | Quick tests: curated Go suites via `make test-quick` | Orchestrator, CI smoke | Skips when sources untouched; supports timeout + `--force`. |
+| `scripts/quickstart/test_smoke.sh` | Optional smoke/integration pass | Orchestrator | Runs `make test-smoke` + harness when requested. |
+| `scripts/quickstart/launch.sh` | Launch phase: `fluxibri up` | Orchestrator | Detached from build/tests to keep CLI launch opt-in. |
 | `scripts/bootstrap/setup_llama_cpp.sh` | Build/install llama.cpp archives & pkg-config data | `bootstrap/quickstart.sh`, `build/build_everything.sh`, manual | Exports selected LTO/OpenMP flags via shared lib helpers. |
 | `scripts/bootstrap/setup_whisper_mini.sh` | Download Whisper.cpp binary + small GGML model; write `.env.local` | `bootstrap/quickstart.sh` (guided), manual | Sets WHISPER_BIN/WHISPER_MODEL_PATH and 16 kHz mono defaults; prints Voice status. |
 | `scripts/bootstrap/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `bootstrap/quickstart.sh`, docs | Uses shared sudo/env helpers; overlaps with `checks/check_go_version.sh`. |
@@ -33,6 +38,22 @@ _A bright trill rallies the nestlings for launch._
 | `scripts/k3s/prepare_node.sh` | Prepare storage + registries for k3s | quickstart (`--k3s-prepare`) | Applies `deploy/k3s/storage-local.yaml`, updates `registries.yaml` when present. |
 
 **Takeaway:** Bootstrap scripts handle environment provisioning but share duplicated installers, logging, and env detection that we can centralise.
+
+### Quickstart Refactor Blueprint
+_A hummingbird traces a tighter helix so new wings catch the breeze without delay._
+
+The refactored quickstart suite breaks one monolithic script into composable phases that can be run independently or chained by a thin orchestrator.
+
+- **Prepare** – validate the workstation, load `.env` files, surface missing system packages without invoking installers, and ensure voice/model metadata is recorded.
+- **Build** – rebuild Go binaries or llama artifacts only when stamps indicate stale sources, otherwise reuse cached outputs and skip Redis provisioning by default.
+- **Quick Tests** – execute `make test-quick` with llama tags under a timeout guard, emitting phase logs and stamps so unchanged trees avoid another sweep.
+- **Quick Tests** – execute `make test-quick` (CGO disabled by default; add custom tags via `QUICK_TEST_TAGS=...`) so recompiles stay under a minute while still covering the curated Go suites.
+- **Smoke Tests** – optional `make test-smoke` plus `scripts/run_smoke_tests.sh`, launched only when explicitly requested.
+- **Launch** – handoff to `./fluxibri up`, keeping the TUI outside the critical path unless the operator opts in.
+
+Each phase accepts flags such as `--skip-prepare`, `--build`, `--tests=quick|smoke`, and `--launch`, allowing CI and humans to pick the minimal set they need while still sharing telemetry/state files under `logs/`.
+
+**Takeaway:** Modular quickstart phases keep onboarding fast by default and still let power users stitch together full stack bring-up when required.
 
 ## Build & Test Ensemble
 _A hummingbird beats its wings in steady cadence to forge the airflow._
