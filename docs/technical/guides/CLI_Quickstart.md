@@ -244,11 +244,14 @@ fluxibri ask --timeout 60 "What are our GDPR retention periods?"
 # Set the orchestrator mode (eco | balanced | performance)
 fluxibri energy mode --mode eco
 
+# Update Honey Badger's global power budget (watts-like units)
+fluxibri energy budget --set 180
+
 # Wake a worker by MAC/IP via Orchestrator (Magic Packet)
 fluxibri wol --mac AA:BB:CC:DD:EE:FF --ip 192.168.2.42
 ```
 
-Takeaway: Use `--backend` to toggle CPU/GPU paths, `self-check` to verify health and `ask` to validate end-to-end locally.
+Takeaway: Use `--backend` to toggle CPU/GPU paths, `self-check` to verify health, `energy budget` to steer Honey Badger and `ask` to validate end-to-end locally.
 
 To start all core components from a single terminal, run:
 

@@ -11,6 +11,8 @@ Folders below mirror the main focus areas:
 
 - `marketing/` – brand vision, competitor research and investor pitches.
 - `strategy/` – roadmaps, legal groundwork and community plans.
+  - See: `strategy/Open_Source_Business_Model.md` for a conservative, services‑first OSS plan.
+  - See: `strategy/Energy_Aware_Platform_Brief.md` for PV/battery forecasting and energy‑adaptive AI value.
 - `finance/` – quarterly budgets and review templates.
 - `community_pv/` – early German notes on community solar.
 - `projects/` – partner collaborations.
@@ -18,6 +20,6 @@ Folders below mirror the main focus areas:
 
 See `marketing/README.md` for the full playbook.
 
-Recent code updates bring an OpenAI-compatible API server with SSE streaming and
-an Energy Manager that shuts down cleanly on signals. The new `worker_batcher`
-prototype also hints at Redis-based throughput gains.
+Recent updates add an energy budget CLI, clearer Eco/Balanced/Performance modes,
+and an offline voice path for Fluxi Kiosk. See the Energy‑Aware brief in
+`strategy/` and the kiosk business case in `marketing/`.
