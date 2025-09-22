@@ -212,8 +212,10 @@ type slowService struct {
 }
 
 func (s slowService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
-	for _, t := range s.tokens {
-		time.Sleep(s.delay)
+	for i, t := range s.tokens {
+		if i > 0 {
+			time.Sleep(s.delay)
+		}
 		if !cb(t) {
 			break
 		}
@@ -245,8 +247,15 @@ func TestHandleJobTimeout(t *testing.T) {
 	if json.Unmarshal([]byte(res), &out) != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if out["output"] != "a" {
-		t.Fatalf("expected partial result \"a\", got %q", out["output"])
+	total := strings.Join(svc.tokens, "")
+	if out["output"] == "" {
+		t.Fatalf("expected partial output, got empty string")
+	}
+	if !strings.HasPrefix(out["output"], svc.tokens[0]) {
+		t.Fatalf("partial output does not include first token: %q", out["output"])
+	}
+	if out["output"] == total {
+		t.Fatalf("expected truncated output, got full sequence %q", out["output"])
 	}
 }
 

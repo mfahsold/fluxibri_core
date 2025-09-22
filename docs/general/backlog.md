@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-21
+updated: 2025-09-22
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -24,11 +24,16 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] PERF-03 — Priority: High — Refactor `resampleMixPCM16` in `pkg/voice/webrtc/audio_dsp.go:61` to use an incremental phase accumulator instead of per-sample `math.Round`, trimming float math in the hot path.
 - [x] PERF-04 — Priority: High — Reuse partial transcript PCM snapshots via a `sync.Pool` in `pkg/voicesvc/server.go:278` to avoid copying the entire voice buffer for every VAD tick.
 - [ ] PERF-05 — Priority: High — Feed partial transcribes through an in-memory WAV writer in `pkg/voicesvc/server.go:286` to skip temp-file churn and shorten latency.
-- [ ] PERF-06 — Priority: High — Replace the `KEYS node:*` scan in `pkg/noderegistry/redis_registry.go:75` with an iterative `SCAN` iterator so large fleets don't stall Redis.
-- [ ] PERF-07 — Priority: High — Batch the `Register` writes in `pkg/noderegistry/redis_registry.go:37` with a Redis pipeline/transaction to slash round trips on every heartbeat.
-- [ ] PERF-08 — Priority: High — Share the 32 KiB scratch buffers in `pkg/modelpull/pull.go:106` and `pkg/modelpull/pull.go:179` via a `sync.Pool` to keep model downloads allocation-light.
-- [ ] PERF-09 — Priority: High — Configure `httpClient` in `pkg/modelpull/pull.go:34` with a tuned `Transport` (`MaxIdleConnsPerHost`, timeouts) so back-to-back pulls reuse sockets instead of redialing.
+- [x] PERF-06 — Priority: High — Replace the `KEYS node:*` scan in `pkg/noderegistry/redis_registry.go:75` with an iterative `SCAN` iterator so large fleets don't stall Redis.
+- [x] PERF-07 — Priority: High — Batch the `Register` writes in `pkg/noderegistry/redis_registry.go:37` with a Redis pipeline/transaction to slash round trips on every heartbeat.
+- [x] PERF-08 — Priority: High — Share the 32 KiB scratch buffers in `pkg/modelpull/pull.go:106` and `pkg/modelpull/pull.go:179` via a `sync.Pool` to keep model downloads allocation-light.
+- [x] PERF-09 — Priority: High — Configure `httpClient` in `pkg/modelpull/pull.go:34` with a tuned `Transport` (`MaxIdleConnsPerHost`, timeouts) so back-to-back pulls reuse sockets instead of redialing.
 - [ ] PERF-10 — Priority: High — Preallocate and reuse the attention mask slice in `pkg/llm_service/onnx.go:275` to shave per-token heap churn in the ONNX forward loop.
+- [ ] PERF-11 — Priority: Medium — Swap `ListHardwareInfo` in `pkg/noderegistry/redis_registry.go:166` from `KEYS hardware:*` to a paged `SCAN` + pipelined `GET` so large inventories stop blocking Redis.
+- [ ] PERF-12 — Priority: Medium — Cache the `docker compose ps --format json` output in `cmd/fluxibri/main.go:{139,175,208}` so repeated port detection reuses one shell call per run.
+- [ ] PERF-13 — Priority: Medium — Teach `voice.Pipeline.Process` (`pkg/voice/pipeline.go:104`) to accept PCM buffers so `pkg/voicesvc/server.go:211` can flush streams without round-tripping through temp WAV files.
+- [ ] PERF-14 — Priority: Medium — Track a `lastPartialLen` watermark in `pkg/voicesvc/server.go:303` to copy only the newest PCM delta for partials instead of cloning the whole buffer each tick.
+- [ ] PERF-15 — Priority: Medium — Reuse a pooled download buffer in `pkg/model/model.go:151` so direct model fetches avoid allocating a fresh 32 KiB slice per run.
 
 Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
 
@@ -407,6 +412,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - INF-06 — Expose GC budget toggles (`GOGC`, `GOMEMLIMIT`) in the CLI launchers so `fluxibri dev-up` can set per-role defaults before spawning orchestrator, retriever and workers (`cmd/fluxibri/main.go`, `cmd/worker_small/main.go`). Document recommended envelopes for single-node vs multi-node rigs.
 - API-01 — Benchmark `jsoniter`/`easyjson` against the current `encoding/json` usage in latency-sensitive paths (`cmd/api_server/main.go`, `cmd/build_coordinator/main.go`, `pkg/noderegistry/redis_service.go`) and decide whether to swap or code-generate structs.
 - OPS-14 — Add a `make power-prof` wrapper that runs `go test -bench` with `perf stat power/energy-cores/` (and optional `powertop`) so energy deltas land in `metrics/` alongside existing latency numbers.
+- [x] OPS-15 — Priority: Medium — Prune tracked Go binaries, coverage artefacts, and bundled VAD weights from the repo; rely on reproducible builds and a stricter `.gitignore` so fresh clones stay lean.
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
