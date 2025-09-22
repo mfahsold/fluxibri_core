@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-23
+updated: 2025-09-24
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -22,6 +22,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] LICENSE clarity — Apache‑2.0 core; add `docs/business/strategy/Licensing_Overview.md` and README section.
 - [x] README front‑matter — sharpen value proposition (what, who, why OSS) in ≤ 3 lines.
 - [x] Quickstart — ensure a 5‑minute no‑prompts demo path on amd64 with a simple “hello orchestrator” check.
+- [x] DX — Config TUI preloads `.env` defaults and allows empty port fields (no hard requirement for 1..65535 on blanks).
 - [ ] Architecture diagram — one image showing Orchestrator, Worker, Retriever, Energy Manager, Kiosk; embed in README and docs.
 - [ ] CI — GitHub Actions for lint, unit tests, and optional smoke E2E with cached Go modules.
 - [ ] E2E smoke — minimal kiosk/Ask path test and `scripts/test_smoke.sh` harness.

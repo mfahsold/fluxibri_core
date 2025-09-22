@@ -4,7 +4,7 @@ summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
 updated: 2025-09-22
 ---
 
-# Copilot & AI Agent Instructions for Fluxibri
+## Copilot & AI Agent Instructions for Fluxibri
 
 > Canonical rules for automated contributors live in `AGENTS.md`. This file mirrors key points for editor assistants and is not exhaustive.
 

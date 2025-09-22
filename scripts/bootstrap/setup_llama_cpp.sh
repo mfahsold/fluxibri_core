@@ -504,9 +504,10 @@ for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common -I${INC}/ggml/include\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
   if (( SHARED )); then
-    ld_flags="-L${BUILD_ROOT}/${a} -lllama -lggml-cpu -lggml -lggml-base -lcurl -lm -pthread -lstdc++"
+    # ggml before ggml-cpu for correct registration resolution
+    ld_flags="-L${BUILD_ROOT}/${a} -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -pthread -lstdc++"
   else
-    ld_flags="-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+    ld_flags="-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
   fi
   if (( OPENMP )); then
     ld_flags+=" -fopenmp -lgomp"
@@ -584,7 +585,9 @@ for a in "${ARCHES[@]}"; do
   pcdir="$install_dir/lib/pkgconfig"
   mkdir -p "$pcdir"
   version=$(git -C "$LLAMA_DIR" describe --tags --abbrev=0 2>/dev/null || git -C "$LLAMA_DIR" rev-parse --short HEAD)
-  libs_line="-L\${libdir} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++"
+  # Link order matters for static archives: ggml depends on ggml-cpu in newer
+  # splits, so put ggml before ggml-cpu to satisfy symbols like ggml_backend_cpu_reg.
+  libs_line="-L\${libdir} -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++"
   if (( OPENMP )); then
     libs_line+=" -fopenmp -lgomp"
   fi

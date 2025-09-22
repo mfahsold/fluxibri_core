@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -273,8 +275,8 @@ func (m opModel) View() string {
 	}
 	var b strings.Builder
 	fmt.Fprintln(&b, header)
-	// Viewport with a visible scrollbar on the right
-	fmt.Fprintln(&b, renderViewportWithScrollbar(m.vp))
+	// Viewport (optionally with a visible scrollbar on the right)
+	fmt.Fprintln(&b, renderViewportAuto(m.vp))
 	if m.logPath != "" {
 		fmt.Fprintln(&b, hintStyle.Render("Log file: ")+m.logPath)
 	}
@@ -423,6 +425,23 @@ func runSelfCheckTUI() error {
 
 // runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
 func runDevUpTUI() error {
+	// On Go 1.25 some terminals/toolchains exhibit instability in ANSI rendering.
+	// Provide an automatic plain fallback unless explicitly disabled.
+	if os.Getenv("FLUXIBRI_TUI_PLAIN") == "1" || strings.HasPrefix(strings.ToLower(runtime.Version()), "go1.25") {
+		fmt.Println("Dev Up (plain mode) — press Ctrl+C to stop")
+		exe := os.Args[0]
+		c := exec.Command(exe, "dev-up")
+		c.Env = append(os.Environ(), "FLUXIBRI_AUTO_CLEAN=1")
+		p, err := startProcessLogged("dev_up_plain", c)
+		if err != nil {
+			return err
+		}
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		<-sig
+		stopProcess(p)
+		return nil
+	}
 	exe := os.Args[0]
 	c := exec.Command(exe, "dev-up")
 	c.Env = append(os.Environ(), "FLUXIBRI_AUTO_CLEAN=1")
