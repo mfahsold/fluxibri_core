@@ -118,6 +118,8 @@ services:
         condition: service_healthy
     ports:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
+    volumes:
+      - ${MODEL_CACHE:-./models}:/models
 
   api_server:
     profiles: ["controller", "single"]
@@ -161,6 +163,8 @@ services:
         condition: service_started
       llama_server:
         condition: service_healthy
+    volumes:
+      - ${MODEL_CACHE:-./models}:/models
     command: ["--insecure"]
 
   retriever:
