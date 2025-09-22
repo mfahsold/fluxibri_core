@@ -1,23 +1,23 @@
 package main
 
 import (
-    "bufio"
-    "bytes"
-    "context"
-    "encoding/json"
-    "errors"
-    "fmt"
-    "io"
-    "net"
-    "net/http"
-    "net/http/httptest"
-    "os"
-    "strconv"
-    "strings"
-    "testing"
-    "time"
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
 
-    "github.com/valyala/fasthttp"
+	"github.com/valyala/fasthttp"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/voicesvc"
@@ -25,12 +25,12 @@ import (
 	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-    "google.golang.org/grpc/status"
-    "sync/atomic"
+	"google.golang.org/grpc/status"
+	"sync/atomic"
 )
 
 type llmStub struct {
-    pb.UnimplementedLLMServiceServer
+	pb.UnimplementedLLMServiceServer
 }
 
 func (llmStub) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
@@ -38,33 +38,36 @@ func (llmStub) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateRespo
 }
 
 func (llmStub) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamServer) error {
-    return nil
+	return nil
 }
 
-type llmStreamStub struct{ pb.UnimplementedLLMServiceServer }
+type llmStreamStub struct {
+	pb.UnimplementedLLMServiceServer
+}
+
 var streamCalled int32
 
 func (llmStreamStub) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-    return &pb.GenerateResponse{OutputText: "unused"}, nil
+	return &pb.GenerateResponse{OutputText: "unused"}, nil
 }
 
 func (llmStreamStub) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-    atomic.AddInt32(&streamCalled, 1)
-    // Emit two content chunks and then EOS
-    if err := stream.Send(&pb.GenerateResponse{OutputText: "Hi"}); err != nil {
-        return err
-    }
-    time.Sleep(20 * time.Millisecond)
-    if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
-        return err
-    }
-    time.Sleep(20 * time.Millisecond)
-    if err := stream.Send(&pb.GenerateResponse{Eos: true}); err != nil {
-        return err
-    }
-    // Keep the stream open briefly to allow client to consume
-    time.Sleep(20 * time.Millisecond)
-    return nil
+	atomic.AddInt32(&streamCalled, 1)
+	// Emit two content chunks and then EOS
+	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hi"}); err != nil {
+		return err
+	}
+	time.Sleep(20 * time.Millisecond)
+	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
+		return err
+	}
+	time.Sleep(20 * time.Millisecond)
+	if err := stream.Send(&pb.GenerateResponse{Eos: true}); err != nil {
+		return err
+	}
+	// Keep the stream open briefly to allow client to consume
+	time.Sleep(20 * time.Millisecond)
+	return nil
 }
 
 type voiceNegotiationStub struct {
@@ -107,14 +110,14 @@ func startLLMStub(t *testing.T) (string, func()) {
 }
 
 func startLLMStreamStub(t *testing.T) (string, func()) {
-    t.Helper()
-    lis, err := net.Listen("tcp", "127.0.0.1:0")
-    if err != nil {
-        t.Fatalf("listen: %v", err)
-    }
-    gSrv := grpc.NewServer()
-    pb.RegisterLLMServiceServer(gSrv, llmStreamStub{})
-    return lis.Addr().String(), serveGRPC(t, gSrv, lis)
+	t.Helper()
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	gSrv := grpc.NewServer()
+	pb.RegisterLLMServiceServer(gSrv, llmStreamStub{})
+	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }
 
 func withEnv(t *testing.T, vars map[string]string) func() {
@@ -348,64 +351,64 @@ func TestWebRTCOfferFallback(t *testing.T) {
 }
 
 func TestChatStream_SSEShape(t *testing.T) {
-    orchAddr, stopLLM := startLLMStreamStub(t)
-    defer stopLLM()
+	orchAddr, stopLLM := startLLMStreamStub(t)
+	defer stopLLM()
 
-    port, stop := startAPIServer(t, map[string]string{
-        "ORCHESTRATOR_ADDR": orchAddr,
-    })
-    defer stop()
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
 
-    reqBody := bytes.NewBufferString(`{"messages":[{"role":"user","content":"hi"}],"stream":true}`)
-    resp, err := http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", reqBody)
-    if err != nil {
-        t.Fatalf("post: %v", err)
-    }
-    defer func() { _ = resp.Body.Close() }()
-    if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
-        t.Fatalf("expected text/event-stream, got %q", ct)
-    }
-    reader := bufio.NewReader(resp.Body)
-    var lines []string
-    deadline := time.Now().Add(3 * time.Second)
-    for time.Now().Before(deadline) && len(lines) < 3 {
-        line, err := reader.ReadString('\n')
-        if err != nil {
-            break
-        }
-        line = strings.TrimSpace(line)
-        if strings.HasPrefix(line, "data:") {
-            lines = append(lines, strings.TrimSpace(strings.TrimPrefix(line, "data:")))
-        }
-    }
-    if len(lines) == 0 {
-        t.Fatalf("expected at least one SSE data line, got none (streamCalled=%d)", atomic.LoadInt32(&streamCalled))
-    }
-    // Last line must be [DONE]
-    if lines[len(lines)-1] != "[DONE]" {
-        t.Fatalf("expected [DONE] terminator, got %q", lines[len(lines)-1])
-    }
-    // If JSON chunks were present before [DONE], ensure they match minimal shape
-    for i := 0; i < len(lines)-1; i++ {
-        if lines[i] == "[DONE]" || !strings.HasPrefix(lines[i], "{") {
-            continue
-        }
-        var m map[string]any
-        if err := json.Unmarshal([]byte(lines[i]), &m); err != nil {
-            t.Fatalf("line %d not JSON: %v (%q)", i, err, lines[i])
-        }
-        if _, has := m["id"]; has {
-            t.Fatalf("line %d should not include id field: %v", i, m)
-        }
-        choices, ok := m["choices"].([]any)
-        if !ok || len(choices) == 0 {
-            t.Fatalf("line %d missing choices: %v", i, m)
-        }
-        choice, _ := choices[0].(map[string]any)
-        delta, _ := choice["delta"].(map[string]any)
-        if _, ok := delta["content"]; !ok {
-            t.Fatalf("line %d missing delta.content: %v", i, m)
-        }
-        break
-    }
+	reqBody := bytes.NewBufferString(`{"messages":[{"role":"user","content":"hi"}],"stream":true}`)
+	resp, err := http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", reqBody)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("expected text/event-stream, got %q", ct)
+	}
+	reader := bufio.NewReader(resp.Body)
+	var lines []string
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && len(lines) < 3 {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			break
+		}
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "data:") {
+			lines = append(lines, strings.TrimSpace(strings.TrimPrefix(line, "data:")))
+		}
+	}
+	if len(lines) == 0 {
+		t.Fatalf("expected at least one SSE data line, got none (streamCalled=%d)", atomic.LoadInt32(&streamCalled))
+	}
+	// Last line must be [DONE]
+	if lines[len(lines)-1] != "[DONE]" {
+		t.Fatalf("expected [DONE] terminator, got %q", lines[len(lines)-1])
+	}
+	// If JSON chunks were present before [DONE], ensure they match minimal shape
+	for i := 0; i < len(lines)-1; i++ {
+		if lines[i] == "[DONE]" || !strings.HasPrefix(lines[i], "{") {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(lines[i]), &m); err != nil {
+			t.Fatalf("line %d not JSON: %v (%q)", i, err, lines[i])
+		}
+		if _, has := m["id"]; has {
+			t.Fatalf("line %d should not include id field: %v", i, m)
+		}
+		choices, ok := m["choices"].([]any)
+		if !ok || len(choices) == 0 {
+			t.Fatalf("line %d missing choices: %v", i, m)
+		}
+		choice, _ := choices[0].(map[string]any)
+		delta, _ := choice["delta"].(map[string]any)
+		if _, ok := delta["content"]; !ok {
+			t.Fatalf("line %d missing delta.content: %v", i, m)
+		}
+		break
+	}
 }

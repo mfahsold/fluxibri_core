@@ -1,12 +1,34 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-23
+updated: 2025-09-24
 ---
 
 # Changelog
 
 ## [Unreleased]
+- Docs: Unified docs typography — adopted Noto Sans/Serif/Mono across the docs site CSS, added a MkDocs integration note to the Global Typography Guidelines, and extended the Writing Style Guide with typographic essentials and cross‑links. (Style remains brand‑accented; links are now always underlined for accessibility.) (`docs/assets/css/custom.css`, `docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Writing_Style_Guide.md`)
+- Dev: Pre-commit stability — added required YAML front matter to docs and suppressed Staticcheck U1000 for experimental TUI stubs; applied gofmt updates. (`.github/copilot-instructions.md`, `docs/technical/reference/Fluxibri_Interface_Documentation.md`, `cmd/fluxibri/*`)
+- Docs: Added practical gRPC/WebRTC examples — a minimal Go client for `TranscribeStream` and a browser offer/answer snippet via `/api/v1/voice/webrtc/offer`; linked from the interface reference. (`docs/technical/reference/Voice_gRPC_Examples.md`, `docs/technical/reference/Fluxibri_Interface_Documentation.md`)
+- Docs: Iterated global typography system — added a practical Implementation Cookbook and a live HTML Style Guide (with Fluxibri logo, fluid scale, multi‑script samples) to complement the existing guidelines. Linked both into the docs nav. (`docs/technical/guides/Typography_Implementation_Cookbook.md`, `docs/technical/examples/typography_styleguide.html`, `mkdocs.yml`)
+- Docs: Consolidated AI‑agent guidance — fixed `AGENTS.md` front matter and added scope/precedence rules, aligned documentation style with the Writing Style Guide, updated `.github/copilot-instructions.md`, refreshed `docs/AGENTS.md` as a pointer, and annotated `docs/AGENT_README.xml` with the canonical reference. PRs must mention `AGENTS.md`. (`AGENTS.md`, `docs/AGENTS.md`, `.github/copilot-instructions.md`, `docs/AGENT_README.xml`)
+- Perf: Redis NodeRegistry `ListHardwareInfo` now uses paged `SCAN` with pipelined `GET` instead of `KEYS`, preventing blocking on large inventories. (PERF-11) (`pkg/noderegistry/redis_registry.go`)
+- Perf: whisper-mini transcriber reuses stdout/stderr buffers via a small `sync.Pool`, trimming allocations across repeated runs. (PERF-19) (`pkg/voice/whisper_mini.go`)
+- Perf: ONNX backend preallocates and reuses the attention mask slice in the per-step forward path to reduce heap churn. (PERF-10, build tag `onnx`) (`pkg/llm_service/onnx.go`)
+- Perf: simpleworker batches `XAck` when draining messages from `XReadGroup`, reducing Redis round-trips during bursts. (PERF-20, partial) (`pkg/simpleworker/simpleworker.go`)
+- Perf: Voice partials copy only the newest PCM delta based on a watermark to avoid cloning the entire buffer on each tick. (PERF-14) (`pkg/voicesvc/server.go`)
+- Perf: TTS fallback beep is encoded as WAV in memory (no temp files). (`pkg/voicesvc/wav.go`, `pkg/voicesvc/server.go`)
+- Build: Fixed ONNX/WEbRTC tag builds by adding proper build tags for stubs and local stream bridges; `onnx_stub` and `silero_stub` no longer clash with tagged implementations. (`pkg/llm_service/onnx_stub.go`, `pkg/voice/vad/silero_stub.go`, `pkg/voicesvc/stream_bridge.go`)
+- Perf: Ops TUI batches viewport SetContent calls on a short cadence (`FLUXIBRI_TUI_RENDER_MS`), reducing render churn on fast log streams. (PERF-18) (`cmd/fluxibri/tui_ops.go`)
+- Docs: Added Licensing Overview and linked a new Licensing section from README to clarify Apache‑2.0 core, Business modules and the Non‑Profit License policy. (`docs/business/strategy/Licensing_Overview.md`, `README.md`)
+- Docs: Added `NOTICE` file to complement Apache‑2.0 with attribution/trademark notes; referenced from README. (`NOTICE`, `README.md`)
+- Docs: Added a focused Startup Backlog and a day‑by‑day 14‑Day Implementation Plan to drive OSS‑MVP readiness. (`docs/general/Startup_Backlog_and_14_Day_Plan.md`)
+- Docs: README value proposition rewritten (what/who/why OSS) at the top and added an Architecture Overview image. (`README.md`, `docs/assets/architecture_overview.svg`)
+- Scripts: Added one‑command 5‑minute demo `hello_orchestrator.sh` that starts a lightweight dev stack (BitNet stub), asks the orchestrator, and shuts down. (`scripts/examples/hello_orchestrator.sh`)
+- CI: Introduced GitHub Actions workflow for vet + quick tests on PRs. (`.github/workflows/ci.yml`)
+- Backlog: Created an "OSS MVP Readiness" section with concrete tasks (README value prop, Quickstart 5‑min run, architecture diagram, CI/tests, smoke/E2E, benchmarks, onboarding). (`docs/general/backlog.md`)
+- Docs: Added Global Typography Guidelines (Noto‑based system for headings/body/mono, international subsets, CSS examples) and linked it in the docs navigation. (`docs/technical/guides/Global_Typography_Guidelines.md`, `mkdocs.yml`)
+- Docs: Refined Global Typography Guidelines with WCAG contrast guidance, fluid type scale using `clamp()`, per‑script tuning (CJK/Arabic), numeric features (`tabular-nums`), and testing/performance notes. (`docs/technical/guides/Global_Typography_Guidelines.md`)
 - Changed: Simplified the Fluxibri TUI to match the new stack flow — the main menu now offers Start AI Stack, Monitoring, and Settings only. Quickstart-based install flows and the Doctor/Self‑Check entries are removed from the TUI. (`cmd/fluxibri/tui_up.go`, `cmd/fluxibri/main.go`)
 - New: Start AI Stack also launches the OpenAI‑compatible API bridge and, when `VOICE_WEBRTC_ENABLED` or voice addresses are configured, starts the `voice_service` with WebRTC signaling. Build tags automatically enable `webrtc` when configured. (`cmd/fluxibri/main.go`)
 - Changed: Monitoring TUI displays registered nodes via the orchestrator’s NodeRegistry alongside core service health; Logs viewer remains available under Monitoring. (`cmd/fluxibri/tui_monitor.go`)

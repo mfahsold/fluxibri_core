@@ -1,7 +1,7 @@
 ---
 title: Writing Style Guide
 summary: How to weave the Kolibri-Fluxkompensator theme into all public docs.
-updated: 2025-08-30
+updated: 2025-09-24
 ---
 
 *A humble hummingbird ushers us in.*
@@ -36,6 +36,23 @@ Keep comments short and to the point, but a small nod to the hummingbird image i
 ```
 
 For extended guidance see [Fluxibri Brand Vision](../../business/marketing/Flux_Brand_Vision.md).
+
+## Typography essentials
+Good typography makes the writing style effortless to read.
+
+- Families: Use Noto Sans for body/UI, Noto Serif Display for H1–H3, and a mono face (Noto Sans Mono or Roboto Mono) for code.
+- Weights: 400/500/700 only for UI/docs unless a special display need exists.
+- Scale: Base body at 1rem with a modular ratio ~1.333 for headings.
+- Line length: target ~70ch; line height 1.5–1.6 for body and 1.2–1.3 for headings.
+- Links: Keep underlines; color alone is not sufficient.
+- Code: Use mono at ~0.875rem, with responsive overflow.
+
+Details and CSS examples:
+- Global system: see [Global Typography Guidelines](./Global_Typography_Guidelines.md).
+- Practical steps: see [Typography Implementation Cookbook](./Typography_Implementation_Cookbook.md).
+- Live preview: see [Typography Style Guide (HTML)](../examples/typography_styleguide.html).
+
+Note: The wordmark/logo may continue to use Space Grotesk; product UIs and docs standardize on the Noto families above for consistency and international coverage.
 
 ## Pre-commit checks
 Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifies every Markdown file begins with a `title`, `summary`, and `updated` field.

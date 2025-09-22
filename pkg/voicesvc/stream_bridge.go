@@ -65,6 +65,13 @@ func (s *localTranscribeStream) CloseSend(err error) {
 // Context implements the gRPC stream interface.
 func (s *localTranscribeStream) Context() context.Context { return s.ctx }
 
+// Implement grpc.ServerStream minimal methods
+func (s *localTranscribeStream) SetHeader(metadata.MD) error  { return nil }
+func (s *localTranscribeStream) SendHeader(metadata.MD) error { return nil }
+func (s *localTranscribeStream) SetTrailer(metadata.MD)       {}
+func (s *localTranscribeStream) SendMsg(any) error            { return nil }
+func (s *localTranscribeStream) RecvMsg(any) error            { return io.EOF }
+
 // Send forwards transcript events to the provided callback.
 func (s *localTranscribeStream) Send(ev *voicepb.TranscriptEvent) error {
 	if s.sendFn == nil {

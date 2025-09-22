@@ -15,12 +15,12 @@ import (
 type upAction int
 
 const (
-    actionNone upAction = iota
-    actionStartStack
-    actionMonitor
-    actionLogs
-    actionConfigure
-    actionExit
+	actionNone upAction = iota
+	actionStartStack
+	actionMonitor
+	actionLogs
+	actionConfigure
+	actionExit
 )
 
 // menu item
@@ -62,17 +62,17 @@ type upModel struct {
 }
 
 func newUpModel() upModel {
-    items := []list.Item{
-        // Start
-        upItem{"Start AI Stack", "Start core services (gRPC), optional WebRTC voice, and API bridge", "Start", []string{"1", "s"}, actionStartStack},
-        // Monitor
-        upItem{"Monitoring", "Live status for services and browse logs", "Monitor", []string{"2", "m"}, actionMonitor},
-        upItem{"Logs", "Follow service logs (press q to return)", "Monitor", []string{"3", "l"}, actionLogs},
-        // Settings
-        upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"4", "c"}, actionConfigure},
-        // Exit
-        upItem{"Exit", "Leave the hummingbird’s nest", "Exit", []string{"0", "x"}, actionExit},
-    }
+	items := []list.Item{
+		// Start
+		upItem{"Start AI Stack", "Start core services (gRPC), optional WebRTC voice, and API bridge", "Start", []string{"1", "s"}, actionStartStack},
+		// Monitor
+		upItem{"Monitoring", "Live status for services and browse logs", "Monitor", []string{"2", "m"}, actionMonitor},
+		upItem{"Logs", "Follow service logs (press q to return)", "Monitor", []string{"3", "l"}, actionLogs},
+		// Settings
+		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"4", "c"}, actionConfigure},
+		// Exit
+		upItem{"Exit", "Leave the hummingbird’s nest", "Exit", []string{"0", "x"}, actionExit},
+	}
 	// default width/height; Bubble Tea adjusts on first render
 	delegate := list.NewDefaultDelegate()
 	delegate.ShortHelpFunc = func() []key.Binding {

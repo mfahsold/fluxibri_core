@@ -1,9 +1,10 @@
 ---
-title: "Repo Agent Guide"
-summary: Short instructions for docs subfolders
-updated: 2025-07-17
+title: "Docs Agent Guide"
+summary: Pointer to the canonical repository agent rules
+updated: 2025-09-24
 ---
 
-# Repo Guidelines
+# Agent Guide (Docs)
 
-See [../AGENTS.md](../AGENTS.md) for the canonical repository guidelines.
+This page intentionally points to the canonical repository guidelines in `../AGENTS.md`.
+Please read that file before applying patches or running analysis.

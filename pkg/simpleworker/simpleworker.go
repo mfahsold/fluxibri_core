@@ -548,19 +548,21 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			continue
 		}
 		for _, strm := range res {
+			// batch acknowledgements for this page to reduce round-trips
+			var ackIDs []string
 			for _, msg := range strm.Messages {
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XAck(ctx, cfg.queue, group, msg.ID)
+					ackIDs = append(ackIDs, msg.ID)
 					continue
 				}
 				var j job
 				if err := json.Unmarshal([]byte(val), &j); err != nil {
-					rdb.XAck(ctx, cfg.queue, group, msg.ID)
+					ackIDs = append(ackIDs, msg.ID)
 					continue
 				}
 				if j.JobID == "" {
-					rdb.XAck(ctx, cfg.queue, group, msg.ID)
+					ackIDs = append(ackIDs, msg.ID)
 					continue
 				}
 				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
@@ -591,7 +593,11 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					_ = tmpSvc.Close()
 				}
 				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-				rdb.XAck(ctx, cfg.queue, group, msg.ID)
+				ackIDs = append(ackIDs, msg.ID)
+			}
+			if len(ackIDs) > 0 {
+				// Acknowledge all processed messages in one call
+				rdb.XAck(ctx, cfg.queue, group, ackIDs...)
 			}
 		}
 	}

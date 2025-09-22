@@ -216,11 +216,6 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 
 func (s *llamaServerService) Close() error { return nil }
 
-// NewONNXService is a stub for the ONNX backend.
-func NewONNXService(path string) (Service, error) {
-	return nil, fmt.Errorf("onnx backend not implemented")
-}
-
 // NewFromEnv selects the backend based on environment variables.
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
