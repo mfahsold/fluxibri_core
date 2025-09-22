@@ -10,6 +10,7 @@ START_REDIS=1
 PREPARE_ONLY=0
 ENERGY_PROFILE=""
 ENABLE_SILERO=1
+RUN_PREFLIGHT=1
 FETCH_LATEST_LLAMA=${FETCH_LATEST_LLAMA:-0}
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -292,8 +293,11 @@ while [[ $# -gt 0 ]]; do
     --prepare-only)
       PREPARE_ONLY=1
       ;;
+    --no-preflight)
+      RUN_PREFLIGHT=0
+      ;;
     *)
-      echo "Usage: $0 [--start-model-server] [--webrtc] [--k3s-prepare] [--k3s-apply] [--no-tests] [--no-redis] [--no-silero] [--energy-profile {eco|balanced|turbo}] [--prepare-only]" >&2
+      echo "Usage: $0 [--start-model-server] [--webrtc] [--k3s-prepare] [--k3s-apply] [--no-tests] [--no-redis] [--no-silero] [--energy-profile {eco|balanced|turbo}] [--prepare-only] [--no-preflight]" >&2
       exit 1
       ;;
   esac
@@ -312,6 +316,7 @@ if [[ "${QUICKSTART_ENABLE_WEBRTC:-}" == "1" ]]; then ENABLE_WEBRTC=1; fi
 if [[ "${K3S_AUTO_PREP:-}" == "1" ]]; then DO_K3S_PREP=1; fi
 # Silero enable via env
 if [[ "${QUICKSTART_SKIP_SILERO:-}" == "1" ]]; then ENABLE_SILERO=0; fi
+if [[ "${QUICKSTART_SKIP_PREFLIGHT:-}" == "1" ]]; then RUN_PREFLIGHT=0; fi
 
 # 1) Ensure Go modules
 echo "▶ go mod tidy"
@@ -661,6 +666,18 @@ if ./fluxibri voice status --json >/dev/null 2>&1; then
   ./fluxibri voice status || true
 else
   echo "ℹ️  Voice status helper unavailable in this build; skip"
+fi
+
+if (( RUN_PREFLIGHT )); then
+  preflight_cmd=(scripts/checks/tui_preflight.sh --skip-build)
+  if [[ -n "${QUICKSTART_PREFLIGHT_FLAGS:-}" ]]; then
+    # shellcheck disable=SC2206  # intentional word splitting for flags
+    extra_flags=(${QUICKSTART_PREFLIGHT_FLAGS})
+    preflight_cmd+=("${extra_flags[@]}")
+  fi
+  flux_run_step "Preparing TUI preflight" "${preflight_cmd[@]}"
+else
+  echo "ℹ️  Skipping TUI preflight (requested)"
 fi
 
 if (( start_model_server )); then

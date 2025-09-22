@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Docs: Added a conservative open‑source business model at `docs/business/strategy/Open_Source_Business_Model.md` and linked it from business indexes.
 - Docs: Added `docs/business/strategy/Energy_Aware_Platform_Brief.md` (PV/battery forecasting, modes, budget CLI) and `docs/business/marketing/Fluxi_Kiosk_Business_Case.md`.
 - Docs: Updated `Fluxibri_Intelligent_Solar.md` and `docs/business/README.md` to reflect energy‑aware orchestration and kiosk positioning.
+- Docs: Established canonical index READMEs across the docs tree (technical/, plans/, snippets/, contributing/, general/archive/, general/status/, and technical subareas) and expanded `docs/README.md` with an Indexes section.
 - New: Added gRPC proto for VoiceService at `proto/fluxibri/voice/voice.proto` and API guides at `docs/technical/guides/Voice_Service_API.md` and `docs/technical/guides/Voice_Pipeline_Integration.md`.
 - Scripts: Added skeleton `scripts/models/preload_voice_models.sh` to prepare FluxShare directories and optionally fetch voice assets.
 - Fixed: IDE cgo errors by replacing `pkg-config: llama` with direct header includes in `pkg/llm_service/llama_native.go` so `gopls` can analyze without a global `PKG_CONFIG_PATH` (no runtime behavior change). [docs: see AGENTS.md]
