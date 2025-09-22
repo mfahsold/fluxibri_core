@@ -168,6 +168,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	env := os.Environ()
 	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
 	env = append(env, "MODEL_CACHE=")
+	// Force container-friendly endpoints so compose services use in-cluster DNS instead of host overrides
+	env = append(env, "REDIS_URL=redis://redis:6379/0", "REDIS_HOST=redis", "REDIS_RS_HOST=redis")
+	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:8080")
 	if skipBuild {
 		env = append(env, "COMPOSE_BAKE=0", "COMPOSE_DOCKER_CLI_BUILD=0")
 	} else {

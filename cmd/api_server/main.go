@@ -4,11 +4,13 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/valyala/fasthttp"
@@ -82,6 +84,10 @@ func RunE() error {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
 			}
+			if !config.VoiceWebRTCEnabled() {
+				writeLegacyFallback(ctx, fasthttp.StatusServiceUnavailable, "disabled", "webrtc disabled via config")
+				return
+			}
 			// Bridge kiosk SDP offers to the voice_service signaling endpoint.
 			// Configure VOICE_SIGNAL_URL (e.g., http://127.0.0.1:59100) or VOICE_SIGNAL_ADDR (host:port)
 			// The voice_service must expose /webrtc/offer on that base URL.
@@ -92,8 +98,17 @@ func RunE() error {
 				}
 			}
 			if base == "" {
-				ctx.Error("voice signaling not configured", fasthttp.StatusNotImplemented)
+				writeLegacyFallback(ctx, fasthttp.StatusNotImplemented, "unconfigured", "voice signaling not configured")
 				return
+			}
+			token := config.VoiceSignalToken()
+			if token != "" {
+				authz := strings.TrimSpace(string(ctx.Request.Header.Peek("Authorization")))
+				expected := "Bearer " + token
+				if subtle.ConstantTimeCompare([]byte(authz), []byte(expected)) != 1 {
+					writeLegacyFallback(ctx, fasthttp.StatusUnauthorized, "unauthorized", "missing or invalid token")
+					return
+				}
 			}
 			target := base + "/webrtc/offer"
 			var req fasthttp.Request
@@ -102,9 +117,17 @@ func RunE() error {
 			req.Header.SetContentType("application/sdp")
 			req.SetRequestURI(target)
 			req.SetBody(ctx.PostBody())
-			client := fasthttp.Client{ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
-			if err := client.Do(&req, &resp); err != nil {
-				ctx.Error(err.Error(), fasthttp.StatusBadGateway)
+			if token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
+			client := fasthttp.Client{ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second}
+			deadline := time.Now().Add(5 * time.Second)
+			if err := client.DoDeadline(&req, &resp, deadline); err != nil {
+				writeLegacyFallback(ctx, fasthttp.StatusBadGateway, "signaling_error", err.Error())
+				return
+			}
+			if status := resp.StatusCode(); status >= 400 {
+				writeLegacyFallback(ctx, status, "negotiation_failed", string(resp.Body()))
 				return
 			}
 			// Mirror response (SDP answer expected)
@@ -115,6 +138,7 @@ func RunE() error {
 				ct = "application/sdp"
 			}
 			ctx.Response.Header.SetContentType(ct)
+			ctx.Response.Header.Set("Cache-Control", "no-store")
 			ctx.Response.SetBodyRaw(resp.Body())
 			return
 
@@ -330,6 +354,31 @@ func RunE() error {
 		return err
 	}
 	return nil
+}
+
+type legacyFallbackPayload struct {
+	UseLegacyPipeline bool   `json:"use_legacy_pipeline"`
+	Reason            string `json:"reason,omitempty"`
+	Message           string `json:"message,omitempty"`
+}
+
+func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message string) {
+	if status == 0 {
+		status = fasthttp.StatusServiceUnavailable
+	}
+	if reason == "" {
+		reason = "unknown"
+	}
+	metrics.VoiceFallbacks.WithLabelValues(reason).Inc()
+	payload := legacyFallbackPayload{UseLegacyPipeline: true, Reason: reason}
+	if message != "" {
+		payload.Message = message
+	}
+	body, _ := json.Marshal(payload)
+	ctx.Response.SetStatusCode(status)
+	ctx.Response.Header.SetContentType("application/json")
+	ctx.Response.Header.Set("Cache-Control", "no-store")
+	ctx.Response.SetBody(body)
 }
 
 func main() {

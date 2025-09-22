@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"flag"
 	"fmt"
 	"io"
@@ -9,8 +10,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
+	"github.com/google/uuid"
+	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	voice "github.com/mfahsold/llm_local/pkg/voice"
 	"github.com/mfahsold/llm_local/pkg/voice/vad"
 	"github.com/mfahsold/llm_local/pkg/voice/webrtc"
@@ -47,8 +52,9 @@ func main() {
 
 	fmt.Printf("[voice_service] listening on %s\n", lis.Addr())
 
-	// Optional: start a simple HTTP signaling endpoint for WebRTC offers when configured.
-	if sigAddr := os.Getenv("VOICE_SIGNAL_ADDR"); sigAddr != "" {
+	// Optional: start a simple HTTP signaling endpoint for WebRTC offers when configured and enabled.
+	sigAddr := os.Getenv("VOICE_SIGNAL_ADDR")
+	if config.VoiceWebRTCEnabled() && sigAddr != "" {
 		go func() {
 			mux := http.NewServeMux()
 			// Tiny demo page: lets a browser send an SDP offer
@@ -59,6 +65,17 @@ func main() {
 			// POST /webrtc/offer -> returns SDP answer as plain text
 			mux.HandleFunc("/webrtc/offer", func(w http.ResponseWriter, r *http.Request) {
 				defer func() { _ = r.Body.Close() }()
+				token := config.VoiceSignalToken()
+				if token != "" {
+					authz := strings.TrimSpace(r.Header.Get("Authorization"))
+					expected := "Bearer " + token
+					if subtle.ConstantTimeCompare([]byte(authz), []byte(expected)) != 1 {
+						metrics.VoiceFallbacks.WithLabelValues("unauthorized").Inc()
+						w.Header().Set("WWW-Authenticate", "Bearer")
+						http.Error(w, "unauthorized", http.StatusUnauthorized)
+						return
+					}
+				}
 				// Dial our own gRPC endpoint for streaming once a VAD segment ends
 				// Prefer 127.0.0.1 with the same port the gRPC server is listening on
 				_, port, _ := net.SplitHostPort(lis.Addr().String())
@@ -95,6 +112,7 @@ func main() {
 						go func() {
 							// Prefer gRPC streaming path for forward-compat; fallback to local pipeline if needed
 							if err := transcribeViaGRPC(ctx, grpcAddr, data, 16000, 1); err != nil {
+								metrics.VoiceFallbacks.WithLabelValues("grpc_stream_error").Inc()
 								// Fallback to local pipeline
 								_ = transcribeViaPipeline(ctx, pipeFactory, data, 16000, 1)
 							}
@@ -109,6 +127,7 @@ func main() {
 				}
 				answer, err := ing.Offer(r.Context(), r.Body)
 				if err != nil {
+					metrics.VoiceFallbacks.WithLabelValues("signal_offer_error").Inc()
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
 				}
@@ -121,6 +140,8 @@ func main() {
 			fmt.Printf("[voice_service] WebRTC signaling on %s\n", sigAddr)
 			_ = http.ListenAndServe(sigAddr, mux)
 		}()
+	} else if sigAddr != "" {
+		fmt.Println("[voice_service] WebRTC signaling disabled by config")
 	}
 	<-done
 	fmt.Println("[voice_service] shutting down")
@@ -138,11 +159,12 @@ func transcribeViaGRPC(ctx context.Context, addr string, pcm []byte, sampleRate,
 	if err != nil {
 		return err
 	}
+	convID := uuid.NewString()
 	// Send as a single chunk and mark last
-	if err := stream.Send(&voicepb.AudioChunk{Data: pcm, Seq: 1, SampleRateHz: int32(sampleRate), Channels: int32(channels)}); err != nil {
+	if err := stream.Send(&voicepb.AudioChunk{Data: pcm, Seq: 1, SampleRateHz: int32(sampleRate), Channels: int32(channels), ConversationId: convID}); err != nil {
 		return err
 	}
-	if err := stream.Send(&voicepb.AudioChunk{Seq: 2, Last: true, SampleRateHz: int32(sampleRate), Channels: int32(channels)}); err != nil {
+	if err := stream.Send(&voicepb.AudioChunk{Seq: 2, Last: true, SampleRateHz: int32(sampleRate), Channels: int32(channels), ConversationId: convID}); err != nil {
 		return err
 	}
 	// Receive final event and print to stdout (placeholder)

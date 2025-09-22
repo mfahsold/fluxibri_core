@@ -137,3 +137,285 @@ main.main
 	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
 runtime.main
 	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:26:48+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:26:48+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:26:49+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; third_party/llama.cpp/build/amd64/libggml-cpu.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:41:55+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:41:55+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:41:55+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:55:52+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:55:52+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-21T16:55:53+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:29:08+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:29:08+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:29:13+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64; network unreachable (github.com): Head "https://github.com": context deadline exceeded
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:33:33+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:33:33+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:33:34+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:35:32+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1186
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:35:32+02:00	WARN	config/env.go:305	WriteLlamaEnv failed: exit status 1 (continuing with ONNX env)
+github.com/mfahsold/llm_local/pkg/config.WriteLocalEnv
+	/home/codeai/llm_local/pkg/config/env.go:305
+github.com/mfahsold/llm_local/pkg/config.LoadEnv
+	/home/codeai/llm_local/pkg/config/env.go:375
+main.runCheck
+	/home/codeai/llm_local/cmd/fluxibri/check.go:61
+main.runDevStack
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1191
+main.RunE.func9
+	/home/codeai/llm_local/cmd/fluxibri/main.go:1747
+github.com/spf13/cobra.(*Command).execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1015
+github.com/spf13/cobra.(*Command).ExecuteC
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1148
+github.com/spf13/cobra.(*Command).Execute
+	/home/codeai/.go/pkg/mod/github.com/spf13/cobra@v1.9.1/command.go:1071
+main.RunE
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2713
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2720
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285
+2025-09-22T07:35:32+02:00	FATAL	fluxibri/main.go:2721	missing prerequisites: SMALL_MODEL_PATH not set; libllama.a not found; third_party/llama.cpp/build/amd64/libllama.a missing. Run scripts/setup_llama_cpp.sh --arch amd64
+main.main
+	/home/codeai/llm_local/cmd/fluxibri/main.go:2721
+runtime.main
+	/usr/lib/go-1.25/src/runtime/proc.go:285

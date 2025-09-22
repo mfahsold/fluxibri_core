@@ -67,10 +67,14 @@ services:
         condition: service_healthy
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - MODEL_CACHE=/models
+      - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+    command: ["--insecure"]
 
   worker_micro:
     profiles: ["workers", "single"]
@@ -87,6 +91,7 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+    command: ["--insecure"]
 
   orchestrator:
     profiles: ["controller", "single"]
@@ -99,7 +104,13 @@ services:
       - ../../.env
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - MODEL_CACHE=/models
+      - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
     depends_on:
       redis:
         condition: service_started
@@ -140,11 +151,17 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - MODEL_CACHE=/models
+      - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
     depends_on:
       redis:
         condition: service_started
       llama_server:
         condition: service_healthy
+    command: ["--insecure"]
 
   retriever:
     profiles: ["controller", "single"]

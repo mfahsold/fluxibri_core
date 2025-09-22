@@ -56,7 +56,14 @@ type opModel struct {
 
 var logReadBufPool = sync.Pool{
 	New: func() any {
-		buf := make([]byte, 4096)
+		buf := make([]byte, 16*1024)
+		return &buf
+	},
+}
+
+var pipeCopyBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 16*1024)
 		return &buf
 	},
 }
@@ -381,13 +388,26 @@ func runDevUpTUI() error {
 
 // mergeReaders copies all readers concurrently into a single pipe-backed reader.
 func mergeReaders(rs ...io.Reader) *bufio.Reader {
+	switch len(rs) {
+	case 0:
+		return bufio.NewReader(strings.NewReader(""))
+	case 1:
+		return bufio.NewReader(rs[0])
+	}
 	pr, pw := io.Pipe()
 	var wg sync.WaitGroup
 	for _, r := range rs {
+		if r == nil {
+			continue
+		}
 		wg.Add(1)
 		go func(r io.Reader) {
 			defer wg.Done()
-			_, _ = io.Copy(pw, r)
+			bufPtr := pipeCopyBufPool.Get().(*[]byte)
+			buf := *bufPtr
+			_, _ = io.CopyBuffer(pw, r, buf)
+			*bufPtr = buf
+			pipeCopyBufPool.Put(bufPtr)
 		}(r)
 	}
 	go func() {

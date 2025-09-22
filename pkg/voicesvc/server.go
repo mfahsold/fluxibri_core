@@ -11,11 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	voice "github.com/mfahsold/llm_local/pkg/voice"
 	"github.com/mfahsold/llm_local/pkg/voice/vad"
 	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
@@ -149,6 +151,17 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 	// Default audio format, overridable by incoming chunks
 	sampleRate := 16000
 	channels := 1
+	conversationID := ""
+	languageHint := ""
+	streamStart := time.Now()
+	var firstPartial sync.Once
+	recordFirstPartial := func() {
+		firstPartial.Do(func() {
+			metrics.VoiceStreamFirstPartialLatency.WithLabelValues("grpc").Observe(time.Since(streamStart).Seconds())
+		})
+	}
+	metrics.VoiceStreamsActive.WithLabelValues("grpc").Inc()
+	defer metrics.VoiceStreamsActive.WithLabelValues("grpc").Dec()
 
 	// Prepare pipeline once and reuse across utterances within the stream
 	factory := s.PipelineFactory
@@ -182,12 +195,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 	var gotAny bool
 	var inSpeech bool
 	// Partials: throttle interim transcriptions while in speech
-	partialInterval := 800 * time.Millisecond
-	if v := os.Getenv("VOICE_PARTIAL_INTERVAL_MS"); v != "" {
-		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
-			partialInterval = time.Duration(ms) * time.Millisecond
-		}
-	}
+	partialInterval := config.VoicePartialInterval()
 	lastPartial := time.Unix(0, 0)
 	partialSem := make(chan struct{}, 1)
 
@@ -227,10 +235,17 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 		if err != nil {
 			return status.Errorf(codes.Internal, "process: %v", err)
 		}
-		ev := &voicepb.TranscriptEvent{Text: res.Transcript, Final: true}
+		recordFirstPartial()
+		ev := &voicepb.TranscriptEvent{
+			Text:           res.Transcript,
+			Final:          true,
+			ConversationId: conversationID,
+			Language:       languageHint,
+		}
 		if err := stream.Send(ev); err != nil {
 			return err
 		}
+		metrics.VoiceStreamCompletionLatency.WithLabelValues("grpc").Observe(time.Since(streamStart).Seconds())
 		// Reset buffer and VAD state for a potential next utterance
 		pcmBuf = pcmBuf[:0]
 		detector.Reset()
@@ -265,6 +280,12 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 			detector = buildDetector(sampleRate, channels)
 			detector.Reset()
 		}
+		if cid := strings.TrimSpace(chunk.GetConversationId()); cid != "" {
+			conversationID = cid
+		}
+		if lang := strings.TrimSpace(chunk.GetLanguageHint()); lang != "" {
+			languageHint = lang
+		}
 		if data := chunk.GetData(); len(data) > 0 {
 			pcmBuf = append(pcmBuf, data...)
 			gotAny = true
@@ -285,7 +306,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 						// Launch partial in background using a snapshot of current buffer
 						snapshot, releaseSnapshot := borrowPartialBuf(len(pcmBuf))
 						copy(snapshot, pcmBuf)
-						go func(sr, ch int, buf []byte, release func()) {
+						go func(sr, ch int, buf []byte, release func(), convID, lang string) {
 							defer func() { <-partialSem }()
 							defer release()
 							tmpDir := os.TempDir()
@@ -320,8 +341,9 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 							if err != nil {
 								return
 							}
-							_ = stream.Send(&voicepb.TranscriptEvent{Text: res.Transcript, Final: false})
-						}(sampleRate, channels, snapshot, releaseSnapshot)
+							recordFirstPartial()
+							_ = stream.Send(&voicepb.TranscriptEvent{Text: res.Transcript, Final: false, ConversationId: convID, Language: lang})
+						}(sampleRate, channels, snapshot, releaseSnapshot, conversationID, languageHint)
 						lastPartial = time.Now()
 					default:
 						// partial already in progress; skip

@@ -16,6 +16,7 @@ updated: 2025-09-21
 - FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
 - Build & Delivery: Spin up a lightweight distributed Buildx pool that emits per-role binaries (worker_voice, bitnet, GPU) with baked tags; push build metadata into the node registry so the orchestrator can schedule features only on compatible revisions.
 - UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
+- Solar-aware service mesh: Fuse PV telemetry ingestion (`pv_w`, `battery_soc`) with Honey Badger forecasts so workers, kiosk nodes, and batch jobs follow Eco/Balanced/Performance envelopes without manual babysitting.
 
 Takeaway: Prioritise energy-impacting ideas like concurrency plateaus and FP8 trials while instrumenting the journey; defer UI and marketplace until the core stays measurably efficient.
 
@@ -167,6 +168,15 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 4. **Lock privacy narrative.** Encrypted swap + reproducible builds directly answer Ollama’s plaintext concern ([GitHub][16]).
 
 *Takeaway: these trails may guide the next big leap.*
+
+### Fluxi Kiosk Energy Playbook
+*A sun-dappled hummingbird times its song to gentle breezes.*
+
+- Build a kiosk energy advisor that reads local PV, battery, and weather feeds to suggest when to run heavy updates, training, or kiosk firmware flashes versus when to stay in "voice-only" eco mode.
+- Bake Eco/Balanced/Performance presets into kiosk deployments so Whisper/Piper models, TTS fidelity, and queue throughput expand only when surplus solar power is forecast.
+- Let the kiosk prompt operators with defer/resume options whenever customers trigger energy-heavy workflows (e.g., re-syncing translation packs) during cloudy windows, with overrides logged for follow-up tuning.
+
+Takeaway: Aligning kiosk behaviour with real surplus windows keeps the experience smooth while celebrating Fluxibri’s energy-first promise.
 
 ## Efficient and robust Go code
 
