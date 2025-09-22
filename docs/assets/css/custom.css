@@ -1,18 +1,28 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap');
+/* Global type system: Noto Sans (body), Noto Serif Display (headings), Noto Sans Mono (code) */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wdth,wght@75..125,100..900&family=Noto+Serif+Display:opsz,wght@8..72,100..900&family=Noto+Sans+Mono:wght@400..700&display=swap');
 
 :root {
+  /* Brand colors */
   --bg-start: #0b0d16;
   --bg-end: #242834;
   --accent: #1BA7A6;
   --magenta: #E600D5;
   --highlight: #FFD447;
   --text: #F5F5F1;
+
+  /* Typography tokens */
+  --font-sans: "Noto Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif Display", "Noto Serif", Georgia, serif;
+  --font-mono: "Noto Sans Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-base: 16px;  /* body */
+  --lh-body: 1.6;
+  --lh-head: 1.2;
 }
 
 body {
   background: linear-gradient(180deg, var(--bg-start), var(--bg-end));
   color: var(--text);
-  font-family: "Inter", Arial, sans-serif;
+  font: 400 var(--fs-base)/var(--lh-body) var(--font-sans);
   background-size: 400% 400%;
   animation: gradientShift 20s ease infinite;
 }
@@ -31,13 +41,10 @@ body {
 
 a {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline; /* keep underlines per accessibility guidance */
 }
 
-a:hover {
-  color: var(--magenta);
-  text-decoration: underline;
-}
+a:hover { color: var(--magenta); }
 
 header .bg-near-black {
   background: linear-gradient(90deg, #0b0d16, #242834);
@@ -48,11 +55,17 @@ nav a {
 }
 
 h1, h2, h3 {
-  font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
-  font-weight: 600;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: var(--lh-head);
+  /* brand accent: gradient ink effect on headings */
   background: linear-gradient(90deg, var(--accent), var(--magenta));
   -webkit-background-clip: text;
   color: transparent;
+}
+
+h4, h5, h6 {
+  font-family: var(--font-sans);
 }
 
 a:focus {
@@ -70,3 +83,7 @@ nav a.active {
   font-size: 1.2em;
   font-weight: 700;
 }
+
+/* Code and preformatted blocks */
+code, pre { font-family: var(--font-mono); font-size: 0.875rem; }
+pre { background: rgba(255,255,255,0.05); padding: .5rem .75rem; border-radius: 4px; overflow: auto; }

@@ -1,5 +1,7 @@
 package main
 
+//lint:file-ignore U1000 Preflight experimental actions not yet referenced
+
 import (
 	"fmt"
 	"io"

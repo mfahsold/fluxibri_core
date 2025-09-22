@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
 	ort "github.com/yalue/onnxruntime_go"
 )
@@ -40,6 +41,8 @@ type onnxService struct {
 	session    *ort.DynamicAdvancedSession
 	pastInputs []pastInput
 	past       []ort.Value
+	// maskBuf is reused to build attention masks and avoid per-step allocations.
+	maskBuf []int64
 }
 
 // NewONNXService loads the model at path when compiled with the 'onnx' tag.
@@ -141,10 +144,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	maskData := make([]int64, len(tokens))
-	for i := range maskData {
-		maskData[i] = 1
-	}
+	maskData := o.ensureMask(len(tokens))
 	mask, err := ort.NewTensor[int64](shape, maskData)
 	if err != nil {
 		return nil, nil, err
@@ -188,6 +188,19 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	data := out.GetData()
 	out.Destroy()
 	return data, outputs[1:], nil
+}
+
+// ensureMask returns a slice of length n filled with 1s, reusing the
+// service's buffer to avoid heap growth when decoding token-by-token.
+func (o *onnxService) ensureMask(n int) []int64 {
+	if cap(o.maskBuf) < n {
+		o.maskBuf = make([]int64, n)
+	}
+	o.maskBuf = o.maskBuf[:n]
+	for i := 0; i < n; i++ {
+		o.maskBuf[i] = 1
+	}
+	return o.maskBuf
 }
 
 func (o *onnxService) Generate(prompt string, _ GenerateOptions, cb func(string) bool) error {

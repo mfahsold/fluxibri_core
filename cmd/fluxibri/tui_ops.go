@@ -1,5 +1,7 @@
 package main
 
+//lint:file-ignore U1000 Some ops helpers are staged for future flows
+
 import (
 	"bufio"
 	"errors"
@@ -55,6 +57,10 @@ type opModel struct {
 	logPath    string
 	lastLog    time.Time
 	fellBack   bool
+	// aggregated rendering
+	pending     bool
+	lastFlush   time.Time
+	renderEvery time.Duration
 }
 
 var logReadBufPool = sync.Pool{
@@ -86,6 +92,8 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", logPath, err)
 	}
 	m := opModel{title: title, cmd: cmd, outR: bufio.NewReader(ptyFile), ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath, lines: make([]string, 0, 512)}
+	// Batch viewport renders to reduce SetContent churn on fast streams
+	m.renderEvery = time.Duration(envInt("FLUXIBRI_TUI_RENDER_MS", 120)) * time.Millisecond
 	if lf != nil {
 		fmt.Fprintf(lf, "%s — %s\n", title, now.Format("20060102-150405"))
 		fmt.Fprintf(lf, "Version: %s\n\n", versionString())
@@ -99,8 +107,18 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 	return m
 }
 
+// periodic flush tick message to batch render updates
+type opsFlushTick struct{}
+
+func scheduleOpsFlush(d time.Duration) tea.Cmd {
+	if d <= 0 {
+		d = 120 * time.Millisecond
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return opsFlushTick{} })
+}
+
 func (m opModel) Init() tea.Cmd {
-	cmds := []tea.Cmd{m.spin.Tick, readNext(m.outR), waitForExit(m.cmd)}
+	cmds := []tea.Cmd{m.spin.Tick, readNext(m.outR), waitForExit(m.cmd), scheduleOpsFlush(m.renderEvery)}
 	if m.ptyF != nil {
 		cmds = append(cmds, noOutputAfter(3*time.Second))
 	}
@@ -147,7 +165,22 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if wasBottom {
 			m.vp.GotoBottom()
 		}
+		// mark pending; opsFlushTick will push SetContent at cadence
+		m.pending = true
 		return m, readNext(m.outR)
+	case opsFlushTick:
+		// Only push content when something changed since last tick
+		if m.pending {
+			wasBottom := m.vp.AtBottom()
+			m.content = m.logBuilder.String()
+			m.vp.SetContent(m.content)
+			if wasBottom {
+				m.vp.GotoBottom()
+			}
+			m.pending = false
+			m.lastFlush = time.Now()
+		}
+		return m, scheduleOpsFlush(m.renderEvery)
 	case procDone:
 		// Log stream ended. Keep running state until we get procExit with
 		// the actual child status, then update header appropriately.

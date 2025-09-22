@@ -1,5 +1,7 @@
 package main
 
+//lint:file-ignore U1000 Experimental doctor wizard TUI not yet linked
+
 import (
 	"fmt"
 	"net"

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // WhisperMiniConfig configures the whisper-mini transcriber.
@@ -27,6 +28,8 @@ type WhisperMini struct {
 	threads   int
 	extraArgs []string
 }
+
+var bufPool = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
 // NewWhisperMini constructs a new WhisperMini transcriber.
 func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
@@ -93,9 +96,19 @@ func (w *WhisperMini) Transcribe(ctx context.Context, req Request) (Result, erro
 	args = append(args, req.AudioPath)
 
 	cmd := exec.CommandContext(ctx, w.binExec, args...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	// Reuse buffers to reduce allocations across repeated transcribes
+	stdout := bufPool.Get().(*bytes.Buffer)
+	stderr := bufPool.Get().(*bytes.Buffer)
+	stdout.Reset()
+	stderr.Reset()
+	defer func() {
+		stdout.Reset()
+		stderr.Reset()
+		bufPool.Put(stdout)
+		bufPool.Put(stderr)
+	}()
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {

@@ -75,6 +75,9 @@ nav:
               - Reference Style: technical/guides/Reference_Style.md
               - LLM-Friendly Docs: technical/guides/LLM_Friendly_Docs.md
               - Writing Style Guide: technical/guides/Writing_Style_Guide.md
+              - Global Typography Guidelines: technical/guides/Global_Typography_Guidelines.md
+              - Typography Implementation Cookbook: technical/guides/Typography_Implementation_Cookbook.md
+              - Typography Style Guide (HTML): technical/examples/typography_styleguide.html
           - Troubleshooting: technical/guides/Troubleshooting.md
 
       - Apps:

@@ -189,15 +189,33 @@ func (r *RedisRegistry) GetHardwareInfo(name string) ([]byte, bool) {
 // ListHardwareInfo returns all stored hardware details keyed by node name.
 func (r *RedisRegistry) ListHardwareInfo() map[string][]byte {
 	ctx := context.Background()
-	keys, err := r.rdb.Keys(ctx, "hardware:*").Result()
-	if err != nil {
-		return nil
-	}
-	out := make(map[string][]byte, len(keys))
-	for _, k := range keys {
-		val, err := r.rdb.Get(ctx, k).Bytes()
-		if err == nil {
-			out[strings.TrimPrefix(k, "hardware:")] = val
+	out := make(map[string][]byte)
+	var cursor uint64
+	for {
+		// Iterate keys in pages to avoid blocking Redis with KEYS
+		keys, next, err := r.rdb.Scan(ctx, cursor, "hardware:*", 256).Result()
+		if err != nil {
+			// return what we have so far; callers can handle partials
+			return out
+		}
+		if len(keys) > 0 {
+			// Pipeline GETs for the page to cut round trips
+			pipe := r.rdb.Pipeline()
+			cmds := make([]*redis.StringCmd, len(keys))
+			for i, k := range keys {
+				cmds[i] = pipe.Get(ctx, k)
+			}
+			if _, err := pipe.Exec(ctx); err == nil {
+				for i, k := range keys {
+					if val, err := cmds[i].Bytes(); err == nil {
+						out[strings.TrimPrefix(k, "hardware:")] = val
+					}
+				}
+			}
+		}
+		cursor = next
+		if cursor == 0 {
+			break
 		}
 	}
 	return out
