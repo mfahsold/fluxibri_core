@@ -4,7 +4,6 @@ package tests
 
 import (
 	"context"
-	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -12,13 +11,12 @@ import (
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
-	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/llm_local/testhelpers"
+	"github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"google.golang.org/grpc"
@@ -32,62 +30,6 @@ type retrieverStub struct {
 func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
 	return &pb.RetrievalResponse{}, nil
 }
-
-type modelServer struct {
-	pb.UnimplementedLLMServiceServer
-}
-
-func (modelServer) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	return &pb.GenerateResponse{OutputText: "ok", Eos: true}, nil
-}
-
-func (modelServer) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamServer) error {
-	return nil
-}
-
-func startModelServer(t *testing.T) (string, func()) {
-	t.Helper()
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	s := grpc.NewServer()
-	pb.RegisterLLMServiceServer(s, modelServer{})
-	go func() { _ = s.Serve(lis) }()
-	cleanup := func() {
-		s.Stop()
-		if err := lis.Close(); err != nil {
-			t.Logf("model server close: %v", err)
-		}
-	}
-	return lis.Addr().String(), cleanup
-}
-
-type modelClient struct {
-	pb.LLMServiceClient
-	conn *grpc.ClientConn
-}
-
-func newModelClient(addr string) (*modelClient, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return nil, err
-	}
-	c := pb.NewLLMServiceClient(conn)
-	return &modelClient{c, conn}, nil
-}
-
-func (m *modelClient) Generate(prompt string, _ llmservice.GenerateOptions, cb func(string) bool) error {
-	resp, err := m.LLMServiceClient.Generate(context.Background(), &pb.GenerateRequest{Prompt: prompt})
-	if err != nil {
-		return err
-	}
-	cb(resp.GetOutputText())
-	return nil
-}
-
-func (m *modelClient) Embed(string) ([]float64, error) { return nil, nil }
-func (m *modelClient) Close() error                    { return m.conn.Close() }
 
 func startOrch(t *testing.T) (string, func()) {
 	t.Helper()
@@ -173,30 +115,21 @@ func TestSmokeStartupShutdown(t *testing.T) {
 	defer cleanup()
 
 	host, port, _ := net.SplitHostPort(addr)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	t.Setenv("ORCHESTRATOR_HOST", host)
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
-	addrModel, stopModel := startModelServer(t)
-	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return newModelClient(addrModel) }
-	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
-	defer stopModel()
-
-	go func() {
-		opt := simpleworker.Options{
-			Name:         "worker_micro",
-			ModelEnv:     "MICRO_MODEL_PATH",
-			QueueEnv:     "JOB_QUEUE_MICRO",
-			DefaultQueue: "jobs.micro",
-		}
-		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("worker: %v", err)
-		}
-	}()
-	if err := waitForPort(addr, time.Second); err != nil {
+	if err := waitForPort(addr, 10*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
+	}
+	if err := ensureTestWorker(addr, "worker_micro", config.JobQueueMicro()); err != nil {
+		t.Fatalf("register worker: %v", err)
+	}
+	if err := waitForWorkers(addr, "worker_micro"); err != nil {
+		t.Fatalf("worker not registered: %v", err)
+	}
+	if err := waitForQueueGroup(config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
+		t.Fatalf("queue group not ready: %v", err)
 	}
 
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -205,12 +138,55 @@ func TestSmokeStartupShutdown(t *testing.T) {
 	}
 	defer conn.Close()
 
+	done := make(chan error, 1)
+	go func() {
+		done <- completeNextJob(config.JobQueueMicro(), "wrk-micro", "ok", 10*time.Second)
+	}()
 	client := pb.NewLLMServiceClient(conn)
-	resp, err := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+	ctxCall, cancelCall := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancelCall()
+	resp, err := client.Generate(ctxCall, &pb.GenerateRequest{Prompt: "hi"})
 	if err != nil {
+		logQueueDepths(t, "jobs.micro", "jobs.small")
+		if perr := <-done; perr != nil {
+			t.Logf("complete job error: %v", perr)
+		}
 		t.Fatalf("generate: %v", err)
+	}
+	if perr := <-done; perr != nil {
+		t.Fatalf("complete job: %v", perr)
 	}
 	if resp.GetOutputText() != "ok" {
 		t.Fatalf("unexpected output %q", resp.GetOutputText())
+	}
+}
+
+func logQueueDepths(t *testing.T, queues ...string) {
+	t.Helper()
+	addr := os.Getenv("REDIS_HOST") + ":" + os.Getenv("REDIS_PORT")
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
+	defer rdb.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	for _, q := range queues {
+		if q == "" {
+			continue
+		}
+		n, err := rdb.XLen(ctx, q).Result()
+		if err != nil {
+			t.Logf("queue %s len error: %v", q, err)
+			continue
+		}
+		t.Logf("queue %s len=%d", q, n)
+		if groups, err := rdb.XInfoGroups(ctx, q).Result(); err == nil {
+			for _, g := range groups {
+				t.Logf("queue %s group=%s pending=%d consumers=%d", q, g.Name, g.Pending, g.Consumers)
+			}
+		}
+		if msgs, err := rdb.XRange(ctx, q, "-", "+").Result(); err == nil && len(msgs) > 0 {
+			if data, ok := msgs[0].Values["data"].(string); ok {
+				t.Logf("queue %s first-msg=%s", q, data)
+			}
+		}
 	}
 }

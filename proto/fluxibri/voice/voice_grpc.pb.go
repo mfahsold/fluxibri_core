@@ -35,6 +35,11 @@ type VoiceServiceClient interface {
 	SynthesizeStream(ctx context.Context, in *SynthesizeSpeechRequest, opts ...grpc.CallOption) (VoiceService_SynthesizeStreamClient, error)
 	// Wake events stream: emits wake timestamps and sources for dashboards/UIs.
 	WakeEvents(ctx context.Context, in *WakeEventsRequest, opts ...grpc.CallOption) (VoiceService_WakeEventsClient, error)
+	// WebRTC SDP negotiation via gRPC (optional; alternative to HTTP signaling).
+	// Clients send a browser SDP offer and receive an SDP answer. Implementations
+	// may keep the underlying PeerConnection alive internally. The returned
+	// session_id can be used for diagnostics or optional teardown in future RPCs.
+	NegotiateWebRTC(ctx context.Context, in *WebRTCOffer, opts ...grpc.CallOption) (*WebRTCAnswer, error)
 }
 
 type voiceServiceClient struct {
@@ -176,6 +181,15 @@ func (x *voiceServiceWakeEventsClient) Recv() (*WakeEvent, error) {
 	return m, nil
 }
 
+func (c *voiceServiceClient) NegotiateWebRTC(ctx context.Context, in *WebRTCOffer, opts ...grpc.CallOption) (*WebRTCAnswer, error) {
+	out := new(WebRTCAnswer)
+	err := c.cc.Invoke(ctx, "/fluxibri.voice.VoiceService/NegotiateWebRTC", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // VoiceServiceServer is the server API for VoiceService service.
 // All implementations must embed UnimplementedVoiceServiceServer
 // for forward compatibility
@@ -197,6 +211,11 @@ type VoiceServiceServer interface {
 	SynthesizeStream(*SynthesizeSpeechRequest, VoiceService_SynthesizeStreamServer) error
 	// Wake events stream: emits wake timestamps and sources for dashboards/UIs.
 	WakeEvents(*WakeEventsRequest, VoiceService_WakeEventsServer) error
+	// WebRTC SDP negotiation via gRPC (optional; alternative to HTTP signaling).
+	// Clients send a browser SDP offer and receive an SDP answer. Implementations
+	// may keep the underlying PeerConnection alive internally. The returned
+	// session_id can be used for diagnostics or optional teardown in future RPCs.
+	NegotiateWebRTC(context.Context, *WebRTCOffer) (*WebRTCAnswer, error)
 	mustEmbedUnimplementedVoiceServiceServer()
 }
 
@@ -224,6 +243,9 @@ func (UnimplementedVoiceServiceServer) SynthesizeStream(*SynthesizeSpeechRequest
 }
 func (UnimplementedVoiceServiceServer) WakeEvents(*WakeEventsRequest, VoiceService_WakeEventsServer) error {
 	return status.Errorf(codes.Unimplemented, "method WakeEvents not implemented")
+}
+func (UnimplementedVoiceServiceServer) NegotiateWebRTC(context.Context, *WebRTCOffer) (*WebRTCAnswer, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method NegotiateWebRTC not implemented")
 }
 func (UnimplementedVoiceServiceServer) mustEmbedUnimplementedVoiceServiceServer() {}
 
@@ -378,6 +400,24 @@ func (x *voiceServiceWakeEventsServer) Send(m *WakeEvent) error {
 	return x.ServerStream.SendMsg(m)
 }
 
+func _VoiceService_NegotiateWebRTC_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebRTCOffer)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(VoiceServiceServer).NegotiateWebRTC(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/fluxibri.voice.VoiceService/NegotiateWebRTC",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(VoiceServiceServer).NegotiateWebRTC(ctx, req.(*WebRTCOffer))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // VoiceService_ServiceDesc is the grpc.ServiceDesc for VoiceService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -401,6 +441,10 @@ var VoiceService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "Health",
 			Handler:    _VoiceService_Health_Handler,
 		},
+		{
+			MethodName: "NegotiateWebRTC",
+			Handler:    _VoiceService_NegotiateWebRTC_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -420,5 +464,5 @@ var VoiceService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "proto/fluxibri/voice/voice.proto",
+	Metadata: "fluxibri/voice/voice.proto",
 }

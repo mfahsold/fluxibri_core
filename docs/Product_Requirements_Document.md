@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-21
+updated: 2025-09-24
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -55,6 +55,7 @@ GitHub
 Fluxibri CLI & VS Code Extension: Tools to manage jobs, models, and energy settings. The VS Code Cline extension integrates Fluxibri into developers’ workflow (e.g. running queries or managing the node from an editor)
 GitHub
 .
+Solar Budget Orchestration: Fluxibri ingests PV generation, battery state-of-charge, and weather forecasts to forecast the available energy window, shifting services between Eco/Balanced/Performance modes and nudging users to defer heavy jobs when reserves run low while enabling performance bursts when sunshine is plentiful.
 Batch Q&A and Data Extraction: Offline processing of large text batches – for example, extracting all relevant facts from a set of PDFs or running a local evaluation of model quality on a dataset.
 Extensibility via Plugins: The ability to connect optional plugins for external services (e.g. retrieving emails or calendar events via Office 365 API) while maintaining strict data boundaries. These integrations remain disabled by default and require user consent
 GitHub
@@ -134,6 +135,13 @@ GitHub
 .
 Controller/UI: The CLI/TUI interface that the user interacts with, which sends commands to the above components and displays logs/metrics.
 All these parts operate asynchronously but are synchronized by the QoS governor and unified in the CLI/TUI.
+
+Energy Forecasting & Mode Control
+*A sun-hungry hummingbird maps when to flap hardest.*
+
+Fluxibri samples live PV generation (pv_w), battery state-of-charge, inverter status, and short-term weather forecasts through sensor adapters so Honey Badger can predict the millijoule envelope before each job lands. The forecast drives mode selection: Eco keeps pico/micro workers active and favours quantised CPU inference, Balanced unlocks standard GPU workers, and Performance can wake sleeping high-end nodes via Wake-on-LAN when a surplus is expected. When reserves shrink, DevOps operators and kiosk owners receive actionable prompts ("defer fine-tuning 45 minutes until sunshine returns"), and queued batch jobs automatically reschedule into the next surplus window. Real-time counters such as tokens-per-joule and battery discharge slope feed back into the policy loop, ensuring the orchestrator never drains storage below user-defined safety margins.
+
+Takeaway: Solar-aware telemetry keeps Fluxibri responsive while respecting the energy budget promised to every node steward.
 
 Fluxibri Speakeasy Integration
 *A twin-song hummingbird threads clusters together.*
@@ -225,7 +233,41 @@ GitHub
 . For example, a user can run the system in Impulse Mode (strict budget, Y-only unless absolutely necessary) or Warp Mode (liberal use of GPU refinement for best quality).
 The system’s TUI (terminal UI) and logs surface key metrics: when a query triggers a GPU decode, the user can see a note or a metric indicating extra energy was used. Over time, the user can observe patterns like “X% of queries ran in full decode mode today” which ties into their energy usage awareness.
 All of these align with Fluxibri’s mission to be developer-friendly and transparent. Warp-Core is not a black box but a controllable component of the pipeline, allowing power users to tweak or monitor it as needed.
-6. CLI/TUI Observability & Resilience
+6. Fluxi Kiosk Voice Ordering (Edge Experience)
+*A bright hummingbird welcomes every order with local grace.*
+
+Scope: The Fluxi kiosk module packages a Pi-hosted touchscreen UI, a Go orchestrator, and the Fluxibri voice service into a fully offline voice-first ordering flow. Detailed architecture, signals, and hardware notes live in docs/technical/guides/Fluxi_Kiosk_Architecture.md.
+
+Architecture & deployment requirements:
+- All primary components (SvelteKit kiosk UI, queue UI, Go orchestrator, Whisper/LibreTranslate/Piper stack, SQLite edge DB) must run on a single Raspberry Pi 5, with optional gRPC routing to a Fluxibri cluster when `VOICE_GRPC_TARGET` is set. Local fallbacks stay active even when remote services are reachable.
+- APIs remain loosely coupled: REST/SSE for UI data, WebRTC + gRPC for speech streams, and clear feature flags (`VITE_KIOSK_ENABLE_WEBRTC`, `VOICE_WEBRTC_ENABLED`) guard staged rollouts.
+
+Audio pipeline & fallbacks:
+- WebRTC streaming is preferred: Opus frames traverse the orchestrator bridge, Silero VAD segments audio, Whisper emits partial transcripts, and Piper streams confirmation audio on the return track. Target P90 latency: <1.5 s for partials, <2.5 s for first TTS audio on Pi 5 hardware.
+- If WebRTC signaling or browsers fail, the kiosk automatically uploads a WAV to `/api/v1/voice-order`; the orchestrator routes it through the same `ProcessVoiceOrder` path, preserving accuracy at higher latency.
+
+Dialogue, multilingual, and TTS expectations:
+- Whisper.cpp (quantized small/base) with optional language hints handles STT; Silero VAD parameters default to 30 ms frames, ~0.55 threshold, and ≥120 ms silence padding. LibreTranslate with Argos packs normalises speech into the configured processing language before domain parsing.
+- Piper TTS must preload voices (e.g. `de_DE-thorsten-medium`) and produce MP3 chunks under 2 s for typical confirmations; Base64 payloads remain available for non-WebRTC clients.
+- Clarification flows trigger when parser confidence <0.55 or menu matches are ambiguous, and multi-turn state is keyed by `conversation_id` in SQLite so follow-up utterances mutate the same cart.
+
+Energy-Adaptive Operations
+*A patient hummingbird saves a burst for the brightest noon.*
+
+- Kiosk deployments subscribe to the site’s solar and battery telemetry feed; Honey Badger mirrors the global mode and can downshift to Eco (CPU-only, compressed voices) when `battery_soc` falls below 25% or PV forecast dips under 150 W average for the next 30 minutes.
+- Balanced mode unlocks translator quality upgrades and multi-lingual whisper models; Performance mode additionally wakes a remote GPU worker (Wake-on-LAN) so bulk menu updates, on-device fine-tuning, or analytics jobs run while sunlight is abundant.
+- Staff receive inline prompts suggesting deferrals when a guest triggers heavy operations (model updates, translation pack syncs). Overrides are permitted but logged so policy tuning can revisit edge cases, and kiosk UI copy reassures guests that core ordering remains available.
+
+UI, hardware, and resilience:
+- The kiosk exposes a press-and-hold control with live transcript overlays (language badges + translation) and mirrors every change in the cart panel. Touch alternatives exist for all prompts, and the UI surfaces fallback status (“Using legacy upload” cues) when automatic downgrades occur.
+- Recommended hardware includes a directed USB mic or array, audible speakers, and active Pi cooling; background music should duck during capture. Telemetry flags repeated VAD/STT errors for crew dashboards.
+
+Telemetry, testing, and acceptance:
+- Prometheus counters and histograms track active peers, transcript latency, TTS start time, fallback activations, and clarification rates. Alerts fire if fallback share >20% or P95 completion exceeds 4 s.
+- E2E tests replay canned multilingual audio plus noisy samples on Pi hardware; success criteria: ≥95% of first-attempt orders succeed without crew intervention, and remaining cases resolve via clarifications or touch flows.
+
+Takeaway: A self-contained kiosk unlocks Fluxibri in physical venues while staying faithful to offline, energy-aware DNA.
+7. CLI/TUI Observability & Resilience
 Reliable installation and operations flows are core requirements: users must always see what is happening, and be able to stop it safely
 GitHub
 . To that end, Fluxibri includes a rich CLI/TUI (text-based UI) with strong observability and control features. Scope (Release-Gated Features):
@@ -271,7 +313,7 @@ GitHub
 Takeaway: Observability is considered a first-class product feature. A resilient TUI with robust logging and control reduces ambiguity in failures, speeds up support/diagnosis, and aligns with Fluxibri’s local-first, developer-friendly ethos
 GitHub
 .
-7. Honey Badger Orchestrator (Energy-Aware Scheduler)
+8. Honey Badger Orchestrator (Energy-Aware Scheduler)
 A vigilant hummingbird now conducts every wingbeat across the cluster.
 
 The Honey Badger orchestrator graduates from “optional helper” to the mandatory nerve center for all inference traffic. Every client, kiosk, or batch job enters through this always-on coordinator so it can fuse routing, sharding, and policy in one place. That central vantage point lets Honey Badger reason about two complementary distribution modes:
@@ -328,7 +370,7 @@ Incident Response: Key events and errors are logged centrally (and potentially s
 GitHub
  (for instance, adding monitoring or adjusting thresholds to prevent recurrence).
 In essence, Honey Badger ensures Fluxibri is robust and energy-sensible – it won’t drain your battery overnight or crash without graceful recovery.
-8. Models & Quality Evaluation
+9. Models & Quality Evaluation
 Fluxibri is model-agnostic but comes with a set of default models tuned for local deployment. These include smaller LLMs and specialized models that balance performance and efficiency:
 Category	Model & Size	Rationale (Edge Suitability)
 Small LLM (SLM)	Gemma 2B / 7B (Google)	Low resource consumption, multilingual; runs on devices with 8–16 GB RAM
@@ -367,7 +409,7 @@ GitHub
 . The goal is to run benchmarks weekly and track trends. Any regression in core metrics (accuracy or efficiency dropping below targets) will block releases until fixed
 GitHub
 . This ensures that as we add features like Warp-Core, we maintain or improve the key KPIs over time.
-9. Security & Privacy
+10. Security & Privacy
 Security is paramount for a local AI platform, and privacy is a key selling point of Fluxibri. The system is designed to minimize data exposure and follow best practices:
 Data Boundaries: By default, all data stays local on the Fluxibri node. No user data (documents, queries, embeddings, etc.) is sent to external servers. Any integration that requires external calls (e.g. using an online API or a cloud model) will be disabled by default and clearly require user opt-in
 GitHub
@@ -394,7 +436,7 @@ GitHub
 GitHub
 . (Since Fluxibri can be self-hosted by different parties, compliance ultimately falls to the operator, but the software will make it easier to comply.)
 In summary, Fluxibri treats local-first as not just an efficiency goal but a security principle: the user’s data remains in their hands, and every reasonable measure is taken to prevent leaks or unauthorized access.
-10. User Experience & Configuration
+11. User Experience & Configuration
 While Fluxibri is a backend platform, attention is given to user experience for developers and tinkerers configuring the system:
 Primary Interfaces: The Command-Line Interface (CLI) and the VS Code “Cline” extension are the main ways users interact with Fluxibri
 GitHub
@@ -428,7 +470,7 @@ GitHub
 GitHub
 .
 Overall, although Fluxibri is an advanced system, our goal is to make it as easy as running any modern developer tool – a clean CLI experience, clear documentation, and safe defaults that showcase the product’s value quickly.
-11. Distribution & DevOps
+12. Distribution & DevOps
 For Fluxibri to succeed as an open platform, it needs robust distribution and development practices:
 Installation Methods: Initially, a scripted installation will handle dependencies on Linux (Ubuntu). This includes installing Go (for building from source if needed), required C libraries (for CGO components like CUDA), Redis, etc. The one-liner script should set up a fresh machine into a working Fluxibri node
 GitHub
@@ -452,7 +494,7 @@ GitHub
 . Each release publishes artifacts for both architectures, and our internal Docker registry holds multi-arch manifests so docker pull fluxibri:latest works on Raspberry Pis as well as PCs.
 Release Management: We adopt semantic versioning starting from v0.x. “Nightly” or dev channel builds might be provided for testers. A stable 1.0 release (see Roadmap) will mark the point of production readiness.
 From a DevOps standpoint, Fluxibri aims to be cloud-native in design (containerized, CI-tested) even though it’s running on the edge. This ensures reliability and ease of maintenance for users deploying it on their own hardware.
-12. Legal & Governance
+13. Legal & Governance
 Fluxibri touches on licensing (open source and model licenses) and is exploring a unique organizational model:
 Licensing (Software & Models): The core Fluxibri code will be released under Apache 2.0 (an OSI-approved open license with a patent use grant)
 GitHub
@@ -473,7 +515,7 @@ GitHub
 . While the co-op is being formalized, project governance will be maintained via a core team, with an open RFC (request for comments) process for major changes.
 Stakeholders: Key stakeholders include the founding team, early adopter node operators, partners in the energy sector (who might integrate Fluxibri with home battery systems or smart grids), open-source contributors, and possibly research institutions interested in energy-aware AI. We will maintain a contributors list and recognize significant contributions both technically and in community building.
 Legal risk management (such as dealing with any regulatory requirements for running AI models locally, or export restrictions on certain model weights) will be tracked, but at this stage, no blocking legal issues are known.
-13. Risks & Roadmap
+14. Risks & Roadmap
 Bringing Fluxibri to fruition involves addressing several risks and tracking a clear roadmap of milestones: Key Technical Risks & Mitigations:
 GPU Decode Bottleneck: Warp-Core’s efficiency relies on GPU acceleration (nvJPEG + cuFFT) for decoding vectors. If GPU support isn’t available or those libraries underperform, retrieval could slow down. Mitigations: Ensure a CPU fallback path (perhaps using SIMD optimized JPEG decoding) is always available
 GitHub

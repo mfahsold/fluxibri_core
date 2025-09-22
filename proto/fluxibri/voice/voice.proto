@@ -83,6 +83,8 @@ message AudioChunk {
   bool last = 3;              // true if this is the final chunk
   int32 sample_rate_hz = 4;   // e.g., 16000
   int32 channels = 5;         // e.g., 1 (mono)
+  string conversation_id = 6; // optional: session identifier
+  string language_hint = 7;   // optional: ISO language hint from client
 }
 
 message TranscriptEvent {
@@ -90,6 +92,8 @@ message TranscriptEvent {
   bool final = 2;     // true when the segment/utterance is final
   float start = 3;    // optional: segment start
   float end = 4;      // optional: segment end
+  string conversation_id = 5; // echoes the conversation/session id
+  string language = 6;        // detected or hinted ISO language code
 }
 
 message OrderItem {

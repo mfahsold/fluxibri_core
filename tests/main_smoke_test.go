@@ -13,6 +13,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"k8s.io/apimachinery/pkg/util/wait"
 )
 
@@ -22,6 +23,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("RUN_SMOKE_TESTS", "1")
 	os.Setenv("RUN_DEVSTACK_TESTS", "1")
 	_ = os.Unsetenv("SKIP_INTEGRATION_TESTS")
+	_ = logging.InitFromEnv("info")
 
 	if _, err := exec.LookPath("docker"); err == nil {
 		name := config.RedisContainerName()

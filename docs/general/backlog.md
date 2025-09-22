@@ -13,6 +13,8 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use
 - 🔗 Review the founder network on [Foundersbase](https://www.founderio.com/de) for potential mentors and collaborators.
 - 🌱 Track renewable energy news from [Startup City Hamburg](https://startupcity.hamburg/trends-and-topics/renewable-energies) to inspire sustainability features.
+- ☀️ Blueprint the solar-aware service loop: capture pv_w and battery_soc from balcony arrays, feed Honey Badger forecasts, and note doc updates for kiosk & worker orchestration.
+- 🎟️ Document Fluxi Kiosk’s off-grid dance: spell out voice/queue throttles, kiosk UX prompts, and user-facing deferral advice when clouds pinch the budget.
 
 ## High Priority Performance Nectar
 *A hummingbird's quick heartbeat fuels these bursts of speed.*
@@ -509,6 +511,7 @@ with a `strings.Builder` for fewer allocations. The
 
 - **Blue-ocean quadrant analysis** highlights how no rival unites CPU, GPU and mobile targets with real-time energy budgeting. Fluxibri can seize this gap by coupling cross-device scheduling with live power constraints.
 - Benchmark gonum-based PCA in `warpstore` and compare against a GPU SVD implementation.
+- **Solar symphony scheduling** blends PV forecasts, Honey Badger mode gates, and kiosk preemption heuristics so Eco/Balanced/Performance profiles match real surplus windows.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*

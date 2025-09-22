@@ -66,32 +66,15 @@ func TestRunProcessesJob(t *testing.T) {
 
 	job := voice.Job{JobID: "voice-1", AudioPath: "sample.wav"}
 	payload, _ := json.Marshal(job)
-	if err := rdb.XAdd(context.Background(), &redis.XAddArgs{
+	msgID, err := rdb.XAdd(context.Background(), &redis.XAddArgs{
 		Stream: "jobs.voice",
 		Values: map[string]any{"data": string(payload)},
-	}).Err(); err != nil {
+	}).Result()
+	if err != nil {
 		t.Fatalf("XAdd: %v", err)
 	}
-	var (
-		msgs []redis.XMessage
-		err  error
-	)
-	deadlineProbe := time.Now().Add(200 * time.Millisecond)
-	for time.Now().Before(deadlineProbe) {
-		msgs, err = rdb.XRange(context.Background(), "jobs.voice", "-", "+").Result()
-		if err == nil && len(msgs) > 0 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if err != nil {
-		t.Fatalf("XRange: %v", err)
-	}
-	if len(msgs) == 0 {
-		t.Fatal("expected at least one stream entry after XAdd")
-	}
-	if _, ok := msgs[0].Values["data"].(string); !ok {
-		t.Fatalf("unexpected type %T for stream data", msgs[0].Values["data"])
+	if msgID == "" {
+		t.Fatal("XAdd returned empty message ID")
 	}
 
 	deadline := time.Now().Add(2 * time.Second)

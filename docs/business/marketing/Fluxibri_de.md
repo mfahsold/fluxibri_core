@@ -11,6 +11,17 @@ Fluxibri – Energiebewusste KI. Lokal. Privat. Erneuerbar.
 Dieses Dokument sammelt die urspruenglichen deutschen Abschnitte aus `Fluxibri.md`.
 <!-- German translation of the branding research -->
 
+## Energiebewusste Serviceplattform
+*Ein Flux-Kolibri spürt die Sonne im Gefieder und zählt jedes Watt.*
+
+Fluxibri koppelt lokale Photovoltaik-Anlagen – vom Balkonkraftwerk bis zum Nachbarschaftsspeicher – direkt an den KI-Stack. Sensoren und Smart-Meter liefern kontinuierlich `pv_w`, `battery_soc` und Inverterdaten. Ein Forecast-Layer mischt Wetterprognosen, Verbrauchsmuster und Standortinformationen, sodass Honey Badger das verfügbare Strombudget für die nächsten Minuten und Stunden abschätzen kann.
+
+Der Energy Manager übersetzt diese Vorhersage in Eco-, Balanced- oder Performance-Modi. In Eco priorisiert Fluxibri pico/micro-Worker, verdichtet Modelle und verschiebt stromhungrige Aufgaben. Balanced erlaubt hochwertige Übersetzungen und Standard-GPU-Inferenz. Performance nutzt Überschussstrom, startet per Wake-on-LAN größere Worker oder lädt KV-Caches vor. Nutzer sehen im TUI konkrete Hinweise („Batch-Analyse auf Sonnenfenster verschieben?“) und behalten die Entscheidungshoheit.
+
+Der Fluxi Kiosk verdeutlicht die Idee: Ein Raspberry Pi 5 bedient offline-first Sprachbestellungen, während Fluxibri die Sprachpipeline dynamisch auf Energieverfügbarkeit abstimmt. Spontane Fein-Tunings oder große Sync-Jobs werden auf sonnige Zeitfenster vertagt oder in reduzierter Qualität ausgeführt, ohne dass die Kernbestellung stockt.
+
+Takeaway: Fluxibri verbindet Solardaten und KI-Orchestrierung zu einer Plattform, die Leistung nur dann hochfährt, wenn das lokale Netz es erlaubt – und damit Kosten wie CO₂ spart.
+
 ## 5. Logo-Ideen im retro-modernen Stil
 
 Für _Fluxibri_ lässt sich ein markantes Logo entwickeln, das die oben genannten Assoziationen einfängt. Gewünscht ist ein **retro-modern inspiriertes Design**, also eine Verbindung aus minimalistischer Moderne und verspielten Retro-Anklängen. Einige Konzeptvorschläge:
