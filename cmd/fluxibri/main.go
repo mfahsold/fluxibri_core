@@ -1159,15 +1159,16 @@ func fileExists(p string) bool {
 }
 
 func ensureStackImages(upVerbose bool, role, controller, platforms string) error {
-	tag := strings.TrimSpace(os.Getenv("TAG"))
-	if tag == "" {
-		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
-			tag = strings.TrimSpace(string(out))
-		}
-		if tag == "" {
-			tag = "latest"
-		}
-		_ = os.Setenv("TAG", tag)
+	githash := strings.TrimSpace(string(mustCmdOutput(exec.Command("git", "rev-parse", "--short", "HEAD"))))
+	if githash == "" {
+		githash = "latest"
+	}
+	currentTag := strings.TrimSpace(os.Getenv("TAG"))
+	tag := githash
+	if currentTag != "" && currentTag != githash {
+		tag = currentTag
+	} else {
+		_ = os.Setenv("TAG", githash)
 	}
 	registry := activeRegistry()
 	missing := missingStackImages(registry, tag)
@@ -1183,6 +1184,14 @@ func ensureStackImages(upVerbose bool, role, controller, platforms string) error
 		return err
 	}
 	return nil
+}
+
+func mustCmdOutput(cmd *exec.Cmd) []byte {
+	out, err := cmd.Output()
+	if err != nil {
+		return []byte{}
+	}
+	return out
 }
 
 func activeRegistry() string {

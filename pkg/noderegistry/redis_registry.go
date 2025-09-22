@@ -43,16 +43,16 @@ func (r *RedisRegistry) Register(name, ip, mac string) error {
 	}
 
 	ctx := context.Background()
+	upperMAC := strings.ToUpper(mac)
 
 	// check for duplicate IP/MAC
 	if other, err := r.rdb.HGet(ctx, ipMapKey, ip).Result(); err == nil && other != "" && other != name {
 		return errors.New("duplicate IP")
 	}
-	if other, err := r.rdb.HGet(ctx, macMapKey, strings.ToUpper(mac)).Result(); err == nil && other != "" && other != name {
+	if other, err := r.rdb.HGet(ctx, macMapKey, upperMAC).Result(); err == nil && other != "" && other != name {
 		return errors.New("duplicate MAC")
 	}
 
-	upperMAC := strings.ToUpper(mac)
 	// fetch previous values to clean maps
 	prev, _ := r.rdb.HGetAll(ctx, nodeKey(name)).Result()
 	pipe := r.rdb.TxPipeline()
