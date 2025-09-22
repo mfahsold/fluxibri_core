@@ -34,6 +34,7 @@ updated: 2025-09-22
 
 ## Conventions & Patterns
 - **Documentation Style:** Technical docs are concise and direct; marketing pages may open with a short hummingbird hook. See `docs/technical/guides/Writing_Style_Guide.md`.
+- **Front matter:** Every Markdown file must start with YAML front matter containing `title`, `summary`, and `updated` (YYYY-MM-DD). Update `updated` on edits. The `check-front-matter` hook enforces this and requires English text.
 - **Changelog:** For any substantive change, add an entry to `CHANGELOG.md` under `[Unreleased]`.
 - **AI/LLM Agents:**
   - Always read and follow `AGENTS.md` before making changes.

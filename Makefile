@@ -148,3 +148,25 @@ clean:
 	rm -f $(LLAMA_CACHE)
 
 all: deps check-llama bindings build-only test-only
+
+# -------------------------------
+# TUI helpers
+# -------------------------------
+
+.PHONY: tui tui-quick
+
+# Launch the Fluxibri TUI (uses built binary when present, otherwise go run)
+tui:
+	@if [ -x ./fluxibri ]; then \
+		./fluxibri up; \
+	else \
+		go run ./cmd/fluxibri up; \
+	fi
+
+# Run preflight and jump into Quick Up in one go
+tui-quick:
+	@if [ -x ./fluxibri ]; then \
+		./fluxibri up --preflight --quick; \
+	else \
+		go run ./cmd/fluxibri up --preflight --quick; \
+	fi

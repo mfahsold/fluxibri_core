@@ -25,6 +25,10 @@ See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-de
 *A hummingbird perches on your desktop.* Start the [Desktop Docs Viewer](docs/technical/guides/Desktop_Viewer_Guide.md) to browse everything offline. It's the recommended way to explore the documentation without a local server.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
+## Documentation
+
+- All Markdown pages must start with YAML front matter including `title`, `summary`, and `updated` (YYYY-MM-DD). Update `updated` whenever you change the page. The pre-commit hook `check-front-matter` enforces this.
+
 ## Architecture Overview
 
 <img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />

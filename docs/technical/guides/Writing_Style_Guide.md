@@ -44,8 +44,15 @@ Good typography makes the writing style effortless to read.
 - Weights: 400/500/700 only for UI/docs unless a special display need exists.
 - Scale: Base body at 1rem with a modular ratio ~1.333 for headings.
 - Line length: target ~70ch; line height 1.5–1.6 for body and 1.2–1.3 for headings.
-- Links: Keep underlines; color alone is not sufficient.
+- Links: Keep underlines; color alone is not sufficient. Prefer a visible underline (`text-underline-offset: 2px`).
 - Code: Use mono at ~0.875rem, with responsive overflow.
+
+Authoring tips:
+
+- Headings: Use sentence case unless a proper noun requires capitalization.
+- Avoid ALL CAPS in running text; use weight/size for emphasis instead of letter‑spacing gimmicks.
+- Numbers in tables: prefer tabular numerals (`font-variant-numeric: tabular-nums`).
+- Punctuation: use en dash (–) for ranges and em dash (—) for breaks; avoid double hyphens.
 
 Details and CSS examples:
 - Global system: see [Global Typography Guidelines](./Global_Typography_Guidelines.md).
