@@ -16,6 +16,7 @@ updated: 2025-09-05
 - `fluxibri ask` — send a quick prompt through the Orchestrator
   - Flags: `--translate`, `--timeout <sec>`
 - `fluxibri energy mode --mode <eco|balanced|performance>` — set the Orchestrator energy mode
+- `fluxibri energy budget --set <value>` — push a new global power budget to Honey Badger
 - `fluxibri wol --mac <MAC> --ip <IP>` — send a magic packet via Orchestrator to wake a worker
 
 ## Backends
@@ -31,4 +32,3 @@ updated: 2025-09-05
 - `CTX_STORE` selects the retriever store (`redissearch` default; `memvid` opt‑in with a built index).
 
 Takeaway: Keep the CLI within reach—health checks, a one‑liner to ask, and a simple flag to switch CPU/GPU backends make day‑to‑day work fast and predictable.
-
