@@ -11,6 +11,8 @@ importance: 9
 
 Fluxibri orchestrates small language model workers on everyday hardware. The flock now folds in the Speakeasy voice pipeline so offline kiosks can whisper, translate and answer while staying energy-aware.
 
+This page is the canonical root for all documentation. Each area below links to its own index so you always land on the latest overview first.
+
 Start with the [Quickstart section](../README.md#quickstart) in the repository root to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
 This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
@@ -98,6 +100,15 @@ MICRO_MODEL_PATH=${MODEL_CACHE}/other-gemma/other-gemma-Q4_K_M.gguf
 ```
 
 Then continue with the [Onboarding Overview](onboarding/README.md) when you need a custom build or cross‑compilation. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
+
+## Indexes
+
+- Technical: technical/README.md — concepts, guides, apps, tools, research
+- Business: business/README.md — marketing, strategy, finance, community PV
+- Onboarding: onboarding/README.md — getting started flow
+- General: general/README.md — backlog, status, background notes
+- Plans: plans/README.md — scoped plans and questions
+- Status: general/status/README.md — reports and developer logs
 
 ## Folder layout
 
