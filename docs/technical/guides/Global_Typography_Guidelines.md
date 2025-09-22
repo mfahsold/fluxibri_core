@@ -1,7 +1,7 @@
 ---
 title: Global Typography Guidelines
 summary: A Noto‑based, global typography system for Fluxibri apps and docs.
-updated: 2025-09-22
+updated: 2025-09-24
 ---
 
 *A small hummingbird balances grace and clarity in each letterform.*
@@ -81,6 +81,17 @@ Takeaway: Control ch‑width and line height to maintain a calm, even text textu
 - Standardize on 400/500/700. Avoid expanding the palette unless necessary for display work.
 - Variable axes (wght, wdth, opsz) are available; prefer size and spacing adjustments before adding more weights.
 
+Weight map (names → numeric):
+
+- Thin 100 · Extra Light 200 · Light 300 · Regular 400 · Medium 500 · Semi Bold 600 · Bold 700 · Extra Bold 800 · Black 900
+
+Optical sizing and tracking:
+
+- Enable optical sizing when available: `font-optical-sizing: auto;` (or set `"opsz"` via `font-variation-settings`).
+- Headlines may benefit from subtle tracking; favor restraint:
+  - Large serif headings: `letter-spacing: -0.005em` to `0em`.
+  - All‑caps or small labels: `letter-spacing: 0.02em` (avoid all‑caps in running text).
+
 Takeaway: Limit weight diversity to reduce visual noise and payload size.
 
 ## International Coverage
@@ -130,6 +141,8 @@ body {
   line-height: 1.6;
   color: var(--color-text);
   background: var(--color-bg);
+  font-kerning: normal;
+  font-optical-sizing: auto; /* use opsz axis when available */
 }
 
 .prose {
@@ -138,19 +151,27 @@ body {
   padding: 1rem;
 }
 
-h1, h2, h3 { font-family: var(--font-serif); line-height: 1.2; }
+h1, h2, h3 { font-family: var(--font-serif); line-height: 1.2; letter-spacing: -0.005em; }
 h1 { font-size: 3.75rem; font-weight: 700; margin-bottom: 1rem; }
 h2 { font-size: 3rem;   font-weight: 700; margin-bottom: 0.75rem; }
 h3 { font-size: 2.25rem; font-weight: 600; margin-bottom: 0.50rem; }
-h4 { font-family: var(--font-sans); font-size: 1.75rem; font-weight: 500; }
+h4 { font-family: var(--font-sans); font-size: 1.75rem; font-weight: 500; letter-spacing: 0em; }
 h5 { font-size: 1.5rem;  font-weight: 400; }
 h6 { font-size: 1.25rem; font-weight: 400; }
 
 code, pre { font-family: var(--font-mono); font-size: 0.875rem; }
 pre { background: #F5F5F5; padding: 0.5rem 0.75rem; border-radius: 4px; overflow: auto; }
+
+/* Link affordances */
+a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 0.08em; }
 ```
 
 Takeaway: Use CSS variables for families and sizes, subset fonts by script, and cap text blocks by `ch` width.
+
+### Production font hosting
+- Self-host fonts in production for privacy, availability, and performance (WOFF2 only).
+- Docs pipeline: run `scripts/bootstrap/get_fonts.sh` to download Noto WOFF2 files and generate `docs/assets/css/fonts.css` with local `@font-face` rules. `mkdocs.yml` already includes this CSS.
+- Avoid CDN font dependencies in production builds; CDNs are acceptable for quick demos/tests only.
 
 ## Accessibility and Contrast
 *Iridescent clarity—letters shine only when contrast sings.*
@@ -158,6 +179,11 @@ Takeaway: Use CSS variables for families and sizes, subset fonts by script, and 
 - Contrast ratios: meet WCAG 2.1 AA — 4.5:1 for normal text and 3:1 for large text (≥ 24px regular or ≥ 19px bold).
 - Link affordance: keep underlines for links; color alone is not sufficient.
 - Focus states: ensure visible focus outlines remain legible against text/background.
+
+Dark mode considerations:
+
+- Increase underline thickness slightly if needed to maintain visibility on darker backgrounds.
+- Verify contrast for brand link colors in both themes; adjust hues rather than dropping underlines.
 
 Takeaway: Honor contrast and affordances to keep every song audible for all.
 
@@ -184,6 +210,9 @@ Takeaway: Fluid steps reduce media queries and keep hierarchy stable on every de
 ```css
 .prose { hyphens: auto; overflow-wrap: anywhere; }
 html:lang(de) .prose { hyphens: auto; }
+/* Avoid hyphenation for CJK; prefer graceful line breaks */
+html:lang(ja) .prose, html:lang(zh) .prose, html:lang(ko) .prose { hyphens: none; }
+html:lang(ja) .prose, html:lang(zh) .prose, html:lang(ko) .prose { word-break: normal; }
 ```
 
 Takeaway: Per‑script tweaks keep readability high without fragmenting the system.
@@ -198,6 +227,7 @@ Takeaway: Per‑script tweaks keep readability high without fragmenting the syst
 ```css
 .num { font-variant-numeric: tabular-nums; }
 pre code { display: block; overflow-x: auto; }
+code { font-variant-ligatures: none; }
 ```
 
 Takeaway: Enable numeric features where alignment matters; keep code readable and scannable.
@@ -219,5 +249,7 @@ Takeaway: Validate readability and coverage in the UI you ship, then ship only t
 - Align that CSS with these guidelines: set body to Noto Sans, H1–H3 to Noto Serif Display, and code to Noto Sans Mono/Roboto Mono.
 - Prefer underlined links, comfortable line height, and a body text size of 1rem.
 - For long‑form pages, cap readable width around ~70ch where feasible; avoid forcing narrow widths on navigation/layout containers.
+
+Versioning note: Fluxibri standardizes on recent variable Noto releases (e.g., Noto Sans 2.015, Noto Serif Display 2.009, Noto Sans Mono 2.014). Keep fonts updated to benefit from coverage and hinting improvements.
 
 Takeaway: Centralize type tokens in `docs/assets/css/custom.css` and keep the docs site consistent with the global type system.

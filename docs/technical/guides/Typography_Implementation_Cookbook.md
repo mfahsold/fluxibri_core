@@ -14,6 +14,8 @@ This cookbook turns the Global Typography Guidelines into concrete steps for pro
   - Download variable fonts (WOFF2) for: Noto Sans, Noto Serif Display, Noto Sans Mono.
   - Subset per script (Latin, CJK, Arabic, Devanagari, …) and define `unicode-range` to ship only needed glyphs.
   - Use `font-display: swap` and cache aggressively.
+  - Production policy: self‑host only — do not rely on external CDNs in production.
+  - Docs pipeline: run `scripts/bootstrap/get_fonts.sh` to fetch WOFF2 locally and generate `docs/assets/css/fonts.css`.
 
 - CDN for quick starts (can be swapped for self‑hosting later):
 
@@ -57,22 +59,28 @@ This cookbook turns the Global Typography Guidelines into concrete steps for pro
 }
 
 html { font-size: 100%; }
-body { font: 400 var(--fs-base)/var(--lh-body) var(--font-sans); color: var(--text); background: var(--bg); }
+body {
+  font: 400 var(--fs-base)/var(--lh-body) var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  font-kerning: normal;
+  font-optical-sizing: auto; /* use opsz axis when available */
+}
 
 h1, h2, h3 { font-family: var(--font-serif); line-height: var(--lh-head); }
-h1 { font-size: var(--fs-h1); font-weight: 700; }
-h2 { font-size: var(--fs-h2); font-weight: 700; }
-h3 { font-size: var(--fs-h3); font-weight: 600; }
+h1 { font-size: var(--fs-h1); font-weight: 700; letter-spacing: -0.005em; }
+h2 { font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.005em; }
+h3 { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.003em; }
 h4 { font-family: var(--font-sans); font-weight: 500; font-size: var(--fs-h4); }
 h5 { font-weight: 400; font-size: var(--fs-h5); }
 h6 { font-weight: 400; font-size: var(--fs-h6); }
 
 .prose { max-width: 70ch; margin-inline: auto; padding: 1rem; }
 
-a { color: var(--link); text-decoration: underline; }
+a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 0.08em; }
 a:hover { color: var(--link-hover); }
 
-code, pre { font-family: var(--font-mono); font-size: 0.875rem; }
+code, pre { font-family: var(--font-mono); font-size: 0.875rem; font-variant-ligatures: none; }
 pre { background: #F5F5F5; padding: .5rem .75rem; border-radius: 4px; overflow: auto; }
 
 .num { font-variant-numeric: tabular-nums; }
@@ -105,6 +113,13 @@ Self‑hosted example (Latin + Arabic + CJK, illustrative ranges):
 }
 ```
 
+Optical size (opsz) tuning when needed:
+
+```css
+/* Example: slightly increase optical size for small text in dense UIs */
+small { font-variation-settings: "opsz" 14; }
+```
+
 ## 4) MkDocs integration (docs site)
 
 - Add tokens to `docs/assets/css/custom.css` or a new CSS file via `mkdocs.yml` → `extra_css`.
@@ -133,6 +148,6 @@ Self‑hosted example (Latin + Arabic + CJK, illustrative ranges):
 - [ ] Per‑script subsets with `unicode-range`
 - [ ] WCAG contrast and link underlines verified
 - [ ] Numbers in tables use `tabular-nums`
+- [ ] Optical sizing enabled where supported (`font-optical-sizing: auto`)
 
 Takeaway: Define tokens once, subset thoughtfully, and keep the weight palette small. Everything else becomes maintainable by design.
-

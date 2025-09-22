@@ -20,6 +20,15 @@ This document is the single source of truth for AI/LLM agents contributing to Fl
 - Static checks: Prefer `make static` for vet + staticcheck; it skips CGO‑gated packages if llama isn’t present.
 
 ## Documentation and Style
+- Front matter: Every Markdown file must start with YAML front matter containing `title`, `summary`, and `updated` (YYYY-MM-DD). Update `updated` with each substantive edit. The `check-front-matter` pre-commit hook enforces these fields and requires English text.
+  - Minimal example:
+    ```yaml
+    ---
+    title: "Page Title"
+    summary: One-sentence purpose of the page
+    updated: 2025-09-22
+    ---
+    ```
 - Language: Write all docs in English unless a translation is explicitly required.
 - Tone: Follow the Writing Style Guide. Marketing pages may open with a short poetic hook; technical docs should be direct and concise.
 - References: See `docs/technical/guides/Writing_Style_Guide.md` and `docs/business/marketing/Flux_Brand_Vision.md`.

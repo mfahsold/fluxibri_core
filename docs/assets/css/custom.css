@@ -1,5 +1,5 @@
 /* Global type system: Noto Sans (body), Noto Serif Display (headings), Noto Sans Mono (code) */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wdth,wght@75..125,100..900&family=Noto+Serif+Display:opsz,wght@8..72,100..900&family=Noto+Sans+Mono:wght@400..700&display=swap');
+/* Local hosting: scripts/bootstrap/get_fonts.sh writes assets/css/fonts.css with @font-face rules. */
 
 :root {
   /* Brand colors */
@@ -11,9 +11,9 @@
   --text: #F5F5F1;
 
   /* Typography tokens */
-  --font-sans: "Noto Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Noto Serif Display", "Noto Serif", Georgia, serif;
-  --font-mono: "Noto Sans Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Noto Sans Local", "Noto Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif Display Local", "Noto Serif Display", "Noto Serif", Georgia, serif;
+  --font-mono: "Noto Sans Mono Local", "Noto Sans Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --fs-base: 16px;  /* body */
   --lh-body: 1.6;
   --lh-head: 1.2;
@@ -23,6 +23,8 @@ body {
   background: linear-gradient(180deg, var(--bg-start), var(--bg-end));
   color: var(--text);
   font: 400 var(--fs-base)/var(--lh-body) var(--font-sans);
+  font-kerning: normal;
+  font-optical-sizing: auto; /* use opsz axis when available */
   background-size: 400% 400%;
   animation: gradientShift 20s ease infinite;
 }
@@ -42,6 +44,8 @@ body {
 a {
   color: var(--accent);
   text-decoration: underline; /* keep underlines per accessibility guidance */
+  text-underline-offset: 2px;
+  text-decoration-thickness: 0.08em;
 }
 
 a:hover { color: var(--magenta); }
@@ -58,6 +62,7 @@ h1, h2, h3 {
   font-family: var(--font-serif);
   font-weight: 700;
   line-height: var(--lh-head);
+  letter-spacing: -0.005em;
   /* brand accent: gradient ink effect on headings */
   background: linear-gradient(90deg, var(--accent), var(--magenta));
   -webkit-background-clip: text;
