@@ -38,6 +38,24 @@ var (
 		Help:    "Latency between wake-word activation and completed transcript",
 		Buckets: []float64{0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 13},
 	}, []string{"worker"})
+	VoiceStreamsActive = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "voice_streams_active",
+		Help: "Active duplex voice streams by transport",
+	}, []string{"transport"})
+	VoiceStreamFirstPartialLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "voice_stream_first_partial_seconds",
+		Help:    "Time from stream start until first transcript is emitted",
+		Buckets: []float64{0.1, 0.25, 0.5, 1, 1.5, 2, 3, 5},
+	}, []string{"transport"})
+	VoiceStreamCompletionLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "voice_stream_completion_seconds",
+		Help:    "Time from stream start until final transcript delivery",
+		Buckets: []float64{0.25, 0.5, 1, 1.5, 2, 3, 5, 8, 13},
+	}, []string{"transport"})
+	VoiceFallbacks = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "voice_stream_fallback_total",
+		Help: "Count of voice streaming fallbacks by reason",
+	}, []string{"reason"})
 	JobsScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "orchestrator_jobs_scheduled_total",
 		Help: "Jobs assigned to workers by the orchestrator",
@@ -152,6 +170,10 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			VoiceWakeEvents,
 			VoiceWakeTimestamp,
 			VoiceWakeLatency,
+			VoiceStreamsActive,
+			VoiceStreamFirstPartialLatency,
+			VoiceStreamCompletionLatency,
+			VoiceFallbacks,
 			JobsScheduled,
 			ModelSyncs,
 			PromptChars,

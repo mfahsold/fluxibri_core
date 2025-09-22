@@ -157,6 +157,17 @@ func TestRunCheckEnvFile(t *testing.T) {
 		t.Fatalf("write pc: %v", err)
 	}
 
+	oldClient := http.DefaultClient
+	http.DefaultClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       http.NoBody,
+			Request:    r,
+		}, nil
+	})}
+	defer func() { http.DefaultClient = oldClient }()
+
 	_, ldflags, err := config.LlamaFlags()
 	if err != nil {
 		t.Fatalf("llama flags: %v", err)

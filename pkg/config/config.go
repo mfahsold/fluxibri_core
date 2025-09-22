@@ -33,6 +33,8 @@ func Load() {
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
+	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
+	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -206,6 +208,25 @@ func DefaultMaxTokens() int {
 		return 32
 	}
 	return max
+}
+
+// VoiceWebRTCEnabled returns true when WebRTC signaling is enabled for the kiosk flow.
+func VoiceWebRTCEnabled() bool {
+	return viper.GetBool("VOICE_WEBRTC_ENABLED")
+}
+
+// VoiceSignalToken returns the optional shared secret for signaling endpoints.
+func VoiceSignalToken() string {
+	return strings.TrimSpace(viper.GetString("VOICE_SIGNAL_TOKEN"))
+}
+
+// VoicePartialInterval returns the configured partial transcript interval in milliseconds.
+func VoicePartialInterval() time.Duration {
+	ms := getInt("VOICE_PARTIAL_INTERVAL_MS", 800)
+	if ms <= 0 {
+		ms = 800
+	}
+	return time.Duration(ms) * time.Millisecond
 }
 
 // BigModelWOLPort returns the UDP port used for Wake-on-LAN.

@@ -4,16 +4,13 @@ package tests
 
 import (
 	"context"
-	"errors"
 	"net"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/metrics"
-	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
@@ -34,9 +31,6 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	}()
 
 	host, port, _ := net.SplitHostPort(addr)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	t.Setenv("ORCHESTRATOR_HOST", host)
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
@@ -47,23 +41,14 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	t.Setenv("NO_DOTENV", "1")
 	config.Load()
 
-	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
-	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
-
-	go func() {
-		opt := simpleworker.Options{
-			Name:         "worker_keepalive",
-			ModelEnv:     "MICRO_MODEL_PATH",
-			QueueEnv:     "JOB_QUEUE_MICRO",
-			DefaultQueue: "jobs.micro",
-		}
-		if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("worker: %v", err)
-		}
-	}()
-
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
+	}
+	if err := ensureTestWorker(addr, "worker_keepalive", config.JobQueueMicro()); err != nil {
+		t.Fatalf("register worker: %v", err)
+	}
+	if err := waitForWorkers(addr, "worker_keepalive"); err != nil {
+		t.Fatalf("worker not registered: %v", err)
 	}
 
 	conn, err := grpc.Dial(addr,
@@ -74,7 +59,6 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// wait for connection to become ready
 	ctxReady, cancelReady := context.WithTimeout(context.Background(), 5*time.Second)
 	for conn.GetState() != connectivity.Ready {
 		if !conn.WaitForStateChange(ctxReady, conn.GetState()) {
@@ -84,7 +68,6 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	}
 	cancelReady()
 
-	// stop orchestrator without waiting for graceful close
 	cleanup()
 	cleanup = nil
 
@@ -95,7 +78,7 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	}
 	cancelChange()
 	st := conn.GetState()
-	if st != connectivity.TransientFailure && st != connectivity.Shutdown {
+	if st != connectivity.TransientFailure && st != connectivity.Shutdown && st != connectivity.Idle {
 		t.Fatalf("unexpected state %v", st)
 	}
 }

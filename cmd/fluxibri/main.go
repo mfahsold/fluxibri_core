@@ -1102,6 +1102,9 @@ func runQuickUp(upVerbose bool, role, controller string, platforms string) error
 			return nil
 		}
 	}
+	if err := ensureStackImages(upVerbose, role, controller, platforms); err != nil {
+		return err
+	}
 	if upVerbose {
 		fmt.Printf("[up] Step 3: Starting stack with existing images (role=%s) …\n", role)
 	}
@@ -1153,6 +1156,82 @@ func fileExists(p string) bool {
 		return true
 	}
 	return false
+}
+
+func ensureStackImages(upVerbose bool, role, controller, platforms string) error {
+	tag := strings.TrimSpace(os.Getenv("TAG"))
+	if tag == "" {
+		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+			tag = strings.TrimSpace(string(out))
+		}
+		if tag == "" {
+			tag = "latest"
+		}
+		_ = os.Setenv("TAG", tag)
+	}
+	registry := activeRegistry()
+	missing := missingStackImages(registry, tag)
+	if len(missing) == 0 {
+		return nil
+	}
+	if upVerbose {
+		fmt.Printf("[up] Missing Docker images for tag %s (%s). Building stack images first …\n", tag, strings.Join(missing, ", "))
+	} else {
+		fmt.Fprintf(os.Stderr, "Building missing stack images for tag %s (%s) …\n", tag, strings.Join(missing, ", "))
+	}
+	if err := runInstallStack("docker", true, false, false, false, upVerbose, role, controller, platforms); err != nil {
+		return err
+	}
+	return nil
+}
+
+func activeRegistry() string {
+	reg := strings.TrimSpace(os.Getenv("REGISTRY"))
+	reg = strings.TrimSuffix(reg, "/")
+	if reg != "" {
+		return reg
+	}
+	host := strings.TrimSpace(os.Getenv("REGISTRY_HOST"))
+	if host == "" {
+		host = "localhost"
+	}
+	port := strings.TrimSpace(os.Getenv("REGISTRY_PORT"))
+	if port == "" {
+		port = "5000"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+func stackImagePresent(image string) bool {
+	cmd := exec.Command("docker", "manifest", "inspect", image)
+	cmd.Stdout = io.Discard
+	cmd.Stderr = io.Discard
+	if err := cmd.Run(); err != nil {
+		return false
+	}
+	return true
+}
+
+func missingStackImages(registry, tag string) []string {
+	images := []string{
+		"fluxibri-base",
+		"fluxibri-orchestrator",
+		"fluxibri-worker_small",
+		"fluxibri-worker_micro",
+		"fluxibri-worker_big",
+		"fluxibri-context_builder",
+		"fluxibri-energy_manager",
+		"fluxibri-api_server",
+		"fluxibri-retriever",
+	}
+	missing := []string{}
+	for _, name := range images {
+		image := fmt.Sprintf("%s/%s:%s", registry, name, tag)
+		if !stackImagePresent(image) {
+			missing = append(missing, name)
+		}
+	}
+	return missing
 }
 
 func downloadGoModules() error {

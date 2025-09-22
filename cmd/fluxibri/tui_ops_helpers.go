@@ -2,9 +2,9 @@ package main
 
 import (
 	"bufio"
-	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -24,6 +24,9 @@ var _ = readLogsNonBlocking
 // dropFirstNLines drops the first n newline-terminated lines from s and
 // returns the remainder and its line count.
 func dropFirstNLines(s string, n int) (string, int) {
+	if n <= 0 || len(s) == 0 {
+		return s, countLines(s)
+	}
 	i := 0
 	dropped := 0
 	for ; i < len(s) && dropped < n; i++ {
@@ -34,8 +37,14 @@ func dropFirstNLines(s string, n int) (string, int) {
 	if i >= len(s) {
 		return "", 0
 	}
-	rest := s[i:]
-	return rest, countLines(rest)
+	start := i
+	lineCount := 0
+	for ; i < len(s); i++ {
+		if s[i] == '\n' {
+			lineCount++
+		}
+	}
+	return s[start:], lineCount
 }
 
 func countLines(s string) int {
@@ -57,8 +66,7 @@ func errorString(err error) string {
 
 func envInt(key string, def int) int {
 	if v := os.Getenv(key); v != "" {
-		var n int
-		if _, err := fmt.Sscanf(strings.TrimSpace(v), "%d", &n); err == nil && n > 0 {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
 			return n
 		}
 	}

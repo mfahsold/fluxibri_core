@@ -76,6 +76,10 @@ Redis startup, and builder flows execute under real conditions.
 `make smoke` chains this suite before `scripts/run_smoke_tests.sh` for full
 system verification.
 
+Helpers in `tests/smoke_helpers.go` now simulate workers by acknowledging
+Redis jobs and publishing streamed tokens directly, which keeps the suite fast
+while still exercising the orchestration control plane.
+
 **Takeaway:** keep the heavy suite in your rotation after major changes—about a
 dozen targeted Go tests verify the system across realistic deployments.
 
