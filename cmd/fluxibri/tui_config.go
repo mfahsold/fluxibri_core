@@ -88,13 +88,11 @@ func newCfgModel() cfgModel {
 			fields[i].ti.SetValue(fields[i].choices[fields[i].choiceIdx])
 		}
 	}
-	toggles := []cfgToggle{
-		{key: "EXPOSE_RETRIEVER", label: "Expose retriever to host", val: os.Getenv("EXPOSE_RETRIEVER") == "1"},
-		{key: "FLUXIBRI_NONINTERACTIVE", label: "Non-interactive Up (skip prompts)", val: os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1"},
-		{key: "QUICKSTART_ENABLE_WEBRTC", label: "Enable WebRTC ingest (voice_service)", val: os.Getenv("QUICKSTART_ENABLE_WEBRTC") == "1"},
-		{key: "K3S_AUTO_PREP", label: "Prepare k3s on this host (install + PVCs)", val: os.Getenv("K3S_AUTO_PREP") == "1"},
-		{key: "QUICKSTART_SKIP_VOICE", label: "Skip voice auto-setup (Whisper Mini)", val: os.Getenv("QUICKSTART_SKIP_VOICE") == "1"},
-	}
+    toggles := []cfgToggle{
+        {key: "EXPOSE_RETRIEVER", label: "Expose retriever to host", val: os.Getenv("EXPOSE_RETRIEVER") == "1"},
+        {key: "FLUXIBRI_NONINTERACTIVE", label: "Non-interactive Up (skip prompts)", val: os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1"},
+        {key: "VOICE_WEBRTC_ENABLED", label: "Enable WebRTC voice ingest (voice_service)", val: os.Getenv("VOICE_WEBRTC_ENABLED") == "1"},
+    }
 	if len(fields) > 0 {
 		fields[0].ti.Focus()
 	}

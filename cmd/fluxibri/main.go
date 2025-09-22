@@ -520,16 +520,20 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 // orchestrator, worker). Falls back to `go run` when build fails to keep
 // behavior compatible.
 func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-	// Determine tags based on backend
-	var tags []string
-	switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
-	case "onnx":
-		tags = append(tags, "onnx")
-	case "", "llama.cpp", "llama":
-		tags = append(tags, "llama")
-	case "bitnet":
-		tags = append(tags, "bitnet")
-	}
+    // Determine tags based on backend
+    var tags []string
+    switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
+    case "onnx":
+        tags = append(tags, "onnx")
+    case "", "llama.cpp", "llama":
+        tags = append(tags, "llama")
+    case "bitnet":
+        tags = append(tags, "bitnet")
+    }
+    // Enable WebRTC build features when requested so voice_service can bridge WebRTC
+    if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
+        tags = append(tags, "webrtc")
+    }
 	base := filepath.Base(subCmd)
 	outDir := filepath.Join("build")
 	_ = os.MkdirAll(outDir, 0o755)
@@ -908,43 +912,101 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"orchestrator ready", time.Since(prev)})
 	prev = time.Now()
-    // Allow opting into insecure gRPC for local smoke/dev runs to avoid TLS setup
-    workerArgs := []string{}
-    if os.Getenv("WORKER_INSECURE") == "1" {
-        workerArgs = append(workerArgs, "--insecure")
-    }
-    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
-	if err != nil {
-		stopProcess(orchProc)
-		stopProcess(retrProc)
-		logging.Logger.Sugar().Fatal(err)
+	// Allow opting into insecure gRPC for local smoke/dev runs to avoid TLS setup
+	workerArgs := []string{}
+	if os.Getenv("WORKER_INSECURE") == "1" {
+		workerArgs = append(workerArgs, "--insecure")
 	}
+    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
+    if err != nil {
+        stopProcess(orchProc)
+        stopProcess(retrProc)
+        logging.Logger.Sugar().Fatal(err)
+    }
 
 	// Persist runtime state for later graceful shutdown
-	st := devUpState{
-		StartedAt:  time.Now(),
-		EnergyMode: os.Getenv("ENERGY_MODE"),
-		PIDs: map[string]int{
-			"retriever":    retrProc.cmd.Process.Pid,
-			"orchestrator": orchProc.cmd.Process.Pid,
-			"worker_small": workerProc.cmd.Process.Pid,
-		},
-		Ports: map[string]int{
-			"prometheus":        promPort,
-			"orchestrator":      orchPort,
-			"retriever":         retrPort,
-			"retriever_prom":    retrProm,
-			"orchestrator_prom": orchProm,
-			"worker_prom":       workerProm,
-			"redis":             rport,
-		},
-	}
+    // Optionally start the standalone API bridge
+    var apiProc *proc
+    apiPortStr := strings.TrimSpace(os.Getenv("API_PORT"))
+    if apiPortStr == "" {
+        apiPortStr = "8100"
+    }
+    apiPort, _ := strconv.Atoi(apiPortStr)
+    if p, err := startSvc("./cmd/api_server", nil); err != nil {
+        logging.Logger.Sugar().Warnf("[dev-up] api_server start failed: %v", err)
+    } else {
+        apiProc = p
+        if err := waitForPort(fmt.Sprintf("localhost:%s", apiPortStr), 10*time.Second); err != nil {
+            logging.Logger.Sugar().Warnf("[dev-up] api_server not reachable on %s: %v", apiPortStr, err)
+        } else {
+            logging.Logger.Sugar().Infof("[dev-up] api_server on port %d", apiPort)
+        }
+    }
+
+    // Optionally start voice_service for gRPC/WebRTC when enabled or configured
+    var voiceProc *proc
+    voiceEnabled := strings.EqualFold(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED")), "1") || strings.EqualFold(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED")), "true") || os.Getenv("VOICE_SERVICE_ADDR") != "" || os.Getenv("VOICE_SIGNAL_ADDR") != ""
+    voicePort := 59052
+    if v := strings.TrimSpace(os.Getenv("VOICE_SERVICE_ADDR")); v != "" {
+        if hp := strings.TrimSpace(v); strings.Contains(hp, ":") {
+            if pstr := hp[strings.LastIndex(hp, ":")+1:]; pstr != "" {
+                if vp, err := strconv.Atoi(pstr); err == nil {
+                    voicePort = vp
+                }
+            }
+        }
+    } else if v := strings.TrimSpace(os.Getenv("VOICE_SERVICE_PORT")); v != "" {
+        if vp, err := strconv.Atoi(v); err == nil {
+            voicePort = vp
+        }
+    }
+    if voiceEnabled {
+        if p, err := startSvc("./cmd/voice_service", nil); err != nil {
+            logging.Logger.Sugar().Warnf("[dev-up] voice_service start failed: %v", err)
+        } else {
+            voiceProc = p
+            if err := waitForPort(fmt.Sprintf("localhost:%d", voicePort), 15*time.Second); err != nil {
+                logging.Logger.Sugar().Warnf("[dev-up] voice_service not reachable on %d: %v", voicePort, err)
+            } else {
+                logging.Logger.Sugar().Infof("[dev-up] voice_service on port %d", voicePort)
+            }
+        }
+    }
+
+    st := devUpState{
+        StartedAt:  time.Now(),
+        EnergyMode: os.Getenv("ENERGY_MODE"),
+        PIDs: map[string]int{
+            "retriever":    retrProc.cmd.Process.Pid,
+            "orchestrator": orchProc.cmd.Process.Pid,
+            "worker_small": workerProc.cmd.Process.Pid,
+            "api_server":   func() int { if apiProc != nil { return apiProc.cmd.Process.Pid }; return 0 }(),
+            "voice_service": func() int { if voiceProc != nil { return voiceProc.cmd.Process.Pid }; return 0 }(),
+        },
+        Ports: map[string]int{
+            "prometheus":        promPort,
+            "orchestrator":      orchPort,
+            "retriever":         retrPort,
+            "retriever_prom":    retrProm,
+            "orchestrator_prom": orchProm,
+            "worker_prom":       workerProm,
+            "redis":             rport,
+            "api":               apiPort,
+            "voice":             voicePort,
+        },
+    }
 	st.RedisContainerName = redisContainerName
 	st.RedisContainerStarted = redisWasContainer
 	writeDevUpState(st)
 	steps = append(steps, step{"worker started", time.Since(prev)})
 
-	procs := []*proc{orchProc, retrProc, workerProc}
+    procs := []*proc{orchProc, retrProc, workerProc}
+    if apiProc != nil {
+        procs = append(procs, apiProc)
+    }
+    if voiceProc != nil {
+        procs = append(procs, voiceProc)
+    }
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
 	}
@@ -1786,7 +1848,7 @@ func RunE() error {
 			return rootCmd.GenPowerShellCompletionWithDesc(os.Stdout)
 		},
 	})
-    rootCmd.AddCommand(completionCmd)
+	rootCmd.AddCommand(completionCmd)
 
 	// docgen: generate CLI docs as Markdown
 	docgenCmd := &cobra.Command{Use: "docgen", Short: "Generate reference docs (CLI)"}
@@ -2674,74 +2736,48 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 					return nil
 				}
 			}
-			if upQuick {
-				_, _, _, err := runQuickUpAction(upNonInteractive, upVerbose, upRole, upController, upPlatforms)
-				return err
-			}
+            if upQuick {
+                // Legacy quick path disabled in new stack flow; fall back to Start AI Stack
+                runDevUp(false)
+                return nil
+            }
 			if !upNonInteractive {
 				for {
 					choice, err := runUpTUI()
 					if err != nil {
 						return err
 					}
-					switch choice {
-					case actionQuickUp:
-						var qErr error
-						upRole, upController, upPlatforms, qErr = runQuickUpAction(false, upVerbose, upRole, upController, upPlatforms)
-						if qErr != nil {
-							return qErr
-						}
-						continue
-					case actionDevStack:
-						// Bare-metal preferred per PRD: use dev-up instead of docker devstack
-						if err := runDevUpTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionAPIServer:
-						return runAPIServer()
-					case actionSelfCheck:
-						if err := runSelfCheckTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionDoctor:
-						if err := runDoctorInteractiveTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionLogs:
-						if err := runLogsViewerTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionMonitor:
-						if err := runMonitorTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionConfigure:
-						if err := runConfigTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionExit, actionNone:
-						return nil
-					}
-				}
-			}
-			if upRole == "" {
-				upRole = os.Getenv("FLUXIBRI_ROLE")
-			}
-			if upController == "" {
-				upController = os.Getenv("FLUXIBRI_CONTROLLER")
-			}
-			if upPlatforms == "" {
-				upPlatforms = os.Getenv("FLUXIBRI_PLATFORMS")
-			}
-			return runQuickUp(upVerbose, upRole, upController, upPlatforms)
-		},
-	}
+                    switch choice {
+                    case actionStartStack:
+                        if err := runDevUpTUI(); err != nil {
+                            return err
+                        }
+                        continue
+                    case actionLogs:
+                        if err := runLogsViewerTUI(); err != nil {
+                            return err
+                        }
+                        continue
+                    case actionMonitor:
+                        if err := runMonitorTUI(); err != nil {
+                            return err
+                        }
+                        continue
+                    case actionConfigure:
+                        if err := runConfigTUI(); err != nil {
+                            return err
+                        }
+                        continue
+                    case actionExit, actionNone:
+                        return nil
+                    }
+                }
+            }
+            // Non-interactive: start AI stack (bare-metal)
+            runDevUp(false)
+            return nil
+        },
+    }
 	upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")
 	upCmd.Flags().BoolVar(&upNonInteractive, "non-interactive", false, "disable TUI and run headless")
 	upCmd.Flags().BoolVar(&upQuick, "quick", false, "run Quick Up directly without showing the menu")

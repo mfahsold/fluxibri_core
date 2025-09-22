@@ -37,6 +37,21 @@ go run ./cmd/fluxibri api chat "Hello" --stream
 Tokens arrive as Server-Sent Events until `[DONE]` signals the end of the
 response.
 
+Note: The server is stateless per request; it uses only the last message in
+`messages[]` to form the prompt and ignores previous history.
+
+Equivalent curl (non‑stream and stream):
+
+```bash
+curl -s http://localhost:8100/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hello"}]}' | jq
+
+curl -sN http://localhost:8100/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
+
 Embedding requests return a single JSON payload (no SSE). Post your text to
 `/v1/embeddings` and read the vector from the `data[0].embedding` field:
 
