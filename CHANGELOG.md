@@ -1,13 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2026-09-17
+updated: 2025-09-22
 ---
 
 # Changelog
 
 ## [Unreleased]
 - Docs: Wove the solar-aware kiosk, PV telemetry, and energy-mode workflow across the backlog, Future Ideas, PRD, and German brand overview so planning and storytelling stay aligned. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/business/marketing/Fluxibri_de.md`)
+- Docs: Synced the CLI quickstart snippet comment with the canonical commands so readers learn about the new `FETCH_LATEST_LLAMA` toggle in both spots. (`docs/technical/guides/CLI_Quickstart.md`, `docs/snippets/quickstart_commands.md`)
 - Docs: Introduced an open-source cooperative financial plan covering 18-month runway scenarios, revenue levers, and accountability metrics. (`docs/business/finance/Fluxibri_Open_Source_Financial_Plan.md`)
 - Changed: Orchestrator enforces a configurable `LLM_DEFAULT_MAX_TOKENS` fallback and exports prompt/response/concurrency metrics so energy dashboards rely on measured workloads. (`pkg/orchestrator/server.go`, `pkg/config/config.go`, `pkg/metrics/metrics.go`)
 - Changed: Split Go tests into `make test-quick` and `make test-smoke`, moved Redis/orchestrator heavy checks behind the `smoke` build tag, added a smoke-specific `TestMain`, and refreshed the test guide. (`Makefile`, `tests/*.go`, `docs/technical/tests/README.md`, `tests/main_smoke_test.go`)
@@ -20,16 +21,20 @@ updated: 2026-09-17
 - New: Piper TTS — `SynthesizeSpeech` and `SynthesizeStream` use Piper when configured (`PIPER_BIN`, `PIPER_MODEL_PATH`); falls back to a short tone otherwise. (`pkg/voicesvc/server.go`)
 - New: Silero VAD — When `SILERO_VAD_MODEL_PATH` and onnxruntime are present the voice service runs the Silero ONNX detector for streaming STT; quickstart installs onnxruntime, fetches the model (needs `HUGGINGFACE_TOKEN`), and builds `voice_service` with the `onnx` tag. (`pkg/voice/vad`, `pkg/voicesvc/server.go`, `scripts/bootstrap/quickstart.sh`)
 - Fixed: Quickstart switches the Silero VAD download to a maintained GitHub mirror, surfaces Hugging Face token requirements, and validates the model checksum to avoid silent fallbacks. (`scripts/bootstrap/quickstart.sh`)
+- DX: Trimmed tracked Go build artefacts, coverage logs, and bundled model weights; expanded `.gitignore` so clones stay lightweight and builds remain reproducible. (`api_server`, `voice_service`, `check_llama_env`, `.gitignore`, `models/voice/silero/silero_vad.onnx`)
 - Proto: Added optional `NegotiateWebRTC(WebRTCOffer) -> (WebRTCAnswer)` for gRPC‑based signaling; server wiring will follow after regenerating stubs in environments where WebRTC is compiled in. (`proto/fluxibri/voice/voice.proto`)
 - DX: Quickstart now prints a concise Next Steps guide (TUI usage, voice signaling, kiosk bridge) at the end. (`scripts/bootstrap/quickstart.sh`)
 - Test: Updated Linux installer test to expect `libopus0` and `libopus-dev` as WebRTC deps on Debian/Ubuntu. (`cmd/fluxibri/install_linux_test.go`)
 - Test: Stubbed the GitHub connectivity probe and removed a racy Redis stream assertion so `make test-quick` passes without network access. (`cmd/fluxibri/check_test.go`, `pkg/voiceworker/worker_test.go`)
+- Test: Stabilized simpleworker timeout coverage by streaming the first token immediately and relaxing assertions so truncated outputs remain valid. (`pkg/simpleworker/simpleworker_test.go`)
 - Fixed: `fluxibri up` now auto-builds missing Docker images before compose and forces in-cluster Redis/Llama endpoints so Docker services come up cleanly. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
 - Perf: Memvid encoding now honours `MEMVID_JOBS` with a worker pool, supports `-hwaccel` codecs, and enables fast-start/intra-only tuning for streaming MP4s; docs cover the new knobs. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/concepts/MemvidVectorStore.md`)
 - Perf: TUI log reader reuses a pooled 4 KB buffer so long-running operations avoid per-read allocations while streaming logs. (`cmd/fluxibri/tui_ops.go`)
 - Perf: TUI op viewer now keeps a bounded slice-backed log buffer instead of repeated string concatenation, trimming history without quadratic copies. (`cmd/fluxibri/tui_ops.go`)
 - Perf: WebRTC resampler uses an incremental phase accumulator, avoiding per-sample `math.Round` overhead. (`pkg/voice/webrtc/audio_dsp.go`)
 - Perf: CLI log TUIs reuse larger pooled buffers, scan log history once when trimming, and swap to `strconv.Atoi` for env overrides so streaming stays lightweight. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_ops_helpers.go`)
+- Perf: Redis node registry heartbeats batch writes and list with `SCAN` + pipelines so large clusters stop tripping `KEYS` stalls. (`pkg/noderegistry/redis_registry.go`)
+- Perf: Model pulls reuse pooled 32 KiB buffers and a warmed HTTP transport to cut download allocations and keep sockets hot. (`pkg/modelpull/pull.go`)
 - Perf: Voice partial transcripts borrow PCM snapshots from a `sync.Pool`, reducing goroutine copy churn during streaming VAD. (`pkg/voicesvc/server.go`)
 - Test: Split ffmpeg-heavy Memvid checks behind a `memvid_integration` tag with lightweight unit coverage, shortened simpleworker/API server tests via injectable clocks and in-process servers, and introduced `scripts/test_smoke.sh` to run the extended suites. (`pkg/memvid/store_test.go`, `pkg/memvid/store_integration_test.go`, `pkg/simpleworker/simpleworker*.go`, `cmd/api_server/main_test.go`, `scripts/test_smoke.sh`, `docs/technical/guides/Script_Atlas.md`)
 - DX: Quickstart installs voice prerequisites (Whisper binary + small model) by default; set `QUICKSTART_SKIP_VOICE=1` to opt out. Also gains `--webrtc` to install libopus and build `voice_service` with `-tags webrtc`; and `--k3s-prepare`/`--k3s-apply` to install k3s, create local PVCs and apply manifests. (`scripts/bootstrap/quickstart.sh`, `scripts/k3s/*`)
