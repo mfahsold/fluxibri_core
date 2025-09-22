@@ -6,7 +6,7 @@ updated: 2025-06-23
 
 A hummingbird hovers above the panels, wings flickering like processors at full speed.
 
-Fluxibri blends local solar generation with open AI nodes so communities can master their energy and data. This document summarises the final German analysis in English, outlining economic value, technical setup and regulatory context.
+Fluxibri blends local solar generation with open AI nodes so communities can master their energy and data. The platform reads inverter and smart‑meter signals (e.g., `pv_w`, `battery_soc`), folds in weather forecasts and typical load shapes, and estimates a short‑term power envelope. A simple CLI then lets operators steer a global cap (`fluxibri energy budget --set`) and select energy modes (Eco, Balanced, Performance). Heavy jobs move to sunny windows; critical assistants stay lean and available.
 
 ## Executive summary
 
@@ -34,4 +34,4 @@ Germany waives income tax on PV up to 30 kW and applies zero VAT, drastically 
 
 ## Takeaway
 
-Whether for NGOs, workshops, flats or old arrays, Fluxibri marries solar power with edge AI to build autonomy. Members trade cloud dependence for a cooperative network of hummingbird nodes. With subsidies and smart management, payback arrives swiftly while digital sovereignty takes flight.
+Whether for NGOs, workshops, flats or old arrays, Fluxibri marries solar power with edge AI to build autonomy. Members trade cloud dependence for a cooperative network of hummingbird nodes. With simple forecasts and budget controls, workloads adapt to local power—payback improves while digital sovereignty takes flight.

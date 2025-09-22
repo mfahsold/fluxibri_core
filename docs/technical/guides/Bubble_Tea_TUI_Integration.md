@@ -13,11 +13,11 @@ A hummingbird hovers; swift wings, clear rhythm. Our TUIs follow the same beat: 
 The CLI exposes a few interactive screens built with Bubble Tea:
 
 - Quick Up: Doctor → Check/Install → Build & Start (Docker) → Self‑Check (final health)
-- Ops screens: Doctor, Self‑Check, Dev Stack (native processes)
+- Ops screens: Doctor, Self‑Check, Dev Stack (bare-metal services)
 - Monitor: Redis/Retriever/Orchestrator health probe with three-second polling
 - Logs: Background LogHub viewer with filters (`o/r/w/a`, `b`)
 - Settings: Configuration editor for `.env` / `.env.local`
-- Picker: `fluxibri up` menu (Quick Up, Dev Stack, API Server, Self-Check, Doctor, Monitor, Logs, Settings, Exit) with grouped sections, numeric shortcuts, and an inline filter prompt (`/`)
+- Picker: `fluxibri up` menu (Install, Start, Diagnose, Monitor, Logs, Settings, Exit) with grouped sections, numeric shortcuts, and an inline filter prompt (`/`)
 
 Takeaway: Each screen is a Bubble Tea model that renders a `viewport` with streaming logs and a compact footer legend.
 
@@ -103,6 +103,7 @@ Quick Up writes a per-run transcript to `logs/quickup_YYYYMMDD‑HHMMSS.log`.
 - Includes: version, role/controller/platforms, step banners, raw console lines.
 - Discoverability: the log path is shown under the viewport.
 - Control: no flags required; automatic creation per Quick Up run.
+- Dev Up/Bare-Metal runs tee each service through `startProcessLogged`, yielding files such as `logs/serv_orchestrator_YYYYMMDD-HHMMSS.log` for post-run triage.
 
 Env toggles (for terminals/tools):
 
@@ -126,12 +127,12 @@ Takeaway: One glance shows whether data, retrieval and orchestration are still b
 Hover, glide, then dive. Default mode scrolls; you can “dive” into the child when needed.
 
 - Scroll: arrow keys, PgUp/PgDn, Home/End, mouse wheel.
-- Toggle mouse capture: `s` (useful to select text in terminal).
-- Toggle input passthrough: `i` (type into child PTY for prompts).
+- Mouse capture: enabled automatically and disabled in VS Code terminals—no manual toggle required.
+- Toggle input passthrough: `i` (type into the child PTY for prompts).
 
 Helpers: `handleTUIKey` and `handleSimpleScrollKeys` unify interactions across screens.
 
-Takeaway: Keep scroll as the default, and make input passthrough explicit and reversible.
+Takeaway: Keep scroll as the default, rely on the automatic mouse heuristics, and make input passthrough explicit and reversible.
 
 ## Error Semantics & Status Mapping
 

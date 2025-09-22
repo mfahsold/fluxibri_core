@@ -7,6 +7,7 @@ updated: 2025-09-22
 # Changelog
 
 ## [Unreleased]
+- DX: Tightened .gitignore to ignore Node modules, generated `github.com/` proto outputs, and MkDocs `site/`; removed previously tracked `site/` pages from Git to keep clones lean and diffs clean. (`.gitignore`, `site/*`)
 - Docs: Wove the solar-aware kiosk, PV telemetry, and energy-mode workflow across the backlog, Future Ideas, PRD, and German brand overview so planning and storytelling stay aligned. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/business/marketing/Fluxibri_de.md`)
 - Docs: Synced the CLI quickstart snippet comment with the canonical commands so readers learn about the new `FETCH_LATEST_LLAMA` toggle in both spots. (`docs/technical/guides/CLI_Quickstart.md`, `docs/snippets/quickstart_commands.md`)
 - Docs: Introduced an open-source cooperative financial plan covering 18-month runway scenarios, revenue levers, and accountability metrics. (`docs/business/finance/Fluxibri_Open_Source_Financial_Plan.md`)

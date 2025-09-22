@@ -9,7 +9,7 @@ importance: 9
 
 *A tiny hummingbird hovers over your keyboard, eager to share its knowledge.*
 
-Fluxibri orchestrates small language model workers on everyday hardware. The stack keeps everything local yet remains quick to respond.
+Fluxibri orchestrates small language model workers on everyday hardware. The flock now folds in the Speakeasy voice pipeline so offline kiosks can whisper, translate and answer while staying energy-aware.
 
 Start with the [Quickstart section](../README.md#quickstart) in the repository root to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
@@ -64,6 +64,7 @@ software schedules heavy tasks when solar energy is abundant.
 - **Latest stable libraries** – Fluxibri upgrades dependencies as soon as new
   stable versions appear, falling back only when a release does not work on all
   target platforms.
+- **Voice-first kiosks** – the Speakeasy bridge adds speech-to-text, translation and friendly TTS loops to support Fluxi Kiosk and future multimodal pilots even when the network sleeps.
 
 ### Why Fluxibri?
 
@@ -73,6 +74,7 @@ software schedules heavy tasks when solar energy is abundant.
   optional add‑on.
 - **Modular agents** – each part can restart or upgrade without downtime thanks
   to a loosely coupled gRPC architecture.
+- **Honey Badger budgeting** – a simple CLI push (`fluxibri energy budget --set`) reins in power draw so bigger workers only wake when the flock has watts to spare.
 
 --8<-- "snippets/fluxshare_network.md"
 ## Quickstart

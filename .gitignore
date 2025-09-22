@@ -54,6 +54,20 @@ pkg/noderegistry/infra/
 # Go workspace lockfile
 go.work.sum
 
+# Node.js dependencies and build output
+node_modules/
+dist/
+.vite/
+coverage/
+.nyc_output/
+npm-debug.log*
+yarn-error.log*
+
+# Generated Go test binaries and profiles
+*.test
+*.pprof
+*.prof
+
 # Local IDE configs
 .vscode/*
 !.vscode/tasks.json
@@ -109,10 +123,12 @@ menu
 orchestrator
 voice_service
 cmd/**/build/
+cmd/**/dist/
 cmd/**/logs/
 cmd/**/local_env/
 cmd/**/redis_data/
 pkg/**/local_env/
+scripts/build/
 
 # Test and coverage artefacts
 coverage.out
@@ -126,6 +142,10 @@ manual_validation_*.log
 
 # Logs
 logs/
+
+# Generated module path outputs (from codegen)
+github.com/
+proto/github.com/
 
 # Lock files in docs
 docs/business/.~lock.nda_deutsch.odt#
