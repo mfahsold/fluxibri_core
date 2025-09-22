@@ -549,6 +549,9 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 	bcmd := execCommand("go", buildArgs...)
 	bcmd.Env = os.Environ()
 	if debug {
+		// Surface build output to help diagnose CGO/linker issues
+		bcmd.Stdout = os.Stdout
+		bcmd.Stderr = os.Stderr
 		fmt.Println("DBG build:", strings.Join(bcmd.Args, " "))
 	}
 	if err := bcmd.Run(); err != nil {
@@ -896,7 +899,7 @@ func runDevUp(debug bool) {
 	if err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
-	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 15*time.Second); err != nil {
+	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 90*time.Second); err != nil {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
@@ -907,7 +910,7 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
 	}
-	if err := waitForPort(fmt.Sprintf("localhost:%d", orchPort), 15*time.Second); err != nil {
+	if err := waitForPort(fmt.Sprintf("localhost:%d", orchPort), 90*time.Second); err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
@@ -967,7 +970,7 @@ func runDevUp(debug bool) {
 			logging.Logger.Sugar().Warnf("[dev-up] voice_service start failed: %v", err)
 		} else {
 			voiceProc = p
-			if err := waitForPort(fmt.Sprintf("localhost:%d", voicePort), 15*time.Second); err != nil {
+			if err := waitForPort(fmt.Sprintf("localhost:%d", voicePort), 60*time.Second); err != nil {
 				logging.Logger.Sugar().Warnf("[dev-up] voice_service not reachable on %d: %v", voicePort, err)
 			} else {
 				logging.Logger.Sugar().Infof("[dev-up] voice_service on port %d", voicePort)
