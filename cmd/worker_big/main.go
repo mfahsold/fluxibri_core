@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Usage: configure WORKER_NAME for a custom node name. Set NODE_IP if
 // automatic IP detection fails.
 package main

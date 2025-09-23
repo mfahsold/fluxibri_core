@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package modelpull provides a minimal downloader for GGUF models.
 // It forms the basis of the planned `fluxibri pull` command.
 // The implementation currently supports HTTP range requests to

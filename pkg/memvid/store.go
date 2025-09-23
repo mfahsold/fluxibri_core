@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package memvid stores short text snippets inside an MP4 file. Each
 // frame carries raw bytes so the hummingbird engine can flutter
 // through them quickly when searching.

@@ -1,33 +1,16 @@
 ---
-title: Fluxibri
-
-summary: Overview and local preview instructions
-updated: 2025-08-10
-
+title: Fluxibri Core
+summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
+updated: 2025-09-23
 ---
 
-# Fluxibri
+# Fluxibri Core
 
-Fluxibri is an open‑source platform that orchestrates lightweight language models on everyday hardware with an energy‑adaptive runtime.
-It’s for developers and teams who want to run private, efficient AI services locally or at the edge — from laptops to small clusters.
-Why OSS: a permissive Apache‑2.0 core for transparency and extensibility, plus a clear path for contributions (energy modules, retrievers, edge benchmarks).
+Fluxibri Core is the open-source (AGPL-3.0-or-later) foundation of the Fluxibri platform. It provides the essential services for orchestrating language models, managing data, and enabling real-time voice interaction. This repository contains the gRPC/Protobuf definitions, orchestrator, STT/TTS services, WebRTC ingest, and reference server implementations.
 
-*A curious hummingbird shows the way.* This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
-Detailed guides live in [docs/README.md](docs/README.md).
-See the Product Requirements Document at `docs/Product_Requirements_Document.md` for scope, KPIs and release gates.
-For a live scoreboard and privacy defaults, see [Metrics & Privacy](docs/general/Metrics_Privacy.md).
-Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
-and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
-when you run into issues. Notes on MP4 vector storage and GPU-powered retrieval
-live in [Warp-Core Competitive Landscape](docs/technical/concepts/Warp_Core_Competitive_Landscape.md).
-See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-depth guides.
+As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the "How to Comply" guide in our documentation.
 
-*A hummingbird perches on your desktop.* Start the [Desktop Docs Viewer](docs/technical/guides/Desktop_Viewer_Guide.md) to browse everything offline. It's the recommended way to explore the documentation without a local server.
-Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
-
-## Documentation
-
-- All Markdown pages must start with YAML front matter including `title`, `summary`, and `updated` (YYYY-MM-DD). Update `updated` whenever you change the page. The pre-commit hook `check-front-matter` enforces this.
+For commercial use cases, UI libraries, and domain-specific integrations, please see the `fluxi-integrations` repository, which is available under a separate commercial license.
 
 ## Architecture Overview
 
