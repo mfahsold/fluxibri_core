@@ -540,6 +540,23 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 	outDir := filepath.Join("build")
 	_ = os.MkdirAll(outDir, 0o755)
 	out := filepath.Join(outDir, base)
+	// If NO_ON_THE_FLY_BUILD is set, avoid compiling here; require prebuilt binary.
+	if os.Getenv("NO_ON_THE_FLY_BUILD") == "1" {
+		outPath := filepath.Join(outDir, base)
+		if _, err := os.Stat(outPath); err == nil {
+			// start prebuilt binary
+			cmd := execCommand(outPath, args...)
+			env := os.Environ()
+			for k, v := range extraEnv {
+				env = append(env, fmt.Sprintf("%s=%s", k, v))
+			}
+			cmd.Env = env
+			baseName := filepath.Base(subCmd)
+			return startProcessLogged(baseName, cmd)
+		}
+		return nil, fmt.Errorf("on-the-fly builds disabled; binary %s not found in %s. Run quickstart build to prebuild artifacts", subCmd, outDir)
+	}
+
 	// Build binary
 	buildArgs := []string{"build", "-o", out}
 	if len(tags) > 0 {
