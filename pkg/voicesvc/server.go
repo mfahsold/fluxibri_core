@@ -165,10 +165,14 @@ func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAud
 
 	start := time.Now()
 	jobID := uuid.NewString()
+	lang := strings.TrimSpace(req.GetLanguageHint())
+	if lang == "" {
+		lang = strings.TrimSpace(req.GetHintLanguage())
+	}
 	res, err := pipe.Process(ctx, voice.Job{
 		JobID:      jobID,
 		AudioPath:  tmpPath,
-		Language:   req.GetHintLanguage(),
+		Language:   lang,
 		SampleRate: int(req.Audio.GetSampleRateHz()),
 		Channels:   int(req.Audio.GetChannels()),
 	})
@@ -178,7 +182,7 @@ func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAud
 	latency := time.Since(start).Milliseconds()
 	return &voicepb.TranscribeAudioResponse{
 		Transcript:       res.Transcript,
-		DetectedLanguage: req.GetHintLanguage(),
+		DetectedLanguage: lang,
 		Confidence:       0, // unknown for whisper-mini path today
 		LatencyMs:        latency,
 	}, nil
@@ -206,6 +210,12 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 	channels := 1
 	conversationID := ""
 	languageHint := ""
+	sessionID := ""
+	agentID := ""
+	source := ""
+	mimeType := ""
+	var metadataMu sync.RWMutex
+	streamMetadata := make(map[string]string)
 	streamStart := time.Now()
 	var firstPartial sync.Once
 	recordFirstPartial := func() {
@@ -290,11 +300,21 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 			return status.Errorf(codes.Internal, "process: %v", err)
 		}
 		recordFirstPartial()
+		metadataMu.RLock()
+		metaCopy := cloneStringMap(streamMetadata)
+		metadataMu.RUnlock()
+		effSessionID := sessionID
+		if effSessionID == "" {
+			effSessionID = conversationID
+		}
 		ev := &voicepb.TranscriptEvent{
 			Text:           res.Transcript,
 			Final:          true,
 			ConversationId: conversationID,
 			Language:       languageHint,
+			SessionId:      effSessionID,
+			Metadata:       buildEventMetadata(metaCopy, source, mimeType),
+			AgentId:        agentID,
 		}
 		if err := stream.Send(ev); err != nil {
 			return err
@@ -341,6 +361,28 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 		if lang := strings.TrimSpace(chunk.GetLanguageHint()); lang != "" {
 			languageHint = lang
 		}
+		if sid := strings.TrimSpace(chunk.GetSessionId()); sid != "" {
+			sessionID = sid
+		}
+		if aid := strings.TrimSpace(chunk.GetAgentId()); aid != "" {
+			agentID = aid
+		}
+		if src := strings.TrimSpace(chunk.GetSource()); src != "" {
+			source = src
+		}
+		if mt := strings.TrimSpace(chunk.GetMimeType()); mt != "" {
+			mimeType = mt
+		}
+		if meta := chunk.GetMetadata(); len(meta) > 0 {
+			metadataMu.Lock()
+			if streamMetadata == nil {
+				streamMetadata = make(map[string]string, len(meta))
+			}
+			for k, v := range meta {
+				streamMetadata[k] = v
+			}
+			metadataMu.Unlock()
+		}
 		if data := chunk.GetData(); len(data) > 0 {
 			pcmBuf = append(pcmBuf, data...)
 			gotAny = true
@@ -369,7 +411,14 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 						copy(snapshot, pcmBuf[lastPartialLen:])
 						// update watermark now that we captured the delta
 						lastPartialLen = len(pcmBuf)
-						go func(sr, ch int, buf []byte, release func(), convID, lang string) {
+						metadataMu.RLock()
+						metaCopy := cloneStringMap(streamMetadata)
+						metadataMu.RUnlock()
+						effSessionID := sessionID
+						if effSessionID == "" {
+							effSessionID = conversationID
+						}
+						go func(sr, ch int, buf []byte, release func(), convID, lang, sess, agent string, meta map[string]string, src, mime string) {
 							defer func() { <-partialSem }()
 							defer release()
 							tmpDir := os.TempDir()
@@ -405,8 +454,16 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 								return
 							}
 							recordFirstPartial()
-							_ = stream.Send(&voicepb.TranscriptEvent{Text: res.Transcript, Final: false, ConversationId: convID, Language: lang})
-						}(sampleRate, channels, snapshot, releaseSnapshot, conversationID, languageHint)
+							_ = stream.Send(&voicepb.TranscriptEvent{
+								Text:           res.Transcript,
+								Final:          false,
+								ConversationId: convID,
+								Language:       lang,
+								SessionId:      sess,
+								Metadata:       buildEventMetadata(meta, src, mime),
+								AgentId:        agent,
+							})
+						}(sampleRate, channels, snapshot, releaseSnapshot, conversationID, languageHint, effSessionID, agentID, metaCopy, source, mimeType)
 						lastPartial = time.Now()
 					default:
 						// partial already in progress; skip
@@ -426,6 +483,41 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 		return status.Error(codes.InvalidArgument, "no audio received")
 	}
 	return nil
+}
+
+func cloneStringMap(src map[string]string) map[string]string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
+func buildEventMetadata(base map[string]string, source, mimeType string) map[string]string {
+	if len(base) == 0 && source == "" && mimeType == "" {
+		return nil
+	}
+	out := cloneStringMap(base)
+	if out == nil {
+		out = make(map[string]string)
+	}
+	if source != "" {
+		if _, ok := out["source"]; !ok {
+			out["source"] = source
+		}
+	}
+	if mimeType != "" {
+		if _, ok := out["mime_type"]; !ok {
+			out["mime_type"] = mimeType
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func borrowPartialBuf(n int) ([]byte, func()) {

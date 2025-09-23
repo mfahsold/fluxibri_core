@@ -1,14 +1,16 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Proto/Docs: Hardened the VoiceService API — added agent/source/mime metadata, session IDs, and WebRTC negotiation context to `voice.proto`, regenerated Go stubs, updated the streaming server to propagate metadata, refreshed the Voice API guide, backlog, and Future Ideas with limiter plans and streaming v3 exploration. (Refs AGENTS.md)
 - Docs: Finalized Voice gRPC/WebRTC documentation for integrations — clarified streaming semantics (chunks/partials/finals), added WebRTC signaling via gRPC (`NegotiateWebRTC`) and HTTP bridge, documented metrics (`voice_*`), and added troubleshooting/env wiring. Linked highlights into the Interfaces overview. (`docs/technical/guides/Voice_Service_API.md`, `docs/technical/guides/WebRTC_Audio_Ingest.md`, `docs/technical/interfaces/Fluxibri_Core_Interfaces.md`, `mkdocs.yml`) (Refs AGENTS.md)
+- Docs: Added a dedicated Voice Service Integration Playbook for the Fluxibri Integrations team — maps RPCs, context propagation, streaming flow, WebRTC signaling, observability, configuration, client stub generation, and validation drills. (`docs/technical/guides/Voice_Service_Integration_Playbook.md`, `mkdocs.yml`) (Refs AGENTS.md)
 
 - CI: Reduced GitHub compute usage — scoped CI to Go/code paths with path filters, added concurrency cancelation and draft-PR skips; moved security scans to a weekly schedule/manual trigger (and path-gated on Dockerfiles/lockfiles); added a docs-only workflow that runs front-matter/lint with pre-commit cache and skips Go linters; introduced a Full CI (manual or 'ci:full' label) for heavy tests, a weekly golangci-lint job, and an auto labeler that tags heavy path changes with 'ci:full'. (`.github/workflows/{ci.yml,full-ci.yml,weekly-lint.yml,minimal-checks.yml,security.yml,labeler.yml}`, `.github/labeler.yml`)
 
