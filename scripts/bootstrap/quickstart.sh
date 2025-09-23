@@ -18,6 +18,9 @@ run_preflight=1
 do_launch=0
 with_redis=${QUICKSTART_WITH_REDIS:-0}
 preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
+build_install_prereqs=1
+build_check_env=1
+build_stack_images=1
 build_skip_cli=0
 build_skip_llama=0
 build_skip_go_mod=0
@@ -358,6 +361,9 @@ if (( run_build )); then
   (( build_skip_llama )) && args+=(--skip-llama)
   (( build_skip_go_mod )) && args+=(--skip-go-mod)
   (( prebuild_all )) && args+=(--prebuild-all)
+  (( build_install_prereqs )) && args+=(--install-prereqs)
+  (( build_check_env )) && args+=(--check-env)
+  (( build_stack_images )) && args+=(--build-stack)
   "$qs_dir/build.sh" "${args[@]}"
 fi
 
@@ -372,21 +378,8 @@ fi
 
 if (( run_pf )); then
   args=()
-  # Build phase already compiled the CLI and wrote CGO flags
-  args+=(--skip-build)
-  # Install prerequisites
-  args+=(--install-prereqs)
-  # Check environment
-  args+=(--check-env)
-  # Build stack images unless skipped
-  (( preflight_stack_build == 0 )) && args+=(--skip-stack-build)
-  if (( parallel_build )); then
-    flux_log_info "Starting preflight in parallel"
-    "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}" &
-    preflight_pid=$!
-  else
-    "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
-  fi
+  # Build phase already handled all prerequisites
+  "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
 fi
 
 if (( run_quick )); then
