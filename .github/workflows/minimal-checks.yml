@@ -1,23 +1,52 @@
-name: Minimal checks (fast, low-cost)
+name: Minimal checks (docs/config)
 
 on:
   pull_request:
+    types: [ opened, synchronize, reopened, ready_for_review ]
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'mkdocs.yml'
+      - '.pre-commit-config.yaml'
+      - '.markdownlint.yaml'
+      - '.yamllint.yaml'
   push:
-    branches:
-      - main
+    branches: [ main ]
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'mkdocs.yml'
+      - '.pre-commit-config.yaml'
+      - '.markdownlint.yaml'
+      - '.yamllint.yaml'
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   quick-checks:
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
-      - name: Run front-matter validation
-        run: |
-          make precommit
-      - name: Run quick Go linters
-        run: |
-          # run fast linters only
-          golangci-lint run --skip-dirs=third_party --tests=false || true
-      - name: Run reuse lint
-        run: |
-          if command -v reuse >/dev/null 2>&1; then reuse lint; else echo "reuse not installed, skipping"; fi
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Install pre-commit
+        run: python -m pip install --upgrade pip pre-commit
+      - name: Cache pre-commit
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: precommit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Run front-matter + lint (docs-only)
+        env:
+          SKIP: gofmt,go-vet,staticcheck,golangci-lint,go-work-sync
+        run: python -m pre_commit run --all-files --hook-stage manual --verbose --show-diff-on-failure
