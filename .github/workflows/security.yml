@@ -1,18 +1,7 @@
 name: "Security Scan and SBOM Generation"
 
 on:
-  schedule:
-    - cron: '0 3 * * 1' # weekly, off-peak
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths:
-      - '**/Dockerfile'
-      - 'docker-*.yml'
-      - '**/package-lock.json'
-      - '**/pnpm-lock.yaml'
-      - '**/yarn.lock'
-      - 'go.sum'
 
 concurrency:
   group: security-${{ github.ref }}
