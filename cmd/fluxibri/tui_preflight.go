@@ -15,10 +15,8 @@ import (
 var getExecutable = os.Executable
 
 // runTUIPreflight mirrors scripts/checks/tui_preflight.sh so developers can stay
-// inside the Go CLI when preparing to launch the TUI. It builds the CLI binary
-// (unless skipped), installs prerequisites via `fluxibri install --yes`, reruns
-// the strict environment check, and pre-builds Docker images without launching
-// the stack. Output is tee'd to stdout and a timestamped log file under logs/.
+// inside the Go CLI when preparing to launch the TUI. It checks for required artifacts
+// without performing builds. Output is tee'd to stdout and a timestamped log file under logs/.
 func runTUIPreflight(skipBuild, skipCheck, skipStackBuild bool) error {
 	start := time.Now()
 	if err := os.MkdirAll("logs", 0o755); err != nil {
@@ -34,65 +32,41 @@ func runTUIPreflight(skipBuild, skipCheck, skipStackBuild bool) error {
 	multi := io.MultiWriter(os.Stdout, logFile)
 	fmt.Fprintf(multi, "▶ Fluxibri TUI preflight — log: %s\n", logPath)
 
-	exePath, err := getExecutable()
-	if err != nil || exePath == "" {
-		exePath = os.Args[0]
+	// Check if builds are present
+	if _, err := os.Stat("fluxibri"); os.IsNotExist(err) {
+		return fmt.Errorf("fluxibri CLI not found. Run './scripts/quickstart.sh' to build it")
 	}
+	_, _ = fmt.Fprintln(multi, "✔ CLI binary present")
 
-	if !skipBuild {
-		fmt.Fprintln(multi, "Step 1/4: Building fluxibri CLI")
-		cmd := execCommand("go", "build", "-tags", "llama", "-o", "fluxibri", "./cmd/fluxibri")
-		cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
-		cmd.Stdout = multi
-		cmd.Stderr = multi
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("tui preflight: go build failed (see %s): %w", logPath, err)
+	// Check llama libs
+	arch := os.Getenv("GOARCH")
+	if arch == "" {
+		arch = "amd64" // default
+	}
+	libdir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
+	for _, lib := range libs {
+		libPath := filepath.Join(libdir, lib)
+		if _, err := os.Stat(libPath); os.IsNotExist(err) {
+			return fmt.Errorf("llama library %s not found in %s. Run './scripts/quickstart.sh' to build it", lib, libdir)
 		}
-		fmt.Fprintln(multi, "✔ CLI build ready")
-	} else {
-		fmt.Fprintln(multi, "⚠️  Skipping CLI build (--preflight-skip-build)")
 	}
+	_, _ = fmt.Fprintln(multi, "✔ Llama libraries present")
 
-	fmt.Fprintln(multi, "Step 2/4: Installing prerequisites")
-	installCmd := execCommand(exePath, "install", "--yes")
-	installCmd.Stdout = multi
-	installCmd.Stderr = multi
-	installCmd.Env = os.Environ()
-	if err := installCmd.Run(); err != nil {
-		return fmt.Errorf("tui preflight: install failed (see %s): %w", logPath, err)
+	// Check llama_env.sh
+	if _, err := os.Stat("local_env/llama_env.sh"); os.IsNotExist(err) {
+		return fmt.Errorf("local_env/llama_env.sh not found. Run './scripts/quickstart.sh' to generate it")
 	}
-	fmt.Fprintln(multi, "✔ Prerequisites installed")
+	_, _ = fmt.Fprintln(multi, "✔ Llama environment file present")
 
-	if !skipCheck {
-		fmt.Fprintln(multi, "Step 3/4: Verifying environment")
-		checkCmd := execCommand(exePath, "check", "--strict", "-v")
-		checkCmd.Stdout = multi
-		checkCmd.Stderr = multi
-		checkCmd.Env = os.Environ()
-		if err := checkCmd.Run(); err != nil {
-			return fmt.Errorf("tui preflight: check failed (see %s): %w", logPath, err)
-		}
-		fmt.Fprintln(multi, "✔ Environment verified")
-	} else {
-		fmt.Fprintln(multi, "⚠️  Skipping environment verification (--preflight-skip-check)")
+	// Check .env
+	if _, err := os.Stat(".env"); os.IsNotExist(err) {
+		return fmt.Errorf(".env file not found. Run './scripts/quickstart.sh' to create it")
 	}
-
-	if !skipStackBuild {
-		fmt.Fprintln(multi, "Step 4/4: Building stack images")
-		buildCmd := execCommand(exePath, "install", "stack", "--mode", "docker", "--build", "--compose=false", "--push=false", "-v")
-		buildCmd.Stdout = multi
-		buildCmd.Stderr = multi
-		buildCmd.Env = os.Environ()
-		if err := buildCmd.Run(); err != nil {
-			return fmt.Errorf("tui preflight: stack build failed (see %s): %w", logPath, err)
-		}
-		fmt.Fprintln(multi, "✔ Stack images built")
-	} else {
-		fmt.Fprintln(multi, "⚠️  Skipping stack image build (--preflight-skip-stack-build)")
-	}
+	_, _ = fmt.Fprintln(multi, "✔ Environment file present")
 
 	elapsed := time.Since(start).Round(100 * time.Millisecond)
-	fmt.Fprintf(multi, "Preflight complete in %s. Launch the menu with 'fluxibri up'.\n", elapsed)
+	_, _ = fmt.Fprintf(multi, "Preflight complete in %s. All prerequisites present. TUI can start the stack.\n", elapsed)
 	return nil
 }
 
