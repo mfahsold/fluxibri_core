@@ -38,6 +38,13 @@ nav:
   - Technical:
       - Guides:
           - Overview: technical/guides/README.md
+          - API:
+              - Core Interfaces (Integrations): technical/interfaces/Fluxibri_Core_Interfaces.md
+              - Core Services Overview: technical/guides/Core_Services_API_Overview.md
+              - Orchestrator Service: technical/guides/Orchestrator_Service_API.md
+              - Voice Service: technical/guides/Voice_Service_API.md
+              - LLM Service: technical/guides/LLM_Service_API.md
+              - Honeybadger Service: technical/guides/Honeybadger_Service_API.md
           - Development:
                 - CLI Quickstart: technical/guides/CLI_Quickstart.md
                 - Setup Options: technical/guides/Setup_Options.md
@@ -128,10 +135,10 @@ nav:
           - Generated:
               - CLI Reference: technical/reference/generated/cli/README.md
               - gRPC Reference: technical/reference/generated/grpc/README.md
-              - gRPC: Voice: technical/reference/generated/grpc/voice.md
-              - gRPC: LLM: technical/reference/generated/grpc/llm.md
-              - gRPC: Build Coordinator: technical/reference/generated/grpc/build.md
-              - gRPC: Honeybadger: technical/reference/generated/grpc/honey.md
+              - "gRPC: Voice": technical/reference/generated/grpc/voice.md
+              - "gRPC: LLM": technical/reference/generated/grpc/llm.md
+              - "gRPC: Build Coordinator": technical/reference/generated/grpc/build.md
+              - "gRPC: Honeybadger": technical/reference/generated/grpc/honey.md
       - Status:
           - 2025-06-05: general/status/status_update_2025-06-05.md
       - Tests:
