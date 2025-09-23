@@ -54,3 +54,27 @@ This document is the single source of truth for AI/LLM agents contributing to Fl
 ## Takeaway
 
 Document your changes, run tests and pre‑commit, and keep the changelog and backlog in sync. When in doubt, prefer small, scoped PRs with clear notes.
+
+## Start / Run (developer quick reference)
+
+Add a short, authoritative start/run section so agents and contributors know the canonical commands and environment expectations.
+
+- Dev quickstart (local):
+  - Prepare environment: create or update `.env` in the repo root. Ensure `HF_TOKEN` (or `HUGGINGFACE_TOKEN`) is set for private model downloads.
+  - Build & launch minimal dev services:
+    - `bash scripts/quickstart.sh` — full local setup (installs deps, builds `llama.cpp`, runs tests, may start Docker compose).
+    - Or run the project CLI: `./fluxibri up` (starts the dev stack in plain mode). If `fluxibri` does not expose `up`, use `make run-dev-stack` or `docker compose -f deploy/compose/docker-compose.yml up -d`.
+
+- Notes on Hugging Face tokens:
+  - Put your token in `.env` as `HF_TOKEN=hf_xxx` and also set `HUGGINGFACE_TOKEN=${HF_TOKEN}` if you want compatibility.
+  - Many scripts and the `huggingface-cli` expect a cached token from the CLI. If you get `401 Unauthorized` when the orchestrator tries to download a model, run:
+    - `huggingface-cli login` (or `hf auth login`) and paste the token when prompted.
+    - `huggingface-cli whoami` / `hf auth whoami` to verify the active account.
+
+- Troubleshooting common failures:
+  - `401 Unauthorized` during model download: check `.env`, then run `huggingface-cli whoami`. If the CLI shows a different/expired token, re-run `huggingface-cli login` using the token from your `.env`.
+  - CGO / llama.cpp errors: run `bash scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` before building Go binaries that use the `llama` tag.
+  - If `./fluxibri up` fails with "unknown command \"up\"": use the binary in `bin/fluxibri` or run via the Makefile target (e.g., `make run-dev-stack`). Confirm `./fluxibri --help` for available subcommands.
+  - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` in local setups or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
+
+When updating these steps, put short examples and expected outputs and add a changelog entry mentioning `AGENTS.md` was updated.

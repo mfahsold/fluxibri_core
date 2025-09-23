@@ -8,6 +8,8 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
+- Docs: Clarified start/run routines for developers — added a Start/Run section to `AGENTS.md` and mirrored concise run instructions (including `./fluxibri up`, `docker compose`, and `make run-dev-stack`) plus Hugging Face token troubleshooting to `.github/copilot-instructions.md`. (mentions `AGENTS.md`)
+
 - Fixed: Dev Up first-run startup now waits longer for services when a build falls back to `go run` and prints full build errors in debug mode. Avoids premature `connection refused` on port checks. (`cmd/fluxibri/main.go`)
 - Fixed: Config TUI no longer blocks saving when port fields are left empty; it loads `.env` defaults up front and treats blanks as “keep default”. (`cmd/fluxibri/tui_config.go`)
 - Fixed: Corrected llama static link order (ggml before ggml-cpu) in bootstrap script and local env to resolve `ggml_backend_cpu_reg` link errors on recent ggml splits. (`scripts/bootstrap/setup_llama_cpp.sh`, `local_env/llama_env.sh`, `cmd/llama_flags`)

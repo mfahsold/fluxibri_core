@@ -1,58 +1,42 @@
 ---
 title: "Copilot & AI Agent Instructions"
 summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-09-22
+updated: 2025-09-23
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
 
-> Canonical rules for automated contributors live in `AGENTS.md`. This file mirrors key points for editor assistants and is not exhaustive.
+Use this as a concise, project-specific cheat sheet. The canonical rules live in `AGENTS.md`.
 
-## Project Overview
-- **Fluxibri** orchestrates lightweight language models (LLMs) across distributed, everyday hardware (PCs, Raspberry Pi, etc.).
-- The system is modular: each major function (worker, orchestrator, retriever, context builder) is a separate Go binary under `cmd/`.
-- **Warp-Core Architecture**: Embeddings are stored in a compressed format called "Warp-Core," where vectors are split and residuals are stored as MP4 frames for GPU decoding. This is a key concept for data retrieval.
-- Data flows via gRPC, Redis, and file-based model caches.
+### Architecture (big picture)
+- Modular Go services under `cmd/`: orchestrator, retriever, workers (micro/small/voice), API, chat TUI.
+- Retrieval uses Warp‑Core: embeddings split + residuals stored as MP4 frames for GPU decoding (see `docs/technical/concepts/*Warp_Core*`).
+- Data flow: gRPC between services, Redis as the backbone, local file caches for models.
 
-## Key Workflows
-- **Initial Setup:**
-  - The primary method for a full local setup is `bash scripts/quickstart.sh`. This script installs tools, fetches submodules, builds `llama.cpp`, runs tests, and launches the Docker Compose stack.
-- **Building `llama.cpp` (Crucial Prerequisite):**
-  - The C++ backend must be built before any Go commands will work. This is handled by `scripts/setup_llama_cpp.sh`.
-  - This script creates `local_env/llama_env.sh`. **You must `source local_env/llama_env.sh`** for the Go compiler to find the necessary CGO flags.
-- **Building Go Binaries:**
-  - All Go builds require `CGO_ENABLED=1` and the `llama` build tag.
-  - Example: `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri`
-- **Testing:**
-  - Docs-only or nocgo checks: `make test-quick`
-  - Full suite (with CGO + llama): `make test`
-  - Always run pre-commit: `make precommit` (or `pre-commit run --all-files`)
-- **Running the Stack:**
-  - Use `docker compose -f deploy/compose/docker-compose.yml up -d` to launch services.
-  - Alternatively, use the project's CLI: `fluxibri up`.
-  - All runtime configuration is managed in `.env`.
+### Core workflows
+- Setup (one-shot): `bash scripts/quickstart.sh` (installs tools, builds `llama.cpp`, runs tests, can start dev stack).
+- Build llama backend: `scripts/setup_llama_cpp.sh` → sources `local_env/llama_env.sh` with CGO/pkg-config flags.
+- Build Go (local): `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri`
+- Tests: fast `make test-quick`; full CGO+llama `make test`; smoke `make smoke`. Always run `make precommit` before commits.
+- Start dev stack: `./fluxibri up` (TUI) or `docker compose -f deploy/compose/docker-compose.yml up -d`.
+- Environment: configure `.env` (models, ports, Redis). Many scripts honor `.env.local` for machine overrides.
 
-## Conventions & Patterns
-- **Documentation Style:** Technical docs are concise and direct; marketing pages may open with a short hummingbird hook. See `docs/technical/guides/Writing_Style_Guide.md`.
-- **Front matter:** Every Markdown file must start with YAML front matter containing `title`, `summary`, and `updated` (YYYY-MM-DD). Update `updated` on edits. The `check-front-matter` hook enforces this and requires English text.
-- **Changelog:** For any substantive change, add an entry to `CHANGELOG.md` under `[Unreleased]`.
-- **AI/LLM Agents:**
-  - Always read and follow `AGENTS.md` before making changes.
-  - Mention `AGENTS.md` in PR descriptions to confirm compliance.
-  - Supplemental machine-readable context: `docs/AGENT_README.xml`.
+### Integration specifics
+- Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.
+- TLS in dev: pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`).
+- Third‑party code: never modify `third_party/`; patch upstream instead.
 
-## Key Files & References
-- `README.md`: High-level overview and quickstart.
-- `AGENTS.md`: Canonical rules for all contributors (human and AI).
-- `.env`: All runtime configuration (models, Redis, ports, etc.).
-- `cmd/`: Main Go services/binaries.
-- `scripts/`: Helper scripts for setup, build, and environment checks.
-- `docs/`: In-depth guides, architecture, and troubleshooting.
-- `third_party/llama.cpp/`: The core C++ submodule for LLM operations.
+### Project conventions
+- Markdown front matter is mandatory: `title`, `summary`, `updated` (YYYY-MM-DD). The `check-front-matter` pre‑commit hook enforces this.
+- Use `CGO_ENABLED=1` and `-tags llama` for any code touching Llama; static checks may skip CGO‑gated packages if llama isn’t present (`make static`).
+- Add a `[Unreleased]` note to `CHANGELOG.md` for substantive changes; mention `AGENTS.md` in PRs.
 
-## Examples
-- **Full local setup**: `bash scripts/quickstart.sh`
-- **Build the main CLI**: `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri`
+### Pointers & examples
+- Health/preflight: `make check-prereqs` and `go run ./cmd/check_llama_env`.
+- Run TUI quickly: `./fluxibri up --preflight --quick` (or `go run ./cmd/fluxibri up --preflight --quick`).
+- Key dirs: `cmd/` (binaries), `pkg/` (libraries), `scripts/` (setup/tests), `deploy/compose/` (compose), `third_party/llama.cpp/` (C++ backend), `docs/`.
+
+If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.
 - **Run all tests**: `go test -tags llama,integration ./...`
 - **Check environment**: `make check-prereqs`
 - **Start the stack**: `fluxibri up` or `docker compose -f deploy/compose/docker-compose.yml up`
