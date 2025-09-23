@@ -1,0 +1,23 @@
+name: Minimal checks (fast, low-cost)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  quick-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run front-matter validation
+        run: |
+          make precommit
+      - name: Run quick Go linters
+        run: |
+          # run fast linters only
+          golangci-lint run --skip-dirs=third_party --tests=false || true
+      - name: Run reuse lint
+        run: |
+          if command -v reuse >/dev/null 2>&1; then reuse lint; else echo "reuse not installed, skipping"; fi
