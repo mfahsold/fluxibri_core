@@ -1,51 +1,62 @@
 ---
-title: Contributing
-summary: Guidelines for community contributions.
-updated: 2026-05-20
+title: Contributing to Fluxibri Core
+summary: How to contribute to the open-source core of Fluxibri.
+updated: 2025-09-23
 ---
 
-# Contributing to Fluxibri
+# Contributing to Fluxibri Core
 
-Thank you for considering a contribution. The following pointers should help you get started.
+Thank you for your interest in contributing to Fluxibri Core! We welcome contributions from the community. To ensure a smooth and collaborative process, please follow these guidelines.
 
-- We use DCO (Signed-off-by) — include `Signed-off-by: Your Name <you@example.com>` in commit messages.
-- Commit message conventions: Conventional Commits (feat|fix|chore|docs|refactor|perf|test|ci)
-- Run `make precommit` before pushing.
+## Developer Certificate of Origin (DCO)
 
-## Documentation
-The full project docs live in [docs/README.md](docs/README.md) which serves as the *single point of truth* for Fluxibri. Additional guides and test details can be found under `docs/technical/guides/` and `docs/tests/README.md`.
-See [docs/Documentation_Checklist.md](docs/Documentation_Checklist.md) for required root files and metadata conventions.
+This project uses the Developer Certificate of Origin (DCO) to manage contributions. It's a lightweight way for contributors to certify that they have the right to submit their work.
 
-## Roadmap and Architecture
-Please consult [docs/general/roadmap.md](docs/general/roadmap.md) for the authoritative milestones and backlog. Align your work with these plans and keep the architecture notes in mind.
+To sign your work, simply add a `Signed-off-by` line to your commit messages:
+
+```
+git commit -s -m "Your commit message"
+```
+
+This will add a line to your commit message that looks like this:
+
+`Signed-off-by: Your Name <your.email@example.com>`
+
+Please use your real name and a valid email address. We cannot accept contributions without a DCO sign-off.
+
+## Commit Message Conventions
+
+We follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification. This helps us automate changelog generation and versioning. Please format your commit messages as follows:
+
+`<type>[optional scope]: <description>`
+
+Example: `feat(orchestrator): add support for new model type`
+
+## Pre-commit Hooks
+
+Before pushing your changes, please run the pre-commit hooks to ensure your code meets our quality standards:
+
+```bash
+make precommit
+```
+
+This will run linters, formatters, and other checks.
 
 ## Development Guidelines
-- Keep documentation up to date when adding features.
-- Discuss architectural changes in issues or pull requests so they remain in sync with the README.
-- Use the newest stable versions of dependencies whenever possible. If an upgrade breaks a key feature or platform, document the reason for pinning an older release in your pull request.
-- Run `scripts/mise_silence.sh` once after cloning to hide mise warnings about idiomatic version files.
+
+- **Documentation:** Keep documentation up to date with any new features or changes.
+- **Architectural Changes:** Discuss any significant architectural changes in an issue or pull request before implementation.
+- **Dependencies:** Use the latest stable versions of dependencies where possible.
 
 ## Test Policy
-Per the repository guidelines in `AGENTS.md`, run the full test suite locally before committing. Continuous Integration repeats the tests and reports coverage. Ensure your changes keep `coverage.xml` up to date so coverage trends remain accurate.
 
-## Pre-commit hooks
-*A nimble hummingbird keeps our links from tangling.*
+All contributions must pass the full test suite. Run the tests locally before submitting a pull request:
 
-Run `scripts/check_links.sh` before each commit to verify documentation links.
-Then run `pre-commit` to format code and validate front matter. The front-matter
-validation hook also checks that staged Markdown contains English text, skipping
-files under `docs/business/nerdtime`.
+```bash
+make test
+```
 
-## Environment Setup for Tests
-*A quick flutter prepares our nest for testing.*
-
-The pre-commit hooks now run without building external libraries. Only the Go test suite requires the full environment:
-
-1. Install core packages via `./fluxibri install --yes`. This step sets up Docker,
-   Redis, ffmpeg and other tools checked by `fluxibri check`.
-2. Copy `.env.example` to `.env` and adjust the model paths so the tests can
-   verify them.
-3. Build the C library once after cloning:
+Thank you for helping us build Fluxibri Core!
 
    ```bash
    scripts/setup_llama_cpp.sh --arch $(uname -m)

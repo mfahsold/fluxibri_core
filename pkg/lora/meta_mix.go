@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package lora
 
 // MetaMix merges the base model weights with one or more LoRA adapters.

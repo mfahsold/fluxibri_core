@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Usage: set WORKER_NAME to override the default name. Use NODE_IP when
 // auto-detection picks the wrong address.
 package main
