@@ -1,0 +1,4 @@
+GNU AFFERO GENERAL PUBLIC LICENSE
+Version 3, 19 November 2007
+
+(Full AGPL-3.0-or-later license text should be placed here. For brevity, add the canonical license file from https://www.gnu.org/licenses/agpl-3.0.txt)

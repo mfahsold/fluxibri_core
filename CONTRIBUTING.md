@@ -8,6 +8,10 @@ updated: 2026-05-20
 
 Thank you for considering a contribution. The following pointers should help you get started.
 
+- We use DCO (Signed-off-by) — include `Signed-off-by: Your Name <you@example.com>` in commit messages.
+- Commit message conventions: Conventional Commits (feat|fix|chore|docs|refactor|perf|test|ci)
+- Run `make precommit` before pushing.
+
 ## Documentation
 The full project docs live in [docs/README.md](docs/README.md) which serves as the *single point of truth* for Fluxibri. Additional guides and test details can be found under `docs/technical/guides/` and `docs/tests/README.md`.
 See [docs/Documentation_Checklist.md](docs/Documentation_Checklist.md) for required root files and metadata conventions.
