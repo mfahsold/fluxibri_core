@@ -834,6 +834,11 @@ func runDevUp(debug bool) {
 			prev = time.Now()
 		}
 	}
+	// Set REDIS_URL for workers and other services
+	viper.Set("REDIS_URL", fmt.Sprintf("redis://%s:%d", host, rport))
+	if err := os.Setenv("REDIS_URL", fmt.Sprintf("redis://%s:%d", host, rport)); err != nil {
+		logging.Logger.Sugar().Warnf("Failed to set REDIS_URL env var: %v", err)
+	}
 	if testMode == "ports" {
 		logging.Logger.Sugar().Info("[dev-up] test mode 'ports' detected; skipping service startup")
 		return

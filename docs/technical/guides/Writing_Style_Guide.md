@@ -61,6 +61,32 @@ Details and CSS examples:
 
 Note: The wordmark/logo may continue to use Space Grotesk; product UIs and docs standardize on the Noto families above for consistency and international coverage.
 
+## Typography Implementation Details
+
+Our typography system is built on a solid foundation that aligns with modern web standards and design principles. Here’s a summary of the current implementation:
+
+*   **Fonts & Versions:** We use Noto Sans (variable 100–900) for body text, Noto Serif Display (variable 400–900) for headings (H1–H3), and Roboto Mono for code. Font files are self-hosted as WOFF2 subsets and loaded via `@font-face` with `font-display: swap` and `unicode-range` to optimize performance and prevent Flash of Invisible Text (FOIT).
+
+*   **Typographic Tokens & Scale:** Key typographic variables are defined in `:root`, including `--font-family-sans`, `--font-family-serif`, and `--font-family-mono`. We employ a modular scale with a factor of approximately 1.33, specific line heights, letter spacing, and a maximum text width of `--type-measure=70ch`. The hierarchy is encoded so that H1–H3 automatically use Noto Serif Display, while H4–H6 use Noto Sans.
+
+*   **Tailwind CSS Integration:** The system is seamlessly integrated with Tailwind CSS. We've extended the default configuration with custom `fontSize` keys (e.g., `text-heading-1` to `text-heading-6`, `text-body-base`), `line-height` utilities, and `maxWidth` properties. This ensures consistent application of our typographic scale across all components.
+
+*   **Internationalization:** Unicode ranges for Latin Extended, Cyrillic, Greek, Vietnamese, and Devanagari are included. The system is designed to be extensible, allowing for the inclusion of additional Noto subsets for other languages as needed.
+
+*   **Maintenance:** All typographic tokens are centralized in `app.postcss`, and the guide includes instructions for testing changes, simplifying long-term maintenance.
+
+## Future Enhancements & Improvement Areas
+
+While the current implementation is robust, we are always looking for ways to improve. Here are some areas for future refinement:
+
+*   **Expanded Font Subsets:** To better support global audiences, we plan to prepare and document the integration of `Noto Sans CJK` (for Chinese and Japanese) and `Noto Sans Arabic`. Providing practical examples will help teams implement these subsets easily.
+
+*   **Dark Mode Adjustments:** We will add a dedicated section on color contrast and typography in dark mode. This will include guidelines for adjusting letter spacing (tracking), as light text on a dark background can appear optically heavier.
+
+*   **Tracking Refinements:** The current `tracking-body` and `tracking-heading` utilities are a good start. We will conduct visual tests to determine if finer adjustments are needed, especially for large display sizes of Noto Serif Display.
+
+*   **Automated Typography Testing:** The current `npm run check` script sometimes fails on issues unrelated to typography. We will create a dedicated linting and testing task to validate our typography tokens, CSS variables, and Unicode ranges, allowing us to catch configuration errors early.
+
 ## Pre-commit checks
 Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifies every Markdown file begins with a `title`, `summary`, and `updated` field.
 The hook now skips gracefully when no Markdown files are staged, so running it manually is always safe. To validate a single file use:
