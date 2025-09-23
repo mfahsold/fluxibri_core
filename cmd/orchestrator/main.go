@@ -42,11 +42,12 @@ import (
 
 	"path/filepath"
 
+	"strings"
+
 	honeyserver "github.com/mfahsold/llm_local/pkg/honeybadger/server"
 	honeypb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
-	"strings"
 )
 
 func RunE() error {
@@ -332,11 +333,24 @@ func startModelSync(specs []modelSpec, registry string, interval time.Duration) 
 	// If no HF token is available and specs target Hugging Face, skip sync to
 	// avoid repeated 401 noise. Users can run 'fluxibri model env --download'
 	// or set HF_TOKEN to enable automatic sync later.
-	if os.Getenv("HF_TOKEN") == "" {
+	// If HF_TOKEN is missing, skip sync when any spec targets huggingface.co
+	token := os.Getenv("HF_TOKEN")
+	if token == "" {
 		for _, m := range specs {
 			if strings.Contains(registry, "huggingface.co") || strings.Contains(m.repo, "huggingface.co") {
 				logging.Logger.Sugar().Warn("HF_TOKEN not set; skipping model auto-sync. Run 'huggingface-cli login' or set HF_TOKEN, or run 'fluxibri model env --download'.")
 				return cancel
+			}
+		}
+	} else {
+		// If token is present but invalid (causes 401), validate it once and skip sync on invalid
+		for _, m := range specs {
+			if strings.Contains(registry, "huggingface.co") || strings.Contains(m.repo, "huggingface.co") {
+				if !hfTokenValid(token) {
+					logging.Logger.Sugar().Warn("HF_TOKEN set but invalid or unauthorized for Hugging Face; skipping model auto-sync. Verify token with 'huggingface-cli whoami' or update HF_TOKEN.")
+					return cancel
+				}
+				break
 			}
 		}
 	}
@@ -355,4 +369,30 @@ func startModelSync(specs []modelSpec, registry string, interval time.Duration) 
 		}
 	}()
 	return cancel
+}
+
+// hfTokenValid performs a lightweight validation of the provided HF token by
+// calling the Hugging Face whoami endpoint. Returns true if token is valid.
+func hfTokenValid(token string) bool {
+	if token == "" {
+		return false
+	}
+	req, err := http.NewRequest(http.MethodGet, "https://huggingface.co/api/whoami-v2", nil)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("hfTokenValid: create request: %v", err)
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("hfTokenValid: request failed: %v", err)
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 200 {
+		return true
+	}
+	logging.Logger.Sugar().Warnf("hfTokenValid: unexpected status %d", resp.StatusCode)
+	return false
 }
