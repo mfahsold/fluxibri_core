@@ -1,7 +1,7 @@
 ---
 title: Global Typography Guidelines
 summary: A Noto‑based, global typography system for Fluxibri apps and docs.
-updated: 2025-09-24
+updated: 2025-09-22
 ---
 
 *A small hummingbird balances grace and clarity in each letterform.*
@@ -91,6 +91,7 @@ Optical sizing and tracking:
 - Headlines may benefit from subtle tracking; favor restraint:
   - Large serif headings: `letter-spacing: -0.005em` to `0em`.
   - All‑caps or small labels: `letter-spacing: 0.02em` (avoid all‑caps in running text).
+- Fine-tune tracking for specific fonts: For Noto Serif Display at large sizes (H1/H2), test increasing to `0.005em` for better breathability; validate via font rendering tests.
 
 Takeaway: Limit weight diversity to reduce visual noise and payload size.
 
@@ -124,7 +125,9 @@ Takeaway: Load only the glyphs you need, with per‑script fallbacks for resilie
   unicode-range: U+0000-00FF; /* Latin basic */
 }
 /* Example: add CJK or Arabic subsets with appropriate ranges */
-/* @font-face { font-family: "Noto Sans CJK Var"; unicode-range: U+4E00-9FFF; } */
+/* @font-face { font-family: "Noto Sans CJK Var"; src: url("/fonts/NotoSansCJK-Variable.woff2") format("woff2-variations"); unicode-range: U+4E00-9FFF, U+3400-4DBF; } */
+/* @font-face { font-family: "Noto Sans Arabic Var"; src: url("/fonts/NotoSansArabic-Variable.woff2") format("woff2-variations"); unicode-range: U+0600-06FF, U+0750-077F; } */
+/* @font-face { font-family: "Noto Sans Devanagari Var"; src: url("/fonts/NotoSansDevanagari-Variable.woff2") format("woff2-variations"); unicode-range: U+0900-097F; } */
 
 :root {
   --font-sans: "Noto Sans Var", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -184,6 +187,8 @@ Dark mode considerations:
 
 - Increase underline thickness slightly if needed to maintain visibility on darker backgrounds.
 - Verify contrast for brand link colors in both themes; adjust hues rather than dropping underlines.
+- For text on dark backgrounds, consider slightly tighter line heights (e.g., 1.4–1.5 for body) as light text appears optically heavier.
+- Ensure sufficient contrast ratios in dark mode: aim for 7:1 or higher for body text to match WCAG AAA where possible.
 
 Takeaway: Honor contrast and affordances to keep every song audible for all.
 
@@ -241,6 +246,17 @@ Takeaway: Enable numeric features where alignment matters; keep code readable an
 - Measure web‑vitals impact of font loading; consider `font-display: swap` for fast paint.
 
 Takeaway: Validate readability and coverage in the UI you ship, then ship only the glyphs you need, fast.
+
+## Maintenance and Testing
+*Steady upkeep ensures the system stays sharp and true.*
+
+- **Token Validation:** Regularly check CSS variables in `:root` for consistency; ensure font families, sizes, and weights align with the modular scale.
+- **Unicode Range Checks:** Verify that `@font-face` rules include appropriate `unicode-range` for loaded subsets; test with real content in supported scripts.
+- **Automated Testing:** Implement a dedicated lint task for typography (e.g., via PostCSS or a custom script) to detect missing variables or invalid ranges. Integrate into CI to catch regressions early.
+- **Font Update Process:** Periodically update Noto fonts to latest versions; re‑subset and test for glyph coverage improvements.
+- **Performance Audits:** Monitor font loading impact on Core Web Vitals; ensure `font-display: swap` prevents layout shifts.
+
+Takeaway: Automate checks where possible to maintain system integrity without manual overhead.
 
 ## Docs Integration (MkDocs)
 *One stylesheet keeps the flock in formation.*
