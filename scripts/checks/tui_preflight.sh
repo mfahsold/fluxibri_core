@@ -39,33 +39,7 @@ done
 
 flux_log_info "Starting Fluxibri TUI preflight (log: $LOG_FILE)"
 
-if (( skip_build == 0 )); then
-  flux_log_info "Step 1: Building fluxibri CLI"
-  CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
-  flux_log_info "✔ CLI build ready"
-else
-  flux_log_info "⚠️  Skipping CLI build (--skip-build)"
-fi
-
-if (( install_prereqs )); then
-  flux_log_info "Step 2: Installing prerequisites"
-  ./fluxibri install --yes
-  flux_log_info "✔ Prerequisites installed"
-fi
-
-if (( check_env )); then
-  flux_log_info "Step 3: Verifying environment"
-  ./fluxibri check --strict -v
-  flux_log_info "✔ Environment verified"
-fi
-
-if (( skip_stack_build == 0 )); then
-  flux_log_info "Step 4: Building stack images"
-  ./fluxibri install stack --mode docker --build --compose=false --push=false -v
-  flux_log_info "✔ Stack images built"
-else
-  flux_log_info "⚠️  Skipping stack image build (--skip-stack-build)"
-fi
+# Preflight now only checks for artifacts; builds are handled by quickstart.sh
 
 # Check if builds are present
 if [[ ! -x ./fluxibri ]]; then
