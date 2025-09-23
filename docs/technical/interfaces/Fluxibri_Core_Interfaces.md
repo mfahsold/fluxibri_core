@@ -115,6 +115,19 @@ Integration tip: treat the registry as ephemeral; do not persist external metada
 - Backchannel (bidi): workers may request additional context mid-generation; correlate with job_id.
 - Voice STT v2 (duplex): client sends AudioChunk frames with seq and last; server emits TranscriptEvent partials and finals.
 
+Voice/WebRTC specifics:
+
+- WebRTC signaling:
+  - HTTP: `POST /api/v1/voice/webrtc/offer` (bridge in API server)
+  - gRPC: `VoiceService.NegotiateWebRTC(WebRTCOffer) → WebRTCAnswer`
+- Metrics:
+  - `voice_streams_active{transport}` (grpc/webrtc)
+  - `voice_webrtc_peers_active`
+  - `voice_stream_first_partial_seconds{transport}`
+  - `voice_stream_completion_seconds{transport}`
+  - `voice_wake_events_total{label}`
+  - `voice_stream_fallback_total{type}`
+
 Recommended client timeouts:
 
 - Unary calls: 15–60s depending on operation (retrieval vs synthesis)
