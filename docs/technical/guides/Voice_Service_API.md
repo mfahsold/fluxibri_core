@@ -1,105 +1,113 @@
 ---
 title: Voice Service API
 summary: gRPC methods and payloads for offline and streaming voice services
-updated: 2025-09-23
+updated: 2025-09-25
 ---
 
 *A common tongue for swift replies.*
 
-## Methods
-- `TranscribeAudio(TranscribeAudioRequest) → TranscribeAudioResponse`
-  - Input: `AudioBlob { data, encoding=LINEAR16, sample_rate_hz=16000, channels=1 }`, optional `hint_language`, `conversation_id`, `location_id`.
-  - Output: `transcript`, `detected_language`, `confidence`, `latency_ms`.
+## Service overview
 
+The voice service exposes synchronous RPCs for blob-based STT/TTS, structured order handling, and streaming endpoints for low-latency conversational flows:
+
+- `TranscribeAudio(TranscribeAudioRequest) → TranscribeAudioResponse`
+  - Input: `AudioBlob { data, encoding=LINEAR16, sample_rate_hz, channels }`, optional context such as `conversation_id`, `location_id`, `source`, `agent_id`, `mime_type`, `metadata`, and `language_hint` (preferred over the deprecated `hint_language`).
+  - Output: `transcript`, `detected_language`, `confidence`, `latency_ms`.
 - `SynthesizeSpeech(SynthesizeSpeechRequest) → SynthesizeSpeechResponse`
   - Input: `text`, `language` (BCP‑47), optional `voice`, `sample_rate_hz`.
   - Output: `audio` as WAV `AudioBlob`, `latency_ms`.
-
 - `ProcessVoiceOrder(ProcessVoiceOrderRequest) → ProcessVoiceOrderResponse`
-  - Runs the full pipeline: STT → (Translate) → Grammar parse → (LLM fallback) → (TTS).
-  - Output: `transcript`, `parsed_text`, `items[] (id, name, qty, confidence)`, `needs_clarification`, `prompt`, optional `tts` AudioBlob, `parse_confidence_avg/min`.
-
+  - Full pipeline: STT → (Translate) → Grammar parse → (LLM fallback) → (optional) TTS confirmation.
+  - Input extends the STT request context with `enable_tts`, optional `session_id`, `source`, `agent_id`, `mime_type`, `metadata`, and `language_hint`.
+  - Output includes structured items, clarification prompts, optional synthesized confirmation, low-stock notices, `metadata`, and `session_id` echoing any live stream.
 - `Health(HealthRequest) → HealthResponse`
-  - Output: readiness booleans (`stt_ready`, `vad_ready`, `tts_ready`, `translate_ready`) and diagnostic `message`.
-
+  - Readiness booleans (`stt_ready`, `vad_ready`, `tts_ready`, `translate_ready`) plus diagnostic `message`.
 - Streaming (v2):
-  - `TranscribeStream(↔ AudioChunk/TranscriptEvent)`
-    - Duplex streaming STT: clients push small audio chunks and receive partial transcripts until finalization.
-  - `SynthesizeStream(SynthesizeSpeechRequest) → stream AudioChunk`
-    - Server-streamed TTS: emits WAV chunks as synthesized.
-  - `WakeEvents(WakeEventsRequest) → stream WakeEvent`
-    - Server-streamed wake events for dashboards/UIs.
-  - `NegotiateWebRTC(WebRTCOffer) → WebRTCAnswer`
-    - Optional gRPC-based SDP signaling for WebRTC ingest; alternative to HTTP signaling.
+  - `TranscribeStream(↔ AudioChunk/TranscriptEvent)` — duplex streaming STT with metadata propagation.
+  - `SynthesizeStream(SynthesizeSpeechRequest) → stream AudioChunk` — server streamed TTS audio.
+  - `WakeEvents(WakeEventsRequest) → stream WakeEvent` — telemetry feed for wake-word sources.
+  - `NegotiateWebRTC(WebRTCOffer) → WebRTCAnswer` — optional gRPC SDP negotiation alongside the HTTP bridge.
 
- 
-## Message shapes (selected)
+See `proto/fluxibri/voice/voice.proto` or the generated docs under “Reference → Generated → gRPC → Voice” for the canonical schema.
 
-- `AudioBlob`
-  - bytes `data`, `AudioEncoding encoding` (LINEAR16/WAV), `sample_rate_hz` (e.g., 16000), `channels` (e.g., 1)
+## Message highlights
 
-- `AudioChunk` (streaming input/output)
-  - bytes `data`, int64 `seq`, bool `last`, int32 `sample_rate_hz`, int32 `channels`,
-    string `conversation_id` (optional), string `language_hint` (optional)
-
-- `TranscriptEvent` (streaming output)
-  - string `text`, bool `final`, optional floats `start`/`end`, string `conversation_id`, string `language`
-
-- `WakeEvent`
-  - int64 `unix_ms`, string `source`, string `kind`
-
-For the complete schema see `proto/fluxibri/voice/voice.proto` and the generated reference under “Reference → Generated → gRPC → gRPC: Voice”.
+- `AudioChunk`
+  - Fields: `data`, `seq`, `last`, `sample_rate_hz`, `channels`, `conversation_id`, `session_id`, `language_hint`, `source`, `agent_id`, `mime_type`, `metadata`.
+  - `language_hint` supersedes the legacy `hint_language` field. Keep `seq` monotonic and set `last=true` for explicit final chunks.
+- `TranscriptEvent`
+  - Fields: `text`, `final`, optional `start`/`end`, `conversation_id`, `session_id`, `language`, `agent_id`, `metadata`.
+  - The service automatically injects `session_id` and merges `source`/`mime_type` into the metadata map.
+- `ProcessVoiceOrderResponse`
+  - Adds `metadata` for downstream diagnostics (e.g., parser model, fallback path) and `session_id` when invoked as part of a live stream.
+- `WebRTCOffer` / `WebRTCAnswer`
+  - Offers now accept optional `source`, `agent_id`, `mime_type`, `metadata`, `conversation_id`, and `session_id`. Answers echo the session, return optional STUN/TURN entries (`ice_servers`), include the resolved `conversation_id`, and set `use_legacy_pipeline=true` only if the ingest falls back to WAV upload paths.
+- Deprecations
+  - `TranscribeAudioRequest.hint_language` remains for compatibility but is marked deprecated; use `language_hint` everywhere.
+  - Existing clients remain valid—new fields are optional and default to empty.
 
 ## Streaming semantics (STT v2)
 
-- Chunk cadence: 20–60 ms PCM slices work well; keep `seq` monotonically increasing.
+- Chunk cadence: 20–60 ms PCM slices work well. Set `sample_rate_hz`/`channels` on the first chunk and keep `seq` monotonically increasing.
+- Correlation:
+  - Provide a stable `conversation_id` for cross-transport tracing (gRPC ↔ WebRTC) and reuse it for voice order RPCs.
+  - The server assigns a `session_id` when none is supplied; every `TranscriptEvent` includes it.
+  - Set `source` (e.g., `kiosk`, `mobile`, `browser`) and `agent_id` (device instance UUID) so metrics and logs can slice activity per endpoint.
+- Metadata:
+  - Attach small key/value hints in `AudioChunk.metadata` (e.g., `floor=bar`, `campaign=summer`). The server merges them into outgoing transcripts and WebRTC negotiation responses.
 - Finalization:
-  - Server emits `TranscriptEvent{final=true}` when VAD detects end-of-speech or the client sends `AudioChunk{last=true}`.
-- Language and session hints:
-  - Set `AudioChunk.language_hint` to bias detection (e.g., "en", "de").
-  - Populate `AudioChunk.conversation_id` to correlate events across transports (gRPC/WebRTC).
-- Backpressure:
-  - The server uses gRPC flow control; if sends stall, slow down `AudioChunk` production accordingly.
+  - Voice VAD ends an utterance automatically; you can also send `last=true` to flush remaining audio immediately.
+- Backpressure & limits:
+  - gRPC flow control throttles slow consumers. Add client-side jittered retries when reads stall.
+  - Server-side concurrency guards are on the roadmap; today operators should front the service with an Envoy/NGINX limit or orchestrator-side admission control. Track the backlog item `VOICE-24` once the limiters land.
 
-## WebRTC signaling and ingest
+## WebRTC negotiation
 
-There are two ways to negotiate WebRTC for browser/device audio:
+- HTTP bridge (browser default): `POST /api/v1/voice/webrtc/offer` → `{ sdp, session_id, conversation_id }`.
+- gRPC signaling: call `NegotiateWebRTC` with the SDP offer and optional context fields. The answer echoes the `session_id` and merges `metadata` + `source`/`mime_type` so dashboards can attribute peers.
+- The negotiated session forwards PCM into `TranscribeStream` and relays `TranscriptEvent` updates over the `events` data channel. TTS responses piggyback on the same channel with base64 WAV chunks and matching session metadata.
+- Authentication: reuse the same bearer token/mTLS policies as other internal services. When exposing the gRPC signaling port, ensure `VOICE_SIGNAL_TOKEN` (HTTP) or the gRPC interceptors enforce identity. Prefer TLS termination in front of both transports.
 
-- HTTP bridge (recommended for browser apps):
-  - `POST /api/v1/voice/webrtc/offer` (in `api_server`) with JSON `{ sdp: "<offer>" }` → `{ sdp: "<answer>", session_id: "..." }`
-  - Configure `VOICE_SIGNAL_URL` for the API server to reach the voice service (or run the voice service with `VOICE_SIGNAL_ADDR`).
-  - Protect with `VOICE_SIGNAL_TOKEN` in dev/prod.
+## Observability & hardening
 
-- gRPC (internal/server-to-server):
-  - `NegotiateWebRTC(WebRTCOffer{sdp}) → WebRTCAnswer{sdp, session_id}` on `VoiceService`.
+- Prometheus metrics:
+- `voice_streams_active{transport}` — live STT streams broken down by transport (grpc/webrtc).
+- `voice_webrtc_peers_active` — active WebRTC peers.
+- `voice_stream_first_partial_seconds{transport}` — latency to first partial.
+- `voice_stream_completion_seconds{transport}` — full utterance latency.
+- `voice_stream_fallback_total{reason}` — e.g., `tts_unavailable`, `vad_energy`.
+- Suggested alerts: sustained `ResourceExhausted` spikes, rising `voice_stream_fallback_total{reason="internal"}`, or `voice_webrtc_peers_active` plateauing at the configured maximum.
+- Logs now include `session_id`, `agent_id`, and `source` on every chunk and transcript, simplifying triage.
 
-In both cases, the WebRTC session forwards decoded PCM into the exact same `TranscribeStream` implementation, and partial/final transcripts are also sent to the browser via a data channel (`label: events`).
+## Error handling & limits
 
-## Observability and metrics
+- Common status codes:
+  - `InvalidArgument` — missing audio/text, malformed SDP, unsupported MIME type.
+  - `FailedPrecondition` — required binaries/models absent, WebRTC disabled, or STUN/TURN misconfigured.
+  - `ResourceExhausted` — stream/session limits exceeded (per-agent or global) or negotiated bitrates exceed `FLUXIBRI_VOICE_MAX_KBPS`.
+  - `Internal` — processing/IO failures, unexpected pipeline errors.
+  - `Unavailable` — service offline or dependent model loader unavailable.
+  - `Unauthenticated`/`PermissionDenied` — invalid signaling token or gRPC credentials.
+- Clients should retry idempotent operations with jitter and exponential backoff; for streaming reconnect with a fresh `session_id`.
 
-Prometheus metrics (labels shown in parentheses):
+## Configuration reference
 
-- `voice_streams_active{transport}` — current active STT streams (grpc/webrtc)
-- `voice_webrtc_peers_active` — live WebRTC peer connections
-- `voice_stream_first_partial_seconds{transport}` — time from stream start to first partial
-- `voice_stream_completion_seconds{transport}` — time from stream start to final transcript
-- `voice_stream_fallback_total{type}` — count of fallbacks (e.g., `tts_unavailable`)
-- `voice_wake_events_total{label}` — wake events observed (via `VOICE_WAKE_FILE` watcher)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VOICE_WEBRTC_ENABLED` | `0` | Enable WebRTC ingest and gRPC signaling. |
+| `VOICE_SIGNAL_ADDR` | _unset_ | Bind address for the HTTP signaling bridge (and source for the gRPC proxy). |
+| `VOICE_SIGNAL_TOKEN` | _unset_ | Bearer token required for HTTP signaling (also reused by gRPC interceptors). |
+| `VOICE_PARTIAL_INTERVAL_MS` | `800` | Minimum delay between partial transcripts while speech is detected. |
+| `FLUXIBRI_VOICE_*` | _planned_ | Upcoming prefix once config helpers grow aliases; keep existing `VOICE_*` vars until then. |
 
-View metrics at `http://localhost:$PROM_PORT/metrics` (see Environment guide for `PROM_PORT`).
+Keep `.env` files and deployment manifests aligned—new fields default safely but need rollout planning when you tighten limits.
 
-## Error codes
+## Versioning & migration
 
-- `InvalidArgument` — missing audio/text, invalid SDP
-- `FailedPrecondition` — missing models/binaries, WebRTC disabled
-- `Internal` — processing/IO failures
-- `Unavailable` — service down
+- The gRPC package remains `fluxibri.voice` but the schema now exposes a self-contained v2 surface with additive fields only.
+- Clients should regenerate stubs to pick up the new getters (`GetLanguageHint`, `GetSessionId`, `GetMetadata`, etc.). Older stubs continue to work but cannot send the richer context.
+- Track breaking changes in `CHANGELOG.md` and reference this guide in release notes. Mention `AGENTS.md` in PR descriptions to confirm compliance with documentation policies.
+- Future work: evaluate a streaming v3 (`TranscribeStreamResponse` oneof) and publish migration stubs before flipping the service signature.
 
-## Notes
-
-- Use 16‑kHz mono WAV for STT and TTS defaults.
-- For offline calls, keep messages small: prefer short utterances. For low-latency UX, prefer streaming.
-- Proto evolution: we add fields additively. Some integrators requested `agent_id`, `mime_type`, and generic `metadata`; these are planned as optional fields in a future revision without breaking changes.
-
-Takeaway: A minimal, stable API lets Fluxibri route voice work cleanly across devices.
+Takeaway: The v2 schema now standardises identity/context fields across blob, streaming, and WebRTC paths so kiosks, mobile apps, and browser clients can share a hardened interface without sacrificing observability.
 

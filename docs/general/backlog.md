@@ -203,6 +203,7 @@ Takeaway: Solidifying these loops means the cluster can glide between MoE routin
   - Piper-backed streaming TTS is wired with chunked fallbacks (`pkg/voicesvc/server.go:497`).
 - [x] VOICE-23 — WebRTC ingest bridge
   - Pion ingest now pipes PCM into `TranscribeStream`, pushing transcript JSON over the kiosk data channel and dispatching TTS chunks via `SynthesizeStream` (`pkg/voicesvc/webrtc_session.go`).
+- [ ] VOICE-24 — Enforce per-agent and global streaming admission limits with config toggles and emit saturation metrics.
 - [x] VOICE-25 — WebRTC session ↔ streaming glue
   - `startWebRTCSession` reuses the streaming RPCs, exposes transcripts/TTS on the `events` data channel, and returns session IDs for telemetry.
 - [~] VOICE-26 — Session metrics and teardown

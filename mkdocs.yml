@@ -43,6 +43,7 @@ nav:
               - Core Services Overview: technical/guides/Core_Services_API_Overview.md
               - Orchestrator Service: technical/guides/Orchestrator_Service_API.md
               - Voice Service: technical/guides/Voice_Service_API.md
+              - Voice Integration Playbook: technical/guides/Voice_Service_Integration_Playbook.md
               - LLM Service: technical/guides/LLM_Service_API.md
               - Honeybadger Service: technical/guides/Honeybadger_Service_API.md
           - Development:
