@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package memvid
 
 // Adapter provides a thin layer between the Memvid store and higher level

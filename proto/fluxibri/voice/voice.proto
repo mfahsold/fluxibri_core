@@ -103,6 +103,17 @@ message OrderItem {
   float confidence = 4; // 0..1
 }
 
+message FollowUp {
+  string prompt_id = 1;
+  string prompt_text = 2;
+}
+
+message LowStockNotice {
+  string item_id = 1;
+  string item_name = 2;
+  int32 remaining_quantity = 3;
+}
+
 message ProcessVoiceOrderRequest {
   AudioBlob audio = 1;
   string conversation_id = 2;
@@ -119,6 +130,8 @@ message ProcessVoiceOrderResponse {
   AudioBlob tts = 6;                // optional confirmation audio
   float parse_confidence_avg = 7;   // 0..1
   float parse_confidence_min = 8;   // 0..1
+  FollowUp followup_prompt = 9;
+  repeated LowStockNotice low_stock_notices = 10;
 }
 
 message HealthRequest {}

@@ -33,6 +33,11 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 
 Takeaway: Complete this list to present a credible OSS‑MVP to the world.
 
+## Open Migration Tasks
+*A final check ensures no feather is left behind.*
+
+- [ ] Verify that all business documents have been successfully untracked and migrated.
+
 ## Business Packaging Rollout
 *A tidy wingbeat aligns offers and docs.*
 
