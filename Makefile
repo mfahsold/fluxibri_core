@@ -46,7 +46,7 @@ test-quick-cgo:
 test-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...
 
-test-smoke:
+test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
 		go test -count=1 -tags smoke ./tests -run Smoke
 

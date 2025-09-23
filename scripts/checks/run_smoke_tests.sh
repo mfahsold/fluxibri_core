@@ -21,6 +21,12 @@ done
 
 [[ $VERBOSE -eq 1 ]] && set -x
 
+# For smoke tests, skip embedding seeding as it's not essential for startup testing
+export SMOKE_SKIP_EMB_SEED=1
+# Set dummy model paths for smoke tests
+export SMALL_MODEL_PATH=/dev/null
+export MICRO_MODEL_PATH=dummy
+
 if (( ATTACH == 0 )); then
   go run ./cmd/devstack &
   PID=$!
