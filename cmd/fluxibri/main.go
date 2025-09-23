@@ -2647,6 +2647,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			for _, k := range keys {
 				vars[k] = os.Getenv(k)
 			}
+			// Keep a copy for diff
 			orig := map[string]string{}
 			for k, v := range vars {
 				orig[k] = v

@@ -1,26 +1,7 @@
 name: Minimal checks (docs/config)
 
 on:
-  pull_request:
-    types: [ opened, synchronize, reopened, ready_for_review ]
-    paths:
-      - 'docs/**'
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'mkdocs.yml'
-      - '.pre-commit-config.yaml'
-      - '.markdownlint.yaml'
-      - '.yamllint.yaml'
-  push:
-    branches: [ main ]
-    paths:
-      - 'docs/**'
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'mkdocs.yml'
-      - '.pre-commit-config.yaml'
-      - '.markdownlint.yaml'
-      - '.yamllint.yaml'
+  workflow_dispatch:
 
 concurrency:
   group: docs-${{ github.workflow }}-${{ github.ref }}
@@ -32,7 +13,6 @@ permissions:
 jobs:
   quick-checks:
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python

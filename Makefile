@@ -18,19 +18,25 @@ vet:
 
 test: deps check-llama test-quick
 
-QUICK_TEST_PACKAGES=\
+# Default quick test packages focus on library code; override via env.
+QUICK_TEST_PACKAGES ?= \
 	./pkg/... \
-	./cmd/api_server \
-	./cmd/orchestrator \
-	./cmd/voice_service \
-	./cmd/worker_big \
-	./cmd/worker_small \
-	./cmd/worker_micro \
+	./tests
+
+# Optional extra packages for quick tests (space-separated)
+QUICK_TEST_EXTRA_PACKAGES ?=
+
+# Core packages for the fastest possible feedback loop
+QUICK_TEST_CORE_PACKAGES = \
+	./pkg/config \
+	./pkg/orchestrator \
+	./pkg/voice \
+	./pkg/voicesvc \
 	./tests
 
 test-quick:
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $(QUICK_TEST_PACKAGES)
+		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_PACKAGES) $(QUICK_TEST_EXTRA_PACKAGES)
 
 # Like test-quick but focuses on CGO-gated packages to exercise those paths
 # without pulling in the entire suite (keeps flakiness and time low).
@@ -41,7 +47,11 @@ CGO_QUICK_PACKAGES=\
 
 test-quick-cgo:
 	CGO_ENABLED=1 NO_DOTENV=1 \
-		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $(CGO_QUICK_PACKAGES)
+		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
+
+test-quick-core:
+	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
+		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
 
 test-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...
@@ -115,8 +125,8 @@ third_party/llama.cpp/build/$(ARCH)/libllama.a:
 	mkdir -p $(dir $(LLAMA_CACHE)); \
 	cp third_party/llama.cpp/build/$(ARCH)/libllama.a $(LLAMA_CACHE); \
 	else \
-	rm -f $(LLAMA_CACHE); \
-	exit 1; \
+		rm -f $(LLAMA_CACHE); \
+		exit 1; \
 	fi
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a

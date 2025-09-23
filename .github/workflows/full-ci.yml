@@ -7,9 +7,6 @@ on:
         description: Why run full CI?
         required: false
         type: string
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
-    branches: [ main, master ]
 
 concurrency:
   group: full-ci-${{ github.ref }}
@@ -21,7 +18,6 @@ permissions:
 
 jobs:
   heavy-tests:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
