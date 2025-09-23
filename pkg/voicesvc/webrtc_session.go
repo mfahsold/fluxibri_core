@@ -29,21 +29,38 @@ type WebRTCSession struct {
 	AnswerSDP string
 }
 
+type webrtcSessionConfig struct {
+	Offer          string
+	ConversationID string
+	SessionID      string
+	Source         string
+	AgentID        string
+	MimeType       string
+	Metadata       map[string]string
+}
+
 // startWebRTCSession accepts a browser SDP offer, sets up the WebRTC ingest pipeline, and returns
 // the SDP answer alongside a session identifier. Incoming audio is streamed through the existing
 // TranscribeStream/SynthesizeStream implementation so downstream behaviour stays consistent with
 // gRPC clients.
-func (s *Server) startWebRTCSession(ctx context.Context, offer string) (*WebRTCSession, error) {
-	offer = strings.TrimSpace(offer)
+func (s *Server) startWebRTCSession(ctx context.Context, cfg webrtcSessionConfig) (*WebRTCSession, error) {
+	offer := strings.TrimSpace(cfg.Offer)
 	if offer == "" {
 		return nil, errors.New("webrtc: offer SDP required")
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	sessionID := uuid.NewString()
+	sessionID := strings.TrimSpace(cfg.SessionID)
+	if sessionID == "" {
+		sessionID = uuid.NewString()
+	}
 	sampleRate := 16000
 	channels := 1
+	conversationID := strings.TrimSpace(cfg.ConversationID)
+	if conversationID == "" {
+		conversationID = sessionID
+	}
 
 	sessionCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -59,16 +76,21 @@ func (s *Server) startWebRTCSession(ctx context.Context, offer string) (*WebRTCS
 	rs := newLocalTranscribeStream(sessionCtx, func(ev *voicepb.TranscriptEvent) error {
 		payload := transcriptPayload{
 			Type:           "transcript",
-			ConversationID: sessionID,
+			ConversationID: conversationID,
+			SessionID:      ev.GetSessionId(),
 			Text:           ev.GetText(),
 			Final:          ev.GetFinal(),
 			Language:       ev.GetLanguage(),
+			AgentID:        cfg.AgentID,
+		}
+		if len(ev.GetMetadata()) > 0 {
+			payload.Metadata = cloneMetadata(ev.GetMetadata())
 		}
 		if err := messenger.SendJSON(payload); err != nil {
 			return err
 		}
 		if ev.GetFinal() && strings.TrimSpace(ev.GetText()) != "" {
-			go s.streamTTS(sessionCtx, messenger, ev.GetText(), ev.GetLanguage(), sessionID)
+			go s.streamTTS(sessionCtx, messenger, ev.GetText(), ev.GetLanguage(), sessionID, conversationID, cfg)
 		}
 		return nil
 	})
@@ -88,7 +110,12 @@ func (s *Server) startWebRTCSession(ctx context.Context, offer string) (*WebRTCS
 			Seq:            atomic.AddInt64(&seq, 1),
 			SampleRateHz:   int32(sampleRate),
 			Channels:       int32(channels),
-			ConversationId: sessionID,
+			ConversationId: conversationID,
+			SessionId:      sessionID,
+			Source:         cfg.Source,
+			AgentId:        cfg.AgentID,
+			MimeType:       cfg.MimeType,
+			Metadata:       cloneMetadata(cfg.Metadata),
 		}
 		return rs.Push(chunk)
 	}
@@ -142,7 +169,12 @@ func (s *Server) startWebRTCSession(ctx context.Context, offer string) (*WebRTCS
 			Last:           true,
 			SampleRateHz:   int32(sampleRate),
 			Channels:       int32(channels),
-			ConversationId: sessionID,
+			ConversationId: conversationID,
+			SessionId:      sessionID,
+			Source:         cfg.Source,
+			AgentId:        cfg.AgentID,
+			MimeType:       cfg.MimeType,
+			Metadata:       cloneMetadata(cfg.Metadata),
 		}
 		_ = rs.Push(finalChunk)
 		rs.CloseSend(nil)
@@ -155,10 +187,10 @@ func (s *Server) startWebRTCSession(ctx context.Context, offer string) (*WebRTCS
 // StartWebRTCSession exposes the WebRTC negotiation flow to in-process callers such as the
 // standalone voice_service HTTP bridge. It is only available in builds that include WebRTC.
 func (s *Server) StartWebRTCSession(ctx context.Context, offer string) (*WebRTCSession, error) {
-	return s.startWebRTCSession(ctx, offer)
+	return s.startWebRTCSession(ctx, webrtcSessionConfig{Offer: offer})
 }
 
-func (s *Server) streamTTS(ctx context.Context, messenger *sessionMessenger, text, language, sessionID string) {
+func (s *Server) streamTTS(ctx context.Context, messenger *sessionMessenger, text, language, sessionID, conversationID string, cfg webrtcSessionConfig) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -169,11 +201,16 @@ func (s *Server) streamTTS(ctx context.Context, messenger *sessionMessenger, tex
 		}
 		payload := ttsPayload{
 			Type:           "tts",
-			ConversationID: sessionID,
+			ConversationID: conversationID,
+			SessionID:      sessionID,
 			Last:           chunk.GetLast(),
 			SampleRateHz:   chunk.GetSampleRateHz(),
 			Channels:       chunk.GetChannels(),
 			Data:           base64.StdEncoding.EncodeToString(chunk.GetData()),
+			AgentID:        cfg.AgentID,
+		}
+		if len(cfg.Metadata) > 0 {
+			payload.Metadata = cloneMetadata(cfg.Metadata)
 		}
 		return messenger.SendJSON(payload)
 	})
@@ -183,20 +220,37 @@ func (s *Server) streamTTS(ctx context.Context, messenger *sessionMessenger, tex
 }
 
 type transcriptPayload struct {
-	Type           string `json:"type"`
-	ConversationID string `json:"conversation_id"`
-	Text           string `json:"text"`
-	Final          bool   `json:"final"`
-	Language       string `json:"language,omitempty"`
+	Type           string            `json:"type"`
+	ConversationID string            `json:"conversation_id"`
+	SessionID      string            `json:"session_id,omitempty"`
+	Text           string            `json:"text"`
+	Final          bool              `json:"final"`
+	Language       string            `json:"language,omitempty"`
+	AgentID        string            `json:"agent_id,omitempty"`
+	Metadata       map[string]string `json:"metadata,omitempty"`
 }
 
 type ttsPayload struct {
-	Type           string `json:"type"`
-	ConversationID string `json:"conversation_id"`
-	Last           bool   `json:"last"`
-	SampleRateHz   int32  `json:"sample_rate_hz"`
-	Channels       int32  `json:"channels"`
-	Data           string `json:"data"`
+	Type           string            `json:"type"`
+	ConversationID string            `json:"conversation_id"`
+	SessionID      string            `json:"session_id,omitempty"`
+	Last           bool              `json:"last"`
+	SampleRateHz   int32             `json:"sample_rate_hz"`
+	Channels       int32             `json:"channels"`
+	Data           string            `json:"data"`
+	AgentID        string            `json:"agent_id,omitempty"`
+	Metadata       map[string]string `json:"metadata,omitempty"`
+}
+
+func cloneMetadata(src map[string]string) map[string]string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
 }
 
 type errorPayload struct {
