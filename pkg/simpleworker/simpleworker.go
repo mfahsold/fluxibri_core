@@ -10,12 +10,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 
 	json "github.com/goccy/go-json"
 
@@ -54,7 +56,14 @@ var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32
 	return lora.MetaMix(base, adapters, weights), nil
 }
 
-var bcClient *backchannel.Client
+var (
+	bcClient    *backchannel.Client
+	builderPool = &sync.Pool{
+		New: func() interface{} {
+			return &strings.Builder{}
+		},
+	}
+)
 
 // newRedisClient abstracts redis.NewClient for testing.
 var newRedisClient = redis.NewClient
@@ -250,7 +259,10 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 	}
 
-	var builder strings.Builder
+	builder := builderPool.Get().(*strings.Builder)
+	builder.Reset()
+	defer builderPool.Put(builder)
+
 	builder.Grow(len(j.Prompt) + 512)
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
@@ -620,8 +632,20 @@ type job struct {
 	Role          string   `json:"role,omitempty"`
 }
 
+// loraCache stores loaded adapters to avoid repeated file I/O.
+var loraCache = make(map[string]lora.Adapter)
+var loraMutex sync.RWMutex
+
 // loadAdapter parses a whitespace separated list of floats from path.
+// It now uses a cache to avoid reading and parsing the same file multiple times.
 func loadAdapter(path string) (lora.Adapter, error) {
+	loraMutex.RLock()
+	if adapter, ok := loraCache[path]; ok {
+		loraMutex.RUnlock()
+		return adapter, nil
+	}
+	loraMutex.RUnlock()
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -635,6 +659,11 @@ func loadAdapter(path string) (lora.Adapter, error) {
 		}
 		out[i] = float32(v)
 	}
+
+	loraMutex.Lock()
+	loraCache[path] = out
+	loraMutex.Unlock()
+
 	return out, nil
 }
 

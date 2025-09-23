@@ -4,12 +4,17 @@
 
 package voice
 
-import "context"
+import (
+	"context"
+	"os"
+)
 
 // Job describes an audio transcription request pulled from the voice queue.
+// Either AudioPath or AudioPCM must be provided.
 type Job struct {
 	JobID      string `json:"job_id"`
 	AudioPath  string `json:"audio_path"`
+	AudioPCM   []byte `json:"audio_pcm,omitempty"`
 	Language   string `json:"language,omitempty"`
 	SampleRate int    `json:"sample_rate,omitempty"`
 	Channels   int    `json:"channels,omitempty"`
@@ -34,6 +39,7 @@ type Result struct {
 // Request passes normalised audio to a transcriber implementation.
 type Request struct {
 	AudioPath string
+	AudioFile *os.File
 	Language  string
 	Prompt    string
 }

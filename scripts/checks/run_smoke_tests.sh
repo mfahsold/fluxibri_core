@@ -21,26 +21,38 @@ done
 
 [[ $VERBOSE -eq 1 ]] && set -x
 
-# For smoke tests, skip embedding seeding as it's not essential for startup testing
 export SMOKE_SKIP_EMB_SEED=1
-# Set dummy model paths for smoke tests
-export SMALL_MODEL_PATH=/dev/null
-export MICRO_MODEL_PATH=dummy
+export SMALL_MODEL_PATH=${SMALL_MODEL_PATH:-/dev/null}
+export MICRO_MODEL_PATH=${MICRO_MODEL_PATH:-dummy}
+export NO_DOTENV=1
 
 if (( ATTACH == 0 )); then
-  go run ./cmd/devstack &
+  flux_run_step "Starting devstack (background)" go run ./cmd/devstack &
   PID=$!
-  trap 'kill $PID' EXIT
+  trap 'kill $PID 2>/dev/null || true' EXIT
 else
   PID=0
 fi
 
-# wait briefly for startup when attaching or running in background
-if (( ATTACH == 1 )); then
-  sleep 5
-else
-  sleep 3
-fi
+# readiness: poll gRPC health if grpcurl exists, fallback to port check
+ORCH_ADDR=${ORCH_ADDR:-127.0.0.1:9000}
+deadline=$(( $(date +%s) + 20 ))
+while true; do
+  if command -v grpcurl >/dev/null 2>&1; then
+    if grpcurl -plaintext "$ORCH_ADDR" grpc.health.v1.Health/Check >/dev/null 2>&1; then
+      break
+    fi
+  else
+    if (echo >/dev/tcp/${ORCH_ADDR/:/\/} 2>/dev/null); then
+      break
+    fi
+  fi
+  if (( $(date +%s) >= deadline )); then
+    flux_log_warn "orchestrator not ready within timeout; continuing"
+    break
+  fi
+  sleep 0.5
+done
 
 # verify initial index unless explicitly skipped by caller (quickstart harness)
 if [[ "${SMOKE_SKIP_EMB_SEED:-}" != "1" ]]; then
@@ -55,7 +67,7 @@ fi
 # Quick prompt test
 GOTOOLCHAIN=local go run ./cmd/fluxibri prompt "Hello"
 
-if (( ATTACH == 0 )); then
-  kill $PID
+if (( ATTACH == 0 )) && (( PID > 0 )); then
+  kill $PID 2>/dev/null || true
   wait $PID 2>/dev/null || true
 fi

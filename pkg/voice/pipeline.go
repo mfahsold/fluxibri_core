@@ -35,6 +35,18 @@ type Pipeline struct {
 	tempDir          string
 }
 
+type audioSource struct {
+	path    string
+	file    *os.File
+	cleanup func()
+}
+
+func (s audioSource) close() {
+	if s.cleanup != nil {
+		s.cleanup()
+	}
+}
+
 // NewPipeline constructs a Pipeline from the given configuration.
 func NewPipeline(cfg PipelineConfig) (*Pipeline, error) {
 	if cfg.Transcriber == nil {
@@ -80,15 +92,14 @@ func (p *Pipeline) Process(ctx context.Context, job Job) (Result, error) {
 	if job.AudioPath == "" {
 		return Result{}, fmt.Errorf("voice: audio_path missing")
 	}
-	normalised, cleanup, err := p.normalise(ctx, job)
-	if cleanup != nil {
-		defer cleanup()
-	}
+	source, err := p.normalise(ctx, job)
 	if err != nil {
 		return Result{}, err
 	}
+	defer source.close()
 	res, err := p.transcriber.Transcribe(ctx, Request{
-		AudioPath: normalised,
+		AudioPath: source.path,
+		AudioFile: source.file,
 		Language:  job.Language,
 		Prompt:    job.Prompt,
 	})
@@ -131,22 +142,35 @@ func (p *Pipeline) Close() error {
 	return err
 }
 
-func (p *Pipeline) normalise(ctx context.Context, job Job) (string, func(), error) {
+func (p *Pipeline) normalise(ctx context.Context, job Job) (audioSource, error) {
 	ext := strings.ToLower(filepath.Ext(job.AudioPath))
 	if ext == ".wav" && (job.SampleRate == 0 || job.SampleRate == p.targetSampleRate) && (job.Channels == 0 || job.Channels == p.targetChannels) {
-		return job.AudioPath, nil, nil
+		// Try to open the file so downstream can stream it; ignore open errors and pass only the path.
+		var f *os.File
+		if fh, err := os.Open(job.AudioPath); err == nil {
+			f = fh
+		}
+		return audioSource{
+			path: job.AudioPath,
+			file: f,
+			cleanup: func() {
+				if f != nil {
+					_ = f.Close()
+				}
+			},
+		}, nil
 	}
 	if p.ffmpegPath == "" {
-		return "", nil, fmt.Errorf("voice: ffmpeg required to convert %s", job.AudioPath)
+		return audioSource{}, fmt.Errorf("voice: ffmpeg required to convert %s", job.AudioPath)
 	}
 	tmp, err := os.CreateTemp(p.tempDir, "flux-voice-*.wav")
 	if err != nil {
-		return "", nil, err
+		return audioSource{}, err
 	}
 	tmpPath := tmp.Name()
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return "", nil, err
+		return audioSource{}, err
 	}
 
 	args := []string{"-y", "-i", job.AudioPath, "-ar", strconv.Itoa(p.targetSampleRate), "-ac", strconv.Itoa(p.targetChannels), tmpPath}
@@ -158,10 +182,25 @@ func (p *Pipeline) normalise(ctx context.Context, job Job) (string, func(), erro
 			err = fmt.Errorf("%w (cleanup failed: %v)", err, remErr)
 		}
 		if stderr.Len() > 0 {
-			return "", nil, fmt.Errorf("voice: ffmpeg: %s", strings.TrimSpace(stderr.String()))
+			return audioSource{}, fmt.Errorf("voice: ffmpeg: %s", strings.TrimSpace(stderr.String()))
 		}
-		return "", nil, err
+		return audioSource{}, err
 	}
-	cleanup := func() { _ = os.Remove(tmpPath) }
-	return tmpPath, cleanup, nil
+	// Open the normalised file for streaming and set a cleanup that closes and removes it.
+	f, openErr := os.Open(tmpPath)
+	if openErr != nil {
+		// If we cannot open it, still return the path so the backend can reopen it.
+		return audioSource{
+			path:    tmpPath,
+			file:    nil,
+			cleanup: func() { _ = os.Remove(tmpPath) },
+		}, nil
+	}
+	cleanup := func() {
+		if f != nil {
+			_ = f.Close()
+		}
+		_ = os.Remove(tmpPath)
+	}
+	return audioSource{path: tmpPath, file: f, cleanup: cleanup}, nil
 }
