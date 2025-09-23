@@ -12,6 +12,9 @@ skip_llama=0
 skip_cli=0
 skip_tidy=0
 prebuild_all=0
+install_prereqs=0
+check_env=0
+build_stack=0
 
 usage() {
   cat <<'EOF'
@@ -23,6 +26,9 @@ Usage: build.sh [options]
   --skip-cli        Skip rebuilding the fluxibri CLI
   --skip-go-mod     Skip 'go mod tidy' before builds
   --prebuild-all    Prebuild all artefacts even if cached
+  --install-prereqs Install prerequisites after CLI build
+  --check-env       Verify environment after CLI build
+  --build-stack     Build stack images after CLI build
 EOF
 }
 
@@ -45,6 +51,15 @@ while [[ $# -gt 0 ]]; do
       ;;
     --prebuild-all)
       prebuild_all=1
+      ;;
+    --install-prereqs)
+      install_prereqs=1
+      ;;
+    --check-env)
+      check_env=1
+      ;;
+    --build-stack)
+      build_stack=1
       ;;
     -h|--help)
       usage
@@ -120,6 +135,18 @@ if (( skip_cli == 0 )); then
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi
+fi
+
+if (( install_prereqs )); then
+  flux_run_step "Installing prerequisites" ./fluxibri install --yes
+fi
+
+if (( check_env )); then
+  flux_run_step "Verifying environment" ./fluxibri check --strict -v
+fi
+
+if (( build_stack )); then
+  flux_run_step "Building stack images" ./fluxibri install stack --mode docker --build --compose=false --push=false -v
 fi
 
 if (( with_redis )); then
