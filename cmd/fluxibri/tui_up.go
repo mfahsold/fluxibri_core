@@ -17,8 +17,6 @@ type upAction int
 const (
 	actionNone upAction = iota
 	actionStartStack
-	actionMonitor
-	actionLogs
 	actionConfigure
 	actionExit
 )
@@ -66,10 +64,8 @@ func newUpModel() upModel {
 		// Start
 		upItem{"Start AI Stack", "Start core services (gRPC), optional WebRTC voice, and API bridge", "Start", []string{"1", "s"}, actionStartStack},
 		// Monitor
-		upItem{"Monitoring", "Live status for services and browse logs", "Monitor", []string{"2", "m"}, actionMonitor},
-		upItem{"Logs", "Follow service logs (press q to return)", "Monitor", []string{"3", "l"}, actionLogs},
 		// Settings
-		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"4", "c"}, actionConfigure},
+		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"2", "c"}, actionConfigure},
 		// Exit
 		upItem{"Exit", "Leave the hummingbird’s nest", "Exit", []string{"0", "x"}, actionExit},
 	}

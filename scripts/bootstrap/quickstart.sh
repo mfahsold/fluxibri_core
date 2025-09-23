@@ -21,6 +21,8 @@ preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
 build_skip_cli=0
 build_skip_llama=0
 build_skip_go_mod=0
+parallel_build=1
+prebuild_all=1
 
 force_prepare=0
 force_build=0
@@ -54,6 +56,10 @@ Usage: quickstart.sh [options]
   --preflight         Force running the TUI preflight phase
   --preflight-stack-build
                       Build Docker images during preflight (heavier, speeds up first TUI run)
+  --parallel-build    Run build and preflight phases in parallel (default)
+  --no-parallel-build Disable parallel execution of build and preflight
+  --prebuild-all      Prebuild all artefacts even if cached (default)
+  --no-prebuild-all   Skip prebuilding cached artefacts
   --launch            Launch the Fluxibri TUI after tests
   --no-launch         Do not launch the TUI (default)
   --with-redis        Start Redis as part of the build phase
@@ -146,6 +152,18 @@ while [[ $# -gt 0 ]]; do
       ;;
     --preflight-stack-build)
       preflight_stack_build=1
+      ;;
+    --parallel-build)
+      parallel_build=1
+      ;;
+    --no-parallel-build)
+      parallel_build=0
+      ;;
+    --prebuild-all)
+      prebuild_all=1
+      ;;
+    --no-prebuild-all)
+      prebuild_all=0
       ;;
     --launch)
       do_launch=1
@@ -339,6 +357,7 @@ if (( run_build )); then
   (( build_skip_cli )) && args+=(--skip-cli)
   (( build_skip_llama )) && args+=(--skip-llama)
   (( build_skip_go_mod )) && args+=(--skip-go-mod)
+  (( prebuild_all )) && args+=(--prebuild-all)
   "$qs_dir/build.sh" "${args[@]}"
 fi
 
@@ -357,7 +376,13 @@ if (( run_pf )); then
   args+=(--skip-build)
   # Skip heavy image build unless explicitly requested
   (( preflight_stack_build == 0 )) && args+=(--skip-stack-build)
-  "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
+  if (( parallel_build )); then
+    flux_log_info "Starting preflight in parallel"
+    "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}" &
+    preflight_pid=$!
+  else
+    "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
+  fi
 fi
 
 if (( run_quick )); then
@@ -370,6 +395,12 @@ if (( run_smoke )); then
   args=(--timeout "$smoke_timeout")
   (( force_smoke )) && args+=(--force)
   "$qs_dir/test_smoke.sh" "${args[@]}"
+fi
+
+# Wait for parallel preflight if running
+if [[ -n "${preflight_pid:-}" ]]; then
+  flux_log_info "Waiting for parallel preflight to complete"
+  wait "$preflight_pid"
 fi
 
 if (( do_launch )); then

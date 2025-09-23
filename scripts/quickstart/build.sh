@@ -11,6 +11,7 @@ with_redis=0
 skip_llama=0
 skip_cli=0
 skip_tidy=0
+prebuild_all=0
 
 usage() {
   cat <<'EOF'
@@ -21,6 +22,7 @@ Usage: build.sh [options]
   --skip-llama      Skip llama.cpp static library checks
   --skip-cli        Skip rebuilding the fluxibri CLI
   --skip-go-mod     Skip 'go mod tidy' before builds
+  --prebuild-all    Prebuild all artefacts even if cached
 EOF
 }
 
@@ -40,6 +42,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-go-mod)
       skip_tidy=1
+      ;;
+    --prebuild-all)
+      prebuild_all=1
       ;;
     -h|--help)
       usage
@@ -70,6 +75,7 @@ libdir="third_party/llama.cpp/build/$arch"
 
 if (( skip_llama == 0 )); then
   need_llama=$force
+  (( prebuild_all )) && need_llama=1
   if (( need_llama == 0 )); then
     for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
       if [[ ! -f "$libdir/$lib" ]]; then
@@ -102,6 +108,7 @@ fi
 
 if (( skip_cli == 0 )); then
   rebuild=$force
+  (( prebuild_all )) && rebuild=1
   if (( rebuild == 0 )); then
     pkg_stamp="local_env/llama_env.sh"
     if ! qs_up_to_date ./fluxibri cmd pkg go.mod go.sum "$pkg_stamp"; then
