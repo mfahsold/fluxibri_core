@@ -35,7 +35,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
 		},
 		Started: true,
-		Reuse:   true,
+		Reuse:   false,
 	}
 	if req.Reuse {
 		t.Setenv("TESTCONTAINERS_RYUK_DISABLED", "1")
