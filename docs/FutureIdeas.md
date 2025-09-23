@@ -1,8 +1,9 @@
 ---
 title: Future Ideas
-summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-09-21
+summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
+updated: 2025-09-25
 ---
+
 *A curious hummingbird peers toward new horizons.*
 
 ## Near‑Term Ideas (PRD 2025)
@@ -39,6 +40,7 @@ Takeaway: Grounding future experiments in peer-reviewed energy research keeps Fl
 - Expand the hybrid cluster into a multimodal substrate: add GPU-friendly image diffusion, vision embeddings, or music synthesis workers that share the same Honey Badger power auctions and FluxShare model cache.
 - Recruit mobile and desktop edge nodes as opportunistic helpers; prototype lightweight agents that expose gRPC workers from laptops or Android devices when they are on trusted Wi-Fi and above a battery threshold.
 - Deepen voice orchestration with adaptive policies—invoke LLM fallbacks only when menu grammars fail, reroute long transcripts to GPU nodes, and persist confidence scores so kiosk UX can request clarifications.
+- Streaming v3 exploration — design a `TranscribeStreamResponse` oneof that can deliver transcripts, structured orders, and status updates in one session, with migration stubs and feature flags to ease rollout.
 - Package developer tooling around the new voice APIs: publish client SDKs, sample manifests, and CI smoke tests so third parties can bolt voice input/output onto their own services without touching the core orchestrator.
 - Blend predictive energy data (solar forecasts, tariff windows) into Honey Badger’s scheduling heuristics so the platform can pre-heat large models before sunny peaks and coast on micro workers at night.
 - Hardening track: rehearse failover from GPU to CPU-only voice service, cache essential assets locally, and script kiosk fallback modes that keep touch-first ordering alive whenever the network wavers.
