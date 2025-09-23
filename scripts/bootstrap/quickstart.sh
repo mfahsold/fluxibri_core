@@ -374,7 +374,11 @@ if (( run_pf )); then
   args=()
   # Build phase already compiled the CLI and wrote CGO flags
   args+=(--skip-build)
-  # Skip heavy image build unless explicitly requested
+  # Install prerequisites
+  args+=(--install-prereqs)
+  # Check environment
+  args+=(--check-env)
+  # Build stack images unless skipped
   (( preflight_stack_build == 0 )) && args+=(--skip-stack-build)
   if (( parallel_build )); then
     flux_log_info "Starting preflight in parallel"
