@@ -5,6 +5,13 @@ on:
     tags:
       - 'v*'
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
 jobs:
   build-and-sbom:
     runs-on: ubuntu-latest
@@ -41,6 +48,7 @@ jobs:
         run: |
           docker build -t ghcr.io/${{ github.repository }}/fluxibri:latest .
           docker push ghcr.io/${{ github.repository }}/fluxibri:latest
-      - name: Sign image (cosign)
-        run: |
-          cosign sign --key ${{ secrets.COSIGN_KEY }} ghcr.io/${{ github.repository }}/fluxibri:latest
+      # - name: Sign image (cosign)
+      #   if: ${{ secrets.COSIGN_KEY != '' }}
+      #   run: |
+      #     cosign sign --key ${{ secrets.COSIGN_KEY }} ghcr.io/${{ github.repository }}/fluxibri:latest
