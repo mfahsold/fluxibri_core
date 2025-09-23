@@ -61,17 +61,16 @@ func run(cmd *cobra.Command, args []string) error {
 
 	if os.Getenv("CGO_CFLAGS") == "" || os.Getenv("CGO_LDFLAGS") == "" {
 		goBin, _ := exec.LookPath(config.GoBinary())
-		loadenvDir := filepath.Join(base, "cmd", "loadenv")
 		if d := os.Getenv("FLUXIBRI_LOADENV_DIR"); d != "" {
-			loadenvDir = d
+			// loadenvDir = d  // not used
 		}
-		lcmd := exec.Command(goBin, "run", "-C", loadenvDir, ".")
+		lcmd := exec.Command(goBin, "run", "./cmd/loadenv")
 		lcmd.Stdout = os.Stdout
 		lcmd.Stderr = os.Stderr
 		if err := lcmd.Run(); err != nil {
 			return err
 		}
-		envFile := filepath.Join(loadenvDir, "local_env", "llama_env.sh")
+		envFile := filepath.Join(base, "local_env", "llama_env.sh")
 		if err := sourceEnv(envFile); err != nil {
 			return err
 		}

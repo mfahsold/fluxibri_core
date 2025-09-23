@@ -126,15 +126,7 @@ func runCheck(strict, verbose bool) error {
 	arch := runtime.GOARCH
 	lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
 	if _, err := os.Stat(lib); err != nil {
-		fmt.Println("▶ Building llama library")
-		c := exec.Command("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH)
-		if verbose {
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
-		}
-		if err := c.Run(); err != nil {
-			errf("libllama.a not found")
-		}
+		errf("libllama.a not found")
 	}
 
 	if err := exec.Command(config.PkgConfigBin(), "--exists", "libcurl").Run(); err != nil {
