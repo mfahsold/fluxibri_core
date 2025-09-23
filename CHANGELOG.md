@@ -8,6 +8,8 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
+- Docs: Finalized Voice gRPC/WebRTC documentation for integrations — clarified streaming semantics (chunks/partials/finals), added WebRTC signaling via gRPC (`NegotiateWebRTC`) and HTTP bridge, documented metrics (`voice_*`), and added troubleshooting/env wiring. Linked highlights into the Interfaces overview. (`docs/technical/guides/Voice_Service_API.md`, `docs/technical/guides/WebRTC_Audio_Ingest.md`, `docs/technical/interfaces/Fluxibri_Core_Interfaces.md`, `mkdocs.yml`) (Refs AGENTS.md)
+
 - CI: Reduced GitHub compute usage — scoped CI to Go/code paths with path filters, added concurrency cancelation and draft-PR skips; moved security scans to a weekly schedule/manual trigger (and path-gated on Dockerfiles/lockfiles); added a docs-only workflow that runs front-matter/lint with pre-commit cache and skips Go linters; introduced a Full CI (manual or 'ci:full' label) for heavy tests, a weekly golangci-lint job, and an auto labeler that tags heavy path changes with 'ci:full'. (`.github/workflows/{ci.yml,full-ci.yml,weekly-lint.yml,minimal-checks.yml,security.yml,labeler.yml}`, `.github/labeler.yml`)
 
 - Docs: Added consolidated "Fluxibri Core Interfaces" guide for integrations (gRPC services, ports, TLS, Redis keys, streaming patterns) and linked it from the Core Services API Overview. See `docs/technical/interfaces/Fluxibri_Core_Interfaces.md`. (Refs AGENTS.md)

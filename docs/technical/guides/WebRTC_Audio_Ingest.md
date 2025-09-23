@@ -7,11 +7,13 @@ updated: 2025-09-21
 *A swift link carries song from browser to nest.*
 
 ## Overview
+
 A minimal WebRTC ingress accepts microphone audio from browsers/devices, decodes to PCM, and streams chunks into `pkg/voice` for STT. We gate finalization via VAD and aggregate partials for responsive UX.
 
 **Takeaway:** Use WebRTC for transport, keep decoding/light DSP local, and forward normalized PCM into the existing pipeline.
 
 ## Package Layout
+
 - `pkg/voice/webrtc`
   - `ingest.go` – public API and stubs (no build tag).
   - `ingest_pion_webrtc.go` – Pion implementation behind `webrtc` build tag.
@@ -23,6 +25,7 @@ go build -tags webrtc ./cmd/voice_service
 ```
 
 ## API Sketch
+
 ```go
 type IngestConfig struct { SampleRate int; Channels int }
 type PCMChunkHandler func(pcm []byte) error
@@ -36,6 +39,7 @@ type Ingest interface {
 **Takeaway:** The handler receives 16‑bit PCM chunks, which the voice pipeline already handles via ffmpeg normalization.
 
 ## Next Steps
+
 - Opus depay/decoder to turn RTP → PCM and resample to `16 kHz` mono. [DONE]
 - Gate segments via Silero/WebRTC VAD and stream partial transcripts over gRPC (`TranscribeStream`).
 - TUI/CLI: add `voice webrtc` subcommand that prints the local SDP answer and copies candidates to clipboard.
@@ -43,10 +47,13 @@ type Ingest interface {
 **Takeaway:** Keep transport and decoding orthogonal to STT; evolve in small steps without touching the existing worker.
 
 ## Status
+
 - Build with `-tags webrtc` enables a Pion-backed ingest that decodes Opus → PCM16 and forwards 16 kHz mono chunks to a handler. A minimal energy-based VAD segments utterances; Silero VAD remains a follow-up.
 - `cmd/voice_service` exposes a simple signaling endpoint at `/webrtc/offer` (set `VOICE_SIGNAL_ADDR`) and serves a tiny browser demo at `/demo` for quick manual tests.
+- The voice gRPC service also exposes `NegotiateWebRTC(WebRTCOffer→WebRTCAnswer)` for internal/server uses. The API server can bridge HTTP offers to gRPC when `VOICE_SIGNAL_URL` is configured.
 
 ## Hardening Plan: WebRTC ↔ gRPC Event Spine
+
 *A coordinated flight keeps the flock in sync.* The current path works for demos, but production traffic requires higher resilience and observability.
 
 1. **Connection Robustness**
@@ -74,3 +81,25 @@ type Ingest interface {
    - Add chaos hooks that inject jitter/packet loss, ensuring the pipeline keeps latency under budget.
 
 **Takeaway:** Treat the WebRTC ingress and gRPC streaming path as a single event spine—observability, controlled backpressure, and richer semantics keep the hummingbird responsive even under load.
+
+## Troubleshooting
+
+- 401/403 on `/webrtc/offer`:
+  - Check `VOICE_SIGNAL_TOKEN` on both producer and consumer. The API server forwards the token when bridging.
+- No audio / empty transcripts:
+  - Verify browser track is mono 16 kHz or allow resampler to convert; check the decoder logs for Opus depay failures.
+  - Confirm `SILERO_VAD_MODEL_PATH` when using Silero; energy VAD is the default.
+- Peer disconnects soon after answer:
+  - Validate STUN/TURN reachability; for LAN, STUN can be omitted. Enable ICE restart support in kiosk.
+- High latency on partials:
+  - Monitor `voice_stream_first_partial_seconds{transport="webrtc"}`; tune VAD window and partial debounce interval in config.
+
+## Environment variables (voice/WebRTC)
+
+- `VOICE_WEBRTC_ENABLED` — enable WebRTC features in the service stack (`1`/`true`)
+- `VOICE_SIGNAL_ADDR` — HTTP listen address for signaling (voice_service)
+- `VOICE_SIGNAL_URL` — base URL of the signaling endpoint used by the API server bridge
+- `VOICE_SIGNAL_TOKEN` — shared bearer token for signaling endpoints
+- `SILERO_VAD_MODEL_PATH` — optional ONNX model path to enable Silero VAD
+
+See the Environment guide for the complete list.
