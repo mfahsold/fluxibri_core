@@ -33,11 +33,15 @@ Status 2025-09-24: Memvid still stores chroma residuals as plaintext segments wi
   - [ ] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win.
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
+  - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
+  - [ ] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in.
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
   - [x] Wire τ-based refinement signals into `HierarchicalContext.Candidates` and `warpstore` so retrieval now marks blocks that should trigger Cb/Cr decode once GPU paths land (2025-09-24).
   - [ ] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (nvJPEG + CUDA streams) to re-rank Y candidates before return.
   - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
+  - [ ] DEC-03 — Emit `warp_decode_seconds_bucket{mode}` and `warp_tau_trigger_total` metrics so Recall/p95 dashboards can track τ tuning.
+  - [ ] REF-03 — Wire recall@{5,10} + p95 decode latency logging into Honey Badger and Grafana (plan reference above).
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
   - [ ] Draft heuristic prompt-routing rules that decide between Warp-Core, Redis, or hybrid retrieval depending on query class.
