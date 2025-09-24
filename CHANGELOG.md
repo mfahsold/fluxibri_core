@@ -13,6 +13,11 @@ updated: 2025-09-24
   while keeping the existing ML exceptions consistent. (`.gitignore`) (Refs
   AGENTS.md)
 
+- Fixed: `fluxibri install` now falls back to `redis-server` when
+  `redis-stack-server` packages are unavailable (e.g., Ubuntu noble), matching
+  the quickstart bootstrap logic so prerequisite checks no longer abort.
+  (`cmd/fluxibri/main.go`) (Refs AGENTS.md)
+
 - Changed: Retriever now prefers the Warp-Core store when compiled with
   `warp_core`, cascades to Memvid and RedisSearch automatically, and updates the
   default `.env` plus docs to explain the fallback order. (`pkg/retriever/service.go`,

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,6 +54,11 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		t.Skipf("start redis: %v", err)
 	}
 
+	cleanup = func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	}
+
 	addr = fmt.Sprintf("127.0.0.1:%d", port)
 	ready := false
 	for i := 0; i < 50; i++ {
@@ -65,14 +71,24 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if !ready {
-		cmd.Process.Kill()
+		cleanup()
 		t.Skip("redis-server not ready")
 	}
 
-	cleanup = func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
+	c, err := redis.Dial("tcp", addr)
+	if err != nil {
+		cleanup()
+		t.Fatalf("redis dial: %v", err)
 	}
+	defer c.Close()
+	if _, err := c.Do("FT._LIST"); err != nil {
+		cleanup()
+		if strings.Contains(err.Error(), "unknown command") {
+			t.Skip("RediSearch module not available; skipping integration test")
+		}
+		t.Fatalf("redis RediSearch probe failed: %v", err)
+	}
+
 	return addr, cleanup
 }
 

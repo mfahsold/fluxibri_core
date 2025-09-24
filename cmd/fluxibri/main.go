@@ -1677,6 +1677,21 @@ func runInstall(autoYes, verbose bool) (err error) {
 				if codename == "" {
 					codename = "jammy"
 				}
+				supported := map[string]struct{}{
+					"bookworm": {},
+					"bullseye": {},
+					"buster":   {},
+					"focal":    {},
+					"jammy":    {},
+					"noble":    {},
+				}
+				if _, ok := supported[codename]; !ok {
+					logger.Printf("⚠️  Redis packages not published for '%s'; using 'jammy' repository\n", codename)
+					codename = "jammy"
+				} else if codename == "noble" {
+					logger.Println("⚠️  Redis packages for 'noble' not yet available; using 'jammy' repository")
+					codename = "jammy"
+				}
 				logger.Printf("▶ Adding packages.redis.io repository for Redis (%s)\n", codename)
 				keyring := "/usr/share/keyrings/redis-archive-keyring.gpg"
 				if _, err := os.Stat(keyring); os.IsNotExist(err) {
@@ -1713,7 +1728,19 @@ func runInstall(autoYes, verbose bool) (err error) {
 			}
 			check := execCommand("apt-cache", "show", "redis-stack-server")
 			if err := check.Run(); err != nil {
-				return fmt.Errorf("redis-stack-server package missing: %w", err)
+				logger.Println("⚠️  redis-stack-server package not available from apt repository")
+				if err := exec.Command("apt-cache", "show", "redis-server").Run(); err != nil {
+					return fmt.Errorf("redis-stack-server package missing and redis-server fallback unavailable: %w", err)
+				}
+				logger.Println("ℹ️  Falling back to redis-server")
+				for i, pkg := range pkgs {
+					if pkg == "redis-stack-server" {
+						pkgs[i] = "redis-server"
+					}
+				}
+				if err := exec.Command("dpkg", "-s", "redis-server").Run(); err == nil {
+					logger.Println("ℹ️  redis-server already installed")
+				}
 			}
 			args := append(installArgs, pkgs...)
 			c = aptCmd(args...)
