@@ -16,6 +16,28 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - ☀️ Blueprint the solar-aware service loop: capture pv_w and battery_soc from balcony arrays, feed Honey Badger forecasts, and note doc updates for kiosk & worker orchestration.
 - 🎟️ Document Fluxi Kiosk’s off-grid dance: spell out voice/queue throttles, kiosk UX prompts, and user-facing deferral advice when clouds pinch the budget.
 
+## Warp-Core Implementation Roadmap
+*A focused hover keeps the warp engine aligned with reality.*
+
+- **Phase 1 – Persistent colour-aware storage**
+  - [ ] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win.
+  - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
+  - [ ] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load.
+- **Phase 2 – Context selection and compression**
+  - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
+  - [ ] Implement τ-based refinement that lazily decodes Cb/Cr once similarity falls below the threshold.
+  - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
+- **Phase 3 – KV-cache management and prompt routing**
+  - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
+  - [ ] Draft heuristic prompt-routing rules that decide between Warp-Core, Redis, or hybrid retrieval depending on query class.
+- **Phase 4 – Dynamic offloading and scheduling**
+  - [ ] Scaffold the PebbleScheduler gRPC surface and plug NVML telemetry into multiplicative-weights scheduling.
+  - [ ] Record recall@K, p95 latency, and tokens-per-joule metrics while toggling GPU decode to train the RL policy later.
+- **Phase 5 – Integrations, tests, and guides**
+  - [ ] Publish LangChain and LlamaIndex adapters so external agents can leverage the Warp-Core store.
+  - [ ] Expand developer docs with an end-to-end activation guide (ENV flags, build tags, fallback behaviour) once the MP4 path lands.
+  - [ ] Automate Recall@10 + HotpotQA smoke tests, wiring results into CI dashboards for regression tracking.
+
 ## OSS MVP Readiness
 *A crisp hover sets the stage for first contributors.*
 

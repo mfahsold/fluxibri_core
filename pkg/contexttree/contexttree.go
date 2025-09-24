@@ -6,6 +6,7 @@ package contexttree
 
 import (
 	"math"
+	"sort"
 )
 
 // SummaryNode represents an internal tree node that holds a Y-channel summary.
@@ -30,42 +31,125 @@ type LeafBlock struct {
 type HierarchicalContext struct {
 	Root   *SummaryNode
 	Leaves []*LeafBlock
+
+	tokenIndex map[int]*LeafBlock
 }
 
 // BuildTree splits the tokens into sqrt(N) blocks and summarises each block.
 // Only the Y-channel of each block is stored in memory; residuals can be
 // reconstructed on demand as outlined in the implementation plan.
-func BuildTree(tokens []int) *HierarchicalContext {
+func BuildTree(tokens []int, yValues []float32) *HierarchicalContext {
 	if len(tokens) == 0 {
 		return &HierarchicalContext{}
 	}
 	blockSize := int(math.Ceil(math.Sqrt(float64(len(tokens)))))
-	var leaves []*LeafBlock
-	for i := 0; i < len(tokens); i += blockSize {
-		end := i + blockSize
+	if blockSize <= 0 {
+		blockSize = 1
+	}
+	hc := &HierarchicalContext{tokenIndex: make(map[int]*LeafBlock, len(tokens))}
+	leafCap := int(math.Ceil(float64(len(tokens)) / float64(blockSize)))
+	leaves := make([]*LeafBlock, 0, leafCap)
+	root := &SummaryNode{ID: 0}
+	children := make([]*SummaryNode, 0, leafCap)
+	var totalSum float32
+	var totalCount int
+	for start, blockID := 0, 0; start < len(tokens); start, blockID = start+blockSize, blockID+1 {
+		end := start + blockSize
 		if end > len(tokens) {
 			end = len(tokens)
 		}
-		leaf := &LeafBlock{Tokens: tokens[i:end], Y: []float32{}}
+		blockTokens := append([]int(nil), tokens[start:end]...)
+		leaf := &LeafBlock{Tokens: blockTokens}
+		leafY := make([]float32, 0, len(blockTokens))
+		var leafSum float32
+		var leafCount int
+		for _, tok := range blockTokens {
+			hc.tokenIndex[tok] = leaf
+			if tok >= 0 && tok < len(yValues) {
+				val := yValues[tok]
+				leafY = append(leafY, val)
+				leafSum += val
+				leafCount++
+			}
+		}
+		leaf.Y = leafY
 		leaves = append(leaves, leaf)
+		child := &SummaryNode{ID: blockID + 1, Parent: root, Leaf: leaf}
+		if leafCount > 0 {
+			mean := leafSum / float32(leafCount)
+			child.Summary = []float32{mean}
+			totalSum += leafSum
+			totalCount += leafCount
+		}
+		children = append(children, child)
 	}
-	root := &SummaryNode{ID: 0, Summary: []float32{}}
-	root.Children = make([]*SummaryNode, len(leaves))
-	for i, leaf := range leaves {
-		child := &SummaryNode{ID: i + 1, Parent: root, Summary: []float32{}, Leaf: leaf}
-		root.Children[i] = child
+	root.Children = children
+	if totalCount > 0 {
+		root.Summary = []float32{totalSum / float32(totalCount)}
 	}
-	return &HierarchicalContext{Root: root, Leaves: leaves}
+	hc.Root = root
+	hc.Leaves = leaves
+	return hc
 }
 
-// Retrieve walks down the tree based on a simple index and returns the tokens.
+// Retrieve returns the token block associated with the provided token ID. When
+// no per-token index is available the method falls back to positional lookup.
 // Future versions will decode Cb/Cr residuals via GPU if similarity is low.
-func (hc *HierarchicalContext) Retrieve(idx int) []int {
+func (hc *HierarchicalContext) Retrieve(id int) []int {
 	if hc == nil || hc.Root == nil {
 		return nil
 	}
-	if idx < 0 || idx >= len(hc.Leaves) {
+	if hc.tokenIndex != nil {
+		if leaf, ok := hc.tokenIndex[id]; ok && leaf != nil {
+			return leaf.Tokens
+		}
+	}
+	if id < 0 || id >= len(hc.Leaves) {
 		return nil
 	}
-	return hc.Leaves[idx].Tokens
+	return hc.Leaves[id].Tokens
+}
+
+// NearestTokens returns up to limit tokens from leaves whose summaries are
+// closest to the queryY value. The method falls back gracefully when summaries
+// are missing.
+func (hc *HierarchicalContext) NearestTokens(queryY float32, limit int) []int {
+	if hc == nil || hc.Root == nil || limit <= 0 {
+		return nil
+	}
+	type scoredLeaf struct {
+		leaf *LeafBlock
+		diff float32
+	}
+	scores := make([]scoredLeaf, 0, len(hc.Root.Children))
+	for _, child := range hc.Root.Children {
+		if child == nil || child.Leaf == nil {
+			continue
+		}
+		diff := float32(math.MaxFloat32)
+		if len(child.Summary) > 0 {
+			mean := child.Summary[0]
+			diff = float32(math.Abs(float64(queryY - mean)))
+		}
+		scores = append(scores, scoredLeaf{leaf: child.Leaf, diff: diff})
+	}
+	if len(scores) == 0 {
+		return nil
+	}
+	sort.Slice(scores, func(i, j int) bool {
+		if scores[i].diff == scores[j].diff {
+			return len(scores[i].leaf.Tokens) > len(scores[j].leaf.Tokens)
+		}
+		return scores[i].diff < scores[j].diff
+	})
+	result := make([]int, 0, limit)
+	for _, score := range scores {
+		for _, tok := range score.leaf.Tokens {
+			result = append(result, tok)
+			if len(result) == limit {
+				return result
+			}
+		}
+	}
+	return result
 }
