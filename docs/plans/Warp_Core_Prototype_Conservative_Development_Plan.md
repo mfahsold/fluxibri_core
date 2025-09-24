@@ -1,18 +1,18 @@
 ---
 title: Warp-Core Prototype Conservative Development Plan
 summary: Stepwise delivery plan for the Warp-Core memory stack with phased risk controls.
-updated: 2026-12-30
+updated: 2025-09-24
 ---
 
 *A cautious hum keeps the warp-field stable while we tune every coil.*
 
 ## 1. Purpose and Guardrails
 
-Warp-Core compresses long-context retrieval into a Go-first pipeline that can ride on bare-metal edge nodes. This document translates the existing conceptual notes into an actionable, low-risk delivery plan. Every phase lands in small, reversible increments so regression tests stay green and RedisSearch remains a fallback until Warp-Core proves itself.
+Warp-Core compresses long-context retrieval into a Go-first pipeline that can ride on bare-metal edge nodes. This document translates the existing conceptual notes into an actionable, low-risk delivery plan. Every phase lands in small, reversible increments so regression tests stay green. The retriever now defaults to Warp-Core when built with `warp_core`, but Memvid and RedisSearch remain wired in as automatic fallbacks until Warp-Core proves itself.
 
 **Guiding principles**
 
-- **Stability first:** Ship behind the `warp_core` build tag and keep RedisSearch/BM25 wired in as the default. Rollout only after metrics show <2 % recall loss and clear energy savings.
+- **Stability first:** Ship behind the `warp_core` build tag. The service attempts Warp-Core first but automatically falls back to Memvid and RedisSearch; rollout only after metrics show <2 % recall loss and clear energy savings.
 - **Bare-metal bias:** Prefer Go/C implementations, introduce CGO bindings or GPU helpers only when profiling shows a clear win.
 - **Data durability:** Treat Memvid MP4 artifacts as primary storage. Avoid introducing external databases; reuse existing backup/restore tooling.
 - **Observability:** Instrument every phase with Prometheus counters/timers so Honey Badger and the orchestrator can enforce budgets and detect drift.
@@ -43,6 +43,7 @@ Warp-Core compresses long-context retrieval into a Go-first pipeline that can ri
 - Encoder CLI for offline ingestion, with PCA split and 4:2:0-friendly downsampling.
 - Simple `store.Query()` interface returning candidate IDs based on Y distance.
 - Integration tests covering encode→decode fidelity and RedisSearch fallback toggles.
+- Retriever backend selection that prefers Warp-Core, logs degradations, and cascades through Memvid then RedisSearch when necessary.
 
 **Risks & mitigations**
 

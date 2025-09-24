@@ -197,7 +197,7 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |
-| `CTX_STORE`         | Backend for the context index (`memvid`, `warp` or `redissearch`, default `redissearch`)           |
+| `CTX_STORE`         | Retrieval backend preference (tries `warp` → `memvid` → `redissearch`; set `redissearch` to opt out) |
 | `CTX_INDEX_REDIS`   | Push snippets into RediSearch when running `context_builder` (`1` to enable) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
 | `WARP_PATH`         | Location of the Warp metadata file (default `<CTX_PERSIST_PATH without extension>.warp.gob`)       |
@@ -226,26 +226,26 @@ With `--strict` the command returns an error like `'ffmpeg' not found` so CI job
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
 
-If `CTX_STORE` is set to `memvid` and the file does not exist, the Go stub automatically
-builds a temporary index from the documents in `CTX_DOC_DIR`. The stub writes each
-segment to the MP4 file by piping PNG frames through `ffmpeg` (configured via `FFMPEG_PATH`).
-The command uses `-pix_fmt yuv420p` for broad compatibility, which requires both
-width and height to be divisible by two. Our helper `segmentImage` already draws
-each frame at a fixed width of 64 and now rounds the calculated height up to the
-next even number so `ffmpeg` never complains. Additional flags may be passed via
-`FFMPEG_ARGS` when low-latency or professional codecs are desired.
-If `MEMVID_RS_BIN` is defined, both index creation and search run through this Rust binary instead of the pure Go implementation.
-When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
-over HTTP from `/v1/embeddings` on that endpoint.
+If `CTX_STORE` is blank or set to `warp`, the retriever now prefers the Warp-Core
+store. It first attempts to load `WARP_PATH` (default `<CTX_PERSIST_PATH>.warp.gob`).
+When the build was compiled without the `warp_core` tag or the metadata is missing,
+the service automatically falls back to Memvid and, finally, RediSearch.
 
-If `CTX_STORE` is set to `warp` the service looks for `WARP_PATH`. The backend only
-activates when compiled with the `warp_core` build tag; otherwise the value falls back
-to RediSearch.
+When `CTX_STORE=memvid`, the retriever tries the Memvid MP4 artefacts first. If the
+file is absent the Go stub builds a temporary index from `CTX_DOC_DIR` by piping PNG
+frames into `ffmpeg` (configurable via `FFMPEG_PATH`). Each frame keeps a 64-pixel
+width and rounds heights to even numbers so the default `-pix_fmt yuv420p` succeeds.
+You can pass custom `FFMPEG_ARGS` or point `MEMVID_RS_BIN` to the Rust encoder for
+GPU acceleration. Should Memvid fail to load or build, the service still proceeds
+with the RedisSearch fallback so requests keep flowing.
 
-Any other value defaults to the RediSearch backend. The Docker-based Redis Stack image already includes this module, so no manual download is necessary. `dev-up` only waits for the container to report a healthy status before starting the workers.
+Set `CTX_STORE=redissearch` to skip the experimental backends entirely. This keeps
+compatibility with the original setup, which simply waits for the Redis Stack
+container to report healthy status. Unknown values log a warning and follow the
+default warp → memvid → redis order.
 
-The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
-follow this default.
+The bundled `.env` now opts into Warp-Core (`CTX_STORE=warp`). Switch back to
+`redissearch` if you need the legacy behaviour during incident response.
 
 ## gRPC Server
 

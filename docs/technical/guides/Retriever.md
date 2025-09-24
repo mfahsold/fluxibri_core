@@ -1,14 +1,14 @@
 ---
 title: Retriever Service
 summary: Provide context over gRPC using RediSearch, Memvid or Warp.
-updated: 2025-07-28
+updated: 2025-09-24
 ---
 
 *A humble hummingbird ushers us in.*
 
 # Retriever
 
-The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Any value other than `memvid` currently maps to the RediSearch backend.
+The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Without overrides the service now tries Warp-Core first, falls back to Memvid when available, and finally reverts to RediSearch so requests never fail.
 
 ## Environment variables
 
@@ -25,8 +25,8 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
 `fluxibri up` requires the Redis Stack container. Start it with `scripts/start_redis_stack.sh` (or `docker compose up redis`) before running the retriever. No local `redis-server` fallback is supported. The helper script resolves `REDIS_CONF` to an absolute path so Docker mounts the file correctly.
-Redis Stack already bundles the RediSearch module, so no extra files are needed. The startup helper verifies the container only when `CTX_STORE=redissearch`.
-Any other value still falls back to RediSearch without additional checks. The experimental `warp` backend requires the `warp_core` build tag and currently logs a stub message. Without this tag `CTX_STORE=warp` behaves like `redissearch`.
+Redis Stack already bundles the RediSearch module, so no extra files are needed. The startup helper verifies the container whenever you pin the backend to `redissearch`.
+With the default preference (`CTX_STORE=warp`) the service attempts to load the Warp-Core metadata when the binary was compiled with the `warp_core` build tag; if that fails it defers to Memvid, and finally to RediSearch. Set `CTX_STORE=memvid` to prioritise the MP4 artefacts or `CTX_STORE=redissearch` to bypass the experimental pipeline entirely. Unknown values log a warning and follow the warp → memvid → redis order.
 
 `fluxibri up` creates the index after the module loads, so you rarely need
 to run `setup_rs_index` manually. Use the command only when you want to rebuild

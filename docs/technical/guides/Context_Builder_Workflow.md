@@ -49,7 +49,8 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    go run ./cmd/retriever
    ```
 
-   The service uses `CTX_STORE` to pick `redissearch`, `memvid` or the new `warp` backend.
+   The service uses `CTX_STORE` to prioritise backends. Without overrides it
+   attempts the Warp-Core store first, then Memvid, and finally RedisSearch.
    To enable the optional HNSW index compile with:
    ```bash
    go build -tags memvid_hnsw ./cmd/retriever
@@ -71,11 +72,13 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
 ## Storage Backends
 
 Fluxibri keeps the index minimal so even tiny devices can store it. By default
-the retriever relies on **RediSearch**. Set `CTX_STORE=memvid` to encode snippets
-into a compressed MP4 file or `CTX_STORE=warp` when the `warp_core` build tag is
-enabled. With the `--warp` flag the context builder now prepares the Warp-Core
-index automatically; if the metadata is missing or fails to load, the retriever
-logs a warning and falls back to RedisSearch so the stack stays operational. A
+the retriever now prefers the **Warp-Core** metadata emitted by `--warp`, falls
+back to **Memvid** when Warp-Core is unavailable, and finally reverts to
+**RedisSearch**. Set `CTX_STORE=redissearch` if you want to skip the experimental
+stack for a rollout or incident. To force the MP4 path, keep `CTX_STORE=memvid`.
+With the `--warp` flag the context builder prepares the Warp-Core index
+automatically; if the metadata is missing or fails to load, the service logs a
+warning and keeps serving via RedisSearch so the stack stays operational. A
 **Qdrant** backend will soon provide full embedding search without external scripts.
 
 ## RAG Flow
