@@ -1827,6 +1827,13 @@ func RunE() error {
 	if file == "" {
 		file = "logs/fluxi.log"
 	}
+	if file != "" {
+		if dir := filepath.Dir(file); dir != "." && dir != "" {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return fmt.Errorf("create log directory %s: %w", dir, err)
+			}
+		}
+	}
 	format := os.Getenv("LOG_FORMAT")
 	if format == "" {
 		format = "console"
