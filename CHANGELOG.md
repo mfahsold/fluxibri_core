@@ -8,6 +8,8 @@ updated: 2025-09-25
 
 ## [Unreleased]
 
+- Docs: Captured the conservative Warp-Core prototype rollout plan, linked it from the plans index, and logged a WASM retriever concept in Future Ideas for browser agents. (`docs/plans/Warp_Core_Prototype_Conservative_Plan.md`, `docs/plans/README.md`, `docs/FUTURE_IDEAS.md`) (Refs AGENTS.md)
+
 - Proto/Docs: Hardened the VoiceService API — added agent/source/mime metadata, session IDs, and WebRTC negotiation context to `voice.proto`, regenerated Go stubs, updated the streaming server to propagate metadata, refreshed the Voice API guide, backlog, and Future Ideas with limiter plans and streaming v3 exploration. (Refs AGENTS.md)
 - Docs: Finalized Voice gRPC/WebRTC documentation for integrations — clarified streaming semantics (chunks/partials/finals), added WebRTC signaling via gRPC (`NegotiateWebRTC`) and HTTP bridge, documented metrics (`voice_*`), and added troubleshooting/env wiring. Linked highlights into the Interfaces overview. (`docs/technical/guides/Voice_Service_API.md`, `docs/technical/guides/WebRTC_Audio_Ingest.md`, `docs/technical/interfaces/Fluxibri_Core_Interfaces.md`, `mkdocs.yml`) (Refs AGENTS.md)
 - Docs: Added a dedicated Voice Service Integration Playbook for the Fluxibri Integrations team — maps RPCs, context propagation, streaming flow, WebRTC signaling, observability, configuration, client stub generation, and validation drills. (`docs/technical/guides/Voice_Service_Integration_Playbook.md`, `mkdocs.yml`) (Refs AGENTS.md)
