@@ -212,6 +212,10 @@ check_core_build_tooling() {
     "git missing – required to fetch submodules"
   ensure_command pkg-config pkg-config pkgconf-pkg-config pkg-config \
     "pkg-config missing – required to detect libcurl development headers"
+  ensure_command ccache ccache ccache ccache \
+    "ccache missing – install it to enable compiler caching for llama.cpp builds"
+  ensure_command "redis-stack-server redis-server" "redis-stack-server" "redis" "redis" \
+    "Redis binary missing – install redis-stack-server (preferred) or redis-server"
 }
 
 check_libcurl_headers() {
@@ -242,10 +246,118 @@ handle_missing_packages apt
 handle_missing_packages dnf
 handle_missing_packages brew
 
+model_missing_vars=()
+model_missing_paths=()
+model_repo_defined=0
+
+append_unique() {
+  local -n ref="$1"
+  local value="$2"
+  for item in "${ref[@]}"; do
+    [[ "$item" == "$value" ]] && return 0
+  done
+  ref+=("$value")
+}
+
+collect_model_requirements() {
+  model_missing_vars=()
+  model_missing_paths=()
+  model_repo_defined=0
+  local pairs=(
+    "SMALL_MODEL_REPO:SMALL_MODEL_PATH"
+    "MICRO_MODEL_REPO:MICRO_MODEL_PATH"
+    "BIG_MODEL_REPO:BIG_MODEL_PATH"
+    "ONNX_MODEL_REPO:ONNX_MODEL_PATH"
+  )
+  local entry repo_var path_var repo path expanded
+  for entry in "${pairs[@]}"; do
+    IFS=: read -r repo_var path_var <<< "$entry"
+    repo="${!repo_var:-}"
+    path="${!path_var:-}"
+    if [[ -n "$repo" ]]; then
+      model_repo_defined=1
+    else
+      append_unique model_missing_vars "$repo_var"
+    fi
+    if [[ -z "$path" ]]; then
+      append_unique model_missing_vars "$path_var"
+      continue
+    fi
+    expanded=${path/#\~/$HOME}
+    expanded=${expanded%/}
+    if [[ ! -f "$expanded" ]]; then
+      append_unique model_missing_paths "$path_var:$expanded"
+    fi
+  done
+  if [[ -z ${HF_TOKEN:-} ]]; then
+    append_unique model_missing_vars "HF_TOKEN"
+  fi
+}
+
+ensure_model_directories() {
+  local entry dir
+  for entry in "${model_missing_paths[@]}"; do
+    dir="${entry#*:}"
+    dir="${dir%/*}"
+    [[ -n "$dir" ]] && flux_ensure_dir "$dir"
+  done
+}
+
+report_model_gaps() {
+  if (( ${#model_missing_vars[@]} )); then
+    flux_log_warn "Missing model configuration: ${model_missing_vars[*]}"
+  fi
+  if (( ${#model_missing_paths[@]} )); then
+    local entry var path
+    for entry in "${model_missing_paths[@]}"; do
+      var=${entry%%:*}
+      path=${entry#*:}
+      flux_log_warn "$var target '$path' missing"
+    done
+  fi
+}
+
+maybe_download_models() {
+  collect_model_requirements
+  if (( ${#model_missing_paths[@]} == 0 )); then
+    report_model_gaps
+    return
+  fi
+  if (( with_install == 0 )); then
+    report_model_gaps
+    flux_log_info "Run 'go run ./cmd/download_models_env --download' or rerun quickstart without '--no-install' to fetch weights."
+    return
+  fi
+  if (( ${#model_missing_vars[@]} )); then
+    report_model_gaps
+    flux_log_warn "Model files cannot be downloaded automatically until the configuration above is resolved."
+    return
+  fi
+  if (( model_repo_defined == 0 )); then
+    report_model_gaps
+    flux_log_warn "No model repositories configured; skipping download."
+    return
+  fi
+  ensure_model_directories
+  local -a download_cmd=(go run ./cmd/download_models_env --download)
+  if [[ -z "${HF_HUB_DOWNLOAD_TIMEOUT:-}" ]]; then
+    download_cmd=(env HF_HUB_DOWNLOAD_TIMEOUT=600 "${download_cmd[@]}")
+  fi
+  if flux_run_step "Downloading configured models" "${download_cmd[@]}"; then
+    collect_model_requirements
+  else
+    flux_log_warn "Model download failed. Verify HF_TOKEN and repository permissions, then rerun 'go run ./cmd/download_models_env --download'."
+    collect_model_requirements
+  fi
+  report_model_gaps
+}
+
 flux_cmd=("./fluxibri")
 if [[ ! -x ./fluxibri ]]; then
   flux_cmd=(go run ./cmd/fluxibri)
 fi
+
+maybe_download_models
 
 if (( skip_checks == 0 )); then
   if ! "${flux_cmd[@]}" check --strict -v; then

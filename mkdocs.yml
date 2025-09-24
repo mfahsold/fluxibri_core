@@ -149,6 +149,14 @@ nav:
           - Ragnarok Benchmark: technical/guides/Ragnarok_Benchmark.md
       - Benchmarks:
           - vLLM vs llama.cpp: technical/benchmarks/vllm_vs_llamacpp.md
+  - Plans:
+      - Overview: plans/README.md
+      - Warp-Core Prototype Conservative Plan: plans/Warp_Core_Prototype_Conservative_Plan.md
+      - Warp-Core Prototype Conservative Development Plan: plans/Warp_Core_Prototype_Conservative_Development_Plan.md
+      - Fluxi Kiosk WebRTC + gRPC Integration: plans/Fluxi_Kiosk_WebRTC_gRPC_Integration_Plan.md
+      - Initial Testing Plan: plans/initial_testing_plan.md
+      - PRD Open Questions: plans/fluxibri_prd_questions.md
+      - Infinite Guestbook Canvas: plans/infinite_guestbook_canvas.md
   - Business / Marketing:
       - Overview: business/README.md
       - Projects:

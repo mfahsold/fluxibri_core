@@ -200,6 +200,22 @@ check_cross_compilers() {
 
 check_cross_compilers
 (( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
+
+copy_if_different() {
+  local src="$1" dest="$2"
+  if [[ -z $src || -z $dest ]]; then
+    return 1
+  fi
+  if [[ "$src" == "$dest" ]]; then
+    return 0
+  fi
+  if [[ -e "$dest" && -e "$src" && "$src" -ef "$dest" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$dest")"
+  cp "$src" "$dest"
+}
+
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
   INC="$LLAMA_DIR"
@@ -398,7 +414,9 @@ build_arch() {
   (( DRY )) && return
 
   pushd "$LLAMA_DIR" >/dev/null
-    rm -rf "build/$arch"
+    if (( FORCE )); then
+      rm -rf "build/$arch"
+    fi
     local OPT_FLAGS="-O3 $MARCH -fPIC"
     local LINK_FLAGS="-fPIE"
     if (( OPENMP )); then
@@ -437,31 +455,31 @@ build_arch() {
     exit 1
   fi
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.so" ]]; then
-    cp "$LLAMA_DIR/build/$arch/libllama.so" "$build_dir/libllama.so"
-    cp "$LLAMA_DIR/build/$arch/libllama.so" "$install_dir/lib/libllama.so"
+    copy_if_different "$LLAMA_DIR/build/$arch/libllama.so" "$build_dir/libllama.so"
+    copy_if_different "$LLAMA_DIR/build/$arch/libllama.so" "$install_dir/lib/libllama.so"
   fi
-  cp "$src" "$build_dir/libllama.a"
-  cp "$src" "$install_dir/lib/libllama.a"
+  copy_if_different "$src" "$build_dir/libllama.a"
+  copy_if_different "$src" "$install_dir/lib/libllama.a"
   # copy ggml archives (ggml/src/ or ggml/lib/)
   for l in libggml-cpu.a libggml.a libggml-base.a; do
     f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
     f2="$LLAMA_DIR/build/$arch/ggml/$l"
     f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
     if [[ -f "$f1" ]]; then
-      cp "$f1" "$build_dir/$l"
-      cp "$f1" "$install_dir/lib/$l"
+      copy_if_different "$f1" "$build_dir/$l"
+      copy_if_different "$f1" "$install_dir/lib/$l"
     elif [[ -f "$f2" ]]; then
-      cp "$f2" "$build_dir/$l"
-      cp "$f2" "$install_dir/lib/$l"
+      copy_if_different "$f2" "$build_dir/$l"
+      copy_if_different "$f2" "$install_dir/lib/$l"
     elif [[ -f "$f3" ]]; then
-      cp "$f3" "$build_dir/$l"
-      cp "$f3" "$install_dir/lib/$l"
+      copy_if_different "$f3" "$build_dir/$l"
+      copy_if_different "$f3" "$install_dir/lib/$l"
     else
       echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
     so="${l%.a}.so"
     if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
-      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
-      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$install_dir/lib/$so"
+      copy_if_different "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
+      copy_if_different "$LLAMA_DIR/build/$arch/ggml/$so" "$install_dir/lib/$so"
     fi
       exit 1
     fi

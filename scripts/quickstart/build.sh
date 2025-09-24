@@ -15,6 +15,7 @@ prebuild_all=0
 install_prereqs=0
 check_env=0
 build_stack=0
+skip_whisper=0
 
 usage() {
   cat <<'EOF'
@@ -29,6 +30,7 @@ Usage: build.sh [options]
   --install-prereqs Install prerequisites after CLI build
   --check-env       Verify environment after CLI build
   --build-stack     Build stack images after CLI build
+  --skip-whisper    Skip Whisper Mini setup (voice prerequisites)
 EOF
 }
 
@@ -60,6 +62,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --build-stack)
       build_stack=1
+      ;;
+    --skip-whisper)
+      skip_whisper=1
       ;;
     -h|--help)
       usage
@@ -134,6 +139,17 @@ if (( skip_cli == 0 )); then
     flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build -tags llama -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
+  fi
+fi
+
+if (( skip_whisper == 0 )); then
+  default_whisper_bin="$repo_root/local_tools/whisper/bin/whisper"
+  whisper_bin="${WHISPER_BIN:-$default_whisper_bin}"
+  whisper_model="${WHISPER_MODEL_PATH:-$repo_root/local_tools/whisper/models/ggml-small.en-q5_1.bin}"
+  if [[ -x "$whisper_bin" && -f "$whisper_model" ]]; then
+    qs_phase_skip "whisper" "voice tooling up to date" "Whisper Mini setup"
+  else
+    flux_run_step "Installing Whisper Mini (voice prerequisites)" "$repo_root/scripts/bootstrap/setup_whisper_mini.sh"
   fi
 fi
 

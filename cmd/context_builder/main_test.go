@@ -6,14 +6,19 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	redigo "github.com/gomodule/redigo/redis"
+	"github.com/mfahsold/llm_local/pkg/embedding"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
+	"github.com/mfahsold/llm_local/pkg/warpstore"
 	th "github.com/mfahsold/llm_local/tests/testhelpers"
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -127,5 +132,60 @@ func TestRunERedis(t *testing.T) {
 	}
 	if len(docs) == 0 {
 		t.Fatalf("no docs indexed")
+	}
+}
+
+func TestRunEWarpBuild(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("CTX_DOC_DIR", dir)
+	t.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
+	t.Setenv("CTX_ONESHOT", "1")
+	t.Setenv("CTX_BUILD_WARP", "1")
+	t.Setenv("WARP_PATH", filepath.Join(dir, "warp.gob"))
+	t.Setenv("WARP_DISABLE_MEMVID", "1")
+
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("warp core prototype"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close()
+		var req struct {
+			Text string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		sum := float32(len(req.Text))
+		for _, r := range req.Text {
+			sum += float32(r % 31)
+		}
+		_ = json.NewEncoder(w).Encode(map[string][]float32{"vector": {float32(len(req.Text)), sum}})
+	}))
+	defer srv.Close()
+	t.Setenv("PHI_MINI_ENDPOINT", srv.URL)
+
+	if err := RunE(); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+	store, err := warpstore.Load(filepath.Join(dir, "warp.gob"))
+	if err != nil {
+		t.Fatalf("warp load: %v", err)
+	}
+	if store.MemvidEnabled() {
+		t.Fatalf("expected memvid disabled in test")
+	}
+	emb := embedding.NewFromEnv()
+	vec, err := emb.Encode("warp core prototype")
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	ids, err := store.Query(vec, 1)
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if len(ids) != 1 || ids[0] != 0 {
+		t.Fatalf("unexpected warp ids: %v", ids)
 	}
 }

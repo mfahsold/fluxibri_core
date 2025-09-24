@@ -26,6 +26,30 @@ supervisor balances GPU time against power budgets. Read the
 [Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
 for details.
 
+### Conservative Prototype Roadmap
+
+The Warp-Core rollout follows six guarded phases so RedisSearch remains a safe
+fallback while the new store matures:
+
+1. **Persistent Memvid store** – build `pkg/warpstore`, encode embeddings into
+   Y plus Cb/Cr residual video frames, and fall back automatically when
+   decoding fails.
+2. **Context selection & compression** – rank on the Y index, refine only the
+   most relevant chunks, and prune longer histories via periodic summaries.
+3. **KV cache & prompt routing** – warm supported model caches before
+   generation and gate Warp-Core usage behind deterministic routing rules.
+4. **Dynamic offloading** – let Pebble/Honey Badger pick CPU vs GPU refinement
+   under energy budgets while logging data for future RL policies.
+5. **Tool adapters & memory agents** – expose Warp-Core through orchestrator
+   flags, LangChain/LlamaIndex shims, and long-term memory APIs.
+6. **Benchmarks & rollout gates** – automate recall@K, latency, and
+   tokens-per-joule tracking before promoting Warp-Core to the default path.
+
+See `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md` for the
+engineering checklist and
+`docs/plans/Warp_Core_Prototype_Conservative_Plan.md` for the companion
+rollout narrative.
+
 ## Quickstart
 
 *A swift wingbeat prepares your workspace.*
@@ -80,7 +104,7 @@ This will automatically:
 
 Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
 
-Quickstart now invokes `scripts/bootstrap/install_system_prereqs.sh` so cmake, build toolchains, libcurl headers, ffmpeg, git, and git-lfs are present. Preview the package manager actions without touching your system via:
+Quickstart now invokes `scripts/bootstrap/install_system_prereqs.sh` so cmake, build toolchains, ccache, Redis (with RediSearch), libcurl headers, ffmpeg, git, and git-lfs are present. It also provisions Whisper Mini automatically (binary + compact GGML model) so voice pipelines work out of the box. Preview the package manager actions without touching your system via:
 
 ```bash
 ./scripts/bootstrap/install_system_prereqs.sh --dry-run

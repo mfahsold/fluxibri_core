@@ -25,6 +25,7 @@ build_stack_images=1
 build_skip_cli=0
 build_skip_llama=0
 build_skip_go_mod=0
+build_skip_whisper=0
 parallel_build=1
 prebuild_all=1
 
@@ -44,6 +45,7 @@ smoke_timeout=${QUICKSTART_SMOKE_TIMEOUT:-1800}
 [[ "${QUICKSTART_SKIP_PREFLIGHT:-}" == "1" ]] && run_preflight=0
 [[ "${QUICKSTART_SKIP_REDIS:-}" == "1" ]] && with_redis=0
 [[ "${QUICKSTART_FORCE_REDIS:-}" == "1" ]] && with_redis=1
+[[ "${QUICKSTART_SKIP_WHISPER:-}" == "1" ]] && build_skip_whisper=1
 
 usage() {
   cat <<'EOF'
@@ -80,6 +82,7 @@ Usage: quickstart.sh [options]
   --skip-cli          Skip rebuilding the fluxibri CLI during build
   --skip-llama        Skip llama.cpp rebuild checks
   --skip-go-mod       Skip 'go mod tidy' during build
+  --skip-whisper      Skip Whisper Mini setup (voice prerequisites)
   --prepare-only      Run prepare phase and exit
   --build-only        Run build phase and exit
   --help              Show this help text
@@ -92,6 +95,7 @@ Environment toggles:
   QUICKSTART_SKIP_REDIS=1      Do not start Redis even if requested elsewhere
   QUICKSTART_WITH_REDIS=1      Start Redis during build
   QUICKSTART_WITH_INSTALL=1    Automatically install missing system dependencies
+  QUICKSTART_SKIP_WHISPER=1    Skip Whisper Mini setup
   QUICKSTART_PREFLIGHT_STACK_BUILD=1  Build Docker images during preflight
   QUICKSTART_TEST_TIMEOUT=900  Quick test timeout (seconds)
   QUICKSTART_SMOKE_TIMEOUT=1800 Smoke test timeout (seconds)
@@ -229,6 +233,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-go-mod)
       build_skip_go_mod=1
+      ;;
+    --skip-whisper)
+      build_skip_whisper=1
       ;;
     --no-silero|--start-model-server|--webrtc|--k3s-prepare|--k3s-apply|--no-preflight|--energy-profile)
       flux_log_warn "Option '$1' is no longer handled by quickstart. Consult Script Atlas for updated workflows."
@@ -412,6 +419,7 @@ if (( run_build )); then
   (( build_skip_cli )) && args+=(--skip-cli)
   (( build_skip_llama )) && args+=(--skip-llama)
   (( build_skip_go_mod )) && args+=(--skip-go-mod)
+  (( build_skip_whisper )) && args+=(--skip-whisper)
   (( prebuild_all )) && args+=(--prebuild-all)
   (( build_install_prereqs )) && args+=(--install-prereqs)
   (( build_check_env )) && args+=(--check-env)

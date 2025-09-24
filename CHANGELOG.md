@@ -8,7 +8,18 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
-- DX: Quickstart now installs system packages upfront (`scripts/bootstrap/install_system_prereqs.sh`), validates core tooling (cmake, C++ compiler, pkg-config/libcurl, ffmpeg) before checks, and refreshes the `llama.cpp` submodule when stale; use `--no-install` to opt out. (Refs AGENTS.md)
+- Docs: Surfaced the Warp-Core conservative rollout plan in the README, added a
+  plans navigation group, and refreshed the plan index so the context-store
+  roadmap is one click away. (`README.md`, `mkdocs.yml`, `docs/plans/README.md`)
+  (Refs AGENTS.md)
+
+- Feature: Context builder can now emit a Warp-Core index via `--warp` /
+  `CTX_BUILD_WARP`; embeddings stream through Phi Mini, Memvid is optional for
+  residual persistence, and the retriever defaults to the new `warp.gob`
+  metadata path while falling back to RedisSearch when Warp-Core is absent.
+  (`cmd/context_builder`, `pkg/retriever/warp_backend.go`) (Refs AGENTS.md)
+
+- DX: Quickstart now installs system packages upfront (`scripts/bootstrap/install_system_prereqs.sh`), validates core tooling (cmake, C++ compiler, pkg-config/libcurl, ffmpeg), downloads configured GGUF weights via `go run ./cmd/download_models_env --download`, surfaces missing `.env` model settings, and refreshes the `llama.cpp` submodule when stale; use `--no-install` to opt out. (Refs AGENTS.md)
 
 - Changed: Warpstore now persists PCA residuals via Memvid by default, exposes `BuildWithOptions`/`MemvidEnabled` for tuning, and adds regression tests covering Memvid fallbacks. (`pkg/warpstore`, `docs/technical/concepts/Warp_Core_Memvid.md`) (Refs AGENTS.md)
 
@@ -29,6 +40,7 @@ updated: 2025-09-24
 - Fixed: Config TUI no longer blocks saving when port fields are left empty; it loads `.env` defaults up front and treats blanks as “keep default”. (`cmd/fluxibri/tui_config.go`)
 - Fixed: Corrected llama static link order (ggml before ggml-cpu) in bootstrap script and local env to resolve `ggml_backend_cpu_reg` link errors on recent ggml splits. (`scripts/bootstrap/setup_llama_cpp.sh`, `local_env/llama_env.sh`, `cmd/llama_flags`)
 - Fixed: `fluxibri` now creates the log directory automatically before configuring zap logging, so `fluxibri check --strict` surfaces missing prerequisites instead of exiting silently when `logs/` is absent. (`cmd/fluxibri/main.go`) (Refs AGENTS.md)
+- Fixed: Quickstart's llama.cpp builder skips redundant self-copies and keeps the CMake build directory unless forced, avoiding `cp` errors while enabling incremental rebuilds by default; prerequisite checks now ensure `ccache` and a Redis service (`redis-stack-server` or equivalent) are installed, Whisper Mini (binary + GGML model) is provisioned automatically, and `.env.example` seeds workable defaults for all model repositories so Quickstart can download weights with extended timeouts. (`scripts/bootstrap/setup_llama_cpp.sh`, `scripts/quickstart/build.sh`, `scripts/quickstart/prepare.sh`, `scripts/bootstrap/install_system_prereqs.sh`, `.env.example`, `pkg/modelpull`, `docs/technical/guides/Quickstart_Installation_Guide.md`, `README.md`) (Refs AGENTS.md)
 
 - Docs: Added required YAML front matter to `THIRD_PARTY_NOTICES.md` and emphasized the front‑matter policy in `AGENTS.md`, `README.md`, and `.github/copilot-instructions.md`. (mentions `AGENTS.md`)
  - Stability: Updated Bubble Tea/Lipgloss stack and added safe fallbacks: set `FLUXIBRI_TUI_NO_SCROLLBAR=1` to disable the custom scrollbar; set `FLUXIBRI_TUI_PLAIN=1` to use a plain, non‑Bubble Tea log viewer. On Go 1.25, Dev‑Up automatically falls back to plain mode for stability. (`cmd/fluxibri/tui_*`, `go.mod`)
