@@ -175,6 +175,53 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		readTimeout = streamBlock + time.Second
 	}
 	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
+	labelBase := opt.Name
+	if labelBase == "" {
+		labelBase = "worker_voice"
+	}
+	processJob := func(job voice.Job) {
+		start := time.Now()
+		logger := logging.Logger.Sugar()
+		jobTimeout := cfgpkg.JobTimeout()
+		if job.TimeoutSec > 0 {
+			jobTimeout = time.Duration(job.TimeoutSec) * time.Second
+		}
+		jobCtx, cancelJob := context.WithTimeout(ctx, jobTimeout)
+		timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(labelBase))
+		result, procErr := pipe.Process(jobCtx, job)
+		timer.ObserveDuration()
+		if procErr == nil {
+			streamSegments(jobCtx, rdb, job.JobID, result)
+		}
+		cancelJob()
+		wakeTime := wakeTimeFromJob(job, wake)
+		if procErr != nil {
+			logger.Errorf("voice job %s failed: %v", job.JobID, procErr)
+			payload := map[string]any{"error": procErr.Error()}
+			saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
+			saveResult(saveCtx, rdb, job.JobID, payload, labelBase)
+			cancelSave()
+			rdb.Publish(ctx, streamKey(job.JobID), fmt.Sprintf("[error] %s", procErr.Error()))
+			return
+		}
+		payload := map[string]any{"output": result.Transcript, "duration_ms": time.Since(start).Milliseconds()}
+		if len(result.Segments) > 0 {
+			payload["segments"] = result.Segments
+		}
+		if !wakeTime.IsZero() {
+			payload["wake_unix_ms"] = wakeTime.UnixMilli()
+			if latency := time.Since(wakeTime); latency > 0 {
+				metrics.VoiceWakeLatency.WithLabelValues(labelBase).Observe(latency.Seconds())
+				payload["wake_latency_ms"] = latency.Milliseconds()
+			}
+		}
+		saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
+		saveResult(saveCtx, rdb, job.JobID, payload, labelBase)
+		cancelSave()
+		rdb.Publish(ctx, streamKey(job.JobID), "[DONE]")
+	}
+	useGroups := true
+	lastID := "0"
 	pending := true
 
 	for {
@@ -183,96 +230,116 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			return ctx.Err()
 		default:
 		}
-		id := ">"
-		if pending {
-			id = "0"
+		if useGroups {
+			id := ">"
+			if pending {
+				id = "0"
+			}
+			ctxRead, cancel := context.WithTimeout(ctx, readTimeout)
+			res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
+				Group:    group,
+				Consumer: consumer,
+				Streams:  []string{queue, id},
+				Count:    1,
+				Block:    streamBlock,
+			}).Result()
+			cancel()
+			if err != nil {
+				errLower := strings.ToLower(err.Error())
+				if strings.Contains(errLower, "unknown command") {
+					logging.Logger.Sugar().Info("voice worker: Redis consumer groups unavailable, falling back to XREAD")
+					useGroups = false
+					lastID = "0"
+					readBackoff.Reset()
+					continue
+				}
+				if strings.Contains(errLower, "nogroup") {
+					if createErr := rdb.XGroupCreateMkStream(ctx, queue, group, "0").Err(); createErr != nil && !strings.Contains(createErr.Error(), "BUSYGROUP") {
+						logging.Logger.Sugar().Errorf("voice worker: recreate group failed: %v", createErr)
+						time.Sleep(readBackoff.Next())
+					}
+					readBackoff.Reset()
+					continue
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					readBackoff.Reset()
+					continue
+				}
+				if err == redis.Nil {
+					readBackoff.Reset()
+					if pending {
+						pending = false
+					}
+					continue
+				}
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				logging.Logger.Sugar().Errorf("voice worker: xreadgroup: %v", err)
+				time.Sleep(readBackoff.Next())
+				continue
+			}
+			readBackoff.Reset()
+			delivered := false
+			for _, stream := range res {
+				for _, msg := range stream.Messages {
+					val, ok := msg.Values["data"].(string)
+					if !ok {
+						rdb.XAck(ctx, queue, group, msg.ID)
+						continue
+					}
+					var job voice.Job
+					if json.Unmarshal([]byte(val), &job) != nil || job.JobID == "" {
+						rdb.XAck(ctx, queue, group, msg.ID)
+						continue
+					}
+					processJob(job)
+					rdb.XAck(ctx, queue, group, msg.ID)
+					delivered = true
+					pending = false
+				}
+			}
+			if !delivered {
+				pending = false
+			}
+			continue
 		}
+
 		ctxRead, cancel := context.WithTimeout(ctx, readTimeout)
-		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
-			Group:    group,
-			Consumer: consumer,
-			Streams:  []string{queue, id},
-			Count:    1,
-			Block:    streamBlock,
+		res, err := rdb.XRead(ctxRead, &redis.XReadArgs{
+			Streams: []string{queue, lastID},
+			Count:   1,
+			Block:   streamBlock,
 		}).Result()
 		cancel()
 		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) {
+			if errors.Is(err, context.DeadlineExceeded) || err == redis.Nil {
 				readBackoff.Reset()
-				continue
-			}
-			if err == redis.Nil {
-				readBackoff.Reset()
-				if pending {
-					pending = false
-				}
 				continue
 			}
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			logging.Logger.Sugar().Errorf("voice worker: xreadgroup: %v", err)
+			logging.Logger.Sugar().Errorf("voice worker: xread: %v", err)
 			time.Sleep(readBackoff.Next())
 			continue
 		}
 		readBackoff.Reset()
 		for _, stream := range res {
 			for _, msg := range stream.Messages {
+				lastID = msg.ID
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XAck(ctx, queue, group, msg.ID)
+					rdb.XDel(ctx, queue, msg.ID)
 					continue
 				}
 				var job voice.Job
 				if json.Unmarshal([]byte(val), &job) != nil || job.JobID == "" {
-					rdb.XAck(ctx, queue, group, msg.ID)
+					rdb.XDel(ctx, queue, msg.ID)
 					continue
 				}
-				start := time.Now()
-				logger := logging.Logger.Sugar()
-				jobTimeout := cfgpkg.JobTimeout()
-				if job.TimeoutSec > 0 {
-					jobTimeout = time.Duration(job.TimeoutSec) * time.Second
-				}
-				jobCtx, cancelJob := context.WithTimeout(ctx, jobTimeout)
-				label := opt.Name
-				if label == "" {
-					label = "worker_voice"
-				}
-				timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(label))
-				result, procErr := pipe.Process(jobCtx, job)
-				timer.ObserveDuration()
-				if procErr == nil {
-					streamSegments(jobCtx, rdb, job.JobID, result)
-				}
-				cancelJob()
-				wakeTime := wakeTimeFromJob(job, wake)
-				if procErr != nil {
-					logger.Errorf("voice job %s failed: %v", job.JobID, procErr)
-					payload := map[string]any{"error": procErr.Error()}
-					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
-					saveResult(saveCtx, rdb, job.JobID, payload, label)
-					cancelSave()
-					rdb.Publish(ctx, streamKey(job.JobID), fmt.Sprintf("[error] %s", procErr.Error()))
-				} else {
-					payload := map[string]any{"output": result.Transcript, "duration_ms": time.Since(start).Milliseconds()}
-					if len(result.Segments) > 0 {
-						payload["segments"] = result.Segments
-					}
-					if !wakeTime.IsZero() {
-						payload["wake_unix_ms"] = wakeTime.UnixMilli()
-						if latency := time.Since(wakeTime); latency > 0 {
-							metrics.VoiceWakeLatency.WithLabelValues(label).Observe(latency.Seconds())
-							payload["wake_latency_ms"] = latency.Milliseconds()
-						}
-					}
-					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
-					saveResult(saveCtx, rdb, job.JobID, payload, label)
-					cancelSave()
-					rdb.Publish(ctx, streamKey(job.JobID), "[DONE]")
-				}
-				rdb.XAck(ctx, queue, group, msg.ID)
-				pending = false
+				processJob(job)
+				rdb.XDel(ctx, queue, msg.ID)
 			}
 		}
 	}

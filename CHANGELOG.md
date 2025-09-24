@@ -8,6 +8,11 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
+- Fixed: `.env` loader now expands nested references (including `$HOME`) and
+  accepts `CTX_STORE=warp` without coercing back to RedisSearch so quickstart/
+  `fluxibri check --strict` pick up the downloaded Gemma models automatically.
+  (`pkg/config/env.go`, `pkg/config/env_test.go`) (Refs AGENTS.md)
+
 - Feature: Warpstore streams the luminance index to `.warp.y.bin` with a
   matching `.sha256` parity file, verifies segment hashes on load, and ships
   tests that fail fast when metadata or residual artefacts drift; the context
@@ -18,6 +23,12 @@ updated: 2025-09-24
 - Docs: Logged the September 2025 Warp-Core status and GPU-first roadmap, and
   marked the new integrity work inside the backlog so the MP4 + CUDA priorities
   stay visible. (`docs/general/backlog.md`,
+  `docs/technical/concepts/Warp_Core_Architecture.md`) (Refs AGENTS.md)
+
+- Docs: Added the dedicated MP4 + GPU refinement plan, linked it from the plans
+  index, and expanded the backlog with foundation tasks and telemetry follow-up
+  so workstreams can start in earnest. (`docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`,
+  `docs/plans/README.md`, `docs/general/backlog.md`,
   `docs/technical/concepts/Warp_Core_Architecture.md`) (Refs AGENTS.md)
 
 - Changed: Unified worker thread policies and stream polling backoff across simple/big/batcher workers, introduced configurable `REDIS_STREAM_BLOCK_MS`, and moved the voice worker onto Redis consumer groups to reduce idle wake-ups. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `cmd/worker_batcher/main.go`, `pkg/voiceworker/worker.go`, `pkg/config/config.go`) (Refs AGENTS.md)

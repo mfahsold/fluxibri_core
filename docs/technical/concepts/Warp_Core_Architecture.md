@@ -17,6 +17,8 @@ The original MVP sketch evolved into a lean, Go-first design that keeps resource
 - **Phase 4 – Dynamic offloading:** Honey-Badger scheduling, NVML-driven telemetry and GPU/CPU budgeting are documented but lack a running service; no multiplicative-weights or RL loops exist in code.
 - **Phase 5/6 – Integrations, tests and guides:** LangChain/LlamaIndex adapters, dataset benchmarks and CI wiring are outstanding. Unit coverage currently stops at `pkg/contexttree`; a full Warp-Core benchmark harness is still aspirational.
 
+Detailed sequencing for the MP4/4:2:0 encoder and GPU refinement now lives in `docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`.
+
 ## 1  User Stories ↔ System Requirements (v1 → v2)
 
 | Story-ID | New System Need (Go-specific) | Key Technique |

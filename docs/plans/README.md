@@ -16,6 +16,7 @@ This index lists current planning documents. Use it as the root to discover acti
 - Infinite Guestbook Canvas (exploratory): plans/infinite_guestbook_canvas.md
 - Warp-Core Prototype Conservative Plan: plans/Warp_Core_Prototype_Conservative_Plan.md
 - Warp-Core Prototype Conservative Development Plan: plans/Warp_Core_Prototype_Conservative_Development_Plan.md
+- Warp-Core MP4 + GPU Refinement Plan: plans/Warp_Core_MP4_GPU_Acceleration_Plan.md
 
 
 Takeaway: Start here for scoped plans; see Business/Strategy for market‑level roadmaps.
