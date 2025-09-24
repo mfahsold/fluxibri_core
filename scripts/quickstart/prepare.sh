@@ -10,12 +10,13 @@ source "$script_dir/common.sh"
 force=0
 skip_checks=0
 skip_voice=${QUICKSTART_SKIP_VOICE:-0}
+with_install=${QUICKSTART_WITH_INSTALL:-1}
 
 usage() {
   cat <<'EOF'
-Usage: prepare.sh [--force] [--skip-checks] [--skip-voice]
+Usage: prepare.sh [--force] [--skip-checks] [--skip-voice] [--with-install] [--no-install]
 
-Validates the local environment for Fluxibri without mutating system state.
+Validates the local environment for Fluxibri and installs missing dependencies by default.
 EOF
 }
 
@@ -29,6 +30,12 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-voice)
       skip_voice=1
+      ;;
+    --with-install)
+      with_install=1
+      ;;
+    --no-install)
+      with_install=0
       ;;
     -h|--help)
       usage
@@ -63,16 +70,36 @@ if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
   echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
 fi
 
-flux_cmd=("./fluxibri")
-if [[ ! -x ./fluxibri ]]; then
-  flux_cmd=(go run ./cmd/fluxibri)
-fi
+install_packages() {
+  local manager="$1"; shift || true
+  local -a pkgs=("$@")
+  (( ${#pkgs[@]} )) || return 0
 
-if (( skip_checks == 0 )); then
-  if ! "${flux_cmd[@]}" check --strict -v; then
-    flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart with '--with-install' to address them."
-  fi
-fi
+  case "$manager" in
+    apt)
+      flux_log_info "Installing missing apt packages: ${pkgs[*]}"
+      if command -v sudo >/dev/null 2>&1; then
+        sudo apt-get update -qq
+        sudo apt-get install -y "${pkgs[@]}"
+      else
+        apt-get update -qq
+        apt-get install -y "${pkgs[@]}"
+      fi
+      ;;
+    dnf)
+      flux_log_info "Installing missing dnf packages: ${pkgs[*]}"
+      if command -v sudo >/dev/null 2>&1; then
+        sudo dnf install -y "${pkgs[@]}"
+      else
+        dnf install -y "${pkgs[@]}"
+      fi
+      ;;
+    brew)
+      flux_log_info "Installing missing Homebrew packages: ${pkgs[*]}"
+      brew install "${pkgs[@]}"
+      ;;
+  esac
+}
 
 warn_missing_packages() {
   local manager="$1"; shift || true
@@ -94,6 +121,138 @@ warn_missing_packages() {
   esac
 }
 
+append_missing_pkg() {
+  local registry="$1"; shift
+  local pkg="$1"
+  [[ -n "$pkg" ]] || return 0
+  local var="${registry}_pkgs"
+  declare -n arr_ref="$var"
+  for existing in "${arr_ref[@]}"; do
+    [[ "$existing" == "$pkg" ]] && return 0
+  done
+  arr_ref+=("$pkg")
+}
+
+handle_missing_packages() {
+  local manager="$1"
+  local var="${manager}_pkgs"
+  declare -n arr_ref="$var"
+  (( ${#arr_ref[@]} )) || return 0
+
+  case "$manager" in
+    apt)
+      command -v apt-get >/dev/null 2>&1 || return 0
+      ;;
+    dnf)
+      command -v dnf >/dev/null 2>&1 || return 0
+      ;;
+    brew)
+      command -v brew >/dev/null 2>&1 || return 0
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+
+  if (( with_install )); then
+    install_packages "$manager" "${arr_ref[@]}"
+  else
+    warn_missing_packages "$manager" "${arr_ref[@]}"
+  fi
+}
+
+apt_pkgs=()
+dnf_pkgs=()
+brew_pkgs=()
+
+ensure_command() {
+  local raw_candidates="$1"
+  local apt_pkg="$2"
+  local dnf_pkg="$3"
+  local brew_pkg="$4"
+  shift 4 || true
+  local explain="$*"
+
+  IFS=' ' read -r -a candidates <<< "$raw_candidates"
+
+  local found=0
+  for cmd in "${candidates[@]}"; do
+    [[ -z "$cmd" ]] && continue
+    if command -v "$cmd" >/dev/null 2>&1; then
+      found=1
+      break
+    fi
+  done
+
+  if (( found )); then
+    return 0
+  fi
+
+  [[ -n "$apt_pkg" ]] && append_missing_pkg apt "$apt_pkg"
+  [[ -n "$dnf_pkg" ]] && append_missing_pkg dnf "$dnf_pkg"
+  [[ -n "$brew_pkg" ]] && append_missing_pkg brew "$brew_pkg"
+
+  if [[ -n "$explain" ]]; then
+    flux_log_warn "$explain"
+  fi
+  return 1
+}
+
+check_core_build_tooling() {
+  ensure_command cmake cmake cmake cmake \
+    "cmake missing – required to build third_party/llama.cpp"
+
+  # C++ compiler: accept g++, clang++, or c++
+  ensure_command "g++ clang++ c++" "build-essential" "gcc-c++" "llvm" \
+    "C++ compiler missing – install g++/clang++ to build llama.cpp"
+
+  ensure_command make build-essential make make \
+    "make missing – required for native builds"
+  ensure_command git git git git \
+    "git missing – required to fetch submodules"
+  ensure_command pkg-config pkg-config pkgconf-pkg-config pkg-config \
+    "pkg-config missing – required to detect libcurl development headers"
+}
+
+check_libcurl_headers() {
+  if ! command -v pkg-config >/dev/null 2>&1; then
+    return 0
+  fi
+
+  if pkg-config --exists libcurl; then
+    return 0
+  fi
+
+  append_missing_pkg apt libcurl4-openssl-dev
+  append_missing_pkg dnf libcurl-devel
+  append_missing_pkg brew curl
+  flux_log_warn "libcurl development headers missing – llama.cpp build will fail"
+}
+
+check_media_tooling() {
+  ensure_command ffmpeg ffmpeg ffmpeg ffmpeg \
+    "ffmpeg missing – required for media tests and voice pipelines"
+}
+
+check_core_build_tooling
+check_libcurl_headers
+check_media_tooling
+
+handle_missing_packages apt
+handle_missing_packages dnf
+handle_missing_packages brew
+
+flux_cmd=("./fluxibri")
+if [[ ! -x ./fluxibri ]]; then
+  flux_cmd=(go run ./cmd/fluxibri)
+fi
+
+if (( skip_checks == 0 )); then
+  if ! "${flux_cmd[@]}" check --strict -v; then
+    flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+  fi
+fi
+
 check_memvid_packages() {
   local missing=()
   if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
@@ -101,19 +260,31 @@ check_memvid_packages() {
     for pkg in "${deb_pkgs[@]}"; do
       dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages apt "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages apt "${missing[@]}"
+    else
+      warn_missing_packages apt "${missing[@]}"
+    fi
   elif command -v dnf >/dev/null 2>&1; then
     local rpm_pkgs=(qrencode-devel zbar-devel)
     for pkg in "${rpm_pkgs[@]}"; do
       rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages dnf "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages dnf "${missing[@]}"
+    else
+      warn_missing_packages dnf "${missing[@]}"
+    fi
   elif command -v brew >/dev/null 2>&1; then
     local brew_pkgs=(qrencode zbar)
     for pkg in "${brew_pkgs[@]}"; do
       brew list --versions "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages brew "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages brew "${missing[@]}"
+    else
+      warn_missing_packages brew "${missing[@]}"
+    fi
   fi
 }
 
@@ -124,19 +295,31 @@ check_webrtc_packages() {
     for pkg in "${deb_pkgs[@]}"; do
       dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages apt "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages apt "${missing[@]}"
+    else
+      warn_missing_packages apt "${missing[@]}"
+    fi
   elif command -v dnf >/dev/null 2>&1; then
     local rpm_pkgs=(opusfile opus-devel)
     for pkg in "${rpm_pkgs[@]}"; do
       rpm -q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages dnf "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages dnf "${missing[@]}"
+    else
+      warn_missing_packages dnf "${missing[@]}"
+    fi
   elif command -v brew >/dev/null 2>&1; then
     local brew_pkgs=(opus)
     for pkg in "${brew_pkgs[@]}"; do
       brew list --versions "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    warn_missing_packages brew "${missing[@]}"
+    if (( with_install )) && (( ${#missing[@]} )); then
+      install_packages brew "${missing[@]}"
+    else
+      warn_missing_packages brew "${missing[@]}"
+    fi
   fi
 }
 
