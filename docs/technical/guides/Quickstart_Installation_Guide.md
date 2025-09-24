@@ -25,16 +25,25 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 QUICKSTART_WITH_INSTALL=1 ./scripts/quickstart.sh
 ```
 
-Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
+Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 
 ```bash
 ./scripts/bootstrap/install_system_prereqs.sh --dry-run
+```
+
+Sobald die Systempakete bereitstehen, lädt Quickstart automatisch die in `.env` konfigurierten Hugging-Face-Modelle (`SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw.) herunter. Fehlen Konfigurationswerte wie `HF_TOKEN` oder die Zielpfade (`SMALL_MODEL_PATH`), erscheint ein Hinweis mit den noch offenen Variablen. Sie können den Download jederzeit separat anstoßen:
+
+```bash
+go run ./cmd/download_models_env --download
 ```
 
 ### Verfügbare Optionen
 
 #### Automatische Installation
 Die automatische Installation läuft jetzt standardmäßig. Der historische Schalter `--with-install` kann weiterhin verwendet werden, ändert aber nichts am Verhalten. Nutzen Sie `--no-install`, wenn nur Prüfungen ohne Paketinstallation gewünscht sind.
+
+#### Sprachunterstützung
+Whisper Mini (Binary + GGML-Modell) wird automatisch eingerichtet. Verwenden Sie `--skip-whisper` oder setzen Sie `QUICKSTART_SKIP_WHISPER=1`, wenn Sie eigene Sprachpipelines betreiben.
 
 #### Umgebungsvariablen
 - `QUICKSTART_WITH_INSTALL=1` - Aktiviert automatische Installation
@@ -49,19 +58,19 @@ Das System erkennt automatisch den verwendeten Paketmanager und installiert die 
 ### APT (Ubuntu/Debian)
 ```bash
 # Automatisch installierte Pakete:
-sudo apt-get install -y libqrencode-dev libzbar-dev libopus-dev ffmpeg git-lfs libcurl4-openssl-dev
+sudo apt-get install -y libqrencode-dev libzbar-dev libopus-dev ffmpeg git-lfs libcurl4-openssl-dev ccache redis-stack-server
 ```
 
 ### DNF (Fedora/RHEL/CentOS)
 ```bash
 # Automatisch installierte Pakete:
-sudo dnf install -y qrencode-devel zbar-devel opus-devel ffmpeg git-lfs libcurl-devel
+sudo dnf install -y qrencode-devel zbar-devel opus-devel ffmpeg git-lfs libcurl-devel ccache redis
 ```
 
 ### Homebrew (macOS)
 ```bash
 # Automatisch installierte Pakete:
-brew install qrencode zbar opus ffmpeg git-lfs curl
+brew install qrencode zbar opus ffmpeg git-lfs curl ccache redis
 ```
 
 ## Installierte Abhängigkeiten
@@ -79,6 +88,8 @@ brew install qrencode zbar opus ffmpeg git-lfs curl
 - **git-lfs** - Git Large File Storage für Model-Dateien
 - **cmake** - Build System für llama.cpp
 - **build-essential** - Grundlegende Build-Tools
+- **ccache** - Compiler-Cache für schnellere Wiederholungs-Builds
+- **redis-stack-server** (oder **redis**) - Persistenter Redis-Dienst mit RediSearch-Modul für Vektorfunktionen
 
 ## Konfiguration
 

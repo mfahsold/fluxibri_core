@@ -31,7 +31,7 @@ func newWarpBackend() Backend {
 	}
 	path := os.Getenv("WARP_PATH")
 	if path == "" {
-		path = filepath.Join(dir, "warp.index")
+		path = filepath.Join(dir, "warp.gob")
 	}
 	store, err := warpstore.Load(path)
 	if err != nil {

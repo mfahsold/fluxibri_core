@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-16
+updated: 2025-09-24
 ---
 _A humble hummingbird ushers us in._
 
@@ -193,13 +193,16 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `CTX_DOC_DIR`       | Folder containing documents to ingest                                                      |
 | `CTX_PERSIST_PATH`  | Persistent index file of the context builder                                               |
 | `CTX_ONESHOT`       | Run the context builder once and exit (`1` to enable)                         |
+| `CTX_BUILD_WARP`    | When `1`, `cmd/context_builder` also emits a Warp-Core index (same as `--warp`) |
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |
 | `CTX_STORE`         | Backend for the context index (`memvid`, `warp` or `redissearch`, default `redissearch`)           |
 | `CTX_INDEX_REDIS`   | Push snippets into RediSearch when running `context_builder` (`1` to enable) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
-| `WARP_PATH`         | Location of the Warp index file (default `CTX_DOC_DIR/warp.index`)       |
+| `WARP_PATH`         | Location of the Warp metadata file (default `<CTX_PERSIST_PATH without extension>.warp.gob`)       |
+| `WARP_DISABLE_MEMVID` | Set to `1` to skip Memvid video encoding and keep residuals in-memory (useful in CI) |
+| `WARP_WARM_CACHE`   | Warm-load residuals into RAM during build (`1` to enable)                                   |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
 | `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
 |                     | Tests rely on `testbin/ffmpeg-dummy` which simply invokes `ffmpeg`. |

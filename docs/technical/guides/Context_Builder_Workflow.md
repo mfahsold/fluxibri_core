@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2026-12-16
+updated: 2025-09-24
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -39,6 +39,11 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```
    To immediately load the snippets into RediSearch run with `--redis` or set
    `CTX_INDEX_REDIS=1`.
+   Pass `--warp` or set `CTX_BUILD_WARP=1` to emit a Warp-Core index alongside the
+   JSON snapshot. The builder requests embeddings via `PHI_MINI_ENDPOINT` and
+   saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). When embedding fails
+   or Memvid encoding is unavailable, the build continues and the retriever falls
+   back to the existing RedisSearch path.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever
@@ -68,8 +73,10 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
 Fluxibri keeps the index minimal so even tiny devices can store it. By default
 the retriever relies on **RediSearch**. Set `CTX_STORE=memvid` to encode snippets
 into a compressed MP4 file or `CTX_STORE=warp` when the `warp_core` build tag is
-enabled. A **Qdrant** backend will soon provide full embedding search without
-external scripts.
+enabled. With the `--warp` flag the context builder now prepares the Warp-Core
+index automatically; if the metadata is missing or fails to load, the retriever
+logs a warning and falls back to RedisSearch so the stack stays operational. A
+**Qdrant** backend will soon provide full embedding search without external scripts.
 
 ## RAG Flow
 

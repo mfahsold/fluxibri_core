@@ -16,20 +16,29 @@ import (
 
 	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/embedding"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
+	"github.com/mfahsold/llm_local/pkg/warpstore"
 	"github.com/redis/go-redis/v9"
 )
 
-var redisFlag = flag.Bool("redis", false, "index snippets in Redis")
+var (
+	redisFlag = flag.Bool("redis", false, "index snippets in Redis")
+	warpFlag  = flag.Bool("warp", false, "build Warp-Core index alongside the JSON snapshot")
+)
 
 // config collects runtime options from environment variables.
 // docsDir points to the folder containing plain-text snippets.
 // indexPath specifies where the serialized index is stored.
 type config struct {
-	docsDir   string
-	indexPath string
-	redis     bool
+	docsDir    string
+	indexPath  string
+	redis      bool
+	buildWarp  bool
+	warpPath   string
+	warpMemvid bool
+	warpWarm   bool
 }
 
 // loadConfig reads the context builder settings from the environment.
@@ -47,7 +56,26 @@ func loadConfig() config {
 		path = "context_builder/index.json"
 	}
 	redis := os.Getenv("CTX_INDEX_REDIS") == "1"
-	return config{docsDir: dir, indexPath: path, redis: redis}
+	wpath := os.Getenv("WARP_PATH")
+	if wpath == "" {
+		base := strings.TrimSuffix(path, filepath.Ext(path))
+		if base == "" {
+			base = filepath.Join(dir, "warp")
+		}
+		wpath = base + ".warp.gob"
+	}
+	buildWarp := os.Getenv("CTX_BUILD_WARP") == "1"
+	memvid := os.Getenv("WARP_DISABLE_MEMVID") != "1"
+	warm := os.Getenv("WARP_WARM_CACHE") == "1"
+	return config{
+		docsDir:    dir,
+		indexPath:  path,
+		redis:      redis,
+		buildWarp:  buildWarp,
+		warpPath:   wpath,
+		warpMemvid: memvid,
+		warpWarm:   warm,
+	}
 }
 
 // Index stores pre-chunked document snippets that the worker can
@@ -160,6 +188,67 @@ func pushToRedis(idx *Index) error {
 	return nil
 }
 
+func buildWarpStore(cfg config, idx *Index) error {
+	if idx == nil || len(idx.Docs) == 0 {
+		return fmt.Errorf("warp build: empty index")
+	}
+	logger := logging.Logger.Sugar()
+	logger.Infof("warp build enabled – embedding %d segments", len(idx.Docs))
+	emb := embedding.NewFromEnv()
+	embeds := make([][]float32, len(idx.Docs))
+	var dim int
+	for i, doc := range idx.Docs {
+		vec, err := emb.Encode(doc)
+		if err != nil {
+			return fmt.Errorf("warp embed segment %d: %w", i, err)
+		}
+		if len(vec) == 0 {
+			return fmt.Errorf("warp embed segment %d returned empty vector", i)
+		}
+		if dim == 0 {
+			dim = len(vec)
+		} else if len(vec) != dim {
+			return fmt.Errorf("warp embed segment %d dimension mismatch: have %d want %d", i, len(vec), dim)
+		}
+		embeds[i] = vec
+	}
+	opts := warpstore.DefaultBuildOptions(cfg.warpPath)
+	opts.EnableMemvid = cfg.warpMemvid
+	opts.WarmCache = cfg.warpWarm
+	start := time.Now()
+	store, err := warpstore.BuildWithOptions(opts, embeds)
+	if err != nil {
+		cleanupWarpArtifacts(cfg.warpPath)
+		return fmt.Errorf("warp build: %w", err)
+	}
+	if err := store.Save(); err != nil {
+		cleanupWarpArtifacts(cfg.warpPath)
+		return fmt.Errorf("warp save: %w", err)
+	}
+	elapsed := time.Since(start).Round(10 * time.Millisecond)
+	logger.Infof("warp index written to %s (%d embeddings, %s)", opts.MetaPath, len(embeds), elapsed)
+	if store.MemvidEnabled() {
+		logger.Infof("warp memvid artefacts ready at %s", opts.VideoPath)
+	} else if err := store.MemvidError(); err != nil {
+		logger.Warnf("warp memvid disabled, residuals kept in-memory: %v", err)
+	}
+	return nil
+}
+
+func cleanupWarpArtifacts(basePath string) {
+	if basePath == "" {
+		return
+	}
+	opts := warpstore.DefaultBuildOptions(basePath)
+	_ = os.Remove(opts.MetaPath)
+	if opts.VideoPath != "" {
+		_ = os.Remove(opts.VideoPath)
+	}
+	if opts.SegmentDir != "" {
+		_ = os.RemoveAll(opts.SegmentDir)
+	}
+}
+
 // main builds the index once and then blocks so the container stays alive.
 // Another service can mount the generated file and reload it on demand.
 func RunE() error {
@@ -175,6 +264,9 @@ func RunE() error {
 	if *redisFlag {
 		cfg.redis = true
 	}
+	if *warpFlag {
+		cfg.buildWarp = true
+	}
 	idx, err := buildIndex(cfg)
 	if err != nil {
 		return fmt.Errorf("build index: %w", err)
@@ -183,6 +275,12 @@ func RunE() error {
 		return fmt.Errorf("save index: %w", err)
 	}
 	logging.Logger.Sugar().Infof("Context index built with %d docs", len(idx.Docs))
+
+	if cfg.buildWarp {
+		if err := buildWarpStore(cfg, idx); err != nil {
+			logging.Logger.Sugar().Warnf("warp build skipped: %v", err)
+		}
+	}
 
 	if cfg.redis {
 		if err := pushToRedis(idx); err != nil {
