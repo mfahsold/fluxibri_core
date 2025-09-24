@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Playful sketches for upcoming Fluxibri experiments.
-updated: 2025-09-22
+updated: 2026-10-23
 ---
 
 # Future Ideas
@@ -17,6 +17,7 @@ updated: 2025-09-22
 - **Datachannel humming** – shuttle `TranscriptEvent` payloads and TTS markers over a resilient WebRTC data channel so kiosks stay reactive even when media tracks hiccup.
 - **Edge device enlistment** – prototype Android/Mac joiners that can register as opportunistic workers, donating cycles when on trusted Wi-Fi and healthy battery levels.
 - **Developer flight school** – ship a Fluxibri SDK with gRPC stubs, sample apps, and energy-aware coding guides so partners can build domain services atop the shared cluster.
+- **Warp-Core WASM retriever bridge** – compile a lightweight Memvid query client to WebAssembly so browser agents can fetch long-term context offline-first and sync deltas when connected.
 
 Takeaway: Investing in energy-astute orchestration, resilient kiosk streaming, multimodal services, and approachable kits keeps the merged ecosystem agile for future products.
 
