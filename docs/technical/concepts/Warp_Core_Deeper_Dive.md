@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Deeper Dive"
 summary: Exploring the internals behind the 120-word Warp-Core overview
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 *A nimble hummingbird swoops closer to the glowing engine, eager to uncover every gear.*
@@ -33,10 +33,24 @@ func gpuBatchDecode(ids []int) [][]float32 {
 
 - `nvjpeg` handles JPEG decompression in under three milliseconds per batch.
 - `cufft.IDCT` reconstructs chroma channels with an in-place transform.
+- Shards now persist as all-intra MP4/AV1 with NV12 input, so ffmpeg can tap NVENC/NVDEC, QSV, AMF, or Vulkan Video and keep decode on the device that fetched them.
+- A neutral `YToNV12` helper fills UV = 128 when only the luminance plane is present, letting coarse retrieval skip chroma entirely.
 
 **Takeaway:** Deferred decode keeps RAM low and leverages the GPU only on demand.
 
-## 3  √N Context Tree
+## 3  Hardware Video Paths
+
+*Wings sync with every hardware decoder the flock can reach.*
+
+- **NVIDIA:** `-hwaccel cuda` with `h264_nvenc`, `hevc_nvenc`, or `av1_nvenc` covers Ampere through Blackwell; the latest SDK doubles H.264 decode throughput and adds 4:2:2 options.
+- **Intel:** oneVPL/Quick Sync (`-hwaccel qsv`, `*_qsv` codecs) exposes a unified API for encode/decode and color-space ops.
+- **AMD:** AMF/AMA handles encode/decode and scaling via `*_amf`; it keeps chroma paths on RDNA GPUs without extra copies.
+- **Vulkan Video:** Vendor-neutral extensions (H.264/H.265/AV1, encode + decode) provide a long-term escape hatch when dedicated APIs drift.
+- Every path targets NV12/YUV420p surfaces so we can hydrate chroma only when the refinement step triggers.
+
+**Takeaway:** Aligning ffmpeg invocations with each vendor keeps Warp-Core portable without rewriting the pipeline per GPU.
+
+## 4  √N Context Tree
 
 *A structured canopy guides each lookup.*
 
@@ -48,7 +62,7 @@ func gpuBatchDecode(ids []int) [][]float32 {
 
 **Takeaway:** Recomputing cold leaves lets small devices host large stores.
 
-## 4  Honey Badger Supervisor
+## 5  Honey Badger Supervisor
 
 *Quietly balancing power and quality, the badger keeps watch.*
 
@@ -68,15 +82,15 @@ for task := range inbox {
 
 **Takeaway:** The supervisor tunes GPU usage so the warp core stays energy efficient.
 
-## 5  Status Check (September 2025)
+## 6  Status Check (September 2025)
 
 *A candid glide shows which wings are still growing.*
 
-- **Phase 1 – Memvid storage:** PCA splitting and in-memory Y indexing exist, but residuals still land as PNG frames. MP4 serialisation, 4:2:0 downsampling, and the GPU decoder bindings remain open tasks.
-- **Phase 2 – Context refinement:** The √N tree now exposes candidate metadata plus τ-threshold flags so warpstore can mark leaves that need Cb/Cr refinement, but the actual decode path and long-context compression runners are still pending.
-- **Phase 3 – KV cache and prompts:** Retrieval hands Top-K IDs to the LLM without pre-filling caches or routing prompts based on query class.
-- **Phase 4 – Scheduling:** Honey Badger hooks reference multiplicative-weights and RL offloading, but PebbleScheduler gRPC surfaces and NVML-driven policies have not been wired in.
-- **Phase 5 – Tooling and docs:** External adapters (LangChain, LlamaIndex), end-to-end activation guides, and automated benchmarks are tracked in the backlog but not yet executed.
+- **Phase 1 – Memvid storage:** NV12 → all-intra shards now flow through ffmpeg so hardware decode and NV12-first retrieval can be profiled. Upcoming work: chroma MP4 residuals, pure-Go 4:2:0 builders, and container images with codec dependencies baked in.
+- **Phase 2 – Context refinement:** Y summaries and τ markers ship; next up are FAISS IVF-PQ sweeps on the Y plane and NPP-powered Cb/Cr refinement kernels gated by Honey Badger.
+- **Phase 3 – KV cache and prompts:** Prefill hooks and prompt routing remain on paper; energy-aware heuristics will be validated on LongRAG/LONG2RAG benches.
+- **Phase 4 – Scheduling:** PebbleScheduler gRPC, NVML/Level Zero telemetry, and multiplicative-weights offloading are still open tasks, now backed by clearer power metrics needs.
+- **Phase 5 – Tooling and docs:** Framework adapters, operator guides for hardware codecs, and benchmark harness automation stay in backlog as downstream deliverables.
 
 **Takeaway:** The prototype proves the architecture, while storage, refinement, and scheduling still need implementation to realise the promised energy gains.
 

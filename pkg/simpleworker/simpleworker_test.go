@@ -632,7 +632,7 @@ func TestClaimPending(t *testing.T) {
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "c1", Streams: []string{stream, ">"}, Count: 1})
 	mr.FastForward(time.Minute + time.Second)
 
-	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute)
+	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute, time.Second)
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	if err != nil {
 		t.Fatalf("xpending: %v", err)
@@ -699,7 +699,7 @@ func TestClaimPendingXA(t *testing.T) {
 		t.Fatalf("xadd: %v", err)
 	}
 
-	claimPending(context.Background(), rdb, stream, group, "c", time.Minute)
+	claimPending(context.Background(), rdb, stream, group, "c", time.Minute, time.Second)
 
 	found := false
 	for _, c := range h.calls {
@@ -728,7 +728,7 @@ func TestClaimPendingXAFallback(t *testing.T) {
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
 
-	claimPendingXA(context.Background(), rdb, stream, group, "c", nil)
+	claimPendingXA(context.Background(), rdb, stream, group, "c", nil, time.Second)
 
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	if err != nil {

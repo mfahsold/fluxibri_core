@@ -37,6 +37,9 @@ func Load() {
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 	viper.SetDefault("REDIS_STREAM_BLOCK_MS", 5000)
+	viper.SetDefault("REDIS_STREAM_BACKOFF_MS", 2000)
+	viper.SetDefault("STREAM_FLUSH_INTERVAL_MS", 120)
+	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
 	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
@@ -312,6 +315,36 @@ func RedisStreamBlock() time.Duration {
 		ms = 5000
 	}
 	return time.Duration(ms) * time.Millisecond
+}
+
+// RedisStreamBackoff returns the maximum backoff applied after Redis errors.
+func RedisStreamBackoff() time.Duration {
+	ms := viper.GetInt("REDIS_STREAM_BACKOFF_MS")
+	if ms <= 0 {
+		ms = 2000
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// StreamFlushInterval returns the interval between partial token flushes.
+func StreamFlushInterval() time.Duration {
+	ms := viper.GetInt("STREAM_FLUSH_INTERVAL_MS")
+	if ms <= 0 {
+		ms = 120
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// StreamFlushChars returns the buffered rune count that triggers a flush.
+func StreamFlushChars() int {
+	n := viper.GetInt("STREAM_FLUSH_CHARS")
+	if n <= 0 {
+		n = 64
+	}
+	if n < 16 {
+		n = 16
+	}
+	return n
 }
 
 func CTXStore() string {

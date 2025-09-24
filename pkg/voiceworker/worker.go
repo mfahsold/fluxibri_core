@@ -155,6 +155,8 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		default:
 		}
 	}
+	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
+	workerutil.ApplyThreadHints(threads)
 
 	consumer := os.Getenv("CONSUMER_NAME")
 	if consumer == "" {
@@ -174,7 +176,14 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	if readTimeout < streamBlock {
 		readTimeout = streamBlock + time.Second
 	}
-	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
+	maxBackoff := cfgpkg.RedisStreamBackoff()
+	if streamBlock > 0 && (maxBackoff <= 0 || maxBackoff > streamBlock) {
+		maxBackoff = streamBlock
+	}
+	if maxBackoff < 200*time.Millisecond {
+		maxBackoff = 200 * time.Millisecond
+	}
+	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, maxBackoff)
 	labelBase := opt.Name
 	if labelBase == "" {
 		labelBase = "worker_voice"

@@ -231,6 +231,8 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	defer builderPool.Put(builder)
 
 	builder.Grow(len(j.Prompt) + 512)
+	flushInterval := cfgpkg.StreamFlushInterval()
+	flushChars := cfgpkg.StreamFlushChars()
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
 	lastFlush := time.Now()
@@ -256,8 +258,17 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		builder.WriteString(tok)
 		pubBuf.WriteString(tok)
-		// Flush when we hit a natural boundary, buffer grows, or after a short interval
-		if strings.ContainsAny(tok, " \n\t.") || pubBuf.Len() >= 64 || time.Since(lastFlush) > 120*time.Millisecond {
+		needFlush := false
+		if strings.ContainsAny(tok, " \n\t.") {
+			needFlush = true
+		}
+		if !needFlush && pubBuf.Len() >= flushChars {
+			needFlush = true
+		}
+		if !needFlush && time.Since(lastFlush) >= flushInterval {
+			needFlush = true
+		}
+		if needFlush {
 			flush()
 			lastFlush = time.Now()
 		}
@@ -494,7 +505,14 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 
-	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
+	maxBackoff := cfgpkg.RedisStreamBackoff()
+	if streamBlock > 0 && (maxBackoff <= 0 || maxBackoff > streamBlock) {
+		maxBackoff = streamBlock
+	}
+	if maxBackoff < 200*time.Millisecond {
+		maxBackoff = 200 * time.Millisecond
+	}
+	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, maxBackoff)
 	pending := true
 	for {
 		select {

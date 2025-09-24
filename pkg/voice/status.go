@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 )
 
 // Status captures the readiness of the voice pipeline components.
@@ -77,8 +79,14 @@ func (s *Status) markReady() {
 
 // StatusFromEnv inspects the current environment and reports the voice pipeline readiness.
 func StatusFromEnv() Status {
+	threads, explicit := workerutil.WorkerThreadCount("WHISPER_THREADS")
+	if !explicit {
+		if alt, altExplicit := workerutil.WorkerThreadCount("WORKER_THREADS"); altExplicit {
+			threads = alt
+		}
+	}
 	status := Status{
-		Threads:    parsePositive(os.Getenv("WHISPER_THREADS")),
+		Threads:    threads,
 		SampleRate: parsePositive(os.Getenv("VOICE_SAMPLE_RATE")),
 		Channels:   parsePositive(os.Getenv("VOICE_CHANNELS")),
 		ExtraArgs:  fields(os.Getenv("WHISPER_ARGS")),

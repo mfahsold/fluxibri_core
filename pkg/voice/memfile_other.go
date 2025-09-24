@@ -7,10 +7,10 @@
 package voice
 
 import (
-    "errors"
-    "os"
+	"errors"
+	"os"
 )
 
 func makeMemFile(name string) (*os.File, error) {
-    return nil, errors.New("memfd unsupported on this platform")
+	return nil, errors.New("memfd unsupported on this platform")
 }

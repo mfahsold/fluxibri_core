@@ -7,15 +7,15 @@
 package voice
 
 import (
-    "os"
+	"os"
 
-    "golang.org/x/sys/unix"
+	"golang.org/x/sys/unix"
 )
 
 func makeMemFile(name string) (*os.File, error) {
-    fd, err := unix.MemfdCreate(name, unix.MFD_CLOEXEC)
-    if err != nil {
-        return nil, err
-    }
-    return os.NewFile(uintptr(fd), name), nil
+	fd, err := unix.MemfdCreate(name, unix.MFD_CLOEXEC)
+	if err != nil {
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), name), nil
 }

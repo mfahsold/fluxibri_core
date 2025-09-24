@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -27,31 +27,45 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 ## Warp-Core Implementation Roadmap
 *A focused hover keeps the warp engine aligned with reality.*
 
-Status 2025-09-24: Memvid still stores chroma residuals as plaintext segments without MP4/DCT; GPU decode and scheduler hooks remain TODO. Index snapshots now emit `.warp.y.bin` + `.sha256` pairs so loads detect drift early.
+Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpeg, enabling hardware decode experiments. Next work pushes toward unified device paths (CUDA, VAAPI, QSV, AMF, Vulkan Video) and a two-stage retrieval flow that keeps chroma decode optional.
+
+- **Priority threads**
+  - Align FFmpeg invocations with NVDEC/NVENC, oneVPL/QSV, AMF/AMA, and early Vulkan Video extensions so Memvid shards play everywhere.
+  - Keep ANN on the Y plane (FAISS IVF-PQ/OPQ on GPU) and defer Cb/Cr work to NPP-based refinement kernels.
+  - Record decode power/latency with NVML, oneVPL, and Level Zero so Honey Badger can gate refinement by Joules per token.
+  - Prepare KV-cache prefill hooks and prompt routing to amortise long prefixes once Phase 3 begins.
 
 - **Phase 1 – Persistent colour-aware storage**
+  - [x] SHARD-01 — Minimal NV12 → all-intra shard encoder using FFmpeg HW codecs (2025-09-25).
   - [ ] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win.
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
   - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
   - [ ] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in.
+
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
   - [x] Wire τ-based refinement signals into `HierarchicalContext.Candidates` and `warpstore` so retrieval now marks blocks that should trigger Cb/Cr decode once GPU paths land (2025-09-24).
-  - [ ] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (nvJPEG + CUDA streams) to re-rank Y candidates before return.
+  - [ ] RET-07 — Train FAISS IVF-PQ/OPQ configs on GPU for Y-plane ANN; target Recall@M ≥ spec on dev corpus.
+  - [ ] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (NPP SAD/L2) to re-rank Y candidates before return.
   - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
   - [ ] DEC-03 — Emit `warp_decode_seconds_bucket{mode}` and `warp_tau_trigger_total` metrics so Recall/p95 dashboards can track τ tuning.
   - [ ] REF-03 — Wire recall@{5,10} + p95 decode latency logging into Honey Badger and Grafana (plan reference above).
+
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
   - [ ] Draft heuristic prompt-routing rules that decide between Warp-Core, Redis, or hybrid retrieval depending on query class.
+  - [ ] KV-04 — Benchmark KV prefill vs. cold prompts on LongRAG/LONG2RAG to set energy/latency targets.
+
 - **Phase 4 – Dynamic offloading and scheduling**
   - [ ] Scaffold the PebbleScheduler gRPC surface and plug NVML telemetry into multiplicative-weights scheduling.
   - [ ] Record recall@K, p95 latency, and tokens-per-joule metrics while toggling GPU decode to train the RL policy later.
+  - [ ] ENE-05 — Add power-per-frame stats from NVML/oneVPL/Level Zero into Prometheus dashboards.
+
 - **Phase 5 – Integrations, tests, and guides**
   - [ ] Publish LangChain and LlamaIndex adapters so external agents can leverage the Warp-Core store.
-  - [ ] Expand developer docs with an end-to-end activation guide (ENV flags, build tags, fallback behaviour) once the MP4 path lands.
-  - [ ] Automate Recall@10 + HotpotQA smoke tests, wiring results into CI dashboards for regression tracking.
+  - [ ] Document hardware decoder enablement (CUDA, VAAPI, QSV, AMF, Vulkan Video) in operator guides.
+  - [ ] Deliver benchmark harness (Recall@K, p95 latency, Tokens/Joule) for regression tracking across codecs and ANN settings.
 
 ## OSS MVP Readiness
 *A crisp hover sets the stage for first contributors.*
@@ -198,7 +212,7 @@ Takeaway: Sharpening these checks keeps the flock's chatter reliable even when w
     - Silero VAD (ONNX) runs by default when the model + onnxruntime are available; lightweight energy VAD remains a fallback.
   - [x] Implement `SynthesizeSpeech`/`SynthesizeStream` with Piper‑CLI when available (`PIPER_BIN`, `PIPER_MODEL_PATH`); falls back to a short WAV beep for dev/testing.
   - [ ] Implement `ProcessVoiceOrder` (grammar‑first + LLM fallback) with domain lexicon config.
-  - [ ] Reduce queue latency (shorter Redis XREAD block) and token flush interval (≈50–80 ms).
+  - [~] Reduce queue latency (shorter Redis XREAD block) and token flush interval (≈50–80 ms). Token flush window is now configurable via `STREAM_FLUSH_INTERVAL_MS`/`STREAM_FLUSH_CHARS`; re-evaluate the default block once latency baselines are captured.
   - [x] UI signaling: HTTP endpoint to exchange SDP offer/answer. Minimal browser demo at `/demo`. Datachannel for partials pending.
   - [~] gRPC signaling: `NegotiateWebRTC` defined in proto; codegen wiring pending for runtime use.
   - [ ] K3s manifests for orchestrator/voice/UI + shared model volume; optional Prometheus scrape.

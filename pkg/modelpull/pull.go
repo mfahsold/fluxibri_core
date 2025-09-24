@@ -190,11 +190,10 @@ func Download(url, dest string, progress func(written, total int64)) error {
 				resp.Body.Close()
 				return nil
 			}
+			errDetail := buildHTTPError(url, resp)
 			if attempt == maxDownloadAttempts {
-				resp.Body.Close()
-				return fmt.Errorf("download %s failed: %s", url, resp.Status)
+				return errDetail
 			}
-			resp.Body.Close()
 			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
 			continue
 		}
@@ -227,6 +226,38 @@ func Download(url, dest string, progress func(written, total int64)) error {
 		return err
 	}
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
+}
+
+func buildHTTPError(url string, resp *http.Response) error {
+	defer resp.Body.Close()
+	b := &strings.Builder{}
+	b.WriteString(resp.Status)
+	if code := resp.Header.Get("X-Error-Code"); code != "" {
+		b.WriteString(" [")
+		b.WriteString(code)
+		b.WriteByte(']')
+	}
+	if msg := resp.Header.Get("X-Error-Message"); msg != "" {
+		b.WriteString(" ")
+		b.WriteString(msg)
+	}
+	if reqID := resp.Header.Get("X-Request-Id"); reqID != "" {
+		b.WriteString(" (request ")
+		b.WriteString(reqID)
+		b.WriteByte(')')
+	}
+	if auth := resp.Header.Get("WWW-Authenticate"); auth != "" {
+		b.WriteString(" [WWW-Authenticate: ")
+		b.WriteString(auth)
+		b.WriteByte(']')
+	}
+	if body, err := io.ReadAll(io.LimitReader(resp.Body, 2048)); err == nil {
+		if trimmed := strings.TrimSpace(string(body)); trimmed != "" {
+			b.WriteString(" - ")
+			b.WriteString(trimmed)
+		}
+	}
+	return fmt.Errorf("download %s failed: %s", url, b.String())
 }
 
 type progressWriter struct {
