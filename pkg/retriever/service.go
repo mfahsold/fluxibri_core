@@ -37,6 +37,13 @@ type Service struct {
 	backend Backend
 }
 
+var (
+	warpBackendFactory   = newWarpBackend
+	memvidBackendFactory = newMemvidBackend
+	redisBackendFactory  = newRedisBackend
+	qdrantBackendFactory = newQdrantBackend
+)
+
 // NewService creates a retriever using environment variables.
 // REDIS_RS_HOST/PORT override REDIS_HOST/PORT.
 // RS_INDEX_NAME sets the RediSearch index name (default "emb_idx").
@@ -141,22 +148,9 @@ func (b *memvidBackend) Name() string { return "memvid" }
 
 // NewService picks a backend based on CTX_STORE.
 func NewService() *Service {
-	var b Backend
-	switch os.Getenv("CTX_STORE") {
-	case "memvid":
-		b = newMemvidBackend()
-	case "warp":
-		if wb := newWarpBackend(); wb != nil {
-			b = wb
-		} else {
-			logging.Logger.Sugar().Warn("warp backend requested but not available; falling back to default backend")
-		}
-	case "qdrant":
-		if qb := newQdrantBackend(); qb != nil {
-			b = qb
-		}
-	}
+	b := selectBackend()
 	if b == nil {
+		logging.Logger.Sugar().Error("retriever backend selection returned nil; forcing redis fallback")
 		b = newRedisBackend()
 	}
 	logging.Logger.Sugar().Infof("retriever backend selected: %s", b.Name())
@@ -174,4 +168,36 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &pb.RetrievalResponse{Results: res}, nil
+}
+
+func selectBackend() Backend {
+	pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
+	var candidates []func() Backend
+	switch pref {
+	case "", "warp":
+		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+	case "memvid":
+		candidates = []func() Backend{memvidBackendFactory, warpBackendFactory, redisBackendFactory}
+	case "qdrant":
+		candidates = []func() Backend{qdrantBackendFactory, warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+	case "redissearch", "redis":
+		candidates = []func() Backend{redisBackendFactory}
+	default:
+		if pref != "" {
+			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%q; trying warp_core with fallbacks", pref)
+		}
+		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+	}
+	for _, factory := range candidates {
+		if factory == nil {
+			continue
+		}
+		if backend := factory(); backend != nil {
+			return backend
+		}
+	}
+	if backend := redisBackendFactory(); backend != nil {
+		return backend
+	}
+	return newRedisBackend()
 }

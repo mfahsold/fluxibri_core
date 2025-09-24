@@ -1,4 +1,6 @@
-# Business documents and proprietary files
+# -----------------------------------------------------------------------------
+# Business / proprietary documents
+# -----------------------------------------------------------------------------
 docs/business/
 docs/legal/
 docs/plans/business_model.md
@@ -7,13 +9,42 @@ business_files_to_move.txt
 migrate_business_docs.sh
 add_spdx_headers.sh
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Build artifacts (C++ / CMake output)
+# -----------------------------------------------------------------------------
+# Operating system and editor cruft
+# -----------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+*.sublime-*
+.vscode/*
+!.vscode/tasks.json
+*.code-workspace
+.fleet/
+*.swp
+*.swo
+*~
+*.orig
+*.rej
+
+# -----------------------------------------------------------------------------
+# General temporary files
+# -----------------------------------------------------------------------------
+*.tmp
+*.temp
+*.bak
+
+# -----------------------------------------------------------------------------
+# Build artifacts (C/C++/Go)
+# -----------------------------------------------------------------------------
 build/
+cmake-build-*/
 CMakeCache.txt
 CMakeFiles/
 *.o
 *.obj
+*.lo
+*.la
 *.a
 *.so
 *.dll
@@ -24,64 +55,65 @@ CMakeFiles/
 fluxibri
 !cmd/fluxibri/
 !proto/fluxibri/
-
-# Model files and large AI models
-models/**/*.gguf
-models/**/*.safetensors
-models/**/*.bin
-models/**/*.ggml
-models/**/*.pt
-models/**/*.ckpt
-models/**/*.onnx
-# Ignore downloaded Phi-3 weights
-models/phi-3-mini-4bit/
-# But don’t ignore config scripts or README in the models folder
-!models/**/*.py
-!models/**/*.md
-
-# Logs, temporary files, and caches
-**/test-logs*/
-.buildx-cache/
-
-
-# Editor configs
-.idea/
-*.sublime-*
-
-# OS-generated files
-.DS_Store
-Thumbs.db
-
-# Generated output data (site build, Redis & registry data)
-site/
-redis_data/
-registry-data/
-pkg/noderegistry/infra/
-
-# Note: do not add sensitive keys/tokens here automatically
-
-# Go workspace lockfile
 go.work.sum
 
-# Node.js dependencies and build output
-node_modules/
-dist/
-.vite/
-coverage/
-.nyc_output/
-npm-debug.log*
-yarn-error.log*
-
-# Generated Go test binaries and profiles
+# -----------------------------------------------------------------------------
+# Go test/build outputs
+# -----------------------------------------------------------------------------
 *.test
 *.pprof
 *.prof
+*.out
 
-# Local IDE configs
-.vscode/*
-!.vscode/tasks.json
+# -----------------------------------------------------------------------------
+# Node / JavaScript tooling
+# -----------------------------------------------------------------------------
+node_modules/
+dist/
+build/
+.vite/
+.vite-cache/
+.npm/
+.nyc_output/
+coverage/
+coverage-final.json
+.vscode-test/
+.yarn/cache/
+.yarn/install-state.gz
+.pnpm-store/
+.turbo/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Documentation indexes generated via `gen_doc_index`
+# -----------------------------------------------------------------------------
+# Python tooling
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.mypy_cache/
+.pytest_cache/
+.pyright/
+.ipynb_checkpoints/
+.nox/
+.tox/
+.venv/
+venv/
+env/
+ENV/
+.ruff_cache/
+pip-wheel-metadata/
+
+# -----------------------------------------------------------------------------
+# Generated documentation and site artefacts
+# -----------------------------------------------------------------------------
+site/
 docs_index.json
 search_index.json
 nav_order.yml
@@ -90,41 +122,40 @@ public/sitemap.xml
 public/categories/index.xml
 public/tags/index.xml
 *.wasm
-
-# Keep runtime helper out of VCS
 wasm_exec.js
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Fetched llama.cpp sources
-third_party/llama.cpp/*
-!third_party/llama.cpp/
-!third_party/llama.cpp/.gitignore
+# -----------------------------------------------------------------------------
+# Logs, coverage & diagnostics
+# -----------------------------------------------------------------------------
+logs/
+**/test-logs*/
+manual_validation_*.log
+coverage.out
+coverage.txt
+coverage.xml
+.buildx-cache/
 
-third_party/llama.cpp.tar.gz
-# ──────────────────────────────────────────────────────────────────────────────
-
-# Temporary share directory from pre-commit
+# -----------------------------------------------------------------------------
+# Runtime data, caches & local overrides
+# -----------------------------------------------------------------------------
+redis_data/
+registry-data/
+pkg/noderegistry/infra/
 share/
-
-# Optional model cache
-${MODEL_CACHE}/phi-3-mini-4bit
-
-# Local overrides & binaries
 bin/
 Fluxibri_local/
-redis-stack-server_7.4.0-v5_amd64.deb
 local_env/
-llama-out/
-check_prereqs
-share/
-*.tar.gz
 local_tools/whisper/models/
+llama-out/
+redis-stack-server_7.4.0-v5_amd64.deb
+*.tar.gz
+check_prereqs
+check_llama_env
 api_server
 api_server.test
 bitnet_cli
 build_coordinator
 chatui
-check_llama_env
 devstack
 llama_runner
 llm_service.test
@@ -139,26 +170,41 @@ cmd/**/redis_data/
 pkg/**/local_env/
 scripts/build/
 
-# Test and coverage artefacts
-coverage.out
-coverage.txt
-coverage.xml
-manual_validation_*.log
+# -----------------------------------------------------------------------------
+# Model weights and large artefacts
+# -----------------------------------------------------------------------------
+models/**/*.gguf
+models/**/*.safetensors
+models/**/*.bin
+models/**/*.ggml
+models/**/*.pt
+models/**/*.ckpt
+models/**/*.onnx
+models/phi-3-mini-4bit/
+models/phi-1_5/
+models/tinyllama/
+!models/**/*.py
+!models/**/*.md
+**/llama.pc
 
-# Ko cache & other temp files
-~/.cache/ko/bin/
-~/.cache/ko/img/
-
-# Logs
-logs/
-
-# Generated module path outputs (from codegen)
+# -----------------------------------------------------------------------------
+# Generated module paths from codegen
+# -----------------------------------------------------------------------------
 github.com/
 proto/github.com/
 
-# Lock files in docs
+# -----------------------------------------------------------------------------
+# Third-party vendored sources
+# -----------------------------------------------------------------------------
+third_party/llama.cpp/*
+!third_party/llama.cpp/
+!third_party/llama.cpp/.gitignore
+third_party/llama.cpp.tar.gz
+
+# -----------------------------------------------------------------------------
+# Miscellaneous
+# -----------------------------------------------------------------------------
 docs/business/.~lock.nda_deutsch.odt#
-models/phi-1_5
-models/tinyllama
-**/llama.pc
 pkg/warpstore/test_warp.gob
+~/.cache/ko/bin/
+~/.cache/ko/img/

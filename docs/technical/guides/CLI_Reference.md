@@ -1,7 +1,7 @@
 ---
 title: CLI Reference
 summary: Reference for core `fluxibri` commands and common flags.
-updated: 2025-09-05
+updated: 2025-09-24
 ---
 
 *A nimble hummingbird points to each useful command.*
@@ -29,6 +29,6 @@ updated: 2025-09-05
 ## Environment notes
 
 - `WORKER_THREADS` influences CPU backends. Workers set `GOMAXPROCS`, `OMP_NUM_THREADS` and `GGML_N_THREADS` to this value for predictable core usage.
-- `CTX_STORE` selects the retriever store (`redissearch` default; `memvid` opt‑in with a built index).
+- `CTX_STORE` orders the retriever backends (`warp` → `memvid` → `redissearch` by default); set `memvid` or `redissearch` to pin a specific path.
 
 Takeaway: Keep the CLI within reach—health checks, a one‑liner to ask, and a simple flag to switch CPU/GPU backends make day‑to‑day work fast and predictable.

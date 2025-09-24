@@ -111,3 +111,115 @@ func TestRetrieveSearchError(t *testing.T) {
 		t.Fatalf("expected internal status, got %v", err)
 	}
 }
+
+type stubBackend struct{ name string }
+
+func (s *stubBackend) Search(string, int) ([]*pb.Document, error) { return nil, nil }
+func (s *stubBackend) Name() string                               { return s.name }
+
+func TestNewServicePrefersWarpByDefault(t *testing.T) {
+	t.Setenv("CTX_STORE", "")
+	called := make([]string, 0, 3)
+	origWarp, origMemvid, origRedis, origQdrant := warpBackendFactory, memvidBackendFactory, redisBackendFactory, qdrantBackendFactory
+	warpBackendFactory = func() Backend {
+		called = append(called, "warp")
+		return nil
+	}
+	memvidBackendFactory = func() Backend {
+		called = append(called, "memvid")
+		return &stubBackend{name: "memvid"}
+	}
+	redisBackendFactory = func() Backend {
+		called = append(called, "redis")
+		return &stubBackend{name: "redissearch"}
+	}
+	qdrantBackendFactory = func() Backend {
+		called = append(called, "qdrant")
+		return nil
+	}
+	t.Cleanup(func() {
+		warpBackendFactory, memvidBackendFactory = origWarp, origMemvid
+		redisBackendFactory, qdrantBackendFactory = origRedis, origQdrant
+	})
+	svc := NewService()
+	if got := svc.backend.Name(); got != "memvid" {
+		t.Fatalf("expected memvid backend, got %s", got)
+	}
+	if len(called) < 2 || called[0] != "warp" || called[1] != "memvid" {
+		t.Fatalf("unexpected call order %v", called)
+	}
+}
+
+func TestNewServiceHonoursWarpPreference(t *testing.T) {
+	t.Setenv("CTX_STORE", "warp")
+	called := make([]string, 0, 3)
+	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
+	warpBackendFactory = func() Backend {
+		called = append(called, "warp")
+		return &stubBackend{name: "warp"}
+	}
+	memvidBackendFactory = func() Backend {
+		called = append(called, "memvid")
+		return &stubBackend{name: "memvid"}
+	}
+	redisBackendFactory = func() Backend {
+		called = append(called, "redis")
+		return &stubBackend{name: "redissearch"}
+	}
+	t.Cleanup(func() {
+		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
+	})
+	svc := NewService()
+	if got := svc.backend.Name(); got != "warp" {
+		t.Fatalf("expected warp backend, got %s", got)
+	}
+	if len(called) == 0 || called[0] != "warp" {
+		t.Fatalf("expected warp first, order: %v", called)
+	}
+}
+
+func TestNewServiceRespectsRedisPreference(t *testing.T) {
+	t.Setenv("CTX_STORE", "redissearch")
+	called := make([]string, 0, 3)
+	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
+	warpBackendFactory = func() Backend {
+		called = append(called, "warp")
+		return &stubBackend{name: "warp"}
+	}
+	memvidBackendFactory = func() Backend {
+		called = append(called, "memvid")
+		return &stubBackend{name: "memvid"}
+	}
+	redisBackendFactory = func() Backend {
+		called = append(called, "redis")
+		return &stubBackend{name: "redissearch"}
+	}
+	t.Cleanup(func() {
+		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
+	})
+	svc := NewService()
+	if got := svc.backend.Name(); got != "redissearch" {
+		t.Fatalf("expected redis backend, got %s", got)
+	}
+	if len(called) != 1 || called[0] != "redis" {
+		t.Fatalf("expected redis factory only, calls: %v", called)
+	}
+}
+
+func TestNewServiceFallsBackWhenFactoriesFail(t *testing.T) {
+	t.Setenv("CTX_STORE", "warp")
+	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
+	warpBackendFactory = func() Backend { return nil }
+	memvidBackendFactory = func() Backend { return nil }
+	redisBackendFactory = func() Backend { return nil }
+	t.Cleanup(func() {
+		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
+	})
+	svc := NewService()
+	if svc.backend == nil {
+		t.Fatal("expected fallback backend, got nil")
+	}
+	if got := svc.backend.Name(); got != "redissearch" {
+		t.Fatalf("expected redissearch fallback, got %s", got)
+	}
+}

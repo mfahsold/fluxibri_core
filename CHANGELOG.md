@@ -8,6 +8,17 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
+- Changed: Rebuilt the root `.gitignore` into toolchain sections (Go, Node,
+  Python), runtime binaries, and model artefacts; added cache/temp directories
+  while keeping the existing ML exceptions consistent. (`.gitignore`) (Refs
+  AGENTS.md)
+
+- Changed: Retriever now prefers the Warp-Core store when compiled with
+  `warp_core`, cascades to Memvid and RedisSearch automatically, and updates the
+  default `.env` plus docs to explain the fallback order. (`pkg/retriever/service.go`,
+  `pkg/retriever/service_test.go`, `.env`, `docs/technical/guides/{Environment.md,Context_Builder_Workflow.md,CLI_Reference.md,Retriever.md}`,
+  `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md`) (Refs AGENTS.md)
+
 - Docs: Surfaced the Warp-Core conservative rollout plan in the README, added a
   plans navigation group, and refreshed the plan index so the context-store
   roadmap is one click away. (`README.md`, `mkdocs.yml`, `docs/plans/README.md`)
