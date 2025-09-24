@@ -145,6 +145,7 @@ share/
 bin/
 Fluxibri_local/
 local_env/
+local_tools/whisper/bin/
 local_tools/whisper/models/
 llama-out/
 redis-stack-server_7.4.0-v5_amd64.deb
@@ -199,6 +200,7 @@ proto/github.com/
 third_party/llama.cpp/*
 !third_party/llama.cpp/
 !third_party/llama.cpp/.gitignore
+third_party/llama.cpp.backup.*
 third_party/llama.cpp.tar.gz
 
 # -----------------------------------------------------------------------------
