@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-24
+updated: 2025-09-26
 ---
 _A humble hummingbird ushers us in._
 
@@ -93,6 +93,12 @@ other test settings.
 |                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
 | `REDIS_STREAM_BLOCK_MS`| Milliseconds `XREADGROUP` calls block while waiting for new entries (default `5000`).  |
 |                        | Increase to reduce idle wake-ups; use `config.RedisStreamBlock()` for the parsed value.|
+| `REDIS_STREAM_BACKOFF_MS` | Maximum exponential backoff applied after Redis errors before retrying (default `2000`). |
+|                        | Clamped to the block interval when larger; read via `config.RedisStreamBackoff()`.    |
+| `STREAM_FLUSH_INTERVAL_MS` | Milliseconds between partial publish flushes when streaming tokens (default `120`). |
+|                           | Applies to simple/big workers via `config.StreamFlushInterval()`; lower for latency, higher for efficiency. |
+| `STREAM_FLUSH_CHARS`    | Buffered character count that triggers a token flush (default `64`, minimum clamp to `16`). |
+|                        | Tune alongside the interval so Redis Pub/Sub traffic stays balanced (read with `config.StreamFlushChars()`). |
 | `REDIS_POOL_SIZE`      | Maximum idle connections per client; defaults to `100`                                  |
 | `REDIS_POOL_TIMEOUT_MS`| Milliseconds to wait for a free slot; defaults to `30000`                              |
 A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
@@ -298,7 +304,7 @@ for each segment once the endpoint is present.
 | `VOICE_QUEUE`        | Redis stream read by `worker_voice` (default `jobs.voice`).                            |
 | `WHISPER_BIN`        | Path to the `whisper` executable compiled from `whisper.cpp`. Required for transcription. |
 | `WHISPER_MODEL_PATH` | GGML model used by the voice worker. Required for transcription.                        |
-| `WHISPER_THREADS`    | Optional worker thread count forwarded to the binary.                                  |
+| `WHISPER_THREADS`    | Optional worker thread count forwarded to the binary; defaults to the energy-aware cap and inherits `WORKER_THREADS` when set. |
 | `WHISPER_ARGS`       | Extra CLI flags appended when invoking the binary.                                     |
 | `VOICE_SAMPLE_RATE`  | Target sample rate (Hz) when normalising audio with ffmpeg (default `16000`).          |
 | `VOICE_CHANNELS`     | Target channel count when normalising audio (default `1`).                             |

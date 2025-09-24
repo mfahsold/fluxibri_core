@@ -184,6 +184,25 @@ func TestDownloadErrorURL(t *testing.T) {
 	}
 }
 
+func TestDownloadHTTPDetail(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Error-Code", "missing-token")
+		w.Header().Set("X-Error-Message", "authentication required")
+		http.Error(w, "Forbidden", http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	err := Download(srv.URL, dest, nil)
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "missing-token") || !strings.Contains(msg, "authentication required") {
+		t.Fatalf("expected detailed error message, got %q", msg)
+	}
+}
+
 func TestPull(t *testing.T) {
 	goodData := makeGGUF(t, "llama")
 	badData := makeGGUF(t, "wrong")

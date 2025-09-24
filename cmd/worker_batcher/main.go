@@ -47,16 +47,22 @@ type worker struct {
 	backoff   *workerutil.ExponentialBackoff
 }
 
-func newWorker(rdb *redis.Client, queue, group, consumer string, svc llmservice.Service, threads int, block time.Duration, bs int) *worker {
+func newWorker(rdb *redis.Client, queue, group, consumer string, svc llmservice.Service, threads int, block, maxBackoff time.Duration, bs int) *worker {
 	if bs < 1 {
 		bs = 1
 	}
 	if block <= 0 {
 		block = time.Second
 	}
+	if maxBackoff <= 0 || (block > 0 && maxBackoff > block) {
+		maxBackoff = block
+	}
+	if maxBackoff < 200*time.Millisecond {
+		maxBackoff = 200 * time.Millisecond
+	}
 	return &worker{rdb: rdb, queue: queue, group: group, consumer: consumer, svc: svc,
 		cache: make(map[string]string), threads: threads, batchSize: bs, pending: true,
-		block: block, backoff: workerutil.NewExponentialBackoff(200*time.Millisecond, block)}
+		block: block, backoff: workerutil.NewExponentialBackoff(200*time.Millisecond, maxBackoff)}
 }
 
 func (w *worker) enqueue(ctx context.Context, j job) error {
@@ -293,7 +299,14 @@ func RunE() error {
 	}
 
 	block := config.RedisStreamBlock()
-	wk := newWorker(rdb, queue, group, consumer, svc, threads, block, bs)
+	maxBackoff := config.RedisStreamBackoff()
+	if block > 0 && (maxBackoff <= 0 || maxBackoff > block) {
+		maxBackoff = block
+	}
+	if maxBackoff < 200*time.Millisecond {
+		maxBackoff = 200 * time.Millisecond
+	}
+	wk := newWorker(rdb, queue, group, consumer, svc, threads, block, maxBackoff, bs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go wk.run(ctx)

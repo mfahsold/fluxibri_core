@@ -1,12 +1,25 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Feature: Added an NV12 → all-intra Memvid shard encoder helper so hardware
+  codec experiments (NVENC, QSV, AMF, Vulkan Video) can feed MP4/AV1 shards
+  directly from luminance buffers. (`pkg/memvid/shard_encoder.go`) (Refs
+  AGENTS.md)
+
+- Docs: Captured the hardware video analysis snapshot, refreshed the Warp-Core
+  backlog, deeper dive, PRD, and MP4+GPU acceleration plan to emphasise
+  NV12-first shards, FAISS IVF-PQ, NPP refinement, and energy gating. (`docs/general/backlog.md`,
+  `docs/general/status/warp_core_hw_video_analysis_2025-09-25.md`,
+  `docs/technical/concepts/Warp_Core_Deeper_Dive.md`,
+  `docs/Product_Requirements_Document.md`,
+  `docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`) (Refs AGENTS.md)
 
 - Fixed: `.env` loader now expands nested references (including `$HOME`) and
   accepts `CTX_STORE=warp` without coercing back to RedisSearch so quickstart/
@@ -31,7 +44,9 @@ updated: 2025-09-24
   `docs/plans/README.md`, `docs/general/backlog.md`,
   `docs/technical/concepts/Warp_Core_Architecture.md`) (Refs AGENTS.md)
 
-- Changed: Unified worker thread policies and stream polling backoff across simple/big/batcher workers, introduced configurable `REDIS_STREAM_BLOCK_MS`, and moved the voice worker onto Redis consumer groups to reduce idle wake-ups. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `cmd/worker_batcher/main.go`, `pkg/voiceworker/worker.go`, `pkg/config/config.go`) (Refs AGENTS.md)
+- Changed: Unified worker thread policies and stream polling backoff across simple/big/batcher workers, added configurable `REDIS_STREAM_BLOCK_MS`/`REDIS_STREAM_BACKOFF_MS`, and moved the voice worker onto Redis consumer groups to reduce idle wake-ups. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `cmd/worker_batcher/main.go`, `pkg/voiceworker/worker.go`, `pkg/config/{config.go,config_test.go}`) (Refs AGENTS.md)
+
+- Changed: Token streaming flush thresholds are now configurable and shared by the simple/big workers to cut Redis Pub/Sub chatter, while the voice pipeline inherits energy-aware thread caps (falling back to `WORKER_THREADS`) and forwards them to the Whisper binary. (`pkg/config/{config.go,config_test.go}`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `pkg/voice/{whisper_mini.go,status.go}`, `pkg/voiceworker/worker.go`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
 
 - Changed: Context tree now surfaces scored candidates with τ-threshold flags,
   and warpstore records those refinement hints while exposing the last

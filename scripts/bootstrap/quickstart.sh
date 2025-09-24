@@ -10,6 +10,132 @@ source "$qs_dir/common.sh"
 
 flux_silence_mise
 
+normalize_model_env() {
+  local -a touched=()
+  local var
+  local raw
+  local fixed
+  local cleaned
+  local changed
+  local -a candidates=(MODEL_CACHE PHI3_PATH MISTRAL_PATH MICRO_PATH SMALL_MODEL_PATH MICRO_MODEL_PATH BIG_MODEL_PATH ONNX_MODEL_PATH CTX_STORE)
+  for var in "${candidates[@]}"; do
+    raw="${!var:-}"
+    [[ -z "$raw" ]] && continue
+    cleaned="$raw"
+    changed=0
+    if [[ ${#cleaned} -gt 1 && ${cleaned:0:1} == '"' && ${cleaned: -1} == '"' ]]; then
+      cleaned=${cleaned:1:-1}
+    elif [[ ${#cleaned} -gt 1 && ${cleaned:0:1} == "'" && ${cleaned: -1} == "'" ]]; then
+      cleaned=${cleaned:1:-1}
+    fi
+    if [[ "$cleaned" != "$raw" ]]; then
+      export "$var=$cleaned"
+      raw="$cleaned"
+      changed=1
+    fi
+    # Values copied from .env without expansion look like /fluxibri-models/...
+    if [[ "$raw" == /fluxibri-models* ]]; then
+      fixed="$HOME$raw"
+      if [[ -n "$fixed" ]]; then
+        export "$var=$fixed"
+        changed=1
+      fi
+    fi
+    (( changed )) && touched+=("$var")
+  done
+  if (( ${#touched[@]} )); then
+    flux_log_info "Normalized model environment variables: ${touched[*]}"
+  fi
+}
+
+check_hf_login() {
+  local token="${HF_TOKEN:-${HUGGINGFACE_TOKEN:-}}"
+  local hf_cmd=""
+  if command -v huggingface-cli >/dev/null 2>&1; then
+    hf_cmd="huggingface-cli"
+  elif command -v hf >/dev/null 2>&1; then
+    hf_cmd="hf"
+  fi
+
+  if [[ -n "$hf_cmd" ]]; then
+    if [[ "$hf_cmd" == "huggingface-cli" ]]; then
+      if [[ -n "$token" ]]; then
+        if "$hf_cmd" whoami --token "$token" >/dev/null 2>&1; then
+          flux_log_info "Hugging Face token accepted (huggingface-cli whoami)."
+          return 0
+        fi
+      elif "$hf_cmd" whoami >/dev/null 2>&1; then
+        flux_log_info "Hugging Face CLI already logged in (huggingface-cli whoami)."
+        return 0
+      fi
+    else
+      if [[ -n "$token" ]]; then
+        if HF_TOKEN="$token" "$hf_cmd" auth whoami >/dev/null 2>&1; then
+          flux_log_info "Hugging Face token accepted (hf auth whoami)."
+          return 0
+        fi
+      elif "$hf_cmd" auth whoami >/dev/null 2>&1; then
+        flux_log_info "Hugging Face CLI already logged in (hf auth whoami)."
+        return 0
+      fi
+    fi
+  fi
+
+  if [[ -z "$token" ]]; then
+    flux_log_warn "HF_TOKEN is unset; skipping automatic Hugging Face authentication check."
+    return 1
+  fi
+
+  local tmp status
+  tmp=$(mktemp)
+  set +e
+  status=$(curl -s -o "$tmp" -w '%{http_code}' -H "Authorization: Bearer $token" https://huggingface.co/api/whoami-v2)
+  local curl_rc=$?
+  set -e
+  if [[ "$curl_rc" -eq 0 && "$status" == "200" ]]; then
+    local detail=""
+    if command -v python3 >/dev/null 2>&1; then
+      set +e
+      detail=$(python3 - "$tmp" <<'PY'
+import json, sys
+with open(sys.argv[1], 'r', encoding='utf-8') as fh:
+    data = json.load(fh)
+user = data.get("name") or data.get("displayName") or "unknown user"
+orgs = data.get("orgs") or []
+if orgs:
+    print(f"{user} (orgs: {', '.join(orgs)})")
+else:
+    print(user)
+PY
+ 2>/dev/null)
+      local parse_rc=$?
+      set -e
+      if (( parse_rc != 0 )); then
+        detail=""
+      fi
+    fi
+    rm -f "$tmp"
+    if [[ -n "$detail" ]]; then
+      flux_log_info "Hugging Face token accepted for ${detail}."
+    else
+      flux_log_info "Hugging Face token accepted by whoami-v2 endpoint."
+    fi
+    return 0
+  fi
+
+  local body=""
+  if [[ -s "$tmp" ]]; then
+    body=$(head -c 256 "$tmp" | tr '\n' ' ')
+  fi
+  rm -f "$tmp"
+  if [[ "$status" == "401" ]]; then
+    flux_log_warn "Hugging Face authentication failed (401 Unauthorized). Run 'huggingface-cli login' or update HF_TOKEN. ${body}"
+  else
+    flux_log_warn "Hugging Face authentication check failed (status ${status:-$curl_rc}). ${body}"
+  fi
+  return 1
+}
+
 prepare=1
 build=1
 run_quick=1
@@ -266,6 +392,11 @@ fi
 
 repo_root="$(qs_repo_root)"
 
+flux_load_dotenv "$repo_root/.env"
+flux_load_dotenv "$repo_root/.env.local"
+normalize_model_env
+check_hf_login || true
+
 prepare_sources=(
   "$repo_root/scripts/quickstart/prepare.sh"
   "$repo_root/scripts/quickstart/common.sh"
@@ -312,7 +443,7 @@ preflight_sources=(
 
 ensure_llama_submodule() {
   local dir="$repo_root/third_party/llama.cpp"
-  if [[ -d "$dir/.git" ]]; then
+  if [[ -e "$dir/.git" ]]; then
     return
   fi
   if [[ ! -d "$dir" ]]; then

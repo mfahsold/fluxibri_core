@@ -58,11 +58,12 @@ func workerName() string {
 }
 
 type job struct {
-	JobID       string  `json:"job_id"`
-	Prompt      string  `json:"prompt"`
-	MaxTokens   int     `json:"max_tokens,omitempty"`
-	Temperature float32 `json:"temperature,omitempty"`
-	Role        string  `json:"role,omitempty"`
+	JobID         string  `json:"job_id"`
+	Prompt        string  `json:"prompt"`
+	PreferBackend string  `json:"prefer_backend,omitempty"`
+	MaxTokens     int     `json:"max_tokens,omitempty"`
+	Temperature   float32 `json:"temperature,omitempty"`
+	Role          string  `json:"role,omitempty"`
 }
 
 type config struct {
@@ -280,7 +281,22 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			prompt = strings.Replace(prompt, "[CTX]", strings.Join(docs, "\n"), 1)
 		}
 	}
-	var parts []string
+	var pubBuf strings.Builder
+	var builder strings.Builder
+	builder.Grow(len(prompt) + 512)
+	flushInterval := cfgpkg.StreamFlushInterval()
+	flushChars := cfgpkg.StreamFlushChars()
+	lastFlush := time.Now()
+	flush := func() {
+		if pubBuf.Len() == 0 {
+			return
+		}
+		payload := pubBuf.String()
+		pubBuf.Reset()
+		if err := rdb.Publish(ctx, "stream:"+j.JobID, payload).Err(); err != nil {
+			logging.Logger.Sugar().Warnf("publish: %v", err)
+		}
+	}
 	opts := llmservice.GenerateOptions{
 		Threads:     cfg.threads,
 		MaxTokens:   j.MaxTokens,
@@ -291,15 +307,30 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		if ctx.Err() != nil {
 			return false
 		}
-		parts = append(parts, tok)
-		rdb.Publish(ctx, "stream:"+j.JobID, tok)
+		builder.WriteString(tok)
+		pubBuf.WriteString(tok)
+		needFlush := false
+		if strings.ContainsAny(tok, " \n\t.") {
+			needFlush = true
+		}
+		if !needFlush && pubBuf.Len() >= flushChars {
+			needFlush = true
+		}
+		if !needFlush && time.Since(lastFlush) >= flushInterval {
+			needFlush = true
+		}
+		if needFlush {
+			flush()
+			lastFlush = time.Now()
+		}
 		return true
 	})
 	if err != nil {
 		logging.Logger.Sugar().Errorf("predict error: %v", err)
 		return
 	}
-	answer := strings.Join(parts, "")
+	flush()
+	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	rdb.RPush(ctx, "result:"+j.JobID, string(res))
 	metrics.JobsProcessed.WithLabelValues(name).Inc()
@@ -334,7 +365,14 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	if claimInterval < 500*time.Millisecond {
 		claimInterval = 500 * time.Millisecond
 	}
-	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
+	maxBackoff := cfgpkg.RedisStreamBackoff()
+	if streamBlock > 0 && (maxBackoff <= 0 || maxBackoff > streamBlock) {
+		maxBackoff = streamBlock
+	}
+	if maxBackoff < 200*time.Millisecond {
+		maxBackoff = 200 * time.Millisecond
+	}
+	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, maxBackoff)
 	workerutil.ApplyThreadHints(cfg.threads)
 
 	if ctx.Err() != nil {
@@ -421,6 +459,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
 	var l llmservice.Service
 
 	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {

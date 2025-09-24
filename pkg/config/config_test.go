@@ -193,6 +193,65 @@ func TestRedisStreamBlock(t *testing.T) {
 	}
 }
 
+func TestRedisStreamBackoff(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if RedisStreamBackoff() != 2*time.Second {
+		t.Fatalf("expected default 2s backoff, got %v", RedisStreamBackoff())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_STREAM_BACKOFF_MS", "750")
+	Load()
+	if RedisStreamBackoff() != 750*time.Millisecond {
+		t.Fatalf("expected 750ms backoff, got %v", RedisStreamBackoff())
+	}
+}
+
+func TestStreamFlushInterval(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if StreamFlushInterval() != 120*time.Millisecond {
+		t.Fatalf("expected default 120ms interval, got %v", StreamFlushInterval())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_FLUSH_INTERVAL_MS", "45")
+	Load()
+	if StreamFlushInterval() != 45*time.Millisecond {
+		t.Fatalf("expected 45ms interval, got %v", StreamFlushInterval())
+	}
+}
+
+func TestStreamFlushChars(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if StreamFlushChars() != 64 {
+		t.Fatalf("expected default 64 chars, got %d", StreamFlushChars())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_FLUSH_CHARS", "8")
+	Load()
+	if StreamFlushChars() != 16 {
+		t.Fatalf("expected minimum clamp to 16, got %d", StreamFlushChars())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_FLUSH_CHARS", "128")
+	Load()
+	if StreamFlushChars() != 128 {
+		t.Fatalf("expected 128 chars, got %d", StreamFlushChars())
+	}
+}
+
 func TestGRPCCertFileEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -178,6 +178,13 @@ GitHub
 .
 The full reconstructed embeddings (Y+Cb+Cr for each candidate) are re-scored for similarity to the query, yielding a more precise ranking. This re-ranking is also done efficiently (vector math on GPU or SIMD CPU).
 The final Top-K documents are returned, now with higher recall/precision due to using the full embedding information.
+
+Hardware-Accelerated Persistence & Decode: Memvid now emits shards as all-intra MP4/AV1 streams fed by NV12 frames. We drive ffmpeg through hardware encoders (`h264_nvenc`, `hevc_nvenc`, `av1_nvenc`, `*_qsv`, `*_amf`) or the emerging Vulkan Video path so NVIDIA, Intel, AMD, and cross-vendor stacks stay first-class. The decode step mirrors the same surfaces via `-hwaccel cuda`, `-hwaccel qsv`, VAAPI, or Vulkan Video, keeping frames in device memory through refinement.
+
+YCbCr-First Retrieval: The ANN pass remains Y-only, but Phase 2 now includes FAISS IVF-PQ/OPQ sweeps on CUDA to keep Recall@M above target before chroma loads. When refinement triggers, NVIDIA NPP distance kernels (L2/SAD) score the Cb/Cr planes directly on the GPU, avoiding host round-trips.
+
+Energy Telemetry & Gating: NVML, oneVPL, and Level Zero metrics are sampled alongside latency so Honey Badger can gate refinement by Joules per token. Phase-ready criteria require p95 latency improvements and demonstrable energy savings before Warp-Core becomes the default retriever.
+
 Throughout this process, a √N context tree structure organizes the vector index
 GitHub
 . Instead of keeping all N vectors in memory, the Warp-Core index is hierarchical: only O(√N) summary nodes are kept hot in RAM (each node holds aggregated “Y” information of a subset of embeddings), significantly reducing memory overhead even as N grows

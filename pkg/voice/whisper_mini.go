@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 )
 
 // WhisperMiniConfig configures the whisper-mini transcriber.
@@ -66,14 +68,16 @@ func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
 
 // NewWhisperMiniFromEnv creates a WhisperMini using environment variables.
 func NewWhisperMiniFromEnv() (*WhisperMini, error) {
+	threads, explicit := workerutil.WorkerThreadCount("WHISPER_THREADS")
+	if !explicit {
+		if alt, altExplicit := workerutil.WorkerThreadCount("WORKER_THREADS"); altExplicit {
+			threads = alt
+		}
+	}
 	cfg := WhisperMiniConfig{
 		BinPath:   os.Getenv("WHISPER_BIN"),
 		ModelPath: os.Getenv("WHISPER_MODEL_PATH"),
-	}
-	if v := os.Getenv("WHISPER_THREADS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			cfg.Threads = n
-		}
+		Threads:   threads,
 	}
 	if v := os.Getenv("WHISPER_ARGS"); v != "" {
 		cfg.ExtraArgs = strings.Fields(v)
@@ -100,6 +104,15 @@ func (w *WhisperMini) Transcribe(ctx context.Context, req Request) (Result, erro
 	args = append(args, req.AudioPath)
 
 	cmd := exec.CommandContext(ctx, w.binExec, args...)
+	if w.threads > 0 {
+		thread := strconv.Itoa(w.threads)
+		env := append(os.Environ(),
+			"WHISPER_THREADS="+thread,
+			"OMP_NUM_THREADS="+thread,
+			"GGML_N_THREADS="+thread,
+		)
+		cmd.Env = env
+	}
 	// Reuse buffers to reduce allocations across repeated transcribes
 	stdout := bufPool.Get().(*bytes.Buffer)
 	stderr := bufPool.Get().(*bytes.Buffer)
