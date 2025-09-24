@@ -16,16 +16,27 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - ☀️ Blueprint the solar-aware service loop: capture pv_w and battery_soc from balcony arrays, feed Honey Badger forecasts, and note doc updates for kiosk & worker orchestration.
 - 🎟️ Document Fluxi Kiosk’s off-grid dance: spell out voice/queue throttles, kiosk UX prompts, and user-facing deferral advice when clouds pinch the budget.
 
+## Performance & Energy Optimisation
+*A quiet hover keeps idle watts in check.*
+
+- [x] PERF-12 — Centralise worker thread policies so `ENERGY_MODE` and thread hints flow through `cmd/worker_big`, `cmd/worker_batcher`, and builder tooling just like `pkg/simpleworker/simpleworker.go` does today.
+- [x] PERF-13 — Reduce Redis wake-ups by making `XReadGroup`/`XRead` block durations and error backoff configurable (aim for >=5 s default, exponential retry) across `pkg/simpleworker/simpleworker.go:544`, `cmd/worker_big/main.go:469`, `cmd/worker_batcher/main.go:84`, and `pkg/voiceworker/worker.go:108`.
+- [x] PERF-14 — Pool temporary LLM services so cache misses stop reloading models per job in `pkg/simpleworker/simpleworker.go:503` and `cmd/worker_big/main.go:311`; reuse warmed services per backend instead.
+- [x] PERF-15 — Let the voice worker adopt consumer groups + adaptive batching so Redis IDs ack immediately, jobs stream promptly, and idle loops stop spinning at 1 Hz when `jobs.voice` is empty (`pkg/voiceworker/worker.go:94`).
+
 ## Warp-Core Implementation Roadmap
 *A focused hover keeps the warp engine aligned with reality.*
+
+Status 2025-09-24: Memvid still stores chroma residuals as plaintext segments without MP4/DCT; GPU decode and scheduler hooks remain TODO. Index snapshots now emit `.warp.y.bin` + `.sha256` pairs so loads detect drift early.
 
 - **Phase 1 – Persistent colour-aware storage**
   - [ ] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win.
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
-  - [ ] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load.
+  - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
-  - [ ] Implement τ-based refinement that lazily decodes Cb/Cr once similarity falls below the threshold.
+  - [x] Wire τ-based refinement signals into `HierarchicalContext.Candidates` and `warpstore` so retrieval now marks blocks that should trigger Cb/Cr decode once GPU paths land (2025-09-24).
+  - [ ] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (nvJPEG + CUDA streams) to re-rank Y candidates before return.
   - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.

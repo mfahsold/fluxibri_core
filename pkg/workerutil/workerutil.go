@@ -6,25 +6,133 @@ package workerutil
 
 import (
 	"context"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"go.uber.org/zap"
 	"net"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/mem"
-
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"go.uber.org/zap"
 )
 
 const (
 	defaultHeartbeat = 30 * time.Second
 	defaultHWUpdate  = 5 * time.Minute
 )
+
+// WorkerThreadCount resolves the thread count from envVar (e.g. WORKER_THREADS)
+// and applies ENERGY_MODE caps when the thread count was not explicitly set.
+// It returns the resolved thread count alongside a flag indicating whether the
+// user provided an explicit value.
+func WorkerThreadCount(envVar string) (threads int, explicit bool) {
+	threads = runtime.NumCPU()
+	if envVar != "" {
+		if v := strings.TrimSpace(os.Getenv(envVar)); v != "" {
+			if t, err := strconv.Atoi(v); err == nil {
+				explicit = true
+				threads = t
+			}
+		}
+	}
+	if threads <= 0 {
+		threads = runtime.NumCPU()
+	}
+	threads = CapThreadsByEnergyMode(threads, explicit)
+	if threads < 1 {
+		threads = 1
+	}
+	return threads, explicit
+}
+
+// CapThreadsByEnergyMode enforces eco/balanced ENERGY_MODE caps when the user
+// did not request an explicit WORKER_THREADS count.
+func CapThreadsByEnergyMode(threads int, explicit bool) int {
+	if explicit {
+		if threads < 1 {
+			return 1
+		}
+		return threads
+	}
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+	if mode == "" {
+		return threads
+	}
+	max := runtime.NumCPU()
+	switch mode {
+	case "eco":
+		max = runtime.NumCPU() / 2
+	case "balanced":
+		max = (runtime.NumCPU() * 3) / 4
+	}
+	if max < 1 {
+		max = 1
+	}
+	if threads > max {
+		threads = max
+	}
+	if threads < 1 {
+		threads = 1
+	}
+	return threads
+}
+
+// ApplyThreadHints propagates the resolved thread count to Go and native
+// backend hints so CPU bound backends behave predictably.
+func ApplyThreadHints(threads int) {
+	if threads <= 0 {
+		threads = runtime.NumCPU()
+	}
+	runtime.GOMAXPROCS(threads)
+	val := strconv.Itoa(threads)
+	_ = os.Setenv("OMP_NUM_THREADS", val)
+	_ = os.Setenv("GGML_N_THREADS", val)
+}
+
+// ExponentialBackoff helps throttle retries without hammering Redis when
+// transient errors occur.
+type ExponentialBackoff struct {
+	base time.Duration
+	max  time.Duration
+	cur  time.Duration
+}
+
+// NewExponentialBackoff creates a retry helper with the given base/max bounds.
+// Zero or negative inputs fall back to sensible defaults (200ms base).
+func NewExponentialBackoff(base, max time.Duration) *ExponentialBackoff {
+	if base <= 0 {
+		base = 200 * time.Millisecond
+	}
+	if max <= 0 || max < base {
+		max = base
+	}
+	return &ExponentialBackoff{base: base, max: max}
+}
+
+// Next returns the next backoff duration and advances the internal state.
+func (b *ExponentialBackoff) Next() time.Duration {
+	if b.cur == 0 {
+		b.cur = b.base
+		return b.cur
+	}
+	next := b.cur * 2
+	if next > b.max {
+		next = b.max
+	}
+	b.cur = next
+	return b.cur
+}
+
+// Reset clears the internal state so the next call to Next returns the base
+// delay again.
+func (b *ExponentialBackoff) Reset() {
+	b.cur = 0
+}
 
 // EnvDuration returns a duration based on the given environment variable.
 // The value is interpreted as seconds and falls back to def on error or when

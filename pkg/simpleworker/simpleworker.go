@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -141,39 +140,7 @@ func loadConfig(opt Options) config {
 			db = n
 		}
 	}
-	threads := runtime.NumCPU()
-	explicitThreads := false
-	if v := os.Getenv("WORKER_THREADS"); v != "" {
-		if t, err := strconv.Atoi(v); err == nil {
-			threads = t
-			explicitThreads = true
-		}
-	}
-	// Mini-optimization: adapt threads by ENERGY_MODE to reduce energy use when
-	// the user did not explicitly request a thread count.
-	if !explicitThreads {
-		switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
-		case "eco":
-			cap := runtime.NumCPU() / 2
-			if cap < 1 {
-				cap = 1
-			}
-			if threads > cap {
-				threads = cap
-			}
-		case "balanced":
-			cap := (runtime.NumCPU() * 3) / 4
-			if cap < 1 {
-				cap = 1
-			}
-			if threads > cap {
-				threads = cap
-			}
-		}
-	}
-	if threads <= 0 {
-		threads = runtime.NumCPU()
-	}
+	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
 	consumer := os.Getenv("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
@@ -330,9 +297,20 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	// Bare-metal tuning: cap Go scheduler threads and propagate thread hints to
 	// native backends. This helps CPU-first backends (bitnet/llama.cpp) run with
 	// predictable core usage on small edge nodes.
-	runtime.GOMAXPROCS(cfg.threads)
-	_ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(cfg.threads))
-	_ = os.Setenv("GGML_N_THREADS", strconv.Itoa(cfg.threads))
+	workerutil.ApplyThreadHints(cfg.threads)
+
+	streamBlock := cfgpkg.RedisStreamBlock()
+	if streamBlock <= 0 {
+		streamBlock = time.Second
+	}
+	readTimeout := streamBlock + cfgpkg.RedisPubSubTimeout()
+	if readTimeout < streamBlock {
+		readTimeout = streamBlock + time.Second
+	}
+	claimInterval := streamBlock / 2
+	if claimInterval < 500*time.Millisecond {
+		claimInterval = 500 * time.Millisecond
+	}
 
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -431,7 +409,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 	// Claim any orphaned jobs before entering the main loop.
-	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, 0)
+	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, 0, readTimeout)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -445,18 +423,67 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 		defer l.Close()
 	}
+	svcMu := sync.Mutex{}
+	svcPool := make(map[string]llmservice.Service)
+	defer func() {
+		svcMu.Lock()
+		for key, svc := range svcPool {
+			if svc != nil {
+				_ = svc.Close()
+			}
+			delete(svcPool, key)
+		}
+		svcMu.Unlock()
+	}()
+	getService := func(pref string) (llmservice.Service, error) {
+		norm := strings.ToLower(strings.TrimSpace(pref))
+		if useCache && (norm == "" || norm == "llama" || norm == "llama.cpp") {
+			return l, nil
+		}
+		key := norm
+		if key == "" || key == "llama.cpp" {
+			key = "llama"
+		}
+		svcMu.Lock()
+		existing, ok := svcPool[key]
+		svcMu.Unlock()
+		if ok && existing != nil {
+			return existing, nil
+		}
+		var created llmservice.Service
+		var createErr error
+		switch key {
+		case "bitnet":
+			created, createErr = llmservice.NewBitNetService(cfg.modelPath)
+			if createErr != nil {
+				logging.Logger.Sugar().Infof("bitnet backend unavailable, falling back to default: %v", createErr)
+				created, createErr = ServiceNew(cfg.modelPath)
+			}
+		case "llama":
+			created, createErr = ServiceNew(cfg.modelPath)
+		default:
+			created, createErr = ServiceNew(cfg.modelPath)
+		}
+		if createErr != nil {
+			return nil, createErr
+		}
+		svcMu.Lock()
+		svcPool[key] = created
+		svcMu.Unlock()
+		return created, nil
+	}
 
 	idCh := make(chan string, 100)
-	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout, claimInterval)
 	go func() {
-		t := time.NewTicker(500 * time.Millisecond)
+		t := time.NewTicker(claimInterval)
 		defer t.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout)
 			}
 		}
 	}()
@@ -467,6 +494,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 
+	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
 	pending := true
 	for {
 		select {
@@ -497,37 +525,18 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				continue
 			}
 			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
-			// Select backend per job if specified
 			pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
-			if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
-				// cached path uses whatever backend was preloaded (typically llama)
-				handleJob(ctx, rdb, l, cfg, j)
-			} else {
-				// Create a temporary service for this job based on preference
-				var tmpSvc llmservice.Service
-				var err error
-				switch pref {
-				case "bitnet":
-					if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
-						// fallback to llama when bitnet is unavailable
-						tmpSvc, err = ServiceNew(cfg.modelPath)
-					}
-				case "llama", "llama.cpp", "":
-					tmpSvc, err = ServiceNew(cfg.modelPath)
-				default:
-					tmpSvc, err = ServiceNew(cfg.modelPath)
-				}
-				if err != nil {
-					logging.Logger.Sugar().Errorf("model load: %v", err)
-					rdb.XAck(ctx, cfg.queue, group, id)
-					_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-					continue
-				}
-				handleJob(ctx, rdb, tmpSvc, cfg, j)
-				_ = tmpSvc.Close()
+			svc, svcErr := getService(pref)
+			if svcErr != nil {
+				logging.Logger.Sugar().Errorf("model load: %v", svcErr)
+				rdb.XAck(ctx, cfg.queue, group, id)
+				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+				continue
 			}
+			handleJob(ctx, rdb, svc, cfg, j)
 			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 			rdb.XAck(ctx, cfg.queue, group, id)
+			readBackoff.Reset()
 			continue
 		default:
 		}
@@ -535,17 +544,18 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		if pending {
 			id = "0"
 		}
-		ctxRead, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+		ctxRead, cancel := context.WithTimeout(ctx, readTimeout)
 		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
 			Streams:  []string{cfg.queue, id},
 			Count:    1,
-			Block:    time.Second,
+			Block:    streamBlock,
 		}).Result()
 		cancel()
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
+				readBackoff.Reset()
 				continue
 			}
 			if ctx.Err() != nil {
@@ -554,15 +564,18 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				return nil
 			}
 			if err == redis.Nil {
+				readBackoff.Reset()
 				if pending {
 					pending = false
 				}
 				continue
 			}
 			logging.Logger.Sugar().Errorf("read error: %v", err)
-			time.Sleep(time.Second)
+			delay := readBackoff.Next()
+			time.Sleep(delay)
 			continue
 		}
+		readBackoff.Reset()
 		for _, strm := range res {
 			// batch acknowledgements for this page to reduce round-trips
 			var ackIDs []string
@@ -582,32 +595,15 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					continue
 				}
 				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
-				// Per-job backend selection
 				pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
-				if useCache && (pref == "" || pref == "llama" || pref == "llama.cpp") {
-					handleJob(ctx, rdb, l, cfg, j)
-				} else {
-					var tmpSvc llmservice.Service
-					var err error
-					switch pref {
-					case "bitnet":
-						if tmpSvc, err = llmservice.NewBitNetService(cfg.modelPath); err != nil {
-							tmpSvc, err = ServiceNew(cfg.modelPath)
-						}
-					case "llama", "llama.cpp", "":
-						tmpSvc, err = ServiceNew(cfg.modelPath)
-					default:
-						tmpSvc, err = ServiceNew(cfg.modelPath)
-					}
-					if err != nil {
-						logging.Logger.Sugar().Errorf("model load: %v", err)
-						_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-						rdb.XAck(ctx, cfg.queue, group, msg.ID)
-						continue
-					}
-					handleJob(ctx, rdb, tmpSvc, cfg, j)
-					_ = tmpSvc.Close()
+				svc, svcErr := getService(pref)
+				if svcErr != nil {
+					logging.Logger.Sugar().Errorf("model load: %v", svcErr)
+					_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+					rdb.XAck(ctx, cfg.queue, group, msg.ID)
+					continue
 				}
+				handleJob(ctx, rdb, svc, cfg, j)
 				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 				ackIDs = append(ackIDs, msg.ID)
 			}
@@ -684,8 +680,8 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 	}
 }
 
-func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle time.Duration) {
-	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle, timeout time.Duration) {
+	opCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	pendings, err := rdb.XPendingExt(opCtx, &redis.XPendingExtArgs{
 		Stream: stream,
@@ -717,7 +713,7 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		// retry with auto claim when no entries were returned but
 		// the stream still contains messages
 		if n, _ := rdb.XLen(opCtx, stream).Result(); n > 0 {
-			claimPendingXA(ctx, rdb, stream, group, consumer, nil)
+			claimPendingXA(ctx, rdb, stream, group, consumer, nil, timeout)
 		}
 		return
 	}
@@ -736,8 +732,8 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}
 }
 
-func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
-	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout time.Duration) {
+	opCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	msgs, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
 		Stream:   stream,
@@ -749,7 +745,7 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 	}).Result()
 	if err != nil {
 		if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
-			claimPending(ctx, rdb, stream, group, consumer, 0)
+			claimPending(ctx, rdb, stream, group, consumer, 0, timeout)
 		} else {
 			logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 		}
@@ -767,8 +763,11 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 	}
 }
 
-func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
-	t := time.NewTicker(500 * time.Millisecond)
+func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout, interval time.Duration) {
+	if interval <= 0 {
+		interval = 500 * time.Millisecond
+	}
+	t := time.NewTicker(interval)
 	defer t.Stop()
 	defer close(out)
 	for {
@@ -778,7 +777,7 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 		case <-t.C:
 		}
 		for {
-			opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			opCtx, cancel := context.WithTimeout(ctx, timeout)
 			ids, next, err := rdb.XAutoClaimJustID(opCtx, &redis.XAutoClaimArgs{
 				Stream:   stream,
 				Group:    group,
@@ -790,7 +789,7 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 			cancel()
 			if err != nil {
 				if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
-					claimPending(ctx, rdb, stream, group, consumer, 0)
+					claimPending(ctx, rdb, stream, group, consumer, 0, timeout)
 				} else {
 					logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 				}

@@ -36,6 +36,7 @@ func Load() {
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
+	viper.SetDefault("REDIS_STREAM_BLOCK_MS", 5000)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
 	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
@@ -302,6 +303,15 @@ func RedisPubSubTimeout() time.Duration {
 		sec = 1
 	}
 	return time.Duration(sec * float64(time.Second))
+}
+
+// RedisStreamBlock returns the XREAD block duration (defaults to 5 seconds).
+func RedisStreamBlock() time.Duration {
+	ms := viper.GetInt("REDIS_STREAM_BLOCK_MS")
+	if ms <= 0 {
+		ms = 5000
+	}
+	return time.Duration(ms) * time.Millisecond
 }
 
 func CTXStore() string {

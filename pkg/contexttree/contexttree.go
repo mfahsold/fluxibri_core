@@ -35,6 +35,15 @@ type HierarchicalContext struct {
 	tokenIndex map[int]*LeafBlock
 }
 
+// Candidate captures the scoring metadata for a leaf relative to a query.
+type Candidate struct {
+	LeafID       int
+	Tokens       []int
+	MeanY        float32
+	Distance     float32
+	ShouldRefine bool
+}
+
 // BuildTree splits the tokens into sqrt(N) blocks and summarises each block.
 // Only the Y-channel of each block is stored in memory; residuals can be
 // reconstructed on demand as outlined in the implementation plan.
@@ -114,37 +123,13 @@ func (hc *HierarchicalContext) Retrieve(id int) []int {
 // closest to the queryY value. The method falls back gracefully when summaries
 // are missing.
 func (hc *HierarchicalContext) NearestTokens(queryY float32, limit int) []int {
-	if hc == nil || hc.Root == nil || limit <= 0 {
+	cands := hc.Candidates(queryY, limit, 0)
+	if len(cands) == 0 {
 		return nil
 	}
-	type scoredLeaf struct {
-		leaf *LeafBlock
-		diff float32
-	}
-	scores := make([]scoredLeaf, 0, len(hc.Root.Children))
-	for _, child := range hc.Root.Children {
-		if child == nil || child.Leaf == nil {
-			continue
-		}
-		diff := float32(math.MaxFloat32)
-		if len(child.Summary) > 0 {
-			mean := child.Summary[0]
-			diff = float32(math.Abs(float64(queryY - mean)))
-		}
-		scores = append(scores, scoredLeaf{leaf: child.Leaf, diff: diff})
-	}
-	if len(scores) == 0 {
-		return nil
-	}
-	sort.Slice(scores, func(i, j int) bool {
-		if scores[i].diff == scores[j].diff {
-			return len(scores[i].leaf.Tokens) > len(scores[j].leaf.Tokens)
-		}
-		return scores[i].diff < scores[j].diff
-	})
 	result := make([]int, 0, limit)
-	for _, score := range scores {
-		for _, tok := range score.leaf.Tokens {
+	for _, cand := range cands {
+		for _, tok := range cand.Tokens {
 			result = append(result, tok)
 			if len(result) == limit {
 				return result
@@ -152,4 +137,59 @@ func (hc *HierarchicalContext) NearestTokens(queryY float32, limit int) []int {
 		}
 	}
 	return result
+}
+
+// Candidates returns up to limit leaf candidates sorted by distance from
+// queryY. When threshold is positive, candidates with distances above the
+// threshold (or without summaries) are flagged for refinement.
+func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold float32) []Candidate {
+	if hc == nil || hc.Root == nil || limit <= 0 {
+		return nil
+	}
+	type scoredLeaf struct {
+		child   *SummaryNode
+		diff    float32
+		meanY   float32
+		missing bool
+	}
+	scores := make([]scoredLeaf, 0, len(hc.Root.Children))
+	for _, child := range hc.Root.Children {
+		if child == nil || child.Leaf == nil {
+			continue
+		}
+		if len(child.Summary) == 0 {
+			scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
+			continue
+		}
+		mean := child.Summary[0]
+		diff := float32(math.Abs(float64(queryY - mean)))
+		scores = append(scores, scoredLeaf{child: child, diff: diff, meanY: mean})
+	}
+	if len(scores) == 0 {
+		return nil
+	}
+	sort.Slice(scores, func(i, j int) bool {
+		if scores[i].diff == scores[j].diff {
+			return len(scores[i].child.Leaf.Tokens) > len(scores[j].child.Leaf.Tokens)
+		}
+		return scores[i].diff < scores[j].diff
+	})
+	if limit > len(scores) {
+		limit = len(scores)
+	}
+	candidates := make([]Candidate, 0, limit)
+	for i := 0; i < limit; i++ {
+		s := scores[i]
+		leafTokens := make([]int, len(s.child.Leaf.Tokens))
+		copy(leafTokens, s.child.Leaf.Tokens)
+		cand := Candidate{
+			LeafID:   s.child.ID,
+			Tokens:   leafTokens,
+			MeanY:    s.meanY,
+			Distance: s.diff,
+		}
+		cand.ShouldRefine = threshold > 0 && (s.missing || s.diff > threshold)
+		candidates = append(candidates, cand)
+	}
+	return candidates
 }

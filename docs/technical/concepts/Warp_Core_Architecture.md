@@ -1,11 +1,21 @@
 ---
 title: "Warp-Core Architecture"
 summary: Go-native pipeline with GPU FFI and structured concurrency.
-updated: 2027-07-22
+updated: 2025-09-24
 ---
 *A hummingbird zips past a glowing warp core, eager for the next adventure.*
 
 The original MVP sketch evolved into a lean, Go-first design that keeps resources low yet pushes GPU acceleration. This page documents the new "Warp-Core" architecture with user stories, a high level diagram and pseudocode snippets.
+
+## Implementation Status — September 2025
+
+*One wingbeat per phase keeps the prototype honest.*
+
+- **Phase 1 – Persistent colour-aware storage:** PCA splits and hierarchical IDs work, yet residuals still sit in plaintext segment files; Memvid has no 4:2:0 pipeline or MP4 container. The `warpstore.Save` path now emits `.warp.y.bin` snapshots plus SHA-256 parity files so loads fail fast when the luminance index drifts.
+- **Phase 2 – Context selection and compression:** The √N tree builds summaries and exposes τ-based refinement flags, but GPU-assisted Top-k + Refinement and chroma distance scoring remain TODO. Context summarisation and selective decode gating depend on the upcoming MP4/GPU path.
+- **Phase 3 – KV cache and routing:** Prefix-prefill hooks and query-class routers are sketched only; retrievers still stream IDs to the LLM without cache priming.
+- **Phase 4 – Dynamic offloading:** Honey-Badger scheduling, NVML-driven telemetry and GPU/CPU budgeting are documented but lack a running service; no multiplicative-weights or RL loops exist in code.
+- **Phase 5/6 – Integrations, tests and guides:** LangChain/LlamaIndex adapters, dataset benchmarks and CI wiring are outstanding. Unit coverage currently stops at `pkg/contexttree`; a full Warp-Core benchmark harness is still aspirational.
 
 ## 1  User Stories ↔ System Requirements (v1 → v2)
 
@@ -118,6 +128,8 @@ Highlights:
 
 ## 4  Test Bench & Verification
 
+*Current status: only the context tree unit test runs; the dataset harness below remains on the backlog.*
+
 - **Datasets**: HotpotQA and Natural Questions via streamed loaders.
 - **Runner**: each query passes through the Warp-Nexus; metrics gathered via `expvar` and Prometheus.
 - **KPIs**: `Recall@10`, `P90Latency` < 200 ms, `Tokens/Joule` ≥ 1.5× CPU baseline, `MemoryFootprint` ↓ ≥ 55 % via Memvid 4:2:0.
@@ -126,10 +138,12 @@ Highlights:
 
 Drawing from the dilithium crystal motif in *Star Trek*, power spikes are tracked via NVML and the governor throttles DCT reconstruction like a warp reactor moderates plasma injection. Users can toggle "Impulse" versus "Warp" modes through the CLI.
 
-### Next Steps (Sprint S‑02 → S‑03)
+### Next Steps (Q4 2025 Focus)
 
-1. CGO proof for nvJPEG/cuFFT on L4 GPU.
-2. Bench harness in Go with Prometheus exporter.
-3. GUI toggle "Impulse/Warp" via `--power-budget`.
+1. **Memvid MP4 encoder path:** integrate FFmpeg/nvJPEG bindings so Cb/Cr residuals land as 4:2:0 video segments with deterministic manifests; keep the plaintext directory only for debug builds.
+2. **GPU Top-k + Refinement:** expand Y hits to 3×k, batch-decode chroma on the GPU and rerank with SIMD/CUDA distance kernels; surface metrics so τ decisions become data-driven.
+3. **KV cache prefill and routing:** expose a `PrefillKV` helper, wire basic query-class heuristics and failover rules so Warp-Core, Redis or hybrid retrieval can be selected automatically.
+4. **Scheduler skeleton + telemetry:** stand up the PebbleScheduler gRPC facade, stream NVML power traces and push recall@K/p95 latency/tokens-per-joule stats to the metrics stack.
+5. **Adapters, docs and harness:** ship LangChain + LlamaIndex adapters, expand AGENTS quickstart guidance, and add a repeatable benchmark script (HotpotQA/HQ) that CI can run under `make test-quick`.
 
 **Takeaway:** the Warp‑Core MVP keeps Fluxibri nimble while tapping GPU speed when the budget allows.

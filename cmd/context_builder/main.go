@@ -247,6 +247,10 @@ func cleanupWarpArtifacts(basePath string) {
 	if opts.SegmentDir != "" {
 		_ = os.RemoveAll(opts.SegmentDir)
 	}
+	if opts.IndexPath != "" {
+		_ = os.Remove(opts.IndexPath)
+		_ = os.Remove(opts.IndexPath + ".sha256")
+	}
 }
 
 // main builds the index once and then blocks so the container stays alive.
