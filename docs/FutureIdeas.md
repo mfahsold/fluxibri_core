@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
-updated: 2025-09-25
+updated: 2026-12-30
 ---
 
 *A curious hummingbird peers toward new horizons.*
@@ -56,6 +56,7 @@ Takeaway: Treating Speakeasy’s voice flow as a modular capability unlocks rich
 - Trick-play UI: prototype a scrubber that previews snippets while the MP4 plays, giving operators a fast “video debugger” for long-term memory audits.
 - Fleet partitions: codify multi-tenant strategies—either per-file isolation or collection namespaces inside the same store—to keep large deployments tidy.
 - Open spec cadence: finish the Memvid v1.0 format write-up with encryption, Arrow/SQLite index notes, and compatibility tests so third-party tooling stays aligned.
+- Dual-track diary mode: explore storing rolling LLM summaries as an auxiliary Memvid track that references the raw frames via offsets. Let agents hydrate summaries first, then fetch originals on demand so long-lived chats stay reviewable without lossy compression.
 
 Takeaway: Broadening Memvid’s format and ecosystem lets Fluxibri hand every agent a carry-on memory file that streams, filters, and delights across devices.
 
