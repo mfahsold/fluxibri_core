@@ -80,6 +80,12 @@ This will automatically:
 
 Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
 
+Quickstart now invokes `scripts/bootstrap/install_system_prereqs.sh` so cmake, build toolchains, libcurl headers, ffmpeg, git, and git-lfs are present. Preview the package manager actions without touching your system via:
+
+```bash
+./scripts/bootstrap/install_system_prereqs.sh --dry-run
+```
+
 New essentials:
 - Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.
 - Ask: `fluxibri ask "Question"` queries the orchestrator directly for quick demos.

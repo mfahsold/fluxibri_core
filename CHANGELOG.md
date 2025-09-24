@@ -8,7 +8,9 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
-- DX: Quickstart prepare now validates core build tooling (cmake, C++ compiler, pkg-config/libcurl, ffmpeg) before running checks and auto-installs prerequisites by default (use `--no-install` to opt out). (Refs AGENTS.md)
+- DX: Quickstart now installs system packages upfront (`scripts/bootstrap/install_system_prereqs.sh`), validates core tooling (cmake, C++ compiler, pkg-config/libcurl, ffmpeg) before checks, and refreshes the `llama.cpp` submodule when stale; use `--no-install` to opt out. (Refs AGENTS.md)
+
+- Changed: Warpstore now persists PCA residuals via Memvid by default, exposes `BuildWithOptions`/`MemvidEnabled` for tuning, and adds regression tests covering Memvid fallbacks. (`pkg/warpstore`, `docs/technical/concepts/Warp_Core_Memvid.md`) (Refs AGENTS.md)
 
 - Docs: Captured the conservative Warp-Core prototype rollout plan, linked it from the plans index, and logged a WASM retriever concept in Future Ideas for browser agents. (`docs/plans/Warp_Core_Prototype_Conservative_Plan.md`, `docs/plans/README.md`, `docs/FUTURE_IDEAS.md`) (Refs AGENTS.md)
 

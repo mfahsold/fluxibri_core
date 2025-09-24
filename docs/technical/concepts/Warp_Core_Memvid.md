@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core × Memvid"
 summary: Mathematical compendium and pseudocode for compressed video embeddings.
-updated: 2025-07-25
+updated: 2025-09-24
 ---
 
 *A hummingbird hovers over a shimmering warp core, ready to dive into encoded memories.*
@@ -146,10 +146,12 @@ YCbCr splitting, 4:2:0 compression and the √N context tree reduce memory from 
 
 The `warpstore` package exposes:
 
-- `Build(path string, embeds [][]float32) (*Store, error)` – splits embeddings, encodes frames and returns a handle to the MP4.
+- `Build(path string, embeds [][]float32) (*Store, error)` – splits embeddings, encodes frames and persists chroma residuals through Memvid using the conservative defaults.
+- `BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error)` – lets callers pick metadata/video paths, opt out of Memvid (e.g. during tests), or warm the residual cache in RAM.
 - `Query(q []float32, k int)` – fast Y-only search with optional refinement.
+- `(*Store).MemvidEnabled() bool` – reports whether residuals successfully landed in Memvid or the instance fell back to in-memory storage.
 
-The implementation lives under `pkg/warpstore`. It now extracts up to three PCA components so Cb and Cr residuals can be stored alongside the Y index. GPU-accelerated decode remains on the roadmap.
+The implementation lives under `pkg/warpstore`. It now writes the Cb/Cr pairs into a Memvid MP4 by default, recreating the video from deterministic segment files and caching decoded pairs on demand. When the MP4 pipeline is unavailable the build automatically keeps the residuals in memory, so the legacy RedisSearch path can still operate. GPU-accelerated decode remains on the roadmap.
 
 ## 8 Example Data Flow
 

@@ -4,16 +4,26 @@
 
 package warpstore
 
-import "testing"
+import (
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+)
 
 func TestBuildAndQuery(t *testing.T) {
 	embeds := [][]float32{{1, 1}, {2, 2}, {3, 3}}
-	store, err := Build("/tmp/test.mp4", embeds)
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
 	if err != nil || store == nil {
 		t.Fatalf("build failed: %v %v", store, err)
 	}
-	if len(store.cbcr) != 3 {
-		t.Fatalf("cbcr missing: %v", store.cbcr)
+	if store.MemvidEnabled() {
+		t.Fatalf("expected memvid disabled when options request it")
 	}
 	res, err := store.Query([]float32{2, 2}, 1)
 	if err != nil {
@@ -22,19 +32,25 @@ func TestBuildAndQuery(t *testing.T) {
 	if len(res) != 1 || res[0] != 1 {
 		t.Fatalf("unexpected result: %v", res)
 	}
+	vec := store.Decode(1)
+	if len(vec) != len(embeds[0]) {
+		t.Fatalf("decode returned wrong dimension: %v", vec)
+	}
 }
 
 func TestSaveLoadDecode(t *testing.T) {
 	embeds := [][]float32{{1, 2}, {2, 4}, {3, 6}}
-	path := "test_warp.gob"
-	store, err := Build(path, embeds)
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
 	}
 	if err := store.Save(); err != nil {
 		t.Fatalf("save err: %v", err)
 	}
-	s2, err := Load(path)
+	s2, err := Load(opts.MetaPath)
 	if err != nil {
 		t.Fatalf("load err: %v", err)
 	}
@@ -46,7 +62,10 @@ func TestSaveLoadDecode(t *testing.T) {
 
 func TestRetrieveTokens(t *testing.T) {
 	embeds := [][]float32{{1, 1}, {2, 2}, {3, 3}}
-	store, err := Build("", embeds)
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
 	}
@@ -58,7 +77,10 @@ func TestRetrieveTokens(t *testing.T) {
 
 func TestQueryErrorCases(t *testing.T) {
 	embeds := [][]float32{{1, 1}, {2, 2}}
-	store, err := Build("tmp.gob", embeds)
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
 	}
@@ -69,8 +91,167 @@ func TestQueryErrorCases(t *testing.T) {
 	if _, err := store.RetrieveTokens([]float32{1, 1}, 1); err == nil {
 		t.Fatalf("expected error for missing tree")
 	}
-	store.path = ""
+	store.metaPath = ""
 	if err := store.Save(); err == nil {
 		t.Fatalf("expected save error")
 	}
+}
+
+func TestBuildWithMemvidPersistsResiduals(t *testing.T) {
+	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	var fake *fakeMemvidStore
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		fake = newFakeMemvidStore(segmentDir, videoPath)
+		return fake
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.cbcrLocal != nil {
+		t.Fatalf("expected cbcrLocal to be nil when memvid succeeds")
+	}
+	if !store.MemvidEnabled() {
+		t.Fatalf("expected memvid to be enabled")
+	}
+	if fake == nil {
+		t.Fatalf("memvid factory not invoked")
+	}
+	if got := len(fake.segments); got != len(embeds) {
+		t.Fatalf("expected %d residual segments, got %d", len(embeds), got)
+	}
+	for i := range embeds {
+		seg := fake.Segment(i)
+		if _, err := decodeResidual(seg); err != nil {
+			t.Fatalf("segment %d failed to decode: %v", i, err)
+		}
+	}
+	decoded := store.Decode(2)
+	for i, want := range embeds[2] {
+		if math.Abs(float64(decoded[i]-want)) > 1e-5 {
+			t.Fatalf("decode mismatch at %d: want %.6f got %.6f", i, want, decoded[i])
+		}
+	}
+	store.cacheMu.RLock()
+	if _, ok := store.cbcrCache[2]; !ok {
+		store.cacheMu.RUnlock()
+		t.Fatalf("expected residual 2 to be cached after decode")
+	}
+	store.cacheMu.RUnlock()
+}
+
+func TestBuildFallsBackWhenMemvidFails(t *testing.T) {
+	embeds := [][]float32{{1, 2, 3}, {4, 5, 7}, {6, 8, 9}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		return &fakeMemvidStore{dir: segmentDir, video: videoPath, buildErr: errors.New("boom")}
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.MemvidEnabled() {
+		t.Fatalf("expected memvid to be disabled after build failure")
+	}
+	if store.memvidError == nil {
+		t.Fatalf("expected memvid error to be recorded")
+	}
+	if store.cbcrLocal == nil {
+		t.Fatalf("expected in-memory residuals to be retained")
+	}
+	decoded := store.Decode(0)
+	if len(decoded) != len(embeds[0]) {
+		t.Fatalf("decode length mismatch: %v", decoded)
+	}
+}
+
+func TestLoadFailsWhenMemvidUnavailable(t *testing.T) {
+	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		return newFakeMemvidStore(segmentDir, videoPath)
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.cbcrLocal != nil {
+		t.Fatalf("expected memvid build to drop in-memory residuals")
+	}
+	if err := store.Save(); err != nil {
+		t.Fatalf("save err: %v", err)
+	}
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		return &fakeMemvidStore{dir: segmentDir, video: videoPath, loadErr: errors.New("load-fail")}
+	}
+	if _, err := Load(opts.MetaPath); err == nil {
+		t.Fatalf("expected load to fail when memvid cannot be restored")
+	}
+}
+
+type fakeMemvidStore struct {
+	dir      string
+	video    string
+	segments []string
+	buildErr error
+	loadErr  error
+	loaded   bool
+}
+
+func newFakeMemvidStore(dir, video string) *fakeMemvidStore {
+	return &fakeMemvidStore{dir: dir, video: video}
+}
+
+func (f *fakeMemvidStore) Build() error {
+	if f.buildErr != nil {
+		return f.buildErr
+	}
+	entries, err := os.ReadDir(f.dir)
+	if err != nil {
+		return err
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	segs := make([]string, len(entries))
+	for i, ent := range entries {
+		data, err := os.ReadFile(filepath.Join(f.dir, ent.Name()))
+		if err != nil {
+			return err
+		}
+		segs[i] = string(data)
+	}
+	f.segments = segs
+	f.loaded = true
+	return nil
+}
+
+func (f *fakeMemvidStore) Load() error {
+	if f.loadErr != nil {
+		return f.loadErr
+	}
+	f.loaded = true
+	return nil
+}
+
+func (f *fakeMemvidStore) Loaded() bool {
+	return f.loaded
+}
+
+func (f *fakeMemvidStore) Segment(idx int) string {
+	if idx < 0 || idx >= len(f.segments) {
+		return ""
+	}
+	return f.segments[idx]
 }

@@ -303,6 +303,41 @@ preflight_sources=(
   "$repo_root/go.sum"
 )
 
+ensure_llama_submodule() {
+  local dir="$repo_root/third_party/llama.cpp"
+  if [[ -d "$dir/.git" ]]; then
+    return
+  fi
+  if [[ ! -d "$dir" ]]; then
+    flux_log_info "Fetching llama.cpp submodule"
+    git -C "$repo_root" submodule update --init --recursive third_party/llama.cpp
+    return
+  fi
+  local total=0
+  shopt -s nullglob dotglob
+  local entries=("$dir"/*)
+  local hidden1=("$dir"/.[!.]*)
+  local hidden2=("$dir"/..?*)
+  total=$(( ${#entries[@]} + ${#hidden1[@]} + ${#hidden2[@]} ))
+  shopt -u dotglob nullglob
+  if (( total == 0 )); then
+    flux_log_info "Fetching llama.cpp submodule"
+    git -C "$repo_root" submodule update --init --recursive third_party/llama.cpp
+    return
+  fi
+  flux_log_warn "llama.cpp directory exists without git metadata; refreshing submodule"
+  local backup="${dir}.backup.$(date +%Y%m%d-%H%M%S)"
+  mv "$dir" "$backup"
+  flux_log_info "Backed up stale llama.cpp to $backup"
+  git -C "$repo_root" submodule update --init --recursive third_party/llama.cpp
+}
+
+if (( with_install )); then
+  "$bootstrap_dir/install_system_prereqs.sh"
+fi
+
+ensure_llama_submodule
+
 should_run_phase() {
   local force_flag="$1"; shift
   local phase="$1"; shift

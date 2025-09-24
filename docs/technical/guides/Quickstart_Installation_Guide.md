@@ -25,6 +25,12 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 QUICKSTART_WITH_INSTALL=1 ./scripts/quickstart.sh
 ```
 
+Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
+
+```bash
+./scripts/bootstrap/install_system_prereqs.sh --dry-run
+```
+
 ### Verfügbare Optionen
 
 #### Automatische Installation
