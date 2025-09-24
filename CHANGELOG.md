@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-25
+updated: 2025-09-24
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- DX: Quickstart prepare now validates core build tooling (cmake, C++ compiler, pkg-config/libcurl, ffmpeg) before running checks and auto-installs prerequisites by default (use `--no-install` to opt out). (Refs AGENTS.md)
 
 - Docs: Captured the conservative Warp-Core prototype rollout plan, linked it from the plans index, and logged a WASM retriever concept in Future Ideas for browser agents. (`docs/plans/Warp_Core_Prototype_Conservative_Plan.md`, `docs/plans/README.md`, `docs/FUTURE_IDEAS.md`) (Refs AGENTS.md)
 

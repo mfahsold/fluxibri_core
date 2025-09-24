@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Core
 summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-09-23
+updated: 2025-09-24
 ---
 
 # Fluxibri Core
@@ -58,6 +58,27 @@ Standard ist Bare‑Metal (energieeffizient, robust). Ein vorhandener System‑R
 For local clusters with self-signed certificates pass `--insecure` to the worker binaries.
 Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough. Quickstart already runs `mise settings add idiomatic_version_file_enable_tools python` so the version-file warning never chirps. Other helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. Quickstart now ensures Redis is available by reusing an existing system service on the configured port, or by starting a container on a free port and persisting `REDIS_PORT` in `.env.local`.
+
+### 🚀 **NEW: Fully Automated Installation**
+
+For a completely hands-free installation on a fresh Ubuntu system, use:
+
+```bash
+# Automatic dependency installation + full setup
+./scripts/quickstart.sh --launch
+
+# Just install dependencies (no build/test/launch)
+./scripts/quickstart.sh --prepare-only
+```
+
+This will automatically:
+- ✅ Detect and install missing system packages
+- ✅ Set up Go toolchain and build tools
+- ✅ Configure Redis and required services
+- ✅ Build llama.cpp and Fluxibri binaries
+- ✅ Launch the TUI for immediate use
+
+Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
 
 New essentials:
 - Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.

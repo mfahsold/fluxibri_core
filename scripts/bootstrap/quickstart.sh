@@ -18,7 +18,8 @@ run_preflight=1
 do_launch=0
 with_redis=${QUICKSTART_WITH_REDIS:-0}
 preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
-build_install_prereqs=1
+with_install=${QUICKSTART_WITH_INSTALL:-1}
+build_install_prereqs=${QUICKSTART_BUILD_INSTALL_PREREQS:-$with_install}
 build_check_env=1
 build_stack_images=1
 build_skip_cli=0
@@ -66,6 +67,8 @@ Usage: quickstart.sh [options]
   --launch            Launch the Fluxibri TUI after tests
   --no-launch         Do not launch the TUI (default)
   --with-redis        Start Redis as part of the build phase
+  --with-install      Automatically install missing system dependencies (default)
+  --no-install        Skip automatic prerequisite installation
   --force             Force all phases to run
   --force-prepare     Force the prepare phase
   --force-build       Force builds regardless of cache
@@ -88,6 +91,7 @@ Environment toggles:
   QUICKSTART_SKIP_PREFLIGHT=1  Skip TUI preflight
   QUICKSTART_SKIP_REDIS=1      Do not start Redis even if requested elsewhere
   QUICKSTART_WITH_REDIS=1      Start Redis during build
+  QUICKSTART_WITH_INSTALL=1    Automatically install missing system dependencies
   QUICKSTART_PREFLIGHT_STACK_BUILD=1  Build Docker images during preflight
   QUICKSTART_TEST_TIMEOUT=900  Quick test timeout (seconds)
   QUICKSTART_SMOKE_TIMEOUT=1800 Smoke test timeout (seconds)
@@ -179,6 +183,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-redis)
       with_redis=0
+      ;;
+    --with-install)
+      with_install=1
+      build_install_prereqs=1
+      ;;
+    --no-install)
+      with_install=0
+      build_install_prereqs=0
       ;;
     --force)
       force_prepare=1
@@ -328,6 +340,11 @@ if (( run_prepare )); then
   (( force_prepare )) && args+=(--force)
   [[ "${QUICKSTART_SKIP_VOICE:-0}" == "1" ]] && args+=(--skip-voice)
   [[ "${QUICKSTART_SKIP_CHECKS:-0}" == "1" ]] && args+=(--skip-checks)
+  if (( with_install )); then
+    args+=(--with-install)
+  else
+    args+=(--no-install)
+  fi
   "$qs_dir/prepare.sh" "${args[@]}"
 fi
 
