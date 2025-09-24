@@ -8,6 +8,15 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
+- Changed: Context tree stores per-leaf Y summaries, exposes `NearestTokens`,
+  and warpstore now seeds retrieval with the new summaries before falling back
+  to the legacy ID scan. Added focused tests to confirm the behaviour. (`pkg/contexttree/contexttree.go`,
+  `pkg/contexttree/contexttree_test.go`, `pkg/warpstore/store.go`) (Refs AGENTS.md)
+
+- Docs: Logged the Warp-Core implementation roadmap in the backlog and added a
+  status check to the deeper dive so the prototype’s gaps stay visible. (`docs/general/backlog.md`,
+  `docs/technical/concepts/Warp_Core_Deeper_Dive.md`) (Refs AGENTS.md)
+
 - Changed: Rebuilt the root `.gitignore` into toolchain sections (Go, Node,
   Python), runtime binaries, and model artefacts; added cache/temp directories
   while keeping the existing ML exceptions consistent. (`.gitignore`) (Refs

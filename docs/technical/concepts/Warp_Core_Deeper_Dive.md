@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Deeper Dive"
 summary: Exploring the internals behind the 120-word Warp-Core overview
-updated: 2028-07-28
+updated: 2025-09-24
 ---
 
 *A nimble hummingbird swoops closer to the glowing engine, eager to uncover every gear.*
@@ -68,7 +68,18 @@ for task := range inbox {
 
 **Takeaway:** The supervisor tunes GPU usage so the warp core stays energy efficient.
 
+## 5  Status Check (September 2025)
+
+*A candid glide shows which wings are still growing.*
+
+- **Phase 1 – Memvid storage:** PCA splitting and in-memory Y indexing exist, but residuals still land as PNG frames. MP4 serialisation, 4:2:0 downsampling, and the GPU decoder bindings remain open tasks.
+- **Phase 2 – Context refinement:** The √N tree compiles and now keeps per-leaf Y summaries with nearest-leaf helpers, yet there is no τ-threshold refinement or Cb/Cr decode path. Chat summarisation and long-context compression are also pending.
+- **Phase 3 – KV cache and prompts:** Retrieval hands Top-K IDs to the LLM without pre-filling caches or routing prompts based on query class.
+- **Phase 4 – Scheduling:** Honey Badger hooks reference multiplicative-weights and RL offloading, but PebbleScheduler gRPC surfaces and NVML-driven policies have not been wired in.
+- **Phase 5 – Tooling and docs:** External adapters (LangChain, LlamaIndex), end-to-end activation guides, and automated benchmarks are tracked in the backlog but not yet executed.
+
+**Takeaway:** The prototype proves the architecture, while storage, refinement, and scheduling still need implementation to realise the promised energy gains.
+
 ## Conclusion
 
 *With every part aligned, Fluxibri's warp core hums along, light on resources yet ready to scale.*
-

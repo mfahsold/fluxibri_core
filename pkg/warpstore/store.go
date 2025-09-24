@@ -173,7 +173,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		u2:         u2,
 		u3:         u3,
 		indexY:     indexY,
-		tree:       contexttree.BuildTree(ids),
+		tree:       contexttree.BuildTree(ids, indexY),
 	}
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
@@ -326,20 +326,47 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	if s.tree == nil {
 		return nil, fmt.Errorf("no context tree")
 	}
-	ids, err := s.Query(query, k)
-	if err != nil {
-		return nil, err
+	if k <= 0 {
+		return nil, fmt.Errorf("invalid k")
 	}
-	out := make([]int, 0, len(ids))
-	for _, id := range ids {
-		toks := s.tree.Retrieve(id)
-		if len(toks) > 0 {
-			out = append(out, toks[0])
-		} else {
-			out = append(out, id)
+	var yq float64
+	for i, v := range query {
+		if i < len(s.u1) {
+			yq += (float64(v) - s.mean[i]) * s.u1[i]
 		}
 	}
-	return out, nil
+	candidates := s.tree.NearestTokens(float32(yq), k)
+	if len(candidates) >= k {
+		return candidates[:k], nil
+	}
+	ids, err := s.Query(query, k)
+	if err != nil {
+		if len(candidates) > 0 {
+			return candidates, nil
+		}
+		return nil, err
+	}
+	seen := make(map[int]struct{}, len(candidates))
+	for _, tok := range candidates {
+		seen[tok] = struct{}{}
+	}
+	for _, id := range ids {
+		block := s.tree.Retrieve(id)
+		if len(block) == 0 {
+			continue
+		}
+		for _, tok := range block {
+			if _, ok := seen[tok]; ok {
+				continue
+			}
+			candidates = append(candidates, tok)
+			seen[tok] = struct{}{}
+			if len(candidates) == k {
+				return candidates, nil
+			}
+		}
+	}
+	return candidates, nil
 }
 
 // Save writes the store to its path using gob encoding.
@@ -419,7 +446,7 @@ func Load(path string) (*Store, error) {
 	for i := range ids {
 		ids[i] = i
 	}
-	s.tree = contexttree.BuildTree(ids)
+	s.tree = contexttree.BuildTree(ids, ds.IndexY)
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
