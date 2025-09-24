@@ -5,46 +5,127 @@
 package warpstore
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/gob"
+	"errors"
 	"fmt"
+	"math"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
+	"sync"
 
 	"github.com/mfahsold/llm_local/pkg/contexttree"
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/memvid"
 )
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
 type Store struct {
-	path   string
+	metaPath   string
+	videoPath  string
+	segmentDir string
+
 	mean   []float64
 	u1     []float64
 	u2     []float64
 	u3     []float64
 	indexY []float32
-	cbcr   [][2]float32
-	tree   *contexttree.HierarchicalContext
+
+	cbcrLocal [][2]float32
+	cacheMu   sync.RWMutex
+	cbcrCache map[int][2]float32
+
+	memvid      memvidAPI
+	memvidError error
+	memvidUsed  bool
+
+	tree *contexttree.HierarchicalContext
+}
+
+type memvidAPI interface {
+	Build() error
+	Load() error
+	Loaded() bool
+	Segment(idx int) string
+}
+
+var newMemvidStore = func(dir, videoPath string) memvidAPI {
+	return memvid.NewStore(dir, videoPath)
 }
 
 // diskStore mirrors Store with exported fields for gob encoding.
 type diskStore struct {
-	Mean   []float64
-	U1     []float64
-	U2     []float64
-	U3     []float64
-	IndexY []float32
-	Cbcr   [][2]float32
-	Count  int
+	Mean      []float64
+	U1        []float64
+	U2        []float64
+	U3        []float64
+	IndexY    []float32
+	Cbcr      [][2]float32
+	Count     int
+	Video     string
+	Segments  string
+	UseMemvid bool
 }
 
-// Build creates a new store from the given embeddings. This stub performs no
-// actual compression yet but keeps the API stable for future iterations.
+// BuildOptions configures how a warpstore is created.
+type BuildOptions struct {
+	MetaPath     string
+	VideoPath    string
+	SegmentDir   string
+	EnableMemvid bool
+	WarmCache    bool
+}
+
+// DefaultBuildOptions derives default paths and behaviour from the user-supplied
+// path. The metadata is written to the provided path while memvid artefacts are
+// stored next to it using deterministic suffixes.
+func DefaultBuildOptions(path string) BuildOptions {
+	base := path
+	if base == "" {
+		base = filepath.Join(os.TempDir(), "warpstore")
+	}
+	clean := base
+	if ext := filepath.Ext(base); ext != "" {
+		clean = strings.TrimSuffix(base, ext)
+	}
+	meta := path
+	if meta == "" {
+		meta = clean + ".warp.gob"
+	}
+	video := clean + ".warp.mp4"
+	segments := clean + "_warp_segments"
+	return BuildOptions{
+		MetaPath:     meta,
+		VideoPath:    video,
+		SegmentDir:   segments,
+		EnableMemvid: true,
+		WarmCache:    false,
+	}
+}
+
+// Build creates a new warpstore using the default options derived from path.
 func Build(path string, embeds [][]float32) (*Store, error) {
+	return BuildWithOptions(DefaultBuildOptions(path), embeds)
+}
+
+// BuildWithOptions allows callers to customise where metadata and residuals are
+// stored as well as whether the memvid pipeline should be exercised.
+func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
+	if len(embeds) == 0 {
+		return nil, errors.New("warpstore: no embeddings provided")
+	}
 	comps, err := pcaComponents(embeds, 3)
 	if err != nil {
 		return nil, err
 	}
 	mean := make([]float64, len(embeds[0]))
 	for _, e := range embeds {
+		if len(e) != len(mean) {
+			return nil, errors.New("warpstore: inconsistent embedding dimension")
+		}
 		for j, v := range e {
 			mean[j] += float64(v)
 		}
@@ -52,42 +133,150 @@ func Build(path string, embeds [][]float32) (*Store, error) {
 	for j := range mean {
 		mean[j] /= float64(len(embeds))
 	}
-	s := &Store{
-		path:   path,
-		mean:   mean,
-		u1:     comps[0],
-		indexY: make([]float32, len(embeds)),
-		cbcr:   make([][2]float32, len(embeds)),
-	}
+	u1 := comps[0]
+	var u2, u3 []float64
 	if len(comps) > 1 {
-		s.u2 = comps[1]
+		u2 = comps[1]
 	}
 	if len(comps) > 2 {
-		s.u3 = comps[2]
+		u3 = comps[2]
 	}
+	indexY := make([]float32, len(embeds))
+	pairs := make([][2]float32, len(embeds))
 	for i, e := range embeds {
 		var y, cb, cr float64
 		for j, v := range e {
 			val := float64(v) - mean[j]
-			if j < len(s.u1) {
-				y += val * s.u1[j]
+			if j < len(u1) {
+				y += val * u1[j]
 			}
-			if j < len(s.u2) {
-				cb += val * s.u2[j]
+			if len(u2) > 0 && j < len(u2) {
+				cb += val * u2[j]
 			}
-			if j < len(s.u3) {
-				cr += val * s.u3[j]
+			if len(u3) > 0 && j < len(u3) {
+				cr += val * u3[j]
 			}
 		}
-		s.indexY[i] = float32(y)
-		s.cbcr[i] = [2]float32{float32(cb), float32(cr)}
+		indexY[i] = float32(y)
+		pairs[i] = [2]float32{float32(cb), float32(cr)}
 	}
 	ids := make([]int, len(embeds))
 	for i := range ids {
 		ids[i] = i
 	}
-	s.tree = contexttree.BuildTree(ids)
-	return s, nil
+	store := &Store{
+		metaPath:   opts.MetaPath,
+		videoPath:  opts.VideoPath,
+		segmentDir: opts.SegmentDir,
+		mean:       mean,
+		u1:         u1,
+		u2:         u2,
+		u3:         u3,
+		indexY:     indexY,
+		tree:       contexttree.BuildTree(ids),
+	}
+	if !opts.EnableMemvid || opts.VideoPath == "" {
+		store.cbcrLocal = pairs
+		return store, nil
+	}
+	mem, err := persistResidualsToMemvid(opts.SegmentDir, opts.VideoPath, pairs)
+	if err != nil {
+		store.cbcrLocal = pairs
+		store.memvidError = err
+		logging.Logger.Sugar().Warnf("warpstore memvid disabled: %v", err)
+		return store, nil
+	}
+	store.memvid = mem
+	store.memvidUsed = true
+	if opts.WarmCache {
+		cache := make(map[int][2]float32, len(pairs))
+		for i, pair := range pairs {
+			cache[i] = pair
+		}
+		store.cbcrCache = cache
+	}
+	return store, nil
+}
+
+func (s *Store) getCbCr(id int) ([2]float32, error) {
+	if s == nil {
+		return [2]float32{}, errors.New("warpstore: nil store")
+	}
+	if id < 0 || id >= len(s.indexY) {
+		return [2]float32{}, fmt.Errorf("warpstore: id %d out of range", id)
+	}
+	if s.cbcrLocal != nil {
+		return s.cbcrLocal[id], nil
+	}
+	s.cacheMu.RLock()
+	if s.cbcrCache != nil {
+		if pair, ok := s.cbcrCache[id]; ok {
+			s.cacheMu.RUnlock()
+			return pair, nil
+		}
+	}
+	s.cacheMu.RUnlock()
+	if s.memvid == nil || !s.memvidUsed {
+		return [2]float32{}, errors.New("warpstore: residuals unavailable")
+	}
+	seg := s.memvid.Segment(id)
+	if strings.TrimSpace(seg) == "" {
+		return [2]float32{}, fmt.Errorf("warpstore: empty residual for id %d", id)
+	}
+	pair, err := decodeResidual(seg)
+	if err != nil {
+		return [2]float32{}, err
+	}
+	s.cacheMu.Lock()
+	if s.cbcrCache == nil {
+		s.cbcrCache = make(map[int][2]float32)
+	}
+	s.cbcrCache[id] = pair
+	s.cacheMu.Unlock()
+	return pair, nil
+}
+
+func persistResidualsToMemvid(segmentDir, videoPath string, pairs [][2]float32) (memvidAPI, error) {
+	if segmentDir == "" {
+		return nil, errors.New("warpstore: memvid segment directory not set")
+	}
+	if videoPath == "" {
+		return nil, errors.New("warpstore: memvid video path not set")
+	}
+	cleanDir := filepath.Clean(segmentDir)
+	if cleanDir == "" || cleanDir == "." {
+		return nil, fmt.Errorf("warpstore: unsafe segment directory %q", segmentDir)
+	}
+	if filepath.Dir(cleanDir) == cleanDir {
+		return nil, fmt.Errorf("warpstore: refusing to clean root directory %q", segmentDir)
+	}
+	if err := os.RemoveAll(segmentDir); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(segmentDir, 0o755); err != nil {
+		return nil, err
+	}
+	for i, pair := range pairs {
+		file := filepath.Join(segmentDir, fmt.Sprintf("%09d.txt", i))
+		if err := os.WriteFile(file, []byte(encodeResidual(pair)), 0o600); err != nil {
+			return nil, err
+		}
+	}
+	if dir := filepath.Dir(videoPath); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+	}
+	store := newMemvidStore(segmentDir, videoPath)
+	if err := store.Build(); err != nil {
+		return nil, err
+	}
+	if !store.Loaded() {
+		if err := store.Load(); err != nil {
+			return nil, err
+		}
+	}
+	return store, nil
 }
 
 // Query searches the Y-channel index and returns the candidate IDs. The
@@ -155,22 +344,45 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 
 // Save writes the store to its path using gob encoding.
 func (s *Store) Save() error {
-	if s.path == "" {
+	if s == nil {
+		return errors.New("warpstore: nil store")
+	}
+	if s.metaPath == "" {
 		return fmt.Errorf("no path")
 	}
-	f, err := os.Create(s.path)
+	if dir := filepath.Dir(s.metaPath); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(s.metaPath)
 	if err != nil {
 		return err
 	}
 	enc := gob.NewEncoder(f)
 	ds := diskStore{
-		Mean:   s.mean,
-		U1:     s.u1,
-		U2:     s.u2,
-		U3:     s.u3,
-		IndexY: s.indexY,
-		Cbcr:   s.cbcr,
-		Count:  len(s.indexY),
+		Mean:      s.mean,
+		U1:        s.u1,
+		U2:        s.u2,
+		U3:        s.u3,
+		IndexY:    s.indexY,
+		Count:     len(s.indexY),
+		Video:     s.videoPath,
+		Segments:  s.segmentDir,
+		UseMemvid: s.memvidUsed,
+	}
+	if s.cbcrLocal != nil {
+		ds.Cbcr = s.cbcrLocal
+	} else if s.cbcrCache != nil && len(s.cbcrCache) == len(s.indexY) {
+		ds.Cbcr = make([][2]float32, len(s.indexY))
+		for i := range ds.Cbcr {
+			pair, ok := s.cbcrCache[i]
+			if !ok {
+				ds.Cbcr = nil
+				break
+			}
+			ds.Cbcr[i] = pair
+		}
 	}
 	if err := enc.Encode(ds); err != nil {
 		_ = f.Close()
@@ -191,13 +403,17 @@ func Load(path string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{
-		path:   path,
-		mean:   ds.Mean,
-		u1:     ds.U1,
-		u2:     ds.U2,
-		u3:     ds.U3,
-		indexY: ds.IndexY,
-		cbcr:   ds.Cbcr,
+		metaPath:   path,
+		videoPath:  ds.Video,
+		segmentDir: ds.Segments,
+		mean:       ds.Mean,
+		u1:         ds.U1,
+		u2:         ds.U2,
+		u3:         ds.U3,
+		indexY:     ds.IndexY,
+	}
+	if len(ds.Cbcr) == len(ds.IndexY) && len(ds.Cbcr) > 0 {
+		s.cbcrLocal = ds.Cbcr
 	}
 	ids := make([]int, len(ds.IndexY))
 	for i := range ids {
@@ -207,6 +423,19 @@ func Load(path string) (*Store, error) {
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
+	if ds.UseMemvid && ds.Video != "" {
+		mem := newMemvidStore(ds.Segments, ds.Video)
+		if loadErr := mem.Load(); loadErr != nil {
+			s.memvidError = loadErr
+			logging.Logger.Sugar().Warnf("warpstore memvid load failed: %v", loadErr)
+		} else {
+			s.memvid = mem
+			s.memvidUsed = true
+		}
+	}
+	if s.cbcrLocal == nil && !s.memvidUsed {
+		return nil, errors.New("warpstore: no residual data available after load")
+	}
 	return s, nil
 }
 
@@ -215,9 +444,13 @@ func (s *Store) Decode(id int) []float32 {
 	if id < 0 || id >= len(s.indexY) {
 		return nil
 	}
+	pair, err := s.getCbCr(id)
+	if err != nil {
+		return nil
+	}
 	y := float64(s.indexY[id])
-	cb := float64(s.cbcr[id][0])
-	cr := float64(s.cbcr[id][1])
+	cb := float64(pair[0])
+	cr := float64(pair[1])
 	out := make([]float32, len(s.mean))
 	for j := range out {
 		val := s.mean[j]
@@ -233,4 +466,39 @@ func (s *Store) Decode(id int) []float32 {
 		out[j] = float32(val)
 	}
 	return out
+}
+
+// MemvidEnabled reports whether the store successfully persisted residuals in
+// the memvid backend.
+func (s *Store) MemvidEnabled() bool {
+	return s != nil && s.memvidUsed && s.memvid != nil
+}
+
+// MemvidError returns the last memvid-related error recorded during build or
+// load.
+func (s *Store) MemvidError() error {
+	if s == nil {
+		return errors.New("warpstore: nil store")
+	}
+	return s.memvidError
+}
+
+func encodeResidual(pair [2]float32) string {
+	buf := make([]byte, 8)
+	binary.LittleEndian.PutUint32(buf[0:4], math.Float32bits(pair[0]))
+	binary.LittleEndian.PutUint32(buf[4:8], math.Float32bits(pair[1]))
+	return base64.StdEncoding.EncodeToString(buf)
+}
+
+func decodeResidual(text string) ([2]float32, error) {
+	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(text))
+	if err != nil {
+		return [2]float32{}, err
+	}
+	if len(data) < 8 {
+		return [2]float32{}, errors.New("warpstore: residual payload too short")
+	}
+	cb := math.Float32frombits(binary.LittleEndian.Uint32(data[0:4]))
+	cr := math.Float32frombits(binary.LittleEndian.Uint32(data[4:8]))
+	return [2]float32{cb, cr}, nil
 }
