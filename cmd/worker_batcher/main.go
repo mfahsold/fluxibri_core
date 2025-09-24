@@ -22,6 +22,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 )
 
 type job struct {
@@ -39,16 +40,23 @@ type worker struct {
 	consumer  string
 	svc       llmservice.Service
 	cache     map[string]string
+	threads   int
 	batchSize int
 	pending   bool
+	block     time.Duration
+	backoff   *workerutil.ExponentialBackoff
 }
 
-func newWorker(rdb *redis.Client, queue, group, consumer string, svc llmservice.Service, bs int) *worker {
+func newWorker(rdb *redis.Client, queue, group, consumer string, svc llmservice.Service, threads int, block time.Duration, bs int) *worker {
 	if bs < 1 {
 		bs = 1
 	}
+	if block <= 0 {
+		block = time.Second
+	}
 	return &worker{rdb: rdb, queue: queue, group: group, consumer: consumer, svc: svc,
-		cache: make(map[string]string), batchSize: bs, pending: true}
+		cache: make(map[string]string), threads: threads, batchSize: bs, pending: true,
+		block: block, backoff: workerutil.NewExponentialBackoff(200*time.Millisecond, block)}
 }
 
 func (w *worker) enqueue(ctx context.Context, j job) error {
@@ -81,7 +89,7 @@ func (w *worker) dequeueBatch(ctx context.Context) ([]job, []string, error) {
 		Consumer: w.consumer,
 		Streams:  []string{w.queue, id},
 		Count:    int64(w.batchSize),
-		Block:    time.Second,
+		Block:    w.block,
 	}).Result()
 	if err != nil {
 		if err == redis.Nil {
@@ -121,7 +129,7 @@ func (w *worker) generateBatch(prompts []string) ([]string, error) {
 	outs := make([]string, len(prompts))
 	for i, p := range prompts {
 		var parts []string
-		err := w.svc.Generate(p, llmservice.GenerateOptions{}, func(tok string) bool {
+		err := w.svc.Generate(p, llmservice.GenerateOptions{Threads: w.threads}, func(tok string) bool {
 			parts = append(parts, tok)
 			return true
 		})
@@ -183,11 +191,21 @@ func (w *worker) run(ctx context.Context) {
 		jobs, ids, err := w.dequeueBatch(ctx)
 		if err != nil {
 			if err == redis.Nil {
+				if w.backoff != nil {
+					w.backoff.Reset()
+				}
 				continue
 			}
 			logging.Logger.Sugar().Errorf("dequeue: %v", err)
-			time.Sleep(time.Second)
+			if w.backoff != nil {
+				time.Sleep(w.backoff.Next())
+			} else {
+				time.Sleep(time.Second)
+			}
 			continue
+		}
+		if w.backoff != nil {
+			w.backoff.Reset()
 		}
 		if len(jobs) == 0 {
 			continue
@@ -228,6 +246,9 @@ func RunE() error {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Shutdown()
+
+	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
+	workerutil.ApplyThreadHints(threads)
 
 	addr := os.Getenv("REDIS_ADDR")
 	if addr == "" {
@@ -271,7 +292,8 @@ func RunE() error {
 		}
 	}
 
-	wk := newWorker(rdb, queue, group, consumer, svc, bs)
+	block := config.RedisStreamBlock()
+	wk := newWorker(rdb, queue, group, consumer, svc, threads, block, bs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go wk.run(ctx)

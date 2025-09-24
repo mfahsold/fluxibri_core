@@ -8,9 +8,24 @@ updated: 2025-09-24
 
 ## [Unreleased]
 
-- Changed: Context tree stores per-leaf Y summaries, exposes `NearestTokens`,
-  and warpstore now seeds retrieval with the new summaries before falling back
-  to the legacy ID scan. Added focused tests to confirm the behaviour. (`pkg/contexttree/contexttree.go`,
+- Feature: Warpstore streams the luminance index to `.warp.y.bin` with a
+  matching `.sha256` parity file, verifies segment hashes on load, and ships
+  tests that fail fast when metadata or residual artefacts drift; the context
+  builder cleanup now removes the new snapshot files alongside MP4 segments.
+  (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`,
+  `cmd/context_builder/main.go`) (Refs AGENTS.md)
+
+- Docs: Logged the September 2025 Warp-Core status and GPU-first roadmap, and
+  marked the new integrity work inside the backlog so the MP4 + CUDA priorities
+  stay visible. (`docs/general/backlog.md`,
+  `docs/technical/concepts/Warp_Core_Architecture.md`) (Refs AGENTS.md)
+
+- Changed: Unified worker thread policies and stream polling backoff across simple/big/batcher workers, introduced configurable `REDIS_STREAM_BLOCK_MS`, and moved the voice worker onto Redis consumer groups to reduce idle wake-ups. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `cmd/worker_batcher/main.go`, `pkg/voiceworker/worker.go`, `pkg/config/config.go`) (Refs AGENTS.md)
+
+- Changed: Context tree now surfaces scored candidates with τ-threshold flags,
+  and warpstore records those refinement hints while exposing the last
+  candidate set plus a configurable threshold. Retrieval still falls back to
+  the legacy ID scan for coverage. (`pkg/contexttree/contexttree.go`,
   `pkg/contexttree/contexttree_test.go`, `pkg/warpstore/store.go`) (Refs AGENTS.md)
 
 - Docs: Logged the Warp-Core implementation roadmap in the backlog and added a

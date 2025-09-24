@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -83,5 +84,59 @@ func TestStartHeartbeatLogs(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected heartbeat log with error, got %q", buf.String())
+	}
+}
+
+func TestWorkerThreadCountEnergyMode(t *testing.T) {
+	defaultCPU := runtime.NumCPU()
+	if defaultCPU < 2 {
+		t.Skip("requires >=2 CPUs to evaluate eco cap")
+	}
+	t.Setenv("ENERGY_MODE", "eco")
+	t.Setenv("WORKER_THREADS", "")
+	threads, explicit := WorkerThreadCount("WORKER_THREADS")
+	if explicit {
+		t.Fatalf("expected implicit thread count when env is empty")
+	}
+	if threads > defaultCPU/2 && defaultCPU/2 > 0 {
+		t.Fatalf("expected eco cap <= %d, got %d", defaultCPU/2, threads)
+	}
+
+	t.Setenv("WORKER_THREADS", "4")
+	threads, explicit = WorkerThreadCount("WORKER_THREADS")
+	if !explicit {
+		t.Fatalf("expected explicit flag when env provided")
+	}
+	if threads != 4 {
+		t.Fatalf("expected threads=4, got %d", threads)
+	}
+
+	t.Setenv("WORKER_THREADS", "0")
+	threads, explicit = WorkerThreadCount("WORKER_THREADS")
+	if !explicit {
+		t.Fatalf("WORKER_THREADS=0 should still be explicit")
+	}
+	if threads != defaultCPU {
+		t.Fatalf("expected runtime CPU count %d when WORKER_THREADS=0, got %d", defaultCPU, threads)
+	}
+}
+
+func TestExponentialBackoff(t *testing.T) {
+	b := NewExponentialBackoff(100*time.Millisecond, 400*time.Millisecond)
+	delay1 := b.Next()
+	if delay1 != 100*time.Millisecond {
+		t.Fatalf("expected first delay 100ms, got %v", delay1)
+	}
+	delay2 := b.Next()
+	if delay2 != 200*time.Millisecond {
+		t.Fatalf("expected second delay 200ms, got %v", delay2)
+	}
+	delay3 := b.Next()
+	if delay3 != 400*time.Millisecond {
+		t.Fatalf("expected capped delay 400ms, got %v", delay3)
+	}
+	b.Reset()
+	if resetDelay := b.Next(); resetDelay != 100*time.Millisecond {
+		t.Fatalf("expected reset delay 100ms, got %v", resetDelay)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -57,6 +58,43 @@ func TestSaveLoadDecode(t *testing.T) {
 	vec := s2.Decode(1)
 	if len(vec) != 2 || vec[1] == 0 {
 		t.Fatalf("decode failed: %v", vec)
+	}
+}
+
+func TestSavePersistsIndexSnapshot(t *testing.T) {
+	embeds := [][]float32{{1, 2}, {2, 4}, {3, 6}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if err := store.Save(); err != nil {
+		t.Fatalf("save err: %v", err)
+	}
+	info, err := os.Stat(opts.IndexPath)
+	if err != nil {
+		t.Fatalf("index snapshot missing: %v", err)
+	}
+	if want := int64(len(embeds) * 4); info.Size() != want {
+		t.Fatalf("unexpected snapshot size: got %d want %d", info.Size(), want)
+	}
+	hashBytes, err := os.ReadFile(opts.IndexPath + ".sha256")
+	if err != nil {
+		t.Fatalf("hash file missing: %v", err)
+	}
+	if trimmed := strings.TrimSpace(string(hashBytes)); trimmed == "" {
+		t.Fatalf("hash file empty")
+	}
+	if _, err := Load(opts.MetaPath); err != nil {
+		t.Fatalf("load should succeed: %v", err)
+	}
+	if err := os.WriteFile(opts.IndexPath, []byte{1, 2, 3, 4}, 0o600); err != nil {
+		t.Fatalf("failed to tamper snapshot: %v", err)
+	}
+	if _, err := Load(opts.MetaPath); err == nil {
+		t.Fatalf("expected load failure after snapshot tamper")
 	}
 }
 
@@ -199,6 +237,41 @@ func TestLoadFailsWhenMemvidUnavailable(t *testing.T) {
 	}
 	if _, err := Load(opts.MetaPath); err == nil {
 		t.Fatalf("expected load to fail when memvid cannot be restored")
+	}
+}
+
+func TestLoadFailsOnSegmentHashMismatch(t *testing.T) {
+	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		return newFakeMemvidStore(segmentDir, videoPath)
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if !store.MemvidEnabled() {
+		t.Fatalf("expected memvid to be enabled")
+	}
+	if err := store.Save(); err != nil {
+		t.Fatalf("save err: %v", err)
+	}
+	entries, err := os.ReadDir(opts.SegmentDir)
+	if err != nil {
+		t.Fatalf("segment dir missing: %v", err)
+	}
+	if len(entries) == 0 {
+		t.Fatalf("expected segment files")
+	}
+	target := filepath.Join(opts.SegmentDir, entries[0].Name())
+	if err := os.WriteFile(target, []byte("corrupt"), 0o600); err != nil {
+		t.Fatalf("failed to corrupt segment: %v", err)
+	}
+	if _, err := Load(opts.MetaPath); err == nil {
+		t.Fatalf("expected load failure after segment corruption")
 	}
 }
 

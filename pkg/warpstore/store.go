@@ -5,11 +5,16 @@
 package warpstore
 
 import (
+	"bufio"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/gob"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -27,6 +32,8 @@ type Store struct {
 	metaPath   string
 	videoPath  string
 	segmentDir string
+	indexPath  string
+	indexHash  string
 
 	mean   []float64
 	u1     []float64
@@ -37,6 +44,10 @@ type Store struct {
 	cbcrLocal [][2]float32
 	cacheMu   sync.RWMutex
 	cbcrCache map[int][2]float32
+
+	refineThreshold float32
+	candMu          sync.RWMutex
+	lastCandidates  []contexttree.Candidate
 
 	memvid      memvidAPI
 	memvidError error
@@ -58,16 +69,20 @@ var newMemvidStore = func(dir, videoPath string) memvidAPI {
 
 // diskStore mirrors Store with exported fields for gob encoding.
 type diskStore struct {
-	Mean      []float64
-	U1        []float64
-	U2        []float64
-	U3        []float64
-	IndexY    []float32
-	Cbcr      [][2]float32
-	Count     int
-	Video     string
-	Segments  string
-	UseMemvid bool
+	Mean            []float64
+	U1              []float64
+	U2              []float64
+	U3              []float64
+	IndexY          []float32
+	Cbcr            [][2]float32
+	Count           int
+	Video           string
+	Segments        string
+	UseMemvid       bool
+	RefineThreshold float32
+	IndexSnapshot   string
+	IndexHash       string
+	SegmentHash     string
 }
 
 // BuildOptions configures how a warpstore is created.
@@ -75,6 +90,7 @@ type BuildOptions struct {
 	MetaPath     string
 	VideoPath    string
 	SegmentDir   string
+	IndexPath    string
 	EnableMemvid bool
 	WarmCache    bool
 }
@@ -97,10 +113,12 @@ func DefaultBuildOptions(path string) BuildOptions {
 	}
 	video := clean + ".warp.mp4"
 	segments := clean + "_warp_segments"
+	indexPath := clean + ".warp.y.bin"
 	return BuildOptions{
 		MetaPath:     meta,
 		VideoPath:    video,
 		SegmentDir:   segments,
+		IndexPath:    indexPath,
 		EnableMemvid: true,
 		WarmCache:    false,
 	}
@@ -165,15 +183,17 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		ids[i] = i
 	}
 	store := &Store{
-		metaPath:   opts.MetaPath,
-		videoPath:  opts.VideoPath,
-		segmentDir: opts.SegmentDir,
-		mean:       mean,
-		u1:         u1,
-		u2:         u2,
-		u3:         u3,
-		indexY:     indexY,
-		tree:       contexttree.BuildTree(ids, indexY),
+		metaPath:        opts.MetaPath,
+		videoPath:       opts.VideoPath,
+		segmentDir:      opts.SegmentDir,
+		indexPath:       opts.IndexPath,
+		mean:            mean,
+		u1:              u1,
+		u2:              u2,
+		u3:              u3,
+		indexY:          indexY,
+		refineThreshold: 0.35,
+		tree:            contexttree.BuildTree(ids, indexY),
 	}
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
@@ -335,38 +355,105 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 			yq += (float64(v) - s.mean[i]) * s.u1[i]
 		}
 	}
-	candidates := s.tree.NearestTokens(float32(yq), k)
-	if len(candidates) >= k {
-		return candidates[:k], nil
+	leafCands := s.tree.Candidates(float32(yq), k, s.refineThreshold)
+	s.recordCandidates(leafCands)
+	seen := make(map[int]struct{}, k)
+	result := make([]int, 0, k)
+	for _, cand := range leafCands {
+		for _, tok := range cand.Tokens {
+			if _, ok := seen[tok]; ok {
+				continue
+			}
+			result = append(result, tok)
+			seen[tok] = struct{}{}
+			if len(result) == k {
+				return result, nil
+			}
+		}
 	}
 	ids, err := s.Query(query, k)
 	if err != nil {
-		if len(candidates) > 0 {
-			return candidates, nil
+		if len(result) > 0 {
+			return result, nil
 		}
 		return nil, err
-	}
-	seen := make(map[int]struct{}, len(candidates))
-	for _, tok := range candidates {
-		seen[tok] = struct{}{}
 	}
 	for _, id := range ids {
 		block := s.tree.Retrieve(id)
 		if len(block) == 0 {
 			continue
 		}
+		added := make([]int, 0, len(block))
 		for _, tok := range block {
 			if _, ok := seen[tok]; ok {
 				continue
 			}
-			candidates = append(candidates, tok)
+			result = append(result, tok)
+			added = append(added, tok)
 			seen[tok] = struct{}{}
-			if len(candidates) == k {
-				return candidates, nil
+			if len(result) == k {
+				break
 			}
 		}
+		if len(added) > 0 {
+			distance := float32(math.Abs(float64(float32(yq) - s.indexY[id])))
+			fallbackCand := contexttree.Candidate{
+				LeafID:       id,
+				Tokens:       append([]int(nil), added...),
+				MeanY:        s.indexY[id],
+				Distance:     distance,
+				ShouldRefine: s.refineThreshold > 0 && distance > s.refineThreshold,
+			}
+			s.appendFallbackCandidate(fallbackCand)
+		}
+		if len(result) == k {
+			return result, nil
+		}
 	}
-	return candidates, nil
+	return result, nil
+}
+
+func (s *Store) recordCandidates(c []contexttree.Candidate) {
+	s.candMu.Lock()
+	defer s.candMu.Unlock()
+	s.lastCandidates = append([]contexttree.Candidate(nil), c...)
+}
+
+func (s *Store) appendFallbackCandidate(c contexttree.Candidate) {
+	s.candMu.Lock()
+	defer s.candMu.Unlock()
+	s.lastCandidates = append(s.lastCandidates, c)
+}
+
+// LastCandidates returns the most recent candidate metadata recorded during
+// RetrieveTokens. Callers receive a copy to keep internal state immutable.
+func (s *Store) LastCandidates() []contexttree.Candidate {
+	s.candMu.RLock()
+	defer s.candMu.RUnlock()
+	if len(s.lastCandidates) == 0 {
+		return nil
+	}
+	out := make([]contexttree.Candidate, len(s.lastCandidates))
+	copy(out, s.lastCandidates)
+	return out
+}
+
+// SetRefineThreshold updates the similarity threshold that determines when a
+// candidate should trigger Cb/Cr refinement.
+func (s *Store) SetRefineThreshold(threshold float32) {
+	s.candMu.Lock()
+	defer s.candMu.Unlock()
+	if threshold < 0 {
+		threshold = 0
+	}
+	s.refineThreshold = threshold
+}
+
+// RefineThreshold returns the currently configured refinement threshold.
+func (s *Store) RefineThreshold() float32 {
+	s.candMu.RLock()
+	defer s.candMu.RUnlock()
+	return s.refineThreshold
 }
 
 // Save writes the store to its path using gob encoding.
@@ -382,21 +469,34 @@ func (s *Store) Save() error {
 			return err
 		}
 	}
+	indexHash, err := writeIndexSnapshot(s.indexPath, s.indexY)
+	if err != nil {
+		return err
+	}
+	s.indexHash = indexHash
+	segmentHash, err := computeSegmentHash(s.segmentDir)
+	if err != nil {
+		return err
+	}
 	f, err := os.Create(s.metaPath)
 	if err != nil {
 		return err
 	}
 	enc := gob.NewEncoder(f)
 	ds := diskStore{
-		Mean:      s.mean,
-		U1:        s.u1,
-		U2:        s.u2,
-		U3:        s.u3,
-		IndexY:    s.indexY,
-		Count:     len(s.indexY),
-		Video:     s.videoPath,
-		Segments:  s.segmentDir,
-		UseMemvid: s.memvidUsed,
+		Mean:            s.mean,
+		U1:              s.u1,
+		U2:              s.u2,
+		U3:              s.u3,
+		IndexY:          s.indexY,
+		Count:           len(s.indexY),
+		Video:           s.videoPath,
+		Segments:        s.segmentDir,
+		UseMemvid:       s.memvidUsed,
+		RefineThreshold: s.RefineThreshold(),
+		IndexSnapshot:   s.indexPath,
+		IndexHash:       indexHash,
+		SegmentHash:     segmentHash,
 	}
 	if s.cbcrLocal != nil {
 		ds.Cbcr = s.cbcrLocal
@@ -430,14 +530,20 @@ func Load(path string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{
-		metaPath:   path,
-		videoPath:  ds.Video,
-		segmentDir: ds.Segments,
-		mean:       ds.Mean,
-		u1:         ds.U1,
-		u2:         ds.U2,
-		u3:         ds.U3,
-		indexY:     ds.IndexY,
+		metaPath:        path,
+		videoPath:       ds.Video,
+		segmentDir:      ds.Segments,
+		indexPath:       ds.IndexSnapshot,
+		indexHash:       ds.IndexHash,
+		mean:            ds.Mean,
+		u1:              ds.U1,
+		u2:              ds.U2,
+		u3:              ds.U3,
+		indexY:          ds.IndexY,
+		refineThreshold: 0.35,
+	}
+	if ds.RefineThreshold > 0 {
+		s.refineThreshold = ds.RefineThreshold
 	}
 	if len(ds.Cbcr) == len(ds.IndexY) && len(ds.Cbcr) > 0 {
 		s.cbcrLocal = ds.Cbcr
@@ -449,6 +555,18 @@ func Load(path string) (*Store, error) {
 	s.tree = contexttree.BuildTree(ids, ds.IndexY)
 	if err := f.Close(); err != nil {
 		return nil, err
+	}
+	if err := verifyIndexSnapshot(s.indexPath, s.indexHash, len(ds.IndexY)); err != nil {
+		return nil, err
+	}
+	if ds.SegmentHash != "" && ds.Segments != "" {
+		hash, err := computeSegmentHash(ds.Segments)
+		if err != nil {
+			return nil, err
+		}
+		if hash != ds.SegmentHash {
+			return nil, fmt.Errorf("warpstore: segment parity mismatch for %s", ds.Segments)
+		}
 	}
 	if ds.UseMemvid && ds.Video != "" {
 		mem := newMemvidStore(ds.Segments, ds.Video)
@@ -508,6 +626,135 @@ func (s *Store) MemvidError() error {
 		return errors.New("warpstore: nil store")
 	}
 	return s.memvidError
+}
+
+func writeIndexSnapshot(path string, values []float32) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	hash := sha256.New()
+	buf := make([]byte, 4)
+	for _, v := range values {
+		binary.LittleEndian.PutUint32(buf, math.Float32bits(v))
+		if _, err := f.Write(buf); err != nil {
+			return "", err
+		}
+		if _, err := hash.Write(buf); err != nil {
+			return "", err
+		}
+	}
+	if err := f.Sync(); err != nil {
+		return "", err
+	}
+	sum := hex.EncodeToString(hash.Sum(nil))
+	if err := os.WriteFile(path+".sha256", []byte(sum), 0o600); err != nil {
+		return "", err
+	}
+	return sum, nil
+}
+
+func verifyIndexSnapshot(path, expectedHash string, expectedCount int) error {
+	if path == "" || expectedHash == "" {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	reader := bufio.NewReader(f)
+	hash := sha256.New()
+	buf := make([]byte, 4)
+	count := 0
+	for {
+		if _, err := io.ReadFull(reader, buf); err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if errors.Is(err, io.ErrUnexpectedEOF) {
+				return fmt.Errorf("warpstore: index snapshot truncated: %w", err)
+			}
+			return err
+		}
+		count++
+		if _, err := hash.Write(buf); err != nil {
+			return err
+		}
+	}
+	if expectedCount >= 0 && count != expectedCount {
+		return fmt.Errorf("warpstore: index snapshot entries mismatch: got %d expected %d", count, expectedCount)
+	}
+	sum := hex.EncodeToString(hash.Sum(nil))
+	if sum != expectedHash {
+		return fmt.Errorf("warpstore: index snapshot hash mismatch: got %s expected %s", sum, expectedHash)
+	}
+	if data, err := os.ReadFile(path + ".sha256"); err == nil {
+		if strings.TrimSpace(string(data)) != sum {
+			return fmt.Errorf("warpstore: index snapshot hash file mismatch for %s", path)
+		}
+	}
+	return nil
+}
+
+func computeSegmentHash(dir string) (string, error) {
+	if dir == "" {
+		return "", nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	hash := sha256.New()
+	buf := make([]byte, 32*1024)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if _, err := hash.Write([]byte(entry.Name())); err != nil {
+			return "", err
+		}
+		file := filepath.Join(dir, entry.Name())
+		f, err := os.Open(file)
+		if err != nil {
+			return "", err
+		}
+		for {
+			n, err := f.Read(buf)
+			if n > 0 {
+				if _, werr := hash.Write(buf[:n]); werr != nil {
+					_ = f.Close()
+					return "", werr
+				}
+			}
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				_ = f.Close()
+				return "", err
+			}
+		}
+		if err := f.Close(); err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func encodeResidual(pair [2]float32) string {

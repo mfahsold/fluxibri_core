@@ -176,6 +176,23 @@ func TestRedisPubSubTimeoutEnv(t *testing.T) {
 	}
 }
 
+func TestRedisStreamBlock(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if RedisStreamBlock() != 5*time.Second {
+		t.Fatalf("expected default 5s block, got %v", RedisStreamBlock())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_STREAM_BLOCK_MS", "1200")
+	Load()
+	if RedisStreamBlock() != 1200*time.Millisecond {
+		t.Fatalf("expected 1.2s block, got %v", RedisStreamBlock())
+	}
+}
+
 func TestGRPCCertFileEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

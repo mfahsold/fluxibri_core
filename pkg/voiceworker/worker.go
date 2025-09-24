@@ -21,6 +21,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/voice"
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 )
 
 // Options configures the voice worker runtime.
@@ -155,38 +156,76 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 
-	lastID := "0"
+	consumer := os.Getenv("CONSUMER_NAME")
+	if consumer == "" {
+		consumer = fmt.Sprintf("%s-%d", opt.Name, os.Getpid())
+	}
+	group := "voice-" + strings.TrimPrefix(opt.Name, "worker_")
+	if err := rdb.XGroupCreateMkStream(ctx, queue, group, "0").Err(); err != nil {
+		if !strings.Contains(err.Error(), "BUSYGROUP") {
+			return fmt.Errorf("voice worker: create group: %w", err)
+		}
+	}
+	streamBlock := cfgpkg.RedisStreamBlock()
+	if streamBlock <= 0 {
+		streamBlock = time.Second
+	}
+	readTimeout := streamBlock + cfgpkg.RedisPubSubTimeout()
+	if readTimeout < streamBlock {
+		readTimeout = streamBlock + time.Second
+	}
+	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, streamBlock)
+	pending := true
+
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
-		res, err := rdb.XRead(ctx, &redis.XReadArgs{
-			Streams: []string{queue, lastID},
-			Count:   1,
-			Block:   time.Second,
+		id := ">"
+		if pending {
+			id = "0"
+		}
+		ctxRead, cancel := context.WithTimeout(ctx, readTimeout)
+		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
+			Group:    group,
+			Consumer: consumer,
+			Streams:  []string{queue, id},
+			Count:    1,
+			Block:    streamBlock,
 		}).Result()
+		cancel()
 		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, redis.Nil) {
+			if errors.Is(err, context.DeadlineExceeded) {
+				readBackoff.Reset()
+				continue
+			}
+			if err == redis.Nil {
+				readBackoff.Reset()
+				if pending {
+					pending = false
+				}
 				continue
 			}
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			return fmt.Errorf("voice worker: xread: %w", err)
+			logging.Logger.Sugar().Errorf("voice worker: xreadgroup: %v", err)
+			time.Sleep(readBackoff.Next())
+			continue
 		}
+		readBackoff.Reset()
 		for _, stream := range res {
 			for _, msg := range stream.Messages {
-				lastID = msg.ID
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XDel(ctx, queue, msg.ID)
+					rdb.XAck(ctx, queue, group, msg.ID)
 					continue
 				}
 				var job voice.Job
 				if json.Unmarshal([]byte(val), &job) != nil || job.JobID == "" {
-					rdb.XDel(ctx, queue, msg.ID)
+					rdb.XAck(ctx, queue, group, msg.ID)
 					continue
 				}
 				start := time.Now()
@@ -201,20 +240,20 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					label = "worker_voice"
 				}
 				timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(label))
-				result, err := pipe.Process(jobCtx, job)
+				result, procErr := pipe.Process(jobCtx, job)
 				timer.ObserveDuration()
-				if err == nil {
+				if procErr == nil {
 					streamSegments(jobCtx, rdb, job.JobID, result)
 				}
 				cancelJob()
 				wakeTime := wakeTimeFromJob(job, wake)
-				if err != nil {
-					logger.Errorf("voice job %s failed: %v", job.JobID, err)
-					payload := map[string]any{"error": err.Error()}
+				if procErr != nil {
+					logger.Errorf("voice job %s failed: %v", job.JobID, procErr)
+					payload := map[string]any{"error": procErr.Error()}
 					saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
 					saveResult(saveCtx, rdb, job.JobID, payload, label)
 					cancelSave()
-					rdb.Publish(ctx, streamKey(job.JobID), fmt.Sprintf("[error] %s", err.Error()))
+					rdb.Publish(ctx, streamKey(job.JobID), fmt.Sprintf("[error] %s", procErr.Error()))
 				} else {
 					payload := map[string]any{"output": result.Transcript, "duration_ms": time.Since(start).Milliseconds()}
 					if len(result.Segments) > 0 {
@@ -232,7 +271,8 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					cancelSave()
 					rdb.Publish(ctx, streamKey(job.JobID), "[DONE]")
 				}
-				rdb.XDel(ctx, queue, msg.ID)
+				rdb.XAck(ctx, queue, group, msg.ID)
+				pending = false
 			}
 		}
 	}

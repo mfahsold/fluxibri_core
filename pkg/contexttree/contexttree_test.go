@@ -28,4 +28,14 @@ func TestBuildAndRetrieve(t *testing.T) {
 	if len(nearest) != 3 || nearest[0] != 4 {
 		t.Fatalf("nearest tokens mismatch: %v", nearest)
 	}
+	cands := hc.Candidates(5.5, 2, 0.25)
+	if len(cands) != 2 {
+		t.Fatalf("expected 2 candidates, got %d", len(cands))
+	}
+	if cands[0].ShouldRefine {
+		t.Fatalf("first candidate should not require refinement: %+v", cands[0])
+	}
+	if !cands[1].ShouldRefine {
+		t.Fatalf("second candidate should require refinement: %+v", cands[1])
+	}
 }

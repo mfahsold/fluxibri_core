@@ -91,6 +91,8 @@ other test settings.
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 |                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
+| `REDIS_STREAM_BLOCK_MS`| Milliseconds `XREADGROUP` calls block while waiting for new entries (default `5000`).  |
+|                        | Increase to reduce idle wake-ups; use `config.RedisStreamBlock()` for the parsed value.|
 | `REDIS_POOL_SIZE`      | Maximum idle connections per client; defaults to `100`                                  |
 | `REDIS_POOL_TIMEOUT_MS`| Milliseconds to wait for a free slot; defaults to `30000`                              |
 A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
