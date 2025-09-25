@@ -29,6 +29,8 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 
 Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpeg, enabling hardware decode experiments. Next work pushes toward unified device paths (CUDA, VAAPI, QSV, AMF, Vulkan Video) and a two-stage retrieval flow that keeps chroma decode optional.
 
+- 2025-09-24 — PoC: Tagged CUDA zero-copy HW decode using FFmpeg `AVHWDeviceContext` added with a small CLI (`memvid_hwprobe`) to validate device decode without host transfers.
+
 - **Priority threads**
   - Align FFmpeg invocations with NVDEC/NVENC, oneVPL/QSV, AMF/AMA, and early Vulkan Video extensions so Memvid shards play everywhere.
   - Keep ANN on the Y plane (FAISS IVF-PQ/OPQ on GPU) and defer Cb/Cr work to NPP-based refinement kernels.

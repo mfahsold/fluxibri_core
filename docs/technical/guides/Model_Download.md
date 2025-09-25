@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via `./fluxibri model env`.
-updated: 2025-07-21
+updated: 2025-09-25
 ---
 
 # Downloading Models
@@ -153,13 +153,32 @@ update will fail. A log entry highlights updates and the
 
 ## Optional: Hugging Face CLI
 
-Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Install the `huggingface-cli` package via `apt` to avoid pip issues:
+Ubuntu 23+ mark the system Python as externally managed (PEP 668). Prefer a distro
+package when available, otherwise use pipx:
 
 ```bash
-sudo apt install huggingface-hub
+# Debian/Ubuntu (when available)
+sudo apt-get update && sudo apt-get install -y python3-huggingface-hub
+
+# Fallback (cross‑platform)
+pipx install huggingface_hub
+pipx ensurepath  # re-login or open a new shell afterwards
 ```
 
-The helper script `scripts/setup_hf_cli.sh` automates this step and prints the installed version. Once available, run `huggingface-cli login` to set up your token. `./fluxibri model env` detects the stored token automatically when `HF_TOKEN` is not set.
+You can also run the helper:
+
+```bash
+bash scripts/bootstrap/setup_hf_cli.sh
+```
+
+Once installed, authenticate:
+
+```bash
+huggingface-cli login   # or: hf auth login
+huggingface-cli whoami  # or: hf auth whoami
+```
+
+`./fluxibri model env` also works without the CLI when `HF_TOKEN` is set.
 
 
 ### Faster Hub Downloads
@@ -257,5 +276,4 @@ huggingface-cli download unsloth/gemma-3n-E2B-it-GGUF --filename gemma-3n-E2B-it
 ```
 
 Takeaway: increase the timeout or use `hf_transfer` when network hiccups interrupt large model downloads.
-
 
