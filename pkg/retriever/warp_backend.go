@@ -8,8 +8,11 @@ package retriever
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/mfahsold/llm_local/pkg/embedding"
 	"github.com/mfahsold/llm_local/pkg/logging"
@@ -26,6 +29,7 @@ type warpBackend struct {
 	refineInflate int
 	useTree       bool
 	refineAuto    bool
+	autoRefineMargin float32
 }
 
 // newWarpBackend loads the warpstore from WARP_PATH.
@@ -59,9 +63,23 @@ func newWarpBackend() Backend {
 	}
 	useTree := envBool("WARP_USE_TREE", !refine)
 	refineAuto := envBool("WARP_REFINE_AUTO", false)
+	margin := float32(0.12)
+	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_MARGIN")); v != "" {
+		if f, err := strconv.ParseFloat(v, 32); err == nil && f >= 0 {
+			margin = float32(f)
+		}
+	}
 
 	emb := embedding.NewPhiMini(embedding.DefaultEndpoint).Encode
-	return &warpBackend{store: store, embed: emb, refineEnabled: refine, refineInflate: inflate, useTree: useTree, refineAuto: refineAuto}
+	return &warpBackend{
+		store:            store,
+		embed:            emb,
+		refineEnabled:   refine,
+		refineInflate:   inflate,
+		useTree:         useTree,
+		refineAuto:      refineAuto,
+		autoRefineMargin: margin,
+	}
 }
 
 func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
@@ -70,6 +88,7 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 		return nil, err
 	}
 	var ids []int
+	refined := false
 	if b.refineEnabled {
 		// Query with inflated candidate set then refine down to topK
 		cand, qerr := b.store.Query(vec, topK*b.refineInflate)
@@ -80,6 +99,7 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 		if err != nil {
 			return nil, err
 		}
+		refined = true
 	} else if b.useTree {
 		// Prefer tree-aware retrieval; if empty, fallback to Y-only index
 		ids, err = b.store.RetrieveTokens(vec, topK)
@@ -89,26 +109,19 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 				return nil, err
 			}
 		}
-		// Auto-refine based on candidates when enabled
-		if b.refineAuto {
-			cands := b.store.LastCandidates()
-			need := false
-			for _, c := range cands {
-				if c.ShouldRefine {
-					need = true
-					break
-				}
-			}
-			if need {
-				if out, rerr := b.store.Refine(vec, ids, topK); rerr == nil && len(out) > 0 {
-					ids = out
-				}
-			}
-		}
 	} else {
 		ids, err = b.store.Query(vec, topK)
 		if err != nil {
 			return nil, err
+		}
+	}
+	if b.refineAuto && !refined && len(ids) > 0 {
+		if b.shouldRefine(vec, ids) {
+			if out, rerr := b.store.Refine(vec, ids, topK); rerr == nil && len(out) > 0 {
+				ids = out
+			} else if rerr != nil {
+				logging.Logger.Sugar().Debugw("warp auto-refine skipped", "error", rerr)
+			}
 		}
 	}
 	res := make([]*pb.Document, len(ids))
@@ -116,6 +129,50 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", id)}
 	}
 	return res, nil
+}
+
+func (b *warpBackend) shouldRefine(query []float32, ids []int) bool {
+	if b.store == nil || len(ids) == 0 {
+		return false
+	}
+	for _, cand := range b.store.LastCandidates() {
+		if cand.ShouldRefine {
+			return true
+		}
+	}
+	bounds := b.store.LastCandidateBounds()
+	if len(bounds) == 0 {
+		computed, err := b.store.DistanceBounds(query, ids)
+		if err != nil {
+			logging.Logger.Sugar().Debugw("warp distance bounds", "error", err)
+			return false
+		}
+		bounds = computed
+	}
+	if len(bounds) == 0 {
+		return false
+	}
+	threshold := b.store.RefineThreshold()
+	margin := b.autoRefineMargin
+	bestLower := float32(math.MaxFloat32)
+	bestUpper := float32(math.MaxFloat32)
+	for _, bound := range bounds {
+		if bound.Lower < bestLower {
+			bestLower = bound.Lower
+		}
+		if bound.Upper < bestUpper {
+			bestUpper = bound.Upper
+		}
+		if threshold > 0 && bound.Lower <= threshold && bound.Upper > threshold {
+			return true
+		}
+	}
+	if margin > 0 && bestUpper < math.MaxFloat32 && bestLower < math.MaxFloat32 {
+		if bestUpper-bestLower > margin {
+			return true
+		}
+	}
+	return false
 }
 
 func envBool(key string, def bool) bool {

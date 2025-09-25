@@ -381,18 +381,54 @@ func LoadEnv() error {
 			vars[k] = v
 		}
 	}
+
+	cleanEnvVals(vars)
+
 	// validate and normalize
 	if err := ValidateVars(vars); err != nil {
 		return err
 	}
-	// export into process env if not already set
+	// export into process env so downstream tooling sees the resolved values
 	for k, v := range vars {
-		if val, ok := os.LookupEnv(k); !ok || val == "" {
-			os.Setenv(k, v)
-		}
+		os.Setenv(k, v)
 	}
 	envLoaded = true
 	return writeLocalEnv()
+}
+
+func cleanEnvVals(vars map[string]string) {
+	if vars == nil {
+		return
+	}
+	pathKeys := map[string]struct{}{
+		"MODEL_CACHE":      {},
+		"PHI3_PATH":        {},
+		"MISTRAL_PATH":     {},
+		"MICRO_PATH":       {},
+		"SMALL_MODEL_PATH": {},
+		"MICRO_MODEL_PATH": {},
+		"BIG_MODEL_PATH":   {},
+		"ONNX_MODEL_PATH":  {},
+	}
+	home := os.Getenv("HOME")
+	for k, raw := range vars {
+		val := strings.TrimSpace(raw)
+		if len(val) >= 2 {
+			if (val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'') {
+				val = val[1 : len(val)-1]
+			}
+		}
+		val = os.ExpandEnv(val)
+		if _, ok := pathKeys[k]; ok {
+			if strings.HasPrefix(val, "/fluxibri-models") && home != "" {
+				val = filepath.Join(home, strings.TrimPrefix(val, "/"))
+			}
+			if strings.HasPrefix(val, "~/") && home != "" {
+				val = filepath.Join(home, strings.TrimPrefix(val, "~/"))
+			}
+		}
+		vars[k] = val
+	}
 }
 
 // LoadAll merges LoadEnv and Load so .env values and defaults are

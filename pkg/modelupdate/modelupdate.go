@@ -165,6 +165,13 @@ func Load() ([]Model, error) {
 		path := os.Getenv(prefix + "_PATH")
 		sha := os.Getenv(prefix + "_SHA256")
 		if src != "" && path != "" {
+			if !strings.Contains(src, "://") {
+				src = strings.TrimPrefix(src, "/")
+				base := filepath.Base(path)
+				if base != "" && !strings.Contains(src, "/resolve/") && !strings.Contains(src, "/blob/") && !strings.HasSuffix(src, "/"+base) {
+					src = strings.TrimSuffix(src, "/") + "/resolve/main/" + base
+				}
+			}
 			out = append(out, Model{Name: name, Src: src, Path: path, SHA256: sha})
 		}
 	}

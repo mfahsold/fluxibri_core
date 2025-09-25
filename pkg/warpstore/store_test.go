@@ -39,6 +39,79 @@ func TestBuildAndQuery(t *testing.T) {
 	}
 }
 
+func TestBuildComputesResiduals(t *testing.T) {
+	embeds := [][]float32{
+		{3, 0, 0, 0, 5},
+		{0, 3, 0, 0, -5},
+		{0, 0, 3, 0, 4},
+		{0, 0, 0, 3, -4},
+		{1, 1, 1, 1, 0},
+	}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if len(store.residuals) != len(embeds) {
+		t.Fatalf("expected %d residual norms, got %d", len(embeds), len(store.residuals))
+	}
+	var nonZero bool
+	for _, r := range store.residuals {
+		if r > 0 {
+			nonZero = true
+			break
+		}
+	}
+	if !nonZero {
+		t.Fatalf("expected at least one residual > 0, got %v", store.residuals)
+	}
+}
+
+func TestDistanceBounds(t *testing.T) {
+	embeds := [][]float32{
+		{3, 0, 0, 0, 5},
+		{0, 3, 0, 0, -5},
+		{0, 0, 3, 0, 4},
+		{0, 0, 0, 3, -4},
+		{1, 1, 1, 1, 0},
+	}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	query := []float32{0.5, 0.5, 0.5, 0.5, 0.5}
+	bounds, err := store.DistanceBounds(query, []int{0, 1})
+	if err != nil {
+		t.Fatalf("distance bounds: %v", err)
+	}
+	if len(bounds) != 2 {
+		t.Fatalf("expected 2 bounds, got %d", len(bounds))
+	}
+	yq, _, _, qr := store.projectComponentsWithResidual(query)
+	for _, b := range bounds {
+		if b.LeafID < 0 || b.LeafID >= len(store.indexY) {
+			t.Fatalf("unexpected leaf id %d", b.LeafID)
+		}
+		lower := float32(math.Abs(float64(store.indexY[b.LeafID] - yq)))
+		budget := qr + store.residualFor(b.LeafID)
+		expectedUpper := lower + budget
+		if math.Abs(float64(b.Lower-lower)) > 1e-5 {
+			t.Fatalf("lower mismatch: got %.6f want %.6f", b.Lower, lower)
+		}
+		if math.Abs(float64(b.ResidualBudget-budget)) > 1e-5 {
+			t.Fatalf("budget mismatch: got %.6f want %.6f", b.ResidualBudget, budget)
+		}
+		if math.Abs(float64(b.Upper-expectedUpper)) > 1e-5 {
+			t.Fatalf("upper mismatch: got %.6f want %.6f", b.Upper, expectedUpper)
+		}
+	}
+}
+
 func TestSaveLoadDecode(t *testing.T) {
 	embeds := [][]float32{{1, 2}, {2, 4}, {3, 6}}
 	dir := t.TempDir()
@@ -54,6 +127,9 @@ func TestSaveLoadDecode(t *testing.T) {
 	s2, err := Load(opts.MetaPath)
 	if err != nil {
 		t.Fatalf("load err: %v", err)
+	}
+	if len(s2.residuals) != len(embeds) {
+		t.Fatalf("expected %d residuals after load, got %d", len(embeds), len(s2.residuals))
 	}
 	vec := s2.Decode(1)
 	if len(vec) != 2 || vec[1] == 0 {
@@ -110,6 +186,46 @@ func TestRetrieveTokens(t *testing.T) {
 	ids, err := store.RetrieveTokens([]float32{3, 3}, 1)
 	if err != nil || len(ids) != 1 || ids[0] != 2 {
 		t.Fatalf("retrieve tokens failed: %v %v", ids, err)
+	}
+}
+
+func TestRetrieveTokensCapturesBounds(t *testing.T) {
+	embeds := [][]float32{
+		{3, 0, 0, 0, 5},
+		{0, 3, 0, 0, -5},
+		{0, 0, 3, 0, 4},
+		{0, 0, 0, 3, -4},
+		{1, 1, 1, 1, 0},
+	}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	query := []float32{0.1, 0.2, 0.3, 0.4, 0.5}
+	if _, err := store.RetrieveTokens(query, 2); err != nil {
+		t.Fatalf("retrieve tokens err: %v", err)
+	}
+	bounds := store.LastCandidateBounds()
+	if len(bounds) == 0 {
+		t.Fatalf("expected candidate bounds to be recorded")
+	}
+	_, _, _, qr := store.projectComponentsWithResidual(query)
+	cands := store.LastCandidates()
+	for i, b := range bounds {
+		if i >= len(cands) {
+			break
+		}
+		cand := cands[i]
+		if math.Abs(float64(b.Lower-cand.Distance)) > 1e-5 {
+			t.Fatalf("lower mismatch: got %.6f want %.6f", b.Lower, cand.Distance)
+		}
+		budget := qr + store.maxResidualForTokens(cand.Tokens)
+		if math.Abs(float64(b.ResidualBudget-budget)) > 1e-5 {
+			t.Fatalf("budget mismatch: got %.6f want %.6f", b.ResidualBudget, budget)
+		}
 	}
 }
 
@@ -277,9 +393,9 @@ func TestLoadFailsOnSegmentHashMismatch(t *testing.T) {
 
 func TestRefineUsesCbCrForOrdering(t *testing.T) {
 	store := &Store{
-		mean:    []float64{0, 0},
-		u1:      []float64{1, 0},
-		u2:      []float64{0, 1},
+		mean:   []float64{0, 0},
+		u1:     []float64{1, 0},
+		u2:     []float64{0, 1},
 		indexY: []float32{0, 0, 0},
 		cbcrLocal: [][2]float32{
 			{0, 0},
@@ -300,8 +416,8 @@ func TestRefineUsesCbCrForOrdering(t *testing.T) {
 
 func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
 	store := &Store{
-		mean:    []float64{0},
-		u1:      []float64{1},
+		mean:   []float64{0},
+		u1:     []float64{1},
 		indexY: []float32{-1, 1},
 	}
 	store.rebuildSortedIndex()
