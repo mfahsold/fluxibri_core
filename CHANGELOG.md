@@ -8,6 +8,11 @@ updated: 2025-09-25
 
 ## [Unreleased]
 
+- Docs: Added Warp‑Core Formal Model & Validation Plan capturing definitions, hypotheses, and a concrete benchmarking roadmap. (`docs/technical/concepts/Warp_Core_Formal_Model_and_Validation.md`) (Refs AGENTS.md)
+- Feature: Added `warpbench` CLI for lightweight recall@K benchmarking of the Warp‑Core Y‑index vs full L2 ground truth; now supports CSV/JSONL input, optional Y+Cb/Cr refine, and energy sampling via RAPL/NVML when available. (`cmd/warpbench`) (Refs AGENTS.md)
+- Feature: `pkg/warpstore`: added `Refine(query, ids, k)` to re‑rank candidates using reconstructed embeddings (Y+Cb/Cr). Default retrieval remains Y‑only unless callers opt in. (`pkg/warpstore`) (Refs AGENTS.md)
+
+- DX: Added `fluxibri tls doctor` with JSON output and a `--check` probe that inspects env, file presence, TCP listener state, and detects plaintext/TLS mismatches. Also added `down` alias for `dev-down`, and made llama model load fail fast with a clear error when the model path is missing to prevent CGO segfaults. (Refs AGENTS.md)
 - DX: Refreshed `.env.example` defaults to the Gemma 3n weights so first-run Quickstart downloads succeed without manual edits; replaced the placeholder Hugging Face token with guidance to supply a real one. (Refs AGENTS.md)
 - DX: TLS baseline integrated into dev-up. If `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (and optionally `GRPC_CLIENT_CA`/`GRPC_CA_FILE`) are set, `fluxibri up` forwards TLS flags to the orchestrator automatically. Workers pick up `GRPC_CA_FILE`/`CA_CERT` and optional client certs via `TLS_CERT`/`TLS_KEY` (or fall back to `--insecure` when `WORKER_INSECURE=1`). Added a stronger `setup_tls.sh` that creates a local CA and signs server/client certificates with SANs. (`cmd/fluxibri/main.go`, `scripts/ops/setup_tls.sh`) (Refs AGENTS.md)
 - Repo hygiene: corrected AGENTS start/run commands (use `make devstack`/`make tui-quick`), documented the front‑matter exception for generated reference docs, switched Go indentation to tabs in `.editorconfig`, ensured Docker ignores `.env.local`, and removed a duplicate header/front‑matter block in `tests/README.md`. (Refs AGENTS.md)
@@ -29,6 +34,8 @@ updated: 2025-09-25
 - DX: TUI Preflight warms a Warp-Core index when `CTX_STORE=warp` by seeding minimal docs (if needed) and running the context builder with `CTX_BUILD_WARP=1`, making the first TUI run snappier. (`scripts/checks/tui_preflight.sh`, `docs/technical/guides/TUI_Preflight.md`) (Refs AGENTS.md)
 
 - DX: Added a thin doctor/delegation path. `scripts/doctor.sh` performs read-only checks and `scripts/quickstart.sh --delegate` now hands off to Dev Container (`devcontainer up`) or Makefile tasks (`tui-quick` / `build test`) for reproducible workflows. (`scripts/doctor.sh`, `scripts/bootstrap/quickstart.sh`, `Makefile`, `README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
+- Docs: Documented Warp‑Core transport surfaces — gRPC unary via Retriever and a WebRTC data‑channel design using protobuf messages to avoid JSON on the hot path. Added a tiny `warpclient` CLI for quick gRPC calls. (`docs/technical/guides/Warp_Core_gRPC_and_WebRTC_Access.md`, `cmd/warpclient`) (Refs AGENTS.md)
 
 - Feature: CUDA zero-copy HW decode PoC using FFmpeg `AVHWDeviceContext` (CUDA)
   behind a tagged build. Ships a tiny CLI to probe frames without host copies

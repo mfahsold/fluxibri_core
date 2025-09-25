@@ -32,6 +32,21 @@ and build the tiny CLI with:
 
 `CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe`
 
+For the formal model, hypotheses, and validation plan, see
+[Warp‑Core Formal Model & Validation](docs/technical/concepts/Warp_Core_Formal_Model_and_Validation.md).
+You can sanity‑check recall on synthetic data with the lightweight benchmark CLI:
+
+`go run ./cmd/warpbench -n 2000 -q 200 -dim 768 -k 10 -inflate 2`
+
+To call Warp‑Core over gRPC, run the retriever with Warp enabled and use the tiny client:
+
+`CTX_STORE=warp go run -tags warp_core ./cmd/retriever`
+
+`go run ./cmd/warpclient -addr 127.0.0.1:9001 -q "warp core prototype" -k 5`
+
+For WebRTC data‑channel streaming design and gRPC access details, see
+`docs/technical/guides/Warp_Core_gRPC_and_WebRTC_Access.md`.
+
 ### Conservative Prototype Roadmap
 
 The Warp-Core rollout follows six guarded phases so RedisSearch remains a safe
