@@ -1,6 +1,6 @@
 docs/technical/reference/generated/cli/fluxibri_up.md## fluxibri up
 
-Install prerequisites, ensure models, start stack (TUI)
+Launch the Fluxibri TUI for managing the dev stack
 
 ```
 fluxibri up [flags]
@@ -15,9 +15,6 @@ fluxibri up [flags]
       --platform string              build platforms, comma-separated (e.g., linux/amd64,linux/arm64)
       --preflight                    run TUI preflight before launching the menu
       --preflight-only               run TUI preflight and exit
-      --preflight-skip-build         skip CLI rebuild during preflight
-      --preflight-skip-check         skip environment verification during preflight
-      --preflight-skip-stack-build   skip stack image build during preflight
       --quick                        run Quick Up directly without showing the menu
       --role string                  node role: single|controller|workers
   -v, --verbose                      verbose output

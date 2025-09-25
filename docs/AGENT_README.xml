@@ -17,11 +17,11 @@
 
 <fluxibriTechStack
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    version="0.1.0"
-    updated="2025-09-24T00:00:00Z"
-    license="MIT"
+    version="0.1.1"
+    updated="2025-09-25T00:00:00Z"
+    license="AGPL-3.0-or-later"
   <!-- fluxibri is the main command; shell wrappers were removed -->
-    repo="https://github.com/mfahsold/llm_local">
+    repo="https://github.com/mfahsold/fluxibri_core">
 
   <!-- Canonical repository agent rules: see ../AGENTS.md -->
   <!-- ========================================================= -->
@@ -32,10 +32,10 @@
       <text>Go 1.25 CLI (`fluxibri`) – command bus & developer UX.</text>
       <implLanguage>go</implLanguage>
       <entrypoints>
-        <cmd>./fluxibri devstack</cmd>
-        <cmd>fluxibri up</cmd>
-        <cmd>fluxibri devstack --build</cmd>
-        <cmd>fluxibri model pull</cmd>
+        <cmd>./scripts/quickstart.sh --prepare-only</cmd>
+        <cmd>./scripts/quickstart.sh --build-only</cmd>
+        <cmd>./fluxibri up --preflight</cmd>
+        <cmd>./fluxibri up</cmd>
       </entrypoints>
     </layer>
 
@@ -44,25 +44,26 @@
         <text>Schedules inference jobs, routes context, persists prompts.</text>
       </component>
       <component name="workerSmall" lang="go + llama.cpp (CGO)">
-        <text>1.3‑7 B GGUF models, single‑CPU or low‑power edge devices.</text>
+        <text>Gemma 3n (Q4_K_M) spans micro ↔ small queues on CPU-first nodes.</text>
       </component>
       <component name="workerBig" lang="go + llama.cpp">
-        <text>Go‑based service for ≥7 B models, bridging vector DB and providing quantization helpers.</text>
+        <text>Go service for larger quantised GGUF models; shares Gemma weights by default.</text>
       </component>
       <component name="contextBuilder" lang="go">
-        <text>Retrieves docs, chunks, embeds (faiss), returns retrieval set.</text>
+        <text>Retrieves docs, chunks, embeds (RediSearch default) and warms Warp-Core when `CTX_STORE=warp`.</text>
       </component>
       <component name="energyManager" lang="go">
         <text>Reads ACPI/SoC sensors, modulates workloads vs. PV surplus.</text>
       </component>
       <sharedInfra>
-        <item>Redis (sessions, pub/sub queue)</item>
-        <item>Local OCI registry (localhost:5000)</item>
+        <item>Redis + RediSearch (queues, embeddings)</item>
+        <item>Warp-Core artefacts under `context_builder/` (Y + Cb/Cr residuals)</item>
+        <item>Local OCI registry (optional, localhost:5000)</item>
       </sharedInfra>
     </layer>
 
     <layer id="inferenceLibrary">
-      <text>Forked `ggerganov/llama.cpp` built as `libllama.a` via `scripts/setup_llama_cpp.sh`.</text>
+      <text>Tracked `ggerganov/llama.cpp` submodule; built as `libllama.a` via `scripts/setup_llama_cpp.sh` or quickstart build.</text>
       <buildFlags>
         <flag>LLAMA_NATIVE=ON</flag>
         <flag>LLAMA_AVX2=ON (x86)</flag>
@@ -101,8 +102,14 @@
 
     <item id="model404">
       <layerRef>services</layerRef>
-      <text>HF objects occasionally renamed → 404 on TinyLlama.*.gguf.</text>
-      <mitigation>Maintain mirror list + hash in `default_models.json`; fallback to torrent magnet.</mitigation>
+      <text>HF repos rotate filenames (Gemma 3n variants) → 404 during downloads.</text>
+      <mitigation>Quickstart verifies hashes; refresh `.env` repo paths or pin SHA256 values.</mitigation>
+    </item>
+
+    <item id="tokenExpired">
+      <layerRef>services</layerRef>
+      <text>Expired `HF_TOKEN` causes preflight to fail Hugging Face `whoami` probe.</text>
+      <mitigation>Re-run `huggingface-cli login` (or `hf auth login`) and repeat quickstart preflight.</mitigation>
     </item>
 
     <item id="cacheThrash">
@@ -117,21 +124,21 @@
   <!-- ========================================================= -->
   <!--  3. CORE SOURCES (rolling knowledge feed)                 -->
   <!-- ========================================================= -->
-  <coreSources lastSync="2025-07-09T15:55:00Z">
+  <coreSources lastSync="2025-09-25T00:00:00Z">
     <source id="repo-main" kind="git">
-      <url>https://github.com/mfahsold/llm_local</url>
+      <url>https://github.com/mfahsold/fluxibri_core</url>
       <branch>main</branch>
-      <commit>2a19359f</commit>
+      <commit>ef58e2794b5ca9ffaac617248af62465fcb55415</commit>
     </source>
 
     <source id="llama.cpp" kind="git">
       <url>https://github.com/ggerganov/llama.cpp</url>
-      <commit>ffd59e7d18a76459d5c31ba97073c7c9d73cb752</commit>
+      <commit>7f766929ca8e8e01dcceb1c526ee584f7e5e1408</commit>
     </source>
 
     <source id="hf-models" kind="huggingface">
-      <model>TinyLlama-1.1B-Chat‑v1.0‑GGUF</model>
-      <model>Phi‑1.5‑Q4_K_M‑GGUF</model>
+      <model>unsloth/gemma-3n-E2B-it-GGUF</model>
+      <model>microsoft/Phi-3-mini-4k-instruct-onnx</model>
       <slot name="nextModels"/>
     </source>
 
@@ -152,9 +159,10 @@
   <quickGuides>
     <guide id="minimalBuild_x86">
       <steps>
-        <step>git clone --depth=1 https://github.com/mfahsold/llm_local</step>
-        <step>fluxibri devstack --build</step>
-        <step>./fluxibri up</step>
+        <step>git clone --depth=1 https://github.com/mfahsold/fluxibri_core</step>
+        <step>cd fluxibri_core && ./scripts/quickstart.sh --prepare-only</step>
+        <step>./scripts/quickstart.sh --build-only</step>
+        <step>./fluxibri up --preflight && ./fluxibri up</step>
       </steps>
     </guide>
 
@@ -162,16 +170,16 @@
       <steps>
         <step>sudo apt install -y build-essential cmake git pkg-config</step>
         <step>export GO_VERSION=1.25.1 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
-        <step>git clone https://github.com/mfahsold/llm_local && cd llm_local</step>
-        <step>./scripts/bootstrap_deps.sh  # installs libcurl, faiss-lite, cmake</step>
-        <step>fluxibri devstack --build && ./fluxibri up</step>
+        <step>git clone https://github.com/mfahsold/fluxibri_core && cd fluxibri_core</step>
+        <step>./scripts/quickstart.sh --prepare-only && ./scripts/quickstart.sh --build-only</step>
+        <step>./fluxibri up --preflight && ./fluxibri up</step>
       </steps>
     </guide>
 
     <guide id="addModel">
       <steps>
-        <step>fluxibri model add --repo TheBloke/Llama-3-8B-Instruct-GGUF --file llama-3-8b-q4.gguf</step>
-        <step>fluxibri model verify --check-architecture</step>
+        <step>fluxibri model pull --repo unsloth/gemma-3n-E2B-it-GGUF --file gemma-3n-E2B-it-Q4_K_M.gguf</step>
+        <step>fluxibri model verify --file gemma-3n-E2B-it-Q4_K_M.gguf</step>
       </steps>
     </guide>
 
@@ -203,7 +211,7 @@
     </branching>
 
     <ciHooks>
-      <hook name="pre‑merge">run `go test ./...` and `golangci-lint run`</hook>
+      <hook name="pre‑merge">run `make test` (or `make test-quick` for docs-only) and `make precommit`</hook>
       <hook name="container‑scan">Trivy on resulting OCI images</hook>
       <slot name="additionalHooks"/>
     </ciHooks>
@@ -217,6 +225,9 @@
   <changeLog>
     <entry date="2025-07-09" author="assistant" tag="0.1.0">
       <summary>Initial machine‑readable tech‑stack knowledge‑base generated.</summary>
+    </entry>
+    <entry date="2025-09-25" author="assistant" tag="0.1.1">
+      <summary>Updated quickstart, model defaults (Gemma 3n), Hugging Face token handling, and repository metadata.</summary>
     </entry>
     <slot name="futureChanges"/>
   </changeLog>

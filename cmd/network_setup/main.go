@@ -129,7 +129,7 @@ func run(cmd *cobra.Command, args []string) error {
 	if dryRun {
 		fmt.Printf("Would register %s with %s/%s\n", name, ipOnly, mac)
 	} else {
-		if err := reg.Register(name, ipOnly, mac); err != nil {
+		if err := reg.Register(name, ipOnly, mac, noderegistry.NodeOptions{}); err != nil {
 			return err
 		}
 		fmt.Printf("Registered %s with %s/%s\n", name, ipOnly, mac)

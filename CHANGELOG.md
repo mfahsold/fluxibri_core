@@ -1,13 +1,16 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-27
+updated: 2025-09-25
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Docs: Refreshed agent quickstart instructions and LLM guide content to cover Gemma defaults, CLI preflight logging, and the tracked llama.cpp submodule workflow. (`AGENTS.md`, `docs/technical/guides/Project_Overview_LLM.md`, `docs/technical/guides/LLM_Friendly_Docs.md`, `docs/AGENT_README.xml`) (Refs AGENTS.md)
+
+- DX: Quickstart now stops after provisioning by default, the TUI preflight stays read-only, and the CLI drops unused skip flags so day-to-day stack control lives in `fluxibri up`. (`scripts/bootstrap/quickstart.sh`, `scripts/checks/tui_preflight.sh`, `cmd/fluxibri/tui_preflight.go`, `cmd/fluxibri/main.go`, `README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`, `docs/snippets/quickstart_commands.md`, `docs/technical/guides/Script_Atlas.md`, `docs/technical/reference/generated/cli/fluxibri_up.md`, `AGENTS.md`) (Refs AGENTS.md)
 - Changed: Warp-Core store now maintains a sorted Y-index for O(log N + K) lookups, stores residuals as binary blobs, and refines results directly in PCA space to avoid full vector reconstruction. (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
 - Changed: CLI auto-enables the `warp_core` build tag when `CTX_STORE=warp` and adds `WARP_CORE_FORCE`/`WARP_CORE_DISABLE` overrides for rollouts. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
 - DX: Memvid can now emit a playback-friendly preview (`*.preview.mp4`) via the `MEMVID_PREVIEW*` envs, and the distributed quickstart documents how to share Warp-Core artefacts across nodes. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)

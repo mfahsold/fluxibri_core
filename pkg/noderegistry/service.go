@@ -20,11 +20,11 @@ import (
 // Service exposes the NodeRegistry via gRPC.
 type Service struct {
 	pb.UnimplementedNodeRegistryServer
-	registry *NodeRegistry
+	registry Registry
 }
 
-// Registry exposes the underlying NodeRegistry instance.
-func (s *Service) Registry() *NodeRegistry { return s.registry }
+// Registry exposes the underlying registry instance.
+func (s *Service) Registry() Registry { return s.registry }
 
 // NewService creates a Service using the path from NODES_FILE or the default path.
 func NewService() *Service {
@@ -33,12 +33,23 @@ func NewService() *Service {
 	if hwPath == "" {
 		hwPath = filepath.Join(filepath.Dir(nodesPath), "hardware.yaml")
 	}
-	return &Service{registry: NewWithHardware(nodesPath, hwPath)}
+	return NewServiceWithRegistry(NewWithHardware(nodesPath, hwPath))
+}
+
+// NewServiceWithRegistry exposes a custom registry implementation (e.g. for
+// testing) via the gRPC service.
+func NewServiceWithRegistry(reg Registry) *Service {
+	return &Service{registry: reg}
 }
 
 // RegisterNode adds or updates a node entry.
 func (s *Service) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest) (*pb.RegisterNodeReply, error) {
-	if err := s.registry.Register(req.GetName(), req.GetIp(), req.GetMac()); err != nil {
+	opts := NodeOptions{
+		Tier:      req.GetTier(),
+		Models:    req.GetModels(),
+		WarmCache: req.GetWarmCache(),
+	}
+	if err := s.registry.Register(req.GetName(), req.GetIp(), req.GetMac(), opts); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	return &pb.RegisterNodeReply{Ok: true}, nil
@@ -49,7 +60,14 @@ func (s *Service) ListNodes(ctx context.Context, req *pb.ListNodesRequest) (*pb.
 	entries := s.registry.List()
 	nodes := make([]*pb.NodeInfo, 0, len(entries))
 	for _, e := range entries {
-		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+		nodes = append(nodes, &pb.NodeInfo{
+			Name:      e.Name,
+			Ip:        e.IP,
+			Mac:       e.MAC,
+			Tier:      e.Tier,
+			Models:    append([]string(nil), e.Models...),
+			WarmCache: e.WarmCache,
+		})
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
 }
@@ -69,7 +87,14 @@ func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (
 	entries := s.registry.ActiveSince(time.Duration(secs) * time.Second)
 	nodes := make([]*pb.NodeInfo, 0, len(entries))
 	for _, e := range entries {
-		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+		nodes = append(nodes, &pb.NodeInfo{
+			Name:      e.Name,
+			Ip:        e.IP,
+			Mac:       e.MAC,
+			Tier:      e.Tier,
+			Models:    append([]string(nil), e.Models...),
+			WarmCache: e.WarmCache,
+		})
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
 }

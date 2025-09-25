@@ -6,9 +6,9 @@ updated: 2025-09-25
 
 # Node Registry
 
-Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP and optional MAC.
+Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP, tier and model inventory in addition to the optional MAC.
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and, if available, MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP, tier, advertised models and—when available—MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP/MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
 Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
 
 A snippet of the file shows the expected format. Here each worker spreads its wings on a separate loopback address:
@@ -20,9 +20,16 @@ orchestrator:
 worker_small:
   ip: 127.0.0.2
   mac: "54:E1:AD:0C:06:BE"
+  tier: small
+  models:
+    - gemma-3n
+  warm_cache: true
 worker_big:
   ip: 127.0.0.3
   mac: "04:7B:CB:C4:C2:2C"
+  tier: big
+  models:
+    - llama-3-70b
 context_builder:
   ip: 127.0.0.4
   mac: "2C:CF:67:E3:FA:BA"
@@ -32,7 +39,10 @@ energy_manager:
 ```
 
 The `mac` field is optional. Leave it blank (`mac: ""`) if a device has no
-reliable MAC address.
+reliable MAC address. `tier` identifies the scheduling class (`pico`, `micro`,
+`small`, `big`, `large`, …), `models` lists the primary weights available on
+the node, and `warm_cache` advertises whether the model and retrieval caches
+are ready.
 
 All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
@@ -51,7 +61,7 @@ inventory stays consistent across restarts.
 
 ## gRPC API
 
-- `RegisterNode` creates a node entry with name, IP and MAC.
+- `RegisterNode` creates a node entry with name, IP, MAC, tier, models and warm-cache flags.
 - `ListNodes` returns all stored entries.
 - `Heartbeat` refreshes the `last_seen` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
@@ -86,7 +96,7 @@ HARDWARE_FILE=/home/user/hardware.yaml
 A short `grpcurl` call registers a node and then lists it:
 
 ```bash
-grpcurl -plaintext -d '{"name":"node1","ip":"127.0.0.2","mac":"AA:BB:CC:DD:EE:01"}' \
+grpcurl -plaintext -d '{"name":"node1","ip":"127.0.0.2","mac":"AA:BB:CC:DD:EE:01","tier":"micro","models":["gemma-3n"],"warm_cache":true}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
@@ -101,19 +111,24 @@ Install the tool with `sudo snap install grpcurl` or download a release from the
 
 ### Scheduling
 
-The orchestrator consults the registry to pick an active worker. With
-`ENERGY_MODE=performance` it requests a node equipped with a GPU. If none is
-available the job falls back to the small queue. The selected node decides
-whether the data is written to the Redis streams configured by
+The orchestrator consults the registry to pick an active worker. Built-in
+policies map request roles to preferred tiers (for example `voice` ->
+`pico`/`micro`, `science` -> `big`) and require warm caches or specific model
+tags when needed. `ENERGY_MODE=performance` lifts the preferred tiers toward
+GPU nodes, while `ENERGY_MODE=eco` keeps work on `micro` nodes unless they are
+saturated. When none of the policy filters matches, the scheduler falls back to
+the previous GPU/CPU heuristic so work still progresses. The selected node then
+decides whether the data is written to the Redis streams configured by
 `JOB_QUEUE_BIG` or `JOB_QUEUE_SMALL`.
 See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints and scheduling logic.
 
 ## Worker auto-registration
 
-Go workers register themselves at startup. Registration now retries with a short
-exponential backoff so nodes survive orchestrator restarts and slow boots. The
-helpers in `pkg/workerutil` handle the recurring heartbeats and hardware
-updates:
+Go workers register themselves at startup. Registration now retries with a
+short exponential backoff so nodes survive orchestrator restarts and slow
+boots. Tier, models and warm-cache flags are sourced from `NODE_TIER`,
+`NODE_MODELS` and `NODE_WARM_CACHE` (all optional). The helpers in
+`pkg/workerutil` handle the recurring heartbeats and hardware updates:
 
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
@@ -121,7 +136,12 @@ name := os.Getenv("WORKER_NAME")
 if name == "" {
   name = "worker_small"
 }
-registerNode(ctx, nrClient, name)
+registerNode(ctx, nrClient, simpleworker.Options{
+    Name:      name,
+    Tier:      "small",
+    Models:    []string{"gemma-3n"},
+    WarmCache: true,
+})
 nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
   Name: name,
   Info: workerutil.CollectHardwareInfo(),

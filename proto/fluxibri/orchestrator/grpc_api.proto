@@ -148,12 +148,18 @@ message NodeInfo {
   string name = 1;
   string ip = 2;
   string mac = 3;
+  string tier = 4;
+  repeated string models = 5;
+  bool warm_cache = 6;
 }
 
 message RegisterNodeRequest {
   string name = 1;
   string ip = 2;
   string mac = 3;
+  string tier = 4;
+  repeated string models = 5;
+  bool warm_cache = 6;
 }
 
 message RegisterNodeReply {

@@ -13,7 +13,7 @@ import (
 func TestHardwareInfo(t *testing.T) {
 	dir := t.TempDir()
 	reg := NewWithHardware(filepath.Join(dir, "nodes.yaml"), filepath.Join(dir, "hardware.yaml"))
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 
@@ -42,7 +42,7 @@ func TestSetHardwareInfoNoChange(t *testing.T) {
 	nodes := filepath.Join(dir, "nodes.yaml")
 	hw := filepath.Join(dir, "hardware.yaml")
 	reg := NewWithHardware(nodes, hw)
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	data := []byte(`{"cores":4}`)
@@ -71,7 +71,7 @@ func TestHardwareInfoPersistence(t *testing.T) {
 	nodes := filepath.Join(dir, "nodes.yaml")
 	hw := filepath.Join(dir, "hardware.yaml")
 	reg := NewWithHardware(nodes, hw)
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	data := []byte(`{"cores":4}`)
@@ -92,7 +92,7 @@ func TestHardwareInfoDeletePersistence(t *testing.T) {
 	nodes := filepath.Join(dir, "nodes.yaml")
 	hw := filepath.Join(dir, "hardware.yaml")
 	reg := NewWithHardware(nodes, hw)
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	if !reg.SetHardwareInfo("n1", []byte(`{"cores":4}`)) {

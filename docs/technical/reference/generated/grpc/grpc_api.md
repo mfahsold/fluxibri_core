@@ -380,6 +380,9 @@ Structure of a document (context)
 | name | [string](#string) |  |  |
 | ip | [string](#string) |  |  |
 | mac | [string](#string) |  |  |
+| tier | [string](#string) |  | node scheduling tier (pico/micro/small/big) |
+| models | [string](#string) | repeated | advertised model identifiers |
+| warm_cache | [bool](#bool) |  | whether model/context caches are primed |
 
 
 
@@ -470,6 +473,9 @@ Response from the orchestrator to the client
 | name | [string](#string) |  |  |
 | ip | [string](#string) |  |  |
 | mac | [string](#string) |  |  |
+| tier | [string](#string) |  | node scheduling tier |
+| models | [string](#string) | repeated | advertised model identifiers |
+| warm_cache | [bool](#bool) |  | true when caches are warmed |
 
 
 
@@ -744,4 +750,3 @@ Retriever service definition for internal use
 | <a name="bool" /> bool |  | bool | boolean | boolean | bool | bool | boolean | TrueClass/FalseClass |
 | <a name="string" /> string | A string must always contain UTF-8 encoded or 7-bit ASCII text. | string | String | str/unicode | string | string | string | String (UTF-8) |
 | <a name="bytes" /> bytes | May contain any arbitrary sequence of bytes. | string | ByteString | str | []byte | ByteString | string | String (ASCII-8BIT) |
-

@@ -57,11 +57,7 @@ func TestRunTUIPreflightRunsCommands(t *testing.T) {
 	}
 	defer func() { execCommand = oldExec }()
 
-	oldGetExec := getExecutable
-	getExecutable = func() (string, error) { return fakeExe, nil }
-	defer func() { getExecutable = oldGetExec }()
-
-	if err := runTUIPreflight(false, false, false); err != nil {
+	if err := runTUIPreflight(); err != nil {
 		t.Fatalf("runTUIPreflight: %v", err)
 	}
 
@@ -78,7 +74,7 @@ func TestRunTUIPreflightRunsCommands(t *testing.T) {
 	}
 }
 
-func TestRunTUIPreflightSkipOptions(t *testing.T) {
+func TestRunTUIPreflightMissingCLI(t *testing.T) {
 	tmp := t.TempDir()
 	oldWD, err := os.Getwd()
 	if err != nil {
@@ -89,10 +85,6 @@ func TestRunTUIPreflightSkipOptions(t *testing.T) {
 		t.Fatalf("chdir: %v", err)
 	}
 
-	fakeExe := filepath.Join(tmp, "fluxibri")
-	if err := os.WriteFile(fakeExe, []byte{}, 0o755); err != nil {
-		t.Fatalf("write fake exe: %v", err)
-	}
 	archDir := filepath.Join("third_party", "llama.cpp", "build", "amd64")
 	if err := os.MkdirAll(archDir, 0o755); err != nil {
 		t.Fatalf("mk llama dir: %v", err)
@@ -112,24 +104,9 @@ func TestRunTUIPreflightSkipOptions(t *testing.T) {
 		t.Fatalf("write env: %v", err)
 	}
 
-	var commands []string
-	oldExec := execCommand
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
-		return exec.Command("true")
-	}
-	defer func() { execCommand = oldExec }()
-
-	oldGetExec := getExecutable
-	getExecutable = func() (string, error) { return fakeExe, nil }
-	defer func() { getExecutable = oldGetExec }()
-
-	if err := runTUIPreflight(true, true, true); err != nil {
-		t.Fatalf("runTUIPreflight skip: %v", err)
-	}
-
-	var expected []string
-	if !reflect.DeepEqual(commands, expected) {
-		t.Fatalf("commands mismatch\nwant: %v\ngot:  %v", expected, commands)
+	if err := runTUIPreflight(); err == nil {
+		t.Fatalf("expected error when CLI missing")
+	} else if !strings.Contains(err.Error(), "fluxibri CLI not found") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

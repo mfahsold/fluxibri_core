@@ -249,13 +249,13 @@ func TestSelectWorkerFallback(t *testing.T) {
 
 	t.Setenv("ENERGY_MODE", "eco")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(); node != "worker_small" {
+	if node := srv.SelectWorker(""); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	t.Setenv("ENERGY_MODE", "performance")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(); node != "worker_big" {
+	if node := srv.SelectWorker(""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 }
@@ -264,16 +264,16 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
 		t.Fatalf("register n1: %v", err)
 	}
-	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "big", WarmCache: true}); err != nil {
 		t.Fatalf("register n2: %v", err)
 	}
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
-	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
-	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
+	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 32, HasGpu: false})
+	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 32, HasGpu: true})
 	if !reg.SetHardwareInfo("n1", cpuInfo) {
 		t.Fatalf("set hardware n1 failed")
 	}
@@ -285,7 +285,7 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("eco")
-	node := srv.SelectWorker()
+	node := srv.SelectWorker("")
 	if node != "n1" {
 		t.Fatalf("expected n1, got %s", node)
 	}
@@ -295,16 +295,16 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
 		t.Fatalf("register n1: %v", err)
 	}
-	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "big", WarmCache: true}); err != nil {
 		t.Fatalf("register n2: %v", err)
 	}
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
-	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
-	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
+	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 32, HasGpu: false})
+	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 16, MemoryGb: 48, HasGpu: true})
 	if !reg.SetHardwareInfo("n1", cpuInfo) {
 		t.Fatalf("set hardware n1 failed")
 	}
@@ -316,7 +316,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("performance")
-	node := srv.SelectWorker()
+	node := srv.SelectWorker("")
 	if node != "n2" && node != "worker_big" {
 		t.Fatalf("unexpected node %s", node)
 	}

@@ -1,7 +1,7 @@
 ---
 title: LLM-Friendly Documentation
 summary: Guide for structured, machine-readable documentation.
-updated: 2025-07-24
+updated: 2025-09-25
 ---
 
 # LLM-Friendly Documentation
@@ -51,30 +51,25 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 ## GPU Build (cuBLAS)
 
-Fluxibri no longer vendors `llama.cpp`. Initialise the submodule with:
+Fluxibri ships `llama.cpp` as a tracked submodule. After cloning, initialise it with:
 
 ```bash
-git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
-git config -f .gitmodules submodule.third_party/llama.cpp.branch master
-git submodule sync third_party/llama.cpp
-git submodule update --init --remote third_party/llama.cpp
+git submodule update --init --recursive third_party/llama.cpp
 ```
 
-`scripts/setup_llama_cpp.sh` then compiles `libllama.a` for the current
-architecture. If Go cannot fetch the sources automatically, run:
+`./scripts/quickstart.sh --build-only` (or `./scripts/setup_llama_cpp.sh`) compiles
+`libllama.a` for the active architecture and writes CGO flags to `local_env/llama_env.sh`.
+If Go cannot fetch the sources automatically, run:
 
 1. `go env -w GOPRIVATE=github.com/go-skynet/*`
 2. `go env -w GONOSUMDB=github.com/go-skynet/*`
 
-The `go.mod` file contains a local `replace` directive so the Go compiler uses
-the freshly cloned sources. Docker builds call the same script to keep the
-image self-contained.
+The `go.mod` file contains a local `replace` directive so the Go compiler uses the freshly
+cloned sources. Docker builds call the same script to keep images self-contained.
 
-Even without CGO support, `llama.cpp` ships a minimal stub so `go build` and
-`go test` succeed on machines lacking the C library. Prediction and embedding
-calls simply report that CGO is required.
-
-`setup_llama_cpp.sh` now simply builds `llama.cpp` using the checked-in sources.
+Even without CGO support, `llama.cpp` ships a minimal stub so `go build` and `go test`
+keep working on machines lacking the C toolchain. Prediction and embedding calls simply
+report that CGO is required until the libraries are rebuilt.
 
 ### Updating llama.cpp
 
@@ -83,7 +78,8 @@ To update the sources, run:
 
 ```bash
 git pull
-scripts/setup_llama_cpp.sh
+git submodule update --init --recursive third_party/llama.cpp
+./scripts/setup_llama_cpp.sh
 ```
 This rebuilds `libllama.a` using the refreshed checkout.
 

@@ -106,16 +106,55 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
+	tier, models, warm := nodeRegistryMetadata()
 	c, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	_, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
-		Name: name,
-		Ip:   ip,
-		Mac:  workerutil.DetectMAC(),
+		Name:      name,
+		Ip:        ip,
+		Mac:       workerutil.DetectMAC(),
+		Tier:      tier,
+		Models:    models,
+		WarmCache: warm,
 	})
 	if err != nil {
 		logging.Logger.Sugar().Errorf("node registration failed: %v", err)
 	}
+}
+
+func nodeRegistryMetadata() (string, []string, bool) {
+	tier := strings.TrimSpace(os.Getenv("NODE_TIER"))
+	if tier == "" {
+		tier = "big"
+	}
+	var models []string
+	if raw := os.Getenv("NODE_MODELS"); raw != "" {
+		parts := strings.Split(raw, ",")
+		models = models[:0]
+		seen := make(map[string]struct{}, len(parts))
+		for _, p := range parts {
+			if m := strings.TrimSpace(p); m != "" {
+				key := strings.ToLower(m)
+				if _, ok := seen[key]; ok {
+					continue
+				}
+				seen[key] = struct{}{}
+				models = append(models, m)
+			}
+		}
+	}
+	if len(models) == 0 {
+		if m := strings.TrimSpace(os.Getenv("BIG_MODEL_REPO")); m != "" {
+			models = append(models, m)
+		}
+	}
+	warm := false
+	if raw := os.Getenv("NODE_WARM_CACHE"); raw != "" {
+		if parsed, err := strconv.ParseBool(raw); err == nil {
+			warm = parsed
+		}
+	}
+	return strings.ToLower(tier), models, warm
 }
 
 func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle, timeout time.Duration) {

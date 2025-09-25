@@ -27,17 +27,54 @@ import (
 
 // NodeEntry represents a worker node.
 type NodeEntry struct {
-	Name     string
-	IP       string
-	MAC      string // optional; can be blank if unknown
-	LastSeen int64  `yaml:"-"`
+	Name      string
+	IP        string
+	MAC       string // optional; can be blank if unknown
+	Tier      string
+	Models    []string
+	WarmCache bool
+	LastSeen  int64 `yaml:"-"`
 }
 
 // YAML helper structure; entries may optionally carry a name
 type nodeFileEntry struct {
-	Name string `yaml:"name,omitempty"`
-	IP   string `yaml:"ip"`
-	MAC  string `yaml:"mac"` // optional
+	Name      string   `yaml:"name,omitempty"`
+	IP        string   `yaml:"ip"`
+	MAC       string   `yaml:"mac"` // optional
+	Tier      string   `yaml:"tier,omitempty"`
+	Models    []string `yaml:"models,omitempty"`
+	WarmCache bool     `yaml:"warm_cache,omitempty"`
+}
+
+func cloneModels(src []string) []string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make([]string, len(src))
+	copy(out, src)
+	return out
+}
+
+func sanitizeOptions(opts NodeOptions) NodeOptions {
+	out := NodeOptions{WarmCache: opts.WarmCache}
+	if tier := strings.TrimSpace(opts.Tier); tier != "" {
+		out.Tier = strings.ToLower(tier)
+	}
+	if len(opts.Models) > 0 {
+		out.Models = make([]string, 0, len(opts.Models))
+		seen := make(map[string]struct{}, len(opts.Models))
+		for _, m := range opts.Models {
+			if mm := strings.TrimSpace(m); mm != "" {
+				key := strings.ToLower(mm)
+				if _, ok := seen[key]; ok {
+					continue
+				}
+				seen[key] = struct{}{}
+				out.Models = append(out.Models, mm)
+			}
+		}
+	}
+	return out
 }
 
 /* ---------- Registry ---------- */
@@ -129,7 +166,14 @@ func (r *NodeRegistry) load() {
 				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
-			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+			temp[name] = &NodeEntry{
+				Name:      name,
+				IP:        val.IP,
+				MAC:       val.MAC,
+				Tier:      val.Tier,
+				Models:    cloneModels(val.Models),
+				WarmCache: val.WarmCache,
+			}
 		}
 	case yaml.SequenceNode:
 		for i, elem := range node.Content {
@@ -150,7 +194,14 @@ func (r *NodeRegistry) load() {
 			if name == "" {
 				name = fmt.Sprintf("node-%d", i)
 			}
-			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+			temp[name] = &NodeEntry{
+				Name:      name,
+				IP:        val.IP,
+				MAC:       val.MAC,
+				Tier:      val.Tier,
+				Models:    cloneModels(val.Models),
+				WarmCache: val.WarmCache,
+			}
 		}
 	}
 
@@ -165,6 +216,9 @@ func (r *NodeRegistry) load() {
 	for name, n := range temp {
 		if existing, ok := r.nodes[name]; ok {
 			existing.IP, existing.MAC = n.IP, n.MAC
+			existing.Tier = n.Tier
+			existing.Models = cloneModels(n.Models)
+			existing.WarmCache = n.WarmCache
 		} else {
 			r.nodes[name] = n
 		}
@@ -174,7 +228,13 @@ func (r *NodeRegistry) load() {
 func (r *NodeRegistry) saveLocked() error {
 	out := make(map[string]nodeFileEntry)
 	for name, n := range r.nodes {
-		out[name] = nodeFileEntry{IP: n.IP, MAC: n.MAC}
+		out[name] = nodeFileEntry{
+			IP:        n.IP,
+			MAC:       n.MAC,
+			Tier:      n.Tier,
+			Models:    cloneModels(n.Models),
+			WarmCache: n.WarmCache,
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(r.path), 0o755); err != nil {
 		return err
@@ -239,13 +299,14 @@ func (r *NodeRegistry) saveHardwareLocked() error {
 
 /* ---------- Public API ---------- */
 
-func (r *NodeRegistry) Register(name, ip, mac string) error {
+func (r *NodeRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	if err := validateIP(ip); err != nil {
 		return err
 	}
 	if err := validateMAC(mac); err != nil {
 		return err
 	}
+	opts = sanitizeOptions(opts)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for n, e := range r.nodes {
@@ -256,7 +317,16 @@ func (r *NodeRegistry) Register(name, ip, mac string) error {
 			return errors.New("duplicate MAC")
 		}
 	}
-	r.nodes[name] = &NodeEntry{Name: name, IP: ip, MAC: mac, LastSeen: time.Now().UnixMilli()}
+	entry := &NodeEntry{
+		Name:      name,
+		IP:        ip,
+		MAC:       mac,
+		Tier:      opts.Tier,
+		Models:    cloneModels(opts.Models),
+		WarmCache: opts.WarmCache,
+		LastSeen:  time.Now().UnixMilli(),
+	}
+	r.nodes[name] = entry
 	return r.saveLocked()
 }
 
@@ -265,7 +335,9 @@ func (r *NodeRegistry) List() []NodeEntry {
 	defer r.mu.Unlock()
 	res := make([]NodeEntry, 0, len(r.nodes))
 	for _, n := range r.nodes {
-		res = append(res, *n)
+		copy := *n
+		copy.Models = cloneModels(n.Models)
+		res = append(res, copy)
 	}
 	return res
 }
@@ -304,7 +376,9 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 	res := make([]NodeEntry, 0, len(r.nodes))
 	for _, n := range r.nodes {
 		if n.LastSeen >= cutoff {
-			res = append(res, *n)
+			copy := *n
+			copy.Models = cloneModels(n.Models)
+			res = append(res, copy)
 		}
 	}
 	return res

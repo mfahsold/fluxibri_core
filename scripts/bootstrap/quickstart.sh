@@ -185,7 +185,7 @@ build=1
 run_quick=1
 run_smoke=0
 run_preflight=1
-do_launch=1
+do_launch=0
 with_redis=${QUICKSTART_WITH_REDIS:-0}
 preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
 with_install=${QUICKSTART_WITH_INSTALL:-1}
@@ -236,8 +236,8 @@ Usage: quickstart.sh [options]
   --no-parallel-build Disable parallel execution of build and preflight
   --prebuild-all      Prebuild all artefacts even if cached (default)
   --no-prebuild-all   Skip prebuilding cached artefacts
-  --launch            Launch the Fluxibri TUI after tests (default)
-  --no-launch         Do not launch the TUI
+  --launch            Launch the Fluxibri TUI after the pipeline completes
+  --no-launch         Skip launching the TUI (default)
   --delegate          Prefer doctor ➝ Dev Container/Makefile handoff (opt-in)
   --no-delegate       Force the built-in pipeline (disable delegation)
   --with-redis        Start Redis as part of the build phase
@@ -721,7 +721,7 @@ fi
 if (( do_launch )); then
   "$qs_dir/launch.sh"
 else
-  flux_log_info "Launch skipped. Run './fluxibri up' when ready."
+  flux_log_info "Quickstart finished provisioning. Run './fluxibri up' when you're ready to launch the TUI or re-run with --launch."
 fi
 
 flux_log_success "Quickstart pipeline complete"

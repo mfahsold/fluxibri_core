@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +33,7 @@ func TestRegisterAndPersist(t *testing.T) {
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{Tier: "Micro", Models: []string{"gemma", "gemma"}, WarmCache: true}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	reg2 := New(path)
@@ -44,6 +45,15 @@ func TestRegisterAndPersist(t *testing.T) {
 	if nodes[0].Name != "n1" || nodes[0].IP != "192.168.0.2" || nodes[0].MAC != "AA:BB:CC:DD:EE:FF" {
 		t.Fatalf("unexpected node %+v", nodes[0])
 	}
+	if nodes[0].Tier != "micro" {
+		t.Fatalf("expected tier micro, got %q", nodes[0].Tier)
+	}
+	if !reflect.DeepEqual(nodes[0].Models, []string{"gemma"}) {
+		t.Fatalf("unexpected models %v", nodes[0].Models)
+	}
+	if !nodes[0].WarmCache {
+		t.Fatalf("expected warm cache true")
+	}
 }
 
 func TestValidation(t *testing.T) {
@@ -51,10 +61,10 @@ func TestValidation(t *testing.T) {
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
 	defer reg.Close()
-	if err := reg.Register("bad", "999.1.1.1", "AA:BB:CC:DD:EE:FF"); err == nil {
+	if err := reg.Register("bad", "999.1.1.1", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err == nil {
 		t.Fatalf("expected error for invalid IP")
 	}
-	if err := reg.Register("bad2", "192.168.0.2", "invalid"); err == nil {
+	if err := reg.Register("bad2", "192.168.0.2", "invalid", NodeOptions{}); err == nil {
 		t.Fatalf("expected error for invalid MAC")
 	}
 }
@@ -109,7 +119,7 @@ func TestHeartbeat(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	nodes := reg.List()
@@ -132,10 +142,10 @@ func TestActiveSince(t *testing.T) {
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
-	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", NodeOptions{}); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	time.Sleep(20 * time.Millisecond)
@@ -213,7 +223,7 @@ func TestWatcherReload(t *testing.T) {
 	reg := NewWithHardware(nodesPath, hwPath)
 	defer reg.Close()
 
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register n1 failed: %v", err)
 	}
 	list := reg.List()
@@ -262,13 +272,13 @@ func TestRegisterDuplicate(t *testing.T) {
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register n1: %v", err)
 	}
-	if err := reg.Register("n2", "192.168.0.2", "00:11:22:33:44:55"); err == nil {
+	if err := reg.Register("n2", "192.168.0.2", "00:11:22:33:44:55", NodeOptions{}); err == nil {
 		t.Fatal("expected duplicate IP error")
 	}
-	if err := reg.Register("n3", "192.168.0.3", "aa:bb:cc:dd:ee:ff"); err == nil {
+	if err := reg.Register("n3", "192.168.0.3", "aa:bb:cc:dd:ee:ff", NodeOptions{}); err == nil {
 		t.Fatal("expected duplicate MAC error")
 	}
 }
@@ -280,7 +290,7 @@ func TestRegisterIPv6(t *testing.T) {
 	defer reg.Close()
 
 	ip := "2001:db8::1"
-	if err := reg.Register("n1", ip, "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", ip, "AA:BB:CC:DD:EE:FF", NodeOptions{}); err != nil {
 		t.Fatalf("register ipv6: %v", err)
 	}
 

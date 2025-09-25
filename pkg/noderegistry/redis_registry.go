@@ -38,7 +38,7 @@ const ipMapKey = "node:ips"
 const macMapKey = "node:macs"
 
 // Register adds or updates a node entry.
-func (r *RedisRegistry) Register(name, ip, mac string) error {
+func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	if err := validateIP(ip); err != nil {
 		return err
 	}
@@ -48,6 +48,7 @@ func (r *RedisRegistry) Register(name, ip, mac string) error {
 
 	ctx := context.Background()
 	upperMAC := strings.ToUpper(mac)
+	opts = sanitizeOptions(opts)
 
 	// check for duplicate IP/MAC
 	if other, err := r.rdb.HGet(ctx, ipMapKey, ip).Result(); err == nil && other != "" && other != name {
@@ -68,7 +69,16 @@ func (r *RedisRegistry) Register(name, ip, mac string) error {
 	}
 
 	now := fmt.Sprint(time.Now().UnixMilli())
-	pipe.HSet(ctx, nodeKey(name), map[string]string{"ip": ip, "mac": upperMAC, "last_seen": now})
+	modelsJoined := strings.Join(opts.Models, ",")
+	fields := map[string]string{
+		"ip":         ip,
+		"mac":        upperMAC,
+		"last_seen":  now,
+		"tier":       opts.Tier,
+		"models":     modelsJoined,
+		"warm_cache": strconv.FormatBool(opts.WarmCache),
+	}
+	pipe.HSet(ctx, nodeKey(name), fields)
 	pipe.HSet(ctx, ipMapKey, ip, name)
 	pipe.HSet(ctx, macMapKey, upperMAC, name)
 	pipe.Set(ctx, hbKey(name), "1", r.ttl)
@@ -115,11 +125,15 @@ func (r *RedisRegistry) List() []NodeEntry {
 				if ts, err := strconv.ParseInt(fields["last_seen"], 10, 64); err == nil {
 					last = ts
 				}
+				warm, _ := strconv.ParseBool(fields["warm_cache"])
 				res = append(res, NodeEntry{
-					Name:     strings.TrimPrefix(k, "node:"),
-					IP:       fields["ip"],
-					MAC:      fields["mac"],
-					LastSeen: last,
+					Name:      strings.TrimPrefix(k, "node:"),
+					IP:        fields["ip"],
+					MAC:       fields["mac"],
+					Tier:      fields["tier"],
+					Models:    parseModels(fields["models"]),
+					WarmCache: warm,
+					LastSeen:  last,
 				})
 			}
 		}
@@ -227,3 +241,26 @@ func (r *RedisRegistry) ListHardwareInfo() map[string][]byte {
 
 // Close closes the underlying Redis connection.
 func (r *RedisRegistry) Close() error { return r.rdb.Close() }
+
+func parseModels(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, p := range parts {
+		if v := strings.TrimSpace(p); v != "" {
+			key := strings.ToLower(v)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			out = append(out, v)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}

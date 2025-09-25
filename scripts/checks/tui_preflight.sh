@@ -11,39 +11,30 @@ flux_ensure_dir "$LOG_DIR"
 LOG_FILE="${LOG_DIR}/tui_preflight_$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-skip_build=0
-install_prereqs=0
-check_env=0
-skip_stack_build=0
-
-while [[ $# -gt 0 ]]; do
+if [[ $# -gt 0 ]]; then
   case "$1" in
-    --skip-build)
-      skip_build=1
-      ;;
-    --install-prereqs)
-      install_prereqs=1
-      ;;
-    --check-env)
-      check_env=1
-      ;;
-    --skip-stack-build)
-      skip_stack_build=1
+    -h|--help)
+      cat <<'EOF'
+Usage: scripts/checks/tui_preflight.sh
+
+Verifies that required build artefacts exist before launching the Fluxibri TUI.
+Run './scripts/quickstart.sh --build-only' to (re)build artefacts when checks fail.
+EOF
+      exit 0
       ;;
     *)
       flux_die "Unknown option: $1"
       ;;
   esac
-  shift
-done
+fi
 
 flux_log_info "Starting Fluxibri TUI preflight (log: $LOG_FILE)"
 
-# Preflight now only checks for artifacts; builds are handled by quickstart.sh
+# Preflight only verifies artefacts; provisioning stays in quickstart.sh
 
 # Check if builds are present
 if [[ ! -x ./fluxibri ]]; then
-  flux_die "fluxibri CLI not found. Run './scripts/quickstart.sh' to build it."
+  flux_die "fluxibri CLI not found. Run './scripts/quickstart.sh --build-only' to rebuild the binary."
 fi
 
 # Check llama libs
@@ -51,25 +42,25 @@ arch="$(go env GOARCH)"
 libdir="third_party/llama.cpp/build/$arch"
 for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
   if [[ ! -f "$libdir/$lib" ]]; then
-    flux_die "Llama library $lib not found in $libdir. Run './scripts/quickstart.sh' to build it."
+    flux_die "Llama library $lib not found in $libdir. Run './scripts/quickstart.sh --build-only' to rebuild llama.cpp."
   fi
 done
 
 # Check llama_env.sh
 if [[ ! -f local_env/llama_env.sh ]]; then
-  flux_die "local_env/llama_env.sh not found. Run './scripts/quickstart.sh' to generate it."
+  flux_die "local_env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags."
 fi
 
 # Check .env
 if [[ ! -f .env ]]; then
-  flux_die ".env file not found. Run './scripts/quickstart.sh' to create it."
+  flux_die ".env file not found. Run './scripts/quickstart.sh --prepare-only' to copy defaults."
 fi
 
 # Load environment to inspect CTX_STORE and docs path
 flux_load_dotenv .env
 flux_load_dotenv .env.local
 
-flux_log_info "All prerequisites present. TUI can start the stack."
+flux_log_info "All prerequisites present. Launch './fluxibri up' to start the stack."
 
 # Optional: Warm a Warp-Core index so the first TUI run is snappy when CTX_STORE=warp
 store="${CTX_STORE:-}"
