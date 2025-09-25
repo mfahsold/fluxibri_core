@@ -8,6 +8,7 @@ updated: 2025-10-01
 
 ## [Unreleased]
 
+- Fixed: LoadEnv now keeps runtime overrides like `REDIS_URL` intact so orchestrator/workers share the same Redis instance even when dev-up assigns ephemeral ports, and RedisOptions reuses `REDIS_PASSWORD` when parsing URLs so password-protected instances work with overrides. (`pkg/config/env.go`, `pkg/config/config.go`, `pkg/config/load_all_test.go`, `pkg/config/config_test.go`) (Refs AGENTS.md)
 - Changed: Orchestrator defers model sync to an asynchronous background loop so the gRPC server starts before large GGUF hashes finish; Quickstart now finishes provisioning by running `fluxibri model ensure`, ensuring digests are computed ahead of Dev Up runs. (`cmd/orchestrator/main.go`, `scripts/bootstrap/quickstart.sh`, docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
 
 - DX: Context builder downgrades missing embedding-service errors to an info message and documents the fallback so Warp builds keep running without noisy stack traces. (`cmd/context_builder/main.go`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)

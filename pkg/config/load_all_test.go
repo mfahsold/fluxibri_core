@@ -39,6 +39,30 @@ func TestLoadAll(t *testing.T) {
 		t.Fatalf("default missing")
 	}
 }
+
+func TestLoadEnvPrefersExistingEnv(t *testing.T) {
+	envLoaded = false
+	writeLocalEnv = func() error { return nil }
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_URL=redis://localhost:6379/0\n"), 0o644)
+	cwd, _ := os.Getwd()
+	os.Chdir(dir)
+	defer os.Chdir(cwd)
+	viper.Reset()
+	t.Setenv("REDIS_URL", "redis://localhost:45791")
+
+	if err := LoadAll(); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got := os.Getenv("REDIS_URL"); got != "redis://localhost:45791" {
+		t.Fatalf("env override lost: %s", got)
+	}
+	if configURL := RedisURL(); configURL != "redis://localhost:45791" {
+		t.Fatalf("viper override lost: %s", configURL)
+	}
+}
+
 func TestLoadAllWritesEnv(t *testing.T) {
 	envLoaded = false
 	writeLocalEnv = func() error {

@@ -317,6 +317,7 @@ func WriteLocalEnv() error {
 var writeLocalEnv = WriteLocalEnv
 
 var defaults = map[string]string{
+	"REDIS_URL":                  "",
 	"REDIS_HOST":                 "localhost",
 	"REDIS_PORT":                 "6379",
 	"REDIS_PASSWORD":             "",
@@ -359,6 +360,26 @@ func LoadEnv() error {
 	}
 	for k, v := range overlay {
 		vars[k] = v
+	}
+
+	// Prefer existing environment variables over .env/.env.local to respect
+	// runtime overrides (e.g. dev-up assigning ephemeral Redis ports).
+	for _, kv := range os.Environ() {
+		parts := strings.SplitN(kv, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		key, val := parts[0], parts[1]
+		if val == "" {
+			continue
+		}
+		if _, ok := vars[key]; ok {
+			vars[key] = val
+			continue
+		}
+		if _, ok := defaults[key]; ok {
+			vars[key] = val
+		}
 	}
 	if smPath, ok := vars["SMALL_MODEL_PATH"]; ok && strings.Contains(smPath, "TinyLlama-1.1B-Chat-v1.0-GGUF") {
 		if baseVal := base["SMALL_MODEL_PATH"]; baseVal != "" {
