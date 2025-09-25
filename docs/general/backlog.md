@@ -235,6 +235,58 @@ Takeaway: Aligning global cluster groundwork with concrete voice and kiosk tasks
 
 Takeaway: Solidifying these loops means the cluster can glide between MoE routing and full sharding without losing its energy instincts.
 
+## Distributed System Robustness (P0)
+*Close the gaps for a resilient multi‑node setup.*
+
+- NET-11 — Standardize gRPC keepalive + reconnect backoff
+  - Scope: Define defaults in config and apply across all clients (workers, energy_manager, CLI bridges). Use `keepalive.ClientParameters{PermitWithoutStream:true}` and `grpc.ConnectParams{Backoff}` consistently. Add unit tests that simulate transient orchestrator restarts.
+  - Accept: Workers survive orchestrator restarts without manual intervention; logs show bounded reconnect backoff; `grpc_health` stays green once services settle.
+
+- NET-12 — NodeRegistry TTL and eviction semantics
+  - Scope: Introduce a configurable TTL for heartbeats; mark nodes inactive when stale and evict on sustained expiry. Extend metrics with `node_registry_nodes_total`, `node_registry_nodes_active` and heartbeat age histogram.
+  - Accept: Active lists match `ActiveSince` within tolerance; metrics exported; docs updated.
+
+- NET-13 — mTLS baseline (controller ↔ workers)
+  - Scope: Ship stronger `setup_tls.sh`, document controller/server vs worker/client settings, and default to plaintext only in dev. Wire flags/env through compose/TUI; validate with integration tests.
+  - Accept: With certs present, all gRPC traffic is mTLS; without certs, workers can opt `--insecure`; failures are actionable.
+
+- ORC-24 — Worker tier metadata in heartbeats
+  - Scope: Extend heartbeat or hardware payload with `tier` (pico|micro|small|large), `models_loaded`, and `cache_warm` booleans. Use in scheduler to bias placement.
+  - Accept: Orchestrator logs include tier and warm‑cache decisions; policy switches verified in tests.
+
+- ORC-25 — Use‑case policy surfaces
+  - Scope: Expose `profile` (voice|chat|video) in CLI and gRPC; map to tier preferences and max token/temperature hints.
+  - Accept: End‑to‑end path selects expected workers under each profile; override works at request scope.
+
+- INF-11 — Buildx cache persistence + HOME
+  - Context: Quickstart logs show missing cache imports and `HOME` unset during Bake.
+  - Scope: Ensure Quickstart sets `HOME` (or `XDG_CACHE_HOME`) and configures `--cache-from/--cache-to type=local` per target. Create cache dirs under `${REPO}/.cache/fluxibri/buildx/*`.
+  - Accept: Subsequent local builds reuse caches; warnings disappear.
+
+- BUILD-11 — Llama.cpp build time reduction
+  - Context: Current logs compile all examples/tools; only libllama.a is used by workers.
+  - Scope: Adjust CMake flags to skip examples/tools (`LLAMA_BUILD_EXAMPLES=OFF`) and build only static libraries; verify image size/time improvements.
+  - Accept: Worker images build ≥30% faster on amd64; no functional regressions.
+
+- BUILD-12 — FAISS packaging sweep
+  - Scope: Use distro `libfaiss-dev` on amd64, source build only on arm64; move FAISS setup to a dedicated base stage shared by dependent images; drop duplicate headers/copies.
+  - Accept: Smaller diffs across images, consistent headers in `/usr/include/faiss`, clean link paths.
+
+- PRE-11 — Warp embed preflight gating
+  - Context: Preflight shows `connect: refused` on `http://localhost:8123/embed`.
+  - Scope: Make warp embed optional in preflight; skip cleanly when the embed endpoint is unreachable and print a single actionable hint. Add `WARP_EMBED_ENDPOINT` to env docs and Quickstart.
+  - Accept: Preflight never fails on missing embed service; docs explain enabling it.
+
+- OBS-03 — Health and metrics parity
+  - Scope: Align all services to export `grpc_health` and a minimal metrics set; surface NodeRegistry and scheduler gauges in the TUI monitor.
+  - Accept: `fluxibri monitor` shows node counts and active workers; Prometheus scrape covers controller + workers.
+
+- TEST-03 — Flake/resilience test matrix
+  - Scope: Add tests for orchestrator restart during load, worker network flap, and Redis hiccups. Verify reconnect backoff and heartbeat recovery.
+  - Accept: Tests pass locally and in CI; log messages are concise and searchable.
+
+Takeaway: These items remove brittle edges (reconnects, caches, TLS) and expose enough metadata and signals to keep the flock steady under restarts and small network storms.
+
 ## Next Iteration — Fluxi Kiosk Streaming Integration
 *A light chirp cues a faster loop.*
 

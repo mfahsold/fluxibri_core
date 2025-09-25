@@ -1,0 +1,83 @@
+---
+title: Distributed Cluster Quickstart
+summary: Bring up a controller and worker nodes with roles, overlay tips, and checks.
+updated: 2025-09-25
+---
+
+# Distributed Cluster Quickstart
+
+This guide shows how to run Fluxibri across multiple machines using the built‑in
+role profiles and a simple discovery baseline.
+
+## Prerequisites
+
+- Two or more hosts (laptop/server + optional Raspberry Pi). Install Docker and Go.
+- Optional overlay network (Tailscale/WireGuard) so nodes can reach each other reliably.
+- A shared model cache directory improves first‑run times (see `docs/snippets/fluxshare_network.md`).
+
+## Step 1 — Controller
+
+On the controller host:
+
+```bash
+# Ensure models (optional but recommended)
+./fluxibri model ensure --verify-header
+
+# Start controller services (Redis, llama_server, orchestrator, API)
+./fluxibri up --role controller -v
+```
+
+Note the controller’s reachable IP (overlay IP if using Tailscale). Export it for worker nodes:
+
+```bash
+export CTL_IP=100.64.0.10   # example Tailscale IP
+```
+
+## Step 2 — Worker nodes
+
+On each worker host, point to the controller and start the worker profile:
+
+```bash
+# Environment overrides for remote controller
+export REDIS_URL=redis://$CTL_IP:6379/0
+export LLAMA_SERVER_ENDPOINT=http://$CTL_IP:8080
+
+# Launch workers; choose tier binaries as needed
+./fluxibri up --role workers --controller $CTL_IP -v
+```
+
+Workers automatically:
+- Dial the orchestrator with gRPC keepalive + reconnect backoff.
+- Register themselves in the NodeRegistry (with retry backoff) and send heartbeats.
+- Publish hardware info once at startup and then periodically.
+
+## Step 3 — Verify
+
+On the controller, list active nodes and their recent heartbeats:
+
+```bash
+grpcurl -plaintext -d '{"seconds": 120}' $CTL_IP:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
+```
+
+Or via the CLI TUI:
+
+```bash
+./fluxibri monitor
+```
+
+## Troubleshooting
+
+- Registration retries: workers keep retrying `RegisterNode` with exponential backoff (base 500 ms, max 30 s).
+- TLS: set `GRPC_CERT_FILE`/`GRPC_KEY_FILE` on the controller and `GRPC_CA_FILE` (or `CA_CERT`) on workers to enable TLS.
+- Redis auth: set `REDIS_PASSWORD` consistently; the compose health checks and services honor it.
+- Mixed roles on one host: set a unique `NODE_IP` per process (e.g., 127.0.0.2/127.0.0.3) and mirror them in `infra/nodes.yaml`.
+
+## Next steps
+
+- For a deeper look at the registry internals, see [NodeRegistry](NodeRegistry.md).
+- To adopt an overlay network and richer discovery, see the architecture notes under
+  `docs/technical/architecture/Build_And_Distribution_Architecture.md`.
+
+Takeaway: With controller/worker roles and the registry’s heartbeats in place,
+you can scale out across a few machines today and evolve to discovery on an overlay later.
+

@@ -9,6 +9,21 @@ qs_dir="$bootstrap_dir/../quickstart"
 # shellcheck disable=SC1091
 source "$qs_dir/common.sh"
 
+# Ensure HOME and cache roots are defined for child tools (docker/buildx, bake)
+if [[ -z "${HOME:-}" ]]; then
+  if h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); then
+    export HOME="$h"
+  else
+    export HOME="$(cd ~ 2>/dev/null || echo /tmp)"
+  fi
+fi
+# Prefer a repo-local cache root when XDG_CACHE_HOME is unset (helps CI/containers)
+if [[ -z "${XDG_CACHE_HOME:-}" ]]; then
+  export XDG_CACHE_HOME="$(qs_repo_root)/.cache"
+fi
+# Ask buildx/bake to write local caches so subsequent runs avoid importer warnings
+export CACHE_LOCAL="${CACHE_LOCAL:-1}"
+
 flux_silence_mise
 
 # Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
