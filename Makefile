@@ -35,8 +35,12 @@ QUICK_TEST_CORE_PACKAGES = \
 	./tests
 
 test-quick:
+	PACKAGES="$${QUICK_TEST_PACKAGES:-}"; \
+	if [ -z "$$PACKAGES" ]; then PACKAGES="$(DEFAULT_GO_PACKAGES)"; fi; \
+	EXTRA="$(strip $(QUICK_TEST_EXTRA_PACKAGES))"; \
+	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_PACKAGES) $(QUICK_TEST_EXTRA_PACKAGES)
+		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA
 
 # Like test-quick but focuses on CGO-gated packages to exercise those paths
 # without pulling in the entire suite (keeps flakiness and time low).
@@ -46,15 +50,19 @@ CGO_QUICK_PACKAGES=\
 	./cmd/worker_micro
 
 test-quick-cgo:
+	echo "▶ go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)"; \
 	CGO_ENABLED=1 NO_DOTENV=1 \
 		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
 
 test-quick-core:
+	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
 		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
 
 test-only:
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 ./...
+	PACKAGES="$${GO_TEST_PACKAGES:-$(DEFAULT_GO_PACKAGES)}"; \
+	echo "▶ go test -count=1 $$PACKAGES"; \
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 $$PACKAGES
 
 test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
@@ -185,3 +193,7 @@ bootstrap: ## Only checks & minimal prep (no global installs)
 
 doctor: ## Run doctor checks
 	./scripts/doctor.sh
+DEFAULT_GO_PACKAGES := $(shell scripts/checks/go_changed_packages.sh 2>/dev/null)
+ifeq ($(strip $(DEFAULT_GO_PACKAGES)),)
+DEFAULT_GO_PACKAGES := ./...
+endif

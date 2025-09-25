@@ -106,7 +106,7 @@ func Setup(opts SetupOptions) error {
 	} else {
 		logging.Logger.Sugar().Infof("▶ reuse builder '%s'\n", opts.Builder)
 		out, _ := ExecCommand("docker", "buildx", "inspect", opts.Builder).Output()
-		if !bytes.Contains(out, []byte("worker.network: host")) {
+		if !hasHostNetwork(out) {
 			logging.Logger.Sugar().Warnf("⚠️  builder lacks host network – recreating")
 			if err := run(opts, "buildx", "rm", opts.Builder); err != nil {
 				return err
@@ -208,4 +208,18 @@ func Setup(opts SetupOptions) error {
 	}
 	logging.Logger.Sugar().Infof("🏁 Buildx-Builder '%s' ready\n", opts.Builder)
 	return nil
+}
+
+func hasHostNetwork(out []byte) bool {
+	lines := bytes.Split(out, []byte("\n"))
+	for _, line := range lines {
+		trimmed := bytes.Join(bytes.Fields(line), []byte(" "))
+		if bytes.Contains(trimmed, []byte("worker.network: host")) {
+			return true
+		}
+		if bytes.Contains(trimmed, []byte("Driver Options:")) && bytes.Contains(trimmed, []byte("network=\"host\"")) {
+			return true
+		}
+	}
+	return false
 }

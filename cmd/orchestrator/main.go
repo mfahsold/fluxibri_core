@@ -222,11 +222,33 @@ func RunE() error {
 
 	<-ctx.Done()
 	logging.Logger.Sugar().Infof("shutdown signal received")
-	s.Stop()
+	grace := envDuration("ORCHESTRATOR_GRACEFUL_STOP_SEC", 10*time.Second)
+	force := envDuration("ORCHESTRATOR_FORCE_STOP_SEC", 5*time.Second)
+	stopGRPCServerWithTimeout(s, grace, force)
 	nrSvc.Close()
 	srv.Close()
 	cancelHealth()
 	return nil
+}
+
+func stopGRPCServerWithTimeout(s *grpc.Server, grace, force time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		s.GracefulStop()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return
+	case <-time.After(grace):
+		logging.Logger.Sugar().Warnf("graceful shutdown exceeded %s; forcing stop", grace)
+		s.Stop()
+	}
+	select {
+	case <-done:
+	case <-time.After(force):
+		logging.Logger.Sugar().Warnf("gRPC server still stopping after extra %s", force)
+	}
 }
 
 func main() {

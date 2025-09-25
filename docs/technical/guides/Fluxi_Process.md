@@ -1,79 +1,70 @@
 ---
 title: Fluxi Process
-summary: How fluxibri orchestrates the build and startup chain.
-updated: 2025-07-19
+summary: How quickstart, helper scripts, and fluxibri coordinate builds and startup.
+updated: 2025-09-25
 ---
 
 # Fluxi Process
 
-A hummingbird never lifts off without a quick wing check. This page shows how the helper scripts work together so your flight stays smooth.
+A hummingbird never lifts off without a quick wing check. This guide shows how the helper scripts, quickstart flow, and the `fluxibri` CLI coordinate builds, preflight checks, and runtime startup.
 
-## `fluxibri devstack --build`
+## Quickstart orchestration
 
-`fluxibri devstack --build` focuses on compiling the `llama.cpp` library and building the
-container images. Run `fluxibri model env` separately to adjust `.env` values and
-download the weights once. After the models are in place, `fluxibri build`
-creates the images using Buildx and a local registry. When the build completes,
-`fluxibri up` starts the stack. If no images exist `fluxibri up` triggers the
-build automatically in the background.
-
-## `fluxibri up`
-
-With the images in place, `fluxibri up` launches the flock:
-
-1. Environment exports are generated under `local_env/` so Go binaries build with the right CGO flags.
-2. `devstack` checks your tools, downloads missing models if you agree and verifies their architecture.
-3. Finally `devstack` starts the services with `fluxibri up` and waits for Redis and the workers to come alive.
-
-## Script order
-
-Under the hood the helpers always follow the same sequence:
-
-`fluxibri model env` → `fluxibri build` → `devstack`
-
-When you run `fluxibri devstack --build`, all four steps execute in a row. Calling `fluxibri up` starts with the third script and expects the images to exist already.
-
-## Architecture
-
-Like lines sketched in the air by beating wings, the script chain forms a tidy flow:
+`scripts/quickstart.sh` is the preferred entry point on a fresh machine. It normalises `.env`, orchestrates provisioning helpers, and runs a read-only preflight before any services start.
 
 ```mermaid
 flowchart TD
-    fluxi_model_setup["fluxibri model env"] --> flux_build[fluxibri build]
-    flux_build --> fluxi_up[fluxibri up]
-    fluxi_up --> dev_stack[devstack]
+    qs[quickstart.sh] --> doctor[doctor.sh]
+    doctor --> env_setup[fluxibri model env]
+    env_setup --> build_step[fluxibri build]
+    build_step --> preflight[fluxibri up --preflight]
+    preflight --> logSink[(logs/tui_preflight_*.log)]
+    preflight --> run_step[fluxibri up]
+```
 
-Each block passes environment settings and artifacts to the next, ensuring the stack builds once and starts cleanly.
+- `doctor.sh` collects tooling diagnostics and stops early when required packages are missing.
+- `fluxibri model env` refreshes `.env`, copies template values, and writes `local_env/` exports so CGO builds keep consistent flags.
+- `fluxibri build` compiles `llama.cpp` archives, bakes Docker images (Bake/Buildx), and pushes them to the local registry when configured.
+- `fluxibri up --preflight` performs Redis/model checks and logs to `logs/tui_preflight_*.log`; the stack only launches when preflight passes.
+- `fluxibri up` finally starts services or hands control to the Bubble Tea TUI for interactive flows.
+
+## Script order (manual runs)
+
+When running helpers manually the canonical order remains:
+
+```text
+fluxibri model env → fluxibri build → fluxibri up
+```
+
+`fluxibri devstack --build` wraps the same trio (plus preflight) so you can still run a single command in CI or automation scripts.
 
 ## Data flow
 
-Watch how the nectar moves from script to service:
+Watch how artifacts move from the build phase into runtime:
 
 ```mermaid
 sequenceDiagram
     participant U as User
+    participant QS as quickstart.sh
     participant B as fluxibri build
     participant R as Registry
-    participant S as devstack
-    U->>B: fluxibri devstack --build
-    B->>R: build & push images
-    B->>S: invoke fluxibri up
-    S->>R: pull images
-    S-->>U: stack ready
+    participant P as fluxibri up --preflight
+    participant D as devstack / fluxibri up
+    U->>QS: ./scripts/quickstart.sh
+    QS->>B: invoke fluxibri build
+    B->>R: push images & caches
+    QS->>P: fluxibri up --preflight
+    P-->>QS: logs/tui_preflight_<ts>.log
+    QS->>D: fluxibri up
+    D->>R: pull images if missing
+    D-->>U: services running
+```
 
 ## Environment handling
 
-`fluxibri` now loads `.env` via `config.LoadAll()` and writes the exports under `local_env/`.
-
-* `fluxibri` used to invoke ``go run ./cmd/llama_flags`` to populate variables and generate `local_env/llama_env.sh`.
-* `devstack` sources that file instead of parsing `.env` itself.
-* `fluxibri up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
-
-This removes duplicated parsing and keeps the environment consistent across scripts.
-
-### Go loader
-
-The tiny hummingbird became real:
+- `fluxibri` loads `.env` once via `pkg/config.LoadAll()` and writes sanitised exports under `local_env/` for child processes.
+- `devstack` (invoked by the CLI) sources `local_env/llama_env.sh`, assigns free ports, and keeps values in sync across the retriever, orchestrator, and workers.
+- The CLI prints assigned ports so follow-up commands (logs, monitor, voice) connect to the correct endpoints.
 
 ```go
 // pkg/config/env.go
@@ -86,14 +77,13 @@ func LoadAll() error {
 }
 ```
 
+## Runtime launch
 
-## `fluxibri up`
-
-`devstack` finally launches the Go helper `fluxibri up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
+Once preflight succeeds, `fluxibri up` starts the Go helpers that keep the stack alive:
 
 ```mermaid
 flowchart LR
-    dev_stack["devstack"] --> devup("fluxibri up")
+    dev_stack[devstack] --> devup[fluxibri up]
     devup --> redis[redis-stack-server]
     devup --> retriever
     devup --> orchestrator
@@ -118,12 +108,10 @@ sequenceDiagram
     note right of F: exports ports via env
 ```
 
-
 ## Streamlining the flight
 
-Several helpers duplicate environment loading and verification. Consolidating these checks inside `devstack` would simplify maintenance. Merging smaller scripts like `devstack` into a single entry point keeps the hummingbird agile without changing behaviour.
+Quickstart already unifies most checks, but further simplification is on the backlog: the long-term plan is to fold `devstack` into the CLI so one binary manages provisioning, preflight, and runtime without separate shell helpers.
 
 ## Takeaway
 
-Knowing this chain makes it easier to diagnose problems. If a build fails, inspect `fluxibri build`. If startup hangs, check the logs from `devstack`. The hummingbird stays nimble when each link works as expected.
-
+Understanding the orchestration chain helps chase down failures quickly: build issues surface in `fluxibri build`, configuration gaps show up in preflight logs, and runtime hiccups appear in the `fluxibri up` output.

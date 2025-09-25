@@ -39,6 +39,7 @@ type Store struct {
 	u2        []float64
 	u3        []float64
 	indexY    []float32
+	residuals []float32
 	sortedY   []float32
 	sortedIDs []int
 
@@ -49,6 +50,7 @@ type Store struct {
 	refineThreshold float32
 	candMu          sync.RWMutex
 	lastCandidates  []contexttree.Candidate
+	lastBounds      []CandidateBound
 
 	memvid      memvidAPI
 	memvidError error
@@ -68,6 +70,17 @@ var newMemvidStore = func(dir, videoPath string) memvidAPI {
 	return memvid.NewStore(dir, videoPath)
 }
 
+// CandidateBound captures residual-aware bounds for a candidate block. Lower
+// reflects the Y-only distance used for initial screening; ResidualBudget is
+// the maximum additional distance introduced by omitted components; Upper is a
+// safe distance upper bound (Lower + ResidualBudget).
+type CandidateBound struct {
+	LeafID         int
+	Lower          float32
+	ResidualBudget float32
+	Upper          float32
+}
+
 // diskStore mirrors Store with exported fields for gob encoding.
 type diskStore struct {
 	Mean            []float64
@@ -75,6 +88,7 @@ type diskStore struct {
 	U2              []float64
 	U3              []float64
 	IndexY          []float32
+	ResidualNorms   []float32
 	Cbcr            [][2]float32
 	Count           int
 	Video           string
@@ -162,10 +176,13 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	indexY := make([]float32, len(embeds))
 	pairs := make([][2]float32, len(embeds))
+	residuals := make([]float32, len(embeds))
 	for i, e := range embeds {
 		var y, cb, cr float64
+		var energy float64
 		for j, v := range e {
 			val := float64(v) - mean[j]
+			energy += val * val
 			if j < len(u1) {
 				y += val * u1[j]
 			}
@@ -178,6 +195,22 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		}
 		indexY[i] = float32(y)
 		pairs[i] = [2]float32{float32(cb), float32(cr)}
+		captured := y*y
+		if len(u2) > 0 {
+			captured += cb * cb
+		}
+		if len(u3) > 0 {
+			captured += cr * cr
+		}
+		residual := energy - captured
+		if residual < 0 {
+			if residual > -1e-9 {
+				residual = 0
+			} else {
+				residual = 0
+			}
+		}
+		residuals[i] = float32(math.Sqrt(residual))
 	}
 	ids := make([]int, len(embeds))
 	for i := range ids {
@@ -193,6 +226,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		u2:              u2,
 		u3:              u3,
 		indexY:          indexY,
+		residuals:       residuals,
 		refineThreshold: 0.35,
 		tree:            contexttree.BuildTree(ids, indexY),
 	}
@@ -642,6 +676,7 @@ func (s *Store) Save() error {
 		U2:              s.u2,
 		U3:              s.u3,
 		IndexY:          s.indexY,
+		ResidualNorms:   s.residuals,
 		Count:           len(s.indexY),
 		Video:           s.videoPath,
 		Segments:        s.segmentDir,
@@ -693,6 +728,7 @@ func Load(path string) (*Store, error) {
 		u2:              ds.U2,
 		u3:              ds.U3,
 		indexY:          ds.IndexY,
+		residuals:       ds.ResidualNorms,
 		refineThreshold: 0.35,
 	}
 	if ds.RefineThreshold > 0 {
@@ -700,6 +736,9 @@ func Load(path string) (*Store, error) {
 	}
 	if len(ds.Cbcr) == len(ds.IndexY) && len(ds.Cbcr) > 0 {
 		s.cbcrLocal = ds.Cbcr
+	}
+	if len(s.residuals) != len(ds.IndexY) {
+		s.residuals = nil
 	}
 	ids := make([]int, len(ds.IndexY))
 	for i := range ids {

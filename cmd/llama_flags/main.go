@@ -46,6 +46,7 @@ func RunE() error {
 	}
 
 	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
+	fmt.Println("export CGO_LDFLAGS_ALLOW=\"-fopenmp|-flto(=.+)?\"")
 	if pcLine != "" {
 		fmt.Print(pcLine)
 	}

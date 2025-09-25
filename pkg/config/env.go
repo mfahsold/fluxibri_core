@@ -117,6 +117,7 @@ func WriteLlamaEnv() error {
 		return err
 	}
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
+	out += "export CGO_LDFLAGS_ALLOW=\"-fopenmp|-flto(=.+)?\"\n"
 	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
 		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
 	}
@@ -358,6 +359,21 @@ func LoadEnv() error {
 	}
 	for k, v := range overlay {
 		vars[k] = v
+	}
+	if smPath, ok := vars["SMALL_MODEL_PATH"]; ok && strings.Contains(smPath, "TinyLlama-1.1B-Chat-v1.0-GGUF") {
+		if baseVal := base["SMALL_MODEL_PATH"]; baseVal != "" {
+			vars["SMALL_MODEL_PATH"] = baseVal
+		} else {
+			delete(vars, "SMALL_MODEL_PATH")
+		}
+		logging.Logger.Sugar().Info("Detected legacy TinyLlama path; resetting SMALL_MODEL_PATH to current default")
+	}
+	if smRepo, ok := vars["SMALL_MODEL_REPO"]; ok && strings.Contains(strings.ToLower(smRepo), "tinyllama") {
+		if baseVal := base["SMALL_MODEL_REPO"]; baseVal != "" {
+			vars["SMALL_MODEL_REPO"] = baseVal
+		} else {
+			delete(vars, "SMALL_MODEL_REPO")
+		}
 	}
 	// defaults
 	for k, v := range defaults {
