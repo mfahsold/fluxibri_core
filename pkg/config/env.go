@@ -323,7 +323,7 @@ var defaults = map[string]string{
 	"REDIS_CONTAINER_NAME":       "redis",
 	"ORCHESTRATOR_GRPC_PORT":     "9000",
 	"RETRIEVER_PORT":             "9001",
-	"CTX_STORE":                  "redissearch",
+	"CTX_STORE":                  "warp",
 	"HARDWARE_FILE":              "infra/hardware.yaml",
 	"REDIS_POOL_SIZE":            "100",
 	"REDIS_POOL_TIMEOUT_MS":      "30000",
@@ -452,8 +452,8 @@ func ValidateVars(vars map[string]string) error {
 		case "redissearch", "memvid", "warp", "redis", "qdrant":
 			vars["CTX_STORE"] = s
 		default:
-			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%s, falling back to redissearch", s)
-			vars["CTX_STORE"] = "redissearch"
+			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%s, falling back to warp", s)
+			vars["CTX_STORE"] = "warp"
 		}
 	}
 	// role sanity

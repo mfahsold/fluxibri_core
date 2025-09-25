@@ -1,7 +1,7 @@
 ---
 title: MP4 Vector Store
 summary: Experimental approach for storing document embeddings in an MP4 file and searching them quickly.
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 
 # MP4 Vector Store (Memvid)
@@ -112,7 +112,7 @@ Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to us
 
 If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
-By default the retriever relies on `CTX_STORE=redissearch`. The Docker-based Redis Stack container already ships with the module so no extra download is needed. `dev-up` simply waits until the container reports a healthy status before starting the services.
+By default the retriever now uses `CTX_STORE=warp`, generating a Warp-Core index alongside the JSON snapshot. The stack falls back to Memvid and then RedisSearch when the Warp metadata is missing. The Docker-based Redis Stack container still ships with RediSearch, so opting back in (`CTX_STORE=redissearch`) only requires toggling the variable.
 
 ## Quick Start
 

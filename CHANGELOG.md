@@ -8,6 +8,9 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
+- DX: Context builder downgrades missing embedding-service errors to an info message and documents the fallback so Warp builds keep running without noisy stack traces. (`cmd/context_builder/main.go`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
+- Feature: Added a deterministic phi-mini embedding stub server for local development so Warp builds and memvid fallbacks can be exercised without external services. (`cmd/phi_mini_embed_server`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
+
 - Docs: Updated architecture diagrams covering the control plane, prompt flow, quickstart preflight, and build distribution chain. (`docs/technical/concepts/Pipeline_Architecture.md`, `docs/technical/concepts/Prompt2Answer_Pipeline.md`, `docs/technical/architecture/Build_And_Distribution_Architecture.md`, `docs/technical/guides/Fluxi_Process.md`) (Refs AGENTS.md)
 - Docs: Integrated a technophilosophical perspective into the Fluxibri concept paper, connecting energy sovereignty with current theory debates. (`docs/business/community_pv/Fluxibri_PV_Concept_Paper_EN.md`) (Refs AGENTS.md)
 - Docs: Refreshed agent quickstart instructions and LLM guide content to cover Gemma defaults, CLI preflight logging, and the tracked llama.cpp submodule workflow. (`AGENTS.md`, `docs/technical/guides/Project_Overview_LLM.md`, `docs/technical/guides/LLM_Friendly_Docs.md`, `docs/AGENT_README.xml`) (Refs AGENTS.md)
@@ -22,6 +25,7 @@ updated: 2025-09-28
 - Changed: Warp-Core retriever auto-refine now inspects residual bounds with a configurable margin so chroma reranks only fire when Y-only distances lack certainty, and warp_core tests cover the heuristics. (`pkg/retriever/warp_backend.go`, `pkg/retriever/warp_backend_core_test.go`) (Refs AGENTS.md)
 - Changed: NodeRegistry can now back onto Redis with heartbeat TTLs or stay on the legacy YAML files. `NODE_REGISTRY_BACKEND`/`NODE_REGISTRY_TTL[_SEC]` drive the choice, the orchestrator reuses shared Redis options, and the guide documents both flows. (`cmd/orchestrator/main.go`, `pkg/config/config.go`, `pkg/noderegistry/factory.go`, `pkg/orchestrator/server.go`, `docs/technical/guides/NodeRegistry.md`) (Refs AGENTS.md)
 - Changed: CLI auto-enables the `warp_core` build tag when `CTX_STORE=warp` and adds `WARP_CORE_FORCE`/`WARP_CORE_DISABLE` overrides for rollouts. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
+- Changed: `CTX_STORE` now defaults to `warp`; `.env.example`, env tooling, and docs were updated while `CTX_STORE=memvid`/`redissearch` remain explicit opt-ins. (`pkg/config/*`, `cmd/fluxibri/main.go`, `.env.example`, docs) (Refs AGENTS.md)
 - DX: Memvid can now emit a playback-friendly preview (`*.preview.mp4`) via the `MEMVID_PREVIEW*` envs, and the distributed quickstart documents how to share Warp-Core artefacts across nodes. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
 - Tests: Weighted node selection balances CPU/memory headroom, GPU availability, and heartbeat recency, while Warp-Core refine regression tests guard the Cb/Cr math called out in the repository analysis. (`pkg/scheduler/scheduler.go`, `pkg/scheduler/scheduler_test.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
 - Docs: Logged the repository analysis follow-up with scheduler weighting and Warp-Core regression progress. (`docs/general/status/repo_analysis_2025-07-22.md`) (Refs AGENTS.md)
@@ -449,7 +453,7 @@ New
 Changed
 - Retriever backend selection: default remains RedisSearch; `CTX_STORE=memvid` is explicit opt‑in; Warp‑Core behind build tag only. Startup now logs the selected backend. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`)
 - Orchestrator → Retriever connection hardened with gRPC client keepalive and reconnect backoff. (`pkg/orchestrator/server.go`)
-- Quickstart devstack snippet recommends `CTX_STORE=redissearch` by default; memvid called out as opt‑in. (`docs/snippets/quickstart_commands.md`)
+- Quickstart devstack snippet now defaults to `CTX_STORE=warp` and documents `memvid`/`redissearch` as explicit opt-ins. (`docs/snippets/quickstart_commands.md`)
 - Roadmap and backlog aligned to PRD KPIs; added refactoring priority section and marked `RET-03` as complete. (`docs/general/backlog.md`, `docs/general/roadmap.md`)
  - CLI: added `ask` and `self-check` subcommands; `dev-up` runs a one-time self-check after boot. (`cmd/fluxibri/main.go`)
  - Honey Badger policy: orchestrator sets per-job `prefer_backend` by energy mode (eco→bitnet, performance→llama); worker interprets and selects backend accordingly. (`pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`)

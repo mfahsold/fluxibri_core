@@ -91,7 +91,7 @@ func TestCTXStoreDefault(t *testing.T) {
 	viper.Reset()
 	t.Setenv("CTX_STORE", "")
 	Load()
-	if CTXStore() != "redissearch" {
+	if CTXStore() != "warp" {
 		t.Fatalf("got %s", CTXStore())
 	}
 }
@@ -227,6 +227,7 @@ func TestRedisOptionsFromURL(t *testing.T) {
 func TestRedisOptionsHostPort(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
+	t.Setenv("REDIS_URL", "")
 	t.Setenv("REDIS_HOST", "10.0.0.5")
 	t.Setenv("REDIS_PORT", "6390")
 	t.Setenv("REDIS_PASSWORD", "secret")

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -346,8 +346,8 @@ Goal: Deliver a usable offline E2E path on one machine using existing components
   - Task: Ensure `fluxibri devstack` starts Redis (or container), Retriever, Orchestrator and a Worker on free ports.
   - Accept: End-to-end boots in ≤ 45s on amd64 laptop; logs show “running. Press Ctrl‑C to stop.”; `.env` examples cover `CTX_STORE`, Redis and model paths.
 - Epic E2 — RAG Fallback (existing backends)
-  - Task: Default to `CTX_STORE=redissearch` (current, stable backend). Make `memvid` optional; if present, allow explicit opt‑in via `CTX_STORE=memvid`. Provide sample docs under `context_builder/documents/` and document index build via `go run ./cmd/context_builder`.
-  - Accept: On a mini‑corpus (≤ 100 docs), Recall@10 ≥ 0.80 and Retrieval P90 < 120 ms on RedisSearch; explicit `CTX_STORE=memvid` works when an index exists; backend is logged.
+  - Task: Default to `CTX_STORE=warp` with automatic fallbacks to Memvid and RedisSearch. Provide sample docs under `context_builder/documents/` and document index build via `go run ./cmd/context_builder`.
+  - Accept: On a mini‑corpus (≤ 100 docs), Recall@10 ≥ 0.80 and Retrieval P90 < 120 ms on Warp-Core; explicit `CTX_STORE=memvid` or `CTX_STORE=redissearch` works when an index exists; backend is logged.
 - Epic E3 — Energy Mode & Budget Wiring
   - Task: Run `cmd/energy_manager` and propagate mode changes to the orchestrator via `SetEnergyMode`. Add a CLI to set a global power budget (Honey Badger `UpdateBudget`). Document `ENERGY_ENDPOINT`, `ENG_*`, `POWER_BUDGET` and the override RPCs.
   - Accept: Mode propagation latency ≤ 2s (P95); `fluxibri energy budget --set <v>` succeeds and logs the change; `POWER_BUDGET` appears in env defaults.

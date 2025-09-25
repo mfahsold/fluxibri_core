@@ -35,7 +35,7 @@ func TestLoadEnvDefaults(t *testing.T) {
 	if os.Getenv("REDIS_PORT") != "6379" {
 		t.Fatalf("default missing")
 	}
-	if os.Getenv("CTX_STORE") != "redissearch" {
+	if os.Getenv("CTX_STORE") != "warp" {
 		t.Fatalf("ctx_store default missing")
 	}
 	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {

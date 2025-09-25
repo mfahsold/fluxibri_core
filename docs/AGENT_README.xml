@@ -50,7 +50,7 @@
         <text>Go service for larger quantised GGUF models; shares Gemma weights by default.</text>
       </component>
       <component name="contextBuilder" lang="go">
-        <text>Retrieves docs, chunks, embeds (RediSearch default) and warms Warp-Core when `CTX_STORE=warp`.</text>
+        <text>Retrieves docs, chunks, embeds (Warp-Core default with fallbacks) and warms Warp-Core automatically when `CTX_STORE` is unset or `warp`.</text>
       </component>
       <component name="energyManager" lang="go">
         <text>Reads ACPI/SoC sensors, modulates workloads vs. PV surplus.</text>

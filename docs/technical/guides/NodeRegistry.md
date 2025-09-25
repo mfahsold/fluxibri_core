@@ -190,11 +190,12 @@ These projects separate detection helpers from the main logic and run the heartb
 
 Workers share their **name**, **IP** and **MAC address** via `RegisterNode`
 and keep the entry alive with regular `Heartbeat` calls on port `9000`.
-The orchestrator stores this information in `infra/nodes.yaml` and reloads
-changes through an `fsnotify` watcher. The build host reads the file to
-attach each node to the Buildx builder over TCP port `2375`.
-Container images are pushed to the local registry on port `5000` so all
-workers pull the same versions.
+With the Redis backend, entries live under `node:<name>`/`node:<name>:hb`
+keys; with the file backend the orchestrator mirrors the data into
+`infra/nodes.yaml` and reloads changes through an `fsnotify` watcher. The
+Buildx helper still reads the YAML file when present to attach each node to the
+builder over TCP port `2375`. Container images are pushed to the local registry
+on port `5000` so all workers pull the same versions.
 
 ```text
 worker ── RegisterNode/Heartbeat ──▶ orchestrator

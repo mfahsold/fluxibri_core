@@ -3006,7 +3006,7 @@ ORCHESTRATOR_GRPC_PORT=9000
 RETRIEVER_HOST_PORT=9001          # used when EXPOSE_RETRIEVER=1
 
 # Retriever backend
-CTX_STORE=redissearch             # redissearch|memvid
+CTX_STORE=warp                    # warp|memvid|redissearch
 
 # Model cache
 MODEL_CACHE="$HOME/fluxibri-models"

@@ -1,7 +1,7 @@
 ---
 title: LLM Project Overview
 summary: Short repo-wide overview for language models.
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 
 # Fluxibri at a glance
@@ -12,7 +12,7 @@ Fluxibri is a local-first LLM stack backed by quantized open models that run ent
 
 The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output and battery state. In *performance* mode it can wake additional workers via Wake-on-LAN; in *eco* mode it keeps only the efficient micro worker online.
 
-Local retrieval is handled by the Go-based context builder. Documents are embedded and stored in **RediSearch** by default. The optional **Warp-Core** backend (Y + Cb/Cr residual video frames) can be enabled with `CTX_STORE=warp`; quickstart now primes the prerequisites and warms a seed index during preflight when Warp-Core is active. Cross-encoder reranking remains on the roadmap, and the simple Q&A path is active by default. A [LangChain agent](../concepts/AgentRouting.md) is still planned for multi-step tasks.
+Local retrieval is handled by the Go-based context builder. Documents are embedded and stored in **Warp-Core** by default, with automatic fallbacks to Memvid and RediSearch when the metadata is unavailable. Quickstart primes the prerequisites and warms a seed index during preflight when Warp-Core is active. Setting `CTX_STORE=redissearch` opts back into the legacy module; `CTX_STORE=memvid` prioritises the MP4 artefacts. Cross-encoder reranking remains on the roadmap, and the simple Q&A path is active by default. A [LangChain agent](../concepts/AgentRouting.md) is still planned for multi-step tasks.
 
 Documentation is under `/docs`. Each markdown file contains a YAML header with `title`, `summary` and `updated` to keep indexing simple.
 
