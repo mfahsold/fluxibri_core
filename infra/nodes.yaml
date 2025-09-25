@@ -16,3 +16,6 @@ worker_big:
 worker_small:
     ip: 127.0.0.2
     mac: 54:E1:AD:0C:06:BE
+    tier: small
+    models:
+        - google/gemma-2b

@@ -195,7 +195,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		}
 		indexY[i] = float32(y)
 		pairs[i] = [2]float32{float32(cb), float32(cr)}
-		captured := y*y
+		captured := y * y
 		if len(u2) > 0 {
 			captured += cb * cb
 		}
@@ -418,16 +418,26 @@ func (s *Store) nearestByY(target float32, k int) []int {
 }
 
 func (s *Store) projectComponents(query []float32) (float32, float32, float32) {
+	y, cb, cr, _ := s.projectComponentsWithResidual(query)
+	return y, cb, cr
+}
+
+func (s *Store) projectComponentsWithResidual(query []float32) (float32, float32, float32, float32) {
 	if s == nil || len(query) == 0 {
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	}
 	limit := len(s.mean)
+	if limit == 0 {
+		return 0, 0, 0, 0
+	}
 	if len(query) < limit {
 		limit = len(query)
 	}
 	var y, cb, cr float64
+	var energy float64
 	for i := 0; i < limit; i++ {
 		val := float64(query[i]) - s.mean[i]
+		energy += val * val
 		if i < len(s.u1) {
 			y += val * s.u1[i]
 		}
@@ -438,7 +448,24 @@ func (s *Store) projectComponents(query []float32) (float32, float32, float32) {
 			cr += val * s.u3[i]
 		}
 	}
-	return float32(y), float32(cb), float32(cr)
+	if len(query) > len(s.mean) {
+		for i := len(s.mean); i < len(query); i++ {
+			val := float64(query[i])
+			energy += val * val
+		}
+	}
+	captured := y * y
+	if len(s.u2) > 0 {
+		captured += cb * cb
+	}
+	if len(s.u3) > 0 {
+		captured += cr * cr
+	}
+	residual := energy - captured
+	if residual < 0 {
+		residual = 0
+	}
+	return float32(y), float32(cb), float32(cr), float32(math.Sqrt(residual))
 }
 
 // Query searches the Y-channel index and returns the candidate IDs. The
@@ -541,9 +568,23 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	if k <= 0 {
 		return nil, fmt.Errorf("invalid k")
 	}
-	yq, _, _ := s.projectComponents(query)
+	yq, _, _, queryResidual := s.projectComponentsWithResidual(query)
 	leafCands := s.tree.Candidates(yq, k, s.refineThreshold)
-	s.recordCandidates(leafCands)
+	if s.refineThreshold > 0 {
+		for i := range leafCands {
+			if len(leafCands[i].Tokens) == 0 {
+				continue
+			}
+			budget := queryResidual + s.maxResidualForTokens(leafCands[i].Tokens)
+			if budget <= 0 {
+				continue
+			}
+			if leafCands[i].Distance+budget > s.refineThreshold {
+				leafCands[i].ShouldRefine = true
+			}
+		}
+	}
+	s.recordCandidates(leafCands, queryResidual)
 	seen := make(map[int]struct{}, k)
 	result := make([]int, 0, k)
 	for _, cand := range leafCands {
@@ -585,13 +626,18 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 		if len(added) > 0 {
 			distance := float32(math.Abs(float64(yq - s.indexY[id])))
 			fallbackCand := contexttree.Candidate{
-				LeafID:       id,
-				Tokens:       append([]int(nil), added...),
-				MeanY:        s.indexY[id],
-				Distance:     distance,
-				ShouldRefine: s.refineThreshold > 0 && distance > s.refineThreshold,
+				LeafID:   id,
+				Tokens:   append([]int(nil), added...),
+				MeanY:    s.indexY[id],
+				Distance: distance,
 			}
-			s.appendFallbackCandidate(fallbackCand)
+			if s.refineThreshold > 0 {
+				budget := queryResidual + s.residualFor(id)
+				if distance+budget > s.refineThreshold {
+					fallbackCand.ShouldRefine = true
+				}
+			}
+			s.appendFallbackCandidate(fallbackCand, queryResidual)
 		}
 		if len(result) == k {
 			return result, nil
@@ -600,16 +646,20 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	return result, nil
 }
 
-func (s *Store) recordCandidates(c []contexttree.Candidate) {
+func (s *Store) recordCandidates(c []contexttree.Candidate, queryResidual float32) {
 	s.candMu.Lock()
 	defer s.candMu.Unlock()
 	s.lastCandidates = append([]contexttree.Candidate(nil), c...)
+	s.lastBounds = s.computeCandidateBoundsLocked(c, queryResidual)
 }
 
-func (s *Store) appendFallbackCandidate(c contexttree.Candidate) {
+func (s *Store) appendFallbackCandidate(c contexttree.Candidate, queryResidual float32) {
 	s.candMu.Lock()
 	defer s.candMu.Unlock()
 	s.lastCandidates = append(s.lastCandidates, c)
+	if bound, ok := s.candidateBoundForLocked(c, queryResidual); ok {
+		s.lastBounds = append(s.lastBounds, bound)
+	}
 }
 
 // LastCandidates returns the most recent candidate metadata recorded during
@@ -623,6 +673,128 @@ func (s *Store) LastCandidates() []contexttree.Candidate {
 	out := make([]contexttree.Candidate, len(s.lastCandidates))
 	copy(out, s.lastCandidates)
 	return out
+}
+
+// LastCandidateBounds returns the residual-aware bounds captured for the most
+// recent RetrieveTokens call. When residual data is unavailable the slice is
+// nil.
+func (s *Store) LastCandidateBounds() []CandidateBound {
+	s.candMu.RLock()
+	defer s.candMu.RUnlock()
+	if len(s.lastBounds) == 0 {
+		return nil
+	}
+	out := make([]CandidateBound, len(s.lastBounds))
+	copy(out, s.lastBounds)
+	return out
+}
+
+// DistanceBounds computes residual-aware bounds for the provided candidate IDs
+// relative to the query. Lower captures the Y-only distance, ResidualBudget
+// covers the omitted components, and Upper is the conservative sum of both.
+func (s *Store) DistanceBounds(query []float32, ids []int) ([]CandidateBound, error) {
+	if s == nil {
+		return nil, fmt.Errorf("warpstore: nil store")
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	yq, _, _, queryResidual := s.projectComponentsWithResidual(query)
+	bounds := make([]CandidateBound, 0, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		lower := float32(math.Abs(float64(s.indexY[id] - yq)))
+		budget := queryResidual + s.residualFor(id)
+		upper := lower + budget
+		if upper < lower {
+			upper = lower
+		}
+		bounds = append(bounds, CandidateBound{
+			LeafID:         id,
+			Lower:          lower,
+			ResidualBudget: budget,
+			Upper:          upper,
+		})
+	}
+	if len(bounds) == 0 {
+		return nil, fmt.Errorf("warpstore: no valid candidates for bounds")
+	}
+	return bounds, nil
+}
+
+func (s *Store) computeCandidateBoundsLocked(c []contexttree.Candidate, queryResidual float32) []CandidateBound {
+	if len(c) == 0 {
+		return nil
+	}
+	if len(s.residuals) == 0 && queryResidual == 0 {
+		return nil
+	}
+	bounds := make([]CandidateBound, 0, len(c))
+	for _, cand := range c {
+		if bound, ok := s.candidateBoundForLocked(cand, queryResidual); ok {
+			bounds = append(bounds, bound)
+		}
+	}
+	if len(bounds) == 0 {
+		return nil
+	}
+	return bounds
+}
+
+func (s *Store) candidateBoundForLocked(c contexttree.Candidate, queryResidual float32) (CandidateBound, bool) {
+	if len(c.Tokens) == 0 {
+		return CandidateBound{}, false
+	}
+	var maxResidual float32
+	if len(s.residuals) > 0 {
+		for _, id := range c.Tokens {
+			if id < 0 || id >= len(s.residuals) {
+				continue
+			}
+			if r := s.residuals[id]; r > maxResidual {
+				maxResidual = r
+			}
+		}
+	}
+	if queryResidual == 0 && maxResidual == 0 {
+		return CandidateBound{}, false
+	}
+	budget := queryResidual + maxResidual
+	upper := c.Distance + budget
+	if upper < c.Distance {
+		upper = c.Distance
+	}
+	return CandidateBound{
+		LeafID:         c.LeafID,
+		Lower:          c.Distance,
+		ResidualBudget: budget,
+		Upper:          upper,
+	}, true
+}
+
+func (s *Store) residualFor(id int) float32 {
+	if id < 0 || id >= len(s.residuals) {
+		return 0
+	}
+	return s.residuals[id]
+}
+
+func (s *Store) maxResidualForTokens(tokens []int) float32 {
+	if len(s.residuals) == 0 || len(tokens) == 0 {
+		return 0
+	}
+	var max float32
+	for _, id := range tokens {
+		if id < 0 || id >= len(s.residuals) {
+			continue
+		}
+		if r := s.residuals[id]; r > max {
+			max = r
+		}
+	}
+	return max
 }
 
 // SetRefineThreshold updates the similarity threshold that determines when a

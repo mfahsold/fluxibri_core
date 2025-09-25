@@ -32,7 +32,8 @@ func TestLoadEnv(t *testing.T) {
 	if len(models) != 1 {
 		t.Fatalf("expected 1 model, got %d", len(models))
 	}
-	if models[0].Name != "small" || models[0].Src != "repo1" || models[0].Path != "/tmp/m1" || models[0].SHA256 != "abc" {
+	expectedSrc := "repo1/resolve/main/m1"
+	if models[0].Name != "small" || models[0].Src != expectedSrc || models[0].Path != "/tmp/m1" || models[0].SHA256 != "abc" {
 		t.Fatalf("unexpected model %+v", models[0])
 	}
 }
