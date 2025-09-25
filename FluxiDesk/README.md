@@ -1,3 +1,9 @@
+---
+title: FluxiDesk Desktop
+summary: Wails v3 + Svelte desktop app quick start and build instructions.
+updated: 2025-09-26
+---
+
 # FluxiDesk Desktop
 
 *A nimble hummingbird darts across your screen, eager to retrieve answers.* This project uses Wails&nbsp;3 with a Svelte frontend.

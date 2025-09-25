@@ -70,6 +70,46 @@ if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
   echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
 fi
 
+normalize_persist_model_paths() {
+  # Persist absolute paths into .env.local when .env contains unexpanded /fluxibri-models prefixed entries
+  local -a vars=(MODEL_CACHE PHI3_PATH MISTRAL_PATH MICRO_PATH SMALL_MODEL_PATH MICRO_MODEL_PATH BIG_MODEL_PATH ONNX_MODEL_PATH)
+  local var val fixed
+  local wrote=0
+  for var in "${vars[@]}"; do
+    val="${!var:-}"
+    [[ -z "$val" ]] && continue
+    # Some loaders treat "$HOME" as empty and yield "/fluxibri-models/..." — fix by prefixing $HOME
+    if [[ "$val" == /fluxibri-models* ]]; then
+      fixed="$HOME${val}"
+      if ! grep -q "^${var}=" .env.local; then
+        printf '%s=%s\n' "$var" "$fixed" >> .env.local
+        wrote=1
+      fi
+    fi
+  done
+  (( wrote )) && flux_log_info "Normalized model paths persisted to .env.local"
+}
+
+# If HF_TOKEN is unset but the CLI has a cached token, persist it to .env.local
+ensure_hf_token_env() {
+  if [[ -z "${HF_TOKEN:-}" ]]; then
+    local cache_token="$HOME/.cache/huggingface/token"
+    if [[ -f "$cache_token" ]] && read -r _token <"$cache_token" && [[ -n "$_token" ]]; then
+      if ! grep -q '^HF_TOKEN=' .env.local; then
+        echo "HF_TOKEN=$_token" >> .env.local
+        echo 'HUGGINGFACE_TOKEN=${HF_TOKEN}' >> .env.local
+        flux_log_info "Cached Hugging Face token exported to .env.local"
+        # shell session won't see it until reload; export for the remainder of this run
+        export HF_TOKEN="$_token"
+        export HUGGINGFACE_TOKEN="$_token"
+      fi
+    fi
+  fi
+}
+
+normalize_persist_model_paths
+ensure_hf_token_env
+
 install_packages() {
   local manager="$1"; shift || true
   local -a pkgs=("$@")
@@ -199,6 +239,13 @@ ensure_command() {
 }
 
 check_core_build_tooling() {
+  # Go toolchain (install pinned toolchain when missing or too old)
+  if (( with_install )); then
+    if ! "$script_dir/../checks/check_go_version.sh" --strict >/dev/null 2>&1; then
+      flux_run_step "Installing Go toolchain" "$repo_root/scripts/bootstrap/install_go_local.sh"
+    fi
+  fi
+
   ensure_command cmake cmake cmake cmake \
     "cmake missing – required to build third_party/llama.cpp"
 

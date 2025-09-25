@@ -5,19 +5,19 @@
 package workerutil
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"errors"
-	"runtime"
-	"testing"
-	"time"
+    "context"
+    "errors"
+    "fmt"
+    "runtime"
+    "testing"
+    "time"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
-	"google.golang.org/grpc"
+    "github.com/mfahsold/llm_local/pkg/logging"
+    pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+    "go.uber.org/zap"
+    // zapcore removed; observer provides a Core for zap.New
+    "go.uber.org/zap/zaptest/observer"
+    "google.golang.org/grpc"
 )
 
 type errClient struct{}
@@ -48,43 +48,43 @@ func (errClient) DeleteNode(context.Context, *pb.DeleteNodeRequest, ...grpc.Call
 }
 
 func TestStartHeartbeatLogs(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+    ctx, cancel := context.WithCancel(context.Background())
 
-	if err := logging.Init("debug"); err != nil {
-		t.Fatalf("init logging: %v", err)
-	}
-	var buf bytes.Buffer
-	encCfg := zap.NewProductionEncoderConfig()
-	encCfg.TimeKey = "timestamp"
-	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
-	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
-	old := logging.Logger
-	logging.Logger = zap.New(core)
-	defer func() { logging.Logger = old }()
-	defer logging.Logger.Sync()
+    if err := logging.Init("debug"); err != nil {
+        t.Fatalf("init logging: %v", err)
+    }
+    core, recorded := observer.New(zap.DebugLevel)
+    logging.Logger = zap.New(core)
 
-	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
-	time.Sleep(40 * time.Millisecond)
-	logging.Logger.Sync()
+    StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
+    time.Sleep(40 * time.Millisecond)
+    logging.Logger.Sync()
 
-	var entries []map[string]any
-	for _, line := range bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n")) {
-		var m map[string]any
-		if err := json.Unmarshal(line, &m); err == nil {
-			entries = append(entries, m)
-		}
-	}
-	found := false
-	for _, e := range entries {
-		if e["msg"] == "heartbeat" && e["error"] == "boom" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected heartbeat log with error, got %q", buf.String())
-	}
+    found := false
+    for _, entry := range recorded.All() {
+        if entry.Message != "heartbeat" {
+            continue
+        }
+        for _, f := range entry.Context {
+            if f.Key == "error" {
+                // zap.Error stores error in Interface; fall back to String for safety
+                if fmt.Sprint(f.Interface) == "boom" || f.String == "boom" {
+                    found = true
+                    break
+                }
+            }
+        }
+        if found {
+            break
+        }
+    }
+    if !found {
+        t.Fatalf("expected heartbeat log with error")
+    }
+    // stop the heartbeat goroutine before restoring the logger to avoid races
+    cancel()
+    time.Sleep(20 * time.Millisecond)
+    logging.Logger.Sync()
 }
 
 func TestWorkerThreadCountEnergyMode(t *testing.T) {

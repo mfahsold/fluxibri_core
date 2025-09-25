@@ -1,7 +1,7 @@
 ---
 title: Guides Overview
 summary: Orientation page summarizing beginner and advanced guides.
-updated: 2025-07-21
+updated: 2025-09-25
 ---
 
 # Guides Overview
@@ -26,6 +26,7 @@ Key beginner documents:
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
 - [Memory Requirements](Memory_Requirements.md)
+- [Warp-Core Integration Guide](Warp_Core_Integration_Guide.md)
 
 -Handy CLI commands:
 

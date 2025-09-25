@@ -24,7 +24,9 @@ Cb/Cr residuals. The residuals live as MP4 frames so the GPU can decode them on
 demand. A √N context tree keeps only summaries hot while the **Honey Badger**
 supervisor balances GPU time against power budgets. Read the
 [Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
-for details. For a hands-on hardware decode probe (CUDA), see
+for details. For rollout steps and build tags, consult the
+[Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md).
+For a hands-on hardware decode probe (CUDA), see
 [Memvid CUDA HW Decode PoC](docs/technical/guides/Memvid_HW_Decode_PoC.md)
 and build the tiny CLI with:
 
@@ -65,16 +67,15 @@ rollout narrative.
 ### Getting Started (TUI)
 - Easiest path (Go vorhanden):
   - `go run ./cmd/fluxibri up`
-- Vollautomatischer Start (installiert Go/Prereqs bei Bedarf):
+- Vollautomatischer Start (delegiert standardmäßig in Dev‑Container/Makefile; installiert Go/Prereqs bei Bedarf, wenn Doctor scheitert) und startet die TUI ohne Flags:
   - `bash scripts/quickstart.sh`
-  - Danach: `./fluxibri up`
 - Ein-Kommando-Start inklusive Preflight und Quick Up:
   - `go run ./cmd/fluxibri up --preflight --quick`
   - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
 
 Nutze `--preflight-only`, wenn du nur die Vorbereitung fahren möchtest, oder `--quick`, um das Menü zu überspringen und direkt den Quick-Up-Flug zu starten.
 
-Standard ist Bare‑Metal (energieeffizient, robust). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet. Falls keiner läuft, startet Quickstart einen Container auf einem freien Port und setzt `REDIS_PORT` in `.env.local`.
+Standard ist jetzt eine schlanke Delegation: `scripts/quickstart.sh` führt zuerst `scripts/doctor.sh` aus und nutzt anschließend Dev‑Container (falls vorhanden) oder Makefile‑Tasks. Fehlen grundlegende Tools, fällt Quickstart auf die integrierte Pipeline mit automatischer Installation zurück (inkl. Go‑Toolchain, C/C++‑Buildtools, Redis, ffmpeg, libcurl, Git/LFS). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet; andernfalls startet Quickstart optional einen Container und setzt `REDIS_PORT` in `.env.local`.
 
 > Hinweis (empfohlen): System‑Redis mit Passwort
 >

@@ -36,6 +36,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - Keep ANN on the Y plane (FAISS IVF-PQ/OPQ on GPU) and defer Cb/Cr work to NPP-based refinement kernels.
   - Record decode power/latency with NVML, oneVPL, and Level Zero so Honey Badger can gate refinement by Joules per token.
   - Prepare KV-cache prefill hooks and prompt routing to amortise long prefixes once Phase 3 begins.
+  - Publish integration playbooks for each stage (✅ Warp-Core Integration Guide 2025-09-25).
 
 - **Phase 1 – Persistent colour-aware storage**
   - [x] SHARD-01 — Minimal NV12 → all-intra shard encoder using FFmpeg HW codecs (2025-09-25).

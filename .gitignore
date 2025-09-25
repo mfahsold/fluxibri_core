@@ -171,6 +171,14 @@ cmd/**/redis_data/
 pkg/**/local_env/
 scripts/build/
 
+# Local environment files (never commit secrets)
+.env
+.env.local
+
+# Produced binaries (keep out of Git)
+retriever
+worker_small
+
 # -----------------------------------------------------------------------------
 # Model weights and large artefacts
 # -----------------------------------------------------------------------------

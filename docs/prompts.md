@@ -1,3 +1,9 @@
+---
+title: Prompt Chains
+summary: Internal prompt chaining patterns, tiers, and execution parameters.
+updated: 2025-09-26
+---
+
 ## Summary
 *A restless hummingbird traces the loops of our prompt chain.*
 

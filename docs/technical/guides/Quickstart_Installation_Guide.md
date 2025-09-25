@@ -15,10 +15,10 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 ### Grundlegende Verwendung
 
 ```bash
-# Vollständige automatisierte Installation
+# Vollständige automatisierte Installation und TUI-Start (ohne Flags)
 ./scripts/quickstart.sh
 
-# Nur Vorbereitungsphase mit automatischer Installation
+# Nur Vorbereitungsphase mit automatischer Installation (ohne TUI)
 ./scripts/quickstart.sh --prepare-only
 
 # Umgebungsvariablen für automatisierte Installation
@@ -39,17 +39,19 @@ go run ./cmd/download_models_env --download
 
 ### Verfügbare Optionen
 
-## Dünne Bootstrap-Schicht (empfohlen für reproduzierbare Environments)
+## Dünne Bootstrap-Schicht (empfohlen; jetzt Standard)
 
 ```bash
 # Read-only Checks
 ./scripts/doctor.sh
 
-# Delegation in Dev-Container oder Makefile-Tasks
-./scripts/quickstart.sh --delegate
+# Delegation in Dev-Container oder Makefile-Tasks (standardmäßig aktiv) inkl. TUI-Start
+./scripts/quickstart.sh
 ```
 
-Die `--delegate`-Option startet bevorzugt einen Dev‑Container (falls `devcontainer` verfügbar ist) oder ruft standardisierte Makefile‑Targets auf (`tui-quick` bzw. `build test`). Damit bleibt das Quickstart‑Skript schlank und die eigentliche Orchestrierung in reproduzierbaren Tasks.
+Quickstart delegiert jetzt standardmäßig: Zuerst läuft der read‑only `doctor`, anschließend wird — wenn verfügbar — ein Dev‑Container gestartet und darin `make build test` (und optional die TUI) ausgeführt. Fällt kein Dev‑Container an, werden Makefile‑Tasks auf dem Host genutzt. Schlägt der `doctor` fehl (fehlende Tools), fällt Quickstart automatisch auf die integrierte Pipeline mit Installer‑Schritten zurück.
+
+Opt‑out: Verwenden Sie `--no-delegate` oder setzen Sie `QUICKSTART_NO_DELEGATE=1`, um die integrierte Pipeline zu erzwingen.
 
 #### Automatische Installation
 Die automatische Installation läuft jetzt standardmäßig. Der historische Schalter `--with-install` kann weiterhin verwendet werden, ändert aber nichts am Verhalten. Nutzen Sie `--no-install`, wenn nur Prüfungen ohne Paketinstallation gewünscht sind.
@@ -62,6 +64,8 @@ Whisper Mini (Binary + GGML-Modell) wird automatisch eingerichtet. Verwenden Sie
 - `QUICKSTART_SKIP_PREPARE=1` - Überspringt die Vorbereitungsphase
 - `QUICKSTART_SKIP_BUILD=1` - Überspringt die Build-Phase
 - `QUICKSTART_SKIP_TESTS=1` - Überspringt alle Tests
+- `QUICKSTART_NO_DELEGATE=1` - Delegation deaktivieren (erzwingt integrierte Pipeline)
+- `QUICKSTART_DELEGATE=1` - Delegation unabhängig von Auto‑Erkennung erzwingen
 
 ## Unterstützte Paketmanager
 
@@ -197,6 +201,23 @@ docker run -d --name redis-stack -p 6379:6379 redis/redis-stack-server:latest
 ```
 
 ## Erweiterte Optionen
+
+## Hugging Face Auth Troubleshooting
+
+Wenn `401 Unauthorized` bei `huggingface-cli whoami` oder während des Model-Downloads auftritt, liegt fast immer ein ungültiger/abgelaufener Token oder ein Token‑Mismatch (CLI vs. Umgebungsvariable) vor.
+
+- Alte Tokens löschen und neu anmelden:
+  - `rm -f ~/.huggingface/token ~/.cache/huggingface/token 2>/dev/null || true`
+  - Interaktiv ersetzen: `hf auth login` (empfohlen)
+  - Nicht‑interaktiv: `hf auth login --token hf_XXXX --add-to-git-credential`
+  - Prüfen: `hf auth whoami` (oder `huggingface-cli whoami`)
+
+- Umgebungsvariablen setzen (Quelle der Wahrheit für Quickstart/Go‑Tools):
+  - `echo 'HF_TOKEN=hf_XXXX' >> .env.local`
+  - `echo 'HUGGINGFACE_TOKEN=${HF_TOKEN}' >> .env.local`
+  - Check: `bash -lc 'source .env.local; curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/whoami-v2'` (200 erwartet)
+
+Hinweis: Die Meldung „Cannot authenticate through git-credential“ ist unkritisch, wenn Sie nicht zu HF pushen. Optional: `git config --global credential.helper store`.
 
 ### Nur bestimmte Phasen ausführen
 ```bash
@@ -345,3 +366,14 @@ Das erweiterte Quickstart-System besteht aus:
 - **launch.sh** - Startet die TUI
 
 Jede Phase kann unabhängig ausgeführt und cached werden für schnellere Wiederholungen.
+### Problem: Pfade beginnen mit `/fluxibri-models/...`
+Ursache: In `.env` steht `MODEL_CACHE="$HOME/fluxibri-models"`, aber ein Loader expandiert `$HOME` nicht korrekt. Dadurch entstehen Pfade wie `/fluxibri-models/...`.
+
+Lösung (eine der folgenden):
+- `.env.local` mit absoluten Pfaden überschreiben:
+  - `echo "MODEL_CACHE=$HOME/fluxibri-models" >> .env.local`
+  - Quickstart schreibt seit September 2025 beim Prepare‑Schritt automatisch absolute Pfade in `.env.local`, wenn es solche `/fluxibri-models/...`‑Werte erkennt.
+- Alternativ `.env` korrigieren (nicht empfohlen, da versioniert):
+  - `MODEL_CACHE=/home/<user>/fluxibri-models`
+
+Hinweis: `.env.local` überschreibt `.env` und ist der bevorzugte Ort für lokale Anpassungen.

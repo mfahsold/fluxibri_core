@@ -19,6 +19,13 @@ This plan details how Warp-Core upgrades from plaintext chroma segments to full 
 
 ## 3. Work Breakdown
 
+### 3.0 Recent Progress (2025-09-25)
+
+- ✔ Landed SIMD distance kernels (Go fallback, SSE2, AVX2, NEON) behind build tags for Memvid refinement benches.
+- ✔ Added CLI tooling: `memvid_smoke`, `memvid_bench`, `memvid_hwprobe` for decode/encode benchmarking and hardware probes.
+- ✔ Captured Warp-Core integration workflow in `docs/technical/guides/Warp_Core_Integration_Guide.md` (env flags, build tags, validation flow).
+- ⚙ In progress: abstracting `pkg/warpstore/video` to switch between plaintext residuals and MP4/NV12 video backends.
+
 ### 3.1 Foundation (Week 0)
 
 | Task | Owner | Deliverable | Notes |

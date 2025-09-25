@@ -1,12 +1,24 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-25
+updated: 2025-09-26
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Repo hygiene: corrected AGENTS start/run commands (use `make devstack`/`make tui-quick`), documented the front‑matter exception for generated reference docs, switched Go indentation to tabs in `.editorconfig`, ensured Docker ignores `.env.local`, and removed a duplicate header/front‑matter block in `tests/README.md`. (Refs AGENTS.md)
+ - Tests: fixed a data race in `pkg/workerutil/TestStartHeartbeatLogs` by switching the log capture to a thread‑safe zap observer. (Refs AGENTS.md)
+ - Build: isolated SIMD C sources behind explicit tags so default nocgo paths don’t trip vet/build: `dist_sse2.c` under `memvid_simd && amd64`, `dist_neon.c` under `memvid_simd && arm64`, and `dist_avx2.c` under `memvid_avx2 && amd64`; adjusted fallback `dist_cpu.go` build tag accordingly; removed `-mfma` from AVX2 CFLAGS for wider GCC compatibility. (Refs AGENTS.md)
+
+- Changed: Quickstart now auto‑delegates by default to a reproducible task runner: runs `scripts/doctor.sh` then prefers Dev Container (`devcontainer up` + `devcontainer exec make build test`) or falls back to Makefile tasks (`make build test`, `make tui-quick`). If the doctor detects missing prerequisites, Quickstart automatically switches to the built‑in pipeline with installers. Also added `--no-delegate`, `QUICKSTART_NO_DELEGATE=1`, and TUI launch support inside Dev Containers. Defaults to launching the TUI without flags. (`scripts/bootstrap/quickstart.sh`, `README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
+- Docs: Added Hugging Face auth troubleshooting (401 Unauthorized, token cache vs env mismatch, non‑interactive login) and clarified the benign git‑credential helper message. (`docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
+- DX: Prepare phase installs a pinned Go toolchain when missing or below the required version, enabling first‑time runs on fresh hosts. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/install_go_local.sh`, `scripts/checks/check_go_version.sh`) (Refs AGENTS.md)
+
+- Repo hygiene: removed tracked duplicates and tightened hygiene. Added `.editorconfig`/`.gitattributes`, ignored `.env`/`.env.local`, and untracked local binaries (`retriever`, `worker_small`). Front matter added to `tests/README.md`, `FluxiDesk/README.md`, and `docs/prompts.md`; deleted stray `prompts(1).md`. Front‑matter hook now skips generated docs under `docs/technical/reference/generated/`. CI now triggers minimal checks and Go quick tests on PR/push. (`.gitignore`, `.editorconfig`, `.gitattributes`, `scripts/checks/check_front_matter.sh`, `.github/workflows/{ci.yml,minimal-checks.yml}`, multiple docs) (Refs AGENTS.md)
 
 - DX: Quickstart now ensures a Hugging Face CLI is available. Added an install step to prepare phase and made the installer robust on Ubuntu noble by preferring `python3-huggingface-hub` and falling back to `pipx`/`pip --user`; also recognizes the Rust `hf` binary. Updated the Model Download guide accordingly. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/setup_hf_cli.sh`, `docs/technical/guides/Model_Download.md`) (Refs AGENTS.md)
 
@@ -45,6 +57,16 @@ updated: 2025-09-25
 
 - Tooling: Added `memvid_smoke` helper to time `ffmpeg -f null -` decodes and
   estimate fps (best effort, uses ffprobe for frame count). (`cmd/memvid_smoke/`) (Refs AGENTS.md)
+
+- Benchmarks: Added distance micro-benchmarks (L2/SAD, unrolled) under `pkg/memvid`
+  and a general `memvid_bench` CLI for encode/decode timing with optional energy
+  sampling. (`pkg/memvid/bench_test.go`, `cmd/memvid_bench/`) (Refs AGENTS.md)
+
+- Docs: Published the Warp-Core Integration Guide with build tags, rollout
+  checklist, benchmarking commands, and telemetry references; annotated the
+  acceleration plan with recent progress and cross-linked from README.
+  (`docs/technical/guides/Warp_Core_Integration_Guide.md`,
+  `docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`, `README.md`) (Refs AGENTS.md)
 
 - Docs: Expanded the September 2025 Warp-Core hardware video analysis with
   a detailed timeline, research survey, implementation notes, and roadmap
