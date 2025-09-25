@@ -6,12 +6,10 @@ package noderegistry
 
 import (
 	"context"
-	"path/filepath"
 	"time"
 
 	json "github.com/goccy/go-json"
 
-	"github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -25,22 +23,6 @@ type Service struct {
 
 // Registry exposes the underlying registry instance.
 func (s *Service) Registry() Registry { return s.registry }
-
-// NewService creates a Service using the path from NODES_FILE or the default path.
-func NewService() *Service {
-	nodesPath := config.NodesFile()
-	hwPath := config.HardwareFile()
-	if hwPath == "" {
-		hwPath = filepath.Join(filepath.Dir(nodesPath), "hardware.yaml")
-	}
-	return NewServiceWithRegistry(NewWithHardware(nodesPath, hwPath))
-}
-
-// NewServiceWithRegistry exposes a custom registry implementation (e.g. for
-// testing) via the gRPC service.
-func NewServiceWithRegistry(reg Registry) *Service {
-	return &Service{registry: reg}
-}
 
 // RegisterNode adds or updates a node entry.
 func (s *Service) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest) (*pb.RegisterNodeReply, error) {

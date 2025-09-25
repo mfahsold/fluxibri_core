@@ -36,6 +36,8 @@ func Load() {
 	viper.SetDefault("GO_BINARY", "go")
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
+	viper.SetDefault("NODE_REGISTRY_BACKEND", "file")
+	viper.SetDefault("NODE_REGISTRY_TTL_SEC", 45)
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 	viper.SetDefault("REDIS_STREAM_BLOCK_MS", 5000)
 	viper.SetDefault("REDIS_STREAM_BACKOFF_MS", 2000)
@@ -186,6 +188,32 @@ func NodesFile() string {
 	return getString("NODES_FILE", "infra/nodes.yaml")
 }
 
+// NodeRegistryBackend returns the configured backend ("file" or "redis").
+func NodeRegistryBackend() string {
+	backend := strings.ToLower(strings.TrimSpace(viper.GetString("NODE_REGISTRY_BACKEND")))
+	switch backend {
+	case "redis":
+		return "redis"
+	case "", "file", "filesystem", "yaml":
+		return "file"
+	default:
+		logging.Logger.Sugar().Warnf("unknown NODE_REGISTRY_BACKEND=%s, falling back to file", backend)
+		return "file"
+	}
+}
+
+// NodeRegistryTTL returns the heartbeat TTL for NodeRegistry entries.
+func NodeRegistryTTL() time.Duration {
+	if dur := viper.GetDuration("NODE_REGISTRY_TTL"); dur > 0 {
+		return dur
+	}
+	sec := viper.GetInt("NODE_REGISTRY_TTL_SEC")
+	if sec <= 0 {
+		return 45 * time.Second
+	}
+	return time.Duration(sec) * time.Second
+}
+
 // HardwareFile returns the path to the hardware info file.
 func HardwareFile() string {
 	return getString("HARDWARE_FILE", "infra/hardware.yaml")
@@ -333,6 +361,41 @@ func RedisPort() int {
 
 func RedisPassword() string {
 	return viper.GetString("REDIS_PASSWORD")
+}
+
+// RedisOptions builds redis.Options using the repository configuration.
+
+func RedisOptions() (*redis.Options, error) {
+	poolSize := RedisPoolSize()
+	poolTimeout := RedisPoolTimeout()
+	if u := RedisURL(); u != "" {
+		opts, err := redis.ParseURL(u)
+		if err != nil {
+			return nil, err
+		}
+		if poolSize > 0 {
+			opts.PoolSize = poolSize
+		}
+		if poolTimeout > 0 {
+			opts.PoolTimeout = poolTimeout
+		}
+		return opts, nil
+	}
+	addr := fmt.Sprintf("%s:%d", RedisHost(), RedisPort())
+	opts := &redis.Options{
+		Addr:        addr,
+		DB:          viper.GetInt("REDIS_DB"),
+		PoolSize:    poolSize,
+		PoolTimeout: poolTimeout,
+	}
+	if opts.Password == "" {
+		if pw := RedisPassword(); pw != "" {
+			opts.Password = pw
+		} else if pw := os.Getenv("REDIS_PASSWORD"); pw != "" {
+			opts.Password = pw
+		}
+	}
+	return opts, nil
 }
 
 func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }

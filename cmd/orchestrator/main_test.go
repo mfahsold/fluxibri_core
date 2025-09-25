@@ -57,11 +57,15 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	go func() { _ = rSrv.Serve(rLis) }()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("REDIS_URL", "")
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
 	config.Load()
 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
-	nrSvc := noderegistry.NewService()
+	nrSvc, err := noderegistry.NewService()
+	if err != nil {
+		t.Fatalf("node registry service: %v", err)
+	}
 	srv, err := orchestrator.NewServer(nrSvc.Registry(), insecure.NewCredentials())
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -91,6 +95,9 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		}
 		_ = rLis.Close()
 		srv.Close()
+		if err := nrSvc.Close(); err != nil {
+			t.Fatalf("close registry: %v", err)
+		}
 		mr.Close()
 	}
 	return conn, cleanup, mr
@@ -163,11 +170,15 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	go func() { _ = rSrv.Serve(rLis) }()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("REDIS_URL", "")
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
 	config.Load()
 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
-	nrSvc := noderegistry.NewService()
+	nrSvc, err := noderegistry.NewService()
+	if err != nil {
+		t.Fatalf("node registry service: %v", err)
+	}
 	srv, err := orchestrator.NewServer(nrSvc.Registry(), insecure.NewCredentials())
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -215,6 +226,9 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	}
 	_ = rLis.Close()
 	srv.Close()
+	if err := nrSvc.Close(); err != nil {
+		t.Fatalf("close registry: %v", err)
+	}
 }
 
 func TestSelectWorkerFallback(t *testing.T) {

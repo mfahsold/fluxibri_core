@@ -76,6 +76,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
 	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
 	config.Load()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
@@ -83,7 +84,10 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 		t.Fatalf("listen: %v", err)
 	}
 	gSrv := grpc.NewServer()
-	nrSvc := noderegistry.NewService()
+	nrSvc, err := noderegistry.NewService()
+	if err != nil {
+		t.Fatalf("node registry service: %v", err)
+	}
 	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
