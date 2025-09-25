@@ -1,13 +1,15 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-26
+updated: 2025-09-25
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- DX: Refreshed `.env.example` defaults to the Gemma 3n weights so first-run Quickstart downloads succeed without manual edits; replaced the placeholder Hugging Face token with guidance to supply a real one. (Refs AGENTS.md)
+- DX: TLS baseline integrated into dev-up. If `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (and optionally `GRPC_CLIENT_CA`/`GRPC_CA_FILE`) are set, `fluxibri up` forwards TLS flags to the orchestrator automatically. Workers pick up `GRPC_CA_FILE`/`CA_CERT` and optional client certs via `TLS_CERT`/`TLS_KEY` (or fall back to `--insecure` when `WORKER_INSECURE=1`). Added a stronger `setup_tls.sh` that creates a local CA and signs server/client certificates with SANs. (`cmd/fluxibri/main.go`, `scripts/ops/setup_tls.sh`) (Refs AGENTS.md)
 - Repo hygiene: corrected AGENTS start/run commands (use `make devstack`/`make tui-quick`), documented the front‑matter exception for generated reference docs, switched Go indentation to tabs in `.editorconfig`, ensured Docker ignores `.env.local`, and removed a duplicate header/front‑matter block in `tests/README.md`. (Refs AGENTS.md)
  - Tests: fixed a data race in `pkg/workerutil/TestStartHeartbeatLogs` by switching the log capture to a thread‑safe zap observer. (Refs AGENTS.md)
  - Build: isolated SIMD C sources behind explicit tags so default nocgo paths don’t trip vet/build: `dist_sse2.c` under `memvid_simd && amd64`, `dist_neon.c` under `memvid_simd && arm64`, and `dist_avx2.c` under `memvid_avx2 && amd64`; adjusted fallback `dist_cpu.go` build tag accordingly; removed `-mfma` from AVX2 CFLAGS for wider GCC compatibility. (Refs AGENTS.md)

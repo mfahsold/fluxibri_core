@@ -12,12 +12,19 @@ A vigilant hummingbird spots every gap before danger takes flight.
 
 Fluxibri communicates over gRPC. Use TLS certificates to encrypt traffic between services. For local testing the orchestrator accepts plain HTTP, but production deployments should enable TLS with the `--tls-cert` and `--tls-key` flags. To verify clients as well, supply `--client-ca` and turn on mTLS.
 
-For quick local tests run `scripts/ops/setup_tls.sh [dir]` (set `DAYS` to adjust the
-validity period). It creates temporary certificates under `dir` (default
-`certs/`). Generate a private CA and sign both server and client certificates for
-real deployments. Distribute the public certificate to all nodes and keep the
-private key secure. The orchestrator and workers then present their certificates
-on startup.
+For quick local tests run `scripts/ops/setup_tls.sh [dir]` (set `DAYS` to adjust the validity period). It creates a local CA and signs both server and client certificates under `dir` (default `certs/`). Distribute only the public parts and keep private keys secure.
+
+Dev Up integration (set in `.env.local`):
+- Orchestrator TLS
+  - `GRPC_CERT_FILE=certs/orchestrator.crt`
+  - `GRPC_KEY_FILE=certs/orchestrator.key`
+  - Optional mTLS: `GRPC_CLIENT_CA=certs/ca.crt` (or `GRPC_CA_FILE`)
+- Worker TLS (client side)
+  - Server verify: `GRPC_CA_FILE=certs/ca.crt` (or `CA_CERT`)
+  - mTLS client cert: `TLS_CERT=certs/worker.crt` and `TLS_KEY=certs/worker.key`
+  - Disable insecure mode: remove `WORKER_INSECURE` or set it to `0`.
+
+When these variables are present, `fluxibri up` forwards flags to the orchestrator and workers automatically. For local, non‑TLS runs, leave them unset and set `WORKER_INSECURE=1`.
 
 ## Environment Variable Management
 

@@ -921,7 +921,7 @@ func runDevUp(debug bool) {
 		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
 	}
 
-	retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
+    retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
@@ -931,7 +931,22 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"retriever ready", time.Since(prev)})
 	prev = time.Now()
-	orchProc, err := startSvc("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
+    // TLS wiring for orchestrator (reads env and forwards flags when present)
+    orchEnv := map[string]string{"PROM_PORT": strconv.Itoa(orchProm)}
+    orchArgs := []string{}
+    if cert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE")); cert != "" {
+        if key := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE")); key != "" {
+            orchArgs = append(orchArgs, "--tls-cert", cert, "--tls-key", key)
+        }
+    }
+    // Optional client CA enables mTLS for incoming clients
+    if ca := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA")); ca != "" {
+        // Only enable mTLS when an explicit client CA is provided. Do not
+        // overload GRPC_CA_FILE here — that variable is reserved for clients
+        // to verify the server.
+        orchArgs = append(orchArgs, "--client-ca", ca)
+    }
+    orchProc, err := startSvc("./cmd/orchestrator", orchEnv, orchArgs...)
 	if err != nil {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
@@ -943,12 +958,30 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"orchestrator ready", time.Since(prev)})
 	prev = time.Now()
-	// Allow opting into insecure gRPC for local smoke/dev runs to avoid TLS setup
-	workerArgs := []string{}
-	if os.Getenv("WORKER_INSECURE") == "1" {
-		workerArgs = append(workerArgs, "--insecure")
-	}
-	workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
+    // Worker TLS: prefer secure defaults when certs are configured; fall back to --insecure when requested
+    workerArgs := []string{}
+    if os.Getenv("WORKER_INSECURE") == "1" {
+        workerArgs = append(workerArgs, "--insecure")
+    } else {
+        // CA for server verification
+        if ca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE")); ca != "" {
+            workerArgs = append(workerArgs, "--ca-cert", ca)
+        } else if ca := strings.TrimSpace(os.Getenv("CA_CERT")); ca != "" { // legacy var
+            workerArgs = append(workerArgs, "--ca-cert", ca)
+        }
+        // Client cert enables mTLS when provided
+        wCert := strings.TrimSpace(os.Getenv("TLS_CERT"))
+        wKey := strings.TrimSpace(os.Getenv("TLS_KEY"))
+        if wCert == "" && wKey == "" {
+            // fallback to GRPC_* for client cert if user reuses same pair
+            wCert = strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
+            wKey = strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
+        }
+        if wCert != "" && wKey != "" {
+            workerArgs = append(workerArgs, "--tls-cert", wCert, "--tls-key", wKey)
+        }
+    }
+    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
