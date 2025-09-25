@@ -242,6 +242,17 @@ check_core_build_tooling
 check_libcurl_headers
 check_media_tooling
 
+# Ensure Hugging Face CLI exists when we plan to download models interactively.
+ensure_hf_cli() {
+  if (( with_install == 0 )); then
+    return 0
+  fi
+  if command -v huggingface-cli >/dev/null 2>&1 || command -v hf >/dev/null 2>&1; then
+    return 0
+  fi
+  flux_run_step "Installing Hugging Face CLI" "$repo_root/scripts/bootstrap/setup_hf_cli.sh"
+}
+
 handle_missing_packages apt
 handle_missing_packages dnf
 handle_missing_packages brew
@@ -323,6 +334,8 @@ maybe_download_models() {
     report_model_gaps
     return
   fi
+  # Try to ensure the CLI before attempting downloads so users can 'whoami/login'.
+  ensure_hf_cli
   if (( with_install == 0 )); then
     report_model_gaps
     flux_log_info "Run 'go run ./cmd/download_models_env --download' or rerun quickstart without '--no-install' to fetch weights."

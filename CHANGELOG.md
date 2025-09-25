@@ -8,6 +8,20 @@ updated: 2025-09-25
 
 ## [Unreleased]
 
+- DX: Quickstart now ensures a Hugging Face CLI is available. Added an install step to prepare phase and made the installer robust on Ubuntu noble by preferring `python3-huggingface-hub` and falling back to `pipx`/`pip --user`; also recognizes the Rust `hf` binary. Updated the Model Download guide accordingly. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/setup_hf_cli.sh`, `docs/technical/guides/Model_Download.md`) (Refs AGENTS.md)
+
+- Feature: CUDA zero-copy HW decode PoC using FFmpeg `AVHWDeviceContext` (CUDA)
+  behind a tagged build. Ships a tiny CLI to probe frames without host copies
+  and a short setup guide. (`pkg/memvid/hwdecode_cuda.go`,
+  `cmd/memvid_hwprobe/`,
+  `docs/technical/guides/Memvid_HW_Decode_PoC.md`) (Refs AGENTS.md)
+
+- Docs: Expanded the September 2025 Warp-Core hardware video analysis with
+  a detailed timeline, research survey, implementation notes, and roadmap
+  alignment covering the new Memvid shard encoder milestone.
+  (`docs/general/status/warp_core_hw_video_analysis_2025-09-25.md`) (Refs
+  AGENTS.md)
+
 - Feature: Added an NV12 → all-intra Memvid shard encoder helper so hardware
   codec experiments (NVENC, QSV, AMF, Vulkan Video) can feed MP4/AV1 shards
   directly from luminance buffers. (`pkg/memvid/shard_encoder.go`) (Refs
