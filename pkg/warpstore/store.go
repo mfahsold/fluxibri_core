@@ -341,6 +341,55 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 	return res, nil
 }
 
+// Refine re-ranks the provided candidate IDs by reconstructing their
+// embeddings (Y+Cb/Cr) and measuring L2 distance to the query. Returns up to k
+// best IDs. When residual data is missing, falls back to Y-only ordering.
+func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
+    if s == nil {
+        return nil, fmt.Errorf("nil store")
+    }
+    if k <= 0 {
+        return nil, fmt.Errorf("invalid k")
+    }
+    if len(ids) == 0 {
+        return nil, nil
+    }
+    // If we can't decode residuals, return the original ordering truncated to k.
+    if s.cbcrLocal == nil && !s.memvidUsed {
+        if k > len(ids) { k = len(ids) }
+        out := make([]int, k)
+        copy(out, ids[:k])
+        return out, nil
+    }
+    // Precompute query vector as float64 for stability.
+    q := make([]float64, len(query))
+    for i, v := range query { q[i] = float64(v) }
+    type pair struct{ id int; d float64 }
+    scored := make([]pair, 0, len(ids))
+    for _, id := range ids {
+        if id < 0 || id >= len(s.indexY) { continue }
+        e := s.Decode(id)
+        if e == nil { continue }
+        var d2 float64
+        for i := 0; i < len(e) && i < len(q); i++ {
+            dv := float64(e[i]) - q[i]
+            d2 += dv * dv
+        }
+        scored = append(scored, pair{id: id, d: d2})
+    }
+    if len(scored) == 0 {
+        if k > len(ids) { k = len(ids) }
+        out := make([]int, k)
+        copy(out, ids[:k])
+        return out, nil
+    }
+    sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
+    if k > len(scored) { k = len(scored) }
+    out := make([]int, k)
+    for i := 0; i < k; i++ { out[i] = scored[i].id }
+    return out, nil
+}
+
 // RetrieveTokens searches and returns token IDs via the context tree.
 func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	if s.tree == nil {

@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +39,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 
@@ -921,7 +923,7 @@ func runDevUp(debug bool) {
 		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
 	}
 
-    retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
+	retrProc, err := startSvc("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
@@ -931,22 +933,22 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"retriever ready", time.Since(prev)})
 	prev = time.Now()
-    // TLS wiring for orchestrator (reads env and forwards flags when present)
-    orchEnv := map[string]string{"PROM_PORT": strconv.Itoa(orchProm)}
-    orchArgs := []string{}
-    if cert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE")); cert != "" {
-        if key := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE")); key != "" {
-            orchArgs = append(orchArgs, "--tls-cert", cert, "--tls-key", key)
-        }
-    }
-    // Optional client CA enables mTLS for incoming clients
-    if ca := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA")); ca != "" {
-        // Only enable mTLS when an explicit client CA is provided. Do not
-        // overload GRPC_CA_FILE here — that variable is reserved for clients
-        // to verify the server.
-        orchArgs = append(orchArgs, "--client-ca", ca)
-    }
-    orchProc, err := startSvc("./cmd/orchestrator", orchEnv, orchArgs...)
+	// TLS wiring for orchestrator (reads env and forwards flags when present)
+	orchEnv := map[string]string{"PROM_PORT": strconv.Itoa(orchProm)}
+	orchArgs := []string{}
+	if cert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE")); cert != "" {
+		if key := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE")); key != "" {
+			orchArgs = append(orchArgs, "--tls-cert", cert, "--tls-key", key)
+		}
+	}
+	// Optional client CA enables mTLS for incoming clients
+	if ca := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA")); ca != "" {
+		// Only enable mTLS when an explicit client CA is provided. Do not
+		// overload GRPC_CA_FILE here — that variable is reserved for clients
+		// to verify the server.
+		orchArgs = append(orchArgs, "--client-ca", ca)
+	}
+	orchProc, err := startSvc("./cmd/orchestrator", orchEnv, orchArgs...)
 	if err != nil {
 		stopProcess(retrProc)
 		logging.Logger.Sugar().Fatal(err)
@@ -958,30 +960,30 @@ func runDevUp(debug bool) {
 	}
 	steps = append(steps, step{"orchestrator ready", time.Since(prev)})
 	prev = time.Now()
-    // Worker TLS: prefer secure defaults when certs are configured; fall back to --insecure when requested
-    workerArgs := []string{}
-    if os.Getenv("WORKER_INSECURE") == "1" {
-        workerArgs = append(workerArgs, "--insecure")
-    } else {
-        // CA for server verification
-        if ca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE")); ca != "" {
-            workerArgs = append(workerArgs, "--ca-cert", ca)
-        } else if ca := strings.TrimSpace(os.Getenv("CA_CERT")); ca != "" { // legacy var
-            workerArgs = append(workerArgs, "--ca-cert", ca)
-        }
-        // Client cert enables mTLS when provided
-        wCert := strings.TrimSpace(os.Getenv("TLS_CERT"))
-        wKey := strings.TrimSpace(os.Getenv("TLS_KEY"))
-        if wCert == "" && wKey == "" {
-            // fallback to GRPC_* for client cert if user reuses same pair
-            wCert = strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
-            wKey = strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
-        }
-        if wCert != "" && wKey != "" {
-            workerArgs = append(workerArgs, "--tls-cert", wCert, "--tls-key", wKey)
-        }
-    }
-    workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
+	// Worker TLS: prefer secure defaults when certs are configured; fall back to --insecure when requested
+	workerArgs := []string{}
+	if os.Getenv("WORKER_INSECURE") == "1" {
+		workerArgs = append(workerArgs, "--insecure")
+	} else {
+		// CA for server verification
+		if ca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE")); ca != "" {
+			workerArgs = append(workerArgs, "--ca-cert", ca)
+		} else if ca := strings.TrimSpace(os.Getenv("CA_CERT")); ca != "" { // legacy var
+			workerArgs = append(workerArgs, "--ca-cert", ca)
+		}
+		// Client cert enables mTLS when provided
+		wCert := strings.TrimSpace(os.Getenv("TLS_CERT"))
+		wKey := strings.TrimSpace(os.Getenv("TLS_KEY"))
+		if wCert == "" && wKey == "" {
+			// fallback to GRPC_* for client cert if user reuses same pair
+			wCert = strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
+			wKey = strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
+		}
+		if wCert != "" && wKey != "" {
+			workerArgs = append(workerArgs, "--tls-cert", wCert, "--tls-key", wKey)
+		}
+	}
+	workerProc, err := startSvc("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)}, workerArgs...)
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
@@ -1581,16 +1583,16 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
 	}
 
-    cbuild := execCommand("go", "run", "./cmd/context_builder")
-    // Build a Warp-Core index alongside the JSON snapshot when requested.
-    cbEnv := append(os.Environ(), "CTX_ONESHOT=1")
-    if strings.EqualFold(config.CTXStore(), "warp") {
-        cbEnv = append(cbEnv, "CTX_BUILD_WARP=1")
-    }
-    cbuild.Env = cbEnv
-    cbuild.Stdout = os.Stdout
-    cbuild.Stderr = os.Stderr
-    _ = cbuild.Run()
+	cbuild := execCommand("go", "run", "./cmd/context_builder")
+	// Build a Warp-Core index alongside the JSON snapshot when requested.
+	cbEnv := append(os.Environ(), "CTX_ONESHOT=1")
+	if strings.EqualFold(config.CTXStore(), "warp") {
+		cbEnv = append(cbEnv, "CTX_BUILD_WARP=1")
+	}
+	cbuild.Env = cbEnv
+	cbuild.Stdout = os.Stdout
+	cbuild.Stderr = os.Stderr
+	_ = cbuild.Run()
 	logBootBar("context ready", 5, 6)
 
 	runDevUp(debug)
@@ -1638,7 +1640,7 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("homebrew not found; install it from https://brew.sh first")
 		}
-        pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg", "qrencode", "zbar"}
+		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg", "qrencode", "zbar"}
 		brewArgs := []string{}
 		if verbose {
 			brewArgs = append(brewArgs, "-v")
@@ -1676,7 +1678,7 @@ func runInstall(autoYes, verbose bool) (err error) {
 			}
 			return execCommand(aptBin, args...)
 		}
-        pkgs := []string{"docker.io"}
+		pkgs := []string{"docker.io"}
 		buildxPkg := "docker-buildx-plugin"
 		if err := exec.Command("apt-cache", "show", buildxPkg).Run(); err != nil {
 			if err := exec.Command("apt-cache", "show", "docker-buildx").Run(); err == nil {
@@ -1688,13 +1690,13 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-        pkgs = append(pkgs,
-            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
-            // WebRTC ingest (pion+gopus) runtime/build deps
-            "libopus0", "libopus-dev",
-            // Memvid / Warp-Core prerequisites
-            "libqrencode-dev", "libzbar-dev",
-        )
+		pkgs = append(pkgs,
+			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+			// WebRTC ingest (pion+gopus) runtime/build deps
+			"libopus0", "libopus-dev",
+			// Memvid / Warp-Core prerequisites
+			"libqrencode-dev", "libzbar-dev",
+		)
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
@@ -2031,7 +2033,7 @@ func RunE() error {
 	rootCmd.AddCommand(devUpCmd)
 
 	// dev-down: gracefully stop previous Dev Up run using recorded state
-	var devDownCmd = &cobra.Command{Use: "dev-down", Short: "Gracefully stop Dev Up processes and cleanup",
+	var devDownCmd = &cobra.Command{Use: "dev-down", Aliases: []string{"down"}, Short: "Gracefully stop Dev Up processes and cleanup",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := readDevUpState()
 			if err != nil {
@@ -2058,6 +2060,248 @@ func RunE() error {
 	rootCmd.AddCommand(devDownCmd)
 
 	var devstackDebug bool
+
+	// TLS Doctor — inspects env, files and effective arguments; optional runtime check
+	tlsCmd := &cobra.Command{Use: "tls", Short: "TLS helpers"}
+	var tlsJSON bool
+	var tlsCheck bool
+	var tlsAddr string
+	var tlsServerName string
+	var tlsDoctorCmd = &cobra.Command{Use: "doctor", Short: "Inspect TLS configuration and connectivity",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			// Gather orchestrator settings
+			ocert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
+			okey := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
+			oclientCA := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA"))
+			// Worker expected settings
+			winsecure := strings.TrimSpace(os.Getenv("WORKER_INSECURE")) == "1"
+			wca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE"))
+			if wca == "" {
+				wca = strings.TrimSpace(os.Getenv("CA_CERT"))
+			}
+			wcert := strings.TrimSpace(os.Getenv("TLS_CERT"))
+			wkey := strings.TrimSpace(os.Getenv("TLS_KEY"))
+			if wcert == "" && wkey == "" {
+				// fall back to GRPC_* pair when users reuse same cert for client auth
+				wcert = ocert
+				wkey = okey
+			}
+
+			abs := func(p string) string {
+				if p == "" {
+					return ""
+				}
+				if a, err := filepath.Abs(os.ExpandEnv(p)); err == nil {
+					return a
+				}
+				return os.ExpandEnv(p)
+			}
+			type fcheck struct {
+				Path   string `json:"path"`
+				Exists bool   `json:"exists"`
+			}
+			checkFile := func(p string) fcheck {
+				if p == "" {
+					return fcheck{Path: "", Exists: false}
+				}
+				pp := abs(p)
+				_, err := os.Stat(pp)
+				return fcheck{Path: pp, Exists: err == nil}
+			}
+
+			// Effective args as runDevUp would generate
+			orchArgs := []string{}
+			if ocert != "" && okey != "" {
+				orchArgs = append(orchArgs, "--tls-cert", abs(ocert), "--tls-key", abs(okey))
+				if oclientCA != "" {
+					orchArgs = append(orchArgs, "--client-ca", abs(oclientCA))
+				}
+			}
+			workerArgs := []string{}
+			if winsecure {
+				workerArgs = append(workerArgs, "--insecure")
+			} else {
+				if wca != "" {
+					workerArgs = append(workerArgs, "--ca-cert", abs(wca))
+				}
+				if wcert != "" && wkey != "" {
+					workerArgs = append(workerArgs, "--tls-cert", abs(wcert), "--tls-key", abs(wkey))
+				}
+			}
+
+			orchMode := "disabled"
+			if ocert != "" && okey != "" {
+				if oclientCA != "" {
+					orchMode = "mtls"
+				} else {
+					orchMode = "tls"
+				}
+			}
+			wMode := "insecure"
+			if !winsecure {
+				if wca != "" || (wcert != "" && wkey != "") {
+					wMode = "tls"
+				} else {
+					wMode = "plaintext"
+				}
+			}
+
+			report := map[string]any{
+				"orchestrator": map[string]any{
+					"mode":      orchMode,
+					"cert":      checkFile(ocert),
+					"key":       checkFile(okey),
+					"client_ca": checkFile(oclientCA),
+					"args":      orchArgs,
+				},
+				"worker": map[string]any{
+					"mode":     wMode,
+					"insecure": winsecure,
+					"ca":       checkFile(wca),
+					"cert":     checkFile(wcert),
+					"key":      checkFile(wkey),
+					"args":     workerArgs,
+				},
+			}
+
+			var mismatches []string
+			if orchMode == "disabled" && (wMode == "tls") {
+				mismatches = append(mismatches, "Worker expects TLS, orchestrator disabled")
+			}
+			if orchMode != "disabled" && wMode == "plaintext" && !winsecure {
+				mismatches = append(mismatches, "Orchestrator TLS enabled, worker not configured with CA/cert")
+			}
+			if len(mismatches) > 0 {
+				report["mismatch"] = mismatches
+			}
+
+			// Runtime probe (optional)
+			if tlsCheck {
+				addr := tlsAddr
+				if addr == "" {
+					host := strings.TrimSpace(os.Getenv("ORCHESTRATOR_HOST"))
+					if host == "" {
+						host = "localhost"
+					}
+					addr = net.JoinHostPort(host, config.OrchestratorPort())
+				}
+				probe := map[string]any{"addr": addr}
+				// Include dev-up state (PIDs/ports)
+				if st, err := readDevUpState(); err == nil {
+					pids := map[string]any{}
+					for _, name := range []string{"orchestrator", "retriever", "worker_small"} {
+						pid := st.PIDs[name]
+						if pid > 0 {
+							pids[name] = map[string]any{"pid": pid, "alive": pidAlive(pid)}
+						}
+					}
+					probe["devup_state"] = map[string]any{"pids": pids, "ports": st.Ports}
+				}
+
+				// TCP listener check
+				if c, err := net.DialTimeout("tcp", addr, 800*time.Millisecond); err != nil {
+					probe["listener"] = false
+					probe["tcp_error"] = err.Error()
+					report["probe"] = probe
+					if tlsJSON {
+						enc := json.NewEncoder(os.Stdout)
+						enc.SetIndent("", "  ")
+						return enc.Encode(report)
+					}
+					fmt.Println("Orchestrator:", report["orchestrator"])
+					fmt.Println("Worker:", report["worker"])
+					fmt.Println("Probe:", report["probe"])
+					return nil
+				} else {
+					_ = c.Close()
+					probe["listener"] = true
+				}
+
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				var dialErr error
+				var conn *grpc.ClientConn
+				modeDetected := ""
+				if orchMode == "disabled" {
+					conn, dialErr = grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+					if dialErr == nil {
+						modeDetected = "plaintext"
+					}
+				} else {
+					// prefer CA when available, else allow insecure verify for diagnostics
+					var creds credentials.TransportCredentials
+					if wca != "" { // use worker CA as trust store for probe
+						c, err := credentials.NewClientTLSFromFile(abs(wca), tlsServerName)
+						if err != nil {
+							dialErr = err
+						}
+						creds = c
+					} else {
+						creds = credentials.NewTLS(&tls.Config{InsecureSkipVerify: true, ServerName: tlsServerName})
+					}
+					if dialErr == nil {
+						conn, dialErr = grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(creds), grpc.WithBlock(), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+						if dialErr == nil {
+							modeDetected = "tls"
+						}
+					}
+					// If TLS failed quickly, try plaintext to detect wrong-mode server
+					if dialErr != nil && !errors.Is(dialErr, context.DeadlineExceeded) {
+						if c2, err2 := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock()); err2 == nil {
+							_ = c2.Close()
+							probe["server_mode"] = "plaintext"
+						}
+					}
+				}
+				if dialErr != nil {
+					probe["dial_ok"] = false
+					probe["error"] = dialErr.Error()
+					if modeDetected != "" {
+						probe["server_mode"] = modeDetected
+					}
+					report["probe"] = probe
+				} else {
+					defer conn.Close()
+					client := pb.NewLLMServiceClient(conn)
+					_, perr := client.Ping(ctx, &pb.PingRequest{})
+					probe["dial_ok"] = true
+					probe["rpc_ok"] = perr == nil
+					if perr != nil {
+						probe["error"] = perr.Error()
+					}
+					if modeDetected != "" {
+						probe["server_mode"] = modeDetected
+					}
+					report["probe"] = probe
+				}
+			}
+
+			if tlsJSON {
+				enc := json.NewEncoder(os.Stdout)
+				enc.SetIndent("", "  ")
+				return enc.Encode(report)
+			}
+			// Human readable
+			fmt.Println("Orchestrator:", report["orchestrator"])
+			fmt.Println("Worker:", report["worker"])
+			if v, ok := report["mismatch"]; ok {
+				fmt.Println("Mismatch:", v)
+			}
+			if v, ok := report["probe"]; ok {
+				fmt.Println("Probe:", v)
+			}
+			return nil
+		},
+	}
+	tlsDoctorCmd.Flags().BoolVar(&tlsJSON, "json", false, "print JSON")
+	tlsDoctorCmd.Flags().BoolVar(&tlsCheck, "check", false, "run live connectivity probe")
+	tlsDoctorCmd.Flags().StringVar(&tlsAddr, "addr", "", "override orchestrator addr (host:port)")
+	tlsDoctorCmd.Flags().StringVar(&tlsServerName, "servername", "localhost", "TLS server name (SNI)")
+	tlsCmd.AddCommand(tlsDoctorCmd)
+	rootCmd.AddCommand(tlsCmd)
 	var devstackBackend string
 	var dryRun bool
 	var autoDownload bool

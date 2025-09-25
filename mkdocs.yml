@@ -57,6 +57,7 @@ nav:
                 - Orchestrator Overview: technical/guides/Orchestrator.md
                 - Cobra CLI Overview: technical/guides/Cobra_CLI_Overview.md
                 - Retriever Service: technical/guides/Retriever.md
+                - Warp-Core gRPC & WebRTC: technical/guides/Warp_Core_gRPC_and_WebRTC_Access.md
                 - API Server: technical/guides/API_Server.md
                 - FluxiCollab Hub: technical/guides/FluxiCollab.md
           - Build:
@@ -149,6 +150,7 @@ nav:
           - Ragnarok Benchmark: technical/guides/Ragnarok_Benchmark.md
       - Benchmarks:
           - vLLM vs llama.cpp: technical/benchmarks/vllm_vs_llamacpp.md
+          - Warp-Core Formal Model & Validation: technical/concepts/Warp_Core_Formal_Model_and_Validation.md
   - Plans:
       - Overview: plans/README.md
       - Warp-Core Prototype Conservative Plan: plans/Warp_Core_Prototype_Conservative_Plan.md

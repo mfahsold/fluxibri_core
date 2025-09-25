@@ -1,19 +1,18 @@
-raspberrypi5:
-  ip: 192.168.2.22    # verifizierte Pi-IP via `docker -H … info`
-  endpoint: ssh://pi@100.64.0.10  # optional overlay endpoint (e.g., Tailscale IP) for secure Buildx add
-  mac: ""             # optional, leave blank
 context_builder:
-  ip: 127.0.0.4
-  mac: 2C:CF:67:E3:FA:BA
+    ip: 127.0.0.4
+    mac: 2C:CF:67:E3:FA:BA
 energy_manager:
-  ip: 127.0.0.5
-  mac: "00:11:22:33:44:55"
+    ip: 127.0.0.5
+    mac: "00:11:22:33:44:55"
 orchestrator:
-  ip: 127.0.0.1
-  mac: 00:28:F8:A6:F4:50
+    ip: 127.0.0.1
+    mac: 00:28:F8:A6:F4:50
+raspberrypi5:
+    ip: 192.168.2.22
+    mac: ""
 worker_big:
-  ip: 127.0.0.3
-  mac: 04:7B:CB:C4:C2:2C
+    ip: 127.0.0.3
+    mac: 04:7B:CB:C4:C2:2C
 worker_small:
-  ip: 127.0.0.2
-  mac: 54:E1:AD:0C:06:BE
+    ip: 127.0.0.2
+    mac: 54:E1:AD:0C:06:BE

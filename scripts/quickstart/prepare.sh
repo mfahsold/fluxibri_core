@@ -87,7 +87,34 @@ normalize_persist_model_paths() {
       fi
     fi
   done
-  (( wrote )) && flux_log_info "Normalized model paths persisted to .env.local"
+  if (( wrote )); then
+    flux_log_info "Normalized model paths persisted to .env.local"
+  fi
+  return 0
+}
+
+sanitize_env_local_empty_overrides() {
+  # Prevent empty overrides in .env.local from shadowing valid .env values for
+  # critical model repo variables. If a line like VAR= exists in .env.local but
+  # .env provides a non-empty default, drop the empty override so devstack/model
+  # helpers work non-interactively.
+  local -a keys=(SMALL_MODEL_REPO MICRO_MODEL_REPO BIG_MODEL_REPO ONNX_MODEL_REPO)
+  local key base has_empty=0 removed=()
+  for key in "${keys[@]}"; do
+    base="$(grep -E "^${key}=" .env 2>/dev/null | sed -E "s/^${key}=//")"
+    if grep -q -E "^${key}=(\"\"|)$" .env.local 2>/dev/null; then
+      if [[ -n "$base" ]]; then
+        # Remove the empty override to let .env value apply
+        # shellcheck disable=SC2016
+        sed -i.bak -E "/^${key}=(\"\"|)$/d" .env.local || true
+        removed+=("$key")
+        has_empty=1
+      fi
+    fi
+  done
+  if (( has_empty )); then
+    flux_log_info "Removed empty overrides in .env.local for: ${removed[*]}"
+  fi
 }
 
 # If HF_TOKEN is unset but the CLI has a cached token, persist it to .env.local
@@ -108,6 +135,7 @@ ensure_hf_token_env() {
 }
 
 normalize_persist_model_paths
+sanitize_env_local_empty_overrides
 ensure_hf_token_env
 
 install_packages() {
@@ -235,7 +263,9 @@ ensure_command() {
   if [[ -n "$explain" ]]; then
     flux_log_warn "$explain"
   fi
-  return 1
+  # Do not fail the prepare phase under set -e; missing commands are handled later
+  # via handle_missing_packages, which will install or warn as configured.
+  return 0
 }
 
 check_core_build_tooling() {
