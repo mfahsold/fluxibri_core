@@ -11,7 +11,8 @@ cd "$(flux_repo_root)"
 files=$(git diff --cached --name-only --diff-filter=ACM \
   | grep '\.md$' \
   | grep -v '^docs/business/nerdtime/' \
-  | grep -v '^docs/general/backlog.md$' || true)
+  | grep -v '^docs/general/backlog.md$' \
+  | grep -v '^docs/technical/reference/generated/' || true)
 
 [[ -z "$files" ]] && exit 0
 

@@ -1,6 +1,9 @@
 name: CI (Go)
 
 on:
+  pull_request:
+  push:
+    branches: [ main ]
   workflow_dispatch:
     inputs:
       reason:
@@ -50,4 +53,3 @@ jobs:
         run: make test-quick
 
       # golangci-lint moved to weekly-lint.yml to reduce PR compute
-

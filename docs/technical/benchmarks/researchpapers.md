@@ -1,3 +1,9 @@
+---
+title: Research Papers Overview
+summary: Draft notes for Warp‑Core and Honey Badger research paper directions and experiments.
+updated: 2025-09-26
+---
+
 **Kurzüberblick — Kerneinsicht**
 Die „Warp‑Core“‑Idee (YCbCr‑Splitting + √N‑Kontextbaum + GPU‑Dekompression) liefert einen formal beweisbaren O(√N)‑Speicher‑ und Zeit­bedarf pro Query und reduziert die Suchdimension zunächst auf 1 (PCA‑Y). „Honey Badger“ ergänzt dies um einen verteilten, energiebudget‑bewussten Orchestrator, der NVML‑Telemetrie, heuristische Qualitäts­schwellen und Worker‑Auktionen kombiniert. Beide Teil­systeme berühren unterschiedliche Forschungs­gebiete – Retrieval‑Kompression vs. Energie‑Aware Scheduling – und sollten deshalb als **zwei eigen­ständige Paper** eingereicht werden (gemeinsames „companion“‑Repository).
 

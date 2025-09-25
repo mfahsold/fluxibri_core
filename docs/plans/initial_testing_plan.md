@@ -1,3 +1,9 @@
+---
+title: Initial Testing Plan
+summary: Snapshot of devcontainer test results, lint, and next actions.
+updated: 2025-09-26
+---
+
 # Initial Testing Plan
 
 This document summarizes the current status of the build and test pipeline on the development container. All steps follow the guidelines in [AGENTS.md](../../AGENTS.md).

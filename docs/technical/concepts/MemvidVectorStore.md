@@ -145,6 +145,10 @@ By default the retriever relies on `CTX_STORE=redissearch`. The Docker-based Red
   - VAAPI/QSV: build with `-tags memvid_vaapi` or `-tags memvid_qsv` and pass `--device=vaapi|qsv`.
 - Smoke decode (best effort): `go build ./cmd/memvid_smoke && ./memvid_smoke --device=cuda shard.mp4` prints total time and fps.
 
+Bench & profiling helpers:
+- `go test -bench Dist -benchmem ./pkg/memvid` runs CPU distance micro-benchmarks (L2/SAD, 8‑bit, unrolled).
+- `go build ./cmd/memvid_bench && ./memvid_bench -mode decode --device=cuda shard.mp4` measures end-to-end decode time; add `-energy auto` to sample joules when supported.
+
 The Go package also defines a `LongTermMemory` interface for easy integration:
 
 ```go

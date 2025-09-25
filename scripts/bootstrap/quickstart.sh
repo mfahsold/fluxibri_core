@@ -12,8 +12,33 @@ source "$qs_dir/common.sh"
 flux_silence_mise
 
 # Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
-delegate=${QUICKSTART_DELEGATE:-0}
+# Default: auto-delegate when a sane task runner exists (devcontainer or make)
+# unless explicitly disabled via QUICKSTART_NO_DELEGATE=1 or --no-delegate.
+delegate=${QUICKSTART_DELEGATE:-}
 doctor_only=0
+
+# Resolve default delegation behaviour early so flags/env can override later
+do_delegate_auto() {
+  # Respect explicit opt-out
+  [[ "${QUICKSTART_NO_DELEGATE:-0}" == "1" ]] && return 1
+  # Prefer Dev Container if config exists, else Makefile
+  if command -v devcontainer >/dev/null 2>&1 && [[ -d "$(qs_repo_root)/.devcontainer" ]]; then
+    return 0
+  fi
+  if command -v make >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
+# If QUICKSTART_DELEGATE is unset, compute an auto default
+if [[ -z "${delegate}" ]]; then
+  if do_delegate_auto; then
+    delegate=1
+  else
+    delegate=0
+  fi
+fi
 
 normalize_model_env() {
   local -a touched=()
@@ -146,7 +171,7 @@ build=1
 run_quick=1
 run_smoke=0
 run_preflight=1
-do_launch=0
+do_launch=1
 with_redis=${QUICKSTART_WITH_REDIS:-0}
 preflight_stack_build=${QUICKSTART_PREFLIGHT_STACK_BUILD:-0}
 with_install=${QUICKSTART_WITH_INSTALL:-1}
@@ -197,8 +222,10 @@ Usage: quickstart.sh [options]
   --no-parallel-build Disable parallel execution of build and preflight
   --prebuild-all      Prebuild all artefacts even if cached (default)
   --no-prebuild-all   Skip prebuilding cached artefacts
-  --launch            Launch the Fluxibri TUI after tests
-  --no-launch         Do not launch the TUI (default)
+  --launch            Launch the Fluxibri TUI after tests (default)
+  --no-launch         Do not launch the TUI
+  --delegate          Prefer doctor ➝ Dev Container/Makefile handoff (default when available)
+  --no-delegate       Force the built-in pipeline (disable delegation)
   --with-redis        Start Redis as part of the build phase
   --with-install      Automatically install missing system dependencies (default)
   --no-install        Skip automatic prerequisite installation
@@ -219,6 +246,8 @@ Usage: quickstart.sh [options]
   --help              Show this help text
 
 Environment toggles:
+  QUICKSTART_NO_DELEGATE=1     Disable delegation even if available
+  QUICKSTART_DELEGATE=1        Force delegation regardless of auto-detection
   QUICKSTART_SKIP_TESTS=1      Skip all tests
   QUICKSTART_SKIP_PREPARE=1    Skip prepare phase
   QUICKSTART_SKIP_BUILD=1      Skip build phase
@@ -294,6 +323,12 @@ while [[ $# -gt 0 ]]; do
       ;;
     --smoke)
       run_smoke=1
+      ;;
+    --delegate)
+      delegate=1
+      ;;
+    --no-delegate)
+      delegate=0
       ;;
     --preflight)
       run_preflight=1
@@ -394,26 +429,70 @@ while [[ $# -gt 0 ]]; do
 done
 
 if (( doctor_only )); then
-  "$qs_dir/../doctor.sh"
+  bash "$qs_dir/../doctor.sh"
   exit 0
 fi
 
 if (( delegate )); then
   flux_log_info "Delegating via doctor ➝ devcontainer/Makefile"
-  "$qs_dir/../doctor.sh" || true
-  if command -v devcontainer >/dev/null 2>&1 && [[ "${QUICKSTART_NO_DEVCONTAINER:-0}" != "1" ]]; then
-    flux_log_info "Launching Dev Container (devcontainer up)"
-    exec devcontainer up --workspace-folder "$(qs_repo_root)"
-  fi
-  if command -v make >/dev/null 2>&1; then
-    if make -q tui-quick >/dev/null 2>&1; then
-      flux_log_info "Running make tui-quick"
-      exec make tui-quick
+  if bash "$qs_dir/../doctor.sh"; then
+    # Persist env normalizations (.env.local) even in delegate mode to avoid token/path mismatch
+    bash "$qs_dir/prepare.sh" --no-install --skip-checks --skip-voice || true
+    # Prefer Dev Container when CLI and config are present
+    if command -v devcontainer >/dev/null 2>&1 && [[ -d "$(qs_repo_root)/.devcontainer" ]] && [[ "${QUICKSTART_NO_DEVCONTAINER:-0}" != "1" ]]; then
+      flux_log_info "Launching Dev Container (devcontainer up)"
+      if devcontainer up --workspace-folder "$(qs_repo_root)"; then
+        # Always install prerequisites first inside the container to ensure cmake/compilers are present
+        if ! devcontainer exec --workspace-folder "$(qs_repo_root)" bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else go run ./cmd/fluxibri install --yes; fi"; then
+          flux_log_warn "CLI install inside Dev Container failed; builds may fail"
+        fi
+        if (( ${do_launch:-0} )); then
+          flux_log_info "Running 'make build test' then launching interactive TUI inside Dev Container"
+          devcontainer exec --workspace-folder "$(qs_repo_root)" make build test || flux_die "Devcontainer make build/test failed"
+          # Prefer interactive TUI when available
+          if devcontainer exec --workspace-folder "$(qs_repo_root)" make -n tui >/dev/null 2>&1; then
+            exec devcontainer exec --workspace-folder "$(qs_repo_root)" make tui
+          elif devcontainer exec --workspace-folder "$(qs_repo_root)" make -n tui-quick >/dev/null 2>&1; then
+            exec devcontainer exec --workspace-folder "$(qs_repo_root)" make tui-quick
+          else
+            exec devcontainer exec --workspace-folder "$(qs_repo_root)" ./fluxibri up
+          fi
+        else
+          flux_log_info "Running 'make build test' inside Dev Container"
+          exec devcontainer exec --workspace-folder "$(qs_repo_root)" make build test
+        fi
+      else
+        flux_log_warn "Dev Container failed to start; falling back to Makefile or built-in pipeline"
+      fi
     fi
-    flux_log_info "Running make build test"
-    exec make build test
+    # Fallback to Makefile tasks on the host
+    if command -v make >/dev/null 2>&1; then
+      # Run build+test and launch an interactive TUI when requested
+      if (( do_launch )); then
+        flux_log_info "Installing prerequisites via CLI, then 'make build test', then launching TUI"
+        "$bootstrap_dir/install_system_prereqs.sh" || true
+        if ! bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else go run ./cmd/fluxibri install --yes; fi"; then
+          flux_log_warn "CLI install failed; proceeding to build"
+        fi
+        make build test || flux_die "Make build/test failed"
+        if make -n tui >/dev/null 2>&1; then
+          exec make tui
+        elif make -n tui-quick >/dev/null 2>&1; then
+          exec make tui-quick
+        elif [[ -x "$(qs_repo_root)/fluxibri" ]]; then
+          exec "$(qs_repo_root)/fluxibri" up
+        else
+          flux_die "fluxibri binary not found after build; cannot launch TUI"
+        fi
+      else
+        flux_log_info "Running 'make build test'"
+        exec make build test
+      fi
+    fi
+  else
+    flux_log_warn "Doctor detected missing prerequisites; using full quickstart pipeline with installers"
   fi
-  flux_die "Neither devcontainer nor make found. Install one of them or run quickstart without --delegate."
+  # If we reach here, delegation was unavailable; continue with built-in phases
 fi
 
 if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
