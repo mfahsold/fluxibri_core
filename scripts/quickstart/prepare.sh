@@ -233,8 +233,37 @@ ensure_hf_token_env() {
   fi
 }
 
+migrate_legacy_model_paths() {
+  local updated=0
+  if [[ -f .env.local ]]; then
+    if grep -q 'SMALL_MODEL_PATH=.*TinyLlama-1.1B-Chat-v1.0-GGUF' .env.local 2>/dev/null; then
+      sed -i.bak '/^SMALL_MODEL_PATH=.*TinyLlama-1\.1B-Chat-v1\.0-GGUF/d' .env.local || true
+      updated=1
+    fi
+    if grep -q 'SMALL_MODEL_REPO=.*TinyLlama' .env.local 2>/dev/null; then
+      sed -i.bak '/^SMALL_MODEL_REPO=.*TinyLlama/d' .env.local || true
+      updated=1
+    fi
+  fi
+  if (( updated )); then
+    flux_log_info "Removed legacy TinyLlama overrides from .env.local so new Gemma defaults apply"
+  fi
+}
+
+ensure_env_local_var() {
+  local key="$1" val="$2"
+  [[ -z "$key" || -z "$val" ]] && return 0
+  if grep -q "^${key}=" .env.local 2>/dev/null; then
+    sed -i.bak "s|^${key}=.*|${key}=${val}|" .env.local || true
+    rm -f .env.local.bak 2>/dev/null || true
+  else
+    printf '%s=%s\n' "$key" "$val" >> .env.local
+  fi
+}
+
 normalize_persist_model_paths
 sanitize_env_local_empty_overrides
+migrate_legacy_model_paths
 ensure_hf_token_env
 
 install_packages() {
@@ -647,6 +676,21 @@ if [[ "${QUICKSTART_ENABLE_WEBRTC:-1}" == "1" ]]; then
 fi
 
 if (( skip_voice == 0 )); then
+  default_whisper_bin="$repo_root/local_tools/whisper/bin/whisper"
+  default_whisper_model="$repo_root/local_tools/whisper/models/ggml-small.en-q5_1.bin"
+
+  if [[ ( -z "${WHISPER_BIN:-}" || ! -x "${WHISPER_BIN:-}" ) && -x "$default_whisper_bin" ]]; then
+    export WHISPER_BIN="$default_whisper_bin"
+    ensure_env_local_var WHISPER_BIN "$default_whisper_bin"
+    flux_log_info "WHISPER_BIN defaulted to repo-local Whisper Mini binary"
+  fi
+
+  if [[ ( -z "${WHISPER_MODEL_PATH:-}" || ! -f "${WHISPER_MODEL_PATH:-}" ) && -f "$default_whisper_model" ]]; then
+    export WHISPER_MODEL_PATH="$default_whisper_model"
+    ensure_env_local_var WHISPER_MODEL_PATH "$default_whisper_model"
+    flux_log_info "WHISPER_MODEL_PATH defaulted to repo-local Whisper Mini model"
+  fi
+
   if [[ -z "${WHISPER_BIN:-}" || ! -x "${WHISPER_BIN:-}" ]]; then
     flux_log_warn "WHISPER_BIN is unset or not executable. See docs/technical/guides/Whisper_Mini_Setup.md"
   fi

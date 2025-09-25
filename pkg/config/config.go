@@ -5,6 +5,7 @@
 package config
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -66,13 +67,65 @@ func Load() {
 
 // ApplyCGOEnv exports CGO flags from config to the process environment.
 func ApplyCGOEnv() {
-	for _, k := range []string{"CGO_CFLAGS", "CGO_CXXFLAGS", "CGO_LDFLAGS"} {
+	keys := []string{"CGO_CFLAGS", "CGO_CXXFLAGS", "CGO_LDFLAGS", "CGO_LDFLAGS_ALLOW"}
+	missing := make(map[string]struct{})
+	for _, k := range keys {
 		if v := viper.GetString(k); v != "" {
 			if err := os.Setenv(k, v); err != nil {
 				logging.Logger.Sugar().Errorf("set %s: %v", k, err)
 			}
 		}
+		if os.Getenv(k) == "" {
+			missing[k] = struct{}{}
+		}
 	}
+	if len(missing) == 0 {
+		return
+	}
+	paths := []string{
+		filepath.Join("local_env", "llama_env.sh"),
+		filepath.Join("local_env", "onnx_env.sh"),
+	}
+	exports := loadEnvExports(paths...)
+	for k := range missing {
+		if v := exports[k]; v != "" {
+			if err := os.Setenv(k, v); err != nil {
+				logging.Logger.Sugar().Errorf("set %s: %v", k, err)
+			}
+		}
+	}
+}
+
+func loadEnvExports(paths ...string) map[string]string {
+	out := make(map[string]string)
+	for _, p := range paths {
+		f, err := os.Open(p)
+		if err != nil {
+			continue
+		}
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if strings.HasPrefix(line, "export ") {
+				line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
+			}
+			eq := strings.Index(line, "=")
+			if eq == -1 {
+				continue
+			}
+			key := strings.TrimSpace(line[:eq])
+			val := strings.TrimSpace(line[eq+1:])
+			val = strings.Trim(val, "\"")
+			if key != "" {
+				out[key] = val
+			}
+		}
+		_ = f.Close()
+	}
+	return out
 }
 
 // helper to read a string with a fallback

@@ -475,17 +475,57 @@ func processAlive(cmd *exec.Cmd) bool {
 	return cmd.Process.Signal(syscall.Signal(0)) == nil
 }
 
+func shutdownGraceDuration() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("FLUXIBRI_SHUTDOWN_GRACE")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			if d > 0 {
+				return d
+			}
+		} else if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+			return time.Duration(secs) * time.Second
+		}
+	}
+	return 10 * time.Second
+}
+
+func shutdownForceDuration() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("FLUXIBRI_SHUTDOWN_FORCE")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			if d > 0 {
+				return d
+			}
+		} else if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+			return time.Duration(secs) * time.Second
+		}
+	}
+	return 5 * time.Second
+}
+
 func stopProcess(p *proc) {
+	stopProcessWithTimeout(p, shutdownGraceDuration(), shutdownForceDuration())
+}
+
+func stopProcessWithTimeout(p *proc, termWait, killWait time.Duration) {
 	if p == nil || !processAlive(p.cmd) {
 		return
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-p.done:
-	case <-time.After(2 * time.Second):
-		_ = p.cmd.Process.Kill()
-		<-p.done
+		return
+	case <-time.After(termWait):
 	}
+
+	// Last attempt before SIGKILL – let the process handle one more SIGTERM.
+	_ = p.cmd.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-p.done:
+		return
+	case <-time.After(killWait):
+	}
+
+	_ = p.cmd.Process.Signal(syscall.SIGKILL)
+	<-p.done
 }
 
 func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {

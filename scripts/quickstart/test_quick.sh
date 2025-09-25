@@ -60,14 +60,10 @@ stamp="$(qs_stamp_path "$phase_id")"
 # Default to changed-only mode, but allow full run
 if [[ "$run_mode" == "full" ]]; then
   flux_log_info "Running full quick test suite"
-  pkg_filter="" # No filter, use Makefile default
+  pkg_filter=""
 elif [[ "$run_mode" == "core" ]]; then
   flux_log_info "Running core tests only"
-  if ! qs_timeout_cmd "$timeout_seconds" make test-quick-core; then
-    flux_die "Core tests failed"
-  fi
-  qs_phase_complete "$phase_id" "$phase_label"
-  exit 0
+  pkg_filter="$(echo "$QUICK_TEST_CORE_PACKAGES" | tr '\n' ' ')"
 else # 'changed' is the default
   if (( force == 0 )) && [[ -f "$stamp" ]]; then
     pkg_filter=$(scripts/checks/go_pkgs_from_stamp.sh "$stamp" ./cmd ./pkg ./tests)
@@ -78,13 +74,28 @@ else # 'changed' is the default
     flux_log_info "Testing changed packages"
   else
     flux_log_info "No stamp file or --force used, running full quick suite"
-    pkg_filter="" # No filter
+    pkg_filter=""
   fi
 fi
 
 if [[ -n "$pkg_filter" ]]; then
-  export QUICK_TEST_PACKAGES="$pkg_filter"
+  pkg_filter=$(tr '\n' ' ' <<<"$pkg_filter" | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //;s/ $//')
+else
+  pkg_filter="${QUICK_TEST_PACKAGES:-}"
 fi
+
+if [[ -z "$pkg_filter" ]]; then
+  pkg_filter="./pkg/... ./tests"
+fi
+
+extra_packages=$(echo "${QUICK_TEST_EXTRA_PACKAGES:-}" | tr '\n' ' ' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //;s/ $//')
+if [[ -n "$extra_packages" ]]; then
+  pkg_filter+=" $extra_packages"
+fi
+
+pkg_filter=$(echo "$pkg_filter" | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //;s/ $//')
+export QUICK_TEST_PACKAGES="$pkg_filter"
+flux_log_info "Quick tests packages: $pkg_filter"
 
 extra_flags=()
 if (( failfast_default == 1 )); then
@@ -92,7 +103,37 @@ if (( failfast_default == 1 )); then
 fi
 export QUICK_TEST_FLAGS="${QUICK_TEST_FLAGS:-} ${extra_flags[*]}"
 
-if ! qs_timeout_cmd "$timeout_seconds" make test-quick; then
+run_go_tests() {
+  local packages="$1"
+  local -a flags
+  read -r -a flags <<< "${QUICK_TEST_FLAGS:-}"
+  local tags="${QUICK_TEST_TAGS:-}"
+  local cgo="${QUICK_TEST_CGO:-0}"
+  local pkg
+  for pkg in $packages; do
+    local cmd_desc="go test"
+    if [[ -n "$tags" ]]; then
+      cmd_desc+=" -tags $tags"
+    fi
+    if (( ${#flags[@]} )); then
+      cmd_desc+=" ${flags[*]}"
+    fi
+    cmd_desc+=" $pkg"
+    flux_log_info "▶ $cmd_desc"
+    local -a cmd=(env "CGO_ENABLED=$cgo" "NO_DOTENV=1" go test)
+    if [[ -n "$tags" ]]; then
+      cmd+=(-tags "$tags")
+    fi
+    cmd+=(${flags[@]})
+    cmd+=("$pkg")
+    if ! qs_timeout_cmd "$timeout_seconds" "${cmd[@]}"; then
+      return 1
+    fi
+  done
+  return 0
+}
+
+if ! run_go_tests "$pkg_filter"; then
   flux_die "Quick tests failed"
 fi
 

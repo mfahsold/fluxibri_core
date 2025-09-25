@@ -1,7 +1,7 @@
 ---
 title: "Build & Distribution Architecture"
-summary: "From source to running services across nodes"
-updated: 2025-09-06
+summary: "From source to artefacts with quickstart, caches, and runtime targets"
+updated: 2025-09-25
 ---
 A hummingbird maps the currents; caches are its thermals.
 
@@ -14,20 +14,24 @@ Quick commands
 - Start registry once: `docker compose -f docker-compose.registry.yml up -d`
 - Set registry: `export REGISTRY=127.0.0.1:5050`
 - Ensure models: `fluxibri model ensure --verify-header`
+- Run read-only checks: `fluxibri up --preflight`
 - Build + start: `fluxibri up -v`
 
 ```mermaid
 flowchart LR
-  subgraph Dev[Developer Machine]
-    SRC[Source Code]
+  subgraph Dev[Developer machine]
+    SRC[Source code]
+    QS[quickstart.sh]
     CLI[fluxibri CLI]
-    BK[Docker Buildx]
-    LCache[(Local Cache)]
+    PRE[fluxibri up --preflight]
+    LOGS[(logs/tui_preflight_*.log)]
+    BK[Docker Buildx / Bake]
+    LCache[(Local cache)]
   end
 
   subgraph REG[Registry]
     IMG[(Images: REGISTRY/repo:TAG)]
-    RC[(Registry Caches)]
+    RC[(Registry caches)]
   end
 
   subgraph RUNTIME[Runtime]
@@ -35,7 +39,11 @@ flowchart LR
     K3S[k3s / Kubernetes]
   end
 
-  SRC --> CLI --> BK
+  SRC --> QS
+  QS --> CLI
+  CLI --> BK
+  QS --> PRE
+  PRE --> LOGS
   BK -- cache-to/from --> LCache
   BK -- cache-to/from --> RC
   BK -- push --> IMG
@@ -50,6 +58,7 @@ Key decisions
 - Local cache optional: controlled via `CACHE_LOCAL=0/1` (default off) to avoid heavy disk I/O on dev laptops.
 - `llama-build` as cache context only: never pushes/pulls; referenced via `contexts = { llama-build = "target:llama-build" }`.
 - Compose delegates to Bake (`COMPOSE_BAKE=true`) to unify builds.
+- Quickstart normalises `.env`, builds llama.cpp, and runs `fluxibri up --preflight`, writing diagnostics to `logs/tui_preflight_*.log` so the main stack starts only after dependencies pass.
 
 Distributed considerations (PRD alignment)
 
