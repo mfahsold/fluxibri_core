@@ -45,7 +45,7 @@ func TestRunTUIPreflightRunsCommands(t *testing.T) {
 	if err := os.WriteFile("local_env/llama_env.sh", []byte("export LLAMA=1\n"), 0o644); err != nil {
 		t.Fatalf("write llama_env: %v", err)
 	}
-	if err := os.WriteFile(".env", []byte("CTX_STORE=redissearch\n"), 0o644); err != nil {
+	if err := os.WriteFile(".env", []byte("CTX_STORE=warp\n"), 0o644); err != nil {
 		t.Fatalf("write env: %v", err)
 	}
 
@@ -100,7 +100,7 @@ func TestRunTUIPreflightMissingCLI(t *testing.T) {
 	if err := os.WriteFile("local_env/llama_env.sh", []byte("export LLAMA=1\n"), 0o644); err != nil {
 		t.Fatalf("write llama_env: %v", err)
 	}
-	if err := os.WriteFile(".env", []byte("CTX_STORE=redissearch\n"), 0o644); err != nil {
+	if err := os.WriteFile(".env", []byte("CTX_STORE=warp\n"), 0o644); err != nil {
 		t.Fatalf("write env: %v", err)
 	}
 

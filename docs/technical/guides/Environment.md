@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-27
+updated: 2025-09-29
 ---
 _A humble hummingbird ushers us in._
 
@@ -304,7 +304,7 @@ generate self-signed certs. Integration tests rely on the resulting files.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`) |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Use `cmd/phi_mini_embed_server` for a local stub. |
 
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL

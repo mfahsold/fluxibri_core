@@ -31,7 +31,7 @@ func Load() {
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
-	viper.SetDefault("CTX_STORE", "redissearch")
+	viper.SetDefault("CTX_STORE", "warp")
 	viper.SetDefault("FFMPEG_PATH", "ffmpeg")
 	viper.SetDefault("GO_BINARY", "go")
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
@@ -464,7 +464,7 @@ func StreamFlushChars() int {
 }
 
 func CTXStore() string {
-	return strings.ToLower(getString("CTX_STORE", "redissearch"))
+	return strings.ToLower(getString("CTX_STORE", "warp"))
 }
 
 func ModelCacheServer() bool { return viper.GetString("MODEL_CACHE_SERVER") != "" }

@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2025-09-27
+updated: 2025-09-29
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -41,9 +41,21 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    `CTX_INDEX_REDIS=1`.
    Pass `--warp` or set `CTX_BUILD_WARP=1` to emit a Warp-Core index alongside the
    JSON snapshot. The builder requests embeddings via `PHI_MINI_ENDPOINT` and
-   saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). When embedding fails
-   or Memvid encoding is unavailable, the build continues and the retriever falls
-   back to the existing RedisSearch path.
+   saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). If the embedding
+   endpoint is unreachable (`ECONNREFUSED`, timeouts, etc.) the builder now logs a
+   friendly info message (`embedding service unavailable`) and continues without
+   Warp-Core output; start the phi-mini service or rerun once the endpoint is
+   reachable. When Memvid encoding is unavailable the build also continues and the
+   retriever falls back to the existing RedisSearch path.
+
+   A lightweight stub is available under `cmd/phi_mini_embed_server` for local
+   development. Launch it in a separate terminal and point the context builder at
+   the emitted endpoint:
+
+   ```bash
+   go run ./cmd/phi_mini_embed_server --addr :9002
+   export PHI_MINI_ENDPOINT=http://localhost:9002
+   ```
    Enable `MEMVID_PREVIEW=1` (or set `MEMVID_PREVIEW_PATH`) to emit an additional
    playback-friendly `*.preview.mp4` beside the lossless Memvid archive. The
    preview transcode makes spot-checks via VLC or mpv straightforward while the

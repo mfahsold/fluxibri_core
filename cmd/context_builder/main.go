@@ -6,12 +6,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -253,6 +257,44 @@ func cleanupWarpArtifacts(basePath string) {
 	}
 }
 
+func embedServiceUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	// Unwrap nested url/op/syscall errors produced by http.Client.
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		if urlErr.Timeout() {
+			return true
+		}
+		return embedServiceUnavailable(urlErr.Err)
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) {
+		if opErr.Timeout() {
+			return true
+		}
+		if sysErr, ok := opErr.Err.(*os.SyscallError); ok {
+			switch sysErr.Err {
+			case syscall.ECONNREFUSED, syscall.EHOSTUNREACH, syscall.ENETUNREACH, syscall.ETIMEDOUT:
+				return true
+			}
+		}
+		return embedServiceUnavailable(opErr.Err)
+	}
+	var sysErr *os.SyscallError
+	if errors.As(err, &sysErr) {
+		switch sysErr.Err {
+		case syscall.ECONNREFUSED, syscall.EHOSTUNREACH, syscall.ENETUNREACH, syscall.ETIMEDOUT:
+			return true
+		}
+	}
+	return false
+}
+
 // main builds the index once and then blocks so the container stays alive.
 // Another service can mount the generated file and reload it on demand.
 func RunE() error {
@@ -282,7 +324,12 @@ func RunE() error {
 
 	if cfg.buildWarp {
 		if err := buildWarpStore(cfg, idx); err != nil {
-			logging.Logger.Sugar().Warnf("warp build skipped: %v", err)
+			logger := logging.Logger.Sugar()
+			if embedServiceUnavailable(err) {
+				logger.Infof("warp build skipped (embedding service unavailable): %v", err)
+			} else {
+				logger.Warnf("warp build skipped: %v", err)
+			}
 		}
 	}
 

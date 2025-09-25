@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Solo Document Archive"
 summary: Sort scanned paperwork locally and extract key tasks with Fluxibri.
-updated: 2025-07-17
+updated: 2025-09-28
 ---
 
 # Use Case: Solo Document Archive
@@ -23,7 +23,7 @@ A freelancer wants all paper documents in digital form while keeping data privat
    GOWORK=off go run ./cmd/gen_doc_index
    ```
    Use `GOWORK=off` when the workspace modules are unavailable. The generated file stays local and is not committed to Git.
-4. Start Fluxibri. If `CTX_STORE=memvid` and no index exists, the Go stub scans `CTX_DOC_DIR` and writes each segment to `memvid.mp4`. With the default `CTX_STORE=redissearch` the Docker-based Redis Stack already supplies the module, so Fluxibri only waits for the container to become healthy.
+4. Start Fluxibri. With the default `CTX_STORE=warp` the context builder emits a Warp-Core index alongside the JSON snapshot; the retriever falls back to Memvid and then RediSearch automatically when the Warp artefacts are missing. If you explicitly set `CTX_STORE=redissearch`, the Docker-based Redis Stack already supplies the module so Fluxibri only waits for the container to become healthy.
 5. Retrieve summaries or to‑dos by prompting the LLM via `fluxibri workshop` or your gRPC client.
 6. The energy manager runs indexing when your balcony PV reports a surplus.
 
