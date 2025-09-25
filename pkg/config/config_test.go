@@ -241,6 +241,21 @@ func TestRedisOptionsHostPort(t *testing.T) {
 	}
 }
 
+func TestRedisOptionsURLFallbackPassword(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_URL", "redis://localhost:6380/2")
+	t.Setenv("REDIS_PASSWORD", "secret")
+	Load()
+	opts, err := RedisOptions()
+	if err != nil {
+		t.Fatalf("RedisOptions: %v", err)
+	}
+	if opts.Password != "secret" {
+		t.Fatalf("expected password fallback, got %q", opts.Password)
+	}
+}
+
 func TestRedisPubSubTimeoutEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
