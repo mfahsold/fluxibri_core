@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-25
+updated: 2025-09-27
 ---
 
 ## Changelog
@@ -9,6 +9,10 @@ updated: 2025-09-25
 ## [Unreleased]
 
 - Changed: Warp-Core store now maintains a sorted Y-index for O(log N + K) lookups, stores residuals as binary blobs, and refines results directly in PCA space to avoid full vector reconstruction. (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
+- Changed: CLI auto-enables the `warp_core` build tag when `CTX_STORE=warp` and adds `WARP_CORE_FORCE`/`WARP_CORE_DISABLE` overrides for rollouts. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
+- DX: Memvid can now emit a playback-friendly preview (`*.preview.mp4`) via the `MEMVID_PREVIEW*` envs, and the distributed quickstart documents how to share Warp-Core artefacts across nodes. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
+- Tests: Weighted node selection balances CPU/memory headroom, GPU availability, and heartbeat recency, while Warp-Core refine regression tests guard the Cb/Cr math called out in the repository analysis. (`pkg/scheduler/scheduler.go`, `pkg/scheduler/scheduler_test.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
+- Docs: Logged the repository analysis follow-up with scheduler weighting and Warp-Core regression progress. (`docs/general/status/repo_analysis_2025-07-22.md`) (Refs AGENTS.md)
 
 - Docs: Expanded the PRD with a cooperative long-range vision, highlighted new HealthDash/Flight Recorder tooling, and refreshed both READMEs to explain FluxShare, FluxiDesk, and upcoming broadcast hubs. (Refs AGENTS.md)
 - Docs: Captured the distributed roles status snapshot covering compose profiles, NodeRegistry behaviour, and networking priorities. (`docs/general/status/distributed_roles_status_2025-09-25.md`) (Refs AGENTS.md)

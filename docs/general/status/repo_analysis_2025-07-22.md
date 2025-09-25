@@ -1,7 +1,7 @@
 ---
 title: Repository Analysis 2025-07-22
 summary: Development status, code quality, strategy and efficiency notes
-updated: 2025-07-22
+updated: 2025-09-27
 ---
 
 *A hummingbird hovers, mapping the canopy before darting to work.*
@@ -33,3 +33,10 @@ Fluxibri bridges the gap between one-click model runners and heavyweight cloud s
 Quantised GGUF models and mmap loading already trim memory and startup cost. Future wins lie in GPTQ-style quantisation, `madvise`-based page releases for idle models, dynamic NVML-driven scheduling and first-class LoRA adapters. Each aims to lift tokens-per-watt without sacrificing accuracy.
 
 **Takeaway:** Pursuing advanced quantisation, lazy memory trims and hardware-aware scheduling will deliver the sought hummingbird efficiency.
+
+## Implementation Progress (2025-09-27)
+
+- **Scheduling coverage:** Weighted node selection now balances CPU and memory headroom, nudges fresher heartbeats, and keeps GPU hosts on standby for workloads that actually need them. (`pkg/scheduler/scheduler.go`, `pkg/scheduler/scheduler_test.go`)
+- **Warp-Core maths guardrails:** Added regression tests for the Cb/Cr refine path and Y-only fallbacks so compression scoring stays predictable as the store evolves. (`pkg/warpstore/store_test.go`)
+- **Warp/Core dev ergonomics:** The CLI enables the `warp_core` tag automatically for Warp profiles, and Memvid can export a VLC-friendly preview so distributed nodes confirm artefacts without touching the lossless store. (`cmd/fluxibri/main.go`, `pkg/memvid/store.go`)
+- **Open items:** NVML-driven budgeting, `madvise` page trims, and LoRA adapter surfacing remain on deck for future sprints.

@@ -75,6 +75,8 @@ type cacheEntry struct {
 	exp time.Time
 }
 
+var previewGenerator = defaultPreviewGenerator
+
 // cleanupCache removes expired search results from the local map.
 func (s *Store) cleanupCache() {
 	now := time.Now()
@@ -83,6 +85,62 @@ func (s *Store) cleanupCache() {
 			delete(s.cache, q)
 		}
 	}
+}
+
+func previewEnabled() bool {
+	if disable := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_DISABLE"))); disable == "1" || disable == "true" {
+		return false
+	}
+	if path := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PATH")); path != "" {
+		return true
+	}
+	flag := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_PREVIEW")))
+	return flag == "1" || flag == "true" || flag == "enable"
+}
+
+func previewOutputPath(videoPath string) string {
+	if path := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PATH")); path != "" {
+		return path
+	}
+	if videoPath == "" {
+		return ""
+	}
+	return videoPath + ".preview.mp4"
+}
+
+func defaultPreviewGenerator(s *Store, out string) error {
+	if out == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	codec := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_CODEC"))
+	if codec == "" {
+		codec = "libx264"
+	}
+	filter := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_FILTER"))
+	if filter == "" {
+		filter = "scale=256:-2:flags=neighbor"
+	}
+	args := []string{"-loglevel", "error", "-y", "-i", s.videoPath, "-vf", filter, "-c:v", codec}
+	if fps := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_FPS")); fps != "" {
+		args = append(args, "-r", fps)
+	}
+	if crf := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_CRF")); crf != "" {
+		args = append(args, "-crf", crf)
+	} else {
+		args = append(args, "-crf", "20")
+	}
+	preset := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PRESET"))
+	if preset == "" {
+		preset = "veryfast"
+	}
+	args = append(args, "-preset", preset, "-pix_fmt", "yuv420p", out)
+	cmd := exec.Command(s.ffmpegPath, args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
 }
 
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
@@ -706,7 +764,20 @@ func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
 		_ = cmd.Wait()
 		return closeErr
 	}
-	return cmd.Wait()
+	if err := cmd.Wait(); err != nil {
+		return err
+	}
+	if previewEnabled() {
+		out := previewOutputPath(s.videoPath)
+		if out != "" {
+			if err := previewGenerator(s, out); err != nil {
+				logging.Logger.Sugar().Warnf("memvid preview generation failed: %v", err)
+			} else {
+				logging.Logger.Sugar().Infof("memvid preview written to %s", out)
+			}
+		}
+	}
+	return nil
 }
 
 // decodeSegmentsFFmpeg reverses encodeSegmentsFFmpeg by piping frames out of

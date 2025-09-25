@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2025-09-24
+updated: 2025-09-27
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -44,6 +44,10 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). When embedding fails
    or Memvid encoding is unavailable, the build continues and the retriever falls
    back to the existing RedisSearch path.
+   Enable `MEMVID_PREVIEW=1` (or set `MEMVID_PREVIEW_PATH`) to emit an additional
+   playback-friendly `*.preview.mp4` beside the lossless Memvid archive. The
+   preview transcode makes spot-checks via VLC or mpv straightforward while the
+   primary file remains byte-for-byte compatible with Warp-Core.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever
@@ -80,6 +84,17 @@ With the `--warp` flag the context builder prepares the Warp-Core index
 automatically; if the metadata is missing or fails to load, the service logs a
 warning and keeps serving via RedisSearch so the stack stays operational. A
 **Qdrant** backend will soon provide full embedding search without external scripts.
+
+When `CTX_STORE=warp`, the CLI now builds long-running services (retriever,
+orchestrator, workers) with the `warp_core` tag automatically. Override the
+behaviour via `WARP_CORE_FORCE=1` to keep the tag enabled regardless of the
+active profile or `WARP_CORE_DISABLE=1` when you need to debug legacy fallbacks.
+
+For multi-node setups, host `CTX_PERSIST_PATH`, its derived `.warp.gob` metadata,
+and the Memvid MP4 directory on shared storage (FluxShare, NFS, SMB). Every worker
+then mounts the same artefacts and produces consistent retrieval results. The
+optional preview file provides a quick replication check without altering the
+lossless source video.
 
 ## RAG Flow
 
