@@ -48,5 +48,4 @@ Examples
 - Worker external mode:
   - `export BITNET_CLI=$(go env GOPATH)/bin/bitnet_cli` (or the compiled path)
   - `export ENERGY_MODE=eco`
-  - `go run ./cmd/devstack` and send a prompt via the orchestrator client.
-
+  - `fluxibri devstack` and send a prompt via the orchestrator client.

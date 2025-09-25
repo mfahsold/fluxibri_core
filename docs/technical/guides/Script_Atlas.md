@@ -88,7 +88,7 @@ _A hummingbird skims the canopy to keep every bloom in balance._
 | `scripts/ops/cleanup_registry.sh` | Remove local Docker registry data | manual | Single-purpose; candidate for ops bucket. |
 | `scripts/ops/collect_env_info.sh` | Gather environment diagnostics | support | Consumes other helpers. |
 | `scripts/ops/chaos_monkey.sh` | Kill random worker processes | experiments | Useful for resilience drills. |
-| `scripts/ops/debug_compose.sh` | Debug docker-compose stacks | ops | Co-located with devstack tooling. |
+| `scripts/debug_compose.sh` | Debug Docker Compose stacks | ops | Co-located with devstack tooling. |
 | `scripts/ops/harden_system_redis.sh` | Apply Redis configs | quickstart | Uses shared redis helpers and runtime fallback. |
 | `scripts/ops/mount_model_cache.sh` | Bind model cache volumes | ops | Works alongside devstack. |
 | `scripts/ops/network.sh` | Network reachability monitoring (`net_check.sh` / `net_watch.sh` wrappers) | support | Provides `check` and `watch` subcommands with shared logging. |

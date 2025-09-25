@@ -10,6 +10,5 @@ import "fmt"
 
 // buildLevelZeroSampler is available when built with -tags memvid_levelzero.
 func buildLevelZeroSampler() (energySampler, string, uint64, error) {
-    return nil, "", 0, fmt.Errorf("memvid: Level Zero sampler not built (enable -tags memvid_levelzero)")
+	return nil, "", 0, fmt.Errorf("memvid: Level Zero sampler not built (enable -tags memvid_levelzero)")
 }
-

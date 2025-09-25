@@ -31,7 +31,7 @@ updated: 2025-09-02
 **System & Architecture**
 - Platforms: Which hardware is officially supported (Ubuntu amd64, Raspberry Pi 5/arm64, Jetson, RTX GPUs)?
 - Answer: MVP: Ubuntu, Raspi 5, RTX/AMD CPUs, secondary jetson or similar devices
-- Deployments: Which deployment modes are first‑class (devstack/docker‑compose, bare‑metal CLI; Kubernetes later)?
+- Deployments: Which deployment modes are first‑class (devstack/Docker Compose, bare‑metal CLI; Kubernetes later)?
 - Answer: bare-metal-cli is prime target, distributed orchestrator secondary orchestrator, kubernets and scaling tertiary
 - Interfaces: Which APIs/protocols are stable for external use (gRPC, Redis‑Stack, WebUI) and which remain internal?
 - Answer: Fast-HTTP API is external, gRPC, Redis and WebRTC is internal
@@ -95,4 +95,3 @@ updated: 2025-09-02
 - Answer a working prototytpe with Cline and CLI would be nice atm. 
 
 *Takeaway: Answering these items yields a crisp PRD with measurable goals, explicit scope, and a testable delivery plan.*
-

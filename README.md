@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Core
 summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-09-25
+updated: 2025-09-27
 ---
 
 # Fluxibri Core
@@ -70,6 +70,16 @@ See `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md` for the
 engineering checklist and
 `docs/plans/Warp_Core_Prototype_Conservative_Plan.md` for the companion
 rollout narrative.
+
+## Observability & Cooperative Ops
+
+Fluxibri now ships guardrails for running cooperatively managed clusters instead of one-off hobby nodes.
+
+- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `pkg/healthdash` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
+- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call `fluxibri flight dump --out trace.out` to capture Go 1.25 flight recorder snapshots for post-mortems without leaving the node.
+- The lightweight `pkg/fluxicollab` hub is available to broadcast energy nudges or maintenance notices across workers; embed it inside orchestrator add-ons to keep kiosk UIs and CLI sessions aligned as the cooperative features roll out.
+- Model caches stay in lockstep through the FluxShare mount. Quickstart prepares `/mnt/fluxibri-models`, and the distributed setup docs cover Samba/NFS recipes so Pi clusters, desktop GPUs, and edge kiosks reuse the same weights.
+- Documentation itself is now part of the tooling chain: the FluxiDesk desktop app renders this repository offline, giving co-op members a consistent onboarding story.
 
 ## Quickstart
 
@@ -166,7 +176,7 @@ Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally
 
 *A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
 
-You can also start from scratch with `fluxibri devstack --build-images`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
+You can also start from scratch with `fluxibri devstack --build`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
 Add `--start-model-server` to launch the demo server.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
 

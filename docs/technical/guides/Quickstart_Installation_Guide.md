@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-25
+updated: 2025-09-26
 ---
 
 # Quickstart Installation Guide
@@ -23,6 +23,16 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 
 # Umgebungsvariablen für automatisierte Installation
 QUICKSTART_WITH_INSTALL=1 ./scripts/quickstart.sh
+```
+
+Alternative ohne Quickstart-Skript (direkt per CLI/TUI):
+
+```bash
+# Interaktive TUI mit Preflight und Modell-Check
+fluxibri up
+
+# Headless (nicht-interaktiv)
+fluxibri up --non-interactive
 ```
 
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:

@@ -10,13 +10,12 @@ import "fmt"
 
 // CUDAHWProbe is returned by the CUDA probe when built with memvid_cuda.
 type CUDAHWProbe struct {
-    Frames int
-    Width  int
-    Height int
+	Frames int
+	Width  int
+	Height int
 }
 
 // ProbeCUDAZeroCopy is unavailable in default builds. Enable with -tags memvid_cuda.
 func ProbeCUDAZeroCopy(string, int) (*CUDAHWProbe, error) {
-    return nil, fmt.Errorf("memvid: CUDA HW decode PoC not built (enable -tags memvid_cuda)")
+	return nil, fmt.Errorf("memvid: CUDA HW decode PoC not built (enable -tags memvid_cuda)")
 }
-

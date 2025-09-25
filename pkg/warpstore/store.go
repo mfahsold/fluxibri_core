@@ -40,6 +40,8 @@ type Store struct {
 	u2     []float64
 	u3     []float64
 	indexY []float32
+	sortedY []float32
+	sortedIDs []int
 
 	cbcrLocal [][2]float32
 	cacheMu   sync.RWMutex
@@ -195,6 +197,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		refineThreshold: 0.35,
 		tree:            contexttree.BuildTree(ids, indexY),
 	}
+	store.rebuildSortedIndex()
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
 		return store, nil
@@ -299,6 +302,112 @@ func persistResidualsToMemvid(segmentDir, videoPath string, pairs [][2]float32) 
 	return store, nil
 }
 
+func (s *Store) rebuildSortedIndex() {
+	if s == nil {
+		return
+	}
+	n := len(s.indexY)
+	if n == 0 {
+		s.sortedIDs = nil
+		s.sortedY = nil
+		return
+	}
+	ids := make([]int, n)
+	for i := range ids {
+		ids[i] = i
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		return s.indexY[ids[i]] < s.indexY[ids[j]]
+	})
+	sy := make([]float32, n)
+	for i, id := range ids {
+		sy[i] = s.indexY[id]
+	}
+	s.sortedIDs = ids
+	s.sortedY = sy
+}
+
+func (s *Store) nearestByY(target float32, k int) []int {
+	if s == nil || len(s.sortedY) == 0 || k <= 0 {
+		return nil
+	}
+	n := len(s.sortedY)
+	if k > n {
+		k = n
+	}
+	res := make([]int, 0, k)
+	pos := sort.Search(n, func(i int) bool {
+		return s.sortedY[i] >= target
+	})
+	left := pos - 1
+	right := pos
+	for len(res) < k {
+		if left < 0 && right >= n {
+			break
+		}
+		diffLeft := float32(math.MaxFloat32)
+		if left >= 0 {
+			diffLeft = target - s.sortedY[left]
+			if diffLeft < 0 {
+				diffLeft = -diffLeft
+			}
+		}
+		diffRight := float32(math.MaxFloat32)
+		if right < n {
+			diffRight = s.sortedY[right] - target
+			if diffRight < 0 {
+				diffRight = -diffRight
+			}
+		}
+		if diffLeft <= diffRight {
+			if left >= 0 {
+				res = append(res, s.sortedIDs[left])
+				left--
+			} else if right < n {
+				res = append(res, s.sortedIDs[right])
+				right++
+			} else {
+				break
+			}
+		} else {
+			if right < n {
+				res = append(res, s.sortedIDs[right])
+				right++
+			} else if left >= 0 {
+				res = append(res, s.sortedIDs[left])
+				left--
+			} else {
+				break
+			}
+		}
+	}
+	return res
+}
+
+func (s *Store) projectComponents(query []float32) (float32, float32, float32) {
+	if s == nil || len(query) == 0 {
+		return 0, 0, 0
+	}
+	limit := len(s.mean)
+	if len(query) < limit {
+		limit = len(query)
+	}
+	var y, cb, cr float64
+	for i := 0; i < limit; i++ {
+		val := float64(query[i]) - s.mean[i]
+		if i < len(s.u1) {
+			y += val * s.u1[i]
+		}
+		if i < len(s.u2) {
+			cb += val * s.u2[i]
+		}
+		if i < len(s.u3) {
+			cr += val * s.u3[i]
+		}
+	}
+	return float32(y), float32(cb), float32(cr)
+}
+
 // Query searches the Y-channel index and returns the candidate IDs. The
 // refinement stage is not implemented in this stub.
 func (s *Store) Query(query []float32, k int) ([]int, error) {
@@ -311,83 +420,81 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 	if k <= 0 {
 		return nil, fmt.Errorf("invalid k")
 	}
-	var yq float64
-	for i, v := range query {
-		if i < len(s.u1) {
-			yq += (float64(v) - s.mean[i]) * s.u1[i]
-		}
+	if len(s.sortedIDs) == 0 {
+		return nil, fmt.Errorf("warpstore: no sorted index")
 	}
-	yqf := float32(yq)
-	type pair struct {
-		id   int
-		diff float32
+	yq, _, _ := s.projectComponents(query)
+	ids := s.nearestByY(yq, k)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("warpstore: no candidates")
 	}
-	cand := make([]pair, len(s.indexY))
-	for i, y := range s.indexY {
-		diff := y - yqf
-		if diff < 0 {
-			diff = -diff
-		}
-		cand[i] = pair{id: i, diff: diff}
-	}
-	sort.Slice(cand, func(i, j int) bool { return cand[i].diff < cand[j].diff })
-	if k > len(cand) {
-		k = len(cand)
-	}
-	res := make([]int, k)
-	for i := 0; i < k; i++ {
-		res[i] = cand[i].id
-	}
-	return res, nil
+	return ids, nil
 }
 
 // Refine re-ranks the provided candidate IDs by reconstructing their
 // embeddings (Y+Cb/Cr) and measuring L2 distance to the query. Returns up to k
 // best IDs. When residual data is missing, falls back to Y-only ordering.
 func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
-    if s == nil {
-        return nil, fmt.Errorf("nil store")
-    }
-    if k <= 0 {
-        return nil, fmt.Errorf("invalid k")
-    }
-    if len(ids) == 0 {
-        return nil, nil
-    }
-    // If we can't decode residuals, return the original ordering truncated to k.
-    if s.cbcrLocal == nil && !s.memvidUsed {
-        if k > len(ids) { k = len(ids) }
-        out := make([]int, k)
-        copy(out, ids[:k])
-        return out, nil
-    }
-    // Precompute query vector as float64 for stability.
-    q := make([]float64, len(query))
-    for i, v := range query { q[i] = float64(v) }
-    type pair struct{ id int; d float64 }
-    scored := make([]pair, 0, len(ids))
-    for _, id := range ids {
-        if id < 0 || id >= len(s.indexY) { continue }
-        e := s.Decode(id)
-        if e == nil { continue }
-        var d2 float64
-        for i := 0; i < len(e) && i < len(q); i++ {
-            dv := float64(e[i]) - q[i]
-            d2 += dv * dv
-        }
-        scored = append(scored, pair{id: id, d: d2})
-    }
-    if len(scored) == 0 {
-        if k > len(ids) { k = len(ids) }
-        out := make([]int, k)
-        copy(out, ids[:k])
-        return out, nil
-    }
-    sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
-    if k > len(scored) { k = len(scored) }
-    out := make([]int, k)
-    for i := 0; i < k; i++ { out[i] = scored[i].id }
-    return out, nil
+	if s == nil {
+		return nil, fmt.Errorf("nil store")
+	}
+	if k <= 0 {
+		return nil, fmt.Errorf("invalid k")
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	// If we can't decode residuals, return the original ordering truncated to k.
+	if s.cbcrLocal == nil && !s.memvidUsed {
+		if k > len(ids) {
+			k = len(ids)
+		}
+		out := make([]int, k)
+		copy(out, ids[:k])
+		return out, nil
+	}
+	// Precompute query vector as float64 for stability.
+	q := make([]float64, len(query))
+	for i, v := range query {
+		q[i] = float64(v)
+	}
+	type pair struct {
+		id int
+		d  float64
+	}
+	scored := make([]pair, 0, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		e := s.Decode(id)
+		if e == nil {
+			continue
+		}
+		var d2 float64
+		for i := 0; i < len(e) && i < len(q); i++ {
+			dv := float64(e[i]) - q[i]
+			d2 += dv * dv
+		}
+		scored = append(scored, pair{id: id, d: d2})
+	}
+	if len(scored) == 0 {
+		if k > len(ids) {
+			k = len(ids)
+		}
+		out := make([]int, k)
+		copy(out, ids[:k])
+		return out, nil
+	}
+	sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
+	if k > len(scored) {
+		k = len(scored)
+	}
+	out := make([]int, k)
+	for i := 0; i < k; i++ {
+		out[i] = scored[i].id
+	}
+	return out, nil
 }
 
 // RetrieveTokens searches and returns token IDs via the context tree.
@@ -398,13 +505,8 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	if k <= 0 {
 		return nil, fmt.Errorf("invalid k")
 	}
-	var yq float64
-	for i, v := range query {
-		if i < len(s.u1) {
-			yq += (float64(v) - s.mean[i]) * s.u1[i]
-		}
-	}
-	leafCands := s.tree.Candidates(float32(yq), k, s.refineThreshold)
+	yq, _, _ := s.projectComponents(query)
+	leafCands := s.tree.Candidates(yq, k, s.refineThreshold)
 	s.recordCandidates(leafCands)
 	seen := make(map[int]struct{}, k)
 	result := make([]int, 0, k)
@@ -445,7 +547,7 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 			}
 		}
 		if len(added) > 0 {
-			distance := float32(math.Abs(float64(float32(yq) - s.indexY[id])))
+			distance := float32(math.Abs(float64(yq - s.indexY[id])))
 			fallbackCand := contexttree.Candidate{
 				LeafID:       id,
 				Tokens:       append([]int(nil), added...),

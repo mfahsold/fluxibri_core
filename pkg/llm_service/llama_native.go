@@ -30,14 +30,14 @@ void llama_go_log_squelch(enum ggml_log_level level, const char * text, void * u
 import "C"
 
 import (
-    "fmt"
-    "os"
-    "path/filepath"
-    "strconv"
-    "strings"
-    "sync"
-    "time"
-    "unsafe"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unsafe"
 )
 
 var installLlamaLogOnce sync.Once
@@ -53,27 +53,27 @@ func ensureLlamaLogSquelch() {
 
 // Load opens the GGUF model at path and returns a context with the new API.
 func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
-    ensureLlamaLogSquelch()
+	ensureLlamaLogSquelch()
 
-    // Fail fast with a clear error when the model path is missing or is a directory
-    p := strings.TrimSpace(os.ExpandEnv(path))
-    if p == "" {
-        return nil, fmt.Errorf("empty model path")
-    }
-    if fi, err := os.Stat(p); err != nil {
-        return nil, fmt.Errorf("model path not found: %s", p)
-    } else if fi.IsDir() {
-        return nil, fmt.Errorf("model path is a directory, expected .gguf file: %s", p)
-    }
+	// Fail fast with a clear error when the model path is missing or is a directory
+	p := strings.TrimSpace(os.ExpandEnv(path))
+	if p == "" {
+		return nil, fmt.Errorf("empty model path")
+	}
+	if fi, err := os.Stat(p); err != nil {
+		return nil, fmt.Errorf("model path not found: %s", p)
+	} else if fi.IsDir() {
+		return nil, fmt.Errorf("model path is a directory, expected .gguf file: %s", p)
+	}
 
-    // Use absolute path to avoid C side resolving issues
-    abs := p
-    if a, err := filepath.Abs(p); err == nil {
-        abs = a
-    }
+	// Use absolute path to avoid C side resolving issues
+	abs := p
+	if a, err := filepath.Abs(p); err == nil {
+		abs = a
+	}
 
-    cPath := C.CString(abs)
-    defer C.free(unsafe.Pointer(cPath))
+	cPath := C.CString(abs)
+	defer C.free(unsafe.Pointer(cPath))
 
 	mparams := C.llama_model_default_params()
 	model := C.llama_model_load_from_file(cPath, mparams)

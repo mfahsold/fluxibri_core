@@ -146,17 +146,16 @@ static int probe_qsv_decode(const char* filename, int max_frames, int *out_frame
 import "C"
 
 import (
-    "fmt"
-    "unsafe"
+	"fmt"
+	"unsafe"
 )
 
 func ProbeQSVZeroCopy(videoPath string, maxFrames int) (*CUDAHWProbe, error) { // reuse struct
-    cpath := C.CString(videoPath)
-    defer C.free(unsafe.Pointer(cpath))
-    var cFrames, cW, cH C.int
-    if ret := C.probe_qsv_decode(cpath, C.int(maxFrames), &cFrames, &cW, &cH); ret != 0 {
-        return nil, fmt.Errorf("qsv hw decode probe failed: %d", int(ret))
-    }
-    return &CUDAHWProbe{Frames: int(cFrames), Width: int(cW), Height: int(cH)}, nil
+	cpath := C.CString(videoPath)
+	defer C.free(unsafe.Pointer(cpath))
+	var cFrames, cW, cH C.int
+	if ret := C.probe_qsv_decode(cpath, C.int(maxFrames), &cFrames, &cW, &cH); ret != 0 {
+		return nil, fmt.Errorf("qsv hw decode probe failed: %d", int(ret))
+	}
+	return &CUDAHWProbe{Frames: int(cFrames), Width: int(cW), Height: int(cH)}, nil
 }
-

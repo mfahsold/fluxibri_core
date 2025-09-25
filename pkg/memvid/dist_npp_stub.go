@@ -7,4 +7,3 @@
 package memvid
 
 // GPU-backed variants are enabled with -tags memvid_npp. Default uses CPU.
-
