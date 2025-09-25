@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/embedding"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/warpstore"
@@ -25,26 +25,20 @@ type warpBackend struct {
 	store *warpstore.Store
 	embed func(string) ([]float32, error)
 	// Options (env-driven)
-	refineEnabled bool
-	refineInflate int
-	useTree       bool
-	refineAuto    bool
+	refineEnabled    bool
+	refineInflate    int
+	useTree          bool
+	refineAuto       bool
 	autoRefineMargin float32
 }
 
 // newWarpBackend loads the warpstore from WARP_PATH.
+
 func newWarpBackend() Backend {
-	dir := os.Getenv("CTX_DOC_DIR")
-	if dir == "" {
-		dir = "context_builder/documents"
-	}
-	path := os.Getenv("WARP_PATH")
-	if path == "" {
-		path = filepath.Join(dir, "warp.gob")
-	}
+	path := config.WarpMetadataPath()
 	store, err := warpstore.Load(path)
 	if err != nil {
-		logging.Logger.Sugar().Warnf("warp load failed: %v", err)
+		logging.Logger.Sugar().Warnw("warp load failed", "path", path, "error", err)
 		return nil
 	}
 	// Configure refine threshold (optional)
@@ -74,10 +68,10 @@ func newWarpBackend() Backend {
 	return &warpBackend{
 		store:            store,
 		embed:            emb,
-		refineEnabled:   refine,
-		refineInflate:   inflate,
-		useTree:         useTree,
-		refineAuto:      refineAuto,
+		refineEnabled:    refine,
+		refineInflate:    inflate,
+		useTree:          useTree,
+		refineAuto:       refineAuto,
 		autoRefineMargin: margin,
 	}
 }

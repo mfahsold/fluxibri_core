@@ -143,3 +143,56 @@ flux_abs_path() {
     readlink -f "$target"
   fi
 }
+
+flux__python() {
+  if command -v python3 >/dev/null 2>&1; then
+    printf 'python3'
+  elif command -v python >/dev/null 2>&1; then
+    printf 'python'
+  else
+    flux_die "python3 not available; required for port helpers"
+  fi
+}
+
+flux_port_is_free() {
+  local port="$1"
+  local py
+  py="$(flux__python)"
+  "$py" - "$port" <<'PY'
+import socket, sys
+port = int(sys.argv[1])
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    try:
+        s.bind(("127.0.0.1", port))
+    except OSError:
+        sys.exit(1)
+sys.exit(0)
+PY
+}
+
+flux_find_free_port() {
+  local py
+  py="$(flux__python)"
+  "$py" - <<'PY'
+import socket
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])
+PY
+}
+
+flux_wait_for_http() {
+  local url="$1"
+  local timeout="${2:-15}"
+  local start
+  start=$(date +%s)
+  while true; do
+    if curl -fsS --max-time 2 -o /dev/null "$url" >/dev/null 2>&1; then
+      return 0
+    fi
+    if (( $(date +%s) - start >= timeout )); then
+      return 1
+    fi
+    sleep 0.2
+  done
+}

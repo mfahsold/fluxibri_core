@@ -711,7 +711,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
-func runDevUp(debug bool) {
+func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	testMode := config.DevUpTest()
 	if st, err := readDevUpState(); err == nil {
 		entries := activeStateEntries(st)
@@ -746,6 +746,11 @@ func runDevUp(debug bool) {
 	// Load env and export CGO flags early so child builds can link llama
 	if err := config.LoadAll(); err != nil {
 		logging.Logger.Sugar().Warnf("load env: %v", err)
+	}
+	if strings.TrimSpace(os.Getenv("WARP_PATH")) == "" {
+		if path := config.WarpMetadataPath(); path != "" {
+			_ = os.Setenv("WARP_PATH", path)
+		}
 	}
 	if err := config.WriteLocalEnv(); err != nil {
 		logging.Logger.Sugar().Warnf("write llama env: %v", err)
@@ -988,6 +993,16 @@ func runDevUp(debug bool) {
 		return buildOrRunBinary(subCmd, extraEnv, debug, args...)
 	}
 
+	phiStubProc := prestartedStub
+	phiStubPort := prestartedPort
+	if phiStubProc == nil {
+		var err error
+		phiStubProc, phiStubPort, err = maybeStartPhiMiniStub(debug)
+		if err != nil {
+			logging.Logger.Sugar().Warnf("[dev-up] phi-mini stub start failed: %v", err)
+		}
+	}
+
 	llamaLib := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH, "libllama.a")
 	if _, err := os.Stat(llamaLib); err != nil {
 		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
@@ -1128,6 +1143,12 @@ func runDevUp(debug bool) {
 				}
 				return 0
 			}(),
+			"phi_stub": func() int {
+				if phiStubProc != nil {
+					return phiStubProc.cmd.Process.Pid
+				}
+				return 0
+			}(),
 		},
 		Ports: map[string]int{
 			"prometheus":        promPort,
@@ -1139,6 +1160,7 @@ func runDevUp(debug bool) {
 			"redis":             rport,
 			"api":               apiPort,
 			"voice":             voicePort,
+			"phi_stub":          phiStubPort,
 		},
 	}
 	st.RedisContainerName = redisContainerName
@@ -1152,6 +1174,9 @@ func runDevUp(debug bool) {
 	}
 	if voiceProc != nil {
 		procs = append(procs, voiceProc)
+	}
+	if phiStubProc != nil {
+		procs = append(procs, phiStubProc)
 	}
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
@@ -1652,6 +1677,22 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		os.WriteFile(filepath.Join(docDir, "Usage_Tips.txt"), []byte("Keep your hummingbird's wings warm."), 0o644)
 		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
 	}
+	if strings.TrimSpace(os.Getenv("WARP_PATH")) == "" {
+		if path := config.WarpMetadataPath(); path != "" {
+			_ = os.Setenv("WARP_PATH", path)
+		}
+	}
+
+	phiStubProc, phiStubPort, err := maybeStartPhiMiniStub(false)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("[quick-up] phi-mini stub start failed: %v", err)
+	}
+	stubAdopted := false
+	defer func() {
+		if !stubAdopted && phiStubProc != nil {
+			stopProcess(phiStubProc)
+		}
+	}()
 
 	cbuild := execCommand("go", "run", "./cmd/context_builder")
 	// Build a Warp-Core index alongside the JSON snapshot when requested.
@@ -1665,7 +1706,8 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	_ = cbuild.Run()
 	logBootBar("context ready", 5, 6)
 
-	runDevUp(debug)
+	stubAdopted = true
+	runDevUp(debug, phiStubProc, phiStubPort)
 	return nil
 }
 
@@ -2095,7 +2137,7 @@ func RunE() error {
 			if devUpBackend != "" {
 				os.Setenv("FLUXIBRI_BACKEND", devUpBackend)
 			}
-			runDevUp(debug)
+			runDevUp(debug, nil, 0)
 		},
 	}
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
@@ -3162,7 +3204,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			}
 			if upQuick {
 				// Legacy quick path disabled in new stack flow; fall back to Start AI Stack
-				runDevUp(false)
+				runDevUp(false, nil, 0)
 				return nil
 			}
 			if !upNonInteractive {
@@ -3188,7 +3230,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 				}
 			}
 			// Non-interactive: start AI stack (bare-metal)
-			runDevUp(false)
+			runDevUp(false, nil, 0)
 			return nil
 		},
 	}
@@ -3456,7 +3498,7 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 		out = io.Discard
 	}
 	var errs []string
-	order := []string{"worker_small", "orchestrator", "retriever"}
+	order := []string{"phi_stub", "worker_small", "orchestrator", "retriever"}
 	for _, name := range order {
 		pid := st.PIDs[name]
 		if pid <= 0 || !pidAlive(pid) {

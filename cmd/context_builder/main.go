@@ -51,23 +51,10 @@ type config struct {
 // serialized index is stored. Local defaults keep the service runnable
 // without configuration.
 func loadConfig() config {
-	dir := os.Getenv("CTX_DOC_DIR")
-	if dir == "" {
-		dir = "context_builder/documents"
-	}
-	path := os.Getenv("CTX_PERSIST_PATH")
-	if path == "" {
-		path = "context_builder/index.json"
-	}
+	dir := cfgpkg.CTXDocDir()
+	path := cfgpkg.CTXPersistPath()
 	redis := os.Getenv("CTX_INDEX_REDIS") == "1"
-	wpath := os.Getenv("WARP_PATH")
-	if wpath == "" {
-		base := strings.TrimSuffix(path, filepath.Ext(path))
-		if base == "" {
-			base = filepath.Join(dir, "warp")
-		}
-		wpath = base + ".warp.gob"
-	}
+	wpath := cfgpkg.WarpMetadataPath()
 	buildWarp := os.Getenv("CTX_BUILD_WARP") == "1"
 	memvid := os.Getenv("WARP_DISABLE_MEMVID") != "1"
 	warm := os.Getenv("WARP_WARM_CACHE") == "1"

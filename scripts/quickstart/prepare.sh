@@ -216,6 +216,18 @@ download_missing_models_cli() {
   return $had_error
 }
 
+ensure_models_with_fluxibri() {
+  if (( model_repo_defined == 0 )); then
+    return 0
+  fi
+  flux_log_info "Running 'fluxibri model ensure' to validate local weights"
+  if ! "${flux_cmd[@]}" model ensure; then
+    flux_log_warn "'fluxibri model ensure' failed; the orchestrator will rescan models asynchronously at runtime."
+    return 1
+  fi
+  return 0
+}
+
 # If HF_TOKEN is unset but the CLI has a cached token, persist it to .env.local
 ensure_hf_token_env() {
   if [[ -z "${HF_TOKEN:-}" ]]; then
@@ -582,6 +594,8 @@ maybe_download_models() {
   if (( ${#model_missing_paths[@]} )); then
     flux_log_warn "Some model files are still missing after download attempts; verify configuration or download manually with 'huggingface-cli download'."
   fi
+
+  ensure_models_with_fluxibri || true
 
   report_model_gaps
 }

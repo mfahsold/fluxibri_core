@@ -1,15 +1,20 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-28
+updated: 2025-10-01
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Changed: Orchestrator defers model sync to an asynchronous background loop so the gRPC server starts before large GGUF hashes finish; Quickstart now finishes provisioning by running `fluxibri model ensure`, ensuring digests are computed ahead of Dev Up runs. (`cmd/orchestrator/main.go`, `scripts/bootstrap/quickstart.sh`, docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
 - DX: Context builder downgrades missing embedding-service errors to an info message and documents the fallback so Warp builds keep running without noisy stack traces. (`cmd/context_builder/main.go`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
-- Feature: Added a deterministic phi-mini embedding stub server for local development so Warp builds and memvid fallbacks can be exercised without external services. (`cmd/phi_mini_embed_server`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
+- Feature: Added a deterministic phi-mini embedding stub server for local development and wired Quickstart, TUI preflight, and `fluxibri up` to auto-start it whenever `CTX_STORE=warp` and no external endpoint is configured. (`cmd/phi_mini_embed_server`, `cmd/fluxibri/phi_stub.go`, `cmd/fluxibri/main.go`, `scripts/bootstrap/quickstart.sh`, `scripts/checks/tui_preflight.sh`, docs) (Refs AGENTS.md)
+- Fixed: TUI preflight now recognises the auto-started phi-mini stub via `/healthz` and a lightweight embed ping so Warp-Core warmups run with embeddings instead of falling back to text-only indexes. (`scripts/checks/tui_preflight.sh`) (Refs AGENTS.md)
+- DX: Quick Up starts the phi-mini stub before running the context builder so Warp-Core warmups inside the Go CLI also generate live embeddings. (`cmd/fluxibri/main.go`) (Refs AGENTS.md)
+- Fixed: Warp backends now derive `WARP_PATH` from `CTX_PERSIST_PATH` and export the resolved value during Dev Up/Quick Up, keeping retriever loads aligned with context builder outputs. (`pkg/config/context_paths.go`, `cmd/context_builder/main.go`, `pkg/retriever/warp_backend.go`, `cmd/fluxibri/main.go`, `docs/technical/guides/Retriever.md`) (Refs AGENTS.md)
 
 - Docs: Updated architecture diagrams covering the control plane, prompt flow, quickstart preflight, and build distribution chain. (`docs/technical/concepts/Pipeline_Architecture.md`, `docs/technical/concepts/Prompt2Answer_Pipeline.md`, `docs/technical/architecture/Build_And_Distribution_Architecture.md`, `docs/technical/guides/Fluxi_Process.md`) (Refs AGENTS.md)
 - Docs: Integrated a technophilosophical perspective into the Fluxibri concept paper, connecting energy sovereignty with current theory debates. (`docs/business/community_pv/Fluxibri_PV_Concept_Paper_EN.md`) (Refs AGENTS.md)

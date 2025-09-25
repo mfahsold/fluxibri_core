@@ -59,7 +59,7 @@ func TestRunDevUpPortBusy(t *testing.T) {
 	viper.Set("REDIS_PORT", mr.Port())
 	viper.Set("REDIS_SKIP_START", true)
 
-	runDevUp(false)
+	runDevUp(false, nil, 0)
 
 	if viper.GetString("PROM_PORT") == "8000" {
 		t.Errorf("prometheus port not changed despite being busy")
