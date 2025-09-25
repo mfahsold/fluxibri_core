@@ -1,27 +1,27 @@
 ---
 title: LLM Project Overview
 summary: Short repo-wide overview for language models.
-updated: 2025-07-10
+updated: 2025-09-25
 ---
 
 # Fluxibri at a glance
 
-Fluxibri is a local-first LLM stack. Two quantized models handle requests: **Phi‑1.5** for small prompts and **Mistral 7B** for demanding tasks. Redis Streams coordinate jobs between lightweight microservices. A gRPC gateway streams tokens with <5 ms latency in the LAN.
+Fluxibri is a local-first LLM stack backed by quantized open models that run entirely on the developer’s machine. The default quickstart provisions **Gemma 3n E2B Instruct (Q4_K_M)** once and reuses it for both “micro” and “big” queues through `llama.cpp`. Optional profiles pull ONNX models such as **Phi‑3 Mini** for edge accelerators. Redis Streams still coordinate jobs between lightweight microservices, and the gRPC API streams tokens with sub‑5 ms latency on a LAN.
 
 > **Note**: For hands-on steps, see the [Quickstart section](../../README.md#quickstart) and [README](README.md) in this folder.
 
-The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output and battery state. In *performance* mode it can wake the large worker via Wake-on-LAN. In *eco* mode only the efficient worker runs.
+The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output and battery state. In *performance* mode it can wake additional workers via Wake-on-LAN; in *eco* mode it keeps only the efficient micro worker online.
 
-Local retrieval is handled by a small Go service. Documents are embedded and stored in **RediSearch**. An experimental **Memvid** backend saves embeddings in an MP4 file for large collections. Cross‑encoder reranking is planned. The simple Q&A path is active by default; a [LangChain agent](../concepts/AgentRouting.md) for multi-step tasks is planned.
+Local retrieval is handled by the Go-based context builder. Documents are embedded and stored in **RediSearch** by default. The optional **Warp-Core** backend (Y + Cb/Cr residual video frames) can be enabled with `CTX_STORE=warp`; quickstart now primes the prerequisites and warms a seed index during preflight when Warp-Core is active. Cross-encoder reranking remains on the roadmap, and the simple Q&A path is active by default. A [LangChain agent](../concepts/AgentRouting.md) is still planned for multi-step tasks.
 
 Documentation is under `/docs`. Each markdown file contains a YAML header with `title`, `summary` and `updated` to keep indexing simple.
 
 ## Roadmap Highlights
 
-- Token streaming and health service complete.
-- Wake-on-LAN for large model.
-- Container images and Buildx pipeline.
-- Future: cross-encoder reranking, dynamic retrieval loops, LangGraph orchestration.
+- Token streaming, health service, and quickstart preflight are complete.
+- Wake-on-LAN for energy-aware worker bring-up is wired through the Energy Manager.
+- Container images and Buildx pipeline stay current via `make static`/`quickstart --delegate` flows.
+- Next steps: cross-encoder reranking, dynamic retrieval loops, and LangGraph orchestration.
 
 ## Monetization plan
 
@@ -31,7 +31,7 @@ The project targets an **open-core** model (base under Apache-2.0). Paid modules
 
 ## Why gRPC?
 
-Fluxibri exposes its API via **gRPC** rather than a classic REST layer. The binary protocol keeps network overhead small and supports streaming out of the box. Token responses reach clients with less than 5&nbsp;ms latency on the LAN. Protobuf schemas generate typed clients for Go, Python and other languages so each service can evolve without manual HTTP parsing.
+Fluxibri exposes its API via **gRPC** rather than a classic REST layer. The binary protocol keeps network overhead small and supports streaming out of the box. Token responses reach clients with less than 5&nbsp;ms latency on the LAN. Protobuf schemas generate typed clients for Go, Python, and other languages so each service keeps the same contract without manual HTTP parsing. The CLI mirrors key flows through `fluxibri up`, `fluxibri devstack`, and `fluxibri api` for quick local testing.
 
 ## Technical highlights
 

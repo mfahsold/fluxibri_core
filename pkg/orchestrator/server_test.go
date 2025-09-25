@@ -222,7 +222,7 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 	hwPath := filepath.Join(tdir, "hardware.yaml")
 	reg := noderegistry.NewWithHardware(nodesPath, hwPath)
 	defer func() { _ = reg.Close() }()
-	if err := reg.Register("worker_small", "127.0.0.1", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("worker_small", "127.0.0.1", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	reg.UpdateHeartbeat("worker_small")
@@ -294,7 +294,7 @@ func TestCurrentModeEnv(t *testing.T) {
 func TestSelectWorker(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
-	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55")
+	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "big"})
 	reg.UpdateHeartbeat("worker_big")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -303,7 +303,7 @@ func TestSelectWorker(t *testing.T) {
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(); node != "worker_big" {
+	if node := srv.SelectWorker(""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 }
@@ -316,7 +316,7 @@ func TestGenerateForwardsOptions(t *testing.T) {
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer func() { _ = reg.Close() }()
-	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "small", WarmCache: true}); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	reg.UpdateHeartbeat("worker_small")
@@ -393,7 +393,7 @@ func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer func() { _ = reg.Close() }()
-	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	reg.UpdateHeartbeat("worker_small")
@@ -453,10 +453,10 @@ func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
 func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
-	if err := reg.Register("worker_small", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("worker_small", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register small node: %v", err)
 	}
-	if err := reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register big node: %v", err)
 	}
 	reg.UpdateHeartbeat("worker_small")
@@ -485,7 +485,7 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	}
 	defer func() { _ = os.Unsetenv("ENERGY_MODE") }()
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(); node != "worker_small" {
+	if node := srv.SelectWorker(""); node != "worker_small" {
 		t.Fatalf("expected worker_small fallback, got %s", node)
 	}
 }
@@ -494,10 +494,10 @@ func TestHardwareInfoParse(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register n1: %v", err)
 	}
-	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
 		t.Fatalf("register n2: %v", err)
 	}
 

@@ -17,8 +17,8 @@ func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := noderegistry.New(path)
-	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
-	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
+	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{})
+	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{})
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
 	t.Cleanup(func() { _ = reg.Close() })
@@ -125,5 +125,53 @@ func TestSelectNodeRewardsFreshHeartbeats(t *testing.T) {
 	}
 	if node != "n2" {
 		t.Fatalf("expected fresher node n2, got %s", node)
+	}
+}
+
+func TestSelectNodeTierPriority(t *testing.T) {
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+	if err := reg.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:01", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register micro: %v", err)
+	}
+	if err := reg.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:02", noderegistry.NodeOptions{Tier: "big", WarmCache: true}); err != nil {
+		t.Fatalf("register big: %v", err)
+	}
+	reg.UpdateHeartbeat("micro")
+	reg.UpdateHeartbeat("big")
+	hw := map[string]HardwareInfo{
+		"micro": {Cores: 4, MemoryGB: 8},
+		"big":   {Cores: 16, MemoryGB: 64, HasGPU: true},
+	}
+	node, err := SelectNode(reg, hw, JobRequirements{AllowedTiers: []string{"big", "micro"}})
+	if err != nil {
+		t.Fatalf("SelectNode error: %v", err)
+	}
+	if node != "big" {
+		t.Fatalf("expected big, got %s", node)
+	}
+}
+
+func TestSelectNodeWarmCache(t *testing.T) {
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+	if err := reg.Register("cold", "192.168.1.4", "AA:BB:CC:DD:EE:03", noderegistry.NodeOptions{Tier: "micro"}); err != nil {
+		t.Fatalf("register cold: %v", err)
+	}
+	if err := reg.Register("warm", "192.168.1.5", "AA:BB:CC:DD:EE:04", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register warm: %v", err)
+	}
+	reg.UpdateHeartbeat("cold")
+	reg.UpdateHeartbeat("warm")
+	hw := map[string]HardwareInfo{
+		"cold": {Cores: 4, MemoryGB: 8},
+		"warm": {Cores: 4, MemoryGB: 8},
+	}
+	node, err := SelectNode(reg, hw, JobRequirements{RequireWarmCache: true})
+	if err != nil {
+		t.Fatalf("SelectNode error: %v", err)
+	}
+	if node != "warm" {
+		t.Fatalf("expected warm, got %s", node)
 	}
 }

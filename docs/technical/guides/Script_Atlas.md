@@ -1,7 +1,7 @@
 ---
 title: Script Atlas
 summary: Overview of Fluxibri shell helpers and the proposed consolidation plan.
-updated: 2025-09-17
+updated: 2025-09-25
 ---
 _A hummingbird hovers high to chart the grove before diving in._
 
@@ -14,7 +14,7 @@ _A bright trill rallies the nestlings for launch._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/bootstrap/quickstart.sh` | Orchestrate modular quickstart phases (prepare, build, tests, launch) | Direct CLI (`scripts/quickstart.sh` wrapper) | Calls phase scripts under `scripts/quickstart/`; honours caching stamps + flags. |
+| `scripts/bootstrap/quickstart.sh` | Orchestrate modular quickstart phases (prepare, build, tests, launch) | Direct CLI (`scripts/quickstart.sh` wrapper) | Calls phase scripts under `scripts/quickstart/`; honours caching stamps + flags. Launch phase is opt-in via `--launch`. |
 | `scripts/quickstart/prepare.sh` | Prepare phase: load env, surface missing deps, update defaults | Orchestrator | Warns about voice/web deps without auto-installing. |
 | `scripts/quickstart/build.sh` | Build phase: rebuild llama + CLI when stale | Orchestrator | Respects `--with-redis`, `--skip-llama`, `--skip-cli`. |
 | `scripts/quickstart/test_quick.sh` | Quick tests: curated Go suites via `make test-quick` | Orchestrator, CI smoke | Skips when sources untouched; supports timeout + `--force`. |
@@ -24,7 +24,7 @@ _A bright trill rallies the nestlings for launch._
 | `scripts/bootstrap/setup_whisper_mini.sh` | Download Whisper.cpp binary + small GGML model; write `.env.local` | `bootstrap/quickstart.sh` (guided), manual | Sets WHISPER_BIN/WHISPER_MODEL_PATH and 16 kHz mono defaults; prints Voice status. |
 | `scripts/bootstrap/install_go_local.sh` | Install pinned Go toolchain when system lacks required version | `bootstrap/quickstart.sh`, docs | Uses shared sudo/env helpers; overlaps with `checks/check_go_version.sh`. |
 | `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `build/build_everything.sh`, `ops/start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
-| `scripts/checks/tui_preflight.sh` | Minimal preflight for the TUI (build CLI, install packages, verify env, bake Docker images) | Developers before `fluxibri up` | Delegates installs/checks to Go commands; keeps TUI flows DRY. `fluxibri up --preflight` wraps the same routine inside the CLI and now exposes `--preflight-skip-stack-build` for image control. |
+| `scripts/checks/tui_preflight.sh` | Minimal preflight for the TUI (verify artefacts, optional context warmup) | Developers before `fluxibri up` | Read-only check; provisioning lives in Quickstart. `fluxibri up --preflight` wraps the same routine. |
 | `scripts/setup_bitnet.sh` | Wrapper around `bootstrap/setup_bitnet.sh` | Optional flows when `FLUXIBRI_BACKEND=bitnet` | Shares cross-compilation logic with llama setup. |
 | `scripts/build/buildx.sh` | Configure Docker Buildx driver & cache (`check_buildx_version.sh`, etc. now wrap this) | `build/build_everything.sh`, manual | Consolidated version/node/setup helpers into one entry point. |
 | `scripts/bootstrap/setup_mkdocs.sh` | Install MkDocs env | `build/run_doc_server.sh` | Similar pattern to other setup scripts. |

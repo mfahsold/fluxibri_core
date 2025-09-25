@@ -3104,19 +3104,16 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	var upQuick bool
 	var upPreflight bool
 	var upPreflightOnly bool
-	var upPreflightSkipBuild bool
-	var upPreflightSkipCheck bool
-	var upPreflightSkipStackBuild bool
 	var upRole string
 	var upController string
 	var upPlatforms string
-	upCmd := &cobra.Command{Use: "up", Short: "Install prerequisites, ensure models, start stack (TUI)",
+	upCmd := &cobra.Command{Use: "up", Short: "Launch the Fluxibri TUI for managing the dev stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if upPreflightOnly {
 				upPreflight = true
 			}
 			if upPreflight {
-				if err := runTUIPreflight(upPreflightSkipBuild, upPreflightSkipCheck, upPreflightSkipStackBuild); err != nil {
+				if err := runTUIPreflight(); err != nil {
 					return err
 				}
 				if upPreflightOnly {
@@ -3160,9 +3157,6 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	upCmd.Flags().BoolVar(&upQuick, "quick", false, "run Quick Up directly without showing the menu")
 	upCmd.Flags().BoolVar(&upPreflight, "preflight", false, "run TUI preflight before launching the menu")
 	upCmd.Flags().BoolVar(&upPreflightOnly, "preflight-only", false, "run TUI preflight and exit")
-	upCmd.Flags().BoolVar(&upPreflightSkipBuild, "preflight-skip-build", false, "skip CLI rebuild during preflight")
-	upCmd.Flags().BoolVar(&upPreflightSkipCheck, "preflight-skip-check", false, "skip environment verification during preflight")
-	upCmd.Flags().BoolVar(&upPreflightSkipStackBuild, "preflight-skip-stack-build", false, "skip stack image build during preflight")
 	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
 	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
 	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")

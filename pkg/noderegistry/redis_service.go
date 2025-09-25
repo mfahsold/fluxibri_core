@@ -18,7 +18,7 @@ import (
 // RedisService exposes the RedisRegistry via gRPC.
 type RedisService struct {
 	pb.UnimplementedNodeRegistryServer
-	reg *RedisRegistry
+	reg Registry
 }
 
 // NewRedisService creates a Redis-backed NodeRegistry service.
@@ -27,10 +27,15 @@ func NewRedisService(rdb *redis.Client, ttl time.Duration) *RedisService {
 }
 
 // Registry exposes the underlying registry.
-func (s *RedisService) Registry() *RedisRegistry { return s.reg }
+func (s *RedisService) Registry() Registry { return s.reg }
 
 func (s *RedisService) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest) (*pb.RegisterNodeReply, error) {
-	if err := s.reg.Register(req.GetName(), req.GetIp(), req.GetMac()); err != nil {
+	opts := NodeOptions{
+		Tier:      req.GetTier(),
+		Models:    req.GetModels(),
+		WarmCache: req.GetWarmCache(),
+	}
+	if err := s.reg.Register(req.GetName(), req.GetIp(), req.GetMac(), opts); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	return &pb.RegisterNodeReply{Ok: true}, nil
@@ -40,7 +45,14 @@ func (s *RedisService) ListNodes(ctx context.Context, req *pb.ListNodesRequest) 
 	entries := s.reg.List()
 	nodes := make([]*pb.NodeInfo, 0, len(entries))
 	for _, e := range entries {
-		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+		nodes = append(nodes, &pb.NodeInfo{
+			Name:      e.Name,
+			Ip:        e.IP,
+			Mac:       e.MAC,
+			Tier:      e.Tier,
+			Models:    append([]string(nil), e.Models...),
+			WarmCache: e.WarmCache,
+		})
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
 }
@@ -58,7 +70,14 @@ func (s *RedisService) ActiveSince(ctx context.Context, req *pb.ActiveSinceReque
 	entries := s.reg.ActiveSince(time.Duration(secs) * time.Second)
 	nodes := make([]*pb.NodeInfo, 0, len(entries))
 	for _, e := range entries {
-		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+		nodes = append(nodes, &pb.NodeInfo{
+			Name:      e.Name,
+			Ip:        e.IP,
+			Mac:       e.MAC,
+			Tier:      e.Tier,
+			Models:    append([]string(nil), e.Models...),
+			WarmCache: e.WarmCache,
+		})
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
 }

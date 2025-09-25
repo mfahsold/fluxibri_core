@@ -9,6 +9,7 @@ import (
 	"errors"
 	"math"
 	"sort"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -21,11 +22,175 @@ import (
 // rrCounter ensures fair selection across equally idle workers.
 var rrCounter uint64
 
-// SelectWorker picks a node based on the energy mode.
-// In performance mode a GPU node is preferred. Other modes
-// try CPU nodes first and fall back to any active node.
-func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode string) (string, error) {
-	active := reg.ActiveSince(1 * time.Minute)
+// SelectWorker picks a node based on the energy mode and use-case role.
+func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode, role string) (string, error) {
+	policy := policyFor(mode, role)
+	if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy); err == nil {
+		return node, nil
+	}
+	return legacySelectWorker(reg, rdb, hw, mode)
+}
+
+type workerCandidate struct {
+	name    string
+	tierIdx int
+}
+
+func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, policy UseCasePolicy) (string, error) {
+	priority := buildTierPriority(policy.AllowedTiers)
+	models := toSet(policy.PreferredModels)
+	candidates := collectCandidates(reg, hw, priority, models, policy.RequireWarmCache, policy)
+	if len(candidates) == 0 && policy.RequireWarmCache {
+		candidates = collectCandidates(reg, hw, priority, models, false, policy)
+	}
+	if len(candidates) == 0 && len(models) > 0 {
+		candidates = collectCandidates(reg, hw, priority, nil, false, policy)
+	}
+	if len(candidates) == 0 {
+		return "", errors.New("no suitable node found")
+	}
+	return chooseByLoadAndTier(candidates, rdb)
+}
+
+func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareInfo, priority map[string]int, models map[string]struct{}, requireWarm bool, policy UseCasePolicy) []workerCandidate {
+	active := reg.ActiveSince(time.Minute)
+	var candidates []workerCandidate
+	for _, entry := range active {
+		info, ok := hw[entry.Name]
+		if !ok {
+			continue
+		}
+		if !meetsPolicy(info, entry, models, requireWarm, policy) {
+			continue
+		}
+		tier := strings.ToLower(strings.TrimSpace(entry.Tier))
+		idx := 0
+		if priority != nil {
+			p, ok := priority[tier]
+			if !ok {
+				continue
+			}
+			idx = p
+		}
+		candidates = append(candidates, workerCandidate{name: entry.Name, tierIdx: idx})
+	}
+	return candidates
+}
+
+func meetsPolicy(info sched.HardwareInfo, entry noderegistry.NodeEntry, models map[string]struct{}, requireWarm bool, policy UseCasePolicy) bool {
+	if info.Cores < policy.MinCores {
+		return false
+	}
+	if info.MemoryGB < policy.MinMemoryGB {
+		return false
+	}
+	if policy.RequiresGPU && !info.HasGPU {
+		return false
+	}
+	if requireWarm && !entry.WarmCache {
+		return false
+	}
+	if len(models) > 0 && !modelMatch(entry.Models, models) {
+		return false
+	}
+	return true
+}
+
+func buildTierPriority(tiers []string) map[string]int {
+	if len(tiers) == 0 {
+		return nil
+	}
+	priority := make(map[string]int, len(tiers))
+	for idx, tier := range tiers {
+		t := strings.ToLower(strings.TrimSpace(tier))
+		if t == "" {
+			continue
+		}
+		if _, ok := priority[t]; !ok {
+			priority[t] = idx
+		}
+	}
+	if len(priority) == 0 {
+		return nil
+	}
+	return priority
+}
+
+func toSet(values []string) map[string]struct{} {
+	if len(values) == 0 {
+		return nil
+	}
+	set := make(map[string]struct{}, len(values))
+	for _, v := range values {
+		if vv := strings.ToLower(strings.TrimSpace(v)); vv != "" {
+			set[vv] = struct{}{}
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	return set
+}
+
+func modelMatch(nodeModels []string, required map[string]struct{}) bool {
+	if len(required) == 0 {
+		return true
+	}
+	for _, m := range nodeModels {
+		if _, ok := required[strings.ToLower(strings.TrimSpace(m))]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client) (string, error) {
+	if len(candidates) == 0 {
+		return "", errors.New("no candidates")
+	}
+	minJobs := math.MaxInt
+	bestTier := math.MaxInt
+	var ties []string
+	for _, cand := range candidates {
+		w, err := workerregistry.Info(context.Background(), rdb, cand.name)
+		if err != nil {
+			continue
+		}
+		jobs := w.ActiveJobs
+		switch {
+		case jobs < minJobs:
+			minJobs = jobs
+			bestTier = cand.tierIdx
+			ties = []string{cand.name}
+		case jobs == minJobs && cand.tierIdx < bestTier:
+			bestTier = cand.tierIdx
+			ties = []string{cand.name}
+		case jobs == minJobs && cand.tierIdx == bestTier:
+			ties = append(ties, cand.name)
+		}
+	}
+	if len(ties) == 0 {
+		// workerregistry lookups failed; fall back to first candidate by tier ranking.
+		sort.SliceStable(candidates, func(i, j int) bool {
+			if candidates[i].tierIdx == candidates[j].tierIdx {
+				return candidates[i].name < candidates[j].name
+			}
+			return candidates[i].tierIdx < candidates[j].tierIdx
+		})
+		return candidates[0].name, nil
+	}
+	if len(ties) == 1 {
+		return ties[0], nil
+	}
+	sort.Strings(ties)
+	idx := atomic.AddUint64(&rrCounter, 1) - 1
+	return ties[idx%uint64(len(ties))], nil
+}
+
+// legacySelectWorker preserves the previous energy-mode behaviour as a fallback
+// when policy filters yield no candidates.
+func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode string) (string, error) {
+	active := reg.ActiveSince(time.Minute)
 	var candidates []string
 	gpuNodes := make([]string, 0, len(active))
 	cpuNodes := make([]string, 0, len(active))
@@ -40,8 +205,7 @@ func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[stri
 			cpuNodes = append(cpuNodes, n.Name)
 		}
 	}
-
-	if mode == "performance" {
+	if strings.ToLower(mode) == "performance" {
 		candidates = append(candidates, gpuNodes...)
 		if len(candidates) > 0 && len(cpuNodes) > 0 {
 			allBusy := true
@@ -68,28 +232,9 @@ func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[stri
 	if len(candidates) == 0 {
 		return "", errors.New("no suitable node found")
 	}
-	minJobs := math.MaxInt
-	var ties []string
+	names := make([]workerCandidate, 0, len(candidates))
 	for _, name := range candidates {
-		w, err := workerregistry.Info(context.Background(), rdb, name)
-		if err != nil {
-			continue
-		}
-		switch {
-		case w.ActiveJobs < minJobs:
-			minJobs = w.ActiveJobs
-			ties = []string{name}
-		case w.ActiveJobs == minJobs:
-			ties = append(ties, name)
-		}
+		names = append(names, workerCandidate{name: name})
 	}
-	if len(ties) == 0 {
-		return candidates[0], nil
-	}
-	if len(ties) == 1 {
-		return ties[0], nil
-	}
-	sort.Strings(ties)
-	idx := atomic.AddUint64(&rrCounter, 1) - 1
-	return ties[idx%uint64(len(ties))], nil
+	return chooseByLoadAndTier(names, rdb)
 }

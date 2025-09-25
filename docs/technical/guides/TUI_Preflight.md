@@ -16,10 +16,9 @@ The preflight helper trims the manual checklist down to one predictable script. 
 
 _A nimble hover lines up the runway._
 
-- Run `scripts/checks/tui_preflight.sh` (or `make tui-preflight`) to build the CLI, install system packages with `fluxibri install --yes`, re-check the environment via `fluxibri check --strict -v`, and bake Docker images ahead of the Quick Up compose step.
+- Run `scripts/checks/tui_preflight.sh` (or `make tui-preflight`) to verify that the CLI binary, llama libraries, `.env`, and `local_env/llama_env.sh` exist before launch. Provisioning and installs stay in Quickstart.
 - When `CTX_STORE=warp` is set, preflight seeds minimal context documents (if absent) and warms a Warp‑Core index (`go run ./cmd/context_builder` with `CTX_BUILD_WARP=1`) so the first TUI run starts with a ready index.
-- Prefer staying in Go land? `fluxibri up --preflight` performs the same steps before the menu appears; pair it with `--quick` for a one-command Quick Up or `--preflight-only` to stop after preparation.
-- Pass `--skip-build` when you only need to refresh packages, `--skip-check` if you plan to validate inside the TUI’s Self-Check panel, and `--skip-stack-build` to defer image rebuilds when nothing changed.
+- Prefer staying in Go land? `fluxibri up --preflight` performs the same verification before the menu appears; pair it with `--quick` for a one-command Quick Up or `--preflight-only` to stop after preparation.
 - The script logs to `logs/tui_preflight_<timestamp>.log`, teeing output to the terminal for quick review.
 
 **Takeaway:** One command prepares binaries, packages, and verification logs needed for a smooth TUI run.

@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-26
+updated: 2025-09-25
 ---
 
 # Quickstart Installation Guide
@@ -15,17 +15,17 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 ### Grundlegende Verwendung
 
 ```bash
-# Vollständige automatisierte Installation und TUI-Start (ohne Flags)
+# Vollständige automatisierte Installation (Provisioning only)
 ./scripts/quickstart.sh
 
-# Nur Vorbereitungsphase mit automatischer Installation (ohne TUI)
+# Direkt nur die Vorbereitung fahren
 ./scripts/quickstart.sh --prepare-only
 
 # Umgebungsvariablen für automatisierte Installation
 QUICKSTART_WITH_INSTALL=1 ./scripts/quickstart.sh
 ```
 
-Alternative ohne Quickstart-Skript (direkt per CLI/TUI):
+Alternative ohne Quickstart-Skript (nur TUI, wenn Artefakte bereits existieren):
 
 ```bash
 # Interaktive TUI mit Preflight und Modell-Check
@@ -55,8 +55,11 @@ go run ./cmd/download_models_env --download
 # Read-only Checks
 ./scripts/doctor.sh
 
-# Delegation in Dev-Container oder Makefile-Tasks (standardmäßig aktiv) inkl. TUI-Start
+# Delegation in Dev-Container oder Makefile-Tasks (standardmäßig aktiv) für Provisioning
 ./scripts/quickstart.sh
+
+# TUI starten, sobald Quickstart durch ist
+./fluxibri up
 ```
 
 Quickstart delegiert jetzt standardmäßig: Zuerst läuft der read‑only `doctor`, anschließend wird — wenn verfügbar — ein Dev‑Container gestartet und darin `make build test` (und optional die TUI) ausgeführt. Fällt kein Dev‑Container an, werden Makefile‑Tasks auf dem Host genutzt. Schlägt der `doctor` fehl (fehlende Tools), fällt Quickstart automatisch auf die integrierte Pipeline mit Installer‑Schritten zurück.
@@ -159,11 +162,16 @@ cd fluxibri_core
 
 ### 2. Automatische Installation starten
 ```bash
-# Vollständige Installation mit allen Abhängigkeiten
-./scripts/quickstart.sh --launch
+# Vollständige Installation mit allen Abhängigkeiten (Provisioning)
+./scripts/quickstart.sh
 ```
 
-### 3. Manuelle Konfiguration (falls erforderlich)
+### 3. TUI starten
+```bash
+./fluxibri up --preflight
+```
+
+### 4. Manuelle Konfiguration (falls erforderlich)
 ```bash
 # Hugging Face Token setzen (falls nicht bereits vorhanden)
 echo "HF_TOKEN=hf_YourNewTokenHere" >> .env.local

@@ -756,7 +756,7 @@ func TestAutoClaim(t *testing.T) {
 	ch := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go autoClaim(ctx, rdb, stream, group, "c", ch)
+	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond)
 
 	select {
 	case got := <-ch:
@@ -786,7 +786,7 @@ func TestAutoClaimFallback(t *testing.T) {
 	ch := make(chan string)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go autoClaim(ctx, rdb, stream, group, "c", ch)
+	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond)
 
 	time.Sleep(700 * time.Millisecond)
 

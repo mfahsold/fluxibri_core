@@ -99,6 +99,8 @@ func RunE() error {
 		QueueEnv:     "JOB_QUEUE_MICRO",
 		DefaultQueue: "jobs.micro",
 		Creds:        creds,
+		Tier:         "micro",
+		Models:       []string{os.Getenv("MICRO_MODEL_REPO")},
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

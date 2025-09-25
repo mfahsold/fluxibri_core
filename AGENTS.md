@@ -1,7 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog)
-updated: 2025-09-26
+updated: 2025-09-25
 ---
 
 ## Repo Agent Guidelines
@@ -61,21 +61,22 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 Add a short, authoritative start/run section so agents and contributors know the canonical commands and environment expectations.
 
 - Dev quickstart (local):
-  - Prepare environment: create or update `.env` in the repo root. Ensure `HF_TOKEN` (or `HUGGINGFACE_TOKEN`) is set for private model downloads.
-  - Build & launch minimal dev services:
-    - `bash scripts/quickstart.sh` — full local setup (installs deps, builds `llama.cpp`, runs tests, may start Docker compose).
-    - Or run the project CLI: `./fluxibri up` (starts the dev stack in plain mode). If `fluxibri` does not expose `up`, use `make devstack` (or `make tui-quick`) or `docker compose -f deploy/compose/docker-compose.yml up -d`.
+  - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=llama.cpp`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
+  - Build artefacts: `./scripts/quickstart.sh --build-only` compiles the `fluxibri` CLI, rebuilds llama.cpp libraries under `third_party/llama.cpp/build/$GOARCH`, and refreshes `local_env/llama_env.sh`.
+  - Full pipeline: `./scripts/quickstart.sh` (or pass `--delegate` to hand off to Dev Containers/Makefile) runs prepare ➝ build ➝ quick smoke tests. Use `--no-install` for read-only validation or `--skip-tests` for docs-only edits.
+
+- TUI preflight & launch:
+  - Sanity-check artefacts with `./fluxibri up --preflight` (or `scripts/checks/tui_preflight.sh`). Logs land in `logs/tui_preflight_*.log` so failures point to the exact rebuild command (`--build-only` vs `--prepare-only`).
+  - Launch the stack via `./fluxibri up` for the interactive menu or `./fluxibri up --non-interactive` to run `dev-up` headlessly. `--preflight-only` exits after checks when you just need confirmation.
 
 - Notes on Hugging Face tokens:
-  - Put your token in `.env` as `HF_TOKEN=hf_xxx` and also set `HUGGINGFACE_TOKEN=${HF_TOKEN}` if you want compatibility.
-  - Many scripts and the `huggingface-cli` expect a cached token from the CLI. If you get `401 Unauthorized` when the orchestrator tries to download a model, run:
-    - `huggingface-cli login` (or `hf auth login`) and paste the token when prompted.
-    - `huggingface-cli whoami` / `hf auth whoami` to verify the active account.
+  - Put your token in `.env` as `HF_TOKEN=hf_xxx` and mirror it with `HUGGINGFACE_TOKEN=${HF_TOKEN}`.
+  - Quickstart pings `huggingface-cli whoami` (or the REST `whoami-v2` endpoint) so expired tokens fail fast. If you hit `401 Unauthorized`, rerun `huggingface-cli login`/`hf auth login` and repeat the preflight.
 
 - Troubleshooting common failures:
-  - `401 Unauthorized` during model download: check `.env`, then run `huggingface-cli whoami`. If the CLI shows a different/expired token, re-run `huggingface-cli login` using the token from your `.env`.
-  - CGO / llama.cpp errors: run `bash scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` before building Go binaries that use the `llama` tag.
-  - If `./fluxibri up` fails with "unknown command \"up\"": use the binary in `bin/fluxibri` or run via the Makefile targets (e.g., `make devstack` or `make tui-quick`). Confirm `./fluxibri --help` for available subcommands.
-  - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` in local setups or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
+  - `401 Unauthorized` on model download: verify `.env` entries, then run `huggingface-cli whoami` (or `hf auth whoami`) to confirm the cached token matches your `.env` value.
+  - CGO / llama.cpp errors: rerun `./scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` before rebuilding Go binaries that use the `llama` tag.
+  - Missing `up` subcommand: ensure you invoke the freshly built binary (`./fluxibri`). Legacy copies in `bin/` do not auto-update.
+  - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` locally or set `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
 
 When updating these steps, put short examples and expected outputs and add a changelog entry mentioning `AGENTS.md` was updated.

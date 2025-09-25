@@ -16,12 +16,10 @@ import (
 	"golang.org/x/term"
 )
 
-var getExecutable = os.Executable
-
 // runTUIPreflight mirrors scripts/checks/tui_preflight.sh so developers can stay
-// inside the Go CLI when preparing to launch the TUI. It checks for required artifacts
+// inside the Go CLI when preparing to launch the TUI. It verifies required artefacts
 // without performing builds. Output is tee'd to stdout and a timestamped log file under logs/.
-func runTUIPreflight(skipBuild, skipCheck, skipStackBuild bool) error {
+func runTUIPreflight() error {
 	start := time.Now()
 	if err := os.MkdirAll("logs", 0o755); err != nil {
 		return err
@@ -38,7 +36,7 @@ func runTUIPreflight(skipBuild, skipCheck, skipStackBuild bool) error {
 
 	// Check if builds are present
 	if _, err := os.Stat("fluxibri"); os.IsNotExist(err) {
-		return fmt.Errorf("fluxibri CLI not found. Run './scripts/quickstart.sh' to build it")
+		return fmt.Errorf("fluxibri CLI not found. Run './scripts/quickstart.sh --build-only' to rebuild the binary")
 	}
 	_, _ = fmt.Fprintln(multi, "✔ CLI binary present")
 
@@ -52,25 +50,25 @@ func runTUIPreflight(skipBuild, skipCheck, skipStackBuild bool) error {
 	for _, lib := range libs {
 		libPath := filepath.Join(libdir, lib)
 		if _, err := os.Stat(libPath); os.IsNotExist(err) {
-			return fmt.Errorf("llama library %s not found in %s. Run './scripts/quickstart.sh' to build it", lib, libdir)
+			return fmt.Errorf("llama library %s not found in %s. Run './scripts/quickstart.sh --build-only' to rebuild llama.cpp", lib, libdir)
 		}
 	}
 	_, _ = fmt.Fprintln(multi, "✔ Llama libraries present")
 
 	// Check llama_env.sh
 	if _, err := os.Stat("local_env/llama_env.sh"); os.IsNotExist(err) {
-		return fmt.Errorf("local_env/llama_env.sh not found. Run './scripts/quickstart.sh' to generate it")
+		return fmt.Errorf("local_env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags")
 	}
 	_, _ = fmt.Fprintln(multi, "✔ Llama environment file present")
 
 	// Check .env
 	if _, err := os.Stat(".env"); os.IsNotExist(err) {
-		return fmt.Errorf(".env file not found. Run './scripts/quickstart.sh' to create it")
+		return fmt.Errorf(".env file not found. Run './scripts/quickstart.sh --prepare-only' to copy defaults")
 	}
 	_, _ = fmt.Fprintln(multi, "✔ Environment file present")
 
 	elapsed := time.Since(start).Round(100 * time.Millisecond)
-	_, _ = fmt.Fprintf(multi, "Preflight complete in %s. All prerequisites present. TUI can start the stack.\n", elapsed)
+	_, _ = fmt.Fprintf(multi, "Preflight complete in %s. Launch './fluxibri up' to start the stack.\n", elapsed)
 	return nil
 }
 

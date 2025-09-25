@@ -156,7 +156,7 @@ func TestClaimPending(t *testing.T) {
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "c1", Streams: []string{stream, ">"}, Count: 1})
 	mr.FastForward(time.Minute + time.Second)
 
-	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute)
+	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute, time.Second)
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	if err != nil {
 		t.Fatalf("xpending: %v", err)
@@ -182,7 +182,7 @@ func TestAutoClaim(t *testing.T) {
 	ch := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go autoClaim(ctx, rdb, stream, group, "c2", ch)
+	go autoClaim(ctx, rdb, stream, group, "c2", ch, time.Second, 10*time.Millisecond)
 
 	select {
 	case got := <-ch:

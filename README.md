@@ -90,10 +90,11 @@ Fluxibri now ships guardrails for running cooperatively managed clusters instead
   - `bash scripts/examples/hello_orchestrator.sh`
 
 ### Getting Started (TUI)
-- Easiest path (Go vorhanden):
-  - `go run ./cmd/fluxibri up`
-- Vollautomatischer Start (delegiert standardmäßig in Dev‑Container/Makefile; installiert Go/Prereqs bei Bedarf, wenn Doctor scheitert) und startet die TUI ohne Flags:
+- Provision once (delegates to Dev‑Container/Makefile when available; installs Go/prereqs only when the doctor fails):
   - `bash scripts/quickstart.sh`
+  - Follow up with `./fluxibri up` when you want to operate the stack (or pass `--launch` to Quickstart if you really want to chain provisioning and launch).
+- Easiest interactive path (Go vorhanden):
+  - `go run ./cmd/fluxibri up`
 - Ein-Kommando-Start inklusive Preflight und Quick Up:
   - `go run ./cmd/fluxibri up --preflight --quick`
   - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
@@ -111,14 +112,17 @@ Standard ist jetzt eine schlanke Delegation: `scripts/quickstart.sh` führt zuer
 --8<-- "docs/snippets/quickstart_commands.md"
 For local clusters with self-signed certificates pass `--insecure` to the worker binaries.
 Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough. Quickstart already runs `mise settings add idiomatic_version_file_enable_tools python` so the version-file warning never chirps. Other helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing.
-For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. Quickstart now ensures Redis is available by reusing an existing system service on the configured port, or by starting a container on a free port and persisting `REDIS_PORT` in `.env.local`.
+For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests. Quickstart now stops after provisioning; run `./fluxibri up` (or `go run ./cmd/fluxibri up`) once artefacts are ready to start the development stack. It also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. Quickstart ensures Redis is available by reusing an existing system service on the configured port, or by starting a container on a free port and persisting `REDIS_PORT` in `.env.local`.
 
 ### 🚀 **NEW: Fully Automated Installation**
 
 For a completely hands-free installation on a fresh Ubuntu system, use:
 
 ```bash
-# Automatic dependency installation + full setup
+# Automatic dependency installation + full setup (provision only)
+./scripts/quickstart.sh
+
+# Optional: chain provisioning and TUI launch in one command
 ./scripts/quickstart.sh --launch
 
 # Just install dependencies (no build/test/launch)
@@ -130,7 +134,7 @@ This will automatically:
 - ✅ Set up Go toolchain and build tools
 - ✅ Configure Redis and required services
 - ✅ Build llama.cpp and Fluxibri binaries
-- ✅ Launch the TUI for immediate use
+- ✅ Leave you ready to launch the TUI manually (`./fluxibri up`)
 
 Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
 

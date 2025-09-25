@@ -49,6 +49,8 @@ export LLAMA_SERVER_ENDPOINT=http://$CTL_IP:8080
 Workers automatically:
 - Dial the orchestrator with gRPC keepalive + reconnect backoff.
 - Register themselves in the NodeRegistry (with retry backoff) and send heartbeats.
+- Advertise scheduling metadata via `NODE_TIER`, `NODE_MODELS`, and
+  `NODE_WARM_CACHE` so the orchestrator can route jobs to the right tier.
 - Publish hardware info once at startup and then periodically.
 
 ## Memvid & Warp-Core artefacts

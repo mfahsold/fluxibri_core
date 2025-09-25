@@ -23,10 +23,10 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	grpcbackoff "google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-    "google.golang.org/grpc/keepalive"
-    grpcbackoff "google.golang.org/grpc/backoff"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -82,6 +82,9 @@ type Options struct {
 	QueueEnv     string
 	DefaultQueue string
 	Creds        credentials.TransportCredentials
+	Tier         string
+	Models       []string
+	WarmCache    bool
 }
 
 type config struct {
@@ -363,10 +366,10 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 		)
 	}
-        // Apply gentle reconnect backoff so workers survive orchestrator restarts gracefully.
-        cp := grpc.ConnectParams{Backoff: grpcbackoff.Config{BaseDelay: 500 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second}, MinConnectTimeout: 5 * time.Second}
-        opts = append(opts, grpc.WithConnectParams(cp))
-        conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
+	// Apply gentle reconnect backoff so workers survive orchestrator restarts gracefully.
+	cp := grpc.ConnectParams{Backoff: grpcbackoff.Config{BaseDelay: 500 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second}, MinConnectTimeout: 5 * time.Second}
+	opts = append(opts, grpc.WithConnectParams(cp))
+	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
@@ -382,7 +385,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			bcClient = c
 		}
 	}
-	registerNode(ctx, nrClient, opt.Name)
+	registerNode(ctx, nrClient, opt)
 	if os.Getenv("HW_INIT_UPDATE") != "1" {
 		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
 			Name: opt.Name,
@@ -687,37 +690,93 @@ func loadAdapter(path string) (lora.Adapter, error) {
 
 // registerNode sends node details to the orchestrator. Set NODE_IP to
 // override the detected address when auto-detection fails.
-func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
-    ip := os.Getenv("NODE_IP")
-    if ip == "" {
-        ip = workerutil.DetectIP()
-    }
-    // Retry with exponential backoff until registration succeeds or the
-    // context is cancelled. This helps when the orchestrator starts slightly
-    // later or experiences a brief restart.
-    bo := workerutil.NewExponentialBackoff(500*time.Millisecond, 30*time.Second)
-    for {
-        if ctx.Err() != nil {
-            return
-        }
-        c, cancel := context.WithTimeout(ctx, 10*time.Second)
-        _, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
-            Name: name,
-            Ip:   ip,
-            Mac:  workerutil.DetectMAC(),
-        })
-        cancel()
-        if err == nil {
-            return
-        }
-        d := bo.Next()
-        logging.Logger.Sugar().Warnf("node registration retry in %s: %v", d, err)
-        select {
-        case <-time.After(d):
-        case <-ctx.Done():
-            return
-        }
-    }
+func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options) {
+	ip := os.Getenv("NODE_IP")
+	if ip == "" {
+		ip = workerutil.DetectIP()
+	}
+	tier, models, warm := nodeMetadataFromEnv(opt)
+	// Retry with exponential backoff until registration succeeds or the
+	// context is cancelled. This helps when the orchestrator starts slightly
+	// later or experiences a brief restart.
+	bo := workerutil.NewExponentialBackoff(500*time.Millisecond, 30*time.Second)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		c, cancel := context.WithTimeout(ctx, 10*time.Second)
+		_, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
+			Name:      opt.Name,
+			Ip:        ip,
+			Mac:       workerutil.DetectMAC(),
+			Tier:      tier,
+			Models:    models,
+			WarmCache: warm,
+		})
+		cancel()
+		if err == nil {
+			return
+		}
+		d := bo.Next()
+		logging.Logger.Sugar().Warnf("node registration retry in %s: %v", d, err)
+		select {
+		case <-time.After(d):
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func nodeMetadataFromEnv(opt Options) (string, []string, bool) {
+	tier := strings.TrimSpace(os.Getenv("NODE_TIER"))
+	if tier == "" {
+		tier = strings.TrimSpace(opt.Tier)
+	}
+	models := parseModelList(os.Getenv("NODE_MODELS"))
+	if len(models) == 0 && len(opt.Models) > 0 {
+		models = parseModelSlice(opt.Models)
+	}
+	warm := opt.WarmCache
+	if raw := os.Getenv("NODE_WARM_CACHE"); raw != "" {
+		if parsed, err := strconv.ParseBool(raw); err == nil {
+			warm = parsed
+		}
+	}
+	return strings.ToLower(tier), models, warm
+}
+
+func parseModelList(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	return normalizeModels(parts)
+}
+
+func parseModelSlice(values []string) []string {
+	return normalizeModels(values)
+}
+
+func normalizeModels(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if m := strings.TrimSpace(v); m != "" {
+			key := strings.ToLower(m)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle, timeout time.Duration) {

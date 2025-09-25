@@ -83,7 +83,7 @@ type Server struct {
 	Retriever   pb.RetrieverClient
 	RetrConn    *grpc.ClientConn
 	WolPort     int
-	Registry    *noderegistry.NodeRegistry
+	Registry    noderegistry.Registry
 	JobTimeout  time.Duration
 	RetrTimeout time.Duration
 	QueueMicro  string
@@ -96,7 +96,7 @@ type Server struct {
 }
 
 // NewServer creates a Server using environment configuration.
-func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCredentials) (*Server, error) {
+func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
 	var rOpts *redis.Options
 	var err error
 	if u := config.RedisURL(); u != "" {
@@ -417,9 +417,9 @@ func (s *Server) CurrentMode() string {
 }
 
 // SelectWorker chooses the target node for a job.
-func (s *Server) SelectWorker() string {
+func (s *Server) SelectWorker(role string) string {
 	mode := s.CurrentMode()
-	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode)
+	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode, role)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("scheduler error: %v", err)
 		if mode == "performance" {
@@ -457,7 +457,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		Timeout:       int(s.JobTimeout.Seconds()),
 		PreferBackend: preferBackendForMode(s.CurrentMode()),
 	}
-	node := s.SelectWorker()
+	node := s.SelectWorker("")
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("rag enqueue failed",
@@ -538,7 +538,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 		Temperature:   temp,
 		Role:          role,
 	}
-	node := s.SelectWorker()
+	node := s.SelectWorker(role)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		return nil, err
@@ -603,7 +603,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		Temperature:   temp,
 		Role:          role,
 	}
-	node := s.SelectWorker()
+	node := s.SelectWorker(role)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("enqueue failed",
