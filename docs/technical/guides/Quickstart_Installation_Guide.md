@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 # Quickstart Installation Guide
@@ -38,6 +38,18 @@ go run ./cmd/download_models_env --download
 ```
 
 ### Verfügbare Optionen
+
+## Dünne Bootstrap-Schicht (empfohlen für reproduzierbare Environments)
+
+```bash
+# Read-only Checks
+./scripts/doctor.sh
+
+# Delegation in Dev-Container oder Makefile-Tasks
+./scripts/quickstart.sh --delegate
+```
+
+Die `--delegate`-Option startet bevorzugt einen Dev‑Container (falls `devcontainer` verfügbar ist) oder ruft standardisierte Makefile‑Targets auf (`tui-quick` bzw. `build test`). Damit bleibt das Quickstart‑Skript schlank und die eigentliche Orchestrierung in reproduzierbaren Tasks.
 
 #### Automatische Installation
 Die automatische Installation läuft jetzt standardmäßig. Der historische Schalter `--with-install` kann weiterhin verwendet werden, ändert aber nichts am Verhalten. Nutzen Sie `--no-install`, wenn nur Prüfungen ohne Paketinstallation gewünscht sind.
@@ -217,6 +229,19 @@ tail -f logs/quickstart_*.log
 ```
 
 ## Sicherheitshinweise
+
+## Warp‑Core GPU‑Probes (optional)
+
+Wenn Sie Warp‑Core GPU‑Pfade (HW‑Decode) validieren möchten, steht eine kleine CUDA‑Probe als opt‑in zur Verfügung. Standard‑Builds enthalten kein CGO/FFmpeg.
+
+- Voraussetzungen: FFmpeg‑Dev‑Pakete (`libavformat`, `libavcodec`, `libavutil`) und eine CUDA‑fähige Umgebung.
+- Build der Probe:
+  - `CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe`
+- Ausführung (z. B. erste 64 Frames prüfen):
+  - `./memvid_hwprobe -n 64 path/to/shard.mp4`
+- Erwartete Ausgabe: `CUDA HW decode: frames=64 size=WxH`
+
+Weitere Hinweise: siehe `docs/technical/guides/Memvid_HW_Decode_PoC.md`.
 
 ### sudo Rechte
 Die automatische Installation verwendet `sudo` für die Paketinstallation. Stellen Sie sicher, dass:

@@ -65,4 +65,24 @@ if [[ ! -f .env ]]; then
   flux_die ".env file not found. Run './scripts/quickstart.sh' to create it."
 fi
 
+# Load environment to inspect CTX_STORE and docs path
+flux_load_dotenv .env
+flux_load_dotenv .env.local
+
 flux_log_info "All prerequisites present. TUI can start the stack."
+
+# Optional: Warm a Warp-Core index so the first TUI run is snappy when CTX_STORE=warp
+store="${CTX_STORE:-}"
+store="${store,,}"
+if [[ "$store" == "warp" ]]; then
+  doc_dir="${CTX_DOC_DIR:-context_builder/documents}"
+  # Seed minimal docs if the directory is empty of .txt files
+  if [[ ! -d "$doc_dir" ]] || ! find "$doc_dir" -maxdepth 1 -type f -name '*.txt' -print -quit | grep -q .; then
+    flux_log_info "Seeding minimal context documents in $doc_dir"
+    mkdir -p "$doc_dir"
+    printf '%s\n' "Fluxibri flutters with local power." >"$doc_dir/Intro_Fluxibri.txt"
+    printf '%s\n' "Keep your hummingbird's wings warm." >"$doc_dir/Usage_Tips.txt"
+    printf '%s\n' "Fluxibri thrives on efficient energy." >"$doc_dir/Energy_Manifest.txt"
+  fi
+  flux_run_step "Building Warp-Core index (preflight warmup)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 go run ./cmd/context_builder || flux_log_warn "Warp-Core warmup failed; TUI will attempt on startup"
+fi

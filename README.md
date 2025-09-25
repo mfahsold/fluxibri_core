@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Core
 summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 # Fluxibri Core
@@ -24,7 +24,11 @@ Cb/Cr residuals. The residuals live as MP4 frames so the GPU can decode them on
 demand. A √N context tree keeps only summaries hot while the **Honey Badger**
 supervisor balances GPU time against power budgets. Read the
 [Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
-for details.
+for details. For a hands-on hardware decode probe (CUDA), see
+[Memvid CUDA HW Decode PoC](docs/technical/guides/Memvid_HW_Decode_PoC.md)
+and build the tiny CLI with:
+
+`CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe`
 
 ### Conservative Prototype Roadmap
 
@@ -104,6 +108,16 @@ This will automatically:
 
 Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
 
+Prefer a thin bootstrap? Use the new doctor/delegation path:
+
+```bash
+# Run read-only checks
+./scripts/doctor.sh
+
+# Delegate to reproducible environment
+./scripts/quickstart.sh --delegate   # uses devcontainer if available, else Makefile tasks
+```
+
 Quickstart now invokes `scripts/bootstrap/install_system_prereqs.sh` so cmake, build toolchains, ccache, Redis (with RediSearch), libcurl headers, ffmpeg, git, and git-lfs are present. It also provisions Whisper Mini automatically (binary + compact GGML model) so voice pipelines work out of the box. Preview the package manager actions without touching your system via:
 
 ```bash
@@ -115,6 +129,9 @@ New essentials:
 - Ask: `fluxibri ask "Question"` queries the orchestrator directly for quick demos.
 - Backend override: `fluxibri devstack --backend llama|bitnet` toggles GPU/CPU paths locally (BitNet draft requires `-tags=bitnet`).
  - TUI: `fluxibri up` opens an interactive Bubble Tea menu by default; pass `--non-interactive` or set `FLUXIBRI_NONINTERACTIVE=1` for headless mode.
+
+Warp-Core notes:
+- Set `CTX_STORE=warp` to enable the Warp-Core retriever path. Devstack now builds a Warp-Core index alongside the JSON context snapshot automatically during startup. Quickstart installs the Memvid prerequisites (FFmpeg, libqrencode, ZBar) so residual video frames can be encoded/decoded.
 
 ### Chat TUI (Standalone)
 *A hummingbird chats in your terminal.*

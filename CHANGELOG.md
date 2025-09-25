@@ -10,11 +10,41 @@ updated: 2025-09-25
 
 - DX: Quickstart now ensures a Hugging Face CLI is available. Added an install step to prepare phase and made the installer robust on Ubuntu noble by preferring `python3-huggingface-hub` and falling back to `pipx`/`pip --user`; also recognizes the Rust `hf` binary. Updated the Model Download guide accordingly. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/setup_hf_cli.sh`, `docs/technical/guides/Model_Download.md`) (Refs AGENTS.md)
 
+- Changed: Accept `CTX_STORE=warp` in env validation and build a Warp-Core index automatically during Devstack startup when Warp is selected. Also added Memvid (libqrencode, ZBar) packages to `fluxibri install` so Warp-Core prerequisites are tied to the core install path. (`pkg/config/env.go`, `cmd/fluxibri/main.go`, `README.md`) (Refs AGENTS.md)
+
+- DX: TUI Preflight warms a Warp-Core index when `CTX_STORE=warp` by seeding minimal docs (if needed) and running the context builder with `CTX_BUILD_WARP=1`, making the first TUI run snappier. (`scripts/checks/tui_preflight.sh`, `docs/technical/guides/TUI_Preflight.md`) (Refs AGENTS.md)
+
+- DX: Added a thin doctor/delegation path. `scripts/doctor.sh` performs read-only checks and `scripts/quickstart.sh --delegate` now hands off to Dev Container (`devcontainer up`) or Makefile tasks (`tui-quick` / `build test`) for reproducible workflows. (`scripts/doctor.sh`, `scripts/bootstrap/quickstart.sh`, `Makefile`, `README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
 - Feature: CUDA zero-copy HW decode PoC using FFmpeg `AVHWDeviceContext` (CUDA)
   behind a tagged build. Ships a tiny CLI to probe frames without host copies
   and a short setup guide. (`pkg/memvid/hwdecode_cuda.go`,
   `cmd/memvid_hwprobe/`,
   `docs/technical/guides/Memvid_HW_Decode_PoC.md`) (Refs AGENTS.md)
+
+- Docs: Linked the CUDA HW decode PoC from README and added Quickstart notes
+  for building and running the probe (opt-in tag). (`README.md`,
+  `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
+- Feature: Pluggable energy telemetry for Memvid with `MEMVID_ENERGY_SOURCE`
+  supporting `rapl|nvml|levelzero|auto` (NVML/Level Zero behind build tags).
+  Defaults to RAPL; keeps existing metrics labels. (`pkg/memvid/energy_monitor.go`,
+  `pkg/memvid/energy_nvml*.go`, `pkg/memvid/energy_levelzero_stub.go`) (Refs AGENTS.md)
+
+- Feature: HW‑decode parity probes for VAAPI and QSV (AVHWDeviceContext) behind
+  build tags, unified probe CLI flag `--device=cuda|vaapi|qsv`.
+  (`pkg/memvid/hwdecode_{vaapi,qsv}*.go`, `cmd/memvid_hwprobe/`) (Refs AGENTS.md)
+
+- Feature: Encoder refinements — honor `FFMPEG_SHARD_ARGS`, optional `-movflags +faststart`
+  via `FFMPEG_SHARD_FASTSTART`, and use the configured ffmpeg path everywhere.
+  (`pkg/memvid/shard_encoder.go`) (Refs AGENTS.md)
+
+- Docs: MemvidVectorStore usage updated with NV12/All‑Intra and HW‑accel notes; Warp‑Core short overview aligned
+  to NV12 + FFmpeg HW decode. (`docs/technical/concepts/MemvidVectorStore.md`,
+  `docs/technical/concepts/Warp_Core_Short_Overview.md`) (Refs AGENTS.md)
+
+- Tooling: Added `memvid_smoke` helper to time `ffmpeg -f null -` decodes and
+  estimate fps (best effort, uses ffprobe for frame count). (`cmd/memvid_smoke/`) (Refs AGENTS.md)
 
 - Docs: Expanded the September 2025 Warp-Core hardware video analysis with
   a detailed timeline, research survey, implementation notes, and roadmap

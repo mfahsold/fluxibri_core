@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Energy-Aware Integration"
 summary: Phased plan to align Warp-Core retrieval with energy-aware gRPC telemetry and scheduling.
-updated: 2025-09-24
+updated: 2025-09-25
 ---
 
 ## Scope & Objectives
@@ -21,6 +21,11 @@ Goals for the prototype:
 - Honey Badger bids carry joule estimates (`proto/fluxibri/honeybadger/honey.proto:10`) but that data is not yet fed back into Warp-Core decisions.
 
 These hooks remain the backbone; the plan below adds the Warp-Core layers on top.
+
+Config knobs
+- `MEMVID_ENERGY_MONITOR=1` enables energy sampling around Memvid ops.
+- `MEMVID_ENERGY_SOURCE=auto|rapl|nvml|levelzero` selects the sensor source; `nvml`/`levelzero` require tagged builds.
+- Optional: `MEMVID_ENERGY_FILE=/sys/.../energy_uj` overrides the RAPL path; `MEMVID_ENERGY_WRAP_UJ` sets the wrap range.
 
 ## Phase 1 – Memvid Store With Telemetry Hooks
 

@@ -40,15 +40,15 @@ type energySpan struct {
 const defaultEnergyWrap = 1 << 32
 
 func newEnergyMonitor() *energyMonitor {
-	enabled, origin := monitorToggle()
-	if !enabled {
-		return nil
-	}
-	sampler, source, wrap, err := buildFileSampler()
-	if err != nil {
-		logging.Logger.Sugar().Warnf("memvid energy monitor disabled (%s): %v", origin, err)
-		return nil
-	}
+    enabled, origin := monitorToggle()
+    if !enabled {
+        return nil
+    }
+    sampler, source, wrap, err := buildEnergySampler()
+    if err != nil {
+        logging.Logger.Sugar().Warnf("memvid energy monitor disabled (%s): %v", origin, err)
+        return nil
+    }
 	mon := &energyMonitor{
 		sampler:  sampler,
 		wrapUj:   wrap,
@@ -86,31 +86,32 @@ func parseToggle(key string) (bool, bool) {
 	}
 }
 
-func buildFileSampler() (energySampler, string, uint64, error) {
-	path := strings.TrimSpace(os.Getenv("MEMVID_ENERGY_FILE"))
-	if path == "" {
-		paths, err := detectEnergyFiles()
-		if err != nil {
-			return nil, "", 0, err
-		}
-		path = paths[0]
-	}
-	if err := ensureReadable(path); err != nil {
-		return nil, "", 0, err
-	}
-	wrap := detectWrap(path)
-	sampler := func() (uint64, error) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return 0, err
-		}
-		val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
-		if err != nil {
-			return 0, err
-		}
-		return val, nil
-	}
-	return sampler, path, wrap, nil
+// buildRaplSampler returns an energy counter sampler based on Intel RAPL.
+func buildRaplSampler() (energySampler, string, uint64, error) {
+    path := strings.TrimSpace(os.Getenv("MEMVID_ENERGY_FILE"))
+    if path == "" {
+        paths, err := detectEnergyFiles()
+        if err != nil {
+            return nil, "", 0, err
+        }
+        path = paths[0]
+    }
+    if err := ensureReadable(path); err != nil {
+        return nil, "", 0, err
+    }
+    wrap := detectWrap(path)
+    sampler := func() (uint64, error) {
+        data, err := os.ReadFile(path)
+        if err != nil {
+            return 0, err
+        }
+        val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
+        if err != nil {
+            return 0, err
+        }
+        return val, nil
+    }
+    return sampler, path, wrap, nil
 }
 
 func detectEnergyFiles() ([]string, error) {
@@ -156,6 +157,42 @@ func detectWrap(path string) uint64 {
 	}
 	return val
 }
+
+// buildEnergySampler selects the energy source based on MEMVID_ENERGY_SOURCE.
+// Supported values: rapl|nvml|levelzero|auto (default: auto -> rapl, then nvml, then levelzero).
+func buildEnergySampler() (energySampler, string, uint64, error) {
+    src := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_ENERGY_SOURCE")))
+    if src == "" || src == "auto" {
+        // Prefer RAPL (present today); fall back to NVML, then Level Zero.
+        if s, path, wrap, err := buildRaplSampler(); err == nil {
+            return s, "rapl:" + path, wrap, nil
+        }
+        if s, tag, wrap, err := buildNVMLSampler(); err == nil {
+            return s, "nvml:" + tag, wrap, nil
+        }
+        if s, tag, wrap, err := buildLevelZeroSampler(); err == nil {
+            return s, "levelzero:" + tag, wrap, nil
+        }
+        return nil, "", 0, fmt.Errorf("no energy source available (auto)")
+    }
+    switch src {
+    case "rapl":
+        s, path, wrap, err := buildRaplSampler()
+        if err != nil { return nil, "", 0, err }
+        return s, "rapl:" + path, wrap, nil
+    case "nvml":
+        s, tag, wrap, err := buildNVMLSampler()
+        if err != nil { return nil, "", 0, err }
+        return s, "nvml:" + tag, wrap, nil
+    case "levelzero", "level_zero", "l0":
+        s, tag, wrap, err := buildLevelZeroSampler()
+        if err != nil { return nil, "", 0, err }
+        return s, "levelzero:" + tag, wrap, nil
+    default:
+        return nil, "", 0, fmt.Errorf("unknown MEMVID_ENERGY_SOURCE=%s", src)
+    }
+}
+
 
 func (m *energyMonitor) begin(op string) *energySpan {
 	if m == nil || !m.enabled.Load() {
