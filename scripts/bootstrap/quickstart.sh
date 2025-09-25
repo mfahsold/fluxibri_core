@@ -47,12 +47,11 @@ do_delegate_auto() {
 }
 
 # If QUICKSTART_DELEGATE is unset, compute an auto default
+# Default: do not delegate unless explicitly requested via
+# QUICKSTART_DELEGATE=1 or --delegate. This avoids interactive prompts
+# from doctor/check and keeps behaviour predictable.
 if [[ -z "${delegate}" ]]; then
-  if do_delegate_auto; then
-    delegate=1
-  else
-    delegate=0
-  fi
+  delegate=0
 fi
 
 normalize_model_env() {
@@ -239,7 +238,7 @@ Usage: quickstart.sh [options]
   --no-prebuild-all   Skip prebuilding cached artefacts
   --launch            Launch the Fluxibri TUI after tests (default)
   --no-launch         Do not launch the TUI
-  --delegate          Prefer doctor ➝ Dev Container/Makefile handoff (default when available)
+  --delegate          Prefer doctor ➝ Dev Container/Makefile handoff (opt-in)
   --no-delegate       Force the built-in pipeline (disable delegation)
   --with-redis        Start Redis as part of the build phase
   --with-install      Automatically install missing system dependencies (default)

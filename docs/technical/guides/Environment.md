@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-26
+updated: 2025-09-27
 ---
 _A humble hummingbird ushers us in._
 
@@ -222,6 +222,11 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `MEMVID_ENERGY_MONITOR` | Enable per-operation energy sampling for Memvid (`auto`/`1` to activate, default off) |
 | `MEMVID_ENERGY_FILE`    | Override the energy counter path used for sampling (defaults to first detected RAPL sensor) |
 | `MEMVID_ENERGY_WRAP_UJ` | Override wraparound range in microjoules when the energy counter resets (optional)     |
+| `MEMVID_PREVIEW`        | When `1`/`true`, emit a playback-friendly copy (`*.preview.mp4`) next to the primary Memvid file |
+| `MEMVID_PREVIEW_PATH`   | Absolute/relative path for the preview output; setting this also enables preview generation |
+| `MEMVID_PREVIEW_DISABLE`| Force-disable previews even when other settings request them                           |
+| `MEMVID_PREVIEW_FILTER` | Optional ffmpeg filter graph for the preview transcode (`scale=256:-2:flags=neighbor` default) |
+| `MEMVID_PREVIEW_CODEC`  | Codec for the preview (`libx264` default). Use `_CRF`, `_PRESET`, `_FPS` for fine tuning |
 *A quick wingbeat brings video support.* The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
 
 _Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to confirm the dependency. On Debian-based systems use
@@ -239,6 +244,10 @@ store. It first attempts to load `WARP_PATH` (default `<CTX_PERSIST_PATH>.warp.g
 When the build was compiled without the `warp_core` tag or the metadata is missing,
 the service automatically falls back to Memvid and, finally, RediSearch.
 
+`WARP_CORE_FORCE=1` forces the CLI to include the `warp_core` build tag even when
+`CTX_STORE` stays on another backend. Conversely, `WARP_CORE_DISABLE=1` skips the
+tag, useful when debugging a misbehaving MP4/warp artefact without editing `.env`.
+
 When `CTX_STORE=memvid`, the retriever tries the Memvid MP4 artefacts first. If the
 file is absent the Go stub builds a temporary index from `CTX_DOC_DIR` by piping PNG
 frames into `ffmpeg` (configurable via `FFMPEG_PATH`). Each frame keeps a 64-pixel
@@ -254,6 +263,12 @@ default warp → memvid → redis order.
 
 The bundled `.env` now opts into Warp-Core (`CTX_STORE=warp`). Switch back to
 `redissearch` if you need the legacy behaviour during incident response.
+
+For distributed deployments mount `CTX_PERSIST_PATH`, the derived `WARP_PATH`, and
+the Memvid MP4 directory on a shared volume (NFS, Samba, FluxShare). Workers then
+load identical artefacts regardless of host. When `MEMVID_PREVIEW=1` the additional
+`*.preview.mp4` file offers a quick VLC-friendly sanity check without touching the
+lossless primary archive.
 
 ## gRPC Server
 

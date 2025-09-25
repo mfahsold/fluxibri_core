@@ -7,6 +7,7 @@ package scheduler
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 )
@@ -20,6 +21,7 @@ func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {
 	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
+	t.Cleanup(func() { _ = reg.Close() })
 	return reg
 }
 
@@ -91,5 +93,37 @@ func TestSelectNodeMissingHardwareSkips(t *testing.T) {
 	}
 	if node != "n1" {
 		t.Fatalf("expected n1, got %s", node)
+	}
+}
+
+func TestSelectNodePrefersCpuNodeForCpuJobs(t *testing.T) {
+	reg := setupRegistry(t)
+	hw := map[string]HardwareInfo{
+		"n1": {Cores: 16, MemoryGB: 32, HasGPU: false},
+		"n2": {Cores: 20, MemoryGB: 64, HasGPU: true},
+	}
+	node, err := SelectNode(reg, hw, JobRequirements{MinCores: 8, MinMemoryGB: 16})
+	if err != nil {
+		t.Fatalf("SelectNode error: %v", err)
+	}
+	if node != "n1" {
+		t.Fatalf("expected CPU node n1 for CPU workload, got %s", node)
+	}
+}
+
+func TestSelectNodeRewardsFreshHeartbeats(t *testing.T) {
+	reg := setupRegistry(t)
+	hw := map[string]HardwareInfo{
+		"n1": {Cores: 8, MemoryGB: 16},
+		"n2": {Cores: 8, MemoryGB: 16},
+	}
+	time.Sleep(150 * time.Millisecond)
+	reg.UpdateHeartbeat("n2")
+	node, err := SelectNode(reg, hw, JobRequirements{MinCores: 4, MinMemoryGB: 8})
+	if err != nil {
+		t.Fatalf("SelectNode error: %v", err)
+	}
+	if node != "n2" {
+		t.Fatalf("expected fresher node n2, got %s", node)
 	}
 }

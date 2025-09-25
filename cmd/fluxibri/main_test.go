@@ -35,3 +35,27 @@ func TestBuildDockerRedisArgs(t *testing.T) {
 	require.Equal(t, "-c", args[len(args)-2])
 	require.Contains(t, args[len(args)-1], "redis-stack-server /tmp/redis.conf")
 }
+
+func TestCollectBuildTagsIncludesWarpWhenStoreWarp(t *testing.T) {
+	t.Setenv("CTX_STORE", "warp")
+	t.Setenv("WARP_CORE_DISABLE", "")
+	t.Setenv("FLUXIBRI_BACKEND", "llama")
+	t.Setenv("VOICE_WEBRTC_ENABLED", "0")
+	tags := collectBuildTags()
+	require.Contains(t, tags, "warp_core")
+}
+
+func TestCollectBuildTagsDisableOverridesStore(t *testing.T) {
+	t.Setenv("CTX_STORE", "warp")
+	t.Setenv("WARP_CORE_DISABLE", "true")
+	tags := collectBuildTags()
+	require.NotContains(t, tags, "warp_core")
+}
+
+func TestCollectBuildTagsForceFlag(t *testing.T) {
+	t.Setenv("CTX_STORE", "redissearch")
+	t.Setenv("WARP_CORE_DISABLE", "")
+	t.Setenv("WARP_CORE_FORCE", "1")
+	tags := collectBuildTags()
+	require.Contains(t, tags, "warp_core")
+}

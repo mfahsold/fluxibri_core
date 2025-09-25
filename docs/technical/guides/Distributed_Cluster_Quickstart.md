@@ -1,7 +1,7 @@
 ---
 title: Distributed Cluster Quickstart
 summary: Bring up a controller and worker nodes with roles, overlay tips, and checks.
-updated: 2025-09-25
+updated: 2025-09-27
 ---
 
 # Distributed Cluster Quickstart
@@ -51,6 +51,20 @@ Workers automatically:
 - Register themselves in the NodeRegistry (with retry backoff) and send heartbeats.
 - Publish hardware info once at startup and then periodically.
 
+## Memvid & Warp-Core artefacts
+
+- Place `CTX_PERSIST_PATH`, the generated `*.warp.gob` metadata, and the Memvid
+  MP4 directory on storage that every node can reach (FluxShare, NFS, SMB, etc.).
+  Shared paths avoid rebuilding the index on each worker and keep retrieval
+  consistent with the controller’s state.
+- Set `MEMVID_PREVIEW=1` (or `MEMVID_PREVIEW_PATH`) when you want a
+  playback-friendly copy (`*.preview.mp4`) for quick VLC inspections. The
+  original `*.warp.mp4` remains lossless for Warp-Core while the preview helps
+  validate that documents propagated correctly across the cluster.
+- The CLI automatically compiles services with the `warp_core` build tag when
+  `CTX_STORE=warp`. Use `WARP_CORE_FORCE=1` to override profiles temporarily or
+  `WARP_CORE_DISABLE=1` to debug legacy fallbacks.
+
 ## Step 3 — Verify
 
 On the controller, list active nodes and their recent heartbeats:
@@ -80,4 +94,3 @@ Or via the CLI TUI:
 
 Takeaway: With controller/worker roles and the registry’s heartbeats in place,
 you can scale out across a few machines today and evolve to discovery on an overlay later.
-

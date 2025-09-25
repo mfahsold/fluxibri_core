@@ -275,6 +275,46 @@ func TestLoadFailsOnSegmentHashMismatch(t *testing.T) {
 	}
 }
 
+func TestRefineUsesCbCrForOrdering(t *testing.T) {
+	store := &Store{
+		mean:    []float64{0, 0},
+		u1:      []float64{1, 0},
+		u2:      []float64{0, 1},
+		indexY: []float32{0, 0, 0},
+		cbcrLocal: [][2]float32{
+			{0, 0},
+			{1, 0},
+			{-1, 0},
+		},
+	}
+	store.rebuildSortedIndex()
+	ids := []int{0, 1, 2}
+	res, err := store.Refine([]float32{0, 1}, ids, 1)
+	if err != nil {
+		t.Fatalf("refine err: %v", err)
+	}
+	if len(res) != 1 || res[0] != 1 {
+		t.Fatalf("expected residual-driven reorder, got %v", res)
+	}
+}
+
+func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
+	store := &Store{
+		mean:    []float64{0},
+		u1:      []float64{1},
+		indexY: []float32{-1, 1},
+	}
+	store.rebuildSortedIndex()
+	ids := []int{1, 0}
+	res, err := store.Refine([]float32{0}, ids, 2)
+	if err != nil {
+		t.Fatalf("refine err: %v", err)
+	}
+	if len(res) != 2 || res[0] != 1 || res[1] != 0 {
+		t.Fatalf("expected original order, got %v", res)
+	}
+}
+
 type fakeMemvidStore struct {
 	dir      string
 	video    string

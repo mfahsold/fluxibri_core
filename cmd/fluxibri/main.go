@@ -523,25 +523,55 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 	return startProcess(cmd)
 }
 
+func collectBuildTags() []string {
+	tags := make([]string, 0, 4)
+	add := func(tag string) {
+		for _, existing := range tags {
+			if existing == tag {
+				return
+			}
+		}
+		tags = append(tags, tag)
+	}
+
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXIBRI_BACKEND"))) {
+	case "onnx":
+		add("onnx")
+	case "bitnet":
+		add("bitnet")
+	case "", "llama.cpp", "llama":
+		add("llama")
+	}
+
+	if shouldEnableWarpCore() {
+		add("warp_core")
+	}
+
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
+		add("webrtc")
+	}
+
+	return tags
+}
+
+func shouldEnableWarpCore() bool {
+	if disable := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_CORE_DISABLE"))); disable == "1" || disable == "true" {
+		return false
+	}
+	force := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_CORE_FORCE")))
+	if force == "1" || force == "true" || force == "enable" {
+		return true
+	}
+	store := strings.ToLower(strings.TrimSpace(os.Getenv("CTX_STORE")))
+	return store == "warp"
+}
+
 // buildOrRunBinary builds a sub-command into build/<name> and runs it. This
 // avoids first-run compile stalls for long-lived services (retriever,
 // orchestrator, worker). Falls back to `go run` when build fails to keep
 // behavior compatible.
 func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-	// Determine tags based on backend
-	var tags []string
-	switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
-	case "onnx":
-		tags = append(tags, "onnx")
-	case "", "llama.cpp", "llama":
-		tags = append(tags, "llama")
-	case "bitnet":
-		tags = append(tags, "bitnet")
-	}
-	// Enable WebRTC build features when requested so voice_service can bridge WebRTC
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
-		tags = append(tags, "webrtc")
-	}
+	tags := collectBuildTags()
 	base := filepath.Base(subCmd)
 	outDir := filepath.Join("build")
 	_ = os.MkdirAll(outDir, 0o755)

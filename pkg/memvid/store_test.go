@@ -130,3 +130,43 @@ func TestWriteSegmentsPropagatesWriterError(t *testing.T) {
 		t.Fatalf("expected error from writeSegments")
 	}
 }
+
+func TestPreviewEnabledFlags(t *testing.T) {
+	t.Run("preview flag", func(t *testing.T) {
+		t.Setenv("MEMVID_PREVIEW", "1")
+		t.Setenv("MEMVID_PREVIEW_DISABLE", "")
+		if !previewEnabled() {
+			t.Fatalf("expected preview to be enabled")
+		}
+	})
+	t.Run("disable overrides", func(t *testing.T) {
+		t.Setenv("MEMVID_PREVIEW", "1")
+		t.Setenv("MEMVID_PREVIEW_DISABLE", "true")
+		if previewEnabled() {
+			t.Fatalf("expected preview to be disabled")
+		}
+	})
+	t.Run("path implies preview", func(t *testing.T) {
+		t.Setenv("MEMVID_PREVIEW", "0")
+		t.Setenv("MEMVID_PREVIEW_DISABLE", "")
+		t.Setenv("MEMVID_PREVIEW_PATH", "/tmp/preview.mp4")
+		if !previewEnabled() {
+			t.Fatalf("expected preview to be enabled via explicit path")
+		}
+	})
+}
+
+func TestPreviewOutputPath(t *testing.T) {
+	t.Run("explicit path", func(t *testing.T) {
+		t.Setenv("MEMVID_PREVIEW_PATH", "/tmp/custom.mp4")
+		if got := previewOutputPath("video.mp4"); got != "/tmp/custom.mp4" {
+			t.Fatalf("expected explicit preview path, got %q", got)
+		}
+	})
+	t.Run("default suffix", func(t *testing.T) {
+		t.Setenv("MEMVID_PREVIEW_PATH", "")
+		if got := previewOutputPath("video.mp4"); got != "video.mp4.preview.mp4" {
+			t.Fatalf("expected default suffix, got %q", got)
+		}
+	})
+}

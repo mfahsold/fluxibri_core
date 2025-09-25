@@ -42,9 +42,10 @@ need ffmpeg || true
 # Prefer using the Go-native check when available
 run_cli_check() {
   if [[ -x ./fluxibri ]]; then
-    ./fluxibri check --strict -v || return 1
+    # Redirect stdin so the check stays non-interactive (no install prompt)
+    ./fluxibri check --strict -v </dev/null || return 1
   else
-    go run ./cmd/fluxibri check --strict -v || return 1
+    go run ./cmd/fluxibri check --strict -v </dev/null || return 1
   fi
 }
 
