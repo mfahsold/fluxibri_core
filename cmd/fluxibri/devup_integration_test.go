@@ -112,7 +112,7 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; trap "kill 
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	defer os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build"))
 
-	runDevUp(false)
+	runDevUp(false, nil, 0)
 
 	orchPort, _ := strconv.Atoi(os.Getenv("ORCHESTRATOR_GRPC_PORT"))
 	retrPort, _ := strconv.Atoi(os.Getenv("RETRIEVER_PORT"))

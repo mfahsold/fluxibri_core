@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-25
+updated: 2025-10-01
 ---
 
 # Quickstart Installation Guide
@@ -14,8 +14,9 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 
 - **Modelle & Hugging Face:** Quickstart normalisiert `.env`/`.env.local` automatisch, expandiert Pfade wie `/fluxibri-models/...` zu `$HOME/fluxibri-models/...` und lädt die in `SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw. referenzierten Dateien inklusive `/resolve/main/<Datei>`-Suffix herunter. Nach erfolgreichem Download übernimmt der Orchestrator diese lokalen Pfade; es sind keine zusätzlichen Curl-Befehle mehr nötig.
 - **Whisper & Voice:** Das Skript richtet Whisper Mini (Binary + Modell) repo-lokal ein und exportiert `WHISPER_BIN`/`WHISPER_MODEL_PATH` für spätere Runs.
-- **Orchestrator Sync:** Sollte ein Modell fehlen, nutzt der Orchestrator nun dieselben normalisierten Pfade. Erfolgt dennoch ein Remote-Fetch, greifen dieselben Token- und Registry-Regeln wie im Quickstart.
+- **Orchestrator Sync:** Quickstart führt nach dem Download `fluxibri model ensure` aus, berechnet so die SHA256-Digests der konfigurierten Modelle und schreibt sie in das lokale Cache-Verzeichnis. Der Orchestrator übernimmt dieselben Pfade und startet sofort; die periodische Modell-Synchronisation läuft nur noch im Hintergrund und blockiert den gRPC-Boot nicht mehr.
 - **HF-Token-Prüfung:** `check_hf_login` verifiziert `HF_TOKEN`/`HUGGINGFACE_TOKEN` vor dem ersten Download. Fehlende oder ungültige Tokens werden früh gemeldet.
+- **Lokaler phi-mini Stub:** Quickstart startet automatisch `cmd/phi_mini_embed_server`, wenn `CTX_STORE=warp` und kein `PHI_MINI_ENDPOINT` gesetzt ist. Der Preflight prüft `/healthz` und schickt einen kurzen Embed-Ping, damit Warp-Core Warmups out-of-the-box mit echten Vektoren laufen; setzen Sie eine eigene URL oder `PHI_MINI_STUB_DISABLE=1`, wenn ein produktiver Embed-Service verfügbar ist.
 
 Diese Schritte wurden im Build-Log `logs/quickstart_20250925-182507.log` und beim anschließenden `./fluxibri up` validiert.
 
@@ -43,6 +44,12 @@ fluxibri up
 # Headless (nicht-interaktiv)
 fluxibri up --non-interactive
 ```
+
+> Hinweis: Sowohl Quickstart als auch `fluxibri up` starten automatisch den
+> lokalen phi-mini Stub, wenn `CTX_STORE=warp` gesetzt ist und kein
+> `PHI_MINI_ENDPOINT` konfiguriert wurde. Setzen Sie `PHI_MINI_ENDPOINT`
+> (oder `PHI_MINI_STUB_DISABLE=1`), um einen produktiven Embedding-Dienst zu
+> verwenden.
 
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 

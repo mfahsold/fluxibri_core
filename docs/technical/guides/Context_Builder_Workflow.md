@@ -56,6 +56,12 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    go run ./cmd/phi_mini_embed_server --addr :9002
    export PHI_MINI_ENDPOINT=http://localhost:9002
    ```
+
+   Quickstart (`scripts/bootstrap/quickstart.sh`) and `fluxibri up` start this
+   stub automatically whenever `CTX_STORE=warp` and `PHI_MINI_ENDPOINT` is unset.
+   Override the behaviour with `PHI_MINI_ENDPOINT=<https://phi-mini.example.com>`
+   to point at a production embedding service or set `PHI_MINI_STUB_DISABLE=1`
+   when you want to manage the endpoint yourself.
    Enable `MEMVID_PREVIEW=1` (or set `MEMVID_PREVIEW_PATH`) to emit an additional
    playback-friendly `*.preview.mp4` beside the lossless Memvid archive. The
    preview transcode makes spot-checks via VLC or mpv straightforward while the

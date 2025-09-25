@@ -26,6 +26,73 @@ export CACHE_LOCAL="${CACHE_LOCAL:-1}"
 
 flux_silence_mise
 
+phi_stub_pid=""
+
+cleanup_phi_stub() {
+  if [[ -n "${phi_stub_pid:-}" ]]; then
+    if kill -0 "$phi_stub_pid" >/dev/null 2>&1; then
+      kill "$phi_stub_pid" >/dev/null 2>&1 || true
+    fi
+    wait "$phi_stub_pid" 2>/dev/null || true
+    phi_stub_pid=""
+  fi
+}
+
+start_phi_stub_if_needed() {
+  local store="${CTX_STORE:-}"
+  store="${store,,}"
+  local disable="${PHI_MINI_STUB_DISABLE:-}"
+  disable="${disable,,}"
+  if [[ "$disable" == "1" || "$disable" == "true" ]]; then
+    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    fi
+    return
+  fi
+  if [[ "$store" != "warp" ]]; then
+    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    fi
+    return
+  fi
+  if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+    export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    return
+  fi
+
+  local port="${PHI_MINI_STUB_PORT:-8123}"
+  if ! flux_port_is_free "$port"; then
+    port="$(flux_find_free_port)"
+  fi
+  if [[ -z "$port" ]]; then
+    flux_log_warn "Unable to determine a free port for phi-mini stub"
+    return
+  fi
+
+  local addr="http://127.0.0.1:${port}"
+  flux_ensure_dir logs
+  local stub_log="logs/phi_mini_stub_$(date +%Y%m%d-%H%M%S).log"
+  flux_log_info "Starting phi-mini stub on ${addr} (log: ${stub_log})"
+
+  (
+    cd "$(qs_repo_root)"
+    go run ./cmd/phi_mini_embed_server --addr ":${port}"
+  ) >"${stub_log}" 2>&1 &
+  phi_stub_pid=$!
+
+  if ! flux_wait_for_http "${addr}/healthz" 15; then
+    flux_log_warn "phi-mini stub failed to start (see ${stub_log})"
+    cleanup_phi_stub
+    return
+  fi
+
+  export PHI_MINI_ENDPOINT="$addr"
+  export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$addr}"
+  flux_log_info "Using phi-mini stub at ${addr}"
+}
+
+trap cleanup_phi_stub EXIT
+
 # Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
 # Default: auto-delegate when a sane task runner exists (devcontainer or make)
 # unless explicitly disabled via QUICKSTART_NO_DELEGATE=1 or --no-delegate.
@@ -522,6 +589,7 @@ repo_root="$(qs_repo_root)"
 flux_load_dotenv "$repo_root/.env"
 flux_load_dotenv "$repo_root/.env.local"
 normalize_model_env
+start_phi_stub_if_needed
 check_hf_login || true
 
 prepare_sources=(

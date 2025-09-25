@@ -1,7 +1,7 @@
 ---
 title: TUI Preflight
 summary: Minimal manual prep before launching the Fluxibri TUI.
-updated: 2025-09-25
+updated: 2025-09-30
 ---
 
 _A hummingbird smooths its feathers before the sprint._
@@ -18,6 +18,7 @@ _A nimble hover lines up the runway._
 
 - Run `scripts/checks/tui_preflight.sh` (or `make tui-preflight`) to verify that the CLI binary, llama libraries, `.env`, and `local_env/llama_env.sh` exist before launch. Provisioning and installs stay in Quickstart.
 - When `CTX_STORE=warp` is set, preflight seeds minimal context documents (if absent) and warms a Warp‑Core index (`go run ./cmd/context_builder` with `CTX_BUILD_WARP=1`) so the first TUI run starts with a ready index.
+- The preflight helper now auto-starts the local phi-mini stub (`cmd/phi_mini_embed_server`) when no `PHI_MINI_ENDPOINT` is configured and confirms readiness via `/healthz`. Set `PHI_MINI_ENDPOINT` or `PHI_MINI_STUB_DISABLE=1` to use a dedicated embedding service instead.
 - Prefer staying in Go land? `fluxibri up --preflight` performs the same verification before the menu appears; pair it with `--quick` for a one-command Quick Up or `--preflight-only` to stop after preparation.
 - The script logs to `logs/tui_preflight_<timestamp>.log`, teeing output to the terminal for quick review.
 

@@ -304,11 +304,17 @@ generate self-signed certs. Integration tests rely on the resulting files.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Use `cmd/phi_mini_embed_server` for a local stub. |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Quickstart/`fluxibri up` launch the local stub automatically when unset. |
+| `PHI_MINI_STUB_DISABLE`     | Set to `1`/`true` to skip starting the local phi-mini stub even when `CTX_STORE=warp`. |
+| `PHI_MINI_STUB_PORT`        | Override the listening port for the local phi-mini stub (default `8123`). |
 
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL
 for each segment once the endpoint is present.
+
+When you deploy a production-grade embedding service, set `PHI_MINI_ENDPOINT`
+before running Quickstart or `fluxibri up` (or export
+`PHI_MINI_STUB_DISABLE=1`) so the automation skips the local stub.
 
 ## Voice worker
 

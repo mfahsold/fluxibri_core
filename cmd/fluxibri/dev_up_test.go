@@ -31,7 +31,7 @@ func TestDevUpLoadsEnv(t *testing.T) {
 	require.NoError(t, config.LoadAll())
 	viper.Set("DEVUP_TEST", "init")
 
-	runDevUp(false)
+	runDevUp(false, nil, 0)
 
 	if got := os.Getenv("REDIS_HOST"); got != "1.2.3.4" {
 		t.Fatalf("env not loaded: %q", got)

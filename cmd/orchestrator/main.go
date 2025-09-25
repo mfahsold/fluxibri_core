@@ -361,6 +361,9 @@ func syncModels(specs []modelSpec, registry string, digests map[string]string) {
 
 func startModelSync(specs []modelSpec, registry string, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
+	if len(specs) == 0 {
+		return cancel
+	}
 	digests := make(map[string]string)
 	// If no HF token is available and specs target Hugging Face, skip sync to
 	// avoid repeated 401 noise. Users can run 'fluxibri model env --download'
@@ -387,8 +390,9 @@ func startModelSync(specs []modelSpec, registry string, interval time.Duration) 
 		}
 	}
 	check := func() { syncModels(specs, registry, digests) }
-	check()
 	go func() {
+		// Run the initial sync in the background so orchestrator startup is not blocked
+		check()
 		t := time.NewTicker(interval)
 		defer t.Stop()
 		for {
