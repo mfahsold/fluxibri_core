@@ -25,8 +25,12 @@ func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) 
 	t.Helper()
 	l := bufconn.Listen(bufSize)
 	os.Setenv("NODES_FILE", nodesFile)
+	t.Setenv("NODE_REGISTRY_BACKEND", "file")
 	s := grpc.NewServer()
-	svc := NewService()
+	svc, err := NewService()
+	if err != nil {
+		t.Fatalf("new service: %v", err)
+	}
 	pb.RegisterNodeRegistryServer(s, svc)
 	go func() {
 		_ = s.Serve(l)

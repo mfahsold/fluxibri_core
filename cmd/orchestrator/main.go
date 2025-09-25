@@ -193,7 +193,10 @@ func RunE() error {
 	opts = append(opts, grpc.KeepaliveParams(keepalive.ServerParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
-	nrSvc := noderegistry.NewService()
+	nrSvc, err := noderegistry.NewService()
+	if err != nil {
+		return fmt.Errorf("init node registry: %w", err)
+	}
 	srv, err := orchestratorpkg.NewServer(nrSvc.Registry(), retrCreds)
 	if err != nil {
 		return fmt.Errorf("init server: %w", err)

@@ -97,30 +97,11 @@ type Server struct {
 
 // NewServer creates a Server using environment configuration.
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
-	var rOpts *redis.Options
-	var err error
-	if u := config.RedisURL(); u != "" {
-		rOpts, err = redis.ParseURL(u)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		rOpts = &redis.Options{
-			Addr: config.RedisAddr(),
-			DB:   viper.GetInt("REDIS_DB"),
-		}
+	opts, err := config.RedisOptions()
+	if err != nil {
+		return nil, err
 	}
-	// Respect REDIS_PASSWORD when using host:port configuration
-	if rOpts.Password == "" {
-		if pw := viper.GetString("REDIS_PASSWORD"); pw != "" {
-			rOpts.Password = pw
-		} else if pw := os.Getenv("REDIS_PASSWORD"); pw != "" {
-			rOpts.Password = pw
-		}
-	}
-	rOpts.PoolSize = config.RedisPoolSize()
-	rOpts.PoolTimeout = config.RedisPoolTimeout()
-	rdb := redis.NewClient(rOpts)
+	rdb := redis.NewClient(opts)
 	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	if err := rdb.Ping(c).Err(); err != nil {
 		cancel()

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-27
+updated: 2025-09-28
 ---
 
 ## Changelog
@@ -20,6 +20,7 @@ updated: 2025-09-27
 - Changed: Warp-Core store now maintains a sorted Y-index for O(log N + K) lookups, stores residuals as binary blobs, and refines results directly in PCA space to avoid full vector reconstruction. (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
 - Changed: Warp-Core now records per-embedding residual norms, surfaces residual-aware distance bounds, and feeds RetrieveTokens with refinement budgets so schedulers can gate PCA truncation error. (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)
 - Changed: Warp-Core retriever auto-refine now inspects residual bounds with a configurable margin so chroma reranks only fire when Y-only distances lack certainty, and warp_core tests cover the heuristics. (`pkg/retriever/warp_backend.go`, `pkg/retriever/warp_backend_core_test.go`) (Refs AGENTS.md)
+- Changed: NodeRegistry can now back onto Redis with heartbeat TTLs or stay on the legacy YAML files. `NODE_REGISTRY_BACKEND`/`NODE_REGISTRY_TTL[_SEC]` drive the choice, the orchestrator reuses shared Redis options, and the guide documents both flows. (`cmd/orchestrator/main.go`, `pkg/config/config.go`, `pkg/noderegistry/factory.go`, `pkg/orchestrator/server.go`, `docs/technical/guides/NodeRegistry.md`) (Refs AGENTS.md)
 - Changed: CLI auto-enables the `warp_core` build tag when `CTX_STORE=warp` and adds `WARP_CORE_FORCE`/`WARP_CORE_DISABLE` overrides for rollouts. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`) (Refs AGENTS.md)
 - DX: Memvid can now emit a playback-friendly preview (`*.preview.mp4`) via the `MEMVID_PREVIEW*` envs, and the distributed quickstart documents how to share Warp-Core artefacts across nodes. (`pkg/memvid/store.go`, `pkg/memvid/store_test.go`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Context_Builder_Workflow.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
 - Tests: Weighted node selection balances CPU/memory headroom, GPU availability, and heartbeat recency, while Warp-Core refine regression tests guard the Cb/Cr math called out in the repository analysis. (`pkg/scheduler/scheduler.go`, `pkg/scheduler/scheduler_test.go`, `pkg/warpstore/store_test.go`) (Refs AGENTS.md)

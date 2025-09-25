@@ -8,7 +8,16 @@ updated: 2025-09-25
 
 ## Übersicht
 
-Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig automatisierte Installation auf einem frischen Ubuntu-System. Ab sofort werden fehlende Abhängigkeiten standardmäßig automatisch erkannt und installiert. Der Schalter `--with-install` bleibt kompatibel, ist aber optional; verwenden Sie `--no-install`, um nur Prüfungen auszuführen.
+Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig automatisierte Installation auf einem frischen Ubuntu-System. Seit dem 25. September 2025 ist der komplette Pfad von der Provisionierung bis zur TUI als „Quickstart Stable“ validiert: Vorbereitung, Build, TUI-Preflight und anschließender `fluxibri up`-Start laufen ohne manuelle Nacharbeiten durch. Fehlende Abhängigkeiten werden standardmäßig automatisch erkannt und installiert. Der Schalter `--with-install` bleibt kompatibel, ist aber optional; verwenden Sie `--no-install`, um nur Prüfungen auszuführen.
+
+### Was „Quickstart Stable“ umfasst
+
+- **Modelle & Hugging Face:** Quickstart normalisiert `.env`/`.env.local` automatisch, expandiert Pfade wie `/fluxibri-models/...` zu `$HOME/fluxibri-models/...` und lädt die in `SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw. referenzierten Dateien inklusive `/resolve/main/<Datei>`-Suffix herunter. Nach erfolgreichem Download übernimmt der Orchestrator diese lokalen Pfade; es sind keine zusätzlichen Curl-Befehle mehr nötig.
+- **Whisper & Voice:** Das Skript richtet Whisper Mini (Binary + Modell) repo-lokal ein und exportiert `WHISPER_BIN`/`WHISPER_MODEL_PATH` für spätere Runs.
+- **Orchestrator Sync:** Sollte ein Modell fehlen, nutzt der Orchestrator nun dieselben normalisierten Pfade. Erfolgt dennoch ein Remote-Fetch, greifen dieselben Token- und Registry-Regeln wie im Quickstart.
+- **HF-Token-Prüfung:** `check_hf_login` verifiziert `HF_TOKEN`/`HUGGINGFACE_TOKEN` vor dem ersten Download. Fehlende oder ungültige Tokens werden früh gemeldet.
+
+Diese Schritte wurden im Build-Log `logs/quickstart_20250925-182507.log` und beim anschließenden `./fluxibri up` validiert.
 
 ## Automatische Installation
 
@@ -41,7 +50,7 @@ Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmak
 ./scripts/bootstrap/install_system_prereqs.sh --dry-run
 ```
 
-Sobald die Systempakete bereitstehen, lädt Quickstart automatisch die in `.env` konfigurierten Hugging-Face-Modelle (`SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw.) herunter. Fehlen Konfigurationswerte wie `HF_TOKEN` oder die Zielpfade (`SMALL_MODEL_PATH`), erscheint ein Hinweis mit den noch offenen Variablen. Sie können den Download jederzeit separat anstoßen:
+Sobald die Systempakete bereitstehen, lädt Quickstart automatisch die in `.env` konfigurierten Hugging-Face-Modelle (`SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw.) herunter. Dabei werden relative Repositorien (`google/gemma-2b`) automatisch zu direkten Download-URLs (`https://huggingface.co/google/gemma-2b/resolve/main/<Datei>?download=1`) erweitert. Fehlen Konfigurationswerte wie `HF_TOKEN` oder die Zielpfade (`SMALL_MODEL_PATH`), erscheint ein Hinweis mit den noch offenen Variablen. Sie können den Download jederzeit separat anstoßen:
 
 ```bash
 go run ./cmd/download_models_env --download

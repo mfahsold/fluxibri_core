@@ -1,17 +1,40 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 
 # Node Registry
 
-Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP, tier and model inventory in addition to the optional MAC.
+The orchestrator keeps a roster of workers so it can route jobs to the right node. Each entry captures the node name, IP, MAC (optional), tier, advertised models and whether warm caches are ready. Hardware information is tracked alongside the roster and exposed via the same gRPC service.
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP, tier, advertised models and—when available—MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP/MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
-Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
+## Backends
 
-A snippet of the file shows the expected format. Here each worker spreads its wings on a separate loopback address:
+Set `NODE_REGISTRY_BACKEND` to choose where the registry is stored:
+
+- `redis` – recommended for distributed and production deployments. Entries live in Redis with per-node TTLs that heartbeats refresh automatically. The orchestrator, scheduler and workers share the same Redis deployment they already use for queues and context indices.
+- `file` – the legacy local fallback (default). The registry persists to `infra/nodes.yaml`, and hardware details land in `infra/hardware.yaml`.
+
+Heartbeats expire after 45 seconds unless you override the duration with `NODE_REGISTRY_TTL_SEC` (seconds) or `NODE_REGISTRY_TTL` (Go duration strings such as `90s`). Both backends continue to validate duplicate IP/MAC pairs and surface errors through the gRPC API.
+
+### Redis backend (recommended)
+
+With `NODE_REGISTRY_BACKEND=redis` the service writes each node to a hash key `node:<name>`, stores the latest heartbeat timestamp, and sets a TTL key `node:<name>:hb`. The helper hashes `node:ips` and `node:macs` prevent duplicate addresses, while hardware payloads are cached under `hardware:<name>`. Heartbeats refresh both the TTL and the stored `last_seen` value so `ActiveSince` queries reflect real activity.
+
+To tune expiry you can add the following to your `.env`:
+
+```bash
+NODE_REGISTRY_BACKEND=redis
+NODE_REGISTRY_TTL_SEC=90
+```
+
+Hardware updates remain available via `GetHardwareInfo`/`ListHardwareInfo`; the data is stored as JSON blobs. Use `redis-cli --scan --pattern 'node:*'` when you need to inspect the live state for debugging.
+
+### File backend (local fallback)
+
+When `NODE_REGISTRY_BACKEND=file` (default), the orchestrator reads `infra/nodes.yaml`, mirrors the content in memory, and watches the file for changes. Hardware details stay in `infra/hardware.yaml`. Go 1.24’s Swiss Table implementation keeps the in-memory maps fast even as the inventory grows. Entries removed from the YAML vanish on the next reload and parse errors identify the offending file.
+
+The expected YAML format looks like this (each worker binds to its own loopback address in the example):
 
 ```yaml
 orchestrator:
@@ -38,26 +61,18 @@ energy_manager:
   mac: "00:11:22:33:44:55"
 ```
 
-The `mac` field is optional. Leave it blank (`mac: ""`) if a device has no
-reliable MAC address. `tier` identifies the scheduling class (`pico`, `micro`,
-`small`, `big`, `large`, …), `models` lists the primary weights available on
-the node, and `warm_cache` advertises whether the model and retrieval caches
-are ready.
+The `mac` field is optional—leave it blank (`mac: ""`) if a device lacks a reliable address. `tier` identifies the scheduling class (`pico`, `micro`, `small`, `big`, `large`, …), `models` lists the primary weights staged on the node, and `warm_cache` advertises whether the model and retrieval caches are ready.
 
-All nodes appear in this file. Each worker reaches the orchestrator
-via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
-These settings live in the `.env` and are not stored in `nodes.yaml`.
-See [Environment Variables](Environment.md) for a full list of configuration options.
+You can adjust the file locations with the following `.env` entries:
 
-When several workers roost on a single machine they still need their own
-identities. Set `NODE_IP` for each process and mirror that address in
-`infra/nodes.yaml` so the orchestrator recognises every bird individually.
+```bash
+NODES_FILE=/home/user/custom_nodes.yaml
+HARDWARE_FILE=/home/user/hardware.yaml
+```
 
-Node names are free form. Set `WORKER_NAME` on each node to override the
-default name baked into the worker binaries. The orchestrator reads this list
-as a plain inventory and assigns roles dynamically based on the current
-workload. Updated configurations are written back to the same file so the
-inventory stays consistent across restarts.
+Run `go run ./scripts/validate_nodes.go` (the same check used by `fluxibri devstack`) to catch duplicate IPs or MACs before restarting the stack.
+
+Each worker still connects to the orchestrator via `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT`. When multiple workers share a machine, assign unique loopback aliases via `NODE_IP` so the orchestrator can distinguish them. Override the default binary name with `WORKER_NAME` if you want human-friendly entries in either backend.
 
 ## gRPC API
 

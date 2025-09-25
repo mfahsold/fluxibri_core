@@ -106,6 +106,50 @@ func TestHardwareFileDefault(t *testing.T) {
 	}
 }
 
+func TestNodeRegistryBackendDefault(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if NodeRegistryBackend() != "file" {
+		t.Fatalf("expected default backend 'file', got %s", NodeRegistryBackend())
+	}
+}
+
+func TestNodeRegistryBackendEnv(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
+	Load()
+	if NodeRegistryBackend() != "redis" {
+		t.Fatalf("expected backend redis, got %s", NodeRegistryBackend())
+	}
+}
+
+func TestNodeRegistryTTLDefaultAndOverride(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if NodeRegistryTTL() != 45*time.Second {
+		t.Fatalf("default ttl %v", NodeRegistryTTL())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("NODE_REGISTRY_TTL_SEC", "120")
+	Load()
+	if NodeRegistryTTL() != 120*time.Second {
+		t.Fatalf("ttl override %v", NodeRegistryTTL())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("NODE_REGISTRY_TTL", "30s")
+	Load()
+	if NodeRegistryTTL() != 30*time.Second {
+		t.Fatalf("duration ttl %v", NodeRegistryTTL())
+	}
+}
+
 func TestJobTimeoutEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
@@ -163,6 +207,36 @@ func TestRedisPoolTimeoutEnv(t *testing.T) {
 	Load()
 	if RedisPoolTimeout() != 150*time.Millisecond {
 		t.Fatalf("pool timeout %v", RedisPoolTimeout())
+	}
+}
+
+func TestRedisOptionsFromURL(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_URL", "redis://user:pw@localhost:6380/2")
+	Load()
+	opts, err := RedisOptions()
+	if err != nil {
+		t.Fatalf("RedisOptions: %v", err)
+	}
+	if opts.Addr != "localhost:6380" || opts.Password != "pw" || opts.DB != 2 {
+		t.Fatalf("unexpected options %+v", opts)
+	}
+}
+
+func TestRedisOptionsHostPort(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_HOST", "10.0.0.5")
+	t.Setenv("REDIS_PORT", "6390")
+	t.Setenv("REDIS_PASSWORD", "secret")
+	Load()
+	opts, err := RedisOptions()
+	if err != nil {
+		t.Fatalf("RedisOptions: %v", err)
+	}
+	if opts.Addr != "10.0.0.5:6390" || opts.Password != "secret" {
+		t.Fatalf("unexpected host options %+v", opts)
 	}
 }
 
