@@ -7,7 +7,6 @@ package warpstore
 import (
 	"bufio"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/gob"
 	"encoding/hex"
@@ -35,12 +34,12 @@ type Store struct {
 	indexPath  string
 	indexHash  string
 
-	mean   []float64
-	u1     []float64
-	u2     []float64
-	u3     []float64
-	indexY []float32
-	sortedY []float32
+	mean      []float64
+	u1        []float64
+	u2        []float64
+	u3        []float64
+	indexY    []float32
+	sortedY   []float32
 	sortedIDs []int
 
 	cbcrLocal [][2]float32
@@ -243,10 +242,10 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 		return [2]float32{}, errors.New("warpstore: residuals unavailable")
 	}
 	seg := s.memvid.Segment(id)
-	if strings.TrimSpace(seg) == "" {
+	if len(seg) == 0 {
 		return [2]float32{}, fmt.Errorf("warpstore: empty residual for id %d", id)
 	}
-	pair, err := decodeResidual(seg)
+	pair, err := decodeResidual([]byte(seg))
 	if err != nil {
 		return [2]float32{}, err
 	}
@@ -280,8 +279,8 @@ func persistResidualsToMemvid(segmentDir, videoPath string, pairs [][2]float32) 
 		return nil, err
 	}
 	for i, pair := range pairs {
-		file := filepath.Join(segmentDir, fmt.Sprintf("%09d.txt", i))
-		if err := os.WriteFile(file, []byte(encodeResidual(pair)), 0o600); err != nil {
+		file := filepath.Join(segmentDir, fmt.Sprintf("%09d.bin", i))
+		if err := os.WriteFile(file, encodeResidual(pair), 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -444,7 +443,6 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	// If we can't decode residuals, return the original ordering truncated to k.
 	if s.cbcrLocal == nil && !s.memvidUsed {
 		if k > len(ids) {
 			k = len(ids)
@@ -453,11 +451,9 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 		copy(out, ids[:k])
 		return out, nil
 	}
-	// Precompute query vector as float64 for stability.
-	q := make([]float64, len(query))
-	for i, v := range query {
-		q[i] = float64(v)
-	}
+	yq, cbq, crq := s.projectComponents(query)
+	useCb := len(s.u2) > 0
+	useCr := len(s.u3) > 0
 	type pair struct {
 		id int
 		d  float64
@@ -467,14 +463,20 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 		if id < 0 || id >= len(s.indexY) {
 			continue
 		}
-		e := s.Decode(id)
-		if e == nil {
-			continue
-		}
-		var d2 float64
-		for i := 0; i < len(e) && i < len(q); i++ {
-			dv := float64(e[i]) - q[i]
-			d2 += dv * dv
+		dy := s.indexY[id] - yq
+		d2 := float64(dy * dy)
+		if useCb || useCr {
+			pairCbCr, err := s.getCbCr(id)
+			if err == nil {
+				if useCb {
+					dcb := pairCbCr[0] - cbq
+					d2 += float64(dcb * dcb)
+				}
+				if useCr {
+					dcr := pairCbCr[1] - crq
+					d2 += float64(dcr * dcr)
+				}
+			}
 		}
 		scored = append(scored, pair{id: id, d: d2})
 	}
@@ -732,6 +734,7 @@ func Load(path string) (*Store, error) {
 	if s.cbcrLocal == nil && !s.memvidUsed {
 		return nil, errors.New("warpstore: no residual data available after load")
 	}
+	s.rebuildSortedIndex()
 	return s, nil
 }
 
@@ -908,18 +911,14 @@ func computeSegmentHash(dir string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-func encodeResidual(pair [2]float32) string {
+func encodeResidual(pair [2]float32) []byte {
 	buf := make([]byte, 8)
 	binary.LittleEndian.PutUint32(buf[0:4], math.Float32bits(pair[0]))
 	binary.LittleEndian.PutUint32(buf[4:8], math.Float32bits(pair[1]))
-	return base64.StdEncoding.EncodeToString(buf)
+	return buf
 }
 
-func decodeResidual(text string) ([2]float32, error) {
-	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(text))
-	if err != nil {
-		return [2]float32{}, err
-	}
+func decodeResidual(data []byte) ([2]float32, error) {
 	if len(data) < 8 {
 		return [2]float32{}, errors.New("warpstore: residual payload too short")
 	}

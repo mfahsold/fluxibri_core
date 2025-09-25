@@ -12,7 +12,6 @@ package warpstore
 // CPU refine while reporting usedGPU=false so callers know this is not active.
 
 func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error) {
-    out, err := s.Refine(query, ids, k)
-    return out, false, err
+	out, err := s.Refine(query, ids, k)
+	return out, false, err
 }
-

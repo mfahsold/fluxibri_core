@@ -165,7 +165,7 @@ func TestBuildWithMemvidPersistsResiduals(t *testing.T) {
 	}
 	for i := range embeds {
 		seg := fake.Segment(i)
-		if _, err := decodeResidual(seg); err != nil {
+		if _, err := decodeResidual([]byte(seg)); err != nil {
 			t.Fatalf("segment %d failed to decode: %v", i, err)
 		}
 	}

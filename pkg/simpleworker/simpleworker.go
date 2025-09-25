@@ -25,7 +25,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
+    "google.golang.org/grpc/keepalive"
+    grpcbackoff "google.golang.org/grpc/backoff"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -362,7 +363,10 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 		)
 	}
-	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
+        // Apply gentle reconnect backoff so workers survive orchestrator restarts gracefully.
+        cp := grpc.ConnectParams{Backoff: grpcbackoff.Config{BaseDelay: 500 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second}, MinConnectTimeout: 5 * time.Second}
+        opts = append(opts, grpc.WithConnectParams(cp))
+        conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
@@ -684,18 +688,36 @@ func loadAdapter(path string) (lora.Adapter, error) {
 // registerNode sends node details to the orchestrator. Set NODE_IP to
 // override the detected address when auto-detection fails.
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
-	ip := os.Getenv("NODE_IP")
-	if ip == "" {
-		ip = workerutil.DetectIP()
-	}
-	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
-		Name: name,
-		Ip:   ip,
-		Mac:  workerutil.DetectMAC(),
-	})
-	if err != nil {
-		logging.Logger.Sugar().Errorf("node registration failed: %v", err)
-	}
+    ip := os.Getenv("NODE_IP")
+    if ip == "" {
+        ip = workerutil.DetectIP()
+    }
+    // Retry with exponential backoff until registration succeeds or the
+    // context is cancelled. This helps when the orchestrator starts slightly
+    // later or experiences a brief restart.
+    bo := workerutil.NewExponentialBackoff(500*time.Millisecond, 30*time.Second)
+    for {
+        if ctx.Err() != nil {
+            return
+        }
+        c, cancel := context.WithTimeout(ctx, 10*time.Second)
+        _, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
+            Name: name,
+            Ip:   ip,
+            Mac:  workerutil.DetectMAC(),
+        })
+        cancel()
+        if err == nil {
+            return
+        }
+        d := bo.Next()
+        logging.Logger.Sugar().Warnf("node registration retry in %s: %v", d, err)
+        select {
+        case <-time.After(d):
+        case <-ctx.Done():
+            return
+        }
+    }
 }
 
 func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle, timeout time.Duration) {

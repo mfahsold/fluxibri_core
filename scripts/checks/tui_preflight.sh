@@ -84,5 +84,19 @@ if [[ "$store" == "warp" ]]; then
     printf '%s\n' "Keep your hummingbird's wings warm." >"$doc_dir/Usage_Tips.txt"
     printf '%s\n' "Fluxibri thrives on efficient energy." >"$doc_dir/Energy_Manifest.txt"
   fi
-  flux_run_step "Building Warp-Core index (preflight warmup)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 go run ./cmd/context_builder || flux_log_warn "Warp-Core warmup failed; TUI will attempt on startup"
+  # Only enable embedding if an embed endpoint is reachable. Respect
+  # WARP_EMBED_ENDPOINT when set; otherwise skip embedding in preflight
+  # to avoid noisy connection-refused logs on fresh setups.
+  embed_ep="${WARP_EMBED_ENDPOINT:-}"
+  if [[ -n "$embed_ep" ]]; then
+    if curl -fsS --max-time 2 "$embed_ep/health" >/dev/null 2>&1 || curl -fsS --max-time 2 "$embed_ep/embed" >/dev/null 2>&1; then
+      flux_run_step "Building Warp-Core index (preflight warmup)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 go run ./cmd/context_builder || flux_log_warn "Warp-Core warmup failed; TUI will attempt on startup"
+    else
+      flux_log_warn "Warp embed endpoint unreachable ($embed_ep); warming index without embedding"
+      flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+    fi
+  else
+    flux_log_info "No WARP_EMBED_ENDPOINT set; warming context index without embedding"
+    flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+  fi
 fi

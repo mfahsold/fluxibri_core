@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-19
+updated: 2025-09-25
 ---
 
 # Node Registry
@@ -110,8 +110,10 @@ See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints an
 
 ## Worker auto-registration
 
-Go workers register themselves at startup. The helpers in `pkg/workerutil` handle
-the recurring heartbeats and hardware updates:
+Go workers register themselves at startup. Registration now retries with a short
+exponential backoff so nodes survive orchestrator restarts and slow boots. The
+helpers in `pkg/workerutil` handle the recurring heartbeats and hardware
+updates:
 
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
@@ -131,6 +133,10 @@ workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `NODE_IP` to override the detected address. Adjust the interval with `HEARTBEAT_INTERVAL_SEC`. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+
+Stability details:
+- Registration: the worker retries `RegisterNode` with an exponential backoff (base 500 ms, max 30 s) until it succeeds or the process shuts down.
+- gRPC keepalive is enabled on both server and clients; reconnect backoff (base 500 ms, max 5 s) is set on the worker dialer.
 During local development each worker must use a unique `NODE_IP` such as `127.0.0.2` or `127.0.0.3`. Add the same values to `infra/nodes.yaml` so the orchestrator resolves the correct address when workers register themselves.
 
 Planned additions include a sync step for Buildx so new nodes automatically

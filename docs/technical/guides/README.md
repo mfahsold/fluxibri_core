@@ -13,6 +13,7 @@ This section collects all how-to documents. Start with the **Quickstart** if you
 Key beginner documents:
 
 - [CLI Quickstart](CLI_Quickstart.md)
+- [Distributed Cluster Quickstart](Distributed_Cluster_Quickstart.md)
 - [Dev Up Workflow](Dev_Up_Workflow.md)
 - [Fluxi Build Workflow](Fluxi_Build_Workflow.md)
 - [Environment Variables](Environment.md)

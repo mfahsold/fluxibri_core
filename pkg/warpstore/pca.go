@@ -25,6 +25,9 @@ func pcaComponents(embeds [][]float32, n int) ([][]float64, error) {
 	}
 	rows := len(embeds)
 	cols := len(embeds[0])
+	if n > rows {
+		n = rows
+	}
 	data := make([]float64, rows*cols)
 	means := make([]float64, cols)
 	for i, e := range embeds {
@@ -50,7 +53,14 @@ func pcaComponents(embeds [][]float32, n int) ([][]float64, error) {
 	if ok := svd.Factorize(m, mat.SVDThin); !ok {
 		return nil, errors.New("svd failed")
 	}
-	v := mat.NewDense(cols, cols, nil)
+	k := rows
+	if k > cols {
+		k = cols
+	}
+	if n > k {
+		n = k
+	}
+	v := mat.NewDense(cols, k, nil)
 	svd.VTo(v)
 	comps := make([][]float64, n)
 	for i := 0; i < n; i++ {

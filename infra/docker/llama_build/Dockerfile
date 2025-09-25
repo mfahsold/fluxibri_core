@@ -23,7 +23,7 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         export CFLAGS="-march=armv8-a -mno-dotprod -mno-i8mm"; \
         export CXXFLAGS="$CFLAGS"; \
     fi; \
-    cmake -DLLAMA_NATIVE=OFF ${LLAMA_CMAKE_ARGS:--DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF} \
+    cmake -DLLAMA_NATIVE=OFF ${LLAMA_CMAKE_ARGS:--DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF} \
         -S /src/third_party/llama.cpp \
         -B "${build_root}" \
         -DLLAMA_BUILD_TESTS=OFF \
