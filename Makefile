@@ -180,3 +180,8 @@ tui-quick:
 	else \
 		go run ./cmd/fluxibri up --preflight --quick; \
 	fi
+bootstrap: ## Only checks & minimal prep (no global installs)
+	./scripts/doctor.sh
+
+doctor: ## Run doctor checks
+	./scripts/doctor.sh

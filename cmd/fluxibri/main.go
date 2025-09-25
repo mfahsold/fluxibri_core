@@ -1548,11 +1548,16 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
 	}
 
-	cbuild := execCommand("go", "run", "./cmd/context_builder")
-	cbuild.Env = append(os.Environ(), "CTX_ONESHOT=1")
-	cbuild.Stdout = os.Stdout
-	cbuild.Stderr = os.Stderr
-	_ = cbuild.Run()
+    cbuild := execCommand("go", "run", "./cmd/context_builder")
+    // Build a Warp-Core index alongside the JSON snapshot when requested.
+    cbEnv := append(os.Environ(), "CTX_ONESHOT=1")
+    if strings.EqualFold(config.CTXStore(), "warp") {
+        cbEnv = append(cbEnv, "CTX_BUILD_WARP=1")
+    }
+    cbuild.Env = cbEnv
+    cbuild.Stdout = os.Stdout
+    cbuild.Stderr = os.Stderr
+    _ = cbuild.Run()
 	logBootBar("context ready", 5, 6)
 
 	runDevUp(debug)
@@ -1600,7 +1605,7 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("homebrew not found; install it from https://brew.sh first")
 		}
-		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg"}
+        pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit", "ffmpeg", "qrencode", "zbar"}
 		brewArgs := []string{}
 		if verbose {
 			brewArgs = append(brewArgs, "-v")
@@ -1638,7 +1643,7 @@ func runInstall(autoYes, verbose bool) (err error) {
 			}
 			return execCommand(aptBin, args...)
 		}
-		pkgs := []string{"docker.io"}
+        pkgs := []string{"docker.io"}
 		buildxPkg := "docker-buildx-plugin"
 		if err := exec.Command("apt-cache", "show", buildxPkg).Run(); err != nil {
 			if err := exec.Command("apt-cache", "show", "docker-buildx").Run(); err == nil {
@@ -1650,11 +1655,13 @@ func runInstall(autoYes, verbose bool) (err error) {
 		if buildxPkg != "" {
 			pkgs = append(pkgs, buildxPkg)
 		}
-		pkgs = append(pkgs,
-			"build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
-			// WebRTC ingest (pion+gopus) runtime/build deps
-			"libopus0", "libopus-dev",
-		)
+        pkgs = append(pkgs,
+            "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit", "ffmpeg", "binutils",
+            // WebRTC ingest (pion+gopus) runtime/build deps
+            "libopus0", "libopus-dev",
+            // Memvid / Warp-Core prerequisites
+            "libqrencode-dev", "libzbar-dev",
+        )
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {

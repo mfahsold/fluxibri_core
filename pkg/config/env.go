@@ -394,16 +394,16 @@ func LoadAll() error {
 // ValidateVars ensures a few key settings are sane (KISS) and logs warnings.
 // It is exported so UIs and tools can validate edits before saving.
 func ValidateVars(vars map[string]string) error {
-	// normalize CTX_STORE
-	if s := strings.ToLower(strings.TrimSpace(vars["CTX_STORE"])); s != "" {
-		switch s {
-		case "redissearch", "memvid":
-			vars["CTX_STORE"] = s
-		default:
-			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%s, falling back to redissearch", s)
-			vars["CTX_STORE"] = "redissearch"
-		}
-	}
+    // normalize CTX_STORE
+    if s := strings.ToLower(strings.TrimSpace(vars["CTX_STORE"])); s != "" {
+        switch s {
+        case "redissearch", "memvid", "warp", "redis", "qdrant":
+            vars["CTX_STORE"] = s
+        default:
+            logging.Logger.Sugar().Warnf("unknown CTX_STORE=%s, falling back to redissearch", s)
+            vars["CTX_STORE"] = "redissearch"
+        }
+    }
 	// role sanity
 	if r := strings.ToLower(strings.TrimSpace(vars["FLUXIBRI_ROLE"])); r != "" {
 		switch r {

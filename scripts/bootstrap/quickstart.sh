@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fluxibri quickstart orchestrator – coordinates modular phases.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "❌ ${BASH_SOURCE[0]}:${LINENO}: ${BASH_COMMAND}" >&2' ERR
 
 bootstrap_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 qs_dir="$bootstrap_dir/../quickstart"
@@ -9,6 +10,10 @@ qs_dir="$bootstrap_dir/../quickstart"
 source "$qs_dir/common.sh"
 
 flux_silence_mise
+
+# Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
+delegate=${QUICKSTART_DELEGATE:-0}
+doctor_only=0
 
 normalize_model_env() {
   local -a touched=()
@@ -230,6 +235,12 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --delegate)
+      delegate=1
+      ;;
+    --doctor|--doctor-only)
+      doctor_only=1
+      ;;
     --skip-prepare|--no-prepare)
       prepare=0
       ;;
@@ -381,6 +392,29 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+if (( doctor_only )); then
+  "$qs_dir/../doctor.sh"
+  exit 0
+fi
+
+if (( delegate )); then
+  flux_log_info "Delegating via doctor ➝ devcontainer/Makefile"
+  "$qs_dir/../doctor.sh" || true
+  if command -v devcontainer >/dev/null 2>&1 && [[ "${QUICKSTART_NO_DEVCONTAINER:-0}" != "1" ]]; then
+    flux_log_info "Launching Dev Container (devcontainer up)"
+    exec devcontainer up --workspace-folder "$(qs_repo_root)"
+  fi
+  if command -v make >/dev/null 2>&1; then
+    if make -q tui-quick >/dev/null 2>&1; then
+      flux_log_info "Running make tui-quick"
+      exec make tui-quick
+    fi
+    flux_log_info "Running make build test"
+    exec make build test
+  fi
+  flux_die "Neither devcontainer nor make found. Install one of them or run quickstart without --delegate."
+fi
 
 if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
   mkdir -p logs

@@ -1,7 +1,7 @@
 ---
 title: MP4 Vector Store
 summary: Experimental approach for storing document embeddings in an MP4 file and searching them quickly.
-updated: 2025-07-17
+updated: 2025-09-25
 ---
 
 # MP4 Vector Store (Memvid)
@@ -132,6 +132,18 @@ By default the retriever relies on `CTX_STORE=redissearch`. The Docker-based Red
    ```
 
 **Takeaway:** these four steps produce a self-contained retriever with MP4 backing and a passing test suite.
+
+### NV12 / All‑Intra shards and HW acceleration
+
+- The Go helper can write NV12 frames to an all‑intra MP4 using hardware encoders (NVENC/QSV/AMF) through FFmpeg. All‑Intra (`-g 1 -bf 0`) ensures frame‑exact random access.
+- Example (Go): `memvid.EncodeMemvidShard(ctx, framesNV12, W, H, 30, "h264_nvenc", "shard.mp4")`.
+- Tuning via environment:
+  - `FFMPEG_SHARD_ARGS` (e.g., `-preset p1 -rc constqp -qp 24`).
+  - `FFMPEG_SHARD_FASTSTART=1` adds `-movflags +faststart`.
+- Hardware decode probes (opt‑in build tags):
+  - CUDA: `CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe && ./memvid_hwprobe --device=cuda shard.mp4`.
+  - VAAPI/QSV: build with `-tags memvid_vaapi` or `-tags memvid_qsv` and pass `--device=vaapi|qsv`.
+- Smoke decode (best effort): `go build ./cmd/memvid_smoke && ./memvid_smoke --device=cuda shard.mp4` prints total time and fps.
 
 The Go package also defines a `LongTermMemory` interface for easy integration:
 
