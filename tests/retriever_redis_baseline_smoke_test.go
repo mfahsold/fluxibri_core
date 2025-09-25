@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//go:build smoke
+
+package tests
+
+import (
+    "context"
+    "net"
+    "os"
+    "testing"
+    "time"
+
+    "github.com/mfahsold/llm_local/pkg/config"
+    "github.com/mfahsold/llm_local/pkg/retriever"
+    "github.com/mfahsold/llm_local/pkg/redisutil"
+    pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+    "github.com/redis/go-redis/v9"
+    "github.com/testcontainers/testcontainers-go"
+    "github.com/testcontainers/testcontainers-go/wait"
+    "google.golang.org/grpc"
+    "google.golang.org/grpc/credentials/insecure"
+)
+
+// Seeds a few documents into RediSearch with a simple TEXT field.
+func seedRedisDocs(t *testing.T, addr, index string) {
+    t.Helper()
+    rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD"), PoolSize: 10})
+    ctx := context.Background()
+    if err := redisutil.EnsureIndex(ctx, rdb, index); err != nil { t.Fatalf("ensure index: %v", err) }
+    docs := map[string]string{
+        "doc:1": "alpha apple banana",
+        "doc:2": "beta orange",
+        "doc:3": "gamma apple",
+    }
+    for k, v := range docs {
+        if err := rdb.HSet(ctx, k, "text", v).Err(); err != nil { t.Fatalf("HSET %s: %v", k, err) }
+    }
+    // Give RediSearch a moment to index
+    time.Sleep(250 * time.Millisecond)
+}
+
+func TestSmokeRetrieverRedisBaseline(t *testing.T) {
+    if os.Getenv("SKIP_INTEGRATION_TESTS") != "" { t.Skip("skipping in CI") }
+    ctx := context.Background()
+    // Start Redis Stack container
+    req := testcontainers.ContainerRequest{ Image: "redis/redis-stack-server:latest", ExposedPorts: []string{"6379/tcp"}, WaitingFor: wait.ForListeningPort("6379/tcp") }
+    redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: req, Started: true})
+    if err != nil { t.Fatalf("redis container: %v", err) }
+    defer func(){ _ = redisC.Terminate(ctx) }()
+    host, _ := redisC.Host(ctx)
+    port, _ := redisC.MappedPort(ctx, "6379/tcp")
+    addr := net.JoinHostPort(host, port.Port())
+    t.Setenv("REDIS_HOST", host)
+    t.Setenv("REDIS_PORT", port.Port())
+    t.Setenv("RS_INDEX_NAME", "emb_idx")
+    t.Setenv("CTX_STORE", "redissearch")
+    t.Setenv("NO_DOTENV", "1")
+    config.Load()
+    seedRedisDocs(t, addr, "emb_idx")
+
+    // Start retriever gRPC
+    lis, err := net.Listen("tcp", "127.0.0.1:0")
+    if err != nil { t.Fatalf("listen: %v", err) }
+    srv := grpc.NewServer(grpc.Creds(insecure.NewCredentials()))
+    pb.RegisterRetrieverServer(srv, retriever.NewService())
+    go srv.Serve(lis)
+    defer srv.Stop()
+
+    conn, err := grpc.Dial(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+    if err != nil { t.Fatalf("dial: %v", err) }
+    defer conn.Close()
+    cli := pb.NewRetrieverClient(conn)
+
+    // Query and measure basic latency + recall
+    start := time.Now()
+    resp, err := cli.Retrieve(ctx, &pb.RetrievalRequest{QueryText: "apple", TopK: 2})
+    if err != nil { t.Fatalf("retrieve: %v", err) }
+    dur := time.Since(start)
+    if dur <= 0 { t.Fatalf("invalid duration") }
+    // Expect doc:1 and/or doc:3 in results
+    got := map[string]struct{}{}
+    for _, d := range resp.GetResults() { got[d.GetDocId()] = struct{}{} }
+    if _, ok1 := got["doc:1"]; !ok1 { t.Fatalf("expected doc:1 in results: %+v", resp.GetResults()) }
+}
+

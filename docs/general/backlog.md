@@ -182,7 +182,7 @@ Takeaway: These trims steady the flock’s takeoff by taming hangs, noisy retrie
 
 - [ ] TEST-01 — Priority: High — Communication: Extract docker/journalctl selectors in `cmd/fluxibri/tui_loghub.go` behind an injectable runner and add `tests/tui_loghub_comm_test.go` verifying multi-source fan-out, subscriber churn, and log persistence under simulated docker output.
 - [ ] TEST-02 — Priority: High — Communication: Refactor `cmd/fluxibri/tui_monitor.go` to accept gRPC + Redis clients so a unit harness asserts Redis PING, retriever health, and orchestrator `Ping` RPC wiring without touching live infra.
-- [ ] TEST-03 — Priority: Medium — Heavy load: Add a smoke test (e.g., `tests/devstack_regression_smoke_test.go`) that runs `fluxibri devstack --compose` with synthetic long-running steps, captures more than one thousand log lines through the TUI op model, and ensures structured logs land in `logs/op_*.log`.
+- [ ] TEST-03 — Priority: Medium — Heavy load: Add a smoke test (e.g., `tests/devstack_regression_smoke_test.go`) that runs `fluxibri devstack --build` with synthetic long-running steps, captures more than one thousand log lines through the TUI op model, and ensures structured logs land in `logs/op_*.log`.
 - [ ] TEST-04 — Priority: Medium — Heavy load: Provide a `scripts/smoke/voice_stream.sh` curl harness hitting `voice_service` WebRTC -> gRPC translation with concurrent streams, logging timing and CPU stats to validate energy-mode safeguards.
 
 Takeaway: Sharpening these checks keeps the flock's chatter reliable even when workloads surge.
@@ -545,7 +545,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
     helper when needed before running `make check-prereqs`.
   - Always export `BUILDX_BAKE_ENTITLEMENTS_FS=0` and set `HOME` to a writable
     directory when calling `docker buildx bake`.
-  - Use `fluxibri devstack --build-images` to compile `libllama.a` and start
+  - Use `fluxibri devstack --build` to compile `libllama.a` and start
     the stack in one go.
 
 
@@ -1073,7 +1073,7 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 * **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libllama.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
 * **Install archives per architecture:** Add a step to `setup_llama_cpp.sh` that calls `cmake --build . --target install` so headers and archives land under `build/<arch>/install`. Warn when the required cross compiler (e.g. `aarch64-linux-gnu-gcc` or `x86_64-linux-gnu-gcc`) is missing.
 * **pkg-config exports:** Ensure `llama.pc` is written to `build/<arch>/install/lib/pkgconfig` and mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/<arch>/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the docs. Loading `llama_env.sh` should pick up this path automatically.
-* **Buildx entitlements:** Since Buildx 0.20 cross builds require setting `BUILDX_BAKE_ENTITLEMENTS_FS=0`. Both `fluxibri build` and `fluxibri devstack --build-images` set this variable automatically, so manual exports are rarely needed.
+* **Buildx entitlements:** Since Buildx 0.20 cross builds require setting `BUILDX_BAKE_ENTITLEMENTS_FS=0`. Both `fluxibri build` and `fluxibri devstack --build` set this variable automatically, so manual exports are rarely needed.
 
 * **Review Docker build scripts:** Use the `fluxibri` CLI to orchestrate container builds.
 
@@ -1308,8 +1308,8 @@ This section lists planned improvements for a faster build. Each task includes a
 
 - Introduce an **offline mode** in `fluxibri devstack` that falls back to cached
   resources when network lookups fail.
-  - Mock network calls in `cmd/devstack` tests (`TestFlagForwarding` and
-    `TestAutoLoadEnv`) so DNS issues no longer abort the run.
+  - Mock network calls in devstack CLI tests (e.g., `cmd/fluxibri/dev_stack_test.go`)
+    so DNS issues no longer abort the run.
 - Extend `cmd/download_models_env` to show a permission prompt when the model
   directory requires sudo.
   - Tests rely on a fake repository server to avoid external traffic.
@@ -1329,7 +1329,7 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *New nests keep the stack chirping happily.*
 
-- `cmd/devstack/main_test.go` waits until the Redis container reports `healthy`. See [tests README](../tests/README.md#test-basis).
+- `cmd/fluxibri/dev_stack_test.go` waits until the Redis container reports `healthy`. See [tests README](../tests/README.md#test-basis).
 - `pkg/builder/build_test.go` now detects `docker compose` calls, ensuring the local registry starts.
 
 *Takeaway: reliable tests catch stalled containers before flight.*

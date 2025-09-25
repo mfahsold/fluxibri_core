@@ -366,7 +366,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)/deploy/compose"
 
-echo "👉 Active Docker-Compose profiles:"
+echo "👉 Active Docker Compose profiles:"
 docker compose config --profiles || true
 
 echo "👉 Active services:" 

@@ -1,36 +1,51 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-25
+updated: 2025-09-27
 ---
 
 Fluxibri – Product Requirements Document (PRD)
 Date: September 15, 2025 – Hamburg, Germany
 Product: Fluxibri – Energy‑aware AI Platform
+
 1. Vision & Scope
+
 Vision: Fluxibri promises local, private, energy-efficient AI services. Each node should operate like a little hummingbird: local, agile, and powered by renewable energy. (The name Fluxibri fuses “flux” (flow of energy/data) with kolibri (German for hummingbird) to suggest dynamism, efficiency, and precision
 GitHub
 .) The long-term vision is a federated network of lightweight LLM nodes running on solar or renewable power
 GitHub
-, giving users sovereignty over their AI workloads. Scope (next 12–18 months):
-Energy Management: Local control of power flows and optimization of CPU/GPU utilization to match renewable availability
+, giving users sovereignty over their AI workloads.
+
+Strategic north star (2026–2030):
+- Fluxibri cells act as cooperatively governed “micro data centers” that trade power-aware AI capacity inside local communities. The new `pkg/fluxicollab` hub and `pkg/healthdash` service deliver always-on collaboration channels and health telemetry so fleets can be orchestrated like a miniature grid.
+- Household and campus operators can monetise surplus renewables via opt-in inference credits. Honey Badger energy budgets expose day-ahead commitments, while the `pkg/flightrecorder` hooks capture compliance traces for auditors.
+- Edge devices – from balcony-solar kiosks to maritime stations – sync through the workspace abstraction (`pkg/workspace`) so the same prompt graph runs everywhere, even without the central orchestrator online. A cooperative identity layer (SCE in progress) anchors trust, with Ragnarok stress drills validating disaster recovery on sandboxes.
+
+Scope (next 12–18 months):
+- **Energy management** – Local control of power flows and optimization of CPU/GPU utilization to match renewable availability
 GitHub
 . The system monitors and adapts to energy inputs, ensuring efficient use of solar or battery power.
-LLM Orchestration: Multiple on-premise LLM instances (including mixture-of-experts) distribute inference across CPUs and GPUs. Advanced scheduling (inspired by APEX parallelism) allows simultaneous CPU-GPU execution to boost efficiency
+- **LLM orchestration** – Multiple on-premise LLM instances (including mixture-of-experts) distribute inference across CPUs and GPUs. Advanced scheduling (inspired by APEX parallelism) allows simultaneous CPU-GPU execution to boost efficiency
 GitHub
 .
-RAG Engine (Warp-Core Retrieval): A local Retrieval-Augmented Generation engine using the custom Warp-Core vector store. It employs YCbCr-compressed embeddings, a √N tree index, and can hybridize with traditional search (BM25 + FAISS) for precision
+- **RAG engine (Warp-Core retrieval)** – A local Retrieval-Augmented Generation engine using the custom Warp-Core vector store. It employs YCbCr-compressed embeddings, a √N tree index, and can hybridize with traditional search (BM25 + FAISS) for precision
 GitHub
 .
-CLI and VS Code Integration: Primary interfaces are a command-line tool and a VS Code extension (“Cline”). A web UI is secondary for later releases
+- **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware.
+- **CLI, TUI & IDE integrations** – Primary interfaces are the command-line tool, Bubble Tea TUI, and the VS Code Cline extension. A thin web UI is prototyped through FluxiDesk for documentation previews and live status.
+- **Off-grid operation** – Offline functionality for inference and retrieval is critical. Core features work without Internet connectivity. Optional modules like web crawling or external API plugins (Office 365, Atlassian) can be enabled by the user when connectivity allows.
+- **Operational telemetry** – HealthDash and Flight Recorder must expose lightweight dashboards, while the future FluxShare network keeps peer discovery resilient without central servers.
+- **Out-of-scope (early releases)** – A comprehensive graphical UI remains out of scope initially; onboarding flows and tutorials stay focused on CLI/TUI. Cloud-hosted multi-tenant services are explicitly excluded – the platform focuses on local installation and execution
 GitHub
 .
-Off-Grid Operation: Offline functionality for inference and retrieval is critical. Core features work without Internet connectivity. (Optional modules like web crawling or external API plugins – e.g. Office 365 – can be enabled by the user)
-GitHub
-.
-Out-of-Scope (early releases): A comprehensive graphical UI is not planned initially; user experience improvements (onboarding flows, tutorials) will follow later. Cloud-based services are explicitly excluded – the platform focuses on local installation and execution
-GitHub
-.
+
+1.1 Long-range horizon
+
+Fluxibri 2.x extends beyond resilient local deployments into cooperative federations. Core bets:
+- **Energy markets integration** – Nodes publish anonymised “energy intents” to municipal grids, negotiating deferred inference windows against actual PV output. Integrations with open energy APIs (SMARD, ENTSO-E) drive automated price-based scheduling.
+- **Hybrid cognition routing** – Warp-Core shards align with graph-based retrieval agents and small-device workers (Gemma 3, BitNet, RWKV). Honey Badger evolves into a policy engine that weights recall, privacy tier, carbon intensity, and cooperative commitments before routing a prompt.
+- **Trust fabric** – Flight recorder bundles, encrypted workspace exports, and co-op smart meter attestations converge into a compliance pack that regulators can audit without raw prompt data leaving the node. Ragnarok chaos exercises become quarterly drills for the cooperative, ensuring recovery handbooks stay current.
+- **Community impact metrics** – Success is measured via Tokens/Joule, Mean Time to Resilience (MTR) after grid loss, and cooperative participation (active members, shared datasets) alongside classic recall/latency benchmarks.
 2. Target Users & Use Cases
 Primary User Groups:
 Makers & Prosumers: Tech-savvy individuals running AI at home (often with DIY solar setups) who value privacy and energy autonomy.
@@ -281,7 +296,7 @@ Reliable installation and operations flows are core requirements: users must alw
 GitHub
 . To that end, Fluxibri includes a rich CLI/TUI (text-based UI) with strong observability and control features. Scope (Release-Gated Features):
 GitHub
-Live, streaming logs for all major operations (e.g. fluxibri doctor, fluxibri check, fluxibri build, fluxibri compose, fluxibri self-check). The TUI should display real-time output from subprocesses with minimal latency.
+Live, streaming logs for all major operations (e.g. `fluxibri doctor`, `fluxibri check`, `fluxibri build`/`fluxibri devstack`, `fluxibri up`, `fluxibri self-check`). The TUI should display real-time output from subprocesses with minimal latency.
 Persistent transcripts for key workflows. For example, when a user runs the quick setup, a full log is saved to logs/quickup_<timestamp>.log for later review
 GitHub
 . This ensures debugging info is not lost.
@@ -565,6 +580,8 @@ GitHub
 1.0 Release	18–24 months	Polished, production-ready release. Validated on 100–300 distributed nodes in a pilot community. Includes a simple Web UI for monitoring and an initial token-based marketplace (for co-op members to share models or data). The Fluxibri Cooperative is legally established and running the test network
 GitHub
 . All core PRD metrics (performance, recall, energy) are met or exceeded.
+Federated Pilot (v1.5)	24–36 months	Cooperative scheduling of 1 000+ nodes with shared FluxShare caches, peer energy auctions, and automated compliance packs (flight recorder bundle + Honey Badger policy logs). HealthDash evolves into a fleet dashboard with Prometheus federation and Grafana alerts for cooperative operators.
+North-Star Launch (v2.0)	36–48 months	Hybrid cognition routing by Honey Badger policy engine, integration with municipal energy APIs for automated demand response, encrypted workspace hand-offs for travelling operators, and a certified recovery playbook validated via quarterly Ragnarok drills. KPIs tracked: Tokens/Joule ≥ 45, MTR ≤ 15 minutes, cooperative participation ≥ 65% active nodes per quarter.
 Each phase will only be deemed complete when the exit criteria are met with quality. For example, before moving from MVP to Beta, we require that the system with Warp-Core enabled shows at most 2% recall degradation and significant efficiency gains in internal tests (making Warp-Core a clear win). Similarly, the 1.0 release requires stability proven at scale and completion of governance setup. Takeaway: Fluxibri combines local renewable energy integration with modular AI to maximize user sovereignty and efficiency. This PRD has outlined the vision, architecture, target users, and a roadmap of features and metrics. By following this plan – integrating innovative tech like Warp-Core and adhering to strict success criteria – we aim to turn Fluxibri from concept into a stable, energy-aware AI system within the next 18 months
 GitHub
 . The journey is ambitious, but with careful engineering and community collaboration, Fluxibri can become a unique AI platform that is private by default and sustainable by design.

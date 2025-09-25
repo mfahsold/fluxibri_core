@@ -143,14 +143,14 @@ func RunE() error {
 		return fmt.Errorf("listen: %w", err)
 	}
 
-    var opts []grpc.ServerOption
-    if *tlsCert != "" && *tlsKey != "" {
-        var creds credentials.TransportCredentials
-        if *clientCA != "" {
-            cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-            if err != nil {
-                return fmt.Errorf("load tls cert: %w", err)
-            }
+	var opts []grpc.ServerOption
+	if *tlsCert != "" && *tlsKey != "" {
+		var creds credentials.TransportCredentials
+		if *clientCA != "" {
+			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+			if err != nil {
+				return fmt.Errorf("load tls cert: %w", err)
+			}
 			caPEM, err := os.ReadFile(*clientCA)
 			if err != nil {
 				return fmt.Errorf("read client ca: %w", err)
@@ -159,25 +159,25 @@ func RunE() error {
 			if !pool.AppendCertsFromPEM(caPEM) {
 				return fmt.Errorf("parse client ca")
 			}
-            creds = credentials.NewTLS(&tls.Config{
-                Certificates: []tls.Certificate{cert},
-                ClientCAs:    pool,
-                ClientAuth:   tls.RequireAndVerifyClientCert,
-            })
-            logging.Logger.Sugar().Info("TLS enabled (mTLS required)")
-        } else {
-            var err error
-            creds, err = credentials.NewServerTLSFromFile(*tlsCert, *tlsKey)
-            if err != nil {
-                return fmt.Errorf("load tls cert: %w", err)
-            }
-            logging.Logger.Sugar().Info("TLS enabled")
-        }
-        opts = append(opts, grpc.Creds(creds))
-    } else {
-        opts = append(opts, grpc.Creds(insecure.NewCredentials()))
-        logging.Logger.Sugar().Warn("TLS disabled — running insecure gRPC")
-    }
+			creds = credentials.NewTLS(&tls.Config{
+				Certificates: []tls.Certificate{cert},
+				ClientCAs:    pool,
+				ClientAuth:   tls.RequireAndVerifyClientCert,
+			})
+			logging.Logger.Sugar().Info("TLS enabled (mTLS required)")
+		} else {
+			var err error
+			creds, err = credentials.NewServerTLSFromFile(*tlsCert, *tlsKey)
+			if err != nil {
+				return fmt.Errorf("load tls cert: %w", err)
+			}
+			logging.Logger.Sugar().Info("TLS enabled")
+		}
+		opts = append(opts, grpc.Creds(creds))
+	} else {
+		opts = append(opts, grpc.Creds(insecure.NewCredentials()))
+		logging.Logger.Sugar().Warn("TLS disabled — running insecure gRPC")
+	}
 
 	if logging.GRPCEnabled() {
 		opts = append(opts,

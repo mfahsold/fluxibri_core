@@ -30,7 +30,7 @@ All notable changes to this project will be documented in this file.
 - Fixed: Lint warnings in Fluxibri TUI and tests (`readLogsNonBlocking`/`startBuild` marked as referenced; `startFakeRedis` uses `t.Helper()`).
 - Tests: Stabilized env-sensitive tests
   - `tests/TestFluxibriCheckCommand` forces `CC=gcc` to avoid distro-specific `x86_64-linux-gnu-gcc`.
-  - `cmd/devstack/TestAutoLoadEnv` runs without Docker on PATH so it validates env forwarding without requiring a healthy compose stack.
+  - Devstack CLI tests (e.g., `dev_stack_test.go`) run without Docker on PATH so they validate env forwarding without requiring a healthy Compose stack.
 - TUI: Simplified MLP feature set
   - Removed runtime mouse toggle and env knobs (`FLUXIBRI_TUI_MOUSE`, `FLUXIBRI_TUI_NO_ALTSCREEN`).
   - Default to alt-screen + mouse; auto-disable both in VS Code terminals.

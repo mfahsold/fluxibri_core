@@ -95,10 +95,13 @@ normalize_persist_model_paths() {
 
 sanitize_env_local_empty_overrides() {
   # Prevent empty overrides in .env.local from shadowing valid .env values for
-  # critical model repo variables. If a line like VAR= exists in .env.local but
+  # critical model repo/path variables. If a line like VAR= exists in .env.local but
   # .env provides a non-empty default, drop the empty override so devstack/model
   # helpers work non-interactively.
-  local -a keys=(SMALL_MODEL_REPO MICRO_MODEL_REPO BIG_MODEL_REPO ONNX_MODEL_REPO)
+  local -a keys=(
+    SMALL_MODEL_REPO MICRO_MODEL_REPO BIG_MODEL_REPO ONNX_MODEL_REPO
+    SMALL_MODEL_PATH MICRO_MODEL_PATH BIG_MODEL_PATH ONNX_MODEL_PATH
+  )
   local key base has_empty=0 removed=()
   for key in "${keys[@]}"; do
     base="$(grep -E "^${key}=" .env 2>/dev/null | sed -E "s/^${key}=//")"
@@ -107,6 +110,8 @@ sanitize_env_local_empty_overrides() {
         # Remove the empty override to let .env value apply
         # shellcheck disable=SC2016
         sed -i.bak -E "/^${key}=(\"\"|)$/d" .env.local || true
+        # Ensure the current shell reflects the baseline value
+        export "$key=$base"
         removed+=("$key")
         has_empty=1
       fi
@@ -115,6 +120,100 @@ sanitize_env_local_empty_overrides() {
   if (( has_empty )); then
     flux_log_info "Removed empty overrides in .env.local for: ${removed[*]}"
   fi
+}
+
+# Map repository IDs to the relative path used when downloading with
+# huggingface-cli. Defaults to the filename at repo root.
+hf_repo_relpath() {
+  local repo="$1"
+  local dest="$2"
+  local filename
+  filename="$(basename "$dest")"
+  case "$repo" in
+    microsoft/Phi-3-mini-4k-instruct-onnx)
+      if [[ "$dest" == */phi-3-mini-4k-instruct/* ]]; then
+        local suffix="${dest#*/phi-3-mini-4k-instruct/}"
+        if [[ -n "$suffix" && "$suffix" != "$dest" ]]; then
+          printf 'cpu_and_mobile/%s\n' "$suffix"
+          return 0
+        fi
+      fi
+      ;;
+  esac
+  printf '%s\n' "$filename"
+}
+
+huggingface_download() {
+  local repo="$1"
+  local rel_path="$2"
+  local target_dir="$3"
+  local -a cmd
+  if command -v hf >/dev/null 2>&1; then
+    cmd=(hf download "$repo" "$rel_path" --local-dir "$target_dir" --max-workers "${HF_DOWNLOAD_WORKERS:-8}")
+  else
+    cmd=(huggingface-cli download "$repo" "$rel_path" --local-dir "$target_dir" --max-workers "${HF_DOWNLOAD_WORKERS:-8}")
+  fi
+  flux_run_step "Downloading ${rel_path##*/}" "${cmd[@]}"
+}
+
+relocate_downloaded_file() {
+  local rel_path="$1"
+  local dest_path="$2"
+  local base_dir="$3"
+  local source_path
+  source_path="${base_dir}/${rel_path}"
+  if [[ -f "$source_path" || -L "$source_path" ]]; then
+    if [[ "$source_path" != "$dest_path" ]]; then
+      mkdir -p "$(dirname "$dest_path")"
+      mv -f "$source_path" "$dest_path"
+      # Cleanup empty directories introduced by nested relative paths
+      local current_dir
+      current_dir="$(dirname "$source_path")"
+      while [[ "$current_dir" != "$base_dir" && "$current_dir" != "." && "$current_dir" != "/" ]]; do
+        rmdir "$current_dir" 2>/dev/null || break
+        current_dir="$(dirname "$current_dir")"
+      done
+    fi
+  fi
+}
+
+download_missing_models_cli() {
+  local entry repo_var path_var repo path expanded dir file rel data_dest data_rel
+  local -i had_error=0
+  for entry in "${model_pairs[@]}"; do
+    IFS=: read -r repo_var path_var <<<"$entry"
+    repo="${!repo_var:-}"
+    path="${!path_var:-}"
+    [[ -n "$repo" && -n "$path" ]] || continue
+    expanded="${path/#\~/$HOME}"
+    expanded="${expanded%/}"
+    if [[ -s "$expanded" ]]; then
+      continue
+    fi
+    dir="$(dirname "$expanded")"
+    file="$(basename "$expanded")"
+    mkdir -p "$dir"
+    [[ -e "$expanded" ]] && rm -f "$expanded"
+    rel="$(hf_repo_relpath "$repo" "$expanded")"
+    if ! huggingface_download "$repo" "$rel" "$dir"; then
+      had_error=1
+      continue
+    fi
+    relocate_downloaded_file "$rel" "$expanded" "$dir"
+    if [[ "$file" == *.onnx ]]; then
+      data_dest="${expanded}.data"
+      data_rel="${rel}.data"
+      if [[ ! -s "$data_dest" ]]; then
+        [[ -e "$data_dest" ]] && rm -f "$data_dest"
+        if ! huggingface_download "$repo" "$data_rel" "$dir"; then
+          had_error=1
+        else
+          relocate_downloaded_file "$data_rel" "$data_dest" "$dir"
+        fi
+      fi
+    fi
+  done
+  return $had_error
 }
 
 # If HF_TOKEN is unset but the CLI has a cached token, persist it to .env.local
@@ -337,6 +436,12 @@ handle_missing_packages brew
 model_missing_vars=()
 model_missing_paths=()
 model_repo_defined=0
+model_pairs=(
+  "SMALL_MODEL_REPO:SMALL_MODEL_PATH"
+  "MICRO_MODEL_REPO:MICRO_MODEL_PATH"
+  "BIG_MODEL_REPO:BIG_MODEL_PATH"
+  "ONNX_MODEL_REPO:ONNX_MODEL_PATH"
+)
 
 append_unique() {
   local -n ref="$1"
@@ -358,7 +463,7 @@ collect_model_requirements() {
     "ONNX_MODEL_REPO:ONNX_MODEL_PATH"
   )
   local entry repo_var path_var repo path expanded
-  for entry in "${pairs[@]}"; do
+  for entry in "${model_pairs[@]}"; do
     IFS=: read -r repo_var path_var <<< "$entry"
     repo="${!repo_var:-}"
     path="${!path_var:-}"
@@ -419,26 +524,36 @@ maybe_download_models() {
     return
   fi
   if (( ${#model_missing_vars[@]} )); then
-    report_model_gaps
-    flux_log_warn "Model files cannot be downloaded automatically until the configuration above is resolved."
-    return
+    local unresolved_repo=0
+    for var in "${model_missing_vars[@]}"; do
+      if [[ "$var" != *_PATH ]]; then
+        unresolved_repo=1
+        break
+      fi
+    done
+    if (( unresolved_repo )); then
+      report_model_gaps
+      flux_log_warn "Model files cannot be downloaded automatically until the configuration above is resolved."
+      return
+    fi
   fi
   if (( model_repo_defined == 0 )); then
     report_model_gaps
     flux_log_warn "No model repositories configured; skipping download."
     return
   fi
-  ensure_model_directories
-  local -a download_cmd=(go run ./cmd/download_models_env --download)
-  if [[ -z "${HF_HUB_DOWNLOAD_TIMEOUT:-}" ]]; then
-    download_cmd=(env HF_HUB_DOWNLOAD_TIMEOUT=600 "${download_cmd[@]}")
-  fi
-  if flux_run_step "Downloading configured models" "${download_cmd[@]}"; then
+
+  if download_missing_models_cli; then
     collect_model_requirements
   else
-    flux_log_warn "Model download failed. Verify HF_TOKEN and repository permissions, then rerun 'go run ./cmd/download_models_env --download'."
     collect_model_requirements
+    flux_log_warn "huggingface-cli reported download errors; inspect logs above."
   fi
+
+  if (( ${#model_missing_paths[@]} )); then
+    flux_log_warn "Some model files are still missing after download attempts; verify configuration or download manually with 'huggingface-cli download'."
+  fi
+
   report_model_gaps
 }
 

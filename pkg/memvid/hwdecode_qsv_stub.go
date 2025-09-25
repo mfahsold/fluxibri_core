@@ -9,6 +9,5 @@ package memvid
 import "fmt"
 
 func ProbeQSVZeroCopy(string, int) (*CUDAHWProbe, error) {
-    return nil, fmt.Errorf("memvid: QSV HW decode PoC not built (enable -tags memvid_qsv)")
+	return nil, fmt.Errorf("memvid: QSV HW decode PoC not built (enable -tags memvid_qsv)")
 }
-

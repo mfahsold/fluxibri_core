@@ -10,6 +10,5 @@ import "fmt"
 
 // buildNVMLSampler is available when built with -tags memvid_nvml.
 func buildNVMLSampler() (energySampler, string, uint64, error) {
-    return nil, "", 0, fmt.Errorf("memvid: NVML sampler not built (enable -tags memvid_nvml)")
+	return nil, "", 0, fmt.Errorf("memvid: NVML sampler not built (enable -tags memvid_nvml)")
 }
-

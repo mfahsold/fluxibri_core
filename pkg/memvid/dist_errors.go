@@ -7,4 +7,3 @@ package memvid
 import "errors"
 
 var ErrMismatchedLength = errors.New("memvid: mismatched buffer lengths")
-

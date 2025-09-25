@@ -11,8 +11,8 @@ This note illustrates how `fluxibri`, the model download helpers and the `llm_se
 ```bash
 # fluxibri up
 go run ./cmd/llama_flags     # writes local_env/llama_env.sh
-build_everything.sh      # builds libllama.a if missing
-devstack --build-images
+build_everything.sh          # builds libllama.a if missing
+fluxibri devstack --build
 ```
 
 ```go

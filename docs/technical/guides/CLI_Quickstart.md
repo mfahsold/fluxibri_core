@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2025-09-22
+updated: 2025-09-26
 ---
 
 *A humble hummingbird ushers us in.*
@@ -18,6 +18,14 @@ _A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI.
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
 build workflows.
+
+## Migration notes (older commands)
+
+To reduce confusion for users coming from older docs/scripts:
+- `fluxibri devstack --build-images` → use `fluxibri devstack --build`.
+- `fluxibri devstack --compose` → removed; use `fluxibri devstack` (and `--build` when you need image builds).
+- `docker-compose …` (command) → use `docker compose …` (plugin). File names like `docker-compose.yml` remain unchanged.
+- `go run ./cmd/devstack` (legacy helper) → use `fluxibri devstack`.
 
 ## Requirements
 

@@ -13,7 +13,7 @@ _A buzzing hummingbird checks the stack on a Raspberry Pi._
 
 ## Build Steps
 1. `./bin/fluxibri check` downloaded the models and performed a dry run.
-2. `./bin/fluxibri devstack --build-images` compiled all images with Buildx.
+2. `./bin/fluxibri devstack --build` compiled all images with Buildx.
 3. After the build, `./bin/fluxibri devstack` attempted to start Redis.
 
 ## Result

@@ -154,27 +154,26 @@ static int probe_cuda_decode(const char* filename, int max_frames, int *out_fram
 import "C"
 
 import (
-    "fmt"
-    "unsafe"
+	"fmt"
+	"unsafe"
 )
 
 // CUDAHWProbe summarizes a quick CUDA HW decode probe.
 type CUDAHWProbe struct {
-    Frames int
-    Width  int
-    Height int
+	Frames int
+	Width  int
+	Height int
 }
 
 // ProbeCUDAZeroCopy performs a minimal CUDA HW decode using AVHWDeviceContext and
 // returns how many frames were decoded and the frame geometry of the first frame.
 // It is a PoC and does not copy data back to host memory.
 func ProbeCUDAZeroCopy(videoPath string, maxFrames int) (*CUDAHWProbe, error) {
-    cpath := C.CString(videoPath)
-    defer C.free(unsafe.Pointer(cpath))
-    var cFrames, cW, cH C.int
-    if ret := C.probe_cuda_decode(cpath, C.int(maxFrames), &cFrames, &cW, &cH); ret != 0 {
-        return nil, fmt.Errorf("cuda hw decode probe failed: %d", int(ret))
-    }
-    return &CUDAHWProbe{Frames: int(cFrames), Width: int(cW), Height: int(cH)}, nil
+	cpath := C.CString(videoPath)
+	defer C.free(unsafe.Pointer(cpath))
+	var cFrames, cW, cH C.int
+	if ret := C.probe_cuda_decode(cpath, C.int(maxFrames), &cFrames, &cW, &cH); ret != 0 {
+		return nil, fmt.Errorf("cuda hw decode probe failed: %d", int(ret))
+	}
+	return &CUDAHWProbe{Frames: int(cFrames), Width: int(cW), Height: int(cH)}, nil
 }
-

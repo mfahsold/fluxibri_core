@@ -17,28 +17,27 @@ import "C"
 import "unsafe"
 
 func DistL2_8u(a, b []byte) (uint64, error) {
-    if len(a) != len(b) {
-        return 0, ErrMismatchedLength
-    }
-    if len(a) == 0 {
-        return 0, nil
-    }
-    ua := (*C.uint8_t)(unsafe.Pointer(&a[0]))
-    ub := (*C.uint8_t)(unsafe.Pointer(&b[0]))
-    n := C.size_t(len(a))
-    return uint64(C.dist_l2_8u_neon(ua, ub, n)), nil
+	if len(a) != len(b) {
+		return 0, ErrMismatchedLength
+	}
+	if len(a) == 0 {
+		return 0, nil
+	}
+	ua := (*C.uint8_t)(unsafe.Pointer(&a[0]))
+	ub := (*C.uint8_t)(unsafe.Pointer(&b[0]))
+	n := C.size_t(len(a))
+	return uint64(C.dist_l2_8u_neon(ua, ub, n)), nil
 }
 
 func DistSAD_8u(a, b []byte) (uint64, error) {
-    if len(a) != len(b) {
-        return 0, ErrMismatchedLength
-    }
-    if len(a) == 0 {
-        return 0, nil
-    }
-    ua := (*C.uint8_t)(unsafe.Pointer(&a[0]))
-    ub := (*C.uint8_t)(unsafe.Pointer(&b[0]))
-    n := C.size_t(len(a))
-    return uint64(C.dist_sad_8u_neon(ua, ub, n)), nil
+	if len(a) != len(b) {
+		return 0, ErrMismatchedLength
+	}
+	if len(a) == 0 {
+		return 0, nil
+	}
+	ua := (*C.uint8_t)(unsafe.Pointer(&a[0]))
+	ub := (*C.uint8_t)(unsafe.Pointer(&b[0]))
+	n := C.size_t(len(a))
+	return uint64(C.dist_sad_8u_neon(ua, ub, n)), nil
 }
-

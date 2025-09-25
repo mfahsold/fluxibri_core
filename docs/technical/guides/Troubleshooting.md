@@ -134,7 +134,7 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `fluxibri build` now calls the repair helper right before
 
   `docker buildx bake` so repeated failures are less likely.
-Both `fluxibri build` and `fluxibri devstack --build-images` export
+Both `fluxibri build` and `fluxibri devstack --build` export
 `BUILDX_BAKE_ENTITLEMENTS_FS=0` when the variable is unset so Buildx may mount the cache directories.
 Buildx 0.20 tightened the default filesystem checks. Without an explicit
 entitlement the build aborts with
