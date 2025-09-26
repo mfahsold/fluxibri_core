@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-29
+updated: 2025-09-26
 ---
 _A humble hummingbird ushers us in._
 

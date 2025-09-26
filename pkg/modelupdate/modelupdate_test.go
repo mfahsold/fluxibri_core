@@ -59,6 +59,32 @@ func TestLoadYAML(t *testing.T) {
 	}
 }
 
+func TestNormalizeSource(t *testing.T) {
+	tests := []struct {
+		name string
+		repo string
+		path string
+		want string
+	}{
+		{"basic", "repo1", "/tmp/m1", "repo1/resolve/main/m1"},
+		{"already_full", "repo1/resolve/main/m1", "/tmp/m1", "repo1/resolve/main/m1"},
+		{"resolve_subdir", "repo1/resolve/main/subdir", "/tmp/m1", "repo1/resolve/main/subdir/m1"},
+		{"blob_subdir", "repo1/blob/main/subdir", "/tmp/m1", "repo1/blob/main/subdir/m1"},
+		{"url", "https://example.com/file", "/tmp/m1", "https://example.com/file"},
+		{"leading_trailing_slash", "/repo1/", "/tmp/m1", "repo1/resolve/main/m1"},
+		{"phi3_basic", "microsoft/Phi-3-mini-4k-instruct-onnx", "/tmp/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"},
+		{"phi3_resolve_prefix", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32", "/tmp/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := NormalizeSource(tc.repo, tc.path)
+			if got != tc.want {
+				t.Fatalf("NormalizeSource(%q,%q)=%q want %q", tc.repo, tc.path, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestUpdateAll(t *testing.T) {
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "m.gguf")

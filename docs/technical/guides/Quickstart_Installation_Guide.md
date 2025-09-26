@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-10-01
+updated: 2025-10-02
 ---
 
 # Quickstart Installation Guide
@@ -45,11 +45,21 @@ fluxibri up
 fluxibri up --non-interactive
 ```
 
-> Hinweis: Sowohl Quickstart als auch `fluxibri up` starten automatisch den
-> lokalen phi-mini Stub, wenn `CTX_STORE=warp` gesetzt ist und kein
-> `PHI_MINI_ENDPOINT` konfiguriert wurde. Setzen Sie `PHI_MINI_ENDPOINT`
-> (oder `PHI_MINI_STUB_DISABLE=1`), um einen produktiven Embedding-Dienst zu
-> verwenden.
+> Hinweise:
+> - Sowohl Quickstart als auch `fluxibri up` starten automatisch den lokalen
+>   phi-mini Stub, wenn `CTX_STORE=warp` gesetzt ist und kein
+>   `PHI_MINI_ENDPOINT` konfiguriert wurde. Setzen Sie `PHI_MINI_ENDPOINT`
+>   (oder `PHI_MINI_STUB_DISABLE=1`), um einen produktiven Embedding-Dienst zu
+>   verwenden.
+> - Dev Up (`fluxibri up`) prüft bei jedem Start mittels
+>   `fluxibri model env --download`, ob die in `.env`/`.env.local` hinterlegten
+>   Modelle vorhanden sind. Fehlende Dateien werden nachinstalliert, sodass die
+>   TUI auch ohne vorherigen Quickstart lauffähig bleibt.
+> - Bereits kompilierte Binaries unter `build/` werden wiederverwendet. Eine
+>   Neu-Kompilierung findet nur statt, wenn `go list -f {{.Stale}}` ein
+>   veraltetes Paket meldet oder `DEVUP_FORCE_BUILD=1` gesetzt ist. Die
+>   historischen Flags `DEVUP_SKIP_BUILD` bzw. `NO_ON_THE_FLY_BUILD` erzwingen
+>   weiterhin reine Reuse-Läufe.
 
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 

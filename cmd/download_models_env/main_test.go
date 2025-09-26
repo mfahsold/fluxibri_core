@@ -185,3 +185,59 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 		t.Fatal("download not triggered")
 	}
 }
+
+func TestDownloadNestedResolvePath(t *testing.T) {
+	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
+	oldPull := pull
+	defer func() { pull = oldPull }()
+	var gotSrc string
+	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
+		gotSrc = src
+		return "", nil
+	}
+	oldDownload := doDownload
+	defer func() { doDownload = oldDownload }()
+	doDownload = true
+	noDotenv = true
+	t.Setenv("NO_DOTENV", "1")
+	repo := "microsoft/Phi-3-mini-4k-instruct-onnx"
+	dest := filepath.Join(t.TempDir(), "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
+	t.Setenv("ONNX_MODEL_REPO", repo)
+	t.Setenv("ONNX_MODEL_PATH", dest)
+	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {
+		t.Fatalf("download failed: %v", err)
+	}
+	want := repo + "/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"
+	if gotSrc != want {
+		t.Fatalf("src mismatch: got %q want %q", gotSrc, want)
+	}
+}
+
+func TestDownloadNestedResolveRepoPrefix(t *testing.T) {
+	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
+	oldPull := pull
+	defer func() { pull = oldPull }()
+	var gotSrc string
+	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
+		gotSrc = src
+		return "", nil
+	}
+	oldDownload := doDownload
+	defer func() { doDownload = oldDownload }()
+	doDownload = true
+	noDotenv = true
+	t.Setenv("NO_DOTENV", "1")
+	repo := "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32"
+	dest := filepath.Join(t.TempDir(), "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
+	t.Setenv("ONNX_MODEL_REPO", repo)
+	t.Setenv("ONNX_MODEL_PATH", dest)
+	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {
+		t.Fatalf("download failed: %v", err)
+	}
+	want := repo + "/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"
+	if gotSrc != want {
+		t.Fatalf("src mismatch: got %q want %q", gotSrc, want)
+	}
+}

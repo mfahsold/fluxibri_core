@@ -743,21 +743,36 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 	outDir := filepath.Join("build")
 	_ = os.MkdirAll(outDir, 0o755)
 	out := filepath.Join(outDir, base)
-	// If NO_ON_THE_FLY_BUILD is set, avoid compiling here; require prebuilt binary.
-	if os.Getenv("NO_ON_THE_FLY_BUILD") == "1" {
-		outPath := filepath.Join(outDir, base)
-		if _, err := os.Stat(outPath); err == nil {
-			// start prebuilt binary
-			cmd := execCommand(outPath, args...)
-			env := os.Environ()
-			for k, v := range extraEnv {
-				env = append(env, fmt.Sprintf("%s=%s", k, v))
+	binaryExists := false
+	if fi, err := os.Stat(out); err == nil && !fi.IsDir() {
+		binaryExists = true
+	}
+
+	// If on-the-fly builds are disabled, reuse existing binaries or return an error when missing.
+	skipBuild := os.Getenv("NO_ON_THE_FLY_BUILD") == "1" || os.Getenv("DEVUP_SKIP_BUILD") == "1"
+	if skipBuild {
+		if binaryExists {
+			if debug {
+				fmt.Printf("DBG reuse existing binary (skip flag) %s\n", out)
 			}
-			cmd.Env = env
-			baseName := filepath.Base(subCmd)
-			return startProcessLogged(baseName, cmd)
+			return startPrebuiltBinary(base, out, extraEnv, args...)
 		}
-		return nil, fmt.Errorf("on-the-fly builds disabled; binary %s not found in %s. Run quickstart build to prebuild artifacts", subCmd, outDir)
+		return nil, fmt.Errorf("on-the-fly builds disabled; binary %s not found in %s. Run quickstart build or unset DEVUP_SKIP_BUILD to rebuild", subCmd, outDir)
+	}
+
+	forceRebuild := os.Getenv("DEVUP_FORCE_BUILD") == "1"
+	if binaryExists && !forceRebuild {
+		stale, err := commandPackageStale(subCmd, tags)
+		if err != nil {
+			if debug {
+				fmt.Printf("DBG stale check failed for %s: %v\n", subCmd, err)
+			}
+		} else if !stale {
+			if debug {
+				fmt.Printf("DBG reuse existing binary %s\n", out)
+			}
+			return startPrebuiltBinary(base, out, extraEnv, args...)
+		}
 	}
 
 	// Build binary
@@ -781,15 +796,43 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 		}
 		return startGoProcess(subCmd, extraEnv, debug, args...)
 	}
-	// Start the compiled binary with service log tee
-	cmd := execCommand(out, args...)
+	if debug {
+		fmt.Printf("DBG built binary %s\n", out)
+	}
+	return startPrebuiltBinary(base, out, extraEnv, args...)
+}
+
+func startPrebuiltBinary(name, path string, extraEnv map[string]string, args ...string) (*proc, error) {
+	cmd := execCommand(path, args...)
 	env := os.Environ()
 	for k, v := range extraEnv {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
 	cmd.Env = env
-	baseName := filepath.Base(subCmd)
-	return startProcessLogged(baseName, cmd)
+	return startProcessLogged(name, cmd)
+}
+
+func commandPackageStale(pkg string, tags []string) (bool, error) {
+	args := []string{"list", "-f", "{{.Stale}}"}
+	if len(tags) > 0 {
+		args = append(args, "-tags="+strings.Join(tags, ","))
+	}
+	args = append(args, pkg)
+	cmd := execCommand("go", args...)
+	cmd.Env = os.Environ()
+	out, err := cmd.Output()
+	if err != nil {
+		return true, err
+	}
+	s := strings.TrimSpace(string(out))
+	switch s {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return true, fmt.Errorf("unexpected stale output %q", s)
+	}
 }
 
 func waitForPort(addr string, timeout time.Duration) error {
