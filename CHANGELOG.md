@@ -8,6 +8,8 @@ updated: 2025-09-26
 
 ## [Unreleased]
 
+- Changed: Node registry entries now advertise supported inference backends, workers derive the list from the new `NODE_BACKENDS` env var, and the orchestrator selects the best available backend per energy mode while avoiding incompatible nodes. (`pkg/backends`, `pkg/noderegistry/*`, `pkg/simpleworker/*`, `pkg/orchestrator/*`, `cmd/orchestrator/main_test.go`, `tests/smoke_helpers.go`, docs) (Refs AGENTS.md)
+
 - Fixed: Quickstart build now retries Buildx with `CACHE_LOCAL=0` when local cache exports fail, gates worker image cache writes behind `CACHE_LOCAL`, and skips rewriting `local_env/llama_env.sh` when unchanged so repeat runs reuse binaries. (`pkg/builder/build.go`, `docker-bake.hcl`, `scripts/quickstart/build.sh`) (Refs AGENTS.md)
 - Fixed: Quickstart prepare reruns `fluxibri check --strict -v` via `go run` when the prebuilt CLI crashes, preserving prerequisite diagnostics and nudging users to rebuild the binary. (`scripts/quickstart/prepare.sh`) (Refs AGENTS.md)
 - Fixed: API bridge now honours TLS/mTLS configuration by reusing shared gRPC client credentials, and the helper lives under `pkg/grpcutil` so Dev Up and other clients stay in sync. (`cmd/api_server/main.go`, `cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `pkg/grpcutil/credentials.go`) (Refs AGENTS.md)

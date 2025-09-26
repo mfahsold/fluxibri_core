@@ -70,12 +70,14 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 
 	now := fmt.Sprint(time.Now().UnixMilli())
 	modelsJoined := strings.Join(opts.Models, ",")
+	backendsJoined := strings.Join(opts.Backends, ",")
 	fields := map[string]string{
 		"ip":         ip,
 		"mac":        upperMAC,
 		"last_seen":  now,
 		"tier":       opts.Tier,
 		"models":     modelsJoined,
+		"backends":   backendsJoined,
 		"warm_cache": strconv.FormatBool(opts.WarmCache),
 	}
 	pipe.HSet(ctx, nodeKey(name), fields)
@@ -131,7 +133,8 @@ func (r *RedisRegistry) List() []NodeEntry {
 					IP:        fields["ip"],
 					MAC:       fields["mac"],
 					Tier:      fields["tier"],
-					Models:    parseModels(fields["models"]),
+					Models:    parseList(fields["models"]),
+					Backends:  parseList(fields["backends"]),
 					WarmCache: warm,
 					LastSeen:  last,
 				})
@@ -242,7 +245,7 @@ func (r *RedisRegistry) ListHardwareInfo() map[string][]byte {
 // Close closes the underlying Redis connection.
 func (r *RedisRegistry) Close() error { return r.rdb.Close() }
 
-func parseModels(raw string) []string {
+func parseList(raw string) []string {
 	if raw == "" {
 		return nil
 	}

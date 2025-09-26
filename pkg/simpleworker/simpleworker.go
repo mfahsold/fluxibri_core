@@ -20,6 +20,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -85,6 +86,14 @@ type Options struct {
 	Tier         string
 	Models       []string
 	WarmCache    bool
+	Backends     []string
+}
+
+type nodeMetadata struct {
+	tier     string
+	models   []string
+	warm     bool
+	backends []string
 }
 
 type config struct {
@@ -700,7 +709,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
-	tier, models, warm := nodeMetadataFromEnv(opt)
+	meta := nodeMetadataFromEnv(opt)
 	// Retry with exponential backoff until registration succeeds or the
 	// context is cancelled. This helps when the orchestrator starts slightly
 	// later or experiences a brief restart.
@@ -714,9 +723,10 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 			Name:      opt.Name,
 			Ip:        ip,
 			Mac:       workerutil.DetectMAC(),
-			Tier:      tier,
-			Models:    models,
-			WarmCache: warm,
+			Tier:      meta.tier,
+			Models:    meta.models,
+			WarmCache: meta.warm,
+			Backends:  meta.backends,
 		})
 		cancel()
 		if err == nil {
@@ -732,7 +742,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 	}
 }
 
-func nodeMetadataFromEnv(opt Options) (string, []string, bool) {
+func nodeMetadataFromEnv(opt Options) nodeMetadata {
 	tier := strings.TrimSpace(os.Getenv("NODE_TIER"))
 	if tier == "" {
 		tier = strings.TrimSpace(opt.Tier)
@@ -747,7 +757,19 @@ func nodeMetadataFromEnv(opt Options) (string, []string, bool) {
 			warm = parsed
 		}
 	}
-	return strings.ToLower(tier), models, warm
+	backends := parseBackendList(os.Getenv("NODE_BACKENDS"))
+	if len(backends) == 0 && len(opt.Backends) > 0 {
+		backends = parseBackendSlice(opt.Backends)
+	}
+	if len(backends) == 0 {
+		backends = defaultBackendList()
+	}
+	return nodeMetadata{
+		tier:     strings.ToLower(tier),
+		models:   models,
+		warm:     warm,
+		backends: backends,
+	}
 }
 
 func parseModelList(raw string) []string {
@@ -760,6 +782,26 @@ func parseModelList(raw string) []string {
 
 func parseModelSlice(values []string) []string {
 	return normalizeModels(values)
+}
+
+func parseBackendList(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	return backends.Normalize(parts)
+}
+
+func parseBackendSlice(values []string) []string {
+	return backends.Normalize(values)
+}
+
+func defaultBackendList() []string {
+	backend := strings.TrimSpace(os.Getenv("FLUXIBRI_BACKEND"))
+	if backend == "" {
+		backend = "llama"
+	}
+	return backends.Normalize([]string{backend})
 }
 
 func normalizeModels(values []string) []string {
@@ -783,6 +825,8 @@ func normalizeModels(values []string) []string {
 	}
 	return out
 }
+
+// backends.Normalize handles canonical backend metadata. Legacy helpers removed.
 
 func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle, timeout time.Duration) {
 	opCtx, cancel := context.WithTimeout(ctx, timeout)

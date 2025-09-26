@@ -11,6 +11,7 @@ type NodeOptions struct {
 	Tier      string
 	Models    []string
 	WarmCache bool
+	Backends  []string
 }
 
 // Registry defines the behaviour that both YAML- and Redis-backed registries

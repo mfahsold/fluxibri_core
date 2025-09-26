@@ -30,6 +30,7 @@ func (s *Service) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest)
 		Tier:      req.GetTier(),
 		Models:    req.GetModels(),
 		WarmCache: req.GetWarmCache(),
+		Backends:  req.GetBackends(),
 	}
 	if err := s.registry.Register(req.GetName(), req.GetIp(), req.GetMac(), opts); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -48,6 +49,7 @@ func (s *Service) ListNodes(ctx context.Context, req *pb.ListNodesRequest) (*pb.
 			Mac:       e.MAC,
 			Tier:      e.Tier,
 			Models:    append([]string(nil), e.Models...),
+			Backends:  append([]string(nil), e.Backends...),
 			WarmCache: e.WarmCache,
 		})
 	}
@@ -75,6 +77,7 @@ func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (
 			Mac:       e.MAC,
 			Tier:      e.Tier,
 			Models:    append([]string(nil), e.Models...),
+			Backends:  append([]string(nil), e.Backends...),
 			WarmCache: e.WarmCache,
 		})
 	}

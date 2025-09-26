@@ -47,7 +47,7 @@ func TestSelectWorkerDefaultPrefersLowerTier(t *testing.T) {
 	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:02", noderegistry.NodeOptions{Tier: "big", WarmCache: true})
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("big")
-	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "", "")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestSelectWorkerPerformancePrefersBigTier(t *testing.T) {
 	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:04", noderegistry.NodeOptions{Tier: "big", WarmCache: true})
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("big")
-	node, err := SelectWorker(env.Registry, env.Redis, hw, "performance", "")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "performance", "", "")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestSelectWorkerVoiceRequiresWarmCache(t *testing.T) {
 	env.Registry.Register("warm", "192.168.1.5", "AA:BB:CC:DD:EE:06", noderegistry.NodeOptions{Tier: "micro", WarmCache: true, Models: []string{"voice"}})
 	env.Registry.UpdateHeartbeat("cold")
 	env.Registry.UpdateHeartbeat("warm")
-	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "voice")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "voice", "")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestSelectWorkerFallbackWhenPolicyFiltersAll(t *testing.T) {
 	}
 	env.Registry.Register("gpu", "192.168.1.6", "AA:BB:CC:DD:EE:07", noderegistry.NodeOptions{})
 	env.Registry.UpdateHeartbeat("gpu")
-	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "science")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "science", "")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -124,11 +124,38 @@ func TestSelectWorkerHonoursActiveJobs(t *testing.T) {
 	workerregistry.Register(ctx, env.Redis, "micro", workerregistry.Worker{}, time.Minute)
 	workerregistry.Register(ctx, env.Redis, "small", workerregistry.Worker{}, time.Minute)
 	workerregistry.IncActiveJobs(ctx, env.Redis, "micro")
-	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "", "")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
 	if node != "small" {
 		t.Fatalf("expected least busy node, got %s", node)
+	}
+}
+
+func TestSelectWorkerRespectsBackendCapability(t *testing.T) {
+	env := setupSchedulerEnv(t)
+	hw := map[string]sched.HardwareInfo{
+		"llama":  {Cores: 6, MemoryGB: 16},
+		"bitnet": {Cores: 8, MemoryGB: 16},
+	}
+	env.Registry.Register("llama", "192.168.1.10", "AA:BB:CC:DD:EE:10", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"llama"}})
+	env.Registry.Register("bitnet", "192.168.1.11", "AA:BB:CC:DD:EE:11", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"bitnet"}})
+	env.Registry.UpdateHeartbeat("llama")
+	env.Registry.UpdateHeartbeat("bitnet")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "eco", "", "bitnet")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "bitnet" {
+		t.Fatalf("expected bitnet backend node, got %s", node)
+	}
+	// request a backend that no node advertises; expect fallback to succeed
+	node, err = SelectWorker(env.Registry, env.Redis, hw, "eco", "", "onnx")
+	if err != nil {
+		t.Fatalf("select worker fallback: %v", err)
+	}
+	if node == "" {
+		t.Fatalf("expected fallback node, got empty")
 	}
 }

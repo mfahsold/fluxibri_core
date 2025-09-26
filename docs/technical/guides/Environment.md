@@ -455,6 +455,7 @@ These variables hook into `devstack` and the integration tests:
 | `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
 | `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
 | `NODE_TTL_SEC`           | TTL in seconds for worker entries in Redis (default `90`)          |
+| `NODE_BACKENDS`          | Comma-separated list of supported backends (`llama`, `bitnet`, `onnx`, `llama-server`, `vllm`, `tensorrt`). Guides the scheduler when picking a node. |
 
 You can override this path in the environment, for example in `.env`:
 

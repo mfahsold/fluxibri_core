@@ -4,7 +4,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.3.0
 // - protoc             v4.24.4
-// source: proto/fluxibri/orchestrator/grpc_api.proto
+// source: fluxibri/orchestrator/grpc_api.proto
 
 package orchestratorpb
 
@@ -107,7 +107,7 @@ var Orchestrator_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -197,7 +197,7 @@ var Retriever_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -500,7 +500,7 @@ var LLMService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -622,7 +622,7 @@ var BackchannelService_ServiceDesc = grpc.ServiceDesc{
 			ClientStreams: true,
 		},
 	},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -971,7 +971,7 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -1061,5 +1061,5 @@ var APIFetcher_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }

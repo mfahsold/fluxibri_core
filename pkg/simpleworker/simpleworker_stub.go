@@ -27,6 +27,7 @@ type Options struct {
 	Tier         string
 	Models       []string
 	WarmCache    bool
+	Backends     []string
 }
 
 // WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even

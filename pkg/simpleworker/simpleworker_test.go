@@ -88,6 +88,28 @@ func resetGlobals(t *testing.T) {
 	})
 }
 
+func TestDefaultBackendMetadata(t *testing.T) {
+	resetGlobals(t)
+	os.Unsetenv("FLUXIBRI_BACKEND")
+	os.Unsetenv("NODE_BACKENDS")
+	meta := nodeMetadataFromEnv(Options{})
+	if len(meta.backends) != 1 || meta.backends[0] != "llama" {
+		t.Fatalf("expected default llama backend, got %#v", meta.backends)
+	}
+}
+
+func TestNodeMetadataCustomBackends(t *testing.T) {
+	resetGlobals(t)
+	t.Setenv("NODE_BACKENDS", "bitnet, LLAMA ")
+	meta := nodeMetadataFromEnv(Options{})
+	if len(meta.backends) != 2 {
+		t.Fatalf("expected two backends, got %#v", meta.backends)
+	}
+	if meta.backends[0] != "bitnet" || meta.backends[1] != "llama" {
+		t.Fatalf("unexpected backend order %#v", meta.backends)
+	}
+}
+
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)

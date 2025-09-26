@@ -6,20 +6,30 @@
 - [fluxibri/voice/voice.proto](#fluxibri_voice_voice-proto)
     - [AudioBlob](#fluxibri-voice-AudioBlob)
     - [AudioChunk](#fluxibri-voice-AudioChunk)
+    - [AudioChunk.MetadataEntry](#fluxibri-voice-AudioChunk-MetadataEntry)
+    - [FollowUp](#fluxibri-voice-FollowUp)
     - [HealthRequest](#fluxibri-voice-HealthRequest)
     - [HealthResponse](#fluxibri-voice-HealthResponse)
+    - [IceServer](#fluxibri-voice-IceServer)
+    - [LowStockNotice](#fluxibri-voice-LowStockNotice)
     - [OrderItem](#fluxibri-voice-OrderItem)
     - [ProcessVoiceOrderRequest](#fluxibri-voice-ProcessVoiceOrderRequest)
+    - [ProcessVoiceOrderRequest.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderRequest-MetadataEntry)
     - [ProcessVoiceOrderResponse](#fluxibri-voice-ProcessVoiceOrderResponse)
+    - [ProcessVoiceOrderResponse.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderResponse-MetadataEntry)
     - [SynthesizeSpeechRequest](#fluxibri-voice-SynthesizeSpeechRequest)
     - [SynthesizeSpeechResponse](#fluxibri-voice-SynthesizeSpeechResponse)
     - [TranscribeAudioRequest](#fluxibri-voice-TranscribeAudioRequest)
+    - [TranscribeAudioRequest.MetadataEntry](#fluxibri-voice-TranscribeAudioRequest-MetadataEntry)
     - [TranscribeAudioResponse](#fluxibri-voice-TranscribeAudioResponse)
     - [TranscriptEvent](#fluxibri-voice-TranscriptEvent)
+    - [TranscriptEvent.MetadataEntry](#fluxibri-voice-TranscriptEvent-MetadataEntry)
     - [WakeEvent](#fluxibri-voice-WakeEvent)
     - [WakeEventsRequest](#fluxibri-voice-WakeEventsRequest)
     - [WebRTCAnswer](#fluxibri-voice-WebRTCAnswer)
+    - [WebRTCAnswer.MetadataEntry](#fluxibri-voice-WebRTCAnswer-MetadataEntry)
     - [WebRTCOffer](#fluxibri-voice-WebRTCOffer)
+    - [WebRTCOffer.MetadataEntry](#fluxibri-voice-WebRTCOffer-MetadataEntry)
   
     - [AudioEncoding](#fluxibri-voice-AudioEncoding)
   
@@ -67,8 +77,45 @@ Streaming audio payload and transcript events
 | last | [bool](#bool) |  | true if this is the final chunk |
 | sample_rate_hz | [int32](#int32) |  | e.g., 16000 |
 | channels | [int32](#int32) |  | e.g., 1 (mono) |
-| conversation_id | [string](#string) |  | optional: session identifier |
+| conversation_id | [string](#string) |  | optional: cross-transport correlation ID |
 | language_hint | [string](#string) |  | optional: ISO language hint from client |
+| source | [string](#string) |  | optional: kiosk/mobile/browser identifier |
+| agent_id | [string](#string) |  | optional: agent instance identifier |
+| mime_type | [string](#string) |  | optional: declared audio content type |
+| metadata | [AudioChunk.MetadataEntry](#fluxibri-voice-AudioChunk-MetadataEntry) | repeated | optional: free-form key/value pairs |
+| session_id | [string](#string) |  | optional: server-assigned session identifier |
+
+
+
+
+
+
+<a name="fluxibri-voice-AudioChunk-MetadataEntry"></a>
+
+### AudioChunk.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="fluxibri-voice-FollowUp"></a>
+
+### FollowUp
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| prompt_id | [string](#string) |  |  |
+| prompt_text | [string](#string) |  |  |
 
 
 
@@ -105,6 +152,40 @@ Streaming audio payload and transcript events
 
 
 
+<a name="fluxibri-voice-IceServer"></a>
+
+### IceServer
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| urls | [string](#string) | repeated | e.g., stun:stun.l.google.com:19302 |
+| username | [string](#string) |  |  |
+| credential | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="fluxibri-voice-LowStockNotice"></a>
+
+### LowStockNotice
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| item_id | [string](#string) |  |  |
+| item_name | [string](#string) |  |  |
+| remaining_quantity | [int32](#int32) |  |  |
+
+
+
+
+
+
 <a name="fluxibri-voice-OrderItem"></a>
 
 ### OrderItem
@@ -135,6 +216,28 @@ Streaming audio payload and transcript events
 | conversation_id | [string](#string) |  |  |
 | location_id | [string](#string) |  |  |
 | enable_tts | [bool](#bool) |  |  |
+| source | [string](#string) |  | optional: kiosk/mobile/browser identifier |
+| agent_id | [string](#string) |  | optional: agent instance identifier |
+| mime_type | [string](#string) |  | optional: declared audio content type |
+| metadata | [ProcessVoiceOrderRequest.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderRequest-MetadataEntry) | repeated | optional: free-form key/value pairs |
+| language_hint | [string](#string) |  | optional BCP-47 code for STT biasing |
+| session_id | [string](#string) |  | optional: reuse streaming session identifier |
+
+
+
+
+
+
+<a name="fluxibri-voice-ProcessVoiceOrderRequest-MetadataEntry"></a>
+
+### ProcessVoiceOrderRequest.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
@@ -157,6 +260,26 @@ Streaming audio payload and transcript events
 | tts | [AudioBlob](#fluxibri-voice-AudioBlob) |  | optional confirmation audio |
 | parse_confidence_avg | [float](#float) |  | 0..1 |
 | parse_confidence_min | [float](#float) |  | 0..1 |
+| followup_prompt | [FollowUp](#fluxibri-voice-FollowUp) |  |  |
+| low_stock_notices | [LowStockNotice](#fluxibri-voice-LowStockNotice) | repeated |  |
+| metadata | [ProcessVoiceOrderResponse.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderResponse-MetadataEntry) | repeated | optional: pipeline diagnostics |
+| session_id | [string](#string) |  | echoes streaming session identifier |
+
+
+
+
+
+
+<a name="fluxibri-voice-ProcessVoiceOrderResponse-MetadataEntry"></a>
+
+### ProcessVoiceOrderResponse.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
@@ -208,7 +331,28 @@ Streaming audio payload and transcript events
 | audio | [AudioBlob](#fluxibri-voice-AudioBlob) |  |  |
 | conversation_id | [string](#string) |  |  |
 | location_id | [string](#string) |  |  |
-| hint_language | [string](#string) |  | optional BCP-47 code, e.g., &#34;de&#34; or &#34;en&#34; |
+| hint_language | [string](#string) |  | **Deprecated.** optional BCP-47 code, e.g., &#34;de&#34; or &#34;en&#34; |
+| source | [string](#string) |  | optional: kiosk/mobile/browser identifier |
+| agent_id | [string](#string) |  | optional: agent instance identifier |
+| mime_type | [string](#string) |  | optional: declared audio content type |
+| metadata | [TranscribeAudioRequest.MetadataEntry](#fluxibri-voice-TranscribeAudioRequest-MetadataEntry) | repeated | optional: free-form key/value pairs |
+| language_hint | [string](#string) |  | optional BCP-47 code; preferred over hint_language |
+
+
+
+
+
+
+<a name="fluxibri-voice-TranscribeAudioRequest-MetadataEntry"></a>
+
+### TranscribeAudioRequest.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
@@ -247,6 +391,25 @@ Streaming audio payload and transcript events
 | end | [float](#float) |  | optional: segment end |
 | conversation_id | [string](#string) |  | echoes the conversation/session id |
 | language | [string](#string) |  | detected or hinted ISO language code |
+| session_id | [string](#string) |  | optional: server-assigned session identifier |
+| metadata | [TranscriptEvent.MetadataEntry](#fluxibri-voice-TranscriptEvent-MetadataEntry) | repeated | optional: arbitrary event metadata |
+| agent_id | [string](#string) |  | optional: emitting agent identifier |
+
+
+
+
+
+
+<a name="fluxibri-voice-TranscriptEvent-MetadataEntry"></a>
+
+### TranscriptEvent.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
@@ -295,6 +458,26 @@ Streaming audio payload and transcript events
 | ----- | ---- | ----- | ----------- |
 | sdp | [string](#string) |  |  |
 | session_id | [string](#string) |  |  |
+| ice_servers | [IceServer](#fluxibri-voice-IceServer) | repeated |  |
+| metadata | [WebRTCAnswer.MetadataEntry](#fluxibri-voice-WebRTCAnswer-MetadataEntry) | repeated |  |
+| use_legacy_pipeline | [bool](#bool) |  | true if the server fell back to the legacy WAV pipeline |
+| conversation_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="fluxibri-voice-WebRTCAnswer-MetadataEntry"></a>
+
+### WebRTCAnswer.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
@@ -310,6 +493,28 @@ WebRTC signaling payloads (SDP text).
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | sdp | [string](#string) |  |  |
+| source | [string](#string) |  |  |
+| agent_id | [string](#string) |  |  |
+| mime_type | [string](#string) |  |  |
+| metadata | [WebRTCOffer.MetadataEntry](#fluxibri-voice-WebRTCOffer-MetadataEntry) | repeated |  |
+| conversation_id | [string](#string) |  |  |
+| session_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="fluxibri-voice-WebRTCOffer-MetadataEntry"></a>
+
+### WebRTCOffer.MetadataEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [string](#string) |  |  |
+| value | [string](#string) |  |  |
 
 
 
