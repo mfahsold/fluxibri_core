@@ -191,6 +191,14 @@ func RunE() error {
 		)
 	}
 	opts = append(opts, grpc.KeepaliveParams(keepalive.ServerParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	minTime := config.GRPCKeepaliveTime()
+	if minTime <= 0 {
+		minTime = 10 * time.Second
+	}
+	if minTime > 2*time.Second {
+		minTime -= time.Second
+	}
+	opts = append(opts, grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: minTime, PermitWithoutStream: true}))
 	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
 	nrSvc, err := noderegistry.NewService()
