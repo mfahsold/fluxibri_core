@@ -11,12 +11,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	urlpkg "net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -112,6 +114,131 @@ func invalidateComposePSCache() {
 	composePSValid = false
 	composePSRows = nil
 	composePSMu.Unlock()
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func resolvePath(p string) string {
+	if strings.TrimSpace(p) == "" {
+		return ""
+	}
+	expanded := os.ExpandEnv(p)
+	if filepath.IsAbs(expanded) {
+		return expanded
+	}
+	if abs, err := filepath.Abs(expanded); err == nil {
+		return abs
+	}
+	return expanded
+}
+
+func clientTransportCredentials(addr string) (credentials.TransportCredentials, error) {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("WORKER_INSECURE")), "1") {
+		return insecure.NewCredentials(), nil
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRPC_INSECURE")), "1") {
+		return insecure.NewCredentials(), nil
+	}
+	caPath := firstNonEmpty(os.Getenv("GRPC_CA_FILE"), os.Getenv("CA_CERT"))
+	certPath := firstNonEmpty(os.Getenv("TLS_CERT"), os.Getenv("GRPC_CERT_FILE"))
+	keyPath := firstNonEmpty(os.Getenv("TLS_KEY"), os.Getenv("GRPC_KEY_FILE"))
+	skipVerify := strings.EqualFold(strings.TrimSpace(os.Getenv("GRPC_SKIP_VERIFY")), "1")
+	if caPath == "" && certPath == "" && keyPath == "" && !skipVerify {
+		return insecure.NewCredentials(), nil
+	}
+	tlsConf := &tls.Config{MinVersion: tls.VersionTLS12}
+	if skipVerify {
+		tlsConf.InsecureSkipVerify = true
+	}
+	serverName := strings.TrimSpace(os.Getenv("GRPC_SERVER_NAME"))
+	if serverName == "" {
+		host := addr
+		if host == "" {
+			host = firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"))
+		}
+		if host == "" {
+			host = "localhost"
+		}
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		serverName = host
+	}
+	if serverName != "" {
+		tlsConf.ServerName = serverName
+	}
+	if caPath != "" {
+		pem, err := os.ReadFile(resolvePath(caPath))
+		if err != nil {
+			return nil, fmt.Errorf("read CA file: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if ok := pool.AppendCertsFromPEM(pem); !ok {
+			return nil, fmt.Errorf("parse CA bundle")
+		}
+		tlsConf.RootCAs = pool
+	}
+	if certPath != "" || keyPath != "" {
+		if certPath == "" || keyPath == "" {
+			return nil, fmt.Errorf("client TLS certificate/key pair incomplete")
+		}
+		cert, err := tls.LoadX509KeyPair(resolvePath(certPath), resolvePath(keyPath))
+		if err != nil {
+			return nil, fmt.Errorf("load client certificate: %w", err)
+		}
+		tlsConf.Certificates = []tls.Certificate{cert}
+	}
+	return credentials.NewTLS(tlsConf), nil
+}
+
+func grpcDialOptions(addr string) ([]grpc.DialOption, error) {
+	defaultKP := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
+	return grpcDialOptionsWithKeepalive(addr, defaultKP)
+}
+
+func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([]grpc.DialOption, error) {
+	creds, err := clientTransportCredentials(addr)
+	if err != nil {
+		return nil, err
+	}
+	if kp.Time <= 0 {
+		kp.Time = config.GRPCKeepaliveTime()
+	}
+	if kp.Timeout <= 0 {
+		kp.Timeout = config.GRPCKeepaliveTimeout()
+	}
+	kp.PermitWithoutStream = true
+	opts := []grpc.DialOption{
+		grpc.WithTransportCredentials(creds),
+		grpc.WithKeepaliveParams(kp),
+	}
+	if logging.GRPCEnabled() {
+		opts = append(opts,
+			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
+			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
+		)
+	}
+	return opts, nil
+}
+
+func dialOrchestrator(addr string) (*grpc.ClientConn, error) {
+	if addr == "" {
+		host := firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"), "localhost")
+		port := firstNonEmpty(os.Getenv("ORCHESTRATOR_GRPC_PORT"), "9000")
+		addr = net.JoinHostPort(host, port)
+	}
+	opts, err := grpcDialOptions(addr)
+	if err != nil {
+		return nil, err
+	}
+	return grpc.NewClient(addr, opts...)
 }
 
 type proc struct {
@@ -932,10 +1059,23 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 			prev = time.Now()
 		}
 	}
-	// Set REDIS_URL for workers and other services
-	viper.Set("REDIS_URL", fmt.Sprintf("redis://%s:%d", host, rport))
-	if err := os.Setenv("REDIS_URL", fmt.Sprintf("redis://%s:%d", host, rport)); err != nil {
+	// Set REDIS_URL for workers and other services. Include password when present
+	// so downstream processes inherit the correct credentials even without
+	// re-reading .env.
+	redisURL := &urlpkg.URL{Scheme: "redis", Host: fmt.Sprintf("%s:%d", host, rport)}
+	if pw := strings.TrimSpace(os.Getenv("REDIS_PASSWORD")); pw != "" {
+		redisURL.User = urlpkg.UserPassword("", pw)
+	}
+	redisURLStr := redisURL.String()
+	viper.Set("REDIS_URL", redisURLStr)
+	if err := os.Setenv("REDIS_URL", redisURLStr); err != nil {
 		logging.Logger.Sugar().Warnf("Failed to set REDIS_URL env var: %v", err)
+	}
+	if strings.TrimSpace(os.Getenv("NODE_REGISTRY_BACKEND")) == "" {
+		viper.Set("NODE_REGISTRY_BACKEND", "redis")
+		if err := os.Setenv("NODE_REGISTRY_BACKEND", "redis"); err != nil {
+			logging.Logger.Sugar().Warnf("Failed to set NODE_REGISTRY_BACKEND env var: %v", err)
+		}
 	}
 	if testMode == "ports" {
 		logging.Logger.Sugar().Info("[dev-up] test mode 'ports' detected; skipping service startup")
@@ -1296,7 +1436,7 @@ func runSelfCheck() error {
 		}
 	}
 	fmt.Println("• Using orchestrator address:", orchAddr)
-	oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+	oc, err := dialOrchestrator(orchAddr)
 	if err != nil {
 		return fmt.Errorf("✖ orchestrator dial: %w", err)
 	}
@@ -2626,7 +2766,7 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := dialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -2675,7 +2815,7 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := dialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -2717,7 +2857,7 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := dialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -2748,7 +2888,7 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := dialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -2780,7 +2920,7 @@ func RunE() error {
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
 			}
-			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+			conn, err := dialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -2826,16 +2966,10 @@ func RunE() error {
 				}
 				addr = host + ":" + port
 			}
-			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
-			opts := []grpc.DialOption{
-				grpc.WithTransportCredentials(insecure.NewCredentials()),
-				grpc.WithKeepaliveParams(keep),
-			}
-			if logging.GRPCEnabled() {
-				opts = append(opts,
-					grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
-					grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
-				)
+			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true}
+			opts, err := grpcDialOptionsWithKeepalive(addr, keep)
+			if err != nil {
+				return err
 			}
 			conn, err := grpc.NewClient(addr, opts...)
 			if err != nil {

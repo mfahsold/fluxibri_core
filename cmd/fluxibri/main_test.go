@@ -5,9 +5,11 @@
 package main
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func TestBuildRedisArgs(t *testing.T) {
@@ -58,4 +60,52 @@ func TestCollectBuildTagsForceFlag(t *testing.T) {
 	t.Setenv("WARP_CORE_FORCE", "1")
 	tags := collectBuildTags()
 	require.Contains(t, tags, "warp_core")
+}
+
+func TestClientTransportCredentialsInsecureByDefault(t *testing.T) {
+	t.Setenv("WORKER_INSECURE", "")
+	t.Setenv("GRPC_INSECURE", "")
+	t.Setenv("GRPC_SKIP_VERIFY", "")
+	t.Setenv("GRPC_CA_FILE", "")
+	t.Setenv("CA_CERT", "")
+	t.Setenv("TLS_CERT", "")
+	t.Setenv("TLS_KEY", "")
+	t.Setenv("GRPC_CERT_FILE", "")
+	t.Setenv("GRPC_KEY_FILE", "")
+	t.Setenv("GRPC_SERVER_NAME", "")
+	creds, err := clientTransportCredentials("localhost:9000")
+	require.NoError(t, err)
+	require.Equal(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
+}
+
+func TestClientTransportCredentialsRespectsSkipVerify(t *testing.T) {
+	t.Setenv("WORKER_INSECURE", "")
+	t.Setenv("GRPC_INSECURE", "")
+	t.Setenv("GRPC_SKIP_VERIFY", "1")
+	t.Setenv("GRPC_CA_FILE", "")
+	t.Setenv("CA_CERT", "")
+	t.Setenv("TLS_CERT", "")
+	t.Setenv("TLS_KEY", "")
+	t.Setenv("GRPC_CERT_FILE", "")
+	t.Setenv("GRPC_KEY_FILE", "")
+	t.Setenv("GRPC_SERVER_NAME", "")
+	creds, err := clientTransportCredentials("localhost:9000")
+	require.NoError(t, err)
+	require.NotEqual(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
+}
+
+func TestClientTransportCredentialsWorkerInsecure(t *testing.T) {
+	t.Setenv("WORKER_INSECURE", "1")
+	t.Setenv("GRPC_SKIP_VERIFY", "1")
+	t.Setenv("GRPC_INSECURE", "")
+	t.Setenv("GRPC_CA_FILE", "")
+	t.Setenv("CA_CERT", "")
+	t.Setenv("TLS_CERT", "")
+	t.Setenv("TLS_KEY", "")
+	t.Setenv("GRPC_CERT_FILE", "")
+	t.Setenv("GRPC_KEY_FILE", "")
+	t.Setenv("GRPC_SERVER_NAME", "")
+	creds, err := clientTransportCredentials("localhost:9000")
+	require.NoError(t, err)
+	require.Equal(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
 }
