@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 )
 
 // HardwareInfo describes available resources for a node.

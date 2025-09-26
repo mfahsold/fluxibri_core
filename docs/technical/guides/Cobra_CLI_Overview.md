@@ -8,7 +8,7 @@ updated: 2026-10-08
 
 # Overview
 
-Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/main.go](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).
+Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/main.go](https://github.com/mfahsold/fluxibri_core/blob/main/cmd/fluxibri/main.go).
 
 ## Preamble and helper functions
 

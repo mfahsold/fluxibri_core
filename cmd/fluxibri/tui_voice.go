@@ -12,7 +12,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/mfahsold/llm_local/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
 )
 
 type voiceStatusMsg struct{ status voice.Status }

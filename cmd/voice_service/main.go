@@ -16,9 +16,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/metrics"
-	"github.com/mfahsold/llm_local/pkg/voicesvc"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/voicesvc"
 )
 
 func main() {

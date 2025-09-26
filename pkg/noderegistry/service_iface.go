@@ -4,7 +4,7 @@
 
 package noderegistry
 
-import pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+import pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 
 // GRPCService represents a NodeRegistry gRPC server implementation.
 type GRPCService interface {

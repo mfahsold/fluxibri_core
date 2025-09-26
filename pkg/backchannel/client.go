@@ -6,13 +6,13 @@ package backchannel
 
 import (
 	"context"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"go.uber.org/zap"
 	"os"
 
 	json "github.com/goccy/go-json"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 )
 

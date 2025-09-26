@@ -11,8 +11,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

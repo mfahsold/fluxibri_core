@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 )
 
 // Test startGoProcess launches the go command with extra environment variables

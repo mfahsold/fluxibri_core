@@ -13,8 +13,8 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 )
 
 func shouldStartPhiStub() bool {

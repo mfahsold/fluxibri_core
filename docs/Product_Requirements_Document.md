@@ -589,444 +589,444 @@ Quellenangaben
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L8-L15
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L8-L15
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L8-L14
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L8-L14
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L14-L19
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L14-L19
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L16-L20
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L16-L20
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L18-L21
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L18-L21
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L19-L22
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L19-L22
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L20-L24
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L20-L24
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L25-L33
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L25-L33
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L33-L36
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L33-L36
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L39-L47
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L39-L47
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L41-L48
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L41-L48
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L44-L48
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L44-L48
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L46-L49
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L46-L49
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L50-L52
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L50-L52
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L56-L64
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L56-L64
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L58-L64
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L58-L64
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L62-L65
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L62-L65
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L66-L68
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L66-L68
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L70-L73
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L70-L73
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L76-L84
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L76-L84
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L80-L84
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L80-L84
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L82-L86
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L82-L86
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L88-L92
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L88-L92
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L96-L104
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L96-L104
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L101-L108
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L101-L108
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L102-L108
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L102-L108
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L108-L111
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L108-L111
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L108-L112
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L108-L112
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L112-L119
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L112-L119
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L27-L35
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L27-L35
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L33-L39
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L33-L39
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L25-L31
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L25-L31
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L29-L37
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L29-L37
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L49-L53
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L49-L53
 GitHub
 Warp_Core_Short_Overview.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Short_Overview.md#L9-L17
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Short_Overview.md#L9-L17
 GitHub
 Warp_Core_Short_Overview.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Short_Overview.md#L15-L18
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Short_Overview.md#L15-L18
 GitHub
 Warp_Core_Architecture.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L68-L76
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L68-L76
 GitHub
 Warp_Core_Architecture.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L92-L101
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L92-L101
 GitHub
 Warp_Core_Architecture.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L38-L43
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L38-L43
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L156-L161
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L156-L161
 GitHub
 Warp_Core_Memvid.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L126-L131
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Memvid.md#L126-L131
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L146-L154
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L146-L154
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L2-L5
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L2-L5
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L154-L161
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L154-L161
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L156-L161
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L156-L161
 GitHub
 Warp_Core_Architecture.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L125-L134
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/technical/concepts/Warp_Core_Architecture.md#L125-L134
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L124-L132
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L124-L132
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L126-L134
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L126-L134
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L127-L131
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L127-L131
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L129-L132
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L129-L132
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L138
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L138
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L135
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L135
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L136
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L133-L136
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L134-L137
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L134-L137
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L135-L138
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L135-L138
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L139-L143
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L139-L143
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L139-L142
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L139-L142
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L140-L143
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L140-L143
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L140-L144
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L140-L144
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L162-L165
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L162-L165
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L174
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L174
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L169
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L169
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L170
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L166-L170
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L170-L173
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L170-L173
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L170-L174
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L170-L174
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L175-L184
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L175-L184
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L176-L183
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L176-L183
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L177-L185
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L177-L185
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L180-L184
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L180-L184
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L183-L186
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L183-L186
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L184-L188
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L184-L188
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L194-L201
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L194-L201
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L198-L201
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L198-L201
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L198-L202
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L198-L202
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L202-L207
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L202-L207
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L204-L209
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L204-L209
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L213-L216
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L213-L216
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L214-L218
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L214-L218
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L214-L220
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L214-L220
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L219-L224
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L219-L224
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L221-L225
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L221-L225
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L226-L234
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L226-L234
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L230-L238
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L230-L238
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L232-L240
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L232-L240
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L234-L239
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L234-L239
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L234-L240
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L234-L240
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L240-L245
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L240-L245
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L240-L244
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L240-L244
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L248-L256
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L248-L256
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L254-L261
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L254-L261
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L256-L263
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L256-L263
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L264-L271
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L264-L271
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L266-L271
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L266-L271
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L271-L278
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L271-L278
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L272-L275
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L272-L275
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L276-L280
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L276-L280
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L279-L282
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L279-L282
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L284-L292
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L284-L292
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L284-L288
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L284-L288
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L286-L294
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L286-L294
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L290-L298
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L290-L298
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L292-L300
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L292-L300
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L296-L304
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L296-L304
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L308-L315
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L308-L315
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L14-L17
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L14-L17
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L312-L319
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L312-L319
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L314-L320
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L314-L320
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L316-L320
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L316-L320
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L20-L23
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L20-L23
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L324-L331
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L324-L331
 GitHub
 Product_Requirements_Document.md
 
-https://github.com/mfahsold/llm_local/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L329-L334
+https://github.com/mfahsold/fluxibri_core/blob/b55e508c3516eed922596efdb11adfdc77441447/docs/Product_Requirements_Document.md#L329-L334

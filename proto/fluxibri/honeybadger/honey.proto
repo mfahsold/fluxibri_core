@@ -1,6 +1,6 @@
 syntax = "proto3";
 package fluxibri.honeybadger;
-option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger;honeybadgerpb";
+option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger;honeybadgerpb";
 
 message Bid {
   string worker_id = 1;

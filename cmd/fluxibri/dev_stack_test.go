@@ -13,7 +13,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/spf13/viper"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // Test that runDevUp picks a different port when the default is taken.

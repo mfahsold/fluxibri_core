@@ -16,10 +16,10 @@ import (
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	redigo "github.com/gomodule/redigo/redis"
-	"github.com/mfahsold/llm_local/pkg/embedding"
-	"github.com/mfahsold/llm_local/pkg/redisutil"
-	"github.com/mfahsold/llm_local/pkg/warpstore"
-	th "github.com/mfahsold/llm_local/tests/testhelpers"
+	"github.com/mfahsold/fluxibri_core/pkg/embedding"
+	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	th "github.com/mfahsold/fluxibri_core/tests/testhelpers"
 	goredis "github.com/redis/go-redis/v9"
 )
 

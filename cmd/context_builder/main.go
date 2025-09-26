@@ -19,11 +19,11 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/embedding"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/redisutil"
-	"github.com/mfahsold/llm_local/pkg/warpstore"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/embedding"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/redis/go-redis/v9"
 )
 

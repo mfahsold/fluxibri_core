@@ -119,7 +119,18 @@ if (( skip_llama == 0 )); then
   fi
 
   mkdir -p local_env
-  flux_run_step_sh "Writing llama CGO flags" "$go_bin run ./cmd/llama_flags > local_env/llama_env.sh"
+  tmp_flags="$(mktemp)"
+  if ! flux_run_step_sh "Generating llama CGO flags" "$go_bin run ./cmd/llama_flags > \"$tmp_flags\""; then
+    rc=$?
+    rm -f "$tmp_flags"
+    exit "$rc"
+  fi
+  if [[ -f local_env/llama_env.sh ]] && cmp -s "$tmp_flags" local_env/llama_env.sh; then
+    rm "$tmp_flags"
+    flux_log_info "↺ llama CGO flags unchanged"
+  else
+    mv "$tmp_flags" local_env/llama_env.sh
+  fi
   # shellcheck disable=SC1091
   source local_env/llama_env.sh
   export CGO_CFLAGS_ALLOW='-f.*'

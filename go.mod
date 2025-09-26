@@ -1,4 +1,4 @@
-module github.com/mfahsold/llm_local
+module github.com/mfahsold/fluxibri_core
 
 go 1.25.0
 

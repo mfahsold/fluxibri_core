@@ -74,9 +74,9 @@ The `--break-system-packages` flag is required on systems that follow
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'mkdir -p ~/llm_local/local_env' >> ~/.bashrc
-echo 'go run ./cmd/llama_flags > ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
-echo 'source ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
+echo 'mkdir -p ~/fluxibri_core/local_env' >> ~/.bashrc
+echo 'go run ./cmd/llama_flags > ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
+echo 'source ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -113,8 +113,8 @@ Before building Fluxibri for the first time ensure these settings are in place:
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/llama_flags > ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
-echo 'source ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
+echo 'go run ./cmd/llama_flags > ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
+echo 'source ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -157,8 +157,8 @@ out of the box.
 
 1. **Clone the repository and build the Llama bindings**
    ```bash
-   git clone https://github.com/mfahsold/llm_local.git
-   cd llm_local
+   git clone https://github.com/mfahsold/fluxibri_core.git
+   cd fluxibri_core
    # Build the llama.cpp binding (uses `LLAMA_CPP_REV` when set).
    scripts/setup_llama_cpp.sh
    # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
@@ -186,8 +186,8 @@ out of the box.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/llama_flags > ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
-echo 'source ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
+echo 'go run ./cmd/llama_flags > ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
+echo 'source ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -264,13 +264,13 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/llama_flags > ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
-echo 'source ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
+echo 'go run ./cmd/llama_flags > ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
+echo 'source ~/fluxibri_core/local_env/llama_env.sh' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
-| 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
+| 3 | Clone repo | `git clone … && cd fluxibri_core && scripts/setup_llama_cpp.sh` (optional) |
 | 4 | Copy `.env` | `cp .env.example .env` |
 | 5 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 6 | Export vars & check Buildx | `export KO_DOCKER_REPO=127.0.0.1:5000/llm && docker buildx version` |

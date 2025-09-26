@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

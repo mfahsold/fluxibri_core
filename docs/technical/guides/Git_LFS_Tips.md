@@ -15,8 +15,8 @@ and downloads predictable.
 Avoid fetching all weights when you only need the sources:
 
 ```bash
-GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
 ```
 
 Use `git lfs fetch -I "models/phi-3*"` to download specific weights later.

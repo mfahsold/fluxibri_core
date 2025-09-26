@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 const (

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	bnet "github.com/mfahsold/llm_local/pkg/bitnet"
+	bnet "github.com/mfahsold/fluxibri_core/pkg/bitnet"
 )
 
 func readPrompt(stdinMode bool, promptFlag string) (string, error) {

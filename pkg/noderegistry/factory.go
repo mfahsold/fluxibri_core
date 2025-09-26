@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/redis/go-redis/v9"
 )
 

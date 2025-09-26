@@ -29,17 +29,17 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/flightrecorder"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/mfahsold/llm_local/pkg/backchannel"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 var fatalf = logging.Logger.Sugar().Fatalf

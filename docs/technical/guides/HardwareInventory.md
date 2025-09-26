@@ -77,7 +77,7 @@ Redis so the orchestrator can pick it up later.
 | --- | --- | --- | --- | --- | --- | --- |
 | codeai-x1 | Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz | 2 physical / 4 threads | 15 GiB | 476.9 GB NVMe | Intel HD Graphics 620 | 172.20.10.8, 172.17.0.1 |
 | raspberrypi | ARM Cortex-A76 | 4 physical / 4 threads | 15 GiB | 60.1 GB SSD | N/A | 192.168.2.127, 172.17.0.1 |
-| llm_local-312MacBook-Pro-von-Matthias | Intel(R) Core(TM) i5-6267U CPU @ 2.90GHz | 2 physical / 4 threads | 8 GiB | 251 GB SSD | Intel Iris Graphics 550 | 192.168.2.107 |
+| fluxibri_core-312MacBook-Pro-von-Matthias | Intel(R) Core(TM) i5-6267U CPU @ 2.90GHz | 2 physical / 4 threads | 8 GiB | 251 GB SSD | Intel Iris Graphics 550 | 192.168.2.107 |
 | t14sllmworker | AMD Ryzen 5 PRO 7540U w/ Radeon 740M Graphics | 6 physical / 12 threads | 30 GiB | 476.9 GB NVMe | Radeon 740M | 192.168.2.118, 172.17.0.1 |
 
 

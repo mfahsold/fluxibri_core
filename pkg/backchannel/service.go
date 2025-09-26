@@ -5,13 +5,13 @@
 package backchannel
 
 import (
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"os"
 
 	json "github.com/goccy/go-json"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 )
 

@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/testhelpers"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
 )
 
 func TestDownloadModelsEnvPermission(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 	"github.com/spf13/cobra"
 )
 
@@ -32,7 +32,7 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 	}
 	repoURL := os.Getenv("REPO_URL")
 	if repoURL == "" {
-		repoURL = "https://github.com/mfahsold/llm_local.git"
+		repoURL = "https://github.com/mfahsold/fluxibri_core.git"
 	}
 	if u, err := url.Parse(repoURL); err != nil || u.Scheme == "" || u.Host == "" || strings.ContainsAny(repoURL, ";&|$`") {
 		if err == nil {
@@ -40,7 +40,7 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 		}
 		return fmt.Errorf("invalid repo url: %w", err)
 	}
-	repoDir := "/home/" + buildUser + "/llm_local"
+	repoDir := "/home/" + buildUser + "/fluxibri_core"
 
 	aptCmd := func(args ...string) *exec.Cmd {
 		return execCommand("apt-get", args...)

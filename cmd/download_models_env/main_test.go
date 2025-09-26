@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/testhelpers"
-	"github.com/mfahsold/llm_local/tests"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/tests"
 
 	"github.com/spf13/cobra"
 )

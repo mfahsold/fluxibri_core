@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 )
 
 func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {

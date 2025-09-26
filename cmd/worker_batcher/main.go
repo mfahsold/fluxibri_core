@@ -19,10 +19,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 )
 
 type job struct {

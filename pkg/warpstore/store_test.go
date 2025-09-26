@@ -299,6 +299,75 @@ func TestBuildWithMemvidPersistsResiduals(t *testing.T) {
 	store.cacheMu.RUnlock()
 }
 
+func TestRefineUsesBatchSegments(t *testing.T) {
+	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	var fake *fakeMemvidStore
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		fake = newFakeMemvidStore(segmentDir, videoPath)
+		return fake
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if !store.MemvidEnabled() {
+		t.Fatalf("expected memvid enabled")
+	}
+	ids := []int{0, 1, 2}
+	if _, err := store.Refine([]float32{0.9, 0.2}, ids, 2); err != nil {
+		t.Fatalf("refine err: %v", err)
+	}
+	if fake == nil {
+		t.Fatalf("fake memvid not initialised")
+	}
+	if fake.segmentsCalls == 0 {
+		t.Fatalf("expected batch Segments call, got 0")
+	}
+	if fake.segmentCalls != 0 {
+		t.Fatalf("expected no individual Segment calls, got %d", fake.segmentCalls)
+	}
+}
+
+func TestCBCRForIDsPartialMemvidFailure(t *testing.T) {
+	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+	dir := t.TempDir()
+	prevFactory := newMemvidStore
+	defer func() { newMemvidStore = prevFactory }()
+	var fake *fakeMemvidStore
+	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
+		fake = newFakeMemvidStore(segmentDir, videoPath)
+		return fake
+	}
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if fake == nil {
+		t.Fatalf("expected fake memvid store")
+	}
+	fake.fail = map[int]bool{1: true}
+	pairs, err := store.cbcrForIDsWithFetcher([]int{0, 1, 2}, nil)
+	if err == nil {
+		t.Fatalf("expected error when residual retrieval fails")
+	}
+	if _, ok := pairs[0]; !ok {
+		t.Fatalf("expected residual for id 0")
+	}
+	if _, ok := pairs[1]; ok {
+		t.Fatalf("did not expect residual for failed id 1")
+	}
+	if _, ok := pairs[2]; !ok {
+		t.Fatalf("expected residual for id 2")
+	}
+}
+
 func TestBuildFallsBackWhenMemvidFails(t *testing.T) {
 	embeds := [][]float32{{1, 2, 3}, {4, 5, 7}, {6, 8, 9}}
 	dir := t.TempDir()
@@ -432,12 +501,15 @@ func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
 }
 
 type fakeMemvidStore struct {
-	dir      string
-	video    string
-	segments []string
-	buildErr error
-	loadErr  error
-	loaded   bool
+	dir           string
+	video         string
+	segments      []string
+	buildErr      error
+	loadErr       error
+	loaded        bool
+	segmentCalls  int
+	segmentsCalls int
+	fail          map[int]bool
 }
 
 func newFakeMemvidStore(dir, video string) *fakeMemvidStore {
@@ -479,8 +551,31 @@ func (f *fakeMemvidStore) Loaded() bool {
 }
 
 func (f *fakeMemvidStore) Segment(idx int) string {
+	f.segmentCalls++
 	if idx < 0 || idx >= len(f.segments) {
 		return ""
 	}
+	if f.fail != nil && f.fail[idx] {
+		return ""
+	}
 	return f.segments[idx]
+}
+
+func (f *fakeMemvidStore) Segments(ids []int) []string {
+	f.segmentsCalls++
+	if len(ids) == 0 {
+		return nil
+	}
+	res := make([]string, len(ids))
+	for i, id := range ids {
+		if id < 0 || id >= len(f.segments) {
+			continue
+		}
+		if f.fail != nil && f.fail[id] {
+			res[i] = ""
+			continue
+		}
+		res[i] = f.segments[id]
+	}
+	return res
 }

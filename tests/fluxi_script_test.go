@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/cliutils"
+	"github.com/mfahsold/fluxibri_core/pkg/cliutils"
 )
 
 func TestSelectLlamaImageFallback(t *testing.T) {

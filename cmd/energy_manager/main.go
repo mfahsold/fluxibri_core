@@ -18,10 +18,10 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

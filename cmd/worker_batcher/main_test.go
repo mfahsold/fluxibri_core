@@ -15,7 +15,7 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 )
 

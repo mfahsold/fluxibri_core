@@ -12,9 +12,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/voice"
-	"github.com/mfahsold/llm_local/pkg/voiceworker"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/voiceworker"
 )
 
 func workerName() string {

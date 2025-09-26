@@ -12,8 +12,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/apifetcher/cache"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // Service implements the APIFetcher gRPC interface. It performs simple

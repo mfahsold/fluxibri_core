@@ -16,12 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/memvid"
-	"github.com/mfahsold/llm_local/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 )
 import "path/filepath"
 import (
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"go.uber.org/zap"
 	// zapcore removed; observer provides a Core for zap.New
 	"go.uber.org/zap/zaptest/observer"

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	tests "github.com/mfahsold/llm_local/tests"
+	tests "github.com/mfahsold/fluxibri_core/tests"
 )
 
 func writeMiniPhi(t *testing.T, dst string) {

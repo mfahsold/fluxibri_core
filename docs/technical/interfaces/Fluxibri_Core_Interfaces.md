@@ -212,7 +212,7 @@ import (
   "context"
   "fmt"
   "time"
-  orchestratorpb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+  orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
   "google.golang.org/grpc"
   "google.golang.org/grpc/credentials/insecure"
 )

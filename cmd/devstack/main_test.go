@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/tests"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/tests"
 	"k8s.io/apimachinery/pkg/util/wait"
 )
 

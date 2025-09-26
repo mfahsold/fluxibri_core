@@ -14,8 +14,8 @@ import (
 	"os"
 	"testing"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/simpleworker"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 )
 
 func TestCheckModelPathEmpty(t *testing.T) {

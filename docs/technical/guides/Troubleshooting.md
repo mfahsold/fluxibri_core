@@ -240,7 +240,7 @@ git push
 Example output should contain the absolute path to `libllama.a` and the additional ggml archives:
 
 ```text
-  -L/workspace/llm_local/third_party/llama.cpp/build/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
+  -L/workspace/fluxibri_core/third_party/llama.cpp/build/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
 ```
 
 ### Build or tests appear idle

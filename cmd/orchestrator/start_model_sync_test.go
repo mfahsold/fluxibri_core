@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 

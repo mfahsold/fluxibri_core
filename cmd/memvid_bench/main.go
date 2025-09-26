@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"context"
-	"github.com/mfahsold/llm_local/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 )
 
 func main() {

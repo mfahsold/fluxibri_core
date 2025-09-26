@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 // UseTestMetrics replaces metrics.StartServer with httptest.NewServer and

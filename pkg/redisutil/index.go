@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/envutil"
+	"github.com/mfahsold/fluxibri_core/pkg/envutil"
 	"github.com/redis/go-redis/v9"
 )
 

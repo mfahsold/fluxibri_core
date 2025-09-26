@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
 
-	"github.com/mfahsold/llm_local/pkg/modelpull"
-	"github.com/mfahsold/llm_local/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 )
 
 var noDotenv bool

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package fluxibri.voice;
 
-option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/voice;voicepb";
+option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice;voicepb";
 
 // VoiceService exposes offline-first STT, TTS and a higher-level
 // voice-order pipeline for kiosk-like domains.

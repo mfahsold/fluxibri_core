@@ -17,11 +17,11 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
-	"github.com/mfahsold/llm_local/pkg/logging"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	th "github.com/mfahsold/llm_local/tests/testhelpers"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service" // alias avoids "unused/undefined" errors
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	th "github.com/mfahsold/fluxibri_core/tests/testhelpers"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"

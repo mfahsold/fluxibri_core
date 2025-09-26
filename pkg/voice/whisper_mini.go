@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 )
 
 // WhisperMiniConfig configures the whisper-mini transcriber.

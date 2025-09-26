@@ -460,7 +460,7 @@ Then you let Buildx do its thing:
 docker buildx build --platform linux/amd64,linux/arm64 -t myserver:multi .
 ```
 
-The full pipeline used in Fluxibri lives in [`scripts/build_everything.sh`](https://github.com/mfahsold/llm_local/blob/main/scripts/build_everything.sh) if you want a ready-made example.
+The full pipeline used in Fluxibri lives in [`scripts/build_everything.sh`](https://github.com/mfahsold/fluxibri_core/blob/main/scripts/build_everything.sh) if you want a ready-made example.
 
 The Dockerfile uses cool Buildx features: `--platform=$BUILDPLATFORM` ensures the base golang image always matches the *builder* arch (so we’re not emulating Go itself), and `${TARGETPLATFORM}` tells us inside the build what the target is. We install the cross-compiler only if we’re building for ARM64. Result: two binaries (amd64 and arm64), nicely packed into images, built with one command.
 

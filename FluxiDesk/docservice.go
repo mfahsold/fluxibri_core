@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
-	"github.com/mfahsold/llm_local/pkg/docs"
-	"github.com/mfahsold/llm_local/pkg/docsdata"
-	"github.com/mfahsold/llm_local/pkg/envutil"
+	"github.com/mfahsold/fluxibri_core/pkg/docs"
+	"github.com/mfahsold/fluxibri_core/pkg/docsdata"
+	"github.com/mfahsold/fluxibri_core/pkg/envutil"
 )
 
 // DocService provides documentation navigation and search to the frontend.

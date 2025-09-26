@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 func BenchmarkDistL2_8u_1MiB(b *testing.B) {

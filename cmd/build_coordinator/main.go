@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 type buildJob struct {

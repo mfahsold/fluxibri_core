@@ -23,7 +23,7 @@ import (
     "os"
     "time"
 
-    voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+    voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
     "google.golang.org/grpc"
     "google.golang.org/grpc/credentials/insecure"
 )

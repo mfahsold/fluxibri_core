@@ -13,8 +13,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"hash/fnv"
 	"image/png"
 	"io"
@@ -550,6 +550,102 @@ func (s *Store) Segment(idx int) string {
 	seg := s.getSegment(idx)
 	s.mu.RUnlock()
 	return seg
+}
+
+// Segments returns the raw text for the requested indices in order. The method
+// minimises time spent under the store lock by capturing already-cached values
+// up front and decoding missing entries asynchronously.
+func (s *Store) Segments(ids []int) []string {
+	if s == nil || len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, len(ids))
+	type job struct {
+		pos int
+		idx int
+	}
+	missing := make([]job, 0, len(ids))
+	s.mu.RLock()
+	for i, idx := range ids {
+		if idx < 0 || idx >= len(s.segments) {
+			continue
+		}
+		seg := s.segments[idx]
+		if seg != "" || s.keepText {
+			out[i] = seg
+			continue
+		}
+		missing = append(missing, job{pos: i, idx: idx})
+	}
+	s.mu.RUnlock()
+	if len(missing) == 0 {
+		return out
+	}
+	workers := segmentWorkerCount(len(missing))
+	jobs := make(chan job)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for task := range jobs {
+				out[task.pos] = s.decodeAndCacheSegment(task.idx)
+			}
+		}()
+	}
+	for _, task := range missing {
+		jobs <- task
+	}
+	close(jobs)
+	wg.Wait()
+	return out
+}
+
+func segmentWorkerCount(pending int) int {
+	if pending <= 1 {
+		return 1
+	}
+	workers := runtime.NumCPU()
+	if workers < 1 {
+		workers = 1
+	}
+	if pending < workers {
+		workers = pending
+	}
+	if workers > 8 {
+		workers = 8
+	}
+	return workers
+}
+
+func (s *Store) decodeAndCacheSegment(idx int) string {
+	if s == nil {
+		return ""
+	}
+	s.mu.RLock()
+	if idx < 0 || idx >= len(s.segments) {
+		s.mu.RUnlock()
+		return ""
+	}
+	seg := s.segments[idx]
+	if seg != "" || s.keepText {
+		s.mu.RUnlock()
+		return seg
+	}
+	s.mu.RUnlock()
+	decoded, err := s.enc.decodeFrame(s, idx)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("memvid segment decode failed", "index", idx, "error", err)
+		return ""
+	}
+	s.mu.Lock()
+	if idx >= 0 && idx < len(s.segments) {
+		if s.segments[idx] == "" || s.keepText {
+			s.segments[idx] = decoded
+		}
+	}
+	s.mu.Unlock()
+	return decoded
 }
 
 // Add appends a new segment to the store and rewrites the MP4 file. The

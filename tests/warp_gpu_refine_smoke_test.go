@@ -7,7 +7,7 @@
 package tests
 
 import (
-	"github.com/mfahsold/llm_local/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"testing"
 )
 

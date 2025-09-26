@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 )
 
 // Status captures the readiness of the voice pipeline components.

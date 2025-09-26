@@ -27,14 +27,15 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/metrics"
-	"github.com/mfahsold/llm_local/pkg/portutil"
-	"github.com/mfahsold/llm_local/pkg/voice"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
@@ -90,7 +91,7 @@ func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), 
 		}
 		addr = net.JoinHostPort(host, port)
 	}
-	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}
+	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
 	conn, err := dialGRPC(ctx, addr, 5*time.Second, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keep))
 	if err != nil {
 		return nil, nil, err
@@ -150,13 +151,21 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		orch = "localhost:9000"
 	}
-	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
+	creds, err := grpcutil.ClientTransportCredentials(orch)
+	if err != nil {
+		return fmt.Errorf("configure orchestrator TLS: %w", err)
+	}
 	conn, err := dialGRPC(context.Background(), orch, 5*time.Second,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(creds),
 		grpc.WithKeepaliveParams(keep),
 	)
 	if err != nil {

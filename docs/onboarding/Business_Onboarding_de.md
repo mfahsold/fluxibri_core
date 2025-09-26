@@ -19,8 +19,8 @@ A lively hummingbird guides you through the basics.
 ## 2. Clone the repository
 
 ```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
 ```
 `scripts/quickstart.sh` baut `fluxibri` automatisch. Siehe [die Quickstart-Notiz](../snippets/quickstart_commands.md#redis-password), falls ein Redis-Passwort gesetzt ist oder Redis manuell gestartet wird.
 Sieh nur bei eigenen Builds ins [Onboarding Overview](README.md).
@@ -30,7 +30,7 @@ You can also download the ZIP via **Code → Download ZIP**.
 ## 3. Install VS Code
 
 - [Download Visual Studio Code](https://code.visualstudio.com/download).
-- After installation open the `llm_local` folder (**Open Folder**).
+- After installation open the `fluxibri_core` folder (**Open Folder**).
 
 ## 4. Install Go
 

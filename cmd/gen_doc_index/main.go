@@ -19,8 +19,8 @@ import (
 
 	json "github.com/goccy/go-json"
 
-	docpkg "github.com/mfahsold/llm_local/pkg/docs"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	docpkg "github.com/mfahsold/fluxibri_core/pkg/docs"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	"github.com/russross/blackfriday/v2"
 	"github.com/spf13/cobra"

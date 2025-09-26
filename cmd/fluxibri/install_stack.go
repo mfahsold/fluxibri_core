@@ -20,10 +20,10 @@ import (
 	"strings"
 	"time"
 
-	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/modelupdate"
-	"github.com/mfahsold/llm_local/pkg/workspace"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

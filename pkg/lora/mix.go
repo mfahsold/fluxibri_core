@@ -9,7 +9,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 )
 
 // Adapter represents a LoRA adapter as a slice of float32 weights.

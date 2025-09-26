@@ -10,7 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"io"
 	"net/http"
 	"os"
@@ -22,8 +22,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/mfahsold/llm_local/pkg/gguf"
-	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/gguf"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 )
 
 type Model struct {

@@ -1002,7 +1002,7 @@ I'll report back once the full procedure is ready.
 
 *A hummingbird hovers over the terminal, guiding each step.*
 
-# Implementation plan: bring `llm_local` up locally (Fluxibri with llama.cpp)
+# Implementation plan: bring `fluxibri_core` up locally (Fluxibri with llama.cpp)
 
 ## 1. System requirements and repository clone
 
@@ -1015,8 +1015,8 @@ I'll report back once the full procedure is ready.
 * **Clone the repository:**
 
   ```bash
-  git clone https://github.com/mfahsold/llm_local.git
-  cd llm_local
+  git clone https://github.com/mfahsold/fluxibri_core.git
+  cd fluxibri_core
   ```
 
 * **Set up dependencies:** `fluxibri devstack --build` compiles `libllama.a` for the current architecture and handles optional submodules automatically.
@@ -1137,7 +1137,7 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 * **Plan GPU support:** Currently we compile with `NO_CUDA=1`. To experiment with GPUs later, set `BUILD_TYPE=cublas` or `hipblas` and update the `llama.cpp` submodule accordingly.
 
 ## 7. Conclusion and hand-over
-Following this plan yields a **stable local development environment** for the `llm_local` project:
+Following this plan yields a **stable local development environment** for the `fluxibri_core` project:
 
 * The CLI runs locally on CPU using the embedded Llama.cpp library.
 * All relevant tests pass, indicating build and integration are correct.

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -15,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 var ExecCommand = exec.Command
@@ -97,6 +98,33 @@ func ensureCacheLayout(root string) error {
 		_ = ensureDir(filepath.Join(dir, "ingest"))
 	}
 	return nil
+}
+
+func filterEnv(env []string, key string) []string {
+	prefix := key + "="
+	var out []string
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+func cacheExportError(output string) bool {
+	patterns := []string{
+		"error writing layer blob",
+		"context canceled",
+		"grpc: the client connection is closing",
+		"rpc error: code = Canceled",
+	}
+	for _, p := range patterns {
+		if strings.Contains(output, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func registryRunning() bool {
@@ -224,12 +252,12 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return err
 	}
 
-	env := os.Environ()
-	env = append(env, "CACHE_DIR="+cacheDir)
+	envBase := filterEnv(os.Environ(), "CACHE_LOCAL")
+	envBase = append(envBase, "CACHE_DIR="+cacheDir)
 	// Respect a pre-set TAG (e.g., computed once by the installer) to keep
 	// build and compose in lockstep. Only derive from git when missing.
 	if os.Getenv("TAG") == "" {
-		env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+		envBase = append(envBase, fmt.Sprintf("TAG=%s", gitShort()))
 	}
 	// Normalise REGISTRY for local builds: ensure host:port is used when pushing
 	// to a local registry so BuildKit doesn't try port 80. Respect remote
@@ -258,7 +286,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		if needsPort {
 			reg = net.JoinHostPort(host, port)
 		}
-		env = append(env, "REGISTRY="+reg)
+		envBase = append(envBase, "REGISTRY="+reg)
 	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
 	home := os.Getenv("HOME")
@@ -271,7 +299,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		}
 	}
 	if home != "" {
-		env = append(env, "HOME="+home)
+		envBase = append(envBase, "HOME="+home)
 	}
 	// Only enable registry cache when explicitly requested.
 	// Previously, we mirrored REGISTRY into CACHE_REGISTRY by default which
@@ -281,22 +309,18 @@ func Build(builder, platform string, registry, verbose bool) error {
 	if os.Getenv("CACHE_REGISTRY") == "" {
 		if os.Getenv("ENABLE_CACHE_REGISTRY") == "1" {
 			if reg := os.Getenv("REGISTRY"); reg != "" {
-				env = append(env, "CACHE_REGISTRY="+reg)
+				envBase = append(envBase, "CACHE_REGISTRY="+reg)
 			}
 		}
 	}
 	if os.Getenv("CACHE_TAG") == "" {
-		env = append(env, "CACHE_TAG=cache")
+		envBase = append(envBase, "CACHE_TAG=cache")
 	}
 	if os.Getenv("BUILDX_BAKE_ENTITLEMENTS_FS") == "" {
-		env = append(env, "BUILDX_BAKE_ENTITLEMENTS_FS=0")
+		envBase = append(envBase, "BUILDX_BAKE_ENTITLEMENTS_FS=0")
 	}
 
-	bakeArgs := []string{"buildx", "bake", "--builder", builder, "--push", "--file", "docker-bake.hcl", "--set", fmt.Sprintf("*.platform=%s", platform), "--progress", "plain"}
-
-	// Grant BuildKit the explicit file access entitlements it requests for
-	// local cache usage. This fixes the warning that suggests passing
-	// --allow=fs.read=... (and write where applicable) instead of ignoring it.
+	baseBakeArgs := []string{"buildx", "bake", "--builder", builder, "--push", "--file", "docker-bake.hcl", "--set", fmt.Sprintf("*.platform=%s", platform), "--progress", "plain"}
 	readDirs := []string{
 		filepath.Join(cacheDir, "base"),
 		filepath.Join(cacheDir, "llama-build"),
@@ -309,44 +333,75 @@ func Build(builder, platform string, registry, verbose bool) error {
 		filepath.Join(cacheDir, "context_builder"),
 		filepath.Join(cacheDir, "energy_manager"),
 	}
-	writeDirs := []string{}
-	// docker-bake.hcl always writes a local cache for worker_big
-	writeDirs = append(writeDirs, filepath.Join(cacheDir, "worker_big"))
-	// when CACHE_LOCAL=1, more targets write local caches
-	if os.Getenv("CACHE_LOCAL") == "1" {
-		writeDirs = append(writeDirs, readDirs...)
-	}
-	// de-duplicate and append flags
-	seen := map[string]bool{}
-	for _, d := range readDirs {
-		if d == "" {
-			continue
-		}
-		if !seen["r:"+d] {
-			bakeArgs = append(bakeArgs, "--allow=fs.read="+d)
-			seen["r:"+d] = true
-		}
-	}
-	for _, d := range writeDirs {
-		if d == "" {
-			continue
-		}
-		if !seen["w:"+d] {
-			bakeArgs = append(bakeArgs, "--allow=fs.write="+d)
-			seen["w:"+d] = true
-		}
-	}
-	c := ExecCommand("docker", bakeArgs...)
-	c.Env = env
-	c.Stdout = Stdout
-	c.Stderr = Stderr
+
+	cacheLocalValue, _ := os.LookupEnv("CACHE_LOCAL")
 	start := time.Now()
-	err := c.Run()
-	metrics.BuildDuration.WithLabelValues(builder).Observe(time.Since(start).Seconds())
-	if err != nil {
-		metrics.BuildJobs.WithLabelValues("failed").Inc()
-		return err
+	var lastErr error
+	fallbackUsed := false
+	attemptCacheLocal := cacheLocalValue
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		env := append([]string{}, envBase...)
+		if attemptCacheLocal != "" {
+			env = append(env, "CACHE_LOCAL="+attemptCacheLocal)
+		}
+
+		cacheLocalEnabled := attemptCacheLocal == "1" || strings.EqualFold(attemptCacheLocal, "true")
+		bakeArgs := append([]string{}, baseBakeArgs...)
+		seen := map[string]bool{}
+		for _, d := range readDirs {
+			if d == "" {
+				continue
+			}
+			if !seen["r:"+d] {
+				bakeArgs = append(bakeArgs, "--allow=fs.read="+d)
+				seen["r:"+d] = true
+			}
+		}
+		if cacheLocalEnabled {
+			writeDirs := []string{filepath.Join(cacheDir, "worker_big")}
+			writeDirs = append(writeDirs, readDirs...)
+			for _, d := range writeDirs {
+				if d == "" {
+					continue
+				}
+				if !seen["w:"+d] {
+					bakeArgs = append(bakeArgs, "--allow=fs.write="+d)
+					seen["w:"+d] = true
+				}
+			}
+		}
+
+		cmd := ExecCommand("docker", bakeArgs...)
+		var output bytes.Buffer
+		cmd.Stdout = io.MultiWriter(Stdout, &output)
+		cmd.Stderr = io.MultiWriter(Stderr, &output)
+		cmd.Env = env
+		err := cmd.Run()
+		if err == nil {
+			metrics.BuildDuration.WithLabelValues(builder).Observe(time.Since(start).Seconds())
+			metrics.BuildJobs.WithLabelValues("succeeded").Inc()
+			if fallbackUsed {
+				fmt.Fprintln(Stdout, "ℹ️  Build succeeded after disabling local cache exports (CACHE_LOCAL=0).")
+			}
+			return nil
+		}
+
+		lastErr = err
+		if attempt == 1 && cacheLocalEnabled && cacheExportError(output.String()) {
+			fmt.Fprintln(Stdout, "⚠️  Buildx cache export failed; retrying with CACHE_LOCAL=0. Set CACHE_LOCAL=0 to skip local cache exports by default.")
+			attemptCacheLocal = "0"
+			fallbackUsed = true
+			continue
+		}
+
+		break
 	}
-	metrics.BuildJobs.WithLabelValues("succeeded").Inc()
-	return nil
+
+	metrics.BuildDuration.WithLabelValues(builder).Observe(time.Since(start).Seconds())
+	metrics.BuildJobs.WithLabelValues("failed").Inc()
+	if fallbackUsed {
+		fmt.Fprintln(Stderr, "⚠️  Build failed after retrying without local cache exports.")
+	}
+	return lastErr
 }

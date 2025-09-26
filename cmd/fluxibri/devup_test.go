@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 )
 
 func TestIsPortFree(t *testing.T) {

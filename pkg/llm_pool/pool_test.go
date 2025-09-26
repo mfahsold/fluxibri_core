@@ -7,7 +7,7 @@ package llm_pool
 import (
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 func TestRoundRobin(t *testing.T) {

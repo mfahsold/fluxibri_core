@@ -280,7 +280,7 @@ export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ### 4. Build Fluxibri on the Pi
 
 ```bash
-cd ~/llm_local
+cd ~/fluxibri_core
 go clean -cache -modcache
 go build ./cmd/fluxibri
 go test ./...
