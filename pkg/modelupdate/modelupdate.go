@@ -14,7 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path"
+	pathpkg "path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -51,7 +51,7 @@ type Manager struct {
 // relative Hugging Face repositories are normalised to include the
 // `/resolve/main/` prefix and optional nested directories derived from the
 // target path.
-func NormalizeSource(repo, path string) string {
+func NormalizeSource(repo, targetPath string) string {
 	if repo == "" {
 		return repo
 	}
@@ -60,11 +60,11 @@ func NormalizeSource(repo, path string) string {
 	}
 	repo = strings.TrimPrefix(repo, "/")
 	repo = strings.TrimSuffix(repo, "/")
-	base := filepath.Base(path)
+	base := filepath.Base(targetPath)
 	if base == "." || base == "" {
 		return repo
 	}
-	rel := relativeRepoPath(repo, path, base)
+	rel := relativeRepoPath(repo, targetPath, base)
 	if rel == "" {
 		return repo
 	}
@@ -72,7 +72,7 @@ func NormalizeSource(repo, path string) string {
 		if strings.HasSuffix(repo, "/"+rel) {
 			return repo
 		}
-		dir := path.Dir(rel)
+		dir := pathpkg.Dir(rel)
 		if dir != "." && dir != "" && strings.HasSuffix(repo, "/"+dir) {
 			return repo + "/" + base
 		}
@@ -102,6 +102,12 @@ func relativeRepoPath(repo, path, base string) string {
 					rel = "cpu_and_mobile/" + suffix
 				}
 			}
+		}
+	}
+	if rel == base && strings.Contains(lowerRepo, "phi-3-mini-4k-instruct-onnx") {
+		lowerRel := strings.ToLower(rel)
+		if !strings.HasPrefix(lowerRel, "cpu_and_mobile/") {
+			rel = "cpu_and_mobile/" + rel
 		}
 	}
 	return rel

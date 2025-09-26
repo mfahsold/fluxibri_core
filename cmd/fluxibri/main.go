@@ -3644,7 +3644,7 @@ func removeDockerContainer(name string) error {
 }
 
 func activeStateEntries(st devUpState) []string {
-	order := []string{"worker_small", "worker_micro", "worker_big", "orchestrator", "retriever"}
+	order := []string{"api_server", "voice_service", "worker_small", "worker_micro", "worker_big", "orchestrator", "retriever", "phi_stub"}
 	seen := map[string]struct{}{}
 	entries := make([]string, 0, len(order)+1)
 	for _, name := range order {
@@ -3675,7 +3675,7 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 		out = io.Discard
 	}
 	var errs []string
-	order := []string{"phi_stub", "worker_small", "orchestrator", "retriever"}
+	order := []string{"api_server", "voice_service", "worker_small", "worker_micro", "worker_big", "orchestrator", "retriever", "phi_stub"}
 	for _, name := range order {
 		pid := st.PIDs[name]
 		if pid <= 0 || !pidAlive(pid) {

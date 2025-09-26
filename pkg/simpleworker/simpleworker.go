@@ -581,6 +581,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
 				readBackoff.Reset()
+				pending = false
 				continue
 			}
 			if ctx.Err() != nil {
@@ -601,6 +602,10 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			continue
 		}
 		readBackoff.Reset()
+		if len(res) == 0 {
+			pending = false
+			continue
+		}
 		for _, strm := range res {
 			// batch acknowledgements for this page to reduce round-trips
 			var ackIDs []string
