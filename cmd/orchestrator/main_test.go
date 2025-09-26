@@ -263,13 +263,13 @@ func TestSelectWorkerFallback(t *testing.T) {
 
 	t.Setenv("ENERGY_MODE", "eco")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(""); node != "worker_small" {
+	if node := srv.SelectWorker("", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	t.Setenv("ENERGY_MODE", "performance")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(""); node != "worker_big" {
+	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 }
@@ -299,7 +299,7 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("eco")
-	node := srv.SelectWorker("")
+	node := srv.SelectWorker("", "")
 	if node != "n1" {
 		t.Fatalf("expected n1, got %s", node)
 	}
@@ -330,7 +330,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("performance")
-	node := srv.SelectWorker("")
+	node := srv.SelectWorker("", "")
 	if node != "n2" && node != "worker_big" {
 		t.Fatalf("unexpected node %s", node)
 	}

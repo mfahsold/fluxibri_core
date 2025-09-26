@@ -20,6 +20,7 @@ import (
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
+	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
@@ -344,12 +345,42 @@ func (s *Server) enqueueVoiceJob(ctx context.Context, j voice.Job) error {
 	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": string(data)}}).Err()
 }
 
-func preferBackendForMode(mode string) string {
-	// eco -> bitnet (CPU-first); performance -> llama (GPU-friendly)
-	if mode == "performance" {
+func (s *Server) availableBackends() map[string]int {
+	entries := s.Registry.ActiveSince(time.Minute)
+	result := make(map[string]int)
+	for _, entry := range entries {
+		for _, name := range entry.Backends {
+			if canonical := backends.Canonical(name); canonical != "" {
+				result[canonical]++
+			}
+		}
+	}
+	return result
+}
+
+func (s *Server) selectBackend(mode string) string {
+	available := s.availableBackends()
+	backend := preferBackendForMode(mode, available)
+	if backend == "" {
 		return "llama"
 	}
-	return "bitnet"
+	return backend
+}
+
+func preferBackendForMode(mode string, available map[string]int) string {
+	priorities := backends.Priority(mode)
+	if len(priorities) == 0 {
+		return "llama"
+	}
+	if len(available) == 0 {
+		return priorities[0]
+	}
+	for _, candidate := range priorities {
+		if available[backends.Canonical(candidate)] > 0 {
+			return backends.Canonical(candidate)
+		}
+	}
+	return priorities[0]
 }
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
@@ -398,9 +429,9 @@ func (s *Server) CurrentMode() string {
 }
 
 // SelectWorker chooses the target node for a job.
-func (s *Server) SelectWorker(role string) string {
+func (s *Server) SelectWorker(role, backend string) string {
 	mode := s.CurrentMode()
-	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode, role)
+	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode, role, backend)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("scheduler error: %v", err)
 		if mode == "performance" {
@@ -432,13 +463,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	promptText := s.renderPromptFromDocs(query, docs, PromptOptions{})
 	jobID := uuid.NewString()
+	mode := s.CurrentMode()
+	backend := s.selectBackend(mode)
 	j := job{
 		JobID:         jobID,
 		Prompt:        promptText,
 		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: preferBackendForMode(s.CurrentMode()),
+		PreferBackend: backend,
 	}
-	node := s.SelectWorker("")
+	node := s.SelectWorker("", backend)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("rag enqueue failed",
@@ -510,16 +543,17 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	if temp < 0 {
 		temp = 0
 	}
+	backend := s.selectBackend(mode)
 	j := job{
 		JobID:         jobID,
 		Prompt:        combined,
 		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: preferBackendForMode(mode),
+		PreferBackend: backend,
 		MaxTokens:     maxTok,
 		Temperature:   temp,
 		Role:          role,
 	}
-	node := s.SelectWorker(role)
+	node := s.SelectWorker(role, backend)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		return nil, err
@@ -575,16 +609,17 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	if temp < 0 {
 		temp = 0
 	}
+	backend := s.selectBackend(mode)
 	j := job{
 		JobID:         jobID,
 		Prompt:        combined,
 		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: preferBackendForMode(mode),
+		PreferBackend: backend,
 		MaxTokens:     maxTok,
 		Temperature:   temp,
 		Role:          role,
 	}
-	node := s.SelectWorker(role)
+	node := s.SelectWorker(role, backend)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("enqueue failed",

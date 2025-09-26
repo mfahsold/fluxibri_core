@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	sched "github.com/mfahsold/fluxibri_core/pkg/scheduler"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
@@ -23,9 +24,14 @@ import (
 var rrCounter uint64
 
 // SelectWorker picks a node based on the energy mode and use-case role.
-func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode, role string) (string, error) {
+func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode, role, backend string) (string, error) {
 	policy := policyFor(mode, role)
-	if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy); err == nil {
+	if backend != "" {
+		if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy, backend); err == nil {
+			return node, nil
+		}
+	}
+	if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy, ""); err == nil {
 		return node, nil
 	}
 	return legacySelectWorker(reg, rdb, hw, mode)
@@ -36,15 +42,15 @@ type workerCandidate struct {
 	tierIdx int
 }
 
-func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, policy UseCasePolicy) (string, error) {
+func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, policy UseCasePolicy, backend string) (string, error) {
 	priority := buildTierPriority(policy.AllowedTiers)
 	models := toSet(policy.PreferredModels)
-	candidates := collectCandidates(reg, hw, priority, models, policy.RequireWarmCache, policy)
+	candidates := collectCandidates(reg, hw, priority, models, policy.RequireWarmCache, policy, backend)
 	if len(candidates) == 0 && policy.RequireWarmCache {
-		candidates = collectCandidates(reg, hw, priority, models, false, policy)
+		candidates = collectCandidates(reg, hw, priority, models, false, policy, backend)
 	}
 	if len(candidates) == 0 && len(models) > 0 {
-		candidates = collectCandidates(reg, hw, priority, nil, false, policy)
+		candidates = collectCandidates(reg, hw, priority, nil, false, policy, backend)
 	}
 	if len(candidates) == 0 {
 		return "", errors.New("no suitable node found")
@@ -52,7 +58,7 @@ func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map
 	return chooseByLoadAndTier(candidates, rdb)
 }
 
-func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareInfo, priority map[string]int, models map[string]struct{}, requireWarm bool, policy UseCasePolicy) []workerCandidate {
+func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareInfo, priority map[string]int, models map[string]struct{}, requireWarm bool, policy UseCasePolicy, backend string) []workerCandidate {
 	active := reg.ActiveSince(time.Minute)
 	var candidates []workerCandidate
 	for _, entry := range active {
@@ -61,6 +67,9 @@ func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareIn
 			continue
 		}
 		if !meetsPolicy(info, entry, models, requireWarm, policy) {
+			continue
+		}
+		if !supportsBackend(entry, backend) {
 			continue
 		}
 		tier := strings.ToLower(strings.TrimSpace(entry.Tier))
@@ -94,6 +103,22 @@ func meetsPolicy(info sched.HardwareInfo, entry noderegistry.NodeEntry, models m
 		return false
 	}
 	return true
+}
+
+func supportsBackend(entry noderegistry.NodeEntry, backend string) bool {
+	if backend == "" {
+		return true
+	}
+	want := backends.Canonical(backend)
+	if want == "" {
+		return true
+	}
+	for _, b := range entry.Backends {
+		if backends.Canonical(b) == want {
+			return true
+		}
+	}
+	return false
 }
 
 func buildTierPriority(tiers []string) map[string]int {

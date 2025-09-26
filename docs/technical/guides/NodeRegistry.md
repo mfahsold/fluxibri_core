@@ -1,12 +1,12 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-09-28
+updated: 2025-09-26
 ---
 
 # Node Registry
 
-The orchestrator keeps a roster of workers so it can route jobs to the right node. Each entry captures the node name, IP, MAC (optional), tier, advertised models and whether warm caches are ready. Hardware information is tracked alongside the roster and exposed via the same gRPC service.
+The orchestrator keeps a roster of workers so it can route jobs to the right node. Each entry captures the node name, IP, MAC (optional), tier, advertised models, supported backends, and whether warm caches are ready. Hardware information is tracked alongside the roster and exposed via the same gRPC service.
 
 ## Backends
 
@@ -46,6 +46,8 @@ worker_small:
   tier: small
   models:
     - gemma-3n
+  backends:
+    - llama
   warm_cache: true
 worker_big:
   ip: 127.0.0.3
@@ -53,6 +55,9 @@ worker_big:
   tier: big
   models:
     - llama-3-70b
+  backends:
+    - llama
+    - tensorrt
 context_builder:
   ip: 127.0.0.4
   mac: "2C:CF:67:E3:FA:BA"
@@ -141,9 +146,10 @@ See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints an
 
 Go workers register themselves at startup. Registration now retries with a
 short exponential backoff so nodes survive orchestrator restarts and slow
-boots. Tier, models and warm-cache flags are sourced from `NODE_TIER`,
-`NODE_MODELS` and `NODE_WARM_CACHE` (all optional). The helpers in
-`pkg/workerutil` handle the recurring heartbeats and hardware updates:
+boots. Tier, models, backends, and warm-cache flags are sourced from
+`NODE_TIER`, `NODE_MODELS`, `NODE_BACKENDS`, and `NODE_WARM_CACHE` (all
+optional). The helpers in `pkg/workerutil` handle the recurring heartbeats and
+hardware updates:
 
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
@@ -155,6 +161,7 @@ registerNode(ctx, nrClient, simpleworker.Options{
     Name:      name,
     Tier:      "small",
     Models:    []string{"gemma-3n"},
+    Backends:  []string{"llama"},
     WarmCache: true,
 })
 nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
@@ -168,6 +175,8 @@ workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `NODE_IP` to override the detected address. Adjust the interval with `HEARTBEAT_INTERVAL_SEC`. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+
+Backends are canonicalised (`llama`, `bitnet`, `onnx`, `llama-server`, `vllm`, `tensorrt`) before they are persisted. When workers do not advertise backends the orchestrator falls back to its default (`llama`). As soon as a worker with `backends: [bitnet]` is online the scheduler can route eco-mode jobs to it without waiting for manual configuration.
 
 Stability details:
 - Registration: the worker retries `RegisterNode` with an exponential backoff (base 500 ms, max 30 s) until it succeeds or the process shuts down.

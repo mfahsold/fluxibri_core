@@ -303,8 +303,28 @@ func TestSelectWorker(t *testing.T) {
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(""); node != "worker_big" {
+	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
+	}
+}
+
+func TestServerSelectBackendPrefersAvailable(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	reg.Register("llama", "192.168.0.10", "AA:BB:CC:DD:EE:10", noderegistry.NodeOptions{Backends: []string{"llama"}})
+	reg.Register("bitnet", "192.168.0.11", "AA:BB:CC:DD:EE:11", noderegistry.NodeOptions{Backends: []string{"bitnet"}})
+	reg.UpdateHeartbeat("llama")
+	reg.UpdateHeartbeat("bitnet")
+	srv := &Server{Registry: reg}
+	if backend := srv.selectBackend("eco"); backend != "bitnet" {
+		t.Fatalf("expected bitnet, got %s", backend)
+	}
+	if err := reg.Delete("bitnet"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	backend := srv.selectBackend("eco")
+	if backend != "llama" {
+		t.Fatalf("expected fallback to llama, got %s", backend)
 	}
 }
 
@@ -485,7 +505,7 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	}
 	defer func() { _ = os.Unsetenv("ENERGY_MODE") }()
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.SelectWorker(""); node != "worker_small" {
+	if node := srv.SelectWorker("", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small fallback, got %s", node)
 	}
 }

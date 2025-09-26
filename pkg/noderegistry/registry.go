@@ -32,6 +32,7 @@ type NodeEntry struct {
 	MAC       string // optional; can be blank if unknown
 	Tier      string
 	Models    []string
+	Backends  []string
 	WarmCache bool
 	LastSeen  int64 `yaml:"-"`
 }
@@ -43,6 +44,7 @@ type nodeFileEntry struct {
 	MAC       string   `yaml:"mac"` // optional
 	Tier      string   `yaml:"tier,omitempty"`
 	Models    []string `yaml:"models,omitempty"`
+	Backends  []string `yaml:"backends,omitempty"`
 	WarmCache bool     `yaml:"warm_cache,omitempty"`
 }
 
@@ -55,25 +57,37 @@ func cloneModels(src []string) []string {
 	return out
 }
 
+func cloneBackends(src []string) []string { return cloneModels(src) }
+
+func sanitizeList(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, v := range values {
+		if vv := strings.TrimSpace(v); vv != "" {
+			key := strings.ToLower(vv)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			out = append(out, vv)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func sanitizeOptions(opts NodeOptions) NodeOptions {
 	out := NodeOptions{WarmCache: opts.WarmCache}
 	if tier := strings.TrimSpace(opts.Tier); tier != "" {
 		out.Tier = strings.ToLower(tier)
 	}
-	if len(opts.Models) > 0 {
-		out.Models = make([]string, 0, len(opts.Models))
-		seen := make(map[string]struct{}, len(opts.Models))
-		for _, m := range opts.Models {
-			if mm := strings.TrimSpace(m); mm != "" {
-				key := strings.ToLower(mm)
-				if _, ok := seen[key]; ok {
-					continue
-				}
-				seen[key] = struct{}{}
-				out.Models = append(out.Models, mm)
-			}
-		}
-	}
+	out.Models = sanitizeList(opts.Models)
+	out.Backends = sanitizeList(opts.Backends)
 	return out
 }
 
@@ -172,6 +186,7 @@ func (r *NodeRegistry) load() {
 				MAC:       val.MAC,
 				Tier:      val.Tier,
 				Models:    cloneModels(val.Models),
+				Backends:  cloneBackends(val.Backends),
 				WarmCache: val.WarmCache,
 			}
 		}
@@ -200,6 +215,7 @@ func (r *NodeRegistry) load() {
 				MAC:       val.MAC,
 				Tier:      val.Tier,
 				Models:    cloneModels(val.Models),
+				Backends:  cloneBackends(val.Backends),
 				WarmCache: val.WarmCache,
 			}
 		}
@@ -218,6 +234,7 @@ func (r *NodeRegistry) load() {
 			existing.IP, existing.MAC = n.IP, n.MAC
 			existing.Tier = n.Tier
 			existing.Models = cloneModels(n.Models)
+			existing.Backends = cloneBackends(n.Backends)
 			existing.WarmCache = n.WarmCache
 		} else {
 			r.nodes[name] = n
@@ -233,6 +250,7 @@ func (r *NodeRegistry) saveLocked() error {
 			MAC:       n.MAC,
 			Tier:      n.Tier,
 			Models:    cloneModels(n.Models),
+			Backends:  cloneBackends(n.Backends),
 			WarmCache: n.WarmCache,
 		}
 	}
@@ -323,6 +341,7 @@ func (r *NodeRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 		MAC:       mac,
 		Tier:      opts.Tier,
 		Models:    cloneModels(opts.Models),
+		Backends:  cloneBackends(opts.Backends),
 		WarmCache: opts.WarmCache,
 		LastSeen:  time.Now().UnixMilli(),
 	}
@@ -337,6 +356,7 @@ func (r *NodeRegistry) List() []NodeEntry {
 	for _, n := range r.nodes {
 		copy := *n
 		copy.Models = cloneModels(n.Models)
+		copy.Backends = cloneBackends(n.Backends)
 		res = append(res, copy)
 	}
 	return res
@@ -378,6 +398,7 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 		if n.LastSeen >= cutoff {
 			copy := *n
 			copy.Models = cloneModels(n.Models)
+			copy.Backends = cloneBackends(n.Backends)
 			res = append(res, copy)
 		}
 	}

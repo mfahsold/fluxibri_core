@@ -34,6 +34,7 @@ func (s *RedisService) RegisterNode(ctx context.Context, req *pb.RegisterNodeReq
 		Tier:      req.GetTier(),
 		Models:    req.GetModels(),
 		WarmCache: req.GetWarmCache(),
+		Backends:  req.GetBackends(),
 	}
 	if err := s.reg.Register(req.GetName(), req.GetIp(), req.GetMac(), opts); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -51,6 +52,7 @@ func (s *RedisService) ListNodes(ctx context.Context, req *pb.ListNodesRequest) 
 			Mac:       e.MAC,
 			Tier:      e.Tier,
 			Models:    append([]string(nil), e.Models...),
+			Backends:  append([]string(nil), e.Backends...),
 			WarmCache: e.WarmCache,
 		})
 	}
@@ -76,6 +78,7 @@ func (s *RedisService) ActiveSince(ctx context.Context, req *pb.ActiveSinceReque
 			Mac:       e.MAC,
 			Tier:      e.Tier,
 			Models:    append([]string(nil), e.Models...),
+			Backends:  append([]string(nil), e.Backends...),
 			WarmCache: e.WarmCache,
 		})
 	}

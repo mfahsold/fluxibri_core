@@ -151,6 +151,7 @@ message NodeInfo {
   string tier = 4;
   repeated string models = 5;
   bool warm_cache = 6;
+  repeated string backends = 7;
 }
 
 message RegisterNodeRequest {
@@ -160,6 +161,7 @@ message RegisterNodeRequest {
   string tier = 4;
   repeated string models = 5;
   bool warm_cache = 6;
+  repeated string backends = 7;
 }
 
 message RegisterNodeReply {
