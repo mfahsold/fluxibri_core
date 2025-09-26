@@ -202,7 +202,7 @@ func TestDownloadNestedResolvePath(t *testing.T) {
 	noDotenv = true
 	t.Setenv("NO_DOTENV", "1")
 	repo := "microsoft/Phi-3-mini-4k-instruct-onnx"
-	dest := filepath.Join(t.TempDir(), "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
+	dest := filepath.Join(t.TempDir(), "phi-3-mini-4k-instruct", "cpu-int4-rtn-block-32", "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
 	t.Setenv("ONNX_MODEL_REPO", repo)
 	t.Setenv("ONNX_MODEL_PATH", dest)
 	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {
@@ -230,7 +230,7 @@ func TestDownloadNestedResolveRepoPrefix(t *testing.T) {
 	noDotenv = true
 	t.Setenv("NO_DOTENV", "1")
 	repo := "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32"
-	dest := filepath.Join(t.TempDir(), "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
+	dest := filepath.Join(t.TempDir(), "phi-3-mini-4k-instruct", "cpu-int4-rtn-block-32", "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
 	t.Setenv("ONNX_MODEL_REPO", repo)
 	t.Setenv("ONNX_MODEL_PATH", dest)
 	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {

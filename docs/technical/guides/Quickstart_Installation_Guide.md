@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-10-02
+updated: 2025-09-26
 ---
 
 # Quickstart Installation Guide
@@ -12,7 +12,7 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 
 ### Was „Quickstart Stable“ umfasst
 
-- **Modelle & Hugging Face:** Quickstart normalisiert `.env`/`.env.local` automatisch, expandiert Pfade wie `/fluxibri-models/...` zu `$HOME/fluxibri-models/...` und lädt die in `SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw. referenzierten Dateien inklusive `/resolve/main/<Datei>`-Suffix herunter. Nach erfolgreichem Download übernimmt der Orchestrator diese lokalen Pfade; es sind keine zusätzlichen Curl-Befehle mehr nötig.
+- **Modelle & Hugging Face:** Quickstart normalisiert `.env`/`.env.local` automatisch, expandiert Pfade wie `/fluxibri-models/...` zu `$HOME/fluxibri-models/...` und lädt die in `SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw. referenzierten Dateien inklusive `/resolve/main/<Datei>`-Suffix herunter. Für verschachtelte Modelle wie `microsoft/Phi-3-mini-4k-instruct-onnx` wird der benötigte Pfad `cpu_and_mobile/...` automatisch ergänzt, sodass Quickstart, `fluxibri model env --download` und der Orchestrator denselben Speicherort verwenden. Nach erfolgreichem Download übernimmt der Orchestrator diese lokalen Pfade; es sind keine zusätzlichen Curl-Befehle mehr nötig.
 - **Whisper & Voice:** Das Skript richtet Whisper Mini (Binary + Modell) repo-lokal ein und exportiert `WHISPER_BIN`/`WHISPER_MODEL_PATH` für spätere Runs.
 - **Orchestrator Sync:** Quickstart führt nach dem Download `fluxibri model ensure` aus, berechnet so die SHA256-Digests der konfigurierten Modelle und schreibt sie in das lokale Cache-Verzeichnis. Der Orchestrator übernimmt dieselben Pfade und startet sofort; die periodische Modell-Synchronisation läuft nur noch im Hintergrund und blockiert den gRPC-Boot nicht mehr.
 - **HF-Token-Prüfung:** `check_hf_login` verifiziert `HF_TOKEN`/`HUGGINGFACE_TOKEN` vor dem ersten Download. Fehlende oder ungültige Tokens werden früh gemeldet.

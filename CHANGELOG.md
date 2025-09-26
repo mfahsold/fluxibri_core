@@ -8,6 +8,11 @@ updated: 2025-10-02
 
 ## [Unreleased]
 
+- Fixed: Simpleworker switches from the pending replay phase to live stream consumption after the initial scan, so queued jobs are picked up immediately and gRPC `Generate` calls (for example via `grpcurl`) complete successfully. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
+- Fixed: `fluxibri dev-down` now stops API/voice services alongside workers, updates the state summary order, and keeps shutdown graceful for every Dev Up process. (`cmd/fluxibri/main.go`) (Refs AGENTS.md)
+- Fixed: Model tooling normalises nested Phi-3 ONNX paths (`cpu_and_mobile/...`) automatically, stopping the orchestrator sync from retrying 404 downloads; docs and defaults were updated to match. (`pkg/modelupdate/modelupdate.go`, `pkg/modelupdate/modelupdate_test.go`, `cmd/download_models_env/main.go`, `cmd/download_models_env/main_test.go`, `.env`, `.env.example`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+- Docs: Quickstart guide now notes the automatic Phi-3 ONNX path expansion so manual tweaks are no longer suggested. (`docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+
 - Changed: Dev Up now reuses existing service binaries by default, only rebuilding when `go list` reports stale sources or `DEVUP_FORCE_BUILD=1` is set; existing `DEVUP_SKIP_BUILD`/`NO_ON_THE_FLY_BUILD` flows still honour prebuilt-only runs. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`) (Refs AGENTS.md)
 
 - Fixed: LoadEnv now keeps runtime overrides like `REDIS_URL` intact so orchestrator/workers share the same Redis instance even when dev-up assigns ephemeral ports, RedisOptions reuses `REDIS_PASSWORD` when parsing URLs so password-protected instances work with overrides, and dev-up embeds the password inside `REDIS_URL` so spawned services authenticate without extra wiring. (`pkg/config/env.go`, `pkg/config/config.go`, `pkg/config/load_all_test.go`, `pkg/config/config_test.go`, `cmd/fluxibri/main.go`) (Refs AGENTS.md)

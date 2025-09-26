@@ -349,8 +349,8 @@ before running Quickstart or `fluxibri up` (or export
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
 | `LLAMA_GPU_LAYERS`          | Number of model layers to offload to the GPU (`0` keeps everything on CPU)                                                  |
-| `ONNX_MODEL_PATH`           | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`) |
-| `ONNX_MODEL_REPO`           | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`)                                                 |
+| `ONNX_MODEL_PATH`           | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx`) |
+| `ONNX_MODEL_REPO`           | Hugging Face repo with the ONNX weights (default `microsoft/Phi-3-mini-4k-instruct-onnx`)                                    |
 | `ORCHESTRATOR_ADDR`         | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`)                                     |
 | `API_PORT`                  | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy)                                 |
 | `GRPC_CERT_FILE`            | Path to the TLS certificate used by the gRPC server                                    |
@@ -361,8 +361,12 @@ before running Quickstart or `fluxibri up` (or export
 
 The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
 accompanying `.onnx.data` file. Place them in the same directory and set
-`ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` now links the
-data file automatically when the variable contains a filename, even if the `.onnx` file already exists.
+`ONNX_MODEL_PATH` to the `.onnx` file. The download helpers now expand
+`microsoft/Phi-3-mini-4k-instruct-onnx` (and compatible overrides) to the
+nested `cpu_and_mobile/...` location automatically, so Quickstart,
+`fluxibri model env`, and the orchestrator use the same source without manual
+tweaks. The helper links the `.onnx.data` companion automatically when the
+variable contains a filename, even if the `.onnx` file already exists.
 
 Fluxibri uses the `llama.cpp` backend by default. Set `FLUXIBRI_BACKEND=onnx` when you want to experiment with ONNX or point the workers to a remote GPU server.
 
