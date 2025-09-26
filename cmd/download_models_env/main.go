@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/llm_local/pkg/modelupdate"
 )
 
 var noDotenv bool
@@ -81,10 +82,7 @@ func download(repoVar, pathVar string) error {
 		return nil
 	}
 	dest := targetPath(pathVar, repo)
-	src := repo
-	if !strings.Contains(repo, "://") {
-		src = strings.TrimSuffix(repo, "/") + "/resolve/main/" + filepath.Base(dest)
-	}
+	src := modelupdate.NormalizeSource(repo, dest)
 	fmt.Println("fetching", src)
 	var progressFn func(int64, int64)
 	if !quiet {

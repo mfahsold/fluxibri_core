@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-01
+updated: 2025-10-02
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Changed: Dev Up now reuses existing service binaries by default, only rebuilding when `go list` reports stale sources or `DEVUP_FORCE_BUILD=1` is set; existing `DEVUP_SKIP_BUILD`/`NO_ON_THE_FLY_BUILD` flows still honour prebuilt-only runs. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`) (Refs AGENTS.md)
 
 - Fixed: LoadEnv now keeps runtime overrides like `REDIS_URL` intact so orchestrator/workers share the same Redis instance even when dev-up assigns ephemeral ports, RedisOptions reuses `REDIS_PASSWORD` when parsing URLs so password-protected instances work with overrides, and dev-up embeds the password inside `REDIS_URL` so spawned services authenticate without extra wiring. (`pkg/config/env.go`, `pkg/config/config.go`, `pkg/config/load_all_test.go`, `pkg/config/config_test.go`, `cmd/fluxibri/main.go`) (Refs AGENTS.md)
 - Fixed: Dev Up now prefers the Redis-backed NodeRegistry when it owns the Redis lifecycle, gRPC helpers honour TLS/mTLS settings during self-checks and CLI calls, and the orchestrator relaxes keepalive enforcement to prevent `ENHANCE_YOUR_CALM` disconnects under the default ping cadence. (`cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `cmd/orchestrator/main.go`) (Refs AGENTS.md)

@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -43,6 +44,67 @@ type Status struct {
 type Manager struct {
 	mu     sync.Mutex
 	status map[string]Status
+}
+
+// NormalizeSource expands a repository reference into a direct download path.
+// When repo already contains an absolute URL it is returned as-is. Otherwise
+// relative Hugging Face repositories are normalised to include the
+// `/resolve/main/` prefix and optional nested directories derived from the
+// target path.
+func NormalizeSource(repo, path string) string {
+	if repo == "" {
+		return repo
+	}
+	if strings.Contains(repo, "://") {
+		return repo
+	}
+	repo = strings.TrimPrefix(repo, "/")
+	repo = strings.TrimSuffix(repo, "/")
+	base := filepath.Base(path)
+	if base == "." || base == "" {
+		return repo
+	}
+	rel := relativeRepoPath(repo, path, base)
+	if rel == "" {
+		return repo
+	}
+	if strings.Contains(repo, "/resolve/") || strings.Contains(repo, "/blob/") {
+		if strings.HasSuffix(repo, "/"+rel) {
+			return repo
+		}
+		dir := path.Dir(rel)
+		if dir != "." && dir != "" && strings.HasSuffix(repo, "/"+dir) {
+			return repo + "/" + base
+		}
+		return repo + "/" + rel
+	}
+	if strings.HasSuffix(repo, "/"+rel) {
+		return repo
+	}
+	return repo + "/resolve/main/" + rel
+}
+
+func relativeRepoPath(repo, path, base string) string {
+	rel := base
+	clean := filepath.ToSlash(path)
+	lowerRepo := strings.ToLower(repo)
+	if strings.Contains(lowerRepo, "phi-3-mini-4k-instruct-onnx") {
+		needle := "phi-3-mini-4k-instruct/"
+		cleanLower := strings.ToLower(clean)
+		if idx := strings.Index(cleanLower, needle); idx >= 0 {
+			suffix := clean[idx+len(needle):]
+			suffix = strings.TrimPrefix(suffix, "/")
+			if suffix != "" {
+				lowerSuffix := strings.ToLower(suffix)
+				if strings.HasPrefix(lowerSuffix, "cpu_and_mobile/") {
+					rel = suffix
+				} else {
+					rel = "cpu_and_mobile/" + suffix
+				}
+			}
+		}
+	}
+	return rel
 }
 
 // UpdateAll downloads every model once and returns the resulting status map.
@@ -165,13 +227,7 @@ func Load() ([]Model, error) {
 		path := os.Getenv(prefix + "_PATH")
 		sha := os.Getenv(prefix + "_SHA256")
 		if src != "" && path != "" {
-			if !strings.Contains(src, "://") {
-				src = strings.TrimPrefix(src, "/")
-				base := filepath.Base(path)
-				if base != "" && !strings.Contains(src, "/resolve/") && !strings.Contains(src, "/blob/") && !strings.HasSuffix(src, "/"+base) {
-					src = strings.TrimSuffix(src, "/") + "/resolve/main/" + base
-				}
-			}
+			src = NormalizeSource(src, path)
 			out = append(out, Model{Name: name, Src: src, Path: path, SHA256: sha})
 		}
 	}

@@ -5,7 +5,12 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,6 +25,83 @@ func TestBuildRedisArgs(t *testing.T) {
 	}
 	require.Contains(t, args, "--dir")
 	require.Contains(t, args, "redis_data")
+}
+
+func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
+	oldWD, err := os.Getwd()
+	require.NoError(t, err)
+	defer func() { _ = os.Chdir(oldWD) }()
+
+	tmp := t.TempDir()
+	require.NoError(t, os.Chdir(tmp))
+
+	require.NoError(t, os.MkdirAll("build", 0o755))
+	binPath := filepath.Join("build", "orchestrator")
+	require.NoError(t, os.WriteFile(binPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+
+	var calls []string
+	oldExec := execCommand
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		calls = append(calls, strings.Join(append([]string{name}, args...), " "))
+		switch {
+		case name == "go" && len(args) > 0 && args[0] == "list":
+			return exec.Command("bash", "-lc", "printf false")
+		case name == binPath:
+			return exec.Command("true")
+		default:
+			t.Fatalf("unexpected command: %s %v", name, args)
+			return exec.Command("false")
+		}
+	}
+	defer func() { execCommand = oldExec }()
+
+	proc, err := buildOrRunBinary("./cmd/orchestrator", nil, false)
+	require.NoError(t, err)
+	require.NotNil(t, proc)
+	<-proc.done
+
+	joined := strings.Join(calls, "\n")
+	require.Contains(t, joined, "go list -f {{.Stale}}")
+	require.NotContains(t, joined, "go build")
+}
+
+func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
+	oldWD, err := os.Getwd()
+	require.NoError(t, err)
+	defer func() { _ = os.Chdir(oldWD) }()
+
+	tmp := t.TempDir()
+	require.NoError(t, os.Chdir(tmp))
+
+	require.NoError(t, os.MkdirAll("build", 0o755))
+	binPath := filepath.Join("build", "orchestrator")
+
+	var calls []string
+	oldExec := execCommand
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		calls = append(calls, strings.Join(append([]string{name}, args...), " "))
+		switch {
+		case name == "go" && len(args) > 0 && args[0] == "list":
+			return exec.Command("bash", "-lc", "printf true")
+		case name == "go" && len(args) > 0 && args[0] == "build":
+			script := fmt.Sprintf("mkdir -p %s && printf '#!/bin/sh\nexit 0\n' > %s && chmod +x %s", filepath.Dir(binPath), binPath, binPath)
+			return exec.Command("bash", "-lc", script)
+		case name == binPath:
+			return exec.Command("true")
+		default:
+			t.Fatalf("unexpected command: %s %v", name, args)
+			return exec.Command("false")
+		}
+	}
+	defer func() { execCommand = oldExec }()
+
+	proc, err := buildOrRunBinary("./cmd/orchestrator", nil, false)
+	require.NoError(t, err)
+	require.NotNil(t, proc)
+	<-proc.done
+
+	joined := strings.Join(calls, "\n")
+	require.Contains(t, joined, fmt.Sprintf("go build -o %s", binPath))
 }
 func TestBuildRedisArgsMissingConf(t *testing.T) {
 	_, err := buildRedisArgs("redis-server", "/does/not/exist", 1234)
