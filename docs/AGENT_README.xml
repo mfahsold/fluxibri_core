@@ -143,7 +143,7 @@
     </source>
 
     <source id="issues" kind="githubIssues">
-      <url>https://github.com/mfahsold/llm_local/issues</url>
+      <url>https://github.com/mfahsold/fluxibri_core/issues</url>
       <scope>open‑techstack‑label</scope>
     </source>
 

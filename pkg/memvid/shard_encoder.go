@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-import "github.com/mfahsold/llm_local/pkg/config"
+import "github.com/mfahsold/fluxibri_core/pkg/config"
 
 // EncodeMemvidShard writes NV12 frames into an all-intra video shard using the given FFmpeg encoder.
 // Supported encoder values include hardware-backed codecs like h264_nvenc, hevc_qsv, and av1_amf.

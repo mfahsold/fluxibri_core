@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/mem"
 	"go.uber.org/zap"

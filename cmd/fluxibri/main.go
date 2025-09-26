@@ -11,7 +11,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +23,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,13 +31,14 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/modelpull"
-	"github.com/mfahsold/llm_local/pkg/modelupdate"
-	"github.com/mfahsold/llm_local/pkg/portutil"
-	"github.com/mfahsold/llm_local/pkg/redisutil"
-	"github.com/mfahsold/llm_local/pkg/workspace"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -47,19 +48,19 @@ import (
 
 	"github.com/spf13/viper"
 
-	honeybadgerpb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+	honeybadgerpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	"golang.org/x/term"
 
-	"github.com/mfahsold/llm_local/pkg/model"
-	"github.com/mfahsold/llm_local/pkg/voice"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/model"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	// optional runtime flight recorder (Go 1.25)
-	"github.com/mfahsold/llm_local/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
 
 	// cobra docs generation
 	"github.com/spf13/cobra/doc"
@@ -68,6 +69,24 @@ import (
 var execCommand = exec.Command
 var lookPath = exec.LookPath
 var getEuid = os.Geteuid
+
+const modulePath = "github.com/mfahsold/fluxibri_core"
+
+const binaryMetaExt = ".meta.json"
+
+var binaryEnvKeys = []string{
+	"CGO_CFLAGS",
+	"CGO_CXXFLAGS",
+	"CGO_LDFLAGS",
+	"CGO_LDFLAGS_ALLOW",
+	"PKG_CONFIG_PATH",
+	"GOAMD64",
+	"GOARCH",
+	"GOOS",
+	"CGO_ENABLED",
+	"CC",
+	"CXX",
+}
 
 type composePSRow struct {
 	Service string `json:"Service"`
@@ -139,72 +158,13 @@ func resolvePath(p string) string {
 	return expanded
 }
 
-func clientTransportCredentials(addr string) (credentials.TransportCredentials, error) {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("WORKER_INSECURE")), "1") {
-		return insecure.NewCredentials(), nil
-	}
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRPC_INSECURE")), "1") {
-		return insecure.NewCredentials(), nil
-	}
-	caPath := firstNonEmpty(os.Getenv("GRPC_CA_FILE"), os.Getenv("CA_CERT"))
-	certPath := firstNonEmpty(os.Getenv("TLS_CERT"), os.Getenv("GRPC_CERT_FILE"))
-	keyPath := firstNonEmpty(os.Getenv("TLS_KEY"), os.Getenv("GRPC_KEY_FILE"))
-	skipVerify := strings.EqualFold(strings.TrimSpace(os.Getenv("GRPC_SKIP_VERIFY")), "1")
-	if caPath == "" && certPath == "" && keyPath == "" && !skipVerify {
-		return insecure.NewCredentials(), nil
-	}
-	tlsConf := &tls.Config{MinVersion: tls.VersionTLS12}
-	if skipVerify {
-		tlsConf.InsecureSkipVerify = true
-	}
-	serverName := strings.TrimSpace(os.Getenv("GRPC_SERVER_NAME"))
-	if serverName == "" {
-		host := addr
-		if host == "" {
-			host = firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"))
-		}
-		if host == "" {
-			host = "localhost"
-		}
-		if h, _, err := net.SplitHostPort(host); err == nil {
-			host = h
-		}
-		serverName = host
-	}
-	if serverName != "" {
-		tlsConf.ServerName = serverName
-	}
-	if caPath != "" {
-		pem, err := os.ReadFile(resolvePath(caPath))
-		if err != nil {
-			return nil, fmt.Errorf("read CA file: %w", err)
-		}
-		pool := x509.NewCertPool()
-		if ok := pool.AppendCertsFromPEM(pem); !ok {
-			return nil, fmt.Errorf("parse CA bundle")
-		}
-		tlsConf.RootCAs = pool
-	}
-	if certPath != "" || keyPath != "" {
-		if certPath == "" || keyPath == "" {
-			return nil, fmt.Errorf("client TLS certificate/key pair incomplete")
-		}
-		cert, err := tls.LoadX509KeyPair(resolvePath(certPath), resolvePath(keyPath))
-		if err != nil {
-			return nil, fmt.Errorf("load client certificate: %w", err)
-		}
-		tlsConf.Certificates = []tls.Certificate{cert}
-	}
-	return credentials.NewTLS(tlsConf), nil
-}
-
 func grpcDialOptions(addr string) ([]grpc.DialOption, error) {
 	defaultKP := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
 	return grpcDialOptionsWithKeepalive(addr, defaultKP)
 }
 
 func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([]grpc.DialOption, error) {
-	creds, err := clientTransportCredentials(addr)
+	creds, err := grpcutil.ClientTransportCredentials(addr)
 	if err != nil {
 		return nil, err
 	}
@@ -762,12 +722,11 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 
 	forceRebuild := os.Getenv("DEVUP_FORCE_BUILD") == "1"
 	if binaryExists && !forceRebuild {
-		stale, err := commandPackageStale(subCmd, tags)
-		if err != nil {
-			if debug {
-				fmt.Printf("DBG stale check failed for %s: %v\n", subCmd, err)
-			}
-		} else if !stale {
+		fresh, err := binaryFreshEnough(out, subCmd, tags, debug)
+		if err != nil && debug {
+			fmt.Printf("DBG binary freshness check failed for %s: %v\n", subCmd, err)
+		}
+		if err == nil && fresh {
 			if debug {
 				fmt.Printf("DBG reuse existing binary %s\n", out)
 			}
@@ -799,6 +758,9 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 	if debug {
 		fmt.Printf("DBG built binary %s\n", out)
 	}
+	if err := saveBinaryMetadata(out, tags); err != nil && debug {
+		fmt.Printf("DBG failed writing build metadata for %s: %v\n", out, err)
+	}
 	return startPrebuiltBinary(base, out, extraEnv, args...)
 }
 
@@ -812,26 +774,315 @@ func startPrebuiltBinary(name, path string, extraEnv map[string]string, args ...
 	return startProcessLogged(name, cmd)
 }
 
-func commandPackageStale(pkg string, tags []string) (bool, error) {
-	args := []string{"list", "-f", "{{.Stale}}"}
-	if len(tags) > 0 {
-		args = append(args, "-tags="+strings.Join(tags, ","))
-	}
-	args = append(args, pkg)
-	cmd := execCommand("go", args...)
-	cmd.Env = os.Environ()
-	out, err := cmd.Output()
+var errBinaryMetaMissing = errors.New("binary metadata missing")
+
+type binaryMetadata struct {
+	Tags      []string          `json:"tags"`
+	Env       map[string]string `json:"env"`
+	GoVersion string            `json:"go_version"`
+}
+
+type goListPackage struct {
+	ImportPath      string
+	Dir             string
+	GoFiles         []string
+	CgoFiles        []string
+	CFiles          []string
+	CXXFiles        []string
+	MFiles          []string
+	HFiles          []string
+	FFiles          []string
+	SFiles          []string
+	SwigFiles       []string
+	SwigCXXFiles    []string
+	TestGoFiles     []string
+	XTestGoFiles    []string
+	EmbedFiles      []string
+	XTestEmbedFiles []string
+	OtherFiles      []string
+	SysoFiles       []string
+	Module          *struct{ Path string }
+	Standard        bool
+	DepOnly         bool
+}
+
+func binaryFreshEnough(outPath, pkg string, tags []string, debug bool) (bool, error) {
+	binInfo, err := os.Stat(outPath)
 	if err != nil {
-		return true, err
-	}
-	s := strings.TrimSpace(string(out))
-	switch s {
-	case "true":
-		return true, nil
-	case "false":
+		if debug {
+			fmt.Printf("DBG binary %s missing: %v\n", outPath, err)
+		}
 		return false, nil
-	default:
-		return true, fmt.Errorf("unexpected stale output %q", s)
+	}
+	meta, err := loadBinaryMetadata(outPath)
+	if err != nil {
+		if errors.Is(err, errBinaryMetaMissing) {
+			if debug {
+				fmt.Printf("DBG binary metadata missing for %s\n", outPath)
+			}
+			return false, nil
+		}
+		return false, err
+	}
+	curTags := append([]string(nil), tags...)
+	sort.Strings(curTags)
+	if len(curTags) != len(meta.Tags) {
+		if debug {
+			fmt.Printf("DBG tag mismatch for %s (have %v want %v)\n", outPath, meta.Tags, curTags)
+		}
+		return false, nil
+	}
+	for i := range curTags {
+		if curTags[i] != meta.Tags[i] {
+			if debug {
+				fmt.Printf("DBG tag mismatch for %s (have %v want %v)\n", outPath, meta.Tags, curTags)
+			}
+			return false, nil
+		}
+	}
+	curEnv := captureBinaryEnv()
+	for _, key := range binaryEnvKeys {
+		if meta.Env[key] != curEnv[key] {
+			if debug {
+				fmt.Printf("DBG env mismatch %s=%q vs meta=%q\n", key, curEnv[key], meta.Env[key])
+			}
+			return false, nil
+		}
+	}
+	if meta.GoVersion != runtime.Version() {
+		if debug {
+			fmt.Printf("DBG go version mismatch (%s vs %s)\n", meta.GoVersion, runtime.Version())
+		}
+		return false, nil
+	}
+	latest, err := latestSourceModTime(pkg, tags)
+	if err != nil {
+		return false, err
+	}
+	if extra := extraDependencyModTime(tags); extra.After(latest) {
+		latest = extra
+	}
+	binMod := binInfo.ModTime()
+	if binMod.Before(latest) {
+		if debug {
+			fmt.Printf("DBG binary %s older than sources (%s < %s)\n", outPath, binMod.Format(time.RFC3339Nano), latest.Format(time.RFC3339Nano))
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+func captureBinaryEnv() map[string]string {
+	out := make(map[string]string, len(binaryEnvKeys))
+	for _, key := range binaryEnvKeys {
+		out[key] = os.Getenv(key)
+	}
+	return out
+}
+
+func saveBinaryMetadata(binaryPath string, tags []string) error {
+	metaPath := binaryPath + binaryMetaExt
+	meta := binaryMetadata{
+		Tags:      append([]string(nil), tags...),
+		Env:       captureBinaryEnv(),
+		GoVersion: runtime.Version(),
+	}
+	sort.Strings(meta.Tags)
+	data, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(metaPath), filepath.Base(metaPath)+".")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), metaPath)
+}
+
+func loadBinaryMetadata(binaryPath string) (*binaryMetadata, error) {
+	metaPath := binaryPath + binaryMetaExt
+	data, err := os.ReadFile(metaPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, errBinaryMetaMissing
+		}
+		return nil, err
+	}
+	var meta binaryMetadata
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return nil, err
+	}
+	if meta.Env == nil {
+		meta.Env = make(map[string]string)
+	}
+	for _, key := range binaryEnvKeys {
+		if _, ok := meta.Env[key]; !ok {
+			meta.Env[key] = ""
+		}
+	}
+	sort.Strings(meta.Tags)
+	return &meta, nil
+}
+
+func latestSourceModTime(pkg string, tags []string) (time.Time, error) {
+	var latest time.Time
+	seen := make(map[string]struct{})
+	collect := func(includeDeps bool) error {
+		args := []string{"list", "-json"}
+		if includeDeps {
+			args = append(args, "-deps")
+		}
+		if len(tags) > 0 {
+			args = append(args, "-tags="+strings.Join(tags, ","))
+		}
+		args = append(args, pkg)
+		cmd := execCommand("go", args...)
+		cmd.Env = os.Environ()
+		stdout, err := cmd.StdoutPipe()
+		if err != nil {
+			return err
+		}
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		dec := json.NewDecoder(stdout)
+		for {
+			var p goListPackage
+			if err := dec.Decode(&p); err != nil {
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				cmd.Wait()
+				return err
+			}
+			if !shouldInspectPackage(&p) {
+				continue
+			}
+			for _, path := range packageFileList(&p) {
+				if _, ok := seen[path]; ok {
+					continue
+				}
+				seen[path] = struct{}{}
+				if fi, err := os.Stat(path); err == nil {
+					if fi.ModTime().After(latest) {
+						latest = fi.ModTime()
+					}
+				}
+			}
+		}
+		return cmd.Wait()
+	}
+	if err := collect(false); err != nil {
+		return time.Time{}, err
+	}
+	if err := collect(true); err != nil {
+		return time.Time{}, err
+	}
+	return latest, nil
+}
+
+func shouldInspectPackage(p *goListPackage) bool {
+	if p.Standard {
+		return false
+	}
+	if p.Module == nil || p.Module.Path == "" {
+		return strings.HasPrefix(p.ImportPath, modulePath) || strings.HasPrefix(p.ImportPath, "command-line-arguments")
+	}
+	if p.Module.Path == modulePath {
+		return true
+	}
+	return strings.HasPrefix(p.Module.Path, modulePath+"/")
+}
+
+func packageFileList(p *goListPackage) []string {
+	files := make([]string, 0, len(p.GoFiles)+len(p.CgoFiles)+len(p.CFiles)+len(p.CXXFiles)+len(p.MFiles)+len(p.HFiles)+len(p.FFiles)+len(p.SFiles)+len(p.SwigFiles)+len(p.SwigCXXFiles)+len(p.TestGoFiles)+len(p.XTestGoFiles)+len(p.OtherFiles)+len(p.EmbedFiles)+len(p.XTestEmbedFiles)+len(p.SysoFiles))
+	appendFiles := func(list []string) {
+		for _, f := range list {
+			if f == "" || p.Dir == "" {
+				continue
+			}
+			files = append(files, filepath.Join(p.Dir, f))
+		}
+	}
+	appendFiles(p.GoFiles)
+	appendFiles(p.CgoFiles)
+	appendFiles(p.CFiles)
+	appendFiles(p.CXXFiles)
+	appendFiles(p.MFiles)
+	appendFiles(p.HFiles)
+	appendFiles(p.FFiles)
+	appendFiles(p.SFiles)
+	appendFiles(p.SwigFiles)
+	appendFiles(p.SwigCXXFiles)
+	appendFiles(p.TestGoFiles)
+	appendFiles(p.XTestGoFiles)
+	appendFiles(p.OtherFiles)
+	appendFiles(p.EmbedFiles)
+	appendFiles(p.XTestEmbedFiles)
+	appendFiles(p.SysoFiles)
+	return files
+}
+
+func extraDependencyModTime(tags []string) time.Time {
+	var latest time.Time
+	for _, path := range extraDependencyPaths(tags) {
+		fi, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if fi.ModTime().After(latest) {
+			latest = fi.ModTime()
+		}
+	}
+	return latest
+}
+
+func extraDependencyPaths(tags []string) []string {
+	var paths []string
+	if containsTag(tags, "llama") {
+		for _, p := range llamaStaticLibs() {
+			paths = append(paths, p)
+		}
+		paths = append(paths, filepath.Join("local_env", "llama_env.sh"))
+	}
+	if containsTag(tags, "onnx") {
+		paths = append(paths, filepath.Join("local_env", "onnx_env.sh"))
+	}
+	return paths
+}
+
+func containsTag(tags []string, target string) bool {
+	for _, tag := range tags {
+		if tag == target {
+			return true
+		}
+	}
+	return false
+}
+
+func llamaStaticLibs() []string {
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	base := filepath.Join("third_party", "llama.cpp", "build", arch)
+	return []string{
+		filepath.Join(base, "libllama.a"),
+		filepath.Join(base, "libggml.a"),
+		filepath.Join(base, "libggml-base.a"),
+		filepath.Join(base, "libggml-cpu.a"),
 	}
 }
 

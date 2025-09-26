@@ -10,7 +10,7 @@ import (
 	"net"
 	"testing"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/llm"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"

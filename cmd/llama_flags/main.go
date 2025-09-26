@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 func RunE() error {

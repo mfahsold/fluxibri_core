@@ -23,10 +23,10 @@ import (
 
 	"github.com/valyala/fasthttp"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/voicesvc"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/llm_local/proto/fluxibri/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/voicesvc"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -158,6 +158,7 @@ func startAPIServer(t *testing.T, env map[string]string) (int, func()) {
 	if env == nil {
 		env = make(map[string]string)
 	}
+	env["NO_DOTENV"] = "1"
 	if _, ok := env["API_PORT"]; !ok || env["API_PORT"] == "" {
 		probe, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -194,6 +195,21 @@ func startAPIServer(t *testing.T, env map[string]string) (int, func()) {
 		listenAndServe = oldListen
 		restore()
 		t.Fatalf("server did not start in time")
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		conn, err := net.DialTimeout("tcp", fmt.Sprintf("localhost:%s", env["API_PORT"]), 50*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			break
+		}
+		if time.Now().After(deadline) {
+			listenAndServe = oldListen
+			restore()
+			t.Fatalf("server did not accept connections in time: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 
 	port, _ := strconv.Atoi(env["API_PORT"])

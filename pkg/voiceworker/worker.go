@@ -17,11 +17,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/metrics"
-	"github.com/mfahsold/llm_local/pkg/voice"
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 )
 
 // Options configures the voice worker runtime.

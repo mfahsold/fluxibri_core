@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

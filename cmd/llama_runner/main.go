@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 func RunE() error {

@@ -10,8 +10,8 @@ This short guide explains how to clone the Fluxibri repository and browse the do
 
 1. Clone the repository and enter the folder:
    ```bash
-   git clone https://github.com/mfahsold/llm_local.git
-   cd llm_local
+   git clone https://github.com/mfahsold/fluxibri_core.git
+   cd fluxibri_core
    ```
    `scripts/quickstart.sh` baut `fluxibri` automatisch. Siehe [die Quickstart-Notiz](../snippets/quickstart_commands.md#redis-password), falls ein Redis-Passwort gesetzt ist oder Redis manuell gestartet wird.
    Sieh nur bei eigenen Builds ins [Onboarding Overview](README.md).

@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 func ask(prompt, def string) string {

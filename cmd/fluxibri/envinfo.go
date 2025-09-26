@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 )
 

@@ -11,11 +11,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
 
-	"github.com/mfahsold/llm_local/pkg/gguf"
+	"github.com/mfahsold/fluxibri_core/pkg/gguf"
 )
 
 var noDotenv bool

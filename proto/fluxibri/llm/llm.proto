@@ -1,6 +1,6 @@
 syntax = "proto3";
 package fluxibri.llm;
-option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/llm;llmpb";
+option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm;llmpb";
 
 message LLMRequest {
   string job_id = 1;

@@ -8,7 +8,7 @@ updated: 2026-10-07
 
 *A cheerful hummingbird guides every question to the right flower.*
 
-For bug reports and feature requests please open an issue on [GitHub](https://github.com/mfahsold/llm_local). Check existing issues first to avoid duplicates.
+For bug reports and feature requests please open an issue on [GitHub](https://github.com/mfahsold/fluxibri_core). Check existing issues first to avoid duplicates.
 
 Sensitive matters or security concerns can be sent to **support@fluxibri.io**. We aim to reply within a few business days.
 

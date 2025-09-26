@@ -21,9 +21,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mfahsold/llm_local/pkg/contexttree"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/contexttree"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 )
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
@@ -64,6 +64,7 @@ type memvidAPI interface {
 	Load() error
 	Loaded() bool
 	Segment(idx int) string
+	Segments(ids []int) []string
 }
 
 var newMemvidStore = func(dir, videoPath string) memvidAPI {
@@ -292,6 +293,118 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 	return pair, nil
 }
 
+func (s *Store) cbcrForIDs(ids []int) (map[int][2]float32, error) {
+	return s.cbcrForIDsWithFetcher(ids, nil)
+}
+
+func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, error)) (map[int][2]float32, error) {
+	result := make(map[int][2]float32, len(ids))
+	if s == nil || len(ids) == 0 {
+		return result, nil
+	}
+	unique := make([]int, 0, len(ids))
+	seen := make(map[int]struct{}, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+	if len(unique) == 0 {
+		return result, nil
+	}
+	if s.cbcrLocal != nil {
+		for _, id := range unique {
+			result[id] = s.cbcrLocal[id]
+		}
+		return result, nil
+	}
+	s.cacheMu.RLock()
+	missing := make([]int, 0, len(unique))
+	if s.cbcrCache != nil {
+		for _, id := range unique {
+			if pair, ok := s.cbcrCache[id]; ok {
+				result[id] = pair
+			} else {
+				missing = append(missing, id)
+			}
+		}
+	} else {
+		missing = append(missing, unique...)
+	}
+	s.cacheMu.RUnlock()
+	if len(missing) == 0 {
+		return result, nil
+	}
+	if !s.memvidUsed || s.memvid == nil {
+		return result, errors.New("warpstore: residuals unavailable")
+	}
+	fetch := fetcher
+	if fetch == nil {
+		fetch = func(batch []int) ([]string, error) {
+			return s.fetchMemvidSegments(batch)
+		}
+	}
+	segments, fetchErr := fetch(missing)
+	if fetchErr != nil && len(segments) == 0 {
+		return result, fetchErr
+	}
+	limit := len(missing)
+	if len(segments) < limit {
+		limit = len(segments)
+	}
+	decoded := make(map[int][2]float32, limit)
+	firstErr := fetchErr
+	for i := 0; i < limit; i++ {
+		seg := segments[i]
+		if len(seg) == 0 {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("warpstore: empty residual for id %d", missing[i])
+			}
+			continue
+		}
+		pair, err := decodeResidual([]byte(seg))
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		decoded[missing[i]] = pair
+		result[missing[i]] = pair
+	}
+	if len(segments) < len(missing) && firstErr == nil {
+		firstErr = fmt.Errorf("warpstore: residual batch truncated (%d/%d)", len(segments), len(missing))
+	}
+	if len(decoded) > 0 {
+		s.cacheMu.Lock()
+		if s.cbcrCache == nil {
+			s.cbcrCache = make(map[int][2]float32)
+		}
+		for id, pair := range decoded {
+			s.cbcrCache[id] = pair
+		}
+		s.cacheMu.Unlock()
+	}
+	return result, firstErr
+}
+
+func (s *Store) fetchMemvidSegments(ids []int) ([]string, error) {
+	segments := s.memvid.Segments(ids)
+	if len(segments) == len(ids) {
+		return segments, nil
+	}
+	fallback := make([]string, len(ids))
+	for i, id := range ids {
+		fallback[i] = s.memvid.Segment(id)
+	}
+	return fallback, nil
+}
+
 func persistResidualsToMemvid(segmentDir, videoPath string, pairs [][2]float32) (memvidAPI, error) {
 	if segmentDir == "" {
 		return nil, errors.New("warpstore: memvid segment directory not set")
@@ -515,6 +628,16 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 	yq, cbq, crq := s.projectComponents(query)
 	useCb := len(s.u2) > 0
 	useCr := len(s.u3) > 0
+	var (
+		cbcrPairs map[int][2]float32
+		batchErr  error
+	)
+	if useCb || useCr {
+		cbcrPairs, batchErr = s.cbcrForIDs(ids)
+		if batchErr != nil && len(cbcrPairs) == 0 {
+			return nil, batchErr
+		}
+	}
 	type pair struct {
 		id int
 		d  float64
@@ -527,8 +650,20 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 		dy := s.indexY[id] - yq
 		d2 := float64(dy * dy)
 		if useCb || useCr {
-			pairCbCr, err := s.getCbCr(id)
-			if err == nil {
+			pairCbCr, ok := cbcrPairs[id]
+			if !ok {
+				var err error
+				pairCbCr, err = s.getCbCr(id)
+				if err != nil {
+					if batchErr == nil {
+						batchErr = err
+					}
+				} else {
+					cbcrPairs[id] = pairCbCr
+					ok = true
+				}
+			}
+			if ok {
 				if useCb {
 					dcb := pairCbCr[0] - cbq
 					d2 += float64(dcb * dcb)
@@ -556,6 +691,9 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 	out := make([]int, k)
 	for i := 0; i < k; i++ {
 		out[i] = scored[i].id
+	}
+	if batchErr != nil {
+		logging.Logger.Sugar().Debugw("warpstore refine residual fallback", "error", batchErr)
 	}
 	return out, nil
 }

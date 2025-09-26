@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/portutil"
-	"github.com/mfahsold/llm_local/testhelpers"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
 )
 
 func TestSmokeRedisStartScript(t *testing.T) {

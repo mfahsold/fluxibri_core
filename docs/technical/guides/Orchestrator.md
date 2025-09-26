@@ -27,7 +27,7 @@ The server now verifies connectivity before serving requests. On launch the orch
 - **BackchannelService** – optional streaming RPC so workers can request extra context while generating an answer.
 - **APIFetcher** – performs outbound HTTP requests for workers.
 
-All services are defined in [grpc_api.proto](https://github.com/mfahsold/llm_local/blob/main/proto/fluxibri/orchestrator/grpc_api.proto).
+All services are defined in [grpc_api.proto](https://github.com/mfahsold/fluxibri_core/blob/main/proto/fluxibri/orchestrator/grpc_api.proto).
 
 ## Scheduling flow
 

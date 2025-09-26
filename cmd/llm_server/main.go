@@ -9,11 +9,11 @@ import (
 	"net"
 	"strings"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/llm"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // server implements the LLMService defined in llm.proto.

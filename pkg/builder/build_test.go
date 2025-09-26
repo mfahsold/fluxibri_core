@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/llm_local/tests"
+	"github.com/mfahsold/fluxibri_core/tests"
 )
 
 func chdirRepoRoot(t *testing.T) func() {

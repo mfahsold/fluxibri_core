@@ -17,10 +17,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/simpleworker"
-	"github.com/mfahsold/llm_local/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"google.golang.org/grpc/credentials"
 )
 

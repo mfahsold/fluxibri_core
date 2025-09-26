@@ -11,8 +11,8 @@ import (
 	"errors"
 	"log"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
-	"github.com/mfahsold/llm_local/pkg/lora"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/lora"
 	"google.golang.org/grpc/credentials"
 )
 
@@ -24,6 +24,9 @@ type Options struct {
 	QueueEnv     string
 	DefaultQueue string
 	Creds        credentials.TransportCredentials
+	Tier         string
+	Models       []string
+	WarmCache    bool
 }
 
 // WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even

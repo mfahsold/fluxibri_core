@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 func TestPhiModelLoads(t *testing.T) {

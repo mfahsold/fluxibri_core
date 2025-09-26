@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/mfahsold/llm_local/pkg/otel"
+	"github.com/mfahsold/fluxibri_core/pkg/otel"
 )
 
 var Logger *zap.Logger

@@ -7,7 +7,7 @@ package llm_pool
 import (
 	"sync"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 // DummyService returns predictable output for tests.

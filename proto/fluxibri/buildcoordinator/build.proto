@@ -1,6 +1,6 @@
 syntax = "proto3";
 package fluxibri.buildcoordinator;
-option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/buildcoordinator;buildcoordinatorpb";
+option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/buildcoordinator;buildcoordinatorpb";
 
 message SubmitBuildRequest {
   string builder = 1;

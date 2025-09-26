@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"testing"
 
-	tests "github.com/mfahsold/llm_local/tests"
+	tests "github.com/mfahsold/fluxibri_core/tests"
 )
 
 // writeExampleGGUF decodes models/minimal.gguf.b64 to a temporary file.

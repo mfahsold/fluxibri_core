@@ -8,10 +8,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mfahsold/llm_local/pkg/honeybadger/policy"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/metrics"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+	"github.com/mfahsold/fluxibri_core/pkg/honeybadger/policy"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 )
 
 // Server implements the HoneyNegotiator gRPC service.

@@ -13,8 +13,8 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/mfahsold/llm_local/pkg/config"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"

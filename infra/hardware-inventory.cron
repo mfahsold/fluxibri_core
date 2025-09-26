@@ -1,2 +1,2 @@
 # Run hardware inventory every Sunday at 04:00
-0 4 * * 0 root cd /opt/fluxibri/llm_local && /usr/local/go/bin/go run ./cmd/hardware_inventory
+0 4 * * 0 root cd /opt/fluxibri/fluxibri_core && /usr/local/go/bin/go run ./cmd/hardware_inventory

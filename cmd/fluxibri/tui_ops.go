@@ -25,7 +25,7 @@ import (
 	ptypkg "github.com/creack/pty"
 	"syscall"
 
-	"github.com/mfahsold/llm_local/pkg/workspace"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 )
 
 type logMsg string

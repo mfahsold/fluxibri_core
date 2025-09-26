@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mfahsold/llm_local/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
 )
 
 func TestBuildEverythingCleanup(t *testing.T) {

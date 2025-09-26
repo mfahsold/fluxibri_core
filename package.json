@@ -1,5 +1,5 @@
 {
-  "name": "llm_local",
+  "name": "fluxibri_core",
   "private": true,
   "type": "module",
   "devDependencies": {

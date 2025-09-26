@@ -9,10 +9,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
 
-	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 )
 
 var registry string

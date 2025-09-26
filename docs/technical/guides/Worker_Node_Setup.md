@@ -125,7 +125,7 @@ Instead of running each step manually you can execute
 sudo fluxibri bootstrap-worker
 ```
 
-The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, then clones the repository to `/home/build/llm_local`. Docker listens on the Unix socket by default. Pass `--allow-2375` to open an insecure port or supply `--tls-cert`, `--tls-key` and `--tls-ca` to enable TLS on port `2376`. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, then clones the repository to `/home/build/fluxibri_core`. Docker listens on the Unix socket by default. Pass `--allow-2375` to open an insecure port or supply `--tls-cert`, `--tls-key` and `--tls-ca` to enable TLS on port `2376`. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
 
 With wings stretched, copy the service definitions from `infra/systemd/` to
 `/etc/systemd/system/` and edit the `EnvironmentFile=/mnt/fluxshare/config/.env`
@@ -189,8 +189,8 @@ required by our builder scripts and will abort the setup.
 ## 2. Clone the repository
 
 ```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
 # Fetch llama.cpp with its internal llama.cpp and build libllama.a
 scripts/setup_llama_cpp.sh
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
@@ -316,7 +316,7 @@ See [Multi-Arch Build](Multi_Arch_Build.md) for cross-platform images.
 | 1 | Install packages | `apt install docker.io docker-compose-plugin build-essential cmake golang-go git gh gcc-aarch64-linux-gnu python3-pip pre-commit` (add `docker-buildx-plugin` or `docker-buildx` when available) / `brew install go gh redis pre-commit` |
 | | Start Redis | `docker pull redis/redis-stack-server:latest && docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest` (install `redis-stack-server` only if you want a host service) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
-| 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
+| 3 | Clone repo | `git clone … && cd fluxibri_core && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
 | 6 | Expose Docker API | configure TLS certificates in `daemon.json` or run `bootstrap-worker --allow-2375` |
 | 7 | Verify Buildx | `docker buildx version` (>= 0.11) |

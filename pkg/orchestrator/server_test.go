@@ -22,11 +22,11 @@ import (
 
 	json "github.com/goccy/go-json"
 
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
-	"github.com/mfahsold/llm_local/pkg/voice"
-	"github.com/mfahsold/llm_local/pkg/workerregistry"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"time"

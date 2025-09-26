@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/envutil"
+	"github.com/mfahsold/fluxibri_core/pkg/envutil"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/peer"

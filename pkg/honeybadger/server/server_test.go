@@ -12,7 +12,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 )
 
 func TestServerSubmitBid(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mfahsold/llm_local/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 )
 
 func main() {

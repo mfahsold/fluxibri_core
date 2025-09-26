@@ -15,8 +15,8 @@ This guide summarises how to compile the C++ bindings, set up the environment an
 1. Install Go >= 1.25 and CMake.
 2. Clone the repository and initialise the llama submodule:
    ```bash
-   git clone https://github.com/mfahsold/llm_local.git
-   cd llm_local
+   git clone https://github.com/mfahsold/fluxibri_core.git
+   cd fluxibri_core
    ```
    Run `scripts/setup_llama_cpp.sh` to clone `third_party/llama.cpp` and build
    `libllama.a`. The build system uses the checked-in sources and does not clone

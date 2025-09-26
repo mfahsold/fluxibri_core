@@ -14,7 +14,7 @@ Takeaway: Follow the canonical LlamaCPP Setup guide for up-to-date Raspberry Pi
 Die erzeugten Bibliotheken liegen unter `third_party/llama.cpp/build/amd64`. Um Fluxibri statisch für x86_64 zu kompilieren:
 
 ```bash
-export PKG_CONFIG_PATH="~/llm_local/third_party/llama.cpp/build/amd64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="~/fluxibri_core/third_party/llama.cpp/build/amd64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 GOARCH=amd64 go build ./cmd/fluxibri
 ```
 

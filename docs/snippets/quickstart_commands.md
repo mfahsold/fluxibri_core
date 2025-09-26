@@ -9,8 +9,8 @@ updated: 2025-09-25
 # Quickstart Commands
 
 ```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 git submodule update --remote --recursive third_party/llama.cpp

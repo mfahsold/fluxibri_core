@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
-	sched "github.com/mfahsold/llm_local/pkg/scheduler"
-	"github.com/mfahsold/llm_local/pkg/workerregistry"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	sched "github.com/mfahsold/fluxibri_core/pkg/scheduler"
+	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	"github.com/redis/go-redis/v9"
 )
 

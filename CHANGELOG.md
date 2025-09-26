@@ -1,13 +1,17 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-02
+updated: 2025-09-26
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Fixed: Quickstart build now retries Buildx with `CACHE_LOCAL=0` when local cache exports fail, gates worker image cache writes behind `CACHE_LOCAL`, and skips rewriting `local_env/llama_env.sh` when unchanged so repeat runs reuse binaries. (`pkg/builder/build.go`, `docker-bake.hcl`, `scripts/quickstart/build.sh`) (Refs AGENTS.md)
+- Fixed: Quickstart prepare reruns `fluxibri check --strict -v` via `go run` when the prebuilt CLI crashes, preserving prerequisite diagnostics and nudging users to rebuild the binary. (`scripts/quickstart/prepare.sh`) (Refs AGENTS.md)
+- Fixed: API bridge now honours TLS/mTLS configuration by reusing shared gRPC client credentials, and the helper lives under `pkg/grpcutil` so Dev Up and other clients stay in sync. (`cmd/api_server/main.go`, `cmd/fluxibri/main.go`, `cmd/fluxibri/main_test.go`, `pkg/grpcutil/credentials.go`) (Refs AGENTS.md)
+- Changed: Renamed the Go module to `github.com/mfahsold/fluxibri_core` and updated all Go/Proto/docs references so go tooling, quickstart scripts, and imports stop pointing at the legacy `fluxibri_core` path. (`go.mod`, `FluxiDesk/go.mod`, `pkg/grpcutil/credentials.go`, `cmd/*`, `pkg/*`, `proto/*`, docs) (Refs AGENTS.md)
 - Fixed: Simpleworker switches from the pending replay phase to live stream consumption after the initial scan, so queued jobs are picked up immediately and gRPC `Generate` calls (for example via `grpcurl`) complete successfully. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
 - Fixed: `fluxibri dev-down` now stops API/voice services alongside workers, updates the state summary order, and keeps shutdown graceful for every Dev Up process. (`cmd/fluxibri/main.go`) (Refs AGENTS.md)
 - Fixed: Model tooling normalises nested Phi-3 ONNX paths (`cpu_and_mobile/...`) automatically, stopping the orchestrator sync from retrying 404 downloads; docs and defaults were updated to match. (`pkg/modelupdate/modelupdate.go`, `pkg/modelupdate/modelupdate_test.go`, `cmd/download_models_env/main.go`, `cmd/download_models_env/main_test.go`, `.env`, `.env.example`, `docs/technical/guides/Environment.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
@@ -242,6 +246,7 @@ updated: 2025-10-02
 - Docs: Iterated global typography system — added a practical Implementation Cookbook and a live HTML Style Guide (with Fluxibri logo, fluid scale, multi‑script samples) to complement the existing guidelines. Linked both into the docs nav. (`docs/technical/guides/Typography_Implementation_Cookbook.md`, `docs/technical/examples/typography_styleguide.html`, `mkdocs.yml`)
 - Docs: Consolidated AI‑agent guidance — fixed `AGENTS.md` front matter and added scope/precedence rules, aligned documentation style with the Writing Style Guide, updated `.github/copilot-instructions.md`, refreshed `docs/AGENTS.md` as a pointer, and annotated `docs/AGENT_README.xml` with the canonical reference. PRs must mention `AGENTS.md`. (`AGENTS.md`, `docs/AGENTS.md`, `.github/copilot-instructions.md`, `docs/AGENT_README.xml`)
 - Perf: Redis NodeRegistry `ListHardwareInfo` now uses paged `SCAN` with pipelined `GET` instead of `KEYS`, preventing blocking on large inventories. (PERF-11) (`pkg/noderegistry/redis_registry.go`)
+- Perf: Warpstore refinement batches memvid residual fetches via a non-blocking `Segments` pipeline and keeps decoding work off the store lock; CUDA builds promote the new hardware decode path so GPU re-ranks skip PNG round-trips. (`pkg/warpstore/store.go`, `pkg/warpstore/refine_gpu_cuda.go`, `pkg/memvid/store.go`, `pkg/memvid/store_cuda.go`, `pkg/memvid/hwdecode_cuda.go`) (Refs AGENTS.md)
 - Perf: whisper-mini transcriber reuses stdout/stderr buffers via a small `sync.Pool`, trimming allocations across repeated runs. (PERF-19) (`pkg/voice/whisper_mini.go`)
 - Perf: ONNX backend preallocates and reuses the attention mask slice in the per-step forward path to reduce heap churn. (PERF-10, build tag `onnx`) (`pkg/llm_service/onnx.go`)
 - Perf: simpleworker batches `XAck` when draining messages from `XReadGroup`, reducing Redis round-trips during bursts. (PERF-20, partial) (`pkg/simpleworker/simpleworker.go`)

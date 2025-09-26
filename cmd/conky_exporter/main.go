@@ -12,7 +12,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/mfahsold/llm_local/pkg/envutil"
+	"github.com/mfahsold/fluxibri_core/pkg/envutil"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )

@@ -12,7 +12,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -38,14 +40,31 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	require.NoError(t, os.MkdirAll("build", 0o755))
 	binPath := filepath.Join("build", "orchestrator")
 	require.NoError(t, os.WriteFile(binPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.WriteFile("dummy.go", []byte("package main\n"), 0o644))
+	old := time.Now().Add(-2 * time.Minute)
+	require.NoError(t, os.Chtimes("dummy.go", old, old))
+	newer := time.Now().Add(-time.Minute)
+	require.NoError(t, os.Chtimes(binPath, newer, newer))
+
+	t.Setenv("FLUXIBRI_BACKEND", "llama")
+	t.Setenv("CTX_STORE", "redissearch")
+	for _, key := range binaryEnvKeys {
+		t.Setenv(key, os.Getenv(key))
+	}
+	tags := collectBuildTags()
+	require.NoError(t, saveBinaryMetadata(binPath, tags))
+
+	goListJSON := fmt.Sprintf(`{"ImportPath":"%s/cmd/orchestrator","Dir":"%s","GoFiles":["dummy.go"],"Module":{"Path":"%s"}}`, modulePath, tmp, modulePath)
 
 	var calls []string
 	oldExec := execCommand
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		calls = append(calls, strings.Join(append([]string{name}, args...), " "))
 		switch {
-		case name == "go" && len(args) > 0 && args[0] == "list":
-			return exec.Command("bash", "-lc", "printf false")
+		case name == "go" && len(args) > 1 && args[0] == "list" && args[1] == "-json":
+			return exec.Command("bash", "-lc", fmt.Sprintf("cat <<'EOF'\n%s\nEOF", goListJSON))
+		case name == "go" && len(args) > 2 && args[0] == "list" && args[1] == "-json" && args[2] == "-deps":
+			return exec.Command("bash", "-lc", "true")
 		case name == binPath:
 			return exec.Command("true")
 		default:
@@ -61,7 +80,7 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	<-proc.done
 
 	joined := strings.Join(calls, "\n")
-	require.Contains(t, joined, "go list -f {{.Stale}}")
+	require.Contains(t, joined, "go list -json -tags=llama ./cmd/orchestrator")
 	require.NotContains(t, joined, "go build")
 }
 
@@ -73,16 +92,33 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 	tmp := t.TempDir()
 	require.NoError(t, os.Chdir(tmp))
 
+	t.Setenv("FLUXIBRI_BACKEND", "llama")
+	t.Setenv("CTX_STORE", "redissearch")
+	t.Setenv("WARP_CORE_DISABLE", "")
+	t.Setenv("WARP_CORE_FORCE", "")
+	t.Setenv("VOICE_WEBRTC_ENABLED", "0")
+
 	require.NoError(t, os.MkdirAll("build", 0o755))
 	binPath := filepath.Join("build", "orchestrator")
+	require.NoError(t, os.WriteFile(binPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.WriteFile("dummy.go", []byte("package main\n"), 0o644))
+
+	tags := collectBuildTags()
+	require.NoError(t, saveBinaryMetadata(binPath, tags))
+	old := time.Now().Add(-2 * time.Minute)
+	require.NoError(t, os.Chtimes(binPath, old, old))
+	require.NoError(t, os.Chtimes("dummy.go", time.Now(), time.Now()))
 
 	var calls []string
 	oldExec := execCommand
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		calls = append(calls, strings.Join(append([]string{name}, args...), " "))
 		switch {
-		case name == "go" && len(args) > 0 && args[0] == "list":
-			return exec.Command("bash", "-lc", "printf true")
+		case name == "go" && len(args) > 1 && args[0] == "list" && args[1] == "-json":
+			json := fmt.Sprintf("{\"ImportPath\":\"%s/cmd/orchestrator\",\"Dir\":\"%s\",\"GoFiles\":[\"dummy.go\"],\"Module\":{\"Path\":\"%s\"}}", modulePath, tmp, modulePath)
+			return exec.Command("bash", "-lc", fmt.Sprintf("cat <<'EOF'\n%s\nEOF", json))
+		case name == "go" && len(args) > 2 && args[0] == "list" && args[1] == "-json" && args[2] == "-deps":
+			return exec.Command("true")
 		case name == "go" && len(args) > 0 && args[0] == "build":
 			script := fmt.Sprintf("mkdir -p %s && printf '#!/bin/sh\nexit 0\n' > %s && chmod +x %s", filepath.Dir(binPath), binPath, binPath)
 			return exec.Command("bash", "-lc", script)
@@ -101,8 +137,9 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 	<-proc.done
 
 	joined := strings.Join(calls, "\n")
-	require.Contains(t, joined, fmt.Sprintf("go build -o %s", binPath))
+	require.Contains(t, joined, "go build -o ")
 }
+
 func TestBuildRedisArgsMissingConf(t *testing.T) {
 	_, err := buildRedisArgs("redis-server", "/does/not/exist", 1234)
 	require.Error(t, err)
@@ -155,7 +192,7 @@ func TestClientTransportCredentialsInsecureByDefault(t *testing.T) {
 	t.Setenv("GRPC_CERT_FILE", "")
 	t.Setenv("GRPC_KEY_FILE", "")
 	t.Setenv("GRPC_SERVER_NAME", "")
-	creds, err := clientTransportCredentials("localhost:9000")
+	creds, err := grpcutil.ClientTransportCredentials("localhost:9000")
 	require.NoError(t, err)
 	require.Equal(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
 }
@@ -171,7 +208,7 @@ func TestClientTransportCredentialsRespectsSkipVerify(t *testing.T) {
 	t.Setenv("GRPC_CERT_FILE", "")
 	t.Setenv("GRPC_KEY_FILE", "")
 	t.Setenv("GRPC_SERVER_NAME", "")
-	creds, err := clientTransportCredentials("localhost:9000")
+	creds, err := grpcutil.ClientTransportCredentials("localhost:9000")
 	require.NoError(t, err)
 	require.NotEqual(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
 }
@@ -187,7 +224,7 @@ func TestClientTransportCredentialsWorkerInsecure(t *testing.T) {
 	t.Setenv("GRPC_CERT_FILE", "")
 	t.Setenv("GRPC_KEY_FILE", "")
 	t.Setenv("GRPC_SERVER_NAME", "")
-	creds, err := clientTransportCredentials("localhost:9000")
+	creds, err := grpcutil.ClientTransportCredentials("localhost:9000")
 	require.NoError(t, err)
 	require.Equal(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
 }

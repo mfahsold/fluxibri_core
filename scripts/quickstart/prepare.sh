@@ -609,7 +609,18 @@ maybe_download_models
 
 if (( skip_checks == 0 )); then
   if ! "${flux_cmd[@]}" check --strict -v; then
-    flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+    status=$?
+    if (( status == 139 )) && [[ "${flux_cmd[0]}" == "./fluxibri" ]]; then
+      flux_log_warn "'fluxibri check --strict -v' crashed (signal 11). Falling back to a fresh 'go run ./cmd/fluxibri check --strict -v'."
+      go_bin="$(qs_go_bin)"
+      if ! "$go_bin" run ./cmd/fluxibri check --strict -v; then
+        flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+      else
+        flux_log_info "Prerequisite check succeeded via fallback run. Rebuild the CLI to refresh './fluxibri' before re-running quickstart."
+      fi
+    else
+      flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+    fi
   fi
 fi
 

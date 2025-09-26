@@ -20,7 +20,7 @@ updated: 2026-05-20
 - **macOS**: Drag the downloaded `.zip` to your Applications folder.
 - **Linux**: Install via package manager, e.g. `sudo apt install code` on Ubuntu or use the Snap package.
 
-Open the cloned `llm_local` folder in VS Code and let it fetch the Go extensions.
+Open the cloned `fluxibri_core` folder in VS Code and let it fetch the Go extensions.
 
 ## 3. Install Doc Server Dependencies
 

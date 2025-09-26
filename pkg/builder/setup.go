@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"gopkg.in/yaml.v3"
 )
 

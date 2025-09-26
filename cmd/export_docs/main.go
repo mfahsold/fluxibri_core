@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	server "github.com/mfahsold/llm_local/pkg/docs"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	server "github.com/mfahsold/fluxibri_core/pkg/docs"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 func copyAssets(src, dst string) error {

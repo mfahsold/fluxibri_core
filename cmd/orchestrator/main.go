@@ -25,9 +25,9 @@ import (
 	_ "net/http/pprof"
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
-	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/pkg/healthdash"
-	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -35,22 +35,22 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 
-	"github.com/mfahsold/llm_local/pkg/apifetcher"
-	"github.com/mfahsold/llm_local/pkg/backchannel"
-	"github.com/mfahsold/llm_local/pkg/flightrecorder"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/modelpull"
-	"github.com/mfahsold/llm_local/pkg/modelupdate"
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
-	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/apifetcher"
+	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
+	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	orchestratorpkg "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 
 	"path/filepath"
 
 	"strings"
 
-	honeyserver "github.com/mfahsold/llm_local/pkg/honeybadger/server"
-	honeypb "github.com/mfahsold/llm_local/proto/fluxibri/honeybadger"
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	honeyserver "github.com/mfahsold/fluxibri_core/pkg/honeybadger/server"
+	honeypb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 )
 

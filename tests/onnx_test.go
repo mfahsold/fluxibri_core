@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 func TestONNXServiceGenerate(t *testing.T) {

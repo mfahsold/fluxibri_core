@@ -13,7 +13,7 @@ import (
 	"os/exec"
 	"strings"
 
-	bnet "github.com/mfahsold/llm_local/pkg/bitnet"
+	bnet "github.com/mfahsold/fluxibri_core/pkg/bitnet"
 )
 
 // bitnetService wraps either an underlying llama Service (CPU path) or an

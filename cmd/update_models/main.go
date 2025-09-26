@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"github.com/mfahsold/llm_local/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 )
 
 func RunE() error {

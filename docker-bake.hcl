@@ -152,7 +152,7 @@ target "worker_big" {
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    ["type=local,dest=${CACHE_DIR}/worker_big,mode=min"],
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_big,mode=min"] : [],
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=min"] : []
   )
   dockerfile = "infra/docker/worker_big/Dockerfile"

@@ -7,7 +7,7 @@ package llm_pool
 import (
 	"sync"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 )
 
 // ServicePool holds multiple LLM services and returns them in round-robin order.
