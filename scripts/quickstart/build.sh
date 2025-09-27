@@ -147,6 +147,10 @@ if (( skip_cli == 0 )); then
     fi
   fi
   if (( rebuild )); then
+    if [[ -d "$repo_root/fluxibri" && ! -L "$repo_root/fluxibri" ]]; then
+      flux_log_info "Cleaning leftover ./fluxibri directory before rebuild"
+      rm -rf "$repo_root/fluxibri"
+    fi
     flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build -tags llama -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
@@ -164,16 +168,40 @@ if (( skip_whisper == 0 )); then
   fi
 fi
 
+flux_cli_path() {
+  if [[ -x ./fluxibri && ! -d ./fluxibri ]]; then
+    printf './fluxibri'
+  elif [[ -x ./build/fluxibri ]]; then
+    printf './build/fluxibri'
+  elif [[ -x ./fluxibri/fluxibri ]]; then
+    printf './fluxibri/fluxibri'
+  else
+    printf ''
+  fi
+}
+
 if (( install_prereqs )); then
-  flux_run_step "Installing prerequisites" ./fluxibri install --yes
+  if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
+    flux_run_step "Installing prerequisites" "$cli_bin" install --yes
+  else
+    flux_run_step "Installing prerequisites" "$go_bin" run ./cmd/fluxibri install --yes
+  fi
 fi
 
 if (( check_env )); then
-  flux_run_step "Verifying environment" ./fluxibri check --strict -v
+  if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
+    flux_run_step "Verifying environment" "$cli_bin" check --strict -v
+  else
+    flux_run_step "Verifying environment" "$go_bin" run ./cmd/fluxibri check --strict -v
+  fi
 fi
 
 if (( build_stack )); then
-  flux_run_step "Building stack images" ./fluxibri install stack --mode docker --build --compose=false --push=false -v
+  if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
+    flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false -v
+  else
+    flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false -v
+  fi
 fi
 
 if (( with_redis )); then
