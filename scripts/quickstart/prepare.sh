@@ -614,12 +614,38 @@ if (( skip_checks == 0 )); then
       flux_log_warn "'fluxibri check --strict -v' crashed (signal 11). Falling back to a fresh 'go run ./cmd/fluxibri check --strict -v'."
       go_bin="$(qs_go_bin)"
       if ! "$go_bin" run ./cmd/fluxibri check --strict -v; then
-        flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+        if (( with_install )); then
+          flux_log_info "Attempting to auto-install missing prerequisites via 'fluxibri install --yes' …"
+          if ! "$go_bin" run ./cmd/fluxibri install --yes -v; then
+            flux_log_warn "Automatic install failed. See above for errors and rerun './fluxibri install --yes' manually."
+          fi
+          # Re-run the strict check to confirm
+          if ! "$go_bin" run ./cmd/fluxibri check --strict -v; then
+            flux_log_warn "Prerequisite check still failing after install. You may need to restart your shell (docker group) or start Docker."
+          else
+            flux_log_info "Prerequisite check succeeded after install."
+          fi
+        else
+          flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+        fi
       else
         flux_log_info "Prerequisite check succeeded via fallback run. Rebuild the CLI to refresh './fluxibri' before re-running quickstart."
       fi
     else
-      flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+      if (( with_install )); then
+        # Auto-install when strict check fails and installs are allowed
+        flux_log_info "Attempting to auto-install missing prerequisites via './fluxibri install --yes' …"
+        if ! "${flux_cmd[@]}" install --yes -v; then
+          flux_log_warn "Automatic install failed. Inspect the log above and rerun './fluxibri install --yes' manually."
+        fi
+        if ! "${flux_cmd[@]}" check --strict -v; then
+          flux_log_warn "Prerequisite check still failing after install. You may need to restart your shell (docker group) or start Docker."
+        else
+          flux_log_info "Prerequisite check succeeded after install."
+        fi
+      else
+        flux_log_warn "Prerequisite check reported issues. Run './fluxibri install --yes' or rerun quickstart without '--no-install' to address them."
+      fi
     fi
   fi
 fi

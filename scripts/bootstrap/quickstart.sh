@@ -1,7 +1,52 @@
 #!/usr/bin/env bash
 # Fluxibri quickstart orchestrator – coordinates modular phases.
 set -Eeuo pipefail
-trap 'echo "❌ ${BASH_SOURCE[0]}:${LINENO}: ${BASH_COMMAND}" >&2' ERR
+
+# Track the current phase for better error messages
+current_phase="init"
+log_file=""
+
+qs_fail_summary() {
+  local phase="${current_phase:-unknown}"
+  local hint=""
+  if [[ -n "$log_file" ]]; then
+    hint="(log: $log_file)"
+  fi
+  case "$phase" in
+    init)
+      flux_log_error "Quickstart failed during initialization ${hint}"
+      ;;
+    prepare)
+      flux_log_error "Quickstart failed in prepare phase ${hint}"
+      flux_log_info "Try: ./fluxibri install --yes; then re-run scripts/quickstart.sh"
+      ;;
+    build)
+      flux_log_error "Quickstart failed in build phase ${hint}"
+      flux_log_info "Try: scripts/quickstart/build.sh --force --install-prereqs; then re-run quickstart"
+      ;;
+    preflight)
+      flux_log_error "Quickstart failed in preflight phase ${hint}"
+      flux_log_info "Try: scripts/checks/tui_preflight.sh; follow hints, then re-run quickstart"
+      ;;
+    quick-tests)
+      flux_log_error "Quickstart failed in quick tests ${hint}"
+      flux_log_info "Try: scripts/quickstart/test_quick.sh --force --timeout ${QUICKSTART_TEST_TIMEOUT:-900}"
+      ;;
+    smoke-tests)
+      flux_log_error "Quickstart failed in smoke tests ${hint}"
+      flux_log_info "Try: scripts/quickstart/test_smoke.sh --force --timeout ${QUICKSTART_SMOKE_TIMEOUT:-1800}"
+      ;;
+    launch)
+      flux_log_error "Quickstart failed while launching the TUI ${hint}"
+      flux_log_info "Try: ./fluxibri up --preflight; then ./fluxibri up"
+      ;;
+    *)
+      flux_log_error "Quickstart failed (${phase}) ${hint}"
+      ;;
+  esac
+}
+
+trap 'echo "❌ ${BASH_SOURCE[0]}:${LINENO}: ${BASH_COMMAND}" >&2; qs_fail_summary' ERR
 
 bootstrap_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 qs_dir="$bootstrap_dir/../quickstart"
@@ -704,6 +749,7 @@ if (( prepare )); then
 fi
 
 if (( run_prepare )); then
+  current_phase="prepare"
   args=()
   (( force_prepare )) && args+=(--force)
   [[ "${QUICKSTART_SKIP_VOICE:-0}" == "1" ]] && args+=(--skip-voice)
@@ -739,6 +785,7 @@ if (( run_build == 0 && build )); then
 fi
 
 if (( run_build )); then
+  current_phase="build"
   args=()
   (( force_build )) && args+=(--force)
   (( with_redis )) && args+=(--with-redis)
@@ -763,18 +810,21 @@ if (( run_preflight )); then
 fi
 
 if (( run_pf )); then
+  current_phase="preflight"
   args=()
   # Build phase already handled all prerequisites
   "$repo_root/scripts/checks/tui_preflight.sh" "${args[@]}"
 fi
 
 if (( run_quick )); then
+  current_phase="quick-tests"
   args=(--timeout "$quick_timeout")
   (( force_quick )) && args+=(--force)
   "$qs_dir/test_quick.sh" "${args[@]}"
 fi
 
 if (( run_smoke )); then
+  current_phase="smoke-tests"
   args=(--timeout "$smoke_timeout")
   (( force_smoke )) && args+=(--force)
   "$qs_dir/test_smoke.sh" "${args[@]}"
@@ -787,6 +837,7 @@ if [[ -n "${preflight_pid:-}" ]]; then
 fi
 
 if (( do_launch )); then
+  current_phase="launch"
   "$qs_dir/launch.sh"
 else
   flux_log_info "Quickstart finished provisioning. Run './fluxibri up' when you're ready to launch the TUI or re-run with --launch."

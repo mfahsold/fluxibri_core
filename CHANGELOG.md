@@ -1,12 +1,16 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-26
+updated: 2025-09-27
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Changed: Quickstart improves first-run experience on fresh clones. The prepare phase now auto-runs `fluxibri install --yes` when strict checks fail (unless `--no-install` is set), and the orchestrator prints a clear failure summary with the phase name and the log path. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/quickstart.sh`) (Refs AGENTS.md)
+
+- Fixed: Reduce tracked noise by extending `.gitignore` to cover `.cache/`, `devstack_error.log`, and local binaries `warpbench`/`warpclient`. Ask Git to untrack already-committed artefacts with `git rm --cached`. (`.gitignore`) (Refs AGENTS.md)
 
 - Changed: Node registry entries now advertise supported inference backends, workers derive the list from the new `NODE_BACKENDS` env var, and the orchestrator selects the best available backend per energy mode while avoiding incompatible nodes. (`pkg/backends`, `pkg/noderegistry/*`, `pkg/simpleworker/*`, `pkg/orchestrator/*`, `cmd/orchestrator/main_test.go`, `tests/smoke_helpers.go`, docs) (Refs AGENTS.md)
 
