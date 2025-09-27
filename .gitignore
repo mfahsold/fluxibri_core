@@ -134,6 +134,12 @@ coverage.out
 coverage.txt
 coverage.xml
 .buildx-cache/
+.cache/
+.gocache/
+**/go-build/
+devstack_error.log
+warpbench
+warpclient
 
 # -----------------------------------------------------------------------------
 # Runtime data, caches & local overrides
