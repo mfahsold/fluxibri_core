@@ -25,6 +25,8 @@ export SMOKE_SKIP_EMB_SEED=1
 export SMALL_MODEL_PATH=${SMALL_MODEL_PATH:-/dev/null}
 export MICRO_MODEL_PATH=${MICRO_MODEL_PATH:-dummy}
 export NO_DOTENV=1
+# Silence verbose gRPC client logs during smoke harness to keep output expectations stable
+export GRPC_LOGGING=0
 
 # Prefer local redis-server over Docker to make the smoke harness runnable
 # on hosts without a Docker daemon.

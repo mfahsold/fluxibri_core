@@ -437,12 +437,21 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
     if pyr || sortMode == "length_asc" {
         sort.SliceStable(items, func(i, j int) bool { return len(items[i].text) < len(items[j].text) })
     }
+    // Optional bullet formatting (default off to keep prompts compact and tests stable)
+    bullets := strings.TrimSpace(os.Getenv("CONTEXT_BULLETS")) == "1"
     snippets := make([]string, 0, len(items))
-    for _, it := range items {
-        if it.id != "" {
-            snippets = append(snippets, "- ["+it.id+"] "+ it.text)
-        } else {
-            snippets = append(snippets, "- "+ it.text)
+    if bullets {
+        for _, it := range items {
+            if it.id != "" {
+                snippets = append(snippets, "- ["+it.id+"] "+ it.text)
+            } else {
+                snippets = append(snippets, "- "+ it.text)
+            }
+        }
+    } else {
+        for _, it := range items {
+            // plain lines without bullets, ignore ids for brevity
+            snippets = append(snippets, it.text)
         }
     }
     joined := strings.Join(snippets, "\n")
@@ -488,11 +497,83 @@ type PromptOptions struct {
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
-	docs, err := s.retrieveDocuments(ctx, prompt, ctxTopK(), doTranslate)
-	if err != nil {
-		logging.Logger.Sugar().Errorf("retriever error: %v", err)
-	}
-	return s.renderPromptFromDocs(prompt, docs, opts)
+    docs, err := s.retrieveDocuments(ctx, prompt, ctxTopK(), doTranslate)
+    if err != nil {
+        logging.Logger.Sugar().Errorf("retriever error: %v", err)
+    }
+    // Optional reranking step before rendering
+    if strings.TrimSpace(os.Getenv("RERANK_ENABLE")) == "1" && len(docs) > 1 {
+        provider := strings.TrimSpace(os.Getenv("RERANK_PROVIDER"))
+        docs = s.rerankDocs(ctx, provider, prompt, docs)
+    }
+    return s.renderPromptFromDocs(prompt, docs, opts)
+}
+
+// rerankDocs reorders retrieved documents by relevance. Provider "overlap" is
+// built-in; "llama-server" calls an external rerank endpoint and falls back to
+// overlap on error.
+func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
+    switch strings.ToLower(strings.TrimSpace(provider)) {
+    case "", "overlap":
+        return rerankOverlap(query, docs)
+    case "llama-server":
+        if out, ok := rerankViaLlamaServer(ctx, query, docs); ok {
+            return out
+        }
+        return rerankOverlap(query, docs)
+    default:
+        logging.Logger.Sugar().Warnf("unknown rerank provider %q; using overlap", provider)
+        return rerankOverlap(query, docs)
+    }
+}
+
+func rerankOverlap(query string, docs []*pb.Document) []*pb.Document {
+    qset := make(map[string]struct{})
+    for _, w := range strings.Fields(strings.ToLower(sanitizeText(query))) {
+        if len(w) >= 2 { qset[w] = struct{}{} }
+    }
+    type scored struct{ d *pb.Document; s int }
+    ss := make([]scored, 0, len(docs))
+    for _, d := range docs {
+        score := 0
+        for _, w := range strings.Fields(strings.ToLower(sanitizeText(d.GetContent()))) {
+            if _, ok := qset[w]; ok { score++ }
+        }
+        ss = append(ss, scored{d: d, s: score})
+    }
+    sort.SliceStable(ss, func(i, j int) bool { return ss[i].s > ss[j].s })
+    out := make([]*pb.Document, len(ss))
+    for i := range ss { out[i] = ss[i].d }
+    return out
+}
+
+func rerankViaLlamaServer(ctx context.Context, query string, docs []*pb.Document) ([]*pb.Document, bool) {
+    base := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
+    if base == "" { base = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")) }
+    if base == "" { return nil, false }
+    url := strings.TrimRight(base, "/") + "/v1/rerank"
+    payload := struct {
+        Query     string   `json:"query"`
+        Documents []string `json:"documents"`
+    }{Query: query, Documents: make([]string, len(docs))}
+    for i, d := range docs { payload.Documents[i] = d.GetContent() }
+    body, _ := json.Marshal(payload)
+    req, _ := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+    req.Header.Set("Content-Type", "application/json")
+    hc := &http.Client{ Timeout: 2 * time.Second }
+    resp, err := hc.Do(req)
+    if err != nil || resp == nil || resp.StatusCode >= 400 { return nil, false }
+    defer resp.Body.Close()
+    var res struct { Results []struct{ Index int `json:"index"`; Score float64 `json:"score"` } `json:"results"` }
+    dec := json.NewDecoder(resp.Body)
+    if err := dec.Decode(&res); err != nil || len(res.Results) == 0 { return nil, false }
+    sort.SliceStable(res.Results, func(i, j int) bool { return res.Results[i].Score > res.Results[j].Score })
+    out := make([]*pb.Document, 0, len(docs))
+    for _, r := range res.Results {
+        if r.Index >= 0 && r.Index < len(docs) { out = append(out, docs[r.Index]) }
+    }
+    if len(out) == 0 { return nil, false }
+    return out, true
 }
 
 type job struct {

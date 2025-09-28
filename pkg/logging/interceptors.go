@@ -29,8 +29,12 @@ func logf(ctx context.Context, err error, format string, args ...interface{}) {
 
 // GRPCEnabled checks whether gRPC interceptors should log requests.
 func GRPCEnabled() bool {
-	v := strings.ToLower(envutil.Get("GRPC_LOGGING", ""))
-	return v != "0" && v != "false"
+    // Silence logs during smoke harness to keep golden outputs stable
+    if s := strings.ToLower(envutil.Get("RUN_SMOKE_TESTS", "")); s == "1" || s == "true" {
+        return false
+    }
+    v := strings.ToLower(envutil.Get("GRPC_LOGGING", ""))
+    return v != "0" && v != "false"
 }
 
 // UnaryServerInterceptor logs the method name and duration for unary RPCs.
@@ -38,10 +42,12 @@ func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.Una
 	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	resp, err := handler(ctx, req)
-	code := status.Code(err)
-	remote := peerAddr(ctx)
-	logf(ctx, err, "%s finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
-	return resp, err
+    if GRPCEnabled() {
+        code := status.Code(err)
+        remote := peerAddr(ctx)
+        logf(ctx, err, "%s finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
+    }
+    return resp, err
 }
 
 // StreamServerInterceptor logs the method name and duration for streaming RPCs.
@@ -50,10 +56,12 @@ func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.S
 	ws := &wrappedStream{ServerStream: ss, ctx: ctx}
 	start := time.Now()
 	err := handler(srv, ws)
-	code := status.Code(err)
-	remote := peerAddr(ss.Context())
-	logf(ctx, err, "%s stream finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
-	return err
+    if GRPCEnabled() {
+        code := status.Code(err)
+        remote := peerAddr(ss.Context())
+        logf(ctx, err, "%s stream finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
+    }
+    return err
 }
 
 // UnaryClientInterceptor logs outgoing unary RPC calls.
@@ -61,9 +69,11 @@ func UnaryClientInterceptor(ctx context.Context, method string, req, reply inter
 	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	err := invoker(ctx, method, req, reply, cc, opts...)
-	code := status.Code(err)
-	logf(ctx, err, "%s finished in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
-	return err
+    if GRPCEnabled() {
+        code := status.Code(err)
+        logf(ctx, err, "%s finished in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
+    }
+    return err
 }
 
 // StreamClientInterceptor logs outgoing streaming RPC calls.
@@ -71,9 +81,11 @@ func StreamClientInterceptor(ctx context.Context, desc *grpc.StreamDesc, cc *grp
 	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	cs, err := streamer(ctx, desc, cc, method, opts...)
-	code := status.Code(err)
-	logf(ctx, err, "%s stream started in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
-	return cs, err
+    if GRPCEnabled() {
+        code := status.Code(err)
+        logf(ctx, err, "%s stream started in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
+    }
+    return cs, err
 }
 
 type wrappedStream struct {

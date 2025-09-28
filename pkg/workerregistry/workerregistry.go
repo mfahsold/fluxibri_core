@@ -16,11 +16,15 @@ import (
 
 // Worker holds registration info.
 type Worker struct {
-	ModelClass string
-	Addr       string
-	Status     string
-	ActiveJobs int
-	LastUpdate time.Time
+    ModelClass string
+    Addr       string
+    Status     string
+    ActiveJobs int
+    LastUpdate time.Time
+    Tier       string
+    Models     []string
+    Backends   []string
+    WarmCache  bool
 }
 
 func key(id string) string { return fmt.Sprintf("nodes:%s", id) }
@@ -33,13 +37,20 @@ func Register(ctx context.Context, rdb *redis.Client, id string, w Worker, ttl t
 	if w.LastUpdate.IsZero() {
 		w.LastUpdate = time.Now()
 	}
-	fields := map[string]interface{}{
-		"modelClass": w.ModelClass,
-		"addr":       w.Addr,
-		"status":     w.Status,
-		"activeJobs": w.ActiveJobs,
-		"lastUpdate": w.LastUpdate.Unix(),
-	}
+    // Join list fields for compact storage
+    models := strings.Join(w.Models, ",")
+    backs := strings.Join(w.Backends, ",")
+    fields := map[string]interface{}{
+        "modelClass": w.ModelClass,
+        "addr":       w.Addr,
+        "status":     w.Status,
+        "activeJobs": w.ActiveJobs,
+        "lastUpdate": w.LastUpdate.Unix(),
+        "tier":       strings.ToLower(strings.TrimSpace(w.Tier)),
+        "models":     models,
+        "backends":   backs,
+        "warmCache":  strconv.FormatBool(w.WarmCache),
+    }
 	if err := rdb.HSet(ctx, key(id), fields).Err(); err != nil {
 		return err
 	}
