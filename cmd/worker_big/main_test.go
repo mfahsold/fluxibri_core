@@ -262,6 +262,7 @@ func TestPrometheusAddrLogged(t *testing.T) {
 }
 
 func TestLoadConfigThreadsFallback(t *testing.T) {
+	t.Setenv("ENERGY_MODE", "")
 	t.Setenv("WORKER_THREADS", "")
 	cfg := loadConfig()
 	if cfg.threads != runtime.NumCPU() {

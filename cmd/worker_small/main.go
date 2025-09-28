@@ -38,6 +38,9 @@ func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(j
 var _ = sendBackchannelRequest
 
 func RunE() error {
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("load env: %w", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}

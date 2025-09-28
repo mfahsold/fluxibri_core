@@ -384,10 +384,17 @@ func preferBackendForMode(mode string, available map[string]int) string {
 }
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
+	start := time.Now()
+	logging.Logger.Sugar().Debugw("awaiting job result", "job_id", jobID)
 	res, err := s.awaitJobResult(ctx, jobID)
 	if err != nil {
+		logging.Logger.Sugar().Warnw("job result error", "job_id", jobID, "error", err)
 		return "", err
 	}
+	logging.Logger.Sugar().Infow("job result received",
+		"job_id", jobID,
+		"duration_ms", time.Since(start).Milliseconds(),
+	)
 	return res.Output, nil
 }
 

@@ -510,18 +510,18 @@ func GRPCCAFile() string { return viper.GetString("GRPC_CA_FILE") }
 
 // GRPCKeepaliveTime returns the interval between keepalive pings.
 func GRPCKeepaliveTime() time.Duration {
-	sec := getInt("GRPC_KEEPALIVE_TIME_SEC", 10)
+	sec := getInt("GRPC_KEEPALIVE_TIME_SEC", 300)
 	if sec <= 0 {
-		sec = 10
+		sec = 300
 	}
 	return time.Duration(sec) * time.Second
 }
 
 // GRPCKeepaliveTimeout returns the ping timeout duration.
 func GRPCKeepaliveTimeout() time.Duration {
-	sec := getInt("GRPC_KEEPALIVE_TIMEOUT_SEC", 3)
+	sec := getInt("GRPC_KEEPALIVE_TIMEOUT_SEC", 20)
 	if sec <= 0 {
-		sec = 3
+		sec = 20
 	}
 	return time.Duration(sec) * time.Second
 }

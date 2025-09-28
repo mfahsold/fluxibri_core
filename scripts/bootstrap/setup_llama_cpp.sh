@@ -271,6 +271,7 @@ build_arch() {
   local arch=$1
   local shared_flag=OFF
   [[ $SHARED -eq 1 ]] && shared_flag=ON
+  local enableLTO=$LTO
   local CC CXX MARCH
   local -a CMAKE_FLAGS=(
     -DLLAMA_BUILD_EXAMPLES=OFF
@@ -325,6 +326,10 @@ build_arch() {
       fi
       local arm_baseline="${LLAMA_ARM_BASELINE:-armv8-a}"
       MARCH="-march=${arm_baseline}"
+      if (( enableLTO )); then
+        echo "ℹ️  Disabling LTO for arm64 builds to avoid llama batch free crashes"
+        enableLTO=0
+      fi
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
         -DCMAKE_SYSTEM_PROCESSOR=aarch64
@@ -347,7 +352,7 @@ build_arch() {
     omp_flag="-fopenmp"
   fi
 
-  if (( LTO )); then
+  if (( enableLTO )); then
     if [[ -n $LTO_OVERRIDE_FLAG ]]; then
       SELECTED_LTO_FLAG="$(echo "$LTO_OVERRIDE_FLAG" | xargs)"
       echo "ℹ️  Using custom LTO flag '${SELECTED_LTO_FLAG}'"
@@ -361,17 +366,17 @@ build_arch() {
           fi
         else
           echo "⚠️  Compiler rejected multi-threaded LTO flags – disabling LTO to avoid slow serial builds" >&2
-          LTO=0
+          enableLTO=0
           SELECTED_LTO_FLAG=""
         fi
       else
         echo "⚠️  Compiler '$CC' not found – disabling LTO" >&2
-        LTO=0
+        enableLTO=0
       fi
     fi
   fi
 
-  if (( LTO )); then
+  if (( enableLTO )); then
     CMAKE_FLAGS+=(
       -DGGML_LTO=ON
       -DGGML_CUDA_FA_ALL_QUANTS=ON
@@ -380,7 +385,7 @@ build_arch() {
     CMAKE_FLAGS+=( -DGGML_LTO=OFF )
   fi
 
-  if (( LTO )) && [[ -n $SELECTED_LTO_FLAG ]]; then
+  if (( enableLTO )) && [[ -n $SELECTED_LTO_FLAG ]]; then
     export LLAMA_LTO_PLUGIN_FLAGS="$SELECTED_LTO_FLAG"
   else
     unset LLAMA_LTO_PLUGIN_FLAGS

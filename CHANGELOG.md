@@ -8,6 +8,9 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
+- Fixed: Align gRPC keepalive defaults between workers and the orchestrator so Dev Up no longer trips ENHANCE_YOUR_CALM disconnects when .env values are loaded without Viper. (`pkg/config/config.go`, `cmd/worker_small/main.go`, `cmd/worker_micro/main.go`, `cmd/worker_big/main.go`) (Refs AGENTS.md)
+- Fixed: Quickstart builds now pull a `llama.cpp` revision that avoids `-mno-dotprod/-mno-i8mm` probes and use updated Docker build images that require no extra flags for arm64 hosts. (`third_party/llama.cpp`, `infra/docker/llama_build/Dockerfile`, `infra/docker/base/Dockerfile`, `scripts/bootstrap/setup_llama_cpp.sh`) (Refs AGENTS.md)
+
 - Fixed: Add jitter to TUI monitor poll interval to avoid synchronized spikes when multiple terminals run. (`cmd/fluxibri/tui_monitor.go`) (ROB-11, Refs AGENTS.md)
 - Fixed: Parse Redis addresses with `net.SplitHostPort` in `simpleworker.loadConfig` to support IPv6 URLs; default port preserved when missing. (`pkg/simpleworker/simpleworker.go`) (ROB-12, Refs AGENTS.md)
 - Fixed: Cache `workerutil.GPUNames` results to avoid repeated shell probes on heartbeats. (`pkg/workerutil/workerutil.go`) (ROB-13, Refs AGENTS.md)
@@ -26,7 +29,8 @@ updated: 2025-09-28
 
 - Fixed: Orchestrator policy bridge added to resolve undefined symbols and map energy mode + role to scheduler requirements. (`pkg/orchestrator/policy.go`, `pkg/orchestrator/scheduler.go`) (Refs AGENTS.md)
 
-- Fixed: Quickstart stack builds can now emit multi-arch images and avoid arm64 compiler feature clashes. The build script honours `QUICKSTART_STACK_PLATFORMS`, exports `GGML_CPU_ARM_ARCH=armv8-a` for llama on Debian/Ubuntu build roots, and exposes `LLAMA_ARM_BASELINE` so dotprod/i8mm instructions can be re-enabled explicitly. Repeat runs reuse cached llama artefacts unless `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) is provided, and the prepare phase auto-generates a self-signed TLS bundle when no certificates are configured so Dev Up boots securely by default. (`scripts/quickstart/build.sh`, `scripts/bootstrap/quickstart.sh`, `scripts/bootstrap/setup_llama_cpp.sh`, `scripts/quickstart/prepare.sh`, `infra/docker/llama_build/Dockerfile`, `infra/docker/base/Dockerfile`) (Refs AGENTS.md)
+- Fixed: Quickstart stack builds can now emit multi-arch images and avoid arm64 compiler feature clashes. The build script honours `QUICKSTART_STACK_PLATFORMS`, exports `GGML_CPU_ARM_ARCH=armv8-a` for llama on Debian/Ubuntu build roots, and exposes `LLAMA_ARM_BASELINE` so dotprod/i8mm instructions can be re-enabled explicitly. Repeat runs reuse cached llama artefacts unless `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) is provided, the prepare phase auto-generates a self-signed TLS bundle when no certificates are configured so Dev Up boots securely by default, and ARM builds disable llama.cpp LTO to avoid the `llama_batch_free` double-free crash (opt back in via `LLAMA_LTO=1`). (`scripts/quickstart/build.sh`, `scripts/bootstrap/quickstart.sh`, `scripts/bootstrap/setup_llama_cpp.sh`, `scripts/quickstart/prepare.sh`, `infra/docker/llama_build/Dockerfile`, `infra/docker/base/Dockerfile`) (Refs AGENTS.md)
+- Fixed: llama-native inference no longer frees stack memory. `llama_batch_get_one` returns a struct that aliases caller buffers, so the Go wrapper must skip `llama_batch_free` for those batches; otherwise the worker segfaults on the first job with `munmap_chunk(): invalid pointer`. (`pkg/llm_service/llama_native.go`) (Refs AGENTS.md)
 
 - Changed: Quickstart prepare and TUI preflight warn when `REDIS_PASSWORD` is unset so fresh clones don’t run Redis without authentication unknowingly (mirrors the HF token hint). (`scripts/quickstart/prepare.sh`, `scripts/checks/tui_preflight.sh`) (Refs AGENTS.md)
 

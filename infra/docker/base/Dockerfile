@@ -16,6 +16,7 @@ RUN apt-get update && \
     cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DPython_EXECUTABLE=/usr/bin/python3 . && \
     make -C build -j$(nproc) && \
     make -C build install && \
+    ln -s /usr/local/include/faiss /usr/include/faiss && \
     cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
@@ -26,9 +27,7 @@ ENV FORCE_CMAKE=1 \
 
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
       arm_baseline="${LLAMA_ARM_BASELINE:-armv8-a}"; \
-      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DGGML_CPU_ARM_ARCH=${arm_baseline}"; \
-      export CFLAGS="-march=${arm_baseline}"; \
-      export CXXFLAGS="$CFLAGS"; \
+      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DGGML_CPU_ARM_ARCH=${arm_baseline} -DGGML_LTO=OFF"; \
     else \
       export CMAKE_ARGS="-DLLAMA_NATIVE=OFF"; \
     fi

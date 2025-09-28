@@ -163,14 +163,18 @@ func RunE() error {
 				Certificates: []tls.Certificate{cert},
 				ClientCAs:    pool,
 				ClientAuth:   tls.RequireAndVerifyClientCert,
+				NextProtos:   []string{"h2"},
 			})
 			logging.Logger.Sugar().Info("TLS enabled (mTLS required)")
 		} else {
-			var err error
-			creds, err = credentials.NewServerTLSFromFile(*tlsCert, *tlsKey)
+			pair, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
 			}
+			creds = credentials.NewTLS(&tls.Config{
+				Certificates: []tls.Certificate{pair},
+				NextProtos:   []string{"h2"},
+			})
 			logging.Logger.Sugar().Info("TLS enabled")
 		}
 		opts = append(opts, grpc.Creds(creds))

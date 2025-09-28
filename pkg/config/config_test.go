@@ -23,6 +23,33 @@ func TestRedisAddrDefault(t *testing.T) {
 	}
 }
 
+func TestGRPCKeepaliveDefaultsWithoutLoad(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("GRPC_KEEPALIVE_TIME_SEC", "")
+	t.Setenv("GRPC_KEEPALIVE_TIMEOUT_SEC", "")
+	if got := GRPCKeepaliveTime(); got != 300*time.Second {
+		t.Fatalf("keepalive time %v", got)
+	}
+	if got := GRPCKeepaliveTimeout(); got != 20*time.Second {
+		t.Fatalf("keepalive timeout %v", got)
+	}
+}
+
+func TestGRPCKeepaliveEnvOverride(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("GRPC_KEEPALIVE_TIME_SEC", "42")
+	t.Setenv("GRPC_KEEPALIVE_TIMEOUT_SEC", "7")
+	Load()
+	if got := GRPCKeepaliveTime(); got != 42*time.Second {
+		t.Fatalf("keepalive time override %v", got)
+	}
+	if got := GRPCKeepaliveTimeout(); got != 7*time.Second {
+		t.Fatalf("keepalive timeout override %v", got)
+	}
+}
+
 func TestRedisAddrFromURL(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

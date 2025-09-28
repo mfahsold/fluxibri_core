@@ -150,10 +150,8 @@ func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(str
 
 	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
 	if rc := C.llama_decode(ctx, batch); rc != 0 {
-		C.llama_batch_free(batch)
 		return fmt.Errorf("decode prompt: %d", int(rc))
 	}
-	C.llama_batch_free(batch)
 
 	sparams := C.llama_sampler_chain_default_params()
 	sampler := C.llama_sampler_chain_init(sparams)
@@ -192,10 +190,8 @@ func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(str
 		next := [1]C.llama_token{id}
 		nb := C.llama_batch_get_one(&next[0], 1)
 		if rc := C.llama_decode(ctx, nb); rc != 0 {
-			C.llama_batch_free(nb)
 			return fmt.Errorf("decode: %d", int(rc))
 		}
-		C.llama_batch_free(nb)
 	}
 	return nil
 }

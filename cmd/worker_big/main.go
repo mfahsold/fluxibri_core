@@ -662,6 +662,9 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 }
 
 func RunE() error {
+	if err := cfgpkg.LoadAll(); err != nil {
+		return fmt.Errorf("load env: %w", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}

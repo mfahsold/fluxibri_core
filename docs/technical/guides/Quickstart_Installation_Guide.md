@@ -359,6 +359,10 @@ QUICKSTART_PREBUILD_ALL=1 ./scripts/quickstart.sh --build-only
   `-mno-dotprod`/`-mno-i8mm`-Fehler mehr produzieren. Überschreiben Sie die Basis bei
   Bedarf mit `LLAMA_ARM_BASELINE`, z. B. `LLAMA_ARM_BASELINE=armv8.2-a+dotprod`, um
   Dotproduct- oder i8mm-Pfade zu aktivieren.
+- LTO ist auf ARM standardmäßig deaktiviert (`GGML_LTO=OFF`), um einen bekannten
+  `llama_batch_free`-Crash in llama.cpp zu vermeiden. Wenn Sie eine gepatchte Version
+  einsetzen, können Sie LTO per `LLAMA_LTO=1` bzw. `LLAMA_LTO_PLUGIN_FLAGS` wieder
+  aktivieren.
 
 ### TLS Out-of-the-box
 - Fehlen `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (bzw. die zugehörigen Dateien), erzeugt die
@@ -386,8 +390,14 @@ export MODEL_CACHE="/mnt/fast-ssd/fluxibri-models"
 
 ### Services starten
 ```bash
-# Alle Services starten:
+# Alle Services starten (TUI):
 ./fluxibri up
+
+# Headless (kein TUI, z.B. CI-Skripte):
+./fluxibri up --non-interactive
+
+# Quickstart-Autostart ohne Menü:
+./fluxibri up --quick
 
 # Oder mit Docker Compose:
 docker compose -f deploy/compose/docker-compose.yml up -d
@@ -399,11 +409,63 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 ./fluxibri check --strict
 
 # Einfachen Prompt testen:
-./fluxibri prompt "Hello, Fluxibri!"
+./fluxibri prompt "Hello, Fluxibri!" --translate=false
 
 # WebUI starten:
 ./fluxibri api server
 ```
+
+### Manuelle Smoke Tests (Terminals & Ablauf)
+0. **Optional – Artefakte frisch bauen**
+   ```bash
+   ./scripts/quickstart.sh --build-only --prebuild-all
+   # Falls die Buildx-Phase im Quickstart scheitert:
+   ./scripts/quickstart/build.sh --force --install-prereqs
+   ```
+
+1. **Terminal A – Stack starten**
+   ```bash
+   source .env
+   source .env.local
+   ./fluxibri up --non-interactive   # TUI vermeiden; läuft bis Strg+C
+   ```
+   - Alternativ: `./fluxibri up` (mit TUI) oder `./fluxibri up --quick` für den Autostart.
+   - Zum Beenden: Strg+C oder in einem zweiten Terminal `./fluxibri down`.
+
+2. **Terminal B – Tests ausführen**
+   ```bash
+   source .env
+   source .env.local
+   # Prompt via gRPC (setzt laufenden Dev Up voraus)
+   ./fluxibri prompt "Hello, Fluxibri!" --translate=false
+
+   # TLS/Orchestrator prüfen
+   ./fluxibri tls doctor --check
+
+   # Direkter Health-Check des Retrievers
+   grpcurl -cacert certs/ca.crt localhost:9001 grpc.health.v1.Health/Check
+
+   # Redis-Queue-Füllstand inspizieren
+   redis-cli -a "$(grep REDIS_PASSWORD .env | cut -d= -f2)" XINFO STREAM jobs.small
+   ```
+
+3. **Logs & Monitoring (optional)**
+   ```bash
+   # Laufende Logs tailen (Terminal B)
+   tail -f logs/serv_orchestrator_*.log
+
+   # Prometheus-Metriken ansehen
+   curl http://localhost:8000/metrics | head
+   ```
+
+4. **Aufräumen**
+   ```bash
+   # Falls Dev Up im Hintergrund läuft
+   ./fluxibri down
+   rm -f logs/devup_state.json   # nur nötig, wenn Dev Up nicht sauber beendet
+   ```
+
+**Best Practice:** Zwei Terminals oder eine Multiplexer-Session (tmux/screen) verwenden. So bleibt Terminal A für den Stack reserviert, während Terminal B Prompts, Tests und Logs ausführt. Für Skripte oder CI ist `./fluxibri up --non-interactive` geeignet; bei Bedarf mit `&` oder `nohup` in den Hintergrund schicken.
 
 ### Monitoring
 ```bash
