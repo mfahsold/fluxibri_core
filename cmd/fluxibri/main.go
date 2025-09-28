@@ -99,6 +99,162 @@ var (
 	composePSValid bool
 )
 
+type statusEvent struct {
+	Timestamp string
+	Event     string
+	Fields    map[string]any
+}
+
+func decodeStatusPayload(line string) (*statusEvent, error) {
+	payload := strings.TrimSpace(line)
+	if payload == "" {
+		return nil, fmt.Errorf("empty payload")
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(payload), &raw); err != nil || len(raw) == 0 {
+		return nil, fmt.Errorf("decode status: %w", err)
+	}
+	ev := &statusEvent{
+		Timestamp: fmt.Sprint(raw["ts"]),
+		Event:     strings.ToUpper(fmt.Sprint(raw["event"])),
+		Fields:    make(map[string]any, len(raw)),
+	}
+	for k, v := range raw {
+		if k == "event" || k == "job_id" || k == "ts" {
+			continue
+		}
+		ev.Fields[k] = v
+	}
+	if ev.Event == "" {
+		ev.Event = "UNKNOWN"
+	}
+	return ev, nil
+}
+
+func formatStatusEvent(ev *statusEvent) string {
+	if ev == nil {
+		return ""
+	}
+	ts := ev.Timestamp
+	if ts == "" {
+		ts = time.Now().UTC().Format(time.RFC3339Nano)
+	}
+	extras := make([]string, 0, len(ev.Fields))
+	ordered := func(keys ...string) {
+		for _, key := range keys {
+			if val, ok := ev.Fields[key]; ok {
+				extras = append(extras, fmt.Sprintf("%s=%v", key, val))
+				delete(ev.Fields, key)
+			}
+		}
+	}
+	ordered("queue", "worker", "tokens", "delta_tokens", "elapsed_ms", "rate_tps", "error")
+	if len(ev.Fields) > 0 {
+		keys := make([]string, 0, len(ev.Fields))
+		for k := range ev.Fields {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			extras = append(extras, fmt.Sprintf("%s=%v", key, ev.Fields[key]))
+		}
+	}
+	detail := ""
+	if len(extras) > 0 {
+		detail = " " + strings.Join(extras, " ")
+	}
+	return fmt.Sprintf("[%s] %-11s%s", ts, ev.Event, detail)
+}
+
+func formatStatusHash(hash map[string]string) string {
+	if len(hash) == 0 {
+		return ""
+	}
+	ev := &statusEvent{
+		Timestamp: hash["updated_ts"],
+		Event:     strings.ToUpper(hash["state"]),
+		Fields:    make(map[string]any, len(hash)),
+	}
+	for k, v := range hash {
+		if k == "state" || k == "updated_ts" {
+			continue
+		}
+		ev.Fields[k] = v
+	}
+	if ev.Event == "" {
+		ev.Event = strings.ToUpper(hash["last_event"])
+		if ev.Event == "" {
+			ev.Event = "UNKNOWN"
+		}
+	}
+	return formatStatusEvent(ev)
+}
+
+func startStatusPrinter(jobID string, quiet bool) (func(), error) {
+	if quiet || strings.TrimSpace(jobID) == "" {
+		return func() {}, nil
+	}
+	if err := config.LoadAll(); err != nil {
+		return nil, err
+	}
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        config.RedisAddr(),
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    config.RedisPoolSize(),
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer rdb.Close()
+		fmt.Fprintf(os.Stderr, "Watching status:%s\n", jobID)
+		hashCtx, hashCancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
+		hash, err := rdb.HGetAll(hashCtx, "job_status:"+jobID).Result()
+		hashCancel()
+		if err == nil && len(hash) > 0 {
+			if line := formatStatusHash(hash); line != "" {
+				fmt.Fprintln(os.Stderr, line)
+			}
+		}
+		sub := rdb.Subscribe(ctx, "status:"+jobID)
+		defer sub.Close()
+		if _, err := sub.Receive(ctx); err != nil {
+			if ctx.Err() == nil {
+				fmt.Fprintf(os.Stderr, "status subscribe error: %v\n", err)
+			}
+			return
+		}
+		ch := sub.Channel()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case msg, ok := <-ch:
+				if !ok {
+					return
+				}
+				ev, err := decodeStatusPayload(msg.Payload)
+				if err != nil {
+					line := strings.TrimSpace(msg.Payload)
+					if line != "" {
+						fmt.Fprintln(os.Stderr, line)
+					}
+					continue
+				}
+				fmt.Fprintln(os.Stderr, formatStatusEvent(ev))
+				if ev.Event == "COMPLETED" || ev.Event == "FAILED" {
+					return
+				}
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}, nil
+}
+
 func composePSListing() ([]composePSRow, error) {
 	composePSMu.Lock()
 	if composePSValid {
@@ -3276,29 +3432,58 @@ func RunE() error {
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
 			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery, Role: "user"}
-			if stream {
-				s, err := client.GenerateStream(ctx, req)
-				if err != nil {
-					return err
-				}
-				for {
-					res, err := s.Recv()
-					if err != nil {
-						return err
-					}
-					fmt.Print(res.GetOutputText())
-					if res.GetEos() {
-						fmt.Println()
-						break
-					}
-				}
-				return nil
-			}
-			res, err := client.Generate(ctx, req)
+			s, err := client.GenerateStream(ctx, req)
 			if err != nil {
 				return err
 			}
-			fmt.Println(res.GetOutputText())
+			headers, err := s.Header()
+			var stopStatus func()
+			stopStatus = func() {}
+			if err == nil {
+				if vals := headers.Get("flux-job-id"); len(vals) > 0 {
+					jobID := vals[0]
+					if jobID != "" && !quiet {
+						fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
+					}
+					if cancelWatch, werr := startStatusPrinter(jobID, quiet); werr != nil {
+						if !quiet {
+							fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
+						}
+					} else {
+						stopStatus = cancelWatch
+					}
+				}
+			} else if !quiet {
+				fmt.Fprintf(os.Stderr, "could not read job metadata: %v\n", err)
+			}
+			var builder strings.Builder
+			for {
+				res, err := s.Recv()
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				if err != nil {
+					stopStatus()
+					return err
+				}
+				chunk := res.GetOutputText()
+				if stream {
+					if chunk != "" {
+						fmt.Print(chunk)
+					}
+				} else {
+					builder.WriteString(chunk)
+				}
+				if res.GetEos() {
+					break
+				}
+			}
+			stopStatus()
+			if stream {
+				fmt.Println()
+			} else {
+				fmt.Println(builder.String())
+			}
 			return nil
 		},
 	}
@@ -3329,6 +3514,13 @@ func RunE() error {
 			defer rdb.Close()
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+			initCtx, initCancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
+			if hash, err := rdb.HGetAll(initCtx, "job_status:"+jobID).Result(); err == nil && len(hash) > 0 {
+				if line := formatStatusHash(hash); line != "" {
+					fmt.Println(line)
+				}
+			}
+			initCancel()
 			sub := rdb.Subscribe(ctx, "status:"+jobID)
 			defer sub.Close()
 			// Confirm subscription before reading the channel
@@ -3338,23 +3530,15 @@ func RunE() error {
 			fmt.Fprintf(os.Stderr, "Subscribed to status:%s\n", jobID)
 			ch := sub.Channel()
 			for msg := range ch {
-				var m map[string]any
 				line := strings.TrimSpace(msg.Payload)
-				if err := json.Unmarshal([]byte(line), &m); err == nil && len(m) > 0 {
-					event, _ := m["event"].(string)
-					ts, _ := m["ts"].(string)
-					tokens := ""
-					if v, ok := m["tokens"]; ok {
-						tokens = fmt.Sprintf(" tokens=%v", v)
+				ev, err := decodeStatusPayload(line)
+				if err != nil {
+					if line != "" {
+						fmt.Println(line)
 					}
-					elapsed := ""
-					if v, ok := m["elapsed_ms"]; ok {
-						elapsed = fmt.Sprintf(" elapsed_ms=%v", v)
-					}
-					fmt.Printf("[%s] %-11s%s%s\n", ts, event, tokens, elapsed)
-				} else {
-					fmt.Println(line)
+					continue
 				}
+				fmt.Println(formatStatusEvent(ev))
 			}
 			return nil
 		},

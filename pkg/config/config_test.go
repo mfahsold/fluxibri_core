@@ -427,6 +427,48 @@ func TestStreamProgressTokens(t *testing.T) {
 	}
 }
 
+func TestWorkerMaxRetries(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if WorkerMaxRetries() != 2 {
+		t.Fatalf("expected default retries 2, got %d", WorkerMaxRetries())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("WORKER_MAX_RETRIES", "0")
+	Load()
+	if WorkerMaxRetries() != 0 {
+		t.Fatalf("expected retries 0 when env set, got %d", WorkerMaxRetries())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("WORKER_MAX_RETRIES", "-5")
+	Load()
+	if WorkerMaxRetries() != 0 {
+		t.Fatalf("negative retries should clamp to 0, got %d", WorkerMaxRetries())
+	}
+}
+
+func TestJobDeadLetterStream(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if JobDeadLetterStream() != "jobs.dead" {
+		t.Fatalf("expected default jobs.dead, got %s", JobDeadLetterStream())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("JOB_DEAD_STREAM", "jobs.fail")
+	Load()
+	if JobDeadLetterStream() != "jobs.fail" {
+		t.Fatalf("expected jobs.fail, got %s", JobDeadLetterStream())
+	}
+}
+
 func TestGRPCCertFileEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
