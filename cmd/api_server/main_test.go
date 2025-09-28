@@ -155,10 +155,13 @@ func withEnv(t *testing.T, vars map[string]string) func() {
 
 func startAPIServer(t *testing.T, env map[string]string) (int, func()) {
 	t.Helper()
-	if env == nil {
-		env = make(map[string]string)
-	}
-	env["NO_DOTENV"] = "1"
+    if env == nil {
+        env = make(map[string]string)
+    }
+    // Ensure tests dial the orchestrator without TLS, regardless of
+    // quickstart-exported TLS variables.
+    env["GRPC_INSECURE"] = "1"
+    env["NO_DOTENV"] = "1"
 	if _, ok := env["API_PORT"]; !ok || env["API_PORT"] == "" {
 		probe, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {

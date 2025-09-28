@@ -23,8 +23,9 @@ func TestValidateVars_OK(t *testing.T) {
 }
 
 func TestOverlayLocalBeatsBase(t *testing.T) {
-	// Prepare temp files
-	base := "REDIS_PORT=6379\nAPI_PORT=8100\n"
+    t.Setenv("NO_DOTENV", "")
+    // Prepare temp files
+    base := "REDIS_PORT=6379\nAPI_PORT=8100\n"
 	local := "API_PORT=9009\nEXPOSE_RETRIEVER=1\n"
 	os.WriteFile(".env", []byte(base), 0o644)
 	os.WriteFile(".env.local", []byte(local), 0o644)

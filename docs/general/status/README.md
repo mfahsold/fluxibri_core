@@ -1,6 +1,7 @@
+---
 title: Status & Logs Index
 summary: Project status reports and developer logs.
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 
 # Status & Developer Logs

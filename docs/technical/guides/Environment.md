@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-26
+updated: 2025-09-28
 ---
 _A humble hummingbird ushers us in._
 
@@ -61,9 +61,10 @@ settings after `config.LoadAll()` has prepared the environment.
 
 *A fresh breeze sweeps away lingering secrets.*
 
-Set `NO_DOTENV=1` when running `go test ./...` so `config.Load()` ignores
-`.env`. This keeps local values from interfering with `t.Setenv` calls or
-other test settings.
+Set `NO_DOTENV=1` when running `go test ./...` so `config.Load()` and
+`config.LoadEnv()`/`config.LoadAll()` ignore `.env` and `.env.local`.
+This keeps local values from interfering with `t.Setenv` calls or other
+test settings.
 
 **Takeaway:** run `NO_DOTENV=1 go test ./...` to keep tests predictable.
 
@@ -79,7 +80,7 @@ other test settings.
 | `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `SKIP_INTEGRATION_TESTS` | Skip Docker-based integration tests when `1` (default). Set to `0` to run them. |
-| `NO_DOTENV` | Prevent `config.Load()` from reading `.env` |
+| `NO_DOTENV` | Prevent `config.Load()` and `config.LoadEnv()` from reading `.env`/`.env.local` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |

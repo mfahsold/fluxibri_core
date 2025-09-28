@@ -9,6 +9,12 @@ updated: 2025-09-28
 This backlog collects ideas that have not yet been prioritized.
 - ✔ CLI — Add `fluxibri status <job_id>` to subscribe to `status:<job_id>` and show a compact progress ticker; workers/orchestrator publish `QUEUED/CLAIMED/GENERATING/PROGRESS/COMPLETED` (and `FAILED`).
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
+ 
+### Documentation Sync (2025-09-28)
+- [x] DOC-13 — Quickstart: fix `context_builder` invocation to `go run ./cmd/context_builder` and clarify that `devstack/up` warm the index automatically.
+- [x] DOC-14 — SmokeTests: check `pkg/docsdata/docs_index.json` (embedded) and add an optional `gen_doc_index` step for local tools; fix missing front matter in `docs/general/status/README.md`.
+- [ ] DOC-12 — Devstack should regenerate a fresh `docs_index.json` via `go run ./cmd/gen_doc_index` before launching the TUI (not implemented yet). Consider writing to `pkg/docsdata/` and keeping the root `docs_index.json` for local tools.
+
 Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_archive.md.
 - 🧠 Andrej Karpathy posts on writing code, write like bacteria, share code without friction.
 - 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use

@@ -13,7 +13,8 @@ import (
 )
 
 func TestLoadSkipAfterLoadEnv(t *testing.T) {
-	envLoaded = false
+    t.Setenv("NO_DOTENV", "")
+    envLoaded = false
 	viper.Reset()
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
