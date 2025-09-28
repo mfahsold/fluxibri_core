@@ -18,7 +18,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,18 +47,31 @@ type Store struct {
 	sortedY   []float32
 	sortedIDs []int
 
-	cbcrLocal [][2]float32
-	cacheMu   sync.RWMutex
-	cbcrCache map[int][2]float32
+	cbcrLocal     [][2]float32
+	cbcrQuant     []byte
+	cacheMu       sync.RWMutex
+	cbcrCache     map[int][2]float32
+	residualMeta  residualVideoMeta
+	residualCodec string
 
-	refineThreshold float32
-	candMu          sync.RWMutex
-	lastCandidates  []contexttree.Candidate
-	lastBounds      []CandidateBound
+	refineThreshold  float32
+	candMu           sync.RWMutex
+	lastCandidates   []contexttree.Candidate
+	lastBounds       []CandidateBound
+	lastYDistances   []float32
+	lastTau          float32
+	candidateInflate int
+	tauAdaptive      bool
+	tauFloor         float32
+	tauScale         float32
 
-	memvid      memvidAPI
-	memvidError error
-	memvidUsed  bool
+	memvid       memvidAPI
+	memvidError  error
+	memvidUsed   bool
+	yIndex       yIndex
+	yIndexMode   string
+	yIndexNList  int
+	yIndexNProbe int
 
 	tree *contexttree.HierarchicalContext
 }
@@ -158,6 +170,50 @@ func DefaultBuildOptions(path string) BuildOptions {
 		EnableMemvid: true,
 		WarmCache:    false,
 	}
+}
+
+type yIndexConfig struct {
+	Mode   string
+	NList  int
+	NProbe int
+}
+
+func selectYIndexConfig(size int) yIndexConfig {
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_Y_INDEX_MODE")))
+	cfg := yIndexConfig{Mode: "linear"}
+	if (mode == "quantised" || mode == "pq" || mode == "ivfpq") && size > 1 {
+		nlist := parseEnvInt("WARP_Y_INDEX_NLIST", int(math.Ceil(math.Sqrt(float64(size)))))
+		if nlist < 2 {
+			nlist = 2
+		}
+		if nlist > size {
+			nlist = size
+		}
+		nprobe := parseEnvInt("WARP_Y_INDEX_NPROBE", maxInt(1, nlist/8))
+		if nprobe < 1 {
+			nprobe = 1
+		}
+		cfg = yIndexConfig{Mode: "quantised", NList: nlist, NProbe: nprobe}
+	}
+	return cfg
+}
+
+func parseEnvInt(key string, def int) int {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return def
+	}
+	if n, err := strconv.Atoi(v); err == nil && n > 0 {
+		return n
+	}
+	return def
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 // Build creates a new warpstore using the default options derived from path.
@@ -574,6 +630,24 @@ func (s *Store) rebuildSortedIndex() {
 	}
 	s.sortedIDs = ids
 	s.sortedY = sy
+}
+
+func (s *Store) initYIndex(cfg yIndexConfig) {
+	if s == nil {
+		return
+	}
+	s.yIndexMode = cfg.Mode
+	s.yIndexNList = cfg.NList
+	s.yIndexNProbe = cfg.NProbe
+	if cfg.Mode != "quantised" || cfg.NList <= 1 || len(s.indexY) == 0 {
+		s.yIndex = nil
+		return
+	}
+	ids := make([]int, len(s.indexY))
+	for i := range ids {
+		ids[i] = i
+	}
+	s.yIndex = buildQuantisedYIndex(s.indexY, ids, cfg.NList, cfg.NProbe)
 }
 
 func (s *Store) nearestByY(target float32, k int) []int {

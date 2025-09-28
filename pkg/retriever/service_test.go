@@ -114,8 +114,10 @@ func TestRetrieveSearchError(t *testing.T) {
 
 type stubBackend struct{ name string }
 
-func (s *stubBackend) Search(string, int) ([]*pb.Document, error) { return nil, nil }
-func (s *stubBackend) Name() string                               { return s.name }
+func (s *stubBackend) Search(string, int) (*SearchResult, error) {
+	return &SearchResult{Documents: nil}, nil
+}
+func (s *stubBackend) Name() string { return s.name }
 
 func TestNewServicePrefersWarpByDefault(t *testing.T) {
 	t.Setenv("CTX_STORE", "")

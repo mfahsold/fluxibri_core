@@ -20,10 +20,10 @@ type BenchmarkQuery struct {
 }
 
 func main() {
-	storePath := flag.String("store", "", "path to warpstore metadata (gob)")
-	queriesPath := flag.String("queries", "", "path to benchmark queries (json)")
+	storePath := flag.String("store", "", "path to warpstore metadata")
+	queriesPath := flag.String("queries", "", "path to queries json")
 	topK := flag.Int("top_k", 5, "number of results to retrieve")
-	refine := flag.Bool("refine", true, "enable GPU/CPU refinement stage")
+	refine := flag.Bool("refine", true, "enable refinement")
 	flag.Parse()
 
 	if *storePath == "" || *queriesPath == "" {
@@ -43,7 +43,7 @@ func main() {
 	latencies := make([]time.Duration, 0, len(queries))
 	recalls := make([]float64, 0, len(queries))
 	energyTotals := make([]float64, 0, len(queries))
-	tokensTotals := make([]float64, 0, len(queries))
+	tokenTotals := make([]float64, 0, len(queries))
 
 	for i, q := range queries {
 		if len(q.Vector) == 0 {
@@ -81,7 +81,7 @@ func main() {
 		recalls = append(recalls, recall)
 		energy := estimateEnergy(refineUsed, gpuUsed, len(candidates))
 		energyTotals = append(energyTotals, energy)
-		tokensTotals = append(tokensTotals, float64(len(ids)))
+		tokenTotals = append(tokenTotals, float64(len(ids)))
 		log.Printf("[%d/%d] label=%q recall@%d=%.3f latency=%s energy=%.4fJ", i+1, len(queries), q.Label, *topK, recall, latency, energy)
 	}
 
@@ -94,7 +94,7 @@ func main() {
 	avgLatency := meanDuration(latencies)
 	p95Latency := percentile(latencies, 0.95)
 	totalEnergy := sum(energyTotals)
-	totalTokens := sum(tokensTotals)
+	totalTokens := sum(tokenTotals)
 	tokensPerJoule := 0.0
 	if totalEnergy > 0 {
 		tokensPerJoule = totalTokens / totalEnergy

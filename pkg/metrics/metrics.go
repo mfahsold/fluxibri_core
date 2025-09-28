@@ -103,6 +103,20 @@ var (
 		Buckets: []float64{1e-3, 5e-3, 1e-2, 5e-2, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30},
 	}, []string{"operation", "status"})
 
+	WarpDecodeDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_decode_seconds",
+		Help:    "Latency of chroma refinement by mode",
+		Buckets: []float64{5e-4, 1e-3, 2.5e-3, 5e-3, 1e-2, 2.5e-2, 5e-2, 0.1, 0.2},
+	}, []string{"mode"})
+	WarpRefineCandidates = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_refine_candidates_total",
+		Help: "Total candidates refined per mode",
+	}, []string{"mode"})
+	WarpEnergyJoules = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_energy_joules_total",
+		Help: "Estimated joules consumed by Warp-Core retrieval by mode",
+	}, []string{"mode"})
+
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "scheduler_tasks_total",
@@ -202,6 +216,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			ActiveGenerations,
 			MemvidOperationEnergy,
 			MemvidOperationDuration,
+			WarpDecodeDuration,
+			WarpRefineCandidates,
+			WarpEnergyJoules,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

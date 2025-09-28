@@ -5,11 +5,9 @@
 package warpstore
 
 import (
-	"errors"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 )
