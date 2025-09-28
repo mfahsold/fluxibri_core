@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -20,8 +21,10 @@ import (
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
+	"sort"
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/jobstatus"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
@@ -224,9 +227,20 @@ func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
 }
 
 func sanitizeText(s string) string {
-	s = strings.ReplaceAll(s, "{", "")
-	s = strings.ReplaceAll(s, "}", "")
-	return s
+    s = strings.ReplaceAll(s, "{", "")
+    s = strings.ReplaceAll(s, "}", "")
+    return s
+}
+
+func getIntEnv(key string, def int) int {
+    v := strings.TrimSpace(os.Getenv(key))
+    if v == "" {
+        return def
+    }
+    if n, err := strconv.Atoi(v); err == nil {
+        return n
+    }
+    return def
 }
 
 func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, error) {
@@ -251,11 +265,49 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			docs = resp.GetResults()
 		}
 	}
-	return docs, nil
+    // Optional cross-encoder reranking (lightweight overlap ranker)
+    if os.Getenv("RERANK_ENABLE") == "1" && len(docs) > 1 {
+        type scored struct{ d *pb.Document; s float32 }
+        scoredDocs := make([]scored, 0, len(docs))
+        ranker := deepresearch.OverlapRanker{}
+        for _, d := range docs {
+            s, _ := ranker.Score(ctx, query, d)
+            scoredDocs = append(scoredDocs, scored{d: d, s: s})
+        }
+        sort.Slice(scoredDocs, func(i, j int) bool { return scoredDocs[i].s > scoredDocs[j].s })
+        for i := range scoredDocs {
+            docs[i] = scoredDocs[i].d
+        }
+        if topK > 0 && len(docs) > topK {
+            docs = docs[:topK]
+        }
+    }
+    return docs, nil
 }
 
 func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts PromptOptions) string {
-	snippets := make([]string, 0, len(docs))
+    // Optional session summarisation: combine overflow docs into one short summary
+    if maxDocs := getIntEnv("SUM_MAX_DOCS", 0); maxDocs > 0 && len(docs) > maxDocs {
+        keep := docs[:maxDocs]
+        rest := docs[maxDocs:]
+        var sb strings.Builder
+        budget := getIntEnv("SUM_CHAR_BUDGET", 400)
+        for _, d := range rest {
+            if budget <= 0 { break }
+            t := strings.TrimSpace(d.GetContent())
+            if t == "" { continue }
+            if len(t) > 200 { t = t[:200] }
+            if sb.Len() > 0 { sb.WriteString(" ") }
+            if len(t) > budget { t = t[:budget] }
+            sb.WriteString(t)
+            budget -= len(t)
+        }
+        if sb.Len() > 0 {
+            keep = append(keep, &pb.Document{DocId: "summary", Content: "Summary: " + sb.String()})
+        }
+        docs = keep
+    }
+    snippets := make([]string, 0, len(docs))
 	for _, d := range docs {
 		text := sanitizeText(strings.TrimSpace(d.GetContent()))
 		if text != "" {

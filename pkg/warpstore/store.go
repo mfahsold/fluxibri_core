@@ -24,9 +24,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/contexttree"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
+	"github.com/redis/go-redis/v9"
 )
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
@@ -59,7 +61,7 @@ type Store struct {
 	lastCandidates   []contexttree.Candidate
 	lastBounds       []CandidateBound
 	lastYDistances   []float32
-	lastTau          float32
+    lastTau          float32
 	candidateInflate int
 	tauAdaptive      bool
 	tauFloor         float32
@@ -75,6 +77,12 @@ type Store struct {
 
 	tree *contexttree.HierarchicalContext
 }
+
+// LastTau returns the most recently applied refinement threshold (τ)
+// captured during the last retrieval/refinement pass. This accessor exists
+// so integration layers (e.g., retriever backends) can surface tau in energy
+// hints and logs without depending on unexported fields.
+func (s *Store) LastTau() float32 { return s.lastTau }
 
 type memvidAPI interface {
 	Build() error
@@ -323,6 +331,8 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
+	// Optional: attach a Redis-backed cache for summaries/leaves
+	store.attachContextCacheFromEnv()
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
 		return store, nil
@@ -1277,6 +1287,8 @@ func Load(path string) (*Store, error) {
 		ids[i] = i
 	}
 	s.tree = contexttree.BuildTree(ids, ds.IndexY)
+	// Optional: attach a Redis-backed cache for summaries/leaves
+	s.attachContextCacheFromEnv()
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
@@ -1305,6 +1317,44 @@ func Load(path string) (*Store, error) {
 	s.rebuildSortedIndex()
 	s.initYIndex(yIndexConfig{Mode: s.yIndexMode, NList: s.yIndexNList, NProbe: s.yIndexNProbe})
 	return s, nil
+}
+
+// attachContextCacheFromEnv wires a Redis read-through cache into the
+// context tree when enabled via environment variables.
+func (s *Store) attachContextCacheFromEnv() {
+    if s == nil || s.tree == nil {
+        return
+    }
+    if os.Getenv("CTX_CACHE_REDIS") != "1" {
+        return
+    }
+    host := os.Getenv("REDIS_RS_HOST")
+    if host == "" {
+        host = os.Getenv("REDIS_HOST")
+        if host == "" {
+            host = "localhost"
+        }
+    }
+    port := os.Getenv("REDIS_RS_PORT")
+    if port == "" {
+        port = os.Getenv("REDIS_PORT")
+        if port == "" {
+            port = "6379"
+        }
+    }
+    addr := host + ":" + port
+    rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+    ttl := time.Duration(0)
+    if v := os.Getenv("CTX_CACHE_TTL"); v != "" {
+        if d, err := time.ParseDuration(v); err == nil {
+            ttl = d
+        }
+    }
+    cache := contexttree.NewRedisCache(rdb, "ctx:", ttl)
+    s.tree.WithCache(cache)
+    if os.Getenv("CTX_CACHE_WARM") == "1" {
+        s.tree.WarmCache()
+    }
 }
 
 // Decode reconstructs the embedding at id.

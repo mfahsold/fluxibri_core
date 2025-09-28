@@ -5,11 +5,12 @@
 package retriever
 
 import (
-	"context"
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
+    "context"
+    "fmt"
+    "os"
+    "path/filepath"
+    "strings"
+    "strconv"
 
 	json "github.com/goccy/go-json"
 
@@ -164,10 +165,17 @@ func NewService() *Service {
 
 // Retrieve queries the RediSearch index and returns matching documents.
 func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
-	topK := int(req.GetTopK())
-	if topK <= 0 {
-		topK = 5
-	}
+    topK := int(req.GetTopK())
+    if topK <= 0 {
+        if v := strings.TrimSpace(os.Getenv("FLUXIBRI_RETRIEVER_TOPK")); v != "" {
+            if n, err := strconv.Atoi(v); err == nil && n > 0 {
+                topK = n
+            }
+        }
+        if topK <= 0 {
+            topK = 5
+        }
+    }
 	res, err := s.backend.Search(req.GetQueryText(), topK)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())

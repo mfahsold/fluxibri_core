@@ -37,6 +37,11 @@ updated: 2025-09-28
 - Docs: Clarify the docs agent pointer and explicitly note the front‑matter exception for generated references. (`docs/AGENTS.md`) (Refs AGENTS.md)
 - Docs: Sketch interim ARM64/AMD tuning guidance and queue follow-up optimisation backlog items for CPU feature auto-detect. (`docs/technical/guides/Quickstart_Installation_Guide.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
 - Docs: Document GPU/CPU Backend-Strategien, Batching, Concurrency und Log-Auswertung für höhere Token/s im Quickstart-Guide, inklusive Auszug eines aktuellen `fluxibri prompt`-Logs. (`docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
+- Changed: Retriever honours `FLUXIBRI_RETRIEVER_TOPK` to set the default Top‑K without changing clients; added Warp‑Core env aliases (`WARP_REFINE_ENABLED`, `WARP_TREE_ENABLED`, `WARP_USE_SUMMARIES`) to match docs/PRD wording. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`) (Refs AGENTS.md)
+- Fixed: Exported `warpstore.Store.LastTau()` so the warp backend can include τ in energy hints and compile cleanly when `warp_core` is enabled. (`pkg/warpstore/store.go`) (Refs AGENTS.md)
+- Changed: Warp backend supports threshold-based fallback to RediSearch behind env toggles (`WARP_FALLBACK_REDIS`, `WARP_MAX_LATENCY_MS`, `WARP_MIN_RESULTS`) and optional adaptive τ presets tied to `ENERGY_MODE` (`WARP_ADAPT_TAU`). (`pkg/retriever/warp_backend.go`, docs) (Refs AGENTS.md)
+- New: Read-through Redis cache for context-tree summaries and leaf tokens. Enable with `CTX_CACHE_REDIS=1` (optional `CTX_CACHE_TTL`, `CTX_CACHE_WARM`). (`pkg/contexttree/*`, `pkg/warpstore/store.go`, docs) (Refs AGENTS.md)
+- New: Maintenance CLI `warp_pca_refit` to trigger PCA refits using randomized SVD and persist updated Warp-Core artefacts. (`cmd/warp_pca_refit`) (Refs AGENTS.md)
 
 - Changed: Quickstart improves first-run experience on fresh clones. The prepare phase now auto-runs `fluxibri install --yes` when strict checks fail (unless `--no-install` is set), and the orchestrator prints a clear failure summary with the phase name and the log path. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/quickstart.sh`) (Refs AGENTS.md)
 
