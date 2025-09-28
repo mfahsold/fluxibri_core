@@ -11,7 +11,13 @@ updated: 2025-09-28
 - Docs/Configs: Added a concise toggles guide for context pruning, lightweight reranking, backchannel, and persona decorators, and surfaced the corresponding env vars in `.env.example`. See `docs/technical/guides/Performance_And_Quality_Toggles.md`. (Refs AGENTS.md)
 - Backlog: Logged context/pyramid template, DRAGIN planner wiring, cross‑encoder providers, speculative decoding, dynamic batching, and GPU pipelining items. (`docs/general/backlog.md`) (Refs AGENTS.md)
 
+- Orchestrator: Added selectable Cross‑Encoder reranking provider. When `RERANK_ENABLE=1` and `RERANK_PROVIDER=llama-server`, the orchestrator calls `LLAMA_SERVER_ENDPOINT`’s `/v1/rerank` to reorder snippets; falls back to overlap scoring on error. Optional endpoint override via `LLAMA_RERANK_ENDPOINT`. Pyramid ordering (`PYRAMID_CONTEXT=1`) and concise‑reasoning hints (`REASONING_HINT`, `COT_MAX_TOKENS`) are supported during prompt assembly. (`pkg/orchestrator/server.go`, `.env.example`, docs) (Refs AGENTS.md)
+
 - Changed: Quickstart now applies a central architecture profile: detects host arch, sets `QUICKSTART_STACK_PLATFORMS` accordingly, disables LTO by default on ARM64 (`LLAMA_LTO=0`), and auto‑selects a safe `LLAMA_ARM_BASELINE` (`armv8.2-a+dotprod[+i8mm]` when supported, else `armv8-a`). This stabilizes llama.cpp builds and removes per‑script guesswork. (`scripts/bootstrap/quickstart.sh`, docs) (Refs AGENTS.md)
+
+- Performance: Better CPU utilisation on workers by exporting `OMP_PROC_BIND=close` and `OMP_PLACES=cores` alongside thread hints, and logging when `ENERGY_MODE` caps threads below `NumCPU`. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
+- Timeouts: Optional autoscaling of per‑job timeouts based on `max_tokens` and a target tokens/sec hint (`JOB_TIMEOUT_AUTO=1`, `WORKER_TARGET_TPS`, +5s margin). Keeps long generations from hitting the default 60s. (`pkg/simpleworker/simpleworker.go`, docs) (Refs AGENTS.md)
+- Chat memory: API gains lightweight conversation memory in Redis when clients pass `conversation_id` to `/v1/chat/completions`. Tunables: `CHAT_TTL_SEC`, `CHAT_HISTORY_MAX`. (`cmd/api_server/main.go`, docs) (Refs AGENTS.md)
 
 - Docs: Quickstart and SmokeTests corrected to match the CLI and scripts (context_builder invocation; docs index path), and fixed missing front matter in `docs/general/status/README.md`. (Refs AGENTS.md)
 - Docs/Backlog: Added a backlog item to implement `devstack` docs index regeneration (`gen_doc_index`) and marked related doc cleanups as completed. (Refs AGENTS.md)
