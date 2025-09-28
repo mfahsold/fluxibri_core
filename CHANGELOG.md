@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-27
+updated: 2025-09-28
 ---
 
 ## Changelog
@@ -26,7 +26,7 @@ updated: 2025-09-27
 
 - Fixed: Orchestrator policy bridge added to resolve undefined symbols and map energy mode + role to scheduler requirements. (`pkg/orchestrator/policy.go`, `pkg/orchestrator/scheduler.go`) (Refs AGENTS.md)
 
-- Fixed: Quickstart stack image build now passes the host architecture to `fluxibri install stack` (`--platform linux/$GOARCH`) to avoid QEMU emulation crashes with Go 1.25 on ARM. Also removed unsupported `-mno-dotprod/-mno-i8mm` flags from the `llama-build` Docker stage, relying on CMake feature toggles instead. (`scripts/quickstart/build.sh`, `infra/docker/llama_build/Dockerfile`) (Refs AGENTS.md)
+- Fixed: Quickstart stack builds can now emit multi-arch images and avoid arm64 compiler feature clashes. The build script honours `QUICKSTART_STACK_PLATFORMS`, exports `GGML_CPU_ARM_ARCH=armv8-a` for llama on Debian/Ubuntu build roots, and exposes `LLAMA_ARM_BASELINE` so dotprod/i8mm instructions can be re-enabled explicitly. Repeat runs reuse cached llama artefacts unless `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) is provided, and the prepare phase auto-generates a self-signed TLS bundle when no certificates are configured so Dev Up boots securely by default. (`scripts/quickstart/build.sh`, `scripts/bootstrap/quickstart.sh`, `scripts/bootstrap/setup_llama_cpp.sh`, `scripts/quickstart/prepare.sh`, `infra/docker/llama_build/Dockerfile`, `infra/docker/base/Dockerfile`) (Refs AGENTS.md)
 
 - Changed: Quickstart prepare and TUI preflight warn when `REDIS_PASSWORD` is unset so fresh clones don’t run Redis without authentication unknowingly (mirrors the HF token hint). (`scripts/quickstart/prepare.sh`, `scripts/checks/tui_preflight.sh`) (Refs AGENTS.md)
 

@@ -25,9 +25,10 @@ ENV FORCE_CMAKE=1 \
     PIP_RETRIES=30
 
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" && \
-      export CFLAGS="-march=armv8-a" && \
-      export CXXFLAGS="-march=armv8-a"; \
+      arm_baseline="${LLAMA_ARM_BASELINE:-armv8-a}"; \
+      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DGGML_CPU_ARM_ARCH=${arm_baseline}"; \
+      export CFLAGS="-march=${arm_baseline}"; \
+      export CXXFLAGS="$CFLAGS"; \
     else \
       export CMAKE_ARGS="-DLLAMA_NATIVE=OFF"; \
     fi

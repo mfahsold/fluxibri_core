@@ -323,7 +323,8 @@ build_arch() {
         echo "✗ aarch64 cross compiler not found (install gcc-aarch64-linux-gnu)" >&2
         exit 1
       fi
-      MARCH="-march=armv8-a"
+      local arm_baseline="${LLAMA_ARM_BASELINE:-armv8-a}"
+      MARCH="-march=${arm_baseline}"
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
         -DCMAKE_SYSTEM_PROCESSOR=aarch64
@@ -332,6 +333,7 @@ build_arch() {
         -DGGML_FMA=OFF
         -DGGML_AVX=OFF
         -DGGML_AVX2=OFF
+        -DGGML_CPU_ARM_ARCH=${arm_baseline}
       )
       ;;
     *)

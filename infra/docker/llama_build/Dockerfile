@@ -18,14 +18,26 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         libcurl4-openssl-dev \
         pkg-config; \
     export CCACHE_DIR=/opt/llama-ccache; \
-    build_root="/opt/llama-build/${TARGETARCH:-$(uname -m)}"; \
-    if [ "${TARGETARCH}" = "arm64" ]; then \
+    arch="${TARGETARCH:-$(uname -m)}"; \
+    build_root="/opt/llama-build/${arch}"; \
+    if [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then \
         # Keep instruction set generic to maximize compatibility; feature
         # toggles are handled via CMake (LLAMA_ARM_DOTPROD/I8MM) already.
-        export CFLAGS="-march=armv8-a"; \
+        baseline="${LLAMA_ARM_BASELINE:-armv8-a}"; \
+        export CFLAGS="-march=${baseline}"; \
         export CXXFLAGS="$CFLAGS"; \
+    else \
+        baseline=""; \
     fi; \
-    cmake -DLLAMA_NATIVE=OFF ${LLAMA_CMAKE_ARGS:--DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF} \
+    default_cmake_args='-DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF'; \
+    cmake_args="${LLAMA_CMAKE_ARGS:-$default_cmake_args}"; \
+    if [ -n "$baseline" ]; then \
+        case " $cmake_args " in \
+          *' -DGGML_CPU_ARM_ARCH='*) ;; \
+          *) cmake_args="$cmake_args -DGGML_CPU_ARM_ARCH=${baseline}" ;; \
+        esac; \
+    fi; \
+    cmake -DLLAMA_NATIVE=OFF $cmake_args \
         -S /src/third_party/llama.cpp \
         -B "${build_root}" \
         -DLLAMA_BUILD_TESTS=OFF \

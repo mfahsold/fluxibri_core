@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-26
+updated: 2025-09-28
 ---
 
 # Quickstart Installation Guide
@@ -337,11 +337,36 @@ sudo ufw allow 8100
 ## Performance-Optimierung
 
 ### Build-Cache
+Quickstart erstellt die llama-Bibliothek beim ersten Lauf automatisch und legt die
+Stempeldatei `logs/.qs_build_stamp` an. Spätere Durchläufe überspringen den kostspieligen
+Neuaufbau, solange diese Datei aktuell bleibt.
+
 ```bash
-# Build-Cache aktivieren:
-export QUICKSTART_PREBUILD_ALL=1
-./scripts/quickstart.sh
+# Kompletten Neuaufbau erzwingen (z. B. nach manuellen Änderungen):
+./scripts/quickstart.sh --build-only --prebuild-all
+
+# Alternativ via Environment:
+QUICKSTART_PREBUILD_ALL=1 ./scripts/quickstart.sh --build-only
 ```
+
+### Cross-Compilation (linux/amd64 & linux/arm64)
+- Standardmäßig baut Quickstart die Docker-Images für die Host-Architektur. Setzen Sie
+  `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` oder reichen Sie `--platform
+  linux/amd64,linux/arm64` an `fluxibri install stack` durch, um Multi-Arch-Manifeste
+  zu erzeugen.
+- Der llama-Build erzwingt eine Basisinstruktion `armv8-a` und setzt intern
+  `GGML_CPU_ARM_ARCH=armv8-a`, damit Debian/Ubuntu-Toolchains keine
+  `-mno-dotprod`/`-mno-i8mm`-Fehler mehr produzieren. Überschreiben Sie die Basis bei
+  Bedarf mit `LLAMA_ARM_BASELINE`, z. B. `LLAMA_ARM_BASELINE=armv8.2-a+dotprod`, um
+  Dotproduct- oder i8mm-Pfade zu aktivieren.
+
+### TLS Out-of-the-box
+- Fehlen `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (bzw. die zugehörigen Dateien), erzeugt die
+  Prepare-Phase automatisch ein selbstsigniertes Bundle unter `certs/` mittels
+  `scripts/setup_tls.sh` und trägt die benötigten Variablen (`GRPC_CERT_FILE`,
+  `GRPC_KEY_FILE`, `GRPC_CA_FILE`, `TLS_CERT`, `TLS_KEY`) in `.env.local` ein.
+- Wer TLS bewusst deaktivieren möchte, setzt `WORKER_INSECURE=1` in `.env.local`; in
+  diesem Fall wird kein Bundle generiert.
 
 ### Parallele Builds
 ```bash
