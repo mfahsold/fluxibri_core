@@ -641,8 +641,15 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
-	ttl := cfgpkg.NodeTTL()
-	workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{Addr: ip}, ttl)
+    ttl := cfgpkg.NodeTTL()
+    // Mirror NodeRegistry metadata into WorkerRegistry so routing can rely on a single source.
+    workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{
+        Addr:      ip,
+        Tier:      meta.tier,
+        Models:    meta.models,
+        Backends:  meta.backends,
+        WarmCache: meta.warm,
+    }, ttl)
 	go func() {
 		t := time.NewTicker(hb)
 		defer t.Stop()
