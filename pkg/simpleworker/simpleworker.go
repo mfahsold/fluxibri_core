@@ -12,11 +12,11 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
-    "time"
-    "runtime"
+	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
@@ -162,20 +162,20 @@ func loadConfig(opt Options) config {
 			db = n
 		}
 	}
-    threads, explicitThreads := workerutil.WorkerThreadCount("WORKER_THREADS")
-    if !explicitThreads {
-        mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
-        if mode == "eco" || mode == "balanced" {
-            max := runtime.NumCPU()
-            if threads < max {
-                logging.Logger.Sugar().Infow("energy mode capped worker threads",
-                    "mode", mode,
-                    "threads", threads,
-                    "cpus", max,
-                )
-            }
-        }
-    }
+	threads, explicitThreads := workerutil.WorkerThreadCount("WORKER_THREADS")
+	if !explicitThreads {
+		mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+		if mode == "eco" || mode == "balanced" {
+			max := runtime.NumCPU()
+			if threads < max {
+				logging.Logger.Sugar().Infow("energy mode capped worker threads",
+					"mode", mode,
+					"threads", threads,
+					"cpus", max,
+				)
+			}
+		}
+	}
 	consumer := os.Getenv("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
@@ -231,33 +231,33 @@ func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
 	jobCtx := ctx
 	var cancel context.CancelFunc
-    if j.Timeout > 0 {
-        jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
-    } else {
-        // Optional auto-scaling of job timeout based on requested max_tokens
-        // and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
-        timeout := cfgpkg.JobTimeout()
-        if os.Getenv("JOB_TIMEOUT_AUTO") == "1" {
-            // default targets: 15 tps, +5s overhead
-            tps := 15.0
-            if v := strings.TrimSpace(os.Getenv("WORKER_TARGET_TPS")); v != "" {
-                if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
-                    tps = f
-                }
-            }
-            tokens := j.MaxTokens
-            if tokens <= 0 {
-                tokens = cfgpkg.DefaultMaxTokens()
-            }
-            // Compute seconds required and add small overhead
-            secs := (float64(tokens) / tps) + 5.0
-            d := time.Duration(secs*1000.0) * time.Millisecond
-            if d > timeout {
-                timeout = d
-            }
-        }
-        jobCtx, cancel = context.WithTimeout(ctx, timeout)
-    }
+	if j.Timeout > 0 {
+		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
+	} else {
+		// Optional auto-scaling of job timeout based on requested max_tokens
+		// and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
+		timeout := cfgpkg.JobTimeout()
+		if os.Getenv("JOB_TIMEOUT_AUTO") == "1" {
+			// default targets: 15 tps, +5s overhead
+			tps := 15.0
+			if v := strings.TrimSpace(os.Getenv("WORKER_TARGET_TPS")); v != "" {
+				if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
+					tps = f
+				}
+			}
+			tokens := j.MaxTokens
+			if tokens <= 0 {
+				tokens = cfgpkg.DefaultMaxTokens()
+			}
+			// Compute seconds required and add small overhead
+			secs := (float64(tokens) / tps) + 5.0
+			d := time.Duration(secs*1000.0) * time.Millisecond
+			if d > timeout {
+				timeout = d
+			}
+		}
+		jobCtx, cancel = context.WithTimeout(ctx, timeout)
+	}
 	defer cancel()
 
 	start := time.Now()
@@ -625,7 +625,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			bcClient = c
 		}
 	}
-	registerNode(ctx, nrClient, opt)
+	meta := registerNode(ctx, nrClient, opt)
 	if os.Getenv("HW_INIT_UPDATE") != "1" {
 		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
 			Name: opt.Name,
@@ -641,15 +641,15 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
-    ttl := cfgpkg.NodeTTL()
-    // Mirror NodeRegistry metadata into WorkerRegistry so routing can rely on a single source.
-    workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{
-        Addr:      ip,
-        Tier:      meta.tier,
-        Models:    meta.models,
-        Backends:  meta.backends,
-        WarmCache: meta.warm,
-    }, ttl)
+	ttl := cfgpkg.NodeTTL()
+	// Mirror NodeRegistry metadata into WorkerRegistry so routing can rely on a single source.
+	workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{
+		Addr:      ip,
+		Tier:      meta.tier,
+		Models:    meta.models,
+		Backends:  meta.backends,
+		WarmCache: meta.warm,
+	}, ttl)
 	go func() {
 		t := time.NewTicker(hb)
 		defer t.Stop()
@@ -1082,7 +1082,7 @@ func loadAdapter(path string) (lora.Adapter, error) {
 
 // registerNode sends node details to the orchestrator. Set NODE_IP to
 // override the detected address when auto-detection fails.
-func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options) {
+func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options) nodeMetadata {
 	ip := os.Getenv("NODE_IP")
 	if ip == "" {
 		ip = workerutil.DetectIP()
@@ -1094,7 +1094,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 	bo := workerutil.NewExponentialBackoff(500*time.Millisecond, 30*time.Second)
 	for {
 		if ctx.Err() != nil {
-			return
+			return meta
 		}
 		c, cancel := context.WithTimeout(ctx, 10*time.Second)
 		_, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
@@ -1108,14 +1108,14 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 		})
 		cancel()
 		if err == nil {
-			return
+			return meta
 		}
 		d := bo.Next()
 		logging.Logger.Sugar().Warnf("node registration retry in %s: %v", d, err)
 		select {
 		case <-time.After(d):
 		case <-ctx.Done():
-			return
+			return meta
 		}
 	}
 }

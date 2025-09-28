@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
-updated: 2026-12-30
+updated: 2025-09-28
 ---
 
 *A curious hummingbird peers toward new horizons.*
@@ -9,11 +9,15 @@ updated: 2026-12-30
 ## Near‑Term Ideas (PRD 2025)
 *Wings tilt toward the closest thermals.*
 
-- Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans. Expose a simple `fluxibri energy budget --set` CLI and honour `POWER_BUDGET`. Map ENERGY_MODE to thread/offload profiles (eco/balanced/perf).
+- Energy & Scheduling: Predictive budgets using existing telemetry; “idle harvesting” during solar peaks; cooperative preemption for small jobs; lightweight tokens/Joule sampling via `pkg/honeybadger/sensor` + orchestrator spans. Expose a simple `fluxibri energy budget --set` CLI and honour `POWER_BUDGET`. Map ENERGY_MODE to thread/offload profiles (eco/balanced/perf). Fold in NVML/Level Zero streams so `power_budget_mJ` enforcement becomes data-driven, as flagged in `docs/general/status/repo_analysis_2025-07-22.md`.
 - Serving Plateau Playbooks: Mirror vLLM-style dynamic batching so the orchestrator hovers near ~100 concurrent requests, the point where recent studies saw Joule/req flattening; log achieved concurrency and energy deltas for trending ([arxiv.org]).
 - Orchestrator Spine: Keep Honey Badger always-on as the cluster entrypoint, wire per-worker inventory (model shards, KV cache health, Joules/token envelopes), and formalise routing policies that flip between single-node execution and sharded MoE bursts without client awareness.
 - Retrieval & Knowledge: Plan Warp‑Core vector store (YCbCr compressed embeddings + √N tree) with hybrid BM25+FAISS mode; keep RedisSearch as stable default until Warp‑Core beta. Add rebuild/compaction windows; optional Qdrant backend for remote stores.
-- Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; lock in worker tiers (`large`, `small micro`, `pico`) with MoE routing rules so Honey Badger can mix experts on demand; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; document how voice/chat flows stay on `pico`/`micro` paths while video or research jobs shard onto `large` tiers; longer context via paged KV where feasible.
+- Memory Reclamation: Prototype `madvise`-driven page releases for idle llama.cpp weights and dormant KV caches, capture RSS deltas in worker metrics, and benchmark how much solar-friendly headroom the trims unlock (see `docs/general/status/repo_analysis_2025-07-22.md`).
+- Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; lock in worker tiers (`large`, `small micro`, `pico`) with MoE routing rules so Honey Badger can mix experts on demand; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; document how voice/chat flows stay on `pico`/`micro` paths while video or research jobs shard onto `large` tiers; longer context via paged KV where feasible. Surface LoRA adapter catalogs in the CLI/API so operators can expose per-domain adapters with energy hints before dispatch (per `repo_analysis_2025-07-22`).
+- Prompt Orchestration: Stand up a planner → retriever → generator preprocessor that injects task-specific exemplars, format guards, and token budgets before dispatch, auto-selecting chain-of-thought vs. concise modes per use case (2025-09-28 response-quality analysis).
+- Retrieval Focus Mode: Extend Warp-Core to sentence-level ranking, bundle contrastive exemplar snippets, and schedule PCA refits/summariser passes so the knowledge base favours precision over volume (2025-09-28 response-quality analysis).
+- Self-Critique & Energy Balancing: Activate self-critique or DRAGIN retrieval loops only when uncertainty metrics exceed thresholds and energy budgets allow the extra passes.
 - FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
  - Speculative Decoding: Integrate draft‑model / multi‑token prediction (MTP) paths for `llama.cpp` and vLLM; measure latency/quality trade‑offs per hardware tier; gate behind a feature flag.
  - Adaptive CoT Gating: Add per‑role token caps and heuristics to suppress unnecessary chain‑of‑thought unless explicitly requested; expose a `COT_MAX_TOKENS` default and role overrides.

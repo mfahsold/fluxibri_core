@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-27
+updated: 2025-09-28
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -16,6 +16,8 @@ GitHub
 GitHub
 , giving users sovereignty over their AI workloads.
 
+Vision check (2025-09-28): The latest repo analysis (docs/general/status/repo_analysis_2025-07-22.md) reaffirmed that NVML-powered budgeting, idle-memory trims, and LoRA adapter surfacing all expand the hummingbird mandate rather than shrinking the MVP. Each initiative deepens the promise of agile, renewable-first inference without ballooning scope.
+
 Strategic north star (2026–2030):
 - Fluxibri cells act as cooperatively governed “micro data centers” that trade power-aware AI capacity inside local communities. The new `pkg/fluxicollab` hub and `pkg/healthdash` service deliver always-on collaboration channels and health telemetry so fleets can be orchestrated like a miniature grid.
 - Household and campus operators can monetise surplus renewables via opt-in inference credits. Honey Badger energy budgets expose day-ahead commitments, while the `pkg/flightrecorder` hooks capture compliance traces for auditors.
@@ -24,15 +26,19 @@ Strategic north star (2026–2030):
 Scope (next 12–18 months):
 - **Energy management** – Local control of power flows and optimization of CPU/GPU utilization to match renewable availability
 GitHub
-. The system monitors and adapts to energy inputs, ensuring efficient use of solar or battery power.
+. The system monitors and adapts to energy inputs, ensuring efficient use of solar or battery power. NVML/Level Zero telemetry feeds `power_budget_mJ` caps so Honey Badger can publish tokens-per-joule metrics and enforce budgets in real time (see repo analysis above).
 - **LLM orchestration** – Multiple on-premise LLM instances (including mixture-of-experts) distribute inference across CPUs and GPUs. Advanced scheduling (inspired by APEX parallelism) allows simultaneous CPU-GPU execution to boost efficiency
 GitHub
 .
+- **Memory hygiene** – Reclaim idle llama.cpp weights and KV cache pages via `madvise`/page trimming, recording RSS deltas in worker telemetry so solar nodes understand reclaimed headroom before scaling. These trims keep the MVP within its energy envelope while larger models warm up.
 - **RAG engine (Warp-Core retrieval)** – A local Retrieval-Augmented Generation engine using the custom Warp-Core vector store. It employs YCbCr-compressed embeddings, a √N tree index, and can hybridize with traditional search (BM25 + FAISS) for precision
 GitHub
 .
+Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the LLM consumes only the most relevant slices, while refinement keeps energy-aware fallbacks to Y-only mode when budgets tighten.
 - **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware.
 - **CLI, TUI & IDE integrations** – Primary interfaces are the command-line tool, Bubble Tea TUI, and the VS Code Cline extension. A thin web UI is prototyped through FluxiDesk for documentation previews and live status.
+- **LoRA surfacing** – Surface domain-specific LoRA adapters through CLI/API hooks so operators can list, select, and audit adapters per request while Honey Badger logs associated energy heuristics. MVP nodes can therefore rotate personas without restarts.
+- **Prompt orchestration** – Planner → retriever → generator pre-processing injects task-specific exemplars, format guards, and token budgets; Honey Badger picks few-shot, chain-of-thought, or concise styles per use case.
 - **Off-grid operation** – Offline functionality for inference and retrieval is critical. Core features work without Internet connectivity. Optional modules like web crawling or external API plugins (Office 365, Atlassian) can be enabled by the user when connectivity allows.
 - **Operational telemetry** – HealthDash and Flight Recorder must expose lightweight dashboards, while the future FluxShare network keeps peer discovery resilient without central servers.
 - **Out-of-scope (early releases)** – A comprehensive graphical UI remains out of scope initially; onboarding flows and tutorials stay focused on CLI/TUI. Cloud-hosted multi-tenant services are explicitly excluded – the platform focuses on local installation and execution
@@ -130,6 +136,7 @@ GitHub
 Local Model Registry: Users can manage models locally. A fluxibri pull command fetches model weights from specified URLs (e.g. HuggingFace) and verifies SHA-256 checksums
 GitHub
 . Resume support allows large model downloads to pick up if interrupted. In future, a local model repository or cache might be introduced so models can be shared across nodes offline.
+LoRA adapters live alongside the model catalogue so the CLI/TUI can surface persona packs, advertise expected energy deltas, and let operators pin defaults per workload.
 APIs & Interfaces:
 External API: Fluxibri exposes a Fast HTTP REST API that is compatible with the OpenAI API schema (so existing AI clients can query it easily)
 GitHub
@@ -150,6 +157,7 @@ GitHub
 . It adjusts system behavior by toggling retrieval refinement or model quantization level to respect the user’s power budget
 GitHub
 .
+Upcoming policy work adds persona-aware routing (voice/chat/science) that reuses warm KV caches, selects prompt paradigms, and enables self-critique or DRAGIN loops only when energy headroom and confidence scores allow.
 Controller/UI: The CLI/TUI interface that the user interacts with, which sends commands to the above components and displays logs/metrics.
 All these parts operate asynchronously but are synchronized by the QoS governor and unified in the CLI/TUI.
 
@@ -551,6 +559,7 @@ GitHub
 . Also support incremental building so that we can distribute the index across multiple nodes for scalability. Routine compaction jobs (as mentioned) will keep the tree balanced
 GitHub
 .
+`madvise`-driven release of cold shard pages provides an additional guardrail so offline nodes stay within their energy and memory envelope.
 Redis Bottleneck: Fluxibri uses Redis for internal messaging. In high-concurrency scenarios, Redis could become a bottleneck or single point of failure. Mitigations: Use Redis in a sharded or clustered mode if load increases
 GitHub
 . Apply backpressure in code – limit the rate of jobs enqueued if Redis latency rises. Also implement bulkhead isolation: even if Redis is slow, critical operations (like abort signals or NVML monitoring) could bypass it when necessary

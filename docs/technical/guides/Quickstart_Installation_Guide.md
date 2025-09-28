@@ -115,8 +115,10 @@ Wenn Clients `conversation_id` an `/v1/chat/completions` senden, speichert der A
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 
 ```bash
-./scripts/bootstrap/install_system_prereqs.sh --dry-run
+CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe
 ```
+
+**Note:** Fluxibri Core requires Go 1.25.0 or later. Ensure your Go installation is up to date before building.
 
 Sobald die Systempakete bereitstehen, lädt Quickstart automatisch die in `.env` konfigurierten Hugging-Face-Modelle (`SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw.) herunter. Dabei werden relative Repositorien (`google/gemma-2b`) automatisch zu direkten Download-URLs (`https://huggingface.co/google/gemma-2b/resolve/main/<Datei>?download=1`) erweitert. Fehlen Konfigurationswerte wie `HF_TOKEN` oder die Zielpfade (`SMALL_MODEL_PATH`), erscheint ein Hinweis mit den noch offenen Variablen. Sie können den Download jederzeit separat anstoßen:
 

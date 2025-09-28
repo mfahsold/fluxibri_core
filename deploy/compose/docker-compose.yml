@@ -28,6 +28,11 @@ services:
     image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+    environment:
+      - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
+      - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
+      - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
+      - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
     # Default model falls back to a tiny Gemma variant if LLAMA_SERVER_MODEL is not set
     command: -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf} --host 0.0.0.0 --port 8080
     # Host port is configurable to avoid clashes on busy systems
