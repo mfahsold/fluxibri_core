@@ -80,6 +80,22 @@ fluxibri up --non-interactive
 >   `job_status:<job_id>` aus Redis. Damit bleiben State, Worker, Timestamps
 >   und Token-Progress auch nach einem Neustart sichtbar (TTL ≈ 6 h).
 
+## Architekturprofil (automatische CPU‑Erkennung)
+
+Quickstart erkennt die Host‑Architektur und passt Build‑Parameter zentral an. Das betrifft insbesondere llama.cpp und die Container‑Plattformen.
+
+- Host‑Erkennung: `GOARCH` (Fallback `uname -m`) → `QUICKSTART_HOST_ARCH` (`amd64`/`arm64`).
+- Container‑Plattformen: Standard `QUICKSTART_STACK_PLATFORMS="linux/${GOARCH}"` (überschreibbar).
+- ARM64 Defaults:
+  - `LLAMA_ARM_BASELINE` wird automatisch aus `/proc/cpuinfo` abgeleitet:
+    - mit `asimddp` → `armv8.2-a+dotprod` (falls vorhanden zusätzlich `+i8mm`)
+    - sonst → `armv8-a`
+  - `LLAMA_LTO=0` (LTO deaktiviert) – stabilere Builds auf ARM. Aktivieren nur mit gepatchtem llama.cpp.
+- AMD64 Defaults:
+  - `LLAMA_LTO=1` (Standard), kann bei Bedarf überschrieben werden.
+
+Overrides bleiben erhalten: gesetzte Umgebungsvariablen haben Vorrang vor den Quickstart‑Defaults. Die Werte gelten für den aktuellen Lauf und werden bei Bedarf in den Build‑Schritten weitergereicht (CMake/Pkg‑Config für llama.cpp).
+
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 
 ```bash
@@ -198,6 +214,26 @@ MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
 ```
 
 ### Worker-Retries & Dead-Letter-Queue
+
+### Leistungs- und Qualitäts-Schalter (Toggles)
+
+Für schnelle Verbesserungen von Antwortqualität und Latenz ohne Codeänderungen stehen Environment‑Toggles bereit (Details in `docs/technical/guides/Performance_And_Quality_Toggles.md`). Typische Beispiele:
+
+```bash
+# Kontext gezielt kürzen und neu gewichten
+export CTX_TOP_K=6
+export SUM_MAX_DOCS=3
+export SUM_CHAR_BUDGET=400
+export RERANK_ENABLE=1
+
+# Dynamische Retrieval‑Loops (Backchannel)
+export ENABLE_BACKCHANNEL=true
+
+# Persona / Pep‑Talk
+export PEP_TALK="You are precise and helpful."
+```
+
+Starten Sie danach erneut `./fluxibri up` oder den betreffenden Dienst.
 
 ```bash
 # In .env.local (optional)

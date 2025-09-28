@@ -83,6 +83,81 @@ cleanup_phi_stub() {
   fi
 }
 
+# Detect and apply architecture-specific defaults for the current run.
+# Centralizes host/target decisions so all quickstart phases behave consistently.
+qs_detect_host_arch() {
+  local go_bin
+  go_bin="$(qs_go_bin)"
+  # Prefer Go’s view to match build tags; fall back to uname -m
+  if arch="$($go_bin env GOARCH 2>/dev/null)" && [[ -n "$arch" ]]; then
+    printf '%s' "$arch"
+    return 0
+  fi
+  case "$(uname -m)" in
+    x86_64)  printf 'amd64' ;;
+    aarch64|arm64) printf 'arm64' ;;
+    *) printf 'amd64' ;;
+  esac
+}
+
+qs_detect_arm_baseline() {
+  # Derive a safe ARM baseline; prefer dotprod when available.
+  local flags
+  flags="$(grep -m1 -i '^flags' /proc/cpuinfo 2>/dev/null || true)"
+  # default baseline
+  local base="armv8-a"
+  # dot product (ARMv8.2-A)
+  if grep -qiE '\b(asimddp|dotprod)\b' <<<"$flags"; then
+    base="armv8.2-a+dotprod"
+  fi
+  # optional i8mm extension when present
+  if grep -qiE '\bi8mm\b' <<<"$flags"; then
+    base="${base}+i8mm"
+  fi
+  printf '%s' "$base"
+}
+
+qs_apply_arch_profile() {
+  local host arch_platforms lto default_base
+  host="$(qs_detect_host_arch)"
+  arch_platforms="linux/${host}"
+  export QUICKSTART_HOST_ARCH="$host"
+  # Default platform list used by image builds unless explicitly overridden
+  : "${QUICKSTART_STACK_PLATFORMS:=$arch_platforms}"
+  export QUICKSTART_STACK_PLATFORMS
+
+  case "$host" in
+    arm64)
+      # LTO safety: disable by default on ARM; user can override LLAMA_LTO
+      if [[ -z "${LLAMA_LTO:-}" ]]; then
+        export LLAMA_LTO=0
+      fi
+      # Choose a conservative-but-fast baseline unless overridden
+      if [[ -z "${LLAMA_ARM_BASELINE:-}" ]]; then
+        default_base="$(qs_detect_arm_baseline)"
+        export LLAMA_ARM_BASELINE="$default_base"
+      fi
+      ;;
+    amd64)
+      # Keep upstream defaults on x86_64; allow opt-in LTO
+      : "${LLAMA_LTO:=1}"
+      export LLAMA_LTO
+      ;;
+  esac
+
+  # Short log summary for transparency
+  local msg=("Arch profile: host=$host" "platforms=$QUICKSTART_STACK_PLATFORMS")
+  if [[ "$host" == "arm64" ]]; then
+    msg+=("llama_baseline=${LLAMA_ARM_BASELINE:-unset}" "lto=${LLAMA_LTO:-0}")
+  else
+    msg+=("lto=${LLAMA_LTO:-1}")
+  fi
+  flux_log_info "${msg[*]}"
+}
+
+# Apply the architecture profile before any phase spawns builds or checks.
+qs_apply_arch_profile
+
 start_phi_stub_if_needed() {
   local store="${CTX_STORE:-}"
   store="${store,,}"

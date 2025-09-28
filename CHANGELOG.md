@@ -8,6 +8,11 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
+- Docs/Configs: Added a concise toggles guide for context pruning, lightweight reranking, backchannel, and persona decorators, and surfaced the corresponding env vars in `.env.example`. See `docs/technical/guides/Performance_And_Quality_Toggles.md`. (Refs AGENTS.md)
+- Backlog: Logged context/pyramid template, DRAGIN planner wiring, cross‑encoder providers, speculative decoding, dynamic batching, and GPU pipelining items. (`docs/general/backlog.md`) (Refs AGENTS.md)
+
+- Changed: Quickstart now applies a central architecture profile: detects host arch, sets `QUICKSTART_STACK_PLATFORMS` accordingly, disables LTO by default on ARM64 (`LLAMA_LTO=0`), and auto‑selects a safe `LLAMA_ARM_BASELINE` (`armv8.2-a+dotprod[+i8mm]` when supported, else `armv8-a`). This stabilizes llama.cpp builds and removes per‑script guesswork. (`scripts/bootstrap/quickstart.sh`, docs) (Refs AGENTS.md)
+
 - Docs: Quickstart and SmokeTests corrected to match the CLI and scripts (context_builder invocation; docs index path), and fixed missing front matter in `docs/general/status/README.md`. (Refs AGENTS.md)
 - Docs/Backlog: Added a backlog item to implement `devstack` docs index regeneration (`gen_doc_index`) and marked related doc cleanups as completed. (Refs AGENTS.md)
 
