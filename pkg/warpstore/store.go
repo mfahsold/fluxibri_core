@@ -257,13 +257,13 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		residualMeta:     videoMeta,
 		residualCodec:    residualEncoderHint,
 		candidateInflate: 3,
-		tauAdaptive:       true,
-		tauFloor:          0.12,
-		tauScale:          1.5,
-		lastTau:           0.35,
-		yIndexMode:        indexCfg.Mode,
-		yIndexNList:       indexCfg.NList,
-		yIndexNProbe:      indexCfg.NProbe,
+		tauAdaptive:      true,
+		tauFloor:         0.12,
+		tauScale:         1.5,
+		lastTau:          0.35,
+		yIndexMode:       indexCfg.Mode,
+		yIndexNList:      indexCfg.NList,
+		yIndexNProbe:     indexCfg.NProbe,
 	}
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
@@ -1152,18 +1152,30 @@ func Load(path string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{
-		metaPath:        path,
-		videoPath:       ds.Video,
-		segmentDir:      ds.Segments,
-		indexPath:       ds.IndexSnapshot,
-		indexHash:       ds.IndexHash,
-		mean:            ds.Mean,
-		u1:              ds.U1,
-		u2:              ds.U2,
-		u3:              ds.U3,
-		indexY:          ds.IndexY,
-		residuals:       ds.ResidualNorms,
-		refineThreshold: 0.35,
+		metaPath:         path,
+		videoPath:        ds.Video,
+		segmentDir:       ds.Segments,
+		indexPath:        ds.IndexSnapshot,
+		indexHash:        ds.IndexHash,
+		videoHash:        ds.VideoHash,
+		mean:             ds.Mean,
+		u1:               ds.U1,
+		u2:               ds.U2,
+		u3:               ds.U3,
+		indexY:           ds.IndexY,
+		residuals:        ds.ResidualNorms,
+		refineThreshold:  0.35,
+		cbcrQuant:        ds.CbcrQuant,
+		residualMeta:     loadResidualVideoMeta(ds.Count, ds.CbScale, ds.CrScale, ds.FrameWidth, ds.FrameHeight),
+		candidateInflate: ds.CandidateInflate,
+		tauAdaptive:      ds.TauAdaptive,
+		tauFloor:         ds.TauFloor,
+		tauScale:         ds.TauScale,
+		lastTau:          ds.LastTau,
+		yIndexMode:       ds.YIndexMode,
+		yIndexNList:      ds.YIndexNList,
+		yIndexNProbe:     ds.YIndexNProbe,
+		residualCodec:    ds.ResidualCodec,
 	}
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
@@ -1173,6 +1185,18 @@ func Load(path string) (*Store, error) {
 	}
 	if len(s.residuals) != len(ds.IndexY) {
 		s.residuals = nil
+	}
+	if ds.CandidateInflate == 0 {
+		s.candidateInflate = 3
+	}
+	if ds.TauScale == 0 {
+		s.tauScale = 1.5
+	}
+	if ds.TauFloor == 0 {
+		s.tauFloor = 0.12
+	}
+	if s.lastTau == 0 {
+		s.lastTau = s.refineThreshold
 	}
 	ids := make([]int, len(ds.IndexY))
 	for i := range ids {
@@ -1194,20 +1218,18 @@ func Load(path string) (*Store, error) {
 			return nil, fmt.Errorf("warpstore: segment parity mismatch for %s", ds.Segments)
 		}
 	}
-	if ds.UseMemvid && ds.Video != "" {
-		mem := newMemvidStore(ds.Segments, ds.Video)
-		if loadErr := mem.Load(); loadErr != nil {
-			s.memvidError = loadErr
-			logging.Logger.Sugar().Warnf("warpstore memvid load failed: %v", loadErr)
-		} else {
-			s.memvid = mem
-			s.memvidUsed = true
+	if s.videoPath != "" && s.videoHash != "" {
+		if hash, err := computeFileHash(s.videoPath); err != nil {
+			return nil, err
+		} else if hash != s.videoHash {
+			return nil, fmt.Errorf("warpstore: video hash mismatch for %s", s.videoPath)
 		}
 	}
-	if s.cbcrLocal == nil && !s.memvidUsed {
+	if len(s.cbcrQuant) == 0 && s.cbcrLocal == nil {
 		return nil, errors.New("warpstore: no residual data available after load")
 	}
 	s.rebuildSortedIndex()
+	s.initYIndex(yIndexConfig{Mode: s.yIndexMode, NList: s.yIndexNList, NProbe: s.yIndexNProbe})
 	return s, nil
 }
 
