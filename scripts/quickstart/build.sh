@@ -198,9 +198,9 @@ fi
 
 if (( build_stack )); then
   if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
-    flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false -v
+    flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "linux/${arch}" -v
   else
-    flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false -v
+    flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "linux/${arch}" -v
   fi
 fi
 

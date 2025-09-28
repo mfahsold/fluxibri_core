@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -129,19 +130,23 @@ func checkModelPath(env, path string) {
 }
 
 func loadConfig(opt Options) config {
-	host := os.Getenv("REDIS_HOST")
-	port := os.Getenv("REDIS_PORT")
-	db := 0
-	if u := os.Getenv("REDIS_URL"); u != "" {
-		if opts, err := redis.ParseURL(u); err == nil {
-			parts := strings.Split(opts.Addr, ":")
-			host = parts[0]
-			if len(parts) > 1 {
-				port = parts[1]
-			}
-			db = opts.DB
-		}
-	}
+    host := os.Getenv("REDIS_HOST")
+    port := os.Getenv("REDIS_PORT")
+    db := 0
+    if u := os.Getenv("REDIS_URL"); u != "" {
+        if opts, err := redis.ParseURL(u); err == nil {
+            // Robustly parse host:port, including IPv6 forms like [::1]:6379
+            h, p, err := net.SplitHostPort(opts.Addr)
+            if err == nil {
+                host = h
+                port = p
+            } else {
+                // If no port present, keep existing port and treat full Addr as host
+                host = opts.Addr
+            }
+            db = opts.DB
+        }
+    }
 	if host == "" {
 		host = "localhost"
 	}
@@ -249,16 +254,19 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
 	lastFlush := time.Now()
-	flush := func() {
-		if pubBuf.Len() == 0 {
-			return
-		}
-		s := pubBuf.String()
-		pubBuf.Reset()
-		if err := rdb.Publish(jobCtx, "stream:"+j.JobID, s).Err(); err != nil {
-			logging.Logger.Sugar().Warnf("publish: %v", err)
-		}
-	}
+    flush := func() {
+        if pubBuf.Len() == 0 {
+            return
+        }
+        s := pubBuf.String()
+        pubBuf.Reset()
+        // Publish with a short timeout to avoid wedging on stalled connections
+        pubCtx, pubCancel := context.WithTimeout(jobCtx, cfgpkg.RedisPubSubTimeout())
+        defer pubCancel()
+        if err := rdb.Publish(pubCtx, "stream:"+j.JobID, s).Err(); err != nil {
+            logging.Logger.Sugar().Warnf("publish: %v", err)
+        }
+    }
 	opts := llmservice.GenerateOptions{
 		Threads:     cfg.threads,
 		MaxTokens:   j.MaxTokens,

@@ -159,18 +159,18 @@ Takeaway: Fast wins like these keep the flock agile while the deeper refactors w
 - [ ] ROB-08 — Priority: Medium — Create parent directories before renaming in `modelupdate.UpdateAll` (`pkg/modelupdate/modelupdate.go:45`) so first-time downloads succeed on nested paths.
 - [x] ROB-09 — Priority: Medium — Reuse a shared Redis client inside `monitorModel.checkOnce` (`cmd/fluxibri/tui_monitor.go:93`) to cut connection churn every 3 seconds.
 - [ ] ROB-10 — Priority: Medium — Dial Retriever/Orchestrator with `grpc.DialContext` + timeout in `cmd/fluxibri/tui_monitor.go:108` to fail fast when services are offline.
-- [ ] ROB-11 — Priority: Low — Add light jitter to the monitor poll interval (`cmd/fluxibri/tui_monitor.go:47`) to avoid synchronized spikes when multiple terminals run.
-- [ ] ROB-12 — Priority: Medium — Swap `strings.Split` for `net.SplitHostPort` in `simpleworker.loadConfig` (`pkg/simpleworker/simpleworker.go:83`) to parse IPv6 Redis URLs correctly.
-- [ ] ROB-13 — Priority: Medium — Cache `workerutil.GPUNames` results (`pkg/workerutil/workerutil.go:64`) so hardware heartbeats skip repeated shell probes.
-- [ ] ROB-14 — Priority: Medium — Use `grpc.DialContext` with timeouts in `energy_manager.connectFetcher` (`cmd/energy_manager/main.go:98`) to avoid hanging when the orchestrator port is closed.
-- [ ] ROB-15 — Priority: Low — Default missing hash fields in `workerregistry.Info` (`pkg/workerregistry/workerregistry.go:58`) so empty maps do not return zero timestamps.
+- [x] ROB-11 — Priority: Low — Add light jitter to the monitor poll interval (`cmd/fluxibri/tui_monitor.go:47`) to avoid synchronized spikes when multiple terminals run.
+- [x] ROB-12 — Priority: Medium — Swap `strings.Split` for `net.SplitHostPort` in `simpleworker.loadConfig` (`pkg/simpleworker/simpleworker.go:83`) to parse IPv6 Redis URLs correctly.
+- [x] ROB-13 — Priority: Medium — Cache `workerutil.GPUNames` results (`pkg/workerutil/workerutil.go:64`) so hardware heartbeats skip repeated shell probes.
+- [x] ROB-14 — Priority: Medium — Use `grpc.DialContext` with timeouts in `energy_manager.connectFetcher` (`cmd/energy_manager/main.go:98`) to avoid hanging when the orchestrator port is closed.
+- [x] ROB-15 — Priority: Low — Default missing hash fields in `workerregistry.Info` (`pkg/workerregistry/workerregistry.go:58`) so empty maps do not return zero timestamps.
 - [x] ROB-16 — Priority: Medium — Decrement the active job counter when per-request service creation fails in `pkg/simpleworker/simpleworker.go:458` so dashboards stop reporting phantom load.
-- [ ] ROB-17 — Priority: Medium — When a resumed download receives HTTP 200 in `pkg/modelpull/pull.go:148`, truncate the destination before copying to avoid duplicating payloads on Range-blind servers.
-- [ ] ROB-18 — Priority: Low — Clamp `DecActiveJobs` to zero in `pkg/workerregistry/workerregistry.go:76` so mismatched ACK paths never push the counter negative.
-- [ ] ROB-19 — Priority: Medium — Wrap the Redis calls in `pkg/noderegistry/redis_registry.go:{34,69,133}` with short deadlines so a hung Redis instance cannot freeze registrations or listings indefinitely.
+- [x] ROB-17 — Priority: Medium — When a resumed download receives HTTP 200 in `pkg/modelpull/pull.go:148`, truncate the destination before copying to avoid duplicating payloads on Range-blind servers.
+- [x] ROB-18 — Priority: Low — Clamp `DecActiveJobs` to zero in `pkg/workerregistry/workerregistry.go:76` so mismatched ACK paths never push the counter negative.
+- [x] ROB-19 — Priority: Medium — Wrap the Redis calls in `pkg/noderegistry/redis_registry.go:{34,69,133}` with short deadlines so a hung Redis instance cannot freeze registrations or listings indefinitely.
 - [ ] ROB-20 — Priority: Low — Clean up `docker-compose.override.yml` and surface stderr when `composeExposeRetriever` fails (`cmd/fluxibri/main.go:196`) to keep reruns from inheriting a half-written override.
 - [ ] ROB-21 — Priority: Medium — After the PTY fallback relaunches via pipes, re-arm the `noOutputAfter` watchdog in `cmd/fluxibri/tui_ops.go:205` so we still detect silent child processes.
-- [ ] ROB-22 — Priority: Medium — Publish stream deltas with a short timeout context in `pkg/simpleworker/simpleworker.go:232` so a stalled Redis connection cannot wedge job completion.
+- [x] ROB-22 — Priority: Medium — Publish stream deltas with a short timeout context in `pkg/simpleworker/simpleworker.go:232` so a stalled Redis connection cannot wedge job completion.
 - [ ] ROB-23 — Priority: Low — Give the workerregistry helpers (`pkg/workerregistry/workerregistry.go:20`) per-call deadlines instead of `context.Background()` to bound Redis stalls.
 - [ ] ROB-24 — Priority: Low — When `Content-Length` is known in `pkg/modelpull/pull.go:173`, verify the copied byte count and retry or clean up if the server closes early.
 - [ ] ROB-25 — Priority: Low — Downgrade missing `docker compose` binaries to a friendly hint in `composeHasService` (`cmd/fluxibri/main.go:173`) so address detection guides operators instead of surfacing exec errors.

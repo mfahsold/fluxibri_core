@@ -5,12 +5,13 @@
 package workerregistry
 
 import (
-	"context"
-	"fmt"
-	"strconv"
-	"time"
+    "context"
+    "fmt"
+    "strings"
+    "strconv"
+    "time"
 
-	"github.com/redis/go-redis/v9"
+    "github.com/redis/go-redis/v9"
 )
 
 // Worker holds registration info.
@@ -70,19 +71,32 @@ func SetStatus(ctx context.Context, rdb *redis.Client, id, status string, ttl ti
 
 // Info retrieves the worker fields.
 func Info(ctx context.Context, rdb *redis.Client, id string) (Worker, error) {
-	vals, err := rdb.HGetAll(ctx, key(id)).Result()
-	if err != nil {
-		return Worker{}, err
-	}
-	jobs, _ := strconv.Atoi(vals["activeJobs"])
-	ts, _ := strconv.ParseInt(vals["lastUpdate"], 10, 64)
-	return Worker{
-		ModelClass: vals["modelClass"],
-		Addr:       vals["addr"],
-		Status:     vals["status"],
-		ActiveJobs: jobs,
-		LastUpdate: time.Unix(ts, 0),
-	}, nil
+    // Bound the call so stalled Redis does not hang callers
+    c, cancel := context.WithTimeout(ctx, 2*time.Second)
+    defer cancel()
+    vals, err := rdb.HGetAll(c, key(id)).Result()
+    if err != nil {
+        return Worker{}, err
+    }
+    jobs := 0
+    if v, ok := vals["activeJobs"]; ok && v != "" {
+        if n, err := strconv.Atoi(v); err == nil {
+            jobs = n
+        }
+    }
+    var ts int64
+    if v, ok := vals["lastUpdate"]; ok && v != "" {
+        ts, _ = strconv.ParseInt(v, 10, 64)
+    } else {
+        ts = time.Now().Unix()
+    }
+    return Worker{
+        ModelClass: vals["modelClass"],
+        Addr:       vals["addr"],
+        Status:     defaultStatus(vals["status"]),
+        ActiveJobs: jobs,
+        LastUpdate: time.Unix(ts, 0),
+    }, nil
 }
 
 func IncActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
@@ -94,9 +108,23 @@ func IncActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
 }
 
 func DecActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
-	pipe := rdb.Pipeline()
-	pipe.HIncrBy(ctx, key(id), "activeJobs", -1)
-	pipe.HSet(ctx, key(id), "lastUpdate", time.Now().Unix())
-	_, err := pipe.Exec(ctx)
-	return err
+    // decrement and clamp to zero if negative
+    pipe := rdb.Pipeline()
+    pipe.HIncrBy(ctx, key(id), "activeJobs", -1)
+    pipe.HSet(ctx, key(id), "lastUpdate", time.Now().Unix())
+    _, err := pipe.Exec(ctx)
+    if err != nil {
+        return err
+    }
+    if v, err := rdb.HGet(ctx, key(id), "activeJobs").Int(); err == nil && v < 0 {
+        return rdb.HSet(ctx, key(id), "activeJobs", 0).Err()
+    }
+    return nil
+}
+
+func defaultStatus(s string) string {
+    if strings.TrimSpace(s) == "" {
+        return "idle"
+    }
+    return s
 }

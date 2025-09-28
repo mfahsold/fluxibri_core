@@ -278,6 +278,16 @@ sanitize_env_local_empty_overrides
 migrate_legacy_model_paths
 ensure_hf_token_env
 
+warn_missing_redis_password() {
+  # Warn when Redis has no password configured, as fresh clones often forget it.
+  # The dev stack will start and tests will pass, but it is insecure.
+  if [[ -z "${REDIS_PASSWORD:-}" ]]; then
+    flux_log_warn "REDIS_PASSWORD is unset; local Redis will run without authentication. Set REDIS_PASSWORD in .env to secure your dev stack."
+  fi
+}
+
+warn_missing_redis_password
+
 install_packages() {
   local manager="$1"; shift || true
   local -a pkgs=("$@")

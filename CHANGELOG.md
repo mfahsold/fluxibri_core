@@ -8,9 +8,27 @@ updated: 2025-09-27
 
 ## [Unreleased]
 
+- Fixed: Add jitter to TUI monitor poll interval to avoid synchronized spikes when multiple terminals run. (`cmd/fluxibri/tui_monitor.go`) (ROB-11, Refs AGENTS.md)
+- Fixed: Parse Redis addresses with `net.SplitHostPort` in `simpleworker.loadConfig` to support IPv6 URLs; default port preserved when missing. (`pkg/simpleworker/simpleworker.go`) (ROB-12, Refs AGENTS.md)
+- Fixed: Cache `workerutil.GPUNames` results to avoid repeated shell probes on heartbeats. (`pkg/workerutil/workerutil.go`) (ROB-13, Refs AGENTS.md)
+- Fixed: Use `grpc.DialContext` with timeouts in energy manager to avoid hangs on closed ports. (`cmd/energy_manager/main.go`) (ROB-14, Refs AGENTS.md)
+- Fixed: Default missing fields in `workerregistry.Info` and avoid epoch-zero timestamps; clamp `DecActiveJobs` counters to zero. (`pkg/workerregistry/workerregistry.go`) (ROB-15, ROB-18, Refs AGENTS.md)
+- Fixed: Truncate destination on resumed downloads that return HTTP 200 to prevent duplicate payloads on Range-blind servers. (`pkg/modelpull/pull.go`) (ROB-17, Refs AGENTS.md)
+- Fixed: Apply short deadlines to Redis calls in the NodeRegistry to bound stalls during register/list/hardware ops. (`pkg/noderegistry/redis_registry.go`) (ROB-19, Refs AGENTS.md)
+- Fixed: Publish token stream deltas with a short timeout to avoid wedging on stalled Redis connections. (`pkg/simpleworker/simpleworker.go`) (ROB-22, Refs AGENTS.md)
+
+- Docs: Add a small Warp‑Core docs index to improve discoverability and avoid duplication across concept notes. No behavior changes. (`docs/technical/warp_core/README.md`) (Refs AGENTS.md)
+- Docs: Clarify the docs agent pointer and explicitly note the front‑matter exception for generated references. (`docs/AGENTS.md`) (Refs AGENTS.md)
+
 - Changed: Quickstart improves first-run experience on fresh clones. The prepare phase now auto-runs `fluxibri install --yes` when strict checks fail (unless `--no-install` is set), and the orchestrator prints a clear failure summary with the phase name and the log path. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/quickstart.sh`) (Refs AGENTS.md)
 
 - Fixed: Reduce tracked noise by extending `.gitignore` to cover `.cache/`, `devstack_error.log`, and local binaries `warpbench`/`warpclient`. Ask Git to untrack already-committed artefacts with `git rm --cached`. (`.gitignore`) (Refs AGENTS.md)
+
+- Fixed: Orchestrator policy bridge added to resolve undefined symbols and map energy mode + role to scheduler requirements. (`pkg/orchestrator/policy.go`, `pkg/orchestrator/scheduler.go`) (Refs AGENTS.md)
+
+- Fixed: Quickstart stack image build now passes the host architecture to `fluxibri install stack` (`--platform linux/$GOARCH`) to avoid QEMU emulation crashes with Go 1.25 on ARM. Also removed unsupported `-mno-dotprod/-mno-i8mm` flags from the `llama-build` Docker stage, relying on CMake feature toggles instead. (`scripts/quickstart/build.sh`, `infra/docker/llama_build/Dockerfile`) (Refs AGENTS.md)
+
+- Changed: Quickstart prepare and TUI preflight warn when `REDIS_PASSWORD` is unset so fresh clones don’t run Redis without authentication unknowingly (mirrors the HF token hint). (`scripts/quickstart/prepare.sh`, `scripts/checks/tui_preflight.sh`) (Refs AGENTS.md)
 
 - Changed: Node registry entries now advertise supported inference backends, workers derive the list from the new `NODE_BACKENDS` env var, and the orchestrator selects the best available backend per energy mode while avoiding incompatible nodes. (`pkg/backends`, `pkg/noderegistry/*`, `pkg/simpleworker/*`, `pkg/orchestrator/*`, `cmd/orchestrator/main_test.go`, `tests/smoke_helpers.go`, docs) (Refs AGENTS.md)
 

@@ -20,7 +20,9 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
     export CCACHE_DIR=/opt/llama-ccache; \
     build_root="/opt/llama-build/${TARGETARCH:-$(uname -m)}"; \
     if [ "${TARGETARCH}" = "arm64" ]; then \
-        export CFLAGS="-march=armv8-a -mno-dotprod -mno-i8mm"; \
+        # Keep instruction set generic to maximize compatibility; feature
+        # toggles are handled via CMake (LLAMA_ARM_DOTPROD/I8MM) already.
+        export CFLAGS="-march=armv8-a"; \
         export CXXFLAGS="$CFLAGS"; \
     fi; \
     cmake -DLLAMA_NATIVE=OFF ${LLAMA_CMAKE_ARGS:--DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF} \
