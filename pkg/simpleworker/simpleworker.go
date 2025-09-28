@@ -15,7 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
+    "time"
+    "runtime"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
@@ -161,7 +162,20 @@ func loadConfig(opt Options) config {
 			db = n
 		}
 	}
-	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
+    threads, explicitThreads := workerutil.WorkerThreadCount("WORKER_THREADS")
+    if !explicitThreads {
+        mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+        if mode == "eco" || mode == "balanced" {
+            max := runtime.NumCPU()
+            if threads < max {
+                logging.Logger.Sugar().Infow("energy mode capped worker threads",
+                    "mode", mode,
+                    "threads", threads,
+                    "cpus", max,
+                )
+            }
+        }
+    }
 	consumer := os.Getenv("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
@@ -217,11 +231,33 @@ func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
 	jobCtx := ctx
 	var cancel context.CancelFunc
-	if j.Timeout > 0 {
-		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
-	} else {
-		jobCtx, cancel = context.WithTimeout(ctx, cfgpkg.JobTimeout())
-	}
+    if j.Timeout > 0 {
+        jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
+    } else {
+        // Optional auto-scaling of job timeout based on requested max_tokens
+        // and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
+        timeout := cfgpkg.JobTimeout()
+        if os.Getenv("JOB_TIMEOUT_AUTO") == "1" {
+            // default targets: 15 tps, +5s overhead
+            tps := 15.0
+            if v := strings.TrimSpace(os.Getenv("WORKER_TARGET_TPS")); v != "" {
+                if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
+                    tps = f
+                }
+            }
+            tokens := j.MaxTokens
+            if tokens <= 0 {
+                tokens = cfgpkg.DefaultMaxTokens()
+            }
+            // Compute seconds required and add small overhead
+            secs := (float64(tokens) / tps) + 5.0
+            d := time.Duration(secs*1000.0) * time.Millisecond
+            if d > timeout {
+                timeout = d
+            }
+        }
+        jobCtx, cancel = context.WithTimeout(ctx, timeout)
+    }
 	defer cancel()
 
 	start := time.Now()

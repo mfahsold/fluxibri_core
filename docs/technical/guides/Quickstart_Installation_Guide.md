@@ -96,6 +96,22 @@ Quickstart erkennt die Host‑Architektur und passt Build‑Parameter zentral an
 
 Overrides bleiben erhalten: gesetzte Umgebungsvariablen haben Vorrang vor den Quickstart‑Defaults. Die Werte gelten für den aktuellen Lauf und werden bei Bedarf in den Build‑Schritten weitergereicht (CMake/Pkg‑Config für llama.cpp).
 
+## Performance‑Tuning (CPU & Timeouts)
+
+- Volle CPU‑Nutzung:
+  - `WORKER_THREADS=$(nproc)` explizit setzen oder `ENERGY_MODE` leer/`balanced` wählen.
+  - Worker setzt automatisch `GOMAXPROCS`, `OMP_NUM_THREADS`, `GGML_N_THREADS` sowie `OMP_PROC_BIND=close`, `OMP_PLACES=cores`.
+- Schnellere Wiederholungen: `ENABLE_KV_CACHE=1` aktiviert den KV‑Cache.
+- Streaming‑Flush: Für weniger Overhead `STREAM_FLUSH_INTERVAL_MS=200` und `STREAM_FLUSH_CHARS=128` testen.
+- Timeouts skalieren: `JOB_TIMEOUT_AUTO=1` + optional `WORKER_TARGET_TPS=20` (Standard 15). Die dynamische Berechnung erhöht das Job‑Timeout je nach `max_tokens` (+5s Puffer) und fällt nie unter `JOB_TIMEOUT_SEC`.
+
+## Chat‑Speicher (Redis)
+
+Wenn Clients `conversation_id` an `/v1/chat/completions` senden, speichert der API‑Server Chat‑Turns in Redis und stellt die letzten Nachrichten als kompakten Prompt‑Vorspann wieder her.
+
+- `CHAT_TTL_SEC` – Lebensdauer der History (Default 86400).
+- `CHAT_HISTORY_MAX` – Anzahl gespeicherter Nachrichten pro Conversation (Default 30; neueste bleiben).
+
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 
 ```bash

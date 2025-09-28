@@ -36,6 +36,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	"github.com/redis/go-redis/v9"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
@@ -109,10 +110,11 @@ type chatMessage struct {
 }
 
 type chatRequest struct {
-	Messages    []chatMessage `json:"messages"`
-	Stream      bool          `json:"stream"`
-	MaxTokens   int           `json:"max_tokens"`
-	Temperature float32       `json:"temperature"`
+    Messages    []chatMessage `json:"messages"`
+    Stream      bool          `json:"stream"`
+    MaxTokens   int           `json:"max_tokens"`
+    Temperature float32       `json:"temperature"`
+    ConversationID string     `json:"conversation_id,omitempty"`
 }
 
 type audioRequest struct {
@@ -153,6 +155,13 @@ func RunE() error {
 
 	if err := config.LoadAll(); err != nil {
 		return fmt.Errorf("load config: %w", err)
+	}
+
+	// Optional Redis client for chat memory
+	var rdb *redis.Client
+	if opts, err := config.RedisOptions(); err == nil && opts != nil {
+		rdb = redis.NewClient(opts)
+		defer func() { if rdb != nil { _ = rdb.Close() } }()
 	}
 
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
@@ -318,6 +327,12 @@ func RunE() error {
 			if role == "" {
 				role = "user"
 			}
+			// apply chat memory when a conversation_id is present
+			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
+				if hist := buildHistoryPrompt(rdb, req.ConversationID); hist != "" {
+					prompt = hist + "\n" + prompt
+				}
+			}
 			gReq := &pb.GenerateRequest{
 				Prompt:      prompt,
 				MaxTokens:   int32(req.MaxTokens),
@@ -336,24 +351,32 @@ func RunE() error {
 				ctx.Response.Header.Set("Content-Type", "text/event-stream")
 				ctx.Response.Header.Set("Cache-Control", "no-cache")
 
+				var acc strings.Builder
 				ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
 					for {
 						res, err := stream.Recv()
 						if err != nil {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
 							w.Flush()
+							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
+								persistChatTurn(rdb, req.ConversationID, last.Content, acc.String())
+							}
 							return
 						}
+						if t := res.GetOutputText(); t != "" {
+							acc.WriteString(t)
+						}
 						payload, _ := json.Marshal(map[string]any{
-							"choices": []map[string]any{
-								{"delta": map[string]string{"content": res.GetOutputText()}},
-							},
+							"choices": []map[string]any{{"delta": map[string]string{"content": res.GetOutputText()}}},
 						})
 						fmt.Fprintf(w, "data: %s\n\n", payload)
 						w.Flush()
 						if res.GetEos() {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
 							w.Flush()
+							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
+								persistChatTurn(rdb, req.ConversationID, last.Content, acc.String())
+							}
 							return
 						}
 					}
@@ -374,6 +397,9 @@ func RunE() error {
 					"finish_reason": "stop",
 					"index":         0,
 				}},
+			}
+			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
+				persistChatTurn(rdb, req.ConversationID, last.Content, res.GetOutputText())
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
@@ -562,6 +588,78 @@ func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message s
 	ctx.Response.Header.SetContentType("application/json")
 	ctx.Response.Header.Set("Cache-Control", "no-store")
 	ctx.Response.SetBody(body)
+}
+
+// buildHistoryPrompt reads recent chat messages from Redis and formats them
+// into a lightweight conversation preamble for LLM prompts.
+func buildHistoryPrompt(rdb *redis.Client, convID string) string {
+    if rdb == nil || strings.TrimSpace(convID) == "" {
+        return ""
+    }
+    key := "chat:" + convID + ":msgs"
+    max := 30
+    if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+        if n, err := strconv.Atoi(v); err == nil && n > 0 {
+            max = n
+        }
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+    defer cancel()
+    vals, err := rdb.LRange(ctx, key, -int64(max), -1).Result()
+    if err != nil || len(vals) == 0 {
+        return ""
+    }
+    var b strings.Builder
+    b.Grow(256)
+    b.WriteString("System: You are the Fluxibri Assistant.\n")
+    for _, v := range vals {
+        var m chatMessage
+        if json.Unmarshal([]byte(v), &m) != nil || m.Content == "" {
+            continue
+        }
+        role := m.Role
+        if role == "" { role = "user" }
+        b.WriteString(strings.Title(role))
+        b.WriteString(": ")
+        b.WriteString(m.Content)
+        b.WriteByte('\n')
+    }
+    return b.String()
+}
+
+// persistChatTurn appends the user and assistant messages to the Redis chat
+// list for the given conversation id and applies TTL + size trimming.
+func persistChatTurn(rdb *redis.Client, convID, user, assistant string) {
+    if rdb == nil || strings.TrimSpace(convID) == "" {
+        return
+    }
+    key := "chat:" + convID + ":msgs"
+    ttl := 86400
+    if v := strings.TrimSpace(os.Getenv("CHAT_TTL_SEC")); v != "" {
+        if n, err := strconv.Atoi(v); err == nil && n > 0 {
+            ttl = n
+        }
+    }
+    max := 30
+    if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+        if n, err := strconv.Atoi(v); err == nil && n > 0 {
+            max = n
+        }
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+    defer cancel()
+    pipe := rdb.TxPipeline()
+    if strings.TrimSpace(user) != "" {
+        urec, _ := json.Marshal(chatMessage{Role: "user", Content: user})
+        pipe.RPush(ctx, key, string(urec))
+    }
+    if strings.TrimSpace(assistant) != "" {
+        arec, _ := json.Marshal(chatMessage{Role: "assistant", Content: assistant})
+        pipe.RPush(ctx, key, string(arec))
+    }
+    pipe.LTrim(ctx, key, -int64(max), -1)
+    pipe.Expire(ctx, key, time.Duration(ttl)*time.Second)
+    _, _ = pipe.Exec(ctx)
 }
 
 func main() {

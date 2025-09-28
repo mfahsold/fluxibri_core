@@ -85,13 +85,22 @@ func CapThreadsByEnergyMode(threads int, explicit bool) int {
 // ApplyThreadHints propagates the resolved thread count to Go and native
 // backend hints so CPU bound backends behave predictably.
 func ApplyThreadHints(threads int) {
-	if threads <= 0 {
-		threads = runtime.NumCPU()
-	}
-	runtime.GOMAXPROCS(threads)
-	val := strconv.Itoa(threads)
-	_ = os.Setenv("OMP_NUM_THREADS", val)
-	_ = os.Setenv("GGML_N_THREADS", val)
+    if threads <= 0 {
+        threads = runtime.NumCPU()
+    }
+    runtime.GOMAXPROCS(threads)
+    val := strconv.Itoa(threads)
+    _ = os.Setenv("OMP_NUM_THREADS", val)
+    _ = os.Setenv("GGML_N_THREADS", val)
+    // Provide sensible OpenMP defaults to improve CPU utilisation and reduce
+    // cross‑core migration on NUMA/SMP systems. These are safe no‑ops on
+    // platforms without OpenMP runtimes.
+    if os.Getenv("OMP_PROC_BIND") == "" {
+        _ = os.Setenv("OMP_PROC_BIND", "close")
+    }
+    if os.Getenv("OMP_PLACES") == "" {
+        _ = os.Setenv("OMP_PLACES", "cores")
+    }
 }
 
 // ExponentialBackoff helps throttle retries without hammering Redis when

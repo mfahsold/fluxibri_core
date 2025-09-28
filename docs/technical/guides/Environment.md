@@ -68,6 +68,23 @@ test settings.
 
 **Takeaway:** run `NO_DOTENV=1 go test ./...` to keep tests predictable.
 
+### Performance & Timeouts
+
+- `WORKER_THREADS` — override CPU threads used by workers. Defaults to logical cores; `ENERGY_MODE=eco|balanced` caps threads unless explicitly set.
+- `ENABLE_KV_CACHE=1` — keep KV cache warm for faster repeated prompts.
+- `JOB_TIMEOUT_SEC` — default per‑job timeout (seconds). Default: 60.
+- `JOB_TIMEOUT_AUTO=1` — enable dynamic timeout scaling from `max_tokens` and `WORKER_TARGET_TPS` (default 15). Adds a +5s margin and never reduces below `JOB_TIMEOUT_SEC`.
+- `WORKER_TARGET_TPS` — hint for timeout autoscaling (tokens/second). Default: 15.
+- `STREAM_FLUSH_INTERVAL_MS` / `STREAM_FLUSH_CHARS` — tune streaming flush cadence.
+- OpenMP defaults — the worker exports `OMP_NUM_THREADS`, plus `OMP_PROC_BIND=close` and `OMP_PLACES=cores` to reduce thread migration on SMP/NUMA.
+
+### Chat memory
+
+The API server can persist conversational context in Redis when clients pass a `conversation_id` to `/v1/chat/completions`.
+
+- `CHAT_TTL_SEC` — TTL of chat history per conversation (default 86400).
+- `CHAT_HISTORY_MAX` — limit of stored messages per conversation (default 30; newest kept).
+
 ## Redis
 *A quick wingbeat steadies our caches.*
 
