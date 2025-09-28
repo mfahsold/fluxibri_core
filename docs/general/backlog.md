@@ -31,6 +31,18 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] PERF-14 — Pool temporary LLM services so cache misses stop reloading models per job in `pkg/simpleworker/simpleworker.go:503` and `cmd/worker_big/main.go:311`; reuse warmed services per backend instead.
 - [x] PERF-15 — Let the voice worker adopt consumer groups + adaptive batching so Redis IDs ack immediately, jobs stream promptly, and idle loops stop spinning at 1 Hz when `jobs.voice` is empty (`pkg/voiceworker/worker.go:94`).
 
+### Context & Quality
+- [ ] CTX-16 — Cross‑Encoder reranking for Top‑N results (provider plug‑in: llama‑server `/v1/rerank` or local tiny models). Expose latency/energy deltas in metrics.
+- [ ] CTX-18 — DRAGIN loop integration for Ask path: use `pkg/deepresearch.Planner` to merge backchannel snippets when `ENABLE_BACKCHANNEL=1`.
+- [ ] CTX-20 — Pyramid context template: clarify background → specifics and include a short rationale/example per snippet in the default `SYSTEM_PROMPT`.
+- [ ] CTX-21 — Context isolation per specialized agent; store per‑role memories to avoid cross‑contamination.
+- [ ] CTX-22 — Tool routing: minimal per‑role tool whitelist (keep orchestration simple; document defaults).
+
+### Inference Acceleration
+- [ ] INF-10 — Speculative decoding (draft model / MTP) behind a feature flag; test with `llama.cpp` and vLLM.
+- [ ] INF-11 — Dynamic batching: evaluate vLLM serving path vs. lightweight in‑process bundling for Redis streams.
+- [ ] PERF-22 — GPU pipelining: pinned host buffers and async CUDA streams to overlap JPEG/FFT decode and refine kernels in Warp‑Core.
+
 ## Warp-Core Implementation Roadmap
 *A focused hover keeps the warp engine aligned with reality.*
 
