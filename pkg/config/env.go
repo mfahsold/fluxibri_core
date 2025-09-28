@@ -342,17 +342,24 @@ var envLoaded bool
 // exports the variables. Existing environment settings take precedence.
 // The function also persists CGO flags under local_env/.
 func LoadEnv() error {
-	base, err := godotenv.Read(".env")
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if base == nil {
-		base = map[string]string{}
-	}
-	overlay, err := godotenv.Read(".env.local")
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
+    // Honour NO_DOTENV in the same way as config.Load(): when set, skip reading
+    // .env and .env.local entirely so tests and callsites using t.Setenv or
+    // process-level overrides are not surprised by repo defaults.
+    var base, overlay map[string]string
+    if os.Getenv("NO_DOTENV") == "" {
+        var err error
+        base, err = godotenv.Read(".env")
+        if err != nil && !os.IsNotExist(err) {
+            return err
+        }
+        overlay, err = godotenv.Read(".env.local")
+        if err != nil && !os.IsNotExist(err) {
+            return err
+        }
+    }
+    if base == nil {
+        base = map[string]string{}
+    }
 	// merge base -> overlay
 	vars := map[string]string{}
 	for k, v := range base {

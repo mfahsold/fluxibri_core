@@ -8,6 +8,11 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
+- Docs: Quickstart and SmokeTests corrected to match the CLI and scripts (context_builder invocation; docs index path), and fixed missing front matter in `docs/general/status/README.md`. (Refs AGENTS.md)
+- Docs/Backlog: Added a backlog item to implement `devstack` docs index regeneration (`gen_doc_index`) and marked related doc cleanups as completed. (Refs AGENTS.md)
+
+- Fixed: `config.LoadEnv()` now honours `NO_DOTENV=1` (matching `config.Load()`), skipping `.env`/`.env.local` so quick tests don’t pick up TLS variables written by Quickstart; this unblocks `cmd/api_server` tests when a self-signed bundle exists. (`pkg/config/env.go`, docs) (Refs AGENTS.md)
+
 - Changed: Warp-Core now persists chroma residuals as NV12 MP4 shards with checksum/backups, supports GPU-assisted refinement with adaptive τ and optional IVF/PQ search, and exports energy hints/telemetry plus the `warpbench` CLI for recall+Tokens/Joule tracking. (`pkg/warpstore`, `pkg/retriever`, `pkg/metrics`, `cmd/warpbench`, `proto/fluxibri/orchestrator/grpc_api.proto`) (Refs AGENTS.md)
 
 - Fixed: Quiet idle worker DEBUG logs by skipping empty Redis stream batches so consoles stay readable when no jobs are available. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)

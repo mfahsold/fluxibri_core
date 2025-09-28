@@ -35,8 +35,10 @@ fluxibri devstack
 
 # Use `fluxibri up` next time when the images are already built
 
-# confirm docs_index.json exists
-ls -l docs_index.json
+# confirm docs index exists (embedded for the desktop viewer)
+ls -l pkg/docsdata/docs_index.json
+# Optional: (re)generate a fresh docs index locally for tools
+# GOWORK=off go run ./cmd/gen_doc_index --docs ./docs --out ./docs_index.json
 
 # check the retriever log or start the service
 if [ -f logs/fluxi.log ]; then

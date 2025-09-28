@@ -338,7 +338,7 @@ Customer: "Thanks, variant B14 works; A12 fails intermittently."
 Resolution:
 Patched label template; confirmed stable.
 ```
-Das Beispiel zeigt, wie `fluxibri prompt` den Verlauf mitsamt Resolution aufbereitet. Wiederholte Meldungen wie `predict error: decode prompt: 1` in `pkg/simpleworker` deuten auf ein inkompatibles Prompt-Format oder ein korruptes Modell hin. Führen Sie den Kontext-Builder erneut aus (`./context_builder --rebuild`) und stellen Sie sicher, dass das Worker-Modell zum aktuell gewählten Backend passt.
+Das Beispiel zeigt, wie `fluxibri prompt` den Verlauf mitsamt Resolution aufbereitet. Wiederholte Meldungen wie `predict error: decode prompt: 1` in `pkg/simpleworker` deuten auf ein inkompatibles Prompt-Format oder ein korruptes Modell hin. Führen Sie den Kontext-Builder erneut aus (z. B. via `go run ./cmd/context_builder --rebuild`) und stellen Sie sicher, dass das Worker‑Modell zum aktuell gewählten Backend passt. Alternativ wärmt `fluxibri up` bzw. `fluxibri devstack` den Index automatisch an.
 
 > Hinweis (Build ≥ 2025‑09‑28): Die Worker bereinigen den llama.cpp-KV-Cache inzwischen automatisch vor jeder Anfrage. Aktualisieren Sie die Binaries mit `./scripts/quickstart.sh --build-only`, falls der Fehler noch aus einer älteren Installation stammt.
 
@@ -349,7 +349,7 @@ Das Beispiel zeigt, wie `fluxibri prompt` den Verlauf mitsamt Resolution aufbere
   echo "FLUXIBRI_RETRIEVER_TOPK=2" >> .env.local
   ./fluxibri up
   ```
-  Der CLI‑Aufruf `./fluxibri prompt ...` nutzt dann `TopK=2`, sofern kein expliziter Wert übergeben wird.
+  Der Retriever verwendet dann `TopK=2`, sofern kein expliziter Wert übergeben wird (Anfragen ohne explizites `top_k` fallen auf diesen Standard zurück).
 
 - Warp‑Core Flags (Aliases unterstützt):
   - Refinement aktivieren: `WARP_REFINE=1` (Alias: `WARP_REFINE_ENABLED=1`)
