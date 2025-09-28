@@ -369,6 +369,64 @@ func TestStreamFlushChars(t *testing.T) {
 	}
 }
 
+func TestStreamProgressInterval(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if StreamProgressInterval() != 3*time.Second {
+		t.Fatalf("expected default 3s interval, got %v", StreamProgressInterval())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_PROGRESS_INTERVAL_MS", "1500")
+	Load()
+	if StreamProgressInterval() != 1500*time.Millisecond {
+		t.Fatalf("expected 1.5s interval, got %v", StreamProgressInterval())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_PROGRESS_INTERVAL_MS", "10")
+	Load()
+	if StreamProgressInterval() != 250*time.Millisecond {
+		t.Fatalf("expected floor at 250ms, got %v", StreamProgressInterval())
+	}
+}
+
+func TestStreamProgressTokens(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if StreamProgressTokens() != 80 {
+		t.Fatalf("expected default 80 tokens, got %d", StreamProgressTokens())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_PROGRESS_TOKENS", "200")
+	Load()
+	if StreamProgressTokens() != 200 {
+		t.Fatalf("expected 200 tokens, got %d", StreamProgressTokens())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_PROGRESS_TOKENS", "-5")
+	Load()
+	if StreamProgressTokens() != 80 {
+		t.Fatalf("expected default when <=0, got %d", StreamProgressTokens())
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("STREAM_PROGRESS_TOKENS", "8")
+	Load()
+	if StreamProgressTokens() != 16 {
+		t.Fatalf("expected floor at 16, got %d", StreamProgressTokens())
+	}
+}
+
 func TestGRPCCertFileEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

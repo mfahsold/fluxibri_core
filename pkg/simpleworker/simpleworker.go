@@ -220,6 +220,12 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	defer cancel()
 
 	start := time.Now()
+	publishStatus(jobCtx, rdb, j.JobID, "GENERATING", map[string]any{
+		"queue":       cfg.queue,
+		"max_tokens":  j.MaxTokens,
+		"temperature": j.Temperature,
+		"role":        j.Role,
+	})
 	logging.Logger.Sugar().Infow("generation started",
 		"job_id", j.JobID,
 		"queue", cfg.queue,
@@ -260,10 +266,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	builder.Grow(len(j.Prompt) + 512)
 	flushInterval := cfgpkg.StreamFlushInterval()
 	flushChars := cfgpkg.StreamFlushChars()
+	progressInterval := cfgpkg.StreamProgressInterval()
+	progressTokens := cfgpkg.StreamProgressTokens()
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
 	lastFlush := time.Now()
 	lastProgressLog := start
+	lastProgressTokens := 0
 	var emittedTokens int
 	flush := func() {
 		if pubBuf.Len() == 0 {
@@ -305,13 +314,31 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			flush()
 			lastFlush = time.Now()
 		}
-		if time.Since(lastProgressLog) >= time.Second {
+		logNow := time.Since(lastProgressLog) >= progressInterval
+		if !logNow && emittedTokens-lastProgressTokens >= progressTokens {
+			logNow = true
+		}
+		if logNow {
+			elapsed := time.Since(start)
+			deltaTokens := emittedTokens - lastProgressTokens
+			deltaMs := time.Since(lastProgressLog).Milliseconds()
+			var rate float64
+			if deltaMs > 0 && deltaTokens >= 0 {
+				rate = float64(deltaTokens) * 1000 / float64(deltaMs)
+			}
 			logging.Logger.Sugar().Infow("generation streaming",
 				"job_id", j.JobID,
 				"tokens", emittedTokens,
-				"elapsed_ms", time.Since(start).Milliseconds(),
+				"elapsed_ms", elapsed.Milliseconds(),
+				"delta_tokens", deltaTokens,
+				"rate_tps", rate,
 			)
+			publishStatus(jobCtx, rdb, j.JobID, "PROGRESS", map[string]any{
+				"tokens":     emittedTokens,
+				"elapsed_ms": elapsed.Milliseconds(),
+			})
 			lastProgressLog = time.Now()
+			lastProgressTokens = emittedTokens
 		}
 		return true
 	})
@@ -323,6 +350,11 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			"duration_ms", time.Since(start).Milliseconds(),
 			"tokens", emittedTokens,
 		)
+		publishStatus(ctx, rdb, j.JobID, "FAILED", map[string]any{
+			"error":       err.Error(),
+			"duration_ms": time.Since(start).Milliseconds(),
+			"tokens":      emittedTokens,
+		})
 		return
 	}
 	// final flush
@@ -343,6 +375,33 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		"duration_ms", time.Since(start).Milliseconds(),
 		"tokens", emittedTokens,
 	)
+	publishStatus(ctx, rdb, j.JobID, "COMPLETED", map[string]any{
+		"duration_ms": time.Since(start).Milliseconds(),
+		"tokens":      emittedTokens,
+	})
+}
+
+// publishStatus sends a small JSON blob to status:<job_id> so clients can
+// observe worker progress without scraping logs. Best-effort: errors are logged
+// at debug level and otherwise ignored to avoid interfering with the hot path.
+func publishStatus(ctx context.Context, rdb *redis.Client, jobID, event string, extra map[string]any) {
+	if jobID == "" || rdb == nil {
+		return
+	}
+	m := map[string]any{
+		"event":  strings.ToUpper(strings.TrimSpace(event)),
+		"job_id": jobID,
+		"ts":     time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	b, _ := json.Marshal(m)
+	pubCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+	defer cancel()
+	if err := rdb.Publish(pubCtx, "status:"+jobID, string(b)).Err(); err != nil {
+		logging.Logger.Sugar().Debugf("status publish: %v", err)
+	}
 }
 
 // Run starts the worker loop with the given options.
@@ -577,6 +636,20 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			"source", source,
 		)
 	}
+	ackMessages := func(ids ...string) {
+		if len(ids) == 0 {
+			return
+		}
+		ackCtx, cancelAck := context.WithTimeout(context.Background(), cfgpkg.RedisPubSubTimeout())
+		defer cancelAck()
+		if _, err := rdb.XAck(ackCtx, cfg.queue, group, ids...).Result(); err != nil {
+			logging.Logger.Sugar().Warnw("ack failed",
+				"queue", cfg.queue,
+				"ids", ids,
+				"error", err,
+			)
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -607,9 +680,23 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				continue
 			}
 			msg := msgs[0]
-			val, ok := msg.Values["data"].(string)
-			if !ok {
-				rdb.XAck(ctx, cfg.queue, group, id)
+			var val string
+			if raw, ok := msg.Values["data"]; ok {
+				switch v := raw.(type) {
+				case string:
+					val = v
+				case []byte:
+					val = string(v)
+				default:
+					logging.Logger.Sugar().Warnw("pending entry unexpected data type",
+						"queue", cfg.queue,
+						"entry_id", msg.ID,
+						"type", fmt.Sprintf("%T", raw),
+					)
+				}
+			}
+			if val == "" {
+				ackMessages(id)
 				logging.Logger.Sugar().Warnw("pending entry missing data",
 					"queue", cfg.queue,
 					"entry_id", msg.ID,
@@ -618,22 +705,23 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			}
 			var j job
 			if json.Unmarshal([]byte(val), &j) != nil || j.JobID == "" {
-				rdb.XAck(ctx, cfg.queue, group, id)
+				ackMessages(id)
 				continue
 			}
 			logJobClaim("claim-pending", j)
+			publishStatus(ctx, rdb, j.JobID, "CLAIMED", map[string]any{"queue": cfg.queue, "consumer": cfg.consumer})
 			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 			pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 			svc, svcErr := getService(pref)
 			if svcErr != nil {
 				logging.Logger.Sugar().Errorf("model load: %v", svcErr)
-				rdb.XAck(ctx, cfg.queue, group, id)
+				ackMessages(id)
 				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 				continue
 			}
 			handleJob(ctx, rdb, svc, cfg, j)
 			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-			rdb.XAck(ctx, cfg.queue, group, id)
+			ackMessages(id)
 			logging.Logger.Sugar().Debugw("job ack",
 				"job_id", j.JobID,
 				"queue", cfg.queue,
@@ -683,12 +771,24 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			pending = false
 			continue
 		}
+		totalMessages := 0
+		for _, strm := range res {
+			totalMessages += len(strm.Messages)
+		}
+		if totalMessages == 0 {
+			pending = false
+			continue
+		}
 		logging.Logger.Sugar().Debugw("stream read",
 			"queue", cfg.queue,
-			"count", len(res),
+			"streams", len(res),
+			"messages", totalMessages,
 			"pending", pending,
 		)
 		for _, strm := range res {
+			if len(strm.Messages) == 0 {
+				continue
+			}
 			logging.Logger.Sugar().Debugw("stream batch",
 				"queue", cfg.queue,
 				"stream", strm.Stream,
@@ -697,13 +797,31 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			// batch acknowledgements for this page to reduce round-trips
 			var ackIDs []string
 			for _, msg := range strm.Messages {
-				val, ok := msg.Values["data"].(string)
-				if !ok {
-					ackIDs = append(ackIDs, msg.ID)
-					continue
+				var val string
+				if raw, ok := msg.Values["data"]; ok {
+					switch v := raw.(type) {
+					case string:
+						val = v
+					case []byte:
+						val = string(v)
+					default:
+						logging.Logger.Sugar().Warnw("stream entry unexpected data type",
+							"queue", cfg.queue,
+							"entry_id", msg.ID,
+							"type", fmt.Sprintf("%T", raw),
+						)
+					}
 				}
-				var j job
-				if err := json.Unmarshal([]byte(val), &j); err != nil {
+			if val == "" {
+				logging.Logger.Sugar().Warnw("stream entry missing data",
+					"queue", cfg.queue,
+					"entry_id", msg.ID,
+				)
+				ackIDs = append(ackIDs, msg.ID)
+				continue
+			}
+			var j job
+			if err := json.Unmarshal([]byte(val), &j); err != nil {
 					logging.Logger.Sugar().Warnw("invalid job payload",
 						"queue", cfg.queue,
 						"entry_id", msg.ID,
@@ -725,6 +843,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					"queue", cfg.queue,
 				)
 				logJobClaim("stream", j)
+				publishStatus(ctx, rdb, j.JobID, "CLAIMED", map[string]any{"queue": cfg.queue, "consumer": cfg.consumer})
 				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 				pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 				svc, svcErr := getService(pref)
@@ -740,7 +859,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			}
 			if len(ackIDs) > 0 {
 				// Acknowledge all processed messages in one call
-				rdb.XAck(ctx, cfg.queue, group, ackIDs...)
+				ackMessages(ackIDs...)
 				logging.Logger.Sugar().Debugw("job ack",
 					"job_ids", ackIDs,
 					"queue", cfg.queue,

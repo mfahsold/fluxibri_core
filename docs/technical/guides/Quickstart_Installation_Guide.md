@@ -479,6 +479,20 @@ curl http://localhost:8000/metrics
 curl http://localhost:8100/health
 ```
 
+### Job-Status in Echtzeit beobachten
+
+Während der Entwicklung können Sie den Fortschritt einzelner Jobs live verfolgen. Der Worker/Orchestrator veröffentlicht Statusereignisse auf `status:<job_id>`.
+
+```bash
+# Kompakte Anzeige per CLI-Helfer
+./fluxibri status <job_id>
+
+# Alternativ rohes JSON via redis-cli
+redis-cli -p "$REDIS_PORT" -a "$REDIS_PASSWORD" PSUBSCRIBE status:<job_id>
+```
+
+Typische Reihenfolge: `QUEUED` → `CLAIMED` → `GENERATING` → `PROGRESS` … → `COMPLETED` (oder `FAILED`). Token‑Deltas werden zusätzlich auf `stream:<job_id>` veröffentlicht.
+
 ## Support
 
 Bei Problemen mit der automatischen Installation:
