@@ -92,6 +92,22 @@ var (
 		Help: "Concurrent generation jobs handled by the orchestrator",
 	}, []string{"mode"})
 
+	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "llm_generation_tokens_per_second",
+		Help:    "Observed tokens per second reported by the backend",
+		Buckets: []float64{5, 10, 20, 30, 40, 60, 80, 120, 160, 220, 320},
+	}, []string{"backend"})
+	LLMGenerationLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "llm_generation_latency_seconds",
+		Help:    "End-to-end generation latency reported by the backend",
+		Buckets: []float64{0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 13, 21},
+	}, []string{"backend"})
+	LLMSpecAcceptance = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "llm_speculative_acceptance_ratio",
+		Help:    "Ratio of accepted speculative tokens over drafted tokens",
+		Buckets: []float64{0.25, 0.5, 0.65, 0.8, 0.9, 0.95, 0.98, 0.995, 1},
+	}, []string{"backend"})
+
 	MemvidOperationEnergy = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "memvid_operation_energy_joules",
 		Help:    "Energy consumed per memvid operation",
@@ -214,6 +230,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			ResponseChars,
 			RequestedMaxTokens,
 			ActiveGenerations,
+			LLMTokenRate,
+			LLMGenerationLatency,
+			LLMSpecAcceptance,
 			MemvidOperationEnergy,
 			MemvidOperationDuration,
 			WarpDecodeDuration,

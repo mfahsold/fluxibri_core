@@ -15,6 +15,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 // shared HTTP client for all network backends
@@ -114,7 +116,7 @@ func NewLlamaServer(url string) Service {
 }
 
 func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
-	req := map[string]any{"prompt": prompt, "stream": true}
+	req := map[string]any{"prompt": prompt, "stream": true, "timings_per_token": true}
 	if opts.MaxTokens > 0 {
 		req["max_tokens"] = opts.MaxTokens
 	}
@@ -137,7 +139,31 @@ func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb fu
 		return fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
 	}
 
+	type timingsPayload struct {
+		PromptTokens    int     `json:"prompt_n"`
+		PromptMS        float64 `json:"prompt_ms"`
+		PredictedTokens int     `json:"predicted_n"`
+		PredictedMS     float64 `json:"predicted_ms"`
+		PredictedTPS    float64 `json:"predicted_per_second"`
+		DraftTokens     int     `json:"draft_n"`
+		DraftAccepted   int     `json:"draft_n_accepted"`
+	}
+	type streamChunk struct {
+		Choices []struct {
+			Text  string `json:"text"`
+			Delta struct {
+				Content string `json:"content"`
+			} `json:"delta"`
+			Stop bool `json:"stop"`
+		} `json:"choices"`
+		Content string          `json:"content"`
+		Stop    bool            `json:"stop"`
+		Timings *timingsPayload `json:"timings"`
+	}
+
 	reader := bufio.NewReader(resp.Body)
+	var lastTimings *timingsPayload
+loop:
 	for {
 		line, err := reader.ReadString('\n')
 		if err != nil {
@@ -154,27 +180,52 @@ func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb fu
 		if payload == "[DONE]" || payload == "" {
 			continue
 		}
-		var msg struct {
-			Choices []struct {
-				Text  string `json:"text"`
-				Delta struct {
-					Content string `json:"content"`
-				} `json:"delta"`
-			} `json:"choices"`
-		}
+		var msg streamChunk
 		if err := json.Unmarshal([]byte(payload), &msg); err != nil {
 			continue
 		}
-		if len(msg.Choices) == 0 {
-			continue
+		if msg.Timings != nil {
+			lastTimings = msg.Timings
 		}
-		tok := msg.Choices[0].Text
-		if tok == "" {
-			tok = msg.Choices[0].Delta.Content
+		deliver := func(tok string) bool {
+			if tok == "" {
+				return true
+			}
+			return cb(tok)
 		}
-		if tok != "" {
-			if !cb(tok) {
-				break
+		if len(msg.Choices) > 0 {
+			for _, choice := range msg.Choices {
+				tok := choice.Text
+				if tok == "" {
+					tok = choice.Delta.Content
+				}
+				if tok != "" {
+					if !deliver(tok) {
+						break loop
+					}
+				}
+			}
+		} else if msg.Content != "" {
+			if !deliver(msg.Content) {
+				break loop
+			}
+		}
+		if msg.Stop {
+			break
+		}
+	}
+	if lastTimings != nil {
+		backend := "llama-server"
+		if lastTimings.PredictedTPS > 0 {
+			metrics.LLMTokenRate.WithLabelValues(backend).Observe(lastTimings.PredictedTPS)
+		}
+		if lastTimings.PredictedMS > 0 {
+			metrics.LLMGenerationLatency.WithLabelValues(backend).Observe(lastTimings.PredictedMS / 1000.0)
+		}
+		if lastTimings.DraftTokens > 0 && lastTimings.DraftAccepted >= 0 {
+			ratio := float64(lastTimings.DraftAccepted) / float64(lastTimings.DraftTokens)
+			if ratio >= 0 && ratio <= 1 {
+				metrics.LLMSpecAcceptance.WithLabelValues(backend).Observe(ratio)
 			}
 		}
 	}

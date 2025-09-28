@@ -30,6 +30,9 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [x] PERF-13 — Reduce Redis wake-ups by making `XReadGroup`/`XRead` block durations and error backoff configurable (aim for >=5 s default, exponential retry) across `pkg/simpleworker/simpleworker.go:544`, `cmd/worker_big/main.go:469`, `cmd/worker_batcher/main.go:84`, and `pkg/voiceworker/worker.go:108`.
 - [x] PERF-14 — Pool temporary LLM services so cache misses stop reloading models per job in `pkg/simpleworker/simpleworker.go:503` and `cmd/worker_big/main.go:311`; reuse warmed services per backend instead.
 - [x] PERF-15 — Let the voice worker adopt consumer groups + adaptive batching so Redis IDs ack immediately, jobs stream promptly, and idle loops stop spinning at 1 Hz when `jobs.voice` is empty (`pkg/voiceworker/worker.go:94`).
+- [ ] ENE-06 — NVML-driven budgeting: stream NVML/oneVPL/Level Zero power data into Honey Badger so `power_budget_mJ` caps throttle MoE fan-out, emit `tokens_per_joule` per job, and document the scheduler hooks noted in `docs/general/status/repo_analysis_2025-07-22.md`.
+- [ ] MEM-01 — Idle page trims: prototype `madvise(MADV_DONTNEED)` releases for cold llama.cpp weights and KV caches, track RSS deltas in worker metrics, and capture the before/after traces requested by `repo_analysis_2025-07-22`.
+- [ ] MODEL-08 — Surface runtime LoRA adapters: list installed adapters via CLI/API, allow per-request selection with energy hints, and persist defaults so operators can expose curated LoRA menus without restarts (see `repo_analysis_2025-07-22`).
 
 ### Context & Quality
 - [ ] CTX-16 — Cross‑Encoder reranking for Top‑N results (provider plug‑in: llama‑server `/v1/rerank` or local tiny models). Expose latency/energy deltas in metrics.
@@ -37,11 +40,33 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] CTX-20 — Pyramid context template: clarify background → specifics and include a short rationale/example per snippet in the default `SYSTEM_PROMPT`.
 - [ ] CTX-21 — Context isolation per specialized agent; store per‑role memories to avoid cross‑contamination.
 - [ ] CTX-22 — Tool routing: minimal per‑role tool whitelist (keep orchestration simple; document defaults).
+- [ ] CTX-24 — Focus Mode sentence retrieval: upgrade Warp-Store to re-rank sentences inside top documents and supply only the highest scoring snippets.
+- [ ] CTX-25 — Contrastive exemplar library: store “good vs bad” answers per recurring intent and inject contrastive ICL pairs when confidence drops.
+- [ ] CTX-26 — Knowledge base hygiene loop: automate PCA refits, aggressive summarisation, and stale-document pruning with recall vs. context metrics.
+- [ ] CTX-27 — Adaptive retrieval tuning: expose chunk size, stride, and query expansion settings, adjusting them via follow-up signals (latency, recall@K).
 
 ### Inference Acceleration
 - [ ] INF-10 — Speculative decoding (draft model / MTP) behind a feature flag; test with `llama.cpp` and vLLM.
 - [ ] INF-11 — Dynamic batching: evaluate vLLM serving path vs. lightweight in‑process bundling for Redis streams.
+- [ ] INF-12 — Go-native speculative decoding wrappers: build CGO bindings for llama.cpp speculative APIs and provide a serverless fallback path.
+- [ ] INF-13 — Multi-token prediction research: prototype FastMTP/NextN integration for llama.cpp and vLLM; gate rollout on acceptance-rate + quality tracking.
 - [ ] PERF-22 — GPU pipelining: pinned host buffers and async CUDA streams to overlap JPEG/FFT decode and refine kernels in Warp‑Core.
+
+### Prompt Architecture
+- [ ] PROMPT-07 — Planner/Retriever/Generator split: formalise the prompt pipeline so questions decompose, context fetches, and generation stay modular.
+- [ ] PROMPT-08 — Prompt style catalogue: maintain few-shot, chain-of-thought, role-play, and self-critique templates; let the scheduler pick by use case.
+- [ ] PROMPT-09 — Prompt budgeter: enforce output schemas, trim redundant context, and cap token spend before dispatching to the backend.
+- [ ] PROMPT-10 — Prompt preprocessor: translate user questions into planner/retriever/generator substeps, inject exemplars/formatting hints, and strip redundant context before the LLM call (per 2025-09-28 response-quality analysis).
+- [ ] PROMPT-11 — Self-critique gating: trigger self-review only when confidence metrics (logprobs, entropy) or user uncertainty flags warrant the extra tokens, and wire the toggle into Honey Badger energy budgets.
+
+### Scheduling & Worker Policies
+- [ ] SCHED-01 — Use-case policy scheduler: map voice/chat/science personas to worker tiers, KV cache retention, and energy budgets so NodeRegistry data drives routing beyond static tier labels (2025-09-28 response-quality analysis).
+- [ ] SCHED-02 — KV cache retention policies per persona: reuse warm caches instead of tearing down between jobs, surface hit/miss metrics, and let Honey Badger trade cache reuse vs. energy cost when budgets tighten.
+
+### Model Optimisation
+- [ ] MODEL-05 — LoRA tune-up: fine-tune the house style on curated Q&A and measure gains on TruthfulQA/MMLU subsets.
+- [ ] MODEL-06 — Quantisation playbook: compare INT4/INT8 post-training quantisation configs and publish recommended trade-offs per backend.
+- [ ] MODEL-07 — Contrastive retrieval feedback: capture acceptance metrics from cross-encoder reranking to inform LoRA/quantisation adjustments.
 
 ## Warp-Core Implementation Roadmap
 *A focused hover keeps the warp engine aligned with reality.*
@@ -764,8 +789,11 @@ with a `strings.Builder` for fewer allocations. The
 *Hummingbirds scan the horizon for untapped skies.*
 
 - **Blue-ocean quadrant analysis** highlights how no rival unites CPU, GPU and mobile targets with real-time energy budgeting. Fluxibri can seize this gap by coupling cross-device scheduling with live power constraints.
+- Extend **energy-aware budgeting** by turning NVML/Level Zero telemetry and the `power_budget_mJ` cap into live scheduler guardrails, publishing per-request joules so operators can tune thresholds.
 - Benchmark gonum-based PCA in `warpstore` and compare against a GPU SVD implementation.
 - **Solar symphony scheduling** blends PV forecasts, Honey Badger mode gates, and kiosk preemption heuristics so Eco/Balanced/Performance profiles match real surplus windows.
+- Launch **memory reclamation experiments** that lean on `madvise` to drop idle model pages and highlight how much solar-powered headroom the trims unlock.
+- Shape a **LoRA adapter catalog UX** where Honey Badger advertises domain adapters, the CLI lets users pick per task, and energy heuristics rate each adapter before selection.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*

@@ -190,6 +190,7 @@ Run `git submodule sync --recursive` if you see path errors after switching bran
 
 | Tool | Version | Docs |
 | ---- | ------- | ---- |
+| **Go** | **≥1.25.0** | [Go Programming Language](https://golang.org/) |
 | GCC | ≥11 | [GNU GCC](https://gcc.gnu.org/)|
 | Clang | ≥15 | [Clang](https://clang.llvm.org/) |
 | CMake | ≥3.18 | [CMake](https://cmake.org/) |

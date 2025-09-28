@@ -8,8 +8,11 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
+- Docs: Synced backlog, FutureIdeas, and PRD with NVML budgeting, `madvise` trims, LoRA surfacing, and the 2025-09-28 response-quality analysis (Focus Mode retrieval, prompt orchestration, persona-aware scheduling), plus a fresh MVP vision check. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`) (Refs AGENTS.md)
+
 - Docs/Configs: Added a concise toggles guide for context pruning, lightweight reranking, backchannel, and persona decorators, and surfaced the corresponding env vars in `.env.example`. See `docs/technical/guides/Performance_And_Quality_Toggles.md`. (Refs AGENTS.md)
 - Backlog: Logged context/pyramid template, DRAGIN planner wiring, cross‑encoder providers, speculative decoding, dynamic batching, and GPU pipelining items. (`docs/general/backlog.md`) (Refs AGENTS.md)
+- Workers/Backend: Treat `FLUXIBRI_BACKEND=llama-server` as a first-class backend – propagate speculative decoding env flags (`LLAMA_ARG_MODEL_DRAFT`, `LLAMA_ARG_DRAFT_MAX/MIN`, `LLAMA_ARG_DRAFT_P_MIN`) through Compose/Quickstart defaults, request llama-server timing metadata, and export Prometheus metrics for tokens/s, generation latency, and speculative acceptance. (`pkg/llm_service/service.go`, `pkg/metrics/metrics.go`, `cmd/fluxibri/main.go`, `.env.example`, `deploy/compose/docker-compose.yml`) (Refs AGENTS.md)
 
 - Orchestrator: Added selectable Cross‑Encoder reranking provider. When `RERANK_ENABLE=1` and `RERANK_PROVIDER=llama-server`, the orchestrator calls `LLAMA_SERVER_ENDPOINT`’s `/v1/rerank` to reorder snippets; falls back to overlap scoring on error. Optional endpoint override via `LLAMA_RERANK_ENDPOINT`. Pyramid ordering (`PYRAMID_CONTEXT=1`) and concise‑reasoning hints (`REASONING_HINT`, `COT_MAX_TOKENS`) are supported during prompt assembly. (`pkg/orchestrator/server.go`, `.env.example`, docs) (Refs AGENTS.md)
 

@@ -601,21 +601,21 @@ func envBool(key string, def bool) bool {
 }
 
 func getIntEnv(key string, def int) int {
-    if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-        if n, err := strconv.Atoi(v); err == nil {
-            return n
-        }
-    }
-    return def
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return def
 }
 
 func getFloatEnv(key string, def float64) float64 {
-    if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-        if f, err := strconv.ParseFloat(v, 64); err == nil {
-            return f
-        }
-    }
-    return def
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
+		}
+	}
+	return def
 }
 
 // logBootBar prints a simple green boot progress bar to the console logs.
@@ -796,7 +796,7 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 	switch backend {
 	case "onnx":
 		runArgs = append(runArgs, "-tags=onnx")
-	case "", "llama.cpp", "llama":
+	case "", "llama.cpp", "llama", "llama-server":
 		runArgs = append(runArgs, "-tags=llama")
 	case "bitnet":
 		// Experimental: enable bitnet build tag when available
@@ -840,7 +840,7 @@ func collectBuildTags() []string {
 		add("onnx")
 	case "bitnet":
 		add("bitnet")
-	case "", "llama.cpp", "llama":
+	case "", "llama.cpp", "llama", "llama-server":
 		add("llama")
 	}
 
@@ -2585,6 +2585,15 @@ func RunE() error {
 	needsEnv := map[string]bool{
 		"devstack":       true,
 		"dev-up":         true,
+		"prompt":         true,
+		"ask":            true,
+		"status":         true,
+		"energy":         true,
+		"wol":            true,
+		"monitor":        true,
+		"tls":            true,
+		"api":            true,
+		"voice":          true,
 		"worker":         true,
 		"runner":         true,
 		"worker_small":   true,

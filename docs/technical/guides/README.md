@@ -28,6 +28,7 @@ Key beginner documents:
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
 - [Memory Requirements](Memory_Requirements.md)
 - [Warp-Core Integration Guide](Warp_Core_Integration_Guide.md)
+- [API Documentation](../reference/API_Documentation.md) — complete API reference for gRPC services and REST endpoints
 
 -Handy CLI commands:
 
