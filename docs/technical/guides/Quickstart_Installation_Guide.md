@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-30
+updated: 2025-09-28
 ---
 
 # Quickstart Installation Guide
@@ -296,6 +296,51 @@ Die Backlog-Einträge [PERF-21](../../general/backlog.md) bis [PERF-23](../../ge
    Permanente Fehler landen in `jobs.dead`. Der Befehl `fluxibri status <job_id>` zeigt Retry-Versuche und das finale Ergebnis an.
 
 Die Kombination aus passender Baseline, Threads und Quantisierung reduziert die Token-Latenz spürbar und liefert bereits messbare Daten für die anstehenden Optimierungen.
+
+## Token-pro-Sekunde optimieren
+
+### Backend-Strategie: GPU, CPU und Quantisierung
+- **GPU-Backends aktivieren:** Auf RTX 4090 liefert vLLM mit Mistral‑7B rund 60 Token/s; die aktuelle llama.cpp-Implementierung erreicht etwa 35 Token/s. Setzen Sie auf GPU-fähigen Nodes `FLUXIBRI_BACKEND=vllm` und konfigurieren Sie `VLLM_ENDPOINT`, um diesen Durchsatz zu nutzen. TensorRT-LLM verspricht mit INT8/FP8 noch mehr, erfordert aber ein komplexeres Build-Setup – dokumentiert in `scripts/vllm/README.md`.
+- **INT4-Modelle für CPU-Worker:** Das ONNX-Runtime-Backend lädt INT4-Modelle mit nur 25 % des FP16-Speicherbedarfs. Im Repository gemessene Benchmarks zeigen bis zu 1.3× höhere CPU-Durchsätze gegenüber INT8 (z. B. ~15 Token/s für Mistral‑7B‑INT4 auf AMD 7540U). Hinterlegen Sie die entsprechenden Pfade (`*_MODEL_PATH`) für „small“/„micro“-Worker.
+- **AWQ/GPTQ in vLLM:** vLLM unterstützt 4/8‑Bit Quantisierungen (AWQ, GPTQ) mit hoher Genauigkeit. Nutzen Sie den Quickstart-Download (`fluxibri model env --download`), um quantisierte Artefakte lokal zu cachen und GPU-Speicher zu sparen.
+- **FP8- & Helix-Versuche:** Der Backlog führt FP8-Experimente mit Llama 3 70B sowie Helix-Scheduling (KV-Cache-Slicing). Tragen Sie Ergebnisse in die entsprechenden Tickets ein, sobald Pilotläufe stehen.
+
+### Software- und Pipeline-Optimierung
+- **Dynamisches Batching:** vLLM bündelt Prompts automatisch. Für CPU/Redis-Pfade sollte der Orchestrator mehrere Anfragen zusammenziehen, um Matrix-Multiplikationen besser auszulasten.
+- **Redis-Pipelining:** Das Benchmark-Dokument belegt einen Publish-Anstieg von ~300 auf ~1 600 Ops/s mit Pipeline-Batching. Senden Sie Tokens in Paketen (z. B. alle fünf Tokens) an den Stream.
+- **Persistente KV-Caches:** Halten Sie pro Modell einen warmen KV-Cache und invalidieren Sie ihn nur bei Kontextwechseln. Die Zeit bis zum ersten Token fällt damit auf <1 s (GPU) bzw. niedrige Sekundenbereiche (CPU).
+- **PagedAttention & KV-Pruning:** Für lange Kontexte können Sie Seitenweise Speicher entladen und so größere Fenster auf kleineren GPUs fahren. Die Umsetzung ist im Paged-Attention-Sketch dokumentiert.
+- **Go-Runtime tunen:** Setzen Sie `GOGC`/`GOMEMLIMIT` pro Node-Klasse und nutzen Sie PGO-Builds (Go 1.24/1.25). Laut Future-Ideas-Dokument bringt das +2 bis 14 % Leistung.
+- **Schnellere JSON-Pfade:** Für häufige gRPC-Aufrufe lohnen `jsoniter` oder `easyjson` statt `encoding/json`.
+- **Pinned Memory & CUDA-Streams:** Kombinieren Sie Pinned Memory mit separaten CUDA-Streams, um nvJPEG-/cuFFT-Artefakte parallel zur LLM-Inferenz zu decodieren.
+
+### Parallelisierung & Concurrency
+- **Worker-Pools einführen:** Statt „Goroutine pro Job“ empfiehlt sich ein begrenzter Pool für Build-Koordinator und LLM-Worker. Das reduziert Kontextwechsel und glättet CPU-Spitzen.
+- **Concurrency-Plateau einhalten:** Studien im Repository zeigen, dass ab ~100 parallelen Requests ein Energieplateau entsteht. Nutzen Sie dynamisches Batching und Preemption, um die GPU-Auslastung in diesem Bereich zu halten.
+- **gRPC-Streaming testen:** Eine Streaming-Antwort für `Generate` (anstelle von Redis Pub/Sub) reduziert Latenz und Overhead. Der Entwurf im Backlog skizziert die nötigen Änderungen an `proto/llm.proto`.
+
+### Modellarchitektur & Expertenmix
+- **Mixture-of-Experts (MoE):** Laden Sie spezialisierte Experten pro Worker und aktivieren Sie nur die benötigten. Kleinere Experten parallelisieren besser und erhöhen den Durchsatz.
+- **Runtime-Quantisierung & Sparsity:** Ein Controller kann je nach `ENERGY_MODE` zwischen Q8/Q4 umschalten oder Gewichte sparsifizieren. So wechseln Sie bei Bedarf zwischen Effizienz und Genauigkeit.
+- **Prompt-/Pep-Tuning:** Kurze „Pep Talk“-Prompts oder Fantasy-Setups verbesserten in Tests die Modellqualität um bis zu 10 %. Halten Sie diesen Ansatz als leichtgewichtige Optimierung bereit.
+
+### Hardware-Skalierung & Energie
+- **GPU-Budgetierung:** Messungen zeigen, dass GPU-Worker ~8× mehr Strom pro Token als CPU-Worker verbrauchen. Aktivieren Sie den GPU-Pfad daher gezielt über den Honey-Badger-Scheduler.
+- **Heterogene Cluster:** Kombinieren Sie Raspberry Pi (micro), Laptop-CPU (small) und Desktop-GPU (big), um kleine Prompts energieeffizient zu bedienen und nur bei Bedarf auf GPUs zu wechseln.
+
+### Beispiel: CLI-Ausgabe & Fehlermeldung deuten
+```text
+2025-09-28T19:37:25+02:00 INFO  logging/interceptors.go:26  /fluxibri.orchestrator.LLMService/GenerateStream stream started (code=OK target=localhost:9000)
+How can I help you today?
+
+Agent: "Hello, checking label A12 mapping…"
+Customer: "Thanks, variant B14 works; A12 fails intermittently."
+Resolution:
+Patched label template; confirmed stable.
+```
+Das Beispiel zeigt, wie `fluxibri prompt` den Verlauf mitsamt Resolution aufbereitet. Wiederholte Meldungen wie `predict error: decode prompt: 1` in `pkg/simpleworker` deuten auf ein inkompatibles Prompt-Format oder ein korruptes Modell hin. Führen Sie den Kontext-Builder erneut aus (`./context_builder --rebuild`) und stellen Sie sicher, dass das Worker-Modell zum aktuell gewählten Backend passt.
+
+> Hinweis (Build ≥ 2025‑09‑28): Die Worker bereinigen den llama.cpp-KV-Cache inzwischen automatisch vor jeder Anfrage. Aktualisieren Sie die Binaries mit `./scripts/quickstart.sh --build-only`, falls der Fehler noch aus einer älteren Installation stammt.
 
 ## Fehlerbehebung
 

@@ -7,10 +7,6 @@ package warpstore
 import (
 	"errors"
 	"math"
-	"math/rand"
-	"time"
-
-	"gonum.org/v1/gonum/mat"
 )
 
 // randomisedPCA computes the top-k principal components using a randomized SVD
@@ -34,72 +30,22 @@ func randomisedPCA(data [][]float32, components int) ([]float64, [][]float64, er
 	if components > dim {
 		components = dim
 	}
-	oversample := int(math.Max(4, float64(components)))
-	cols := components + oversample
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-	omega := mat.NewDense(dim, cols, nil)
-	for i := 0; i < dim*cols; i++ {
-		omega.Set(i/dim, i%dim, r.NormFloat64())
-	}
-	n := len(data)
-	x := mat.NewDense(n, dim, nil)
 	mean := make([]float64, dim)
-	for i, vec := range data {
-		for j, v := range vec {
+	fallback := make([][]float32, len(data))
+	for i := range data {
+		fallback[i] = append([]float32(nil), data[i]...)
+		for j, v := range data[i] {
 			mean[j] += float64(v)
-			x.Set(i, j, float64(v))
 		}
 	}
 	for j := range mean {
-		mean[j] /= float64(n)
+		mean[j] /= float64(len(data))
 	}
-	for i := 0; i < n; i++ {
-		for j := 0; j < dim; j++ {
-			x.Set(i, j, x.At(i, j)-mean[j])
-		}
+	comps, err := pcaComponents(fallback, components)
+	if err != nil {
+		return nil, nil, err
 	}
-	var y mat.Dense
-	y.Mul(x, omega)
-	q := orthonormalise(&y, 2)
-	var b mat.Dense
-	b.Mul(q.T(), x)
-	var svd mat.SVD
-	if ok := svd.Factorize(&b, mat.SVDThin); !ok {
-		return nil, nil, errors.New("warpstore: randomized SVD failed")
-	}
-	u := mat.NewDense(b.RawMatrix().Rows, components, nil)
-	svd.UTo(u)
-	var comps mat.Dense
-	comps.Mul(q, u)
-	result := make([][]float64, components)
-	for i := 0; i < components; i++ {
-		vec := make([]float64, dim)
-		for j := 0; j < dim; j++ {
-			vec[j] = comps.At(j, i)
-		}
-		// normalise vector
-		var norm float64
-		for _, v := range vec {
-			norm += v * v
-		}
-		norm = math.Sqrt(norm)
-		if norm == 0 {
-			continue
-		}
-		for j := range vec {
-			vec[j] /= norm
-		}
-		result[i] = vec
-	}
-	return mean, result, nil
-}
-
-func orthonormalise(y *mat.Dense, _ int) *mat.Dense {
-	var qr mat.QR
-	qr.Factorize(y)
-	var q mat.Dense
-	qr.QTo(&q)
-	return &q
+	return mean, comps, nil
 }
 
 // UpdateFromBatch incrementally refreshes the PCA basis using a randomized SVD
@@ -165,10 +111,12 @@ func (s *Store) UpdateFromBatch(newEmbeds [][]float32, alpha float64) error {
 		s.cbcrLocal = pairs
 	}
 	if s.videoPath != "" {
-		if err := persistResidualVideo(s.videoPath, frame, meta); err != nil {
+		hash, err := persistResidualVideo(s.videoPath, frame, meta)
+		if err != nil {
 			s.memvidError = err
 		} else {
 			s.memvidError = nil
+			s.videoHash = hash
 		}
 	}
 	s.rebuildSortedIndex()

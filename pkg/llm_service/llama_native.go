@@ -132,6 +132,13 @@ func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(str
 	}
 
 	ctx := l.model.ctx
+	mem := C.llama_get_memory(ctx)
+	if mem != nil {
+		// Reset sequence metadata while keeping buffers allocated so subsequent
+		// requests start from an empty KV cache and avoid decode overflow (llama_decode
+		// returns 1 when the previous sequence is still resident).
+		C.llama_memory_clear(mem, C.bool(false))
+	}
 	vocab := C.llama_model_get_vocab(C.llama_get_model(ctx))
 
 	maxTok := opts.MaxTokens

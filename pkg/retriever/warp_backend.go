@@ -12,27 +12,26 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // warpBackend will eventually wrap the warpstore engine.
 type warpBackend struct {
-	store *warpstore.Store
-	embed func(string) ([]float32, error)
-	// Options (env-driven)
+	store            *warpstore.Store
+	embed            func(string) ([]float32, error)
 	refineEnabled    bool
 	refineInflate    int
 	useTree          bool
 	refineAuto       bool
 	autoRefineMargin float32
 }
-
-// newWarpBackend loads the warpstore from WARP_PATH.
 
 func newWarpBackend() Backend {
 	path := config.WarpMetadataPath()
@@ -41,13 +40,11 @@ func newWarpBackend() Backend {
 		logging.Logger.Sugar().Warnw("warp load failed", "path", path, "error", err)
 		return nil
 	}
-	// Configure refine threshold (optional)
 	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_THRESHOLD")); v != "" {
 		if f, err := strconv.ParseFloat(v, 32); err == nil {
 			store.SetRefineThreshold(float32(f))
 		}
 	}
-	// Options: enable refine, inflation, and whether to prefer the tree path
 	refine := envBool("WARP_REFINE", false)
 	inflate := 3
 	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_INFLATE")); v != "" {
@@ -76,26 +73,39 @@ func newWarpBackend() Backend {
 	}
 }
 
-func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
+func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 	vec, err := b.embed(query)
 	if err != nil {
 		return nil, err
 	}
-	var ids []int
-	refined := false
+	var (
+		ids        []int
+		refined    bool
+		gpuUsed    bool
+		candCount  int
+		decodeTime time.Duration
+	)
 	if b.refineEnabled {
-		// Query with inflated candidate set then refine down to topK
 		cand, qerr := b.store.Query(vec, topK*b.refineInflate)
 		if qerr != nil {
 			return nil, qerr
 		}
-		ids, err = b.store.Refine(vec, cand, topK)
-		if err != nil {
-			return nil, err
+		candCount = len(cand)
+		start := time.Now()
+		out, usedGPU, gpuErr := b.store.RefineGPU(vec, cand, topK)
+		decodeTime = time.Since(start)
+		if gpuErr != nil {
+			logging.Logger.Sugar().Debugw("warp gpu refine fallback", "error", gpuErr)
+			ids, err = b.store.Refine(vec, cand, topK)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			ids = out
+			gpuUsed = usedGPU
 		}
 		refined = true
 	} else if b.useTree {
-		// Prefer tree-aware retrieval; if empty, fallback to Y-only index
 		ids, err = b.store.RetrieveTokens(vec, topK)
 		if err != nil || len(ids) == 0 {
 			ids, err = b.store.Query(vec, topK)
@@ -111,8 +121,15 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 	}
 	if b.refineAuto && !refined && len(ids) > 0 {
 		if b.shouldRefine(vec, ids) {
-			if out, rerr := b.store.Refine(vec, ids, topK); rerr == nil && len(out) > 0 {
+			cand := ids
+			candCount = len(cand)
+			start := time.Now()
+			out, usedGPU, rerr := b.store.RefineGPU(vec, cand, topK)
+			decodeTime = time.Since(start)
+			if rerr == nil && len(out) > 0 {
 				ids = out
+				gpuUsed = usedGPU
+				refined = true
 			} else if rerr != nil {
 				logging.Logger.Sugar().Debugw("warp auto-refine skipped", "error", rerr)
 			}
@@ -122,7 +139,21 @@ func (b *warpBackend) Search(query string, topK int) ([]*pb.Document, error) {
 	for i, id := range ids {
 		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", id)}
 	}
-	return res, nil
+	energy := b.estimateEnergy(refined, gpuUsed, candCount)
+	mode := energy.Mode
+	if mode == "" {
+		mode = "cpu"
+	}
+	if refined {
+		metrics.WarpRefineCandidates.WithLabelValues(mode).Add(float64(candCount))
+		if decodeTime > 0 {
+			metrics.WarpDecodeDuration.WithLabelValues(mode).Observe(decodeTime.Seconds())
+		}
+		if energy.Joules > 0 {
+			metrics.WarpEnergyJoules.WithLabelValues(mode).Add(energy.Joules)
+		}
+	}
+	return &SearchResult{Documents: res, Energy: energy}, nil
 }
 
 func (b *warpBackend) shouldRefine(query []float32, ids []int) bool {
@@ -146,7 +177,7 @@ func (b *warpBackend) shouldRefine(query []float32, ids []int) bool {
 	if len(bounds) == 0 {
 		return false
 	}
-	threshold := b.store.RefineThreshold()
+	threshold := b.store.LastTau()
 	margin := b.autoRefineMargin
 	bestLower := float32(math.MaxFloat32)
 	bestUpper := float32(math.MaxFloat32)
@@ -185,3 +216,30 @@ func envBool(key string, def bool) bool {
 }
 
 func (b *warpBackend) Name() string { return "warp" }
+
+func (b *warpBackend) estimateEnergy(refined, gpuUsed bool, candidates int) *pb.EnergyHint {
+	mode := "cpu"
+	if gpuUsed {
+		mode = "gpu"
+	}
+	joules := 0.02 + float64(candidates)*0.00015
+	if refined {
+		joules += 0.03 * float64(maxInt(1, b.refineInflate))
+	}
+	if gpuUsed {
+		joules += 0.08 + float64(candidates)*0.0003
+	}
+	return &pb.EnergyHint{
+		Mode:       mode,
+		Joules:     joules,
+		Detail:     fmt.Sprintf("refine=%t gpu=%t candidates=%d tau=%.3f", refined, gpuUsed, candidates, b.store.LastTau()),
+		Refinement: uint32(candidates),
+	}
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}

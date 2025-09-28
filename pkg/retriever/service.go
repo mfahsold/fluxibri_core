@@ -7,7 +7,6 @@ package retriever
 import (
 	"context"
 	"fmt"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,14 +19,20 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // Service exposes a RediSearch index via gRPC.
 // Backend abstracts the retrieval store.
+type SearchResult struct {
+	Documents []*pb.Document
+	Energy    *pb.EnergyHint
+}
+
 type Backend interface {
-	Search(query string, topK int) ([]*pb.Document, error)
+	Search(query string, topK int) (*SearchResult, error)
 	Name() string
 }
 
@@ -73,7 +78,7 @@ func newRedisBackend() Backend {
 	return &redisBackend{client: redisearch.NewClient(addr, index)}
 }
 
-func (b *redisBackend) Search(query string, topK int) ([]*pb.Document, error) {
+func (b *redisBackend) Search(query string, topK int) (*SearchResult, error) {
 	q := redisearch.NewQuery(query).Limit(0, topK)
 	docs, _, err := b.client.Search(q)
 	if err != nil {
@@ -85,7 +90,7 @@ func (b *redisBackend) Search(query string, topK int) ([]*pb.Document, error) {
 		meta, _ := json.Marshal(d.Properties)
 		res = append(res, &pb.Document{DocId: d.Id, Content: text, Metadata: string(meta)})
 	}
-	return res, nil
+	return &SearchResult{Documents: res}, nil
 }
 
 func (b *redisBackend) Name() string { return "redissearch" }
@@ -135,13 +140,13 @@ func newMemvidBackend() Backend {
 	return &memvidBackend{store: store}
 }
 
-func (b *memvidBackend) Search(query string, topK int) ([]*pb.Document, error) {
+func (b *memvidBackend) Search(query string, topK int) (*SearchResult, error) {
 	texts := b.store.Search(query, topK)
 	res := make([]*pb.Document, len(texts))
 	for i, t := range texts {
 		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", i), Content: t}
 	}
-	return res, nil
+	return &SearchResult{Documents: res}, nil
 }
 
 func (b *memvidBackend) Name() string { return "memvid" }
@@ -167,7 +172,10 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return &pb.RetrievalResponse{Results: res}, nil
+	if res == nil {
+		return &pb.RetrievalResponse{}, nil
+	}
+	return &pb.RetrievalResponse{Results: res.Documents, Energy: res.Energy}, nil
 }
 
 func selectBackend() Backend {

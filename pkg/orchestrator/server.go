@@ -37,7 +37,6 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -420,21 +419,21 @@ func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) 
 // subscribe to orchestration milestones. It's best-effort and silent on errors
 // to avoid impacting hot paths.
 func (s *Server) publishStatus(ctx context.Context, jobID, event string, extra map[string]any) {
-    if s == nil || s.RDB == nil || jobID == "" {
-        return
-    }
-    m := map[string]any{
-        "event":  strings.ToUpper(strings.TrimSpace(event)),
-        "job_id": jobID,
-        "ts":     time.Now().UTC().Format(time.RFC3339Nano),
-    }
-    for k, v := range extra {
-        m[k] = v
-    }
-    b, _ := json.Marshal(m)
-    pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
-    defer cancel()
-    _ = s.RDB.Publish(pubCtx, "status:"+jobID, string(b)).Err()
+	if s == nil || s.RDB == nil || jobID == "" {
+		return
+	}
+	m := map[string]any{
+		"event":  strings.ToUpper(strings.TrimSpace(event)),
+		"job_id": jobID,
+		"ts":     time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	b, _ := json.Marshal(m)
+	pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
+	defer cancel()
+	_ = s.RDB.Publish(pubCtx, "status:"+jobID, string(b)).Err()
 }
 
 func (s *Server) awaitJobResult(ctx context.Context, jobID string) (jobResult, error) {

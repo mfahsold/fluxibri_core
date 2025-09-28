@@ -39,8 +39,16 @@ message RetrievalRequest {
   int32 top_k = 2;
 }
 
+message EnergyHint {
+  string mode = 1;
+  double joules = 2;
+  string detail = 3;
+  uint32 refinement = 4;
+}
+
 message RetrievalResponse {
   repeated Document results = 1;
+  EnergyHint energy = 2;
 }
 
 // LLM service definition for internal use

@@ -1,14 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-30
+updated: 2025-09-28
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
-- Changed: Warp-Core now persists chroma residuals as NV12 MP4 shards with checksum/backups, supports GPU-assisted refinement with adaptive τ and quantized Y-plane IVF, and exposes energy hints + telemetry/warpbench harness for recall tracking. (`pkg/warpstore`, `pkg/retriever`, `pkg/metrics`, `cmd/warpbench`) (Refs AGENTS.md)
+- Changed: Warp-Core now persists chroma residuals as NV12 MP4 shards with checksum/backups, supports GPU-assisted refinement with adaptive τ and optional IVF/PQ search, and exports energy hints/telemetry plus the `warpbench` CLI for recall+Tokens/Joule tracking. (`pkg/warpstore`, `pkg/retriever`, `pkg/metrics`, `cmd/warpbench`, `proto/fluxibri/orchestrator/grpc_api.proto`) (Refs AGENTS.md)
 
 - Fixed: Quiet idle worker DEBUG logs by skipping empty Redis stream batches so consoles stay readable when no jobs are available. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
 - Changed: Orchestrator + workers persist job lifecycle metadata in Redis (`job_status:<job_id>`) and emit structured status events so CLI/dashboards can inspect progress and errors without log scraping. (`pkg/jobstatus`, `pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
@@ -31,10 +31,12 @@ updated: 2025-09-30
 - Fixed: Truncate destination on resumed downloads that return HTTP 200 to prevent duplicate payloads on Range-blind servers. (`pkg/modelpull/pull.go`) (ROB-17, Refs AGENTS.md)
 - Fixed: Apply short deadlines to Redis calls in the NodeRegistry to bound stalls during register/list/hardware ops. (`pkg/noderegistry/redis_registry.go`) (ROB-19, Refs AGENTS.md)
 - Fixed: Publish token stream deltas with a short timeout to avoid wedging on stalled Redis connections. (`pkg/simpleworker/simpleworker.go`) (ROB-22, Refs AGENTS.md)
+- Fixed: Clear llama.cpp memory state before each generation so workers stop tripping `predict error: decode prompt: 1` when prompts reuse the same sequence. (`pkg/llm_service/llama_native.go`) (Refs AGENTS.md)
 
 - Docs: Add a small Warp‑Core docs index to improve discoverability and avoid duplication across concept notes. No behavior changes. (`docs/technical/warp_core/README.md`) (Refs AGENTS.md)
 - Docs: Clarify the docs agent pointer and explicitly note the front‑matter exception for generated references. (`docs/AGENTS.md`) (Refs AGENTS.md)
 - Docs: Sketch interim ARM64/AMD tuning guidance and queue follow-up optimisation backlog items for CPU feature auto-detect. (`docs/technical/guides/Quickstart_Installation_Guide.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
+- Docs: Document GPU/CPU Backend-Strategien, Batching, Concurrency und Log-Auswertung für höhere Token/s im Quickstart-Guide, inklusive Auszug eines aktuellen `fluxibri prompt`-Logs. (`docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
 
 - Changed: Quickstart improves first-run experience on fresh clones. The prepare phase now auto-runs `fluxibri install --yes` when strict checks fail (unless `--no-install` is set), and the orchestrator prints a clear failure summary with the phase name and the log path. (`scripts/quickstart/prepare.sh`, `scripts/bootstrap/quickstart.sh`) (Refs AGENTS.md)
 
