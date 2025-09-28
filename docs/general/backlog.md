@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -144,8 +144,21 @@ Takeaway: Complete this list to present a credible OSS‑MVP to the world.
 - [x] PERF-18 — Priority: Medium — Feed incremental writes into the viewport instead of rebuilding the entire string on every append in `cmd/fluxibri/tui_ops.go:222`, trimming quadratic copies during long builds.
 - [x] PERF-19 — Priority: Low — Pool the whisper-mini stdout/stderr buffers in `pkg/voice/whisper_mini.go:85` so repeated transcribes reuse memory instead of allocating fresh `bytes.Buffer` pairs.
 - [~] PERF-20 — Priority: Medium — Batch `XAck` acknowledgements in the simpleworker loop (`pkg/simpleworker/simpleworker.go:450`) so Redis round-trips drop when we drain bursts of jobs.
+- [ ] PERF-21 — Priority: High — Auto-detect advanced CPU features on ARM64 (dotprod, i8mm) and recent AMD Zen cores (AVX2/VNNI) in `scripts/bootstrap/setup_llama_cpp.sh`, expose them via `pkg/config/cpu_features.go`, and plumb the detection into `LLAMA_ARM_BASELINE`/`LLAMA_AVX_FLAGS` so `setup_llama_cpp.sh --force` builds Snapdragon X and Ryzen images with the right intrinsics by default.
+- [ ] PERF-22 — Priority: Medium — Teach `cmd/worker_small/main.go` and `pkg/simpleworker` to derive `WORKER_THREADS`, `GOMAXPROCS`, and `OMP_NUM_THREADS` from live CPU topology (logical cores, efficiency labels) and pin Snapdragon/Zen workers with `sched_setaffinity`, leaving env overrides to disable the heuristic.
+- [ ] PERF-23 — Priority: Medium — Extend `scripts/quickstart.sh` with an `--tune-cpu` pass that benchmarks Q4_K_M vs Q5_K_M/Q8_0 on ARM64/AMD hosts, writes the best quant + thread settings into `.env.local`, and records first-token latency so we can compare future optimisations.
 
 Takeaway: Fast wins like these keep the flock agile while the deeper refactors warm up.
+
+## Job Queue Resilience
+*A patient hummingbird watches every job complete its arc.*
+
+- [x] QUEUE-01 — Priority: High — Persist job lifecycle metadata under `job_status:<job_id>` (state, worker, timestamps, tokens) and wire the events into orchestration APIs so dashboards und CLI können jüngste Läufe ohne Log-Suche sehen. (`pkg/jobstatus`, `pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`, `cmd/fluxibri/main.go`)
+- [x] QUEUE-02 — Priority: High — Add a bounded retry + dead-letter flow to `simpleworker.handleJob`: retry transient errors with exponential backoff and push irrecoverable failures into `jobs.dead` for operators. (`pkg/simpleworker/simpleworker.go`, `pkg/config/config.go`)
+- [ ] QUEUE-03 — Priority: Medium — Run a supervisory loop (or background goroutine) that inspects `XPENDING`/`XINFO CONSUMERS` to reclaim jobs that exceed `claim_timeout`, emitting Prometheus gauges for stuck PEL entries.
+- [ ] QUEUE-04 — Priority: Medium — Aggregate structured job logs/metrics (`jobs_state_total`, `job_latency_seconds_bucket`, `job_tokens_streamed_total`) and surface them via Prometheus + Loki so per-job traces no länger across multiple services.
+- [ ] QUEUE-05 — Priority: Medium — Extend the orchestrator gRPC surface with `GetJobStatus` (and optional server-streaming updates) so clients can poll for status, retries, and partial results without scraping Redis.
+- [ ] QUEUE-06 — Priority: Low — Cover Redis stream handling with integration tests that simulate worker crashes, verifying `XAUTOCLAIM` + retry logic and avoiding thundering-herd claims.
 
 ## Micro Optimization Flight Log
 *A curious hummingbird flits through every circuit to tune the shimmer.*
@@ -177,6 +190,15 @@ Takeaway: Fast wins like these keep the flock agile while the deeper refactors w
 - [ ] ROB-25 — Priority: Low — Downgrade missing `docker compose` binaries to a friendly hint in `composeHasService` (`cmd/fluxibri/main.go:173`) so address detection guides operators instead of surfacing exec errors.
 
 Takeaway: These trims steady the flock’s takeoff by taming hangs, noisy retries, and stray resource leaks before they grow fangs.
+
+## Throughput Optimisation
+*A wide wingbeat reaches more tokens per second.*
+
+- [ ] THR-01 — Priority: High — Auto-detect GPU-capable nodes and default `FLUXIBRI_BACKEND=vllm`, including vLLM deployment docs and health checks for the GPU path.
+- [ ] THR-02 — Priority: High — Package INT4 ONNX models for CPU workers and update Quickstart so `WORKER_THREADS`/`MODEL_PATH` pick the INT4 variant automatically for micro/small tiers.
+- [ ] THR-03 — Priority: Medium — Introduce Redis pipelining for token publish batches (≈5 tokens) to reach the 1.6 k ops/s benchmark and cut publish latency.
+- [ ] THR-04 — Priority: Medium — Persist KV caches per worker (PagedAttention) so repeated prompts avoid cold-start time; expose cache hit ratios in Prometheus.
+- [ ] THR-05 — Priority: Low — Explore runtime quantisation & sparsity toggles driven by `ENERGY_MODE` (FP8, Helix scheduling) to balance energy vs. throughput.
 
 ## Test Flight Patterns
 *A hummingbird listens for echoes between distant nests.*

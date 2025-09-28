@@ -34,6 +34,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/jobstatus"
 	"github.com/mfahsold/fluxibri_core/pkg/lora"
 
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
@@ -105,6 +106,8 @@ type config struct {
 	consumer      string
 	queue         string
 	llamaEndpoint string
+	maxRetries    int
+	deadStream    string
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -183,6 +186,8 @@ func loadConfig(opt Options) config {
 		consumer:      consumer,
 		queue:         queue,
 		llamaEndpoint: endpoint,
+		maxRetries:    cfgpkg.WorkerMaxRetries(),
+		deadStream:    cfgpkg.JobDeadLetterStream(),
 	}
 }
 
@@ -220,15 +225,27 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	defer cancel()
 
 	start := time.Now()
-	publishStatus(jobCtx, rdb, j.JobID, "GENERATING", map[string]any{
-		"queue":       cfg.queue,
+	if j.Queue == "" {
+		j.Queue = cfg.queue
+	}
+	attempt := j.Attempts
+	maxRetries := cfg.maxRetries
+	generatingFields := map[string]any{
+		"queue":       j.Queue,
+		"worker":      cfg.consumer,
 		"max_tokens":  j.MaxTokens,
 		"temperature": j.Temperature,
 		"role":        j.Role,
-	})
+		"start_ts":    start.UTC().Format(time.RFC3339Nano),
+		"attempt":     attempt,
+	}
+	if maxRetries > 0 {
+		generatingFields["max_retries"] = maxRetries
+	}
+	jobstatus.Publish(jobCtx, rdb, j.JobID, "GENERATING", generatingFields)
 	logging.Logger.Sugar().Infow("generation started",
 		"job_id", j.JobID,
-		"queue", cfg.queue,
+		"queue", j.Queue,
 		"max_tokens", j.MaxTokens,
 		"temperature", j.Temperature,
 		"role", j.Role,
@@ -333,10 +350,22 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				"delta_tokens", deltaTokens,
 				"rate_tps", rate,
 			)
-			publishStatus(jobCtx, rdb, j.JobID, "PROGRESS", map[string]any{
-				"tokens":     emittedTokens,
-				"elapsed_ms": elapsed.Milliseconds(),
-			})
+			progressFields := map[string]any{
+				"queue":        j.Queue,
+				"worker":       cfg.consumer,
+				"tokens":       emittedTokens,
+				"elapsed_ms":   elapsed.Milliseconds(),
+				"delta_tokens": deltaTokens,
+				"rate_tps":     rate,
+				"max_tokens":   j.MaxTokens,
+				"temperature":  j.Temperature,
+				"role":         j.Role,
+				"attempt":      attempt,
+			}
+			if maxRetries > 0 {
+				progressFields["max_retries"] = maxRetries
+			}
+			jobstatus.Publish(jobCtx, rdb, j.JobID, "PROGRESS", progressFields)
 			lastProgressLog = time.Now()
 			lastProgressTokens = emittedTokens
 		}
@@ -344,17 +373,97 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	})
 	if err != nil {
 		logging.Logger.Sugar().Errorf("predict error: %v", err)
+		durationMs := time.Since(start).Milliseconds()
+		queueName := j.Queue
+		if queueName == "" {
+			queueName = cfg.queue
+		}
+		if maxRetries > 0 && attempt < maxRetries {
+			retryJob := j
+			retryJob.Attempts = attempt + 1
+			retryJob.Queue = queueName
+			retryFields := map[string]any{
+				"queue":       queueName,
+				"worker":      cfg.consumer,
+				"error":       err.Error(),
+				"attempt":     retryJob.Attempts,
+				"max_retries": maxRetries,
+				"duration_ms": durationMs,
+			}
+			jobstatus.Publish(ctx, rdb, j.JobID, "RETRYING", retryFields)
+			if payload, marshalErr := json.Marshal(retryJob); marshalErr == nil {
+				retryCtx, cancelRetry := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+				retryErr := rdb.XAdd(retryCtx, &redis.XAddArgs{Stream: queueName, Values: map[string]any{"data": string(payload)}}).Err()
+				cancelRetry()
+				if retryErr == nil {
+					logging.Logger.Sugar().Infow("job scheduled for retry",
+						"job_id", j.JobID,
+						"queue", queueName,
+						"attempt", retryJob.Attempts,
+					)
+					return
+				}
+				logging.Logger.Sugar().Errorw("job retry enqueue failed",
+					"job_id", j.JobID,
+					"queue", queueName,
+					"attempt", retryJob.Attempts,
+					"error", retryErr,
+				)
+			} else {
+				logging.Logger.Sugar().Errorw("job retry marshal failed",
+					"job_id", j.JobID,
+					"error", marshalErr,
+				)
+			}
+		}
 		logging.Logger.Sugar().Infow("generation finished",
 			"job_id", j.JobID,
 			"status", "error",
-			"duration_ms", time.Since(start).Milliseconds(),
+			"duration_ms", durationMs,
 			"tokens", emittedTokens,
 		)
-		publishStatus(ctx, rdb, j.JobID, "FAILED", map[string]any{
+		failureFields := map[string]any{
+			"queue":       queueName,
+			"worker":      cfg.consumer,
 			"error":       err.Error(),
-			"duration_ms": time.Since(start).Milliseconds(),
+			"duration_ms": durationMs,
 			"tokens":      emittedTokens,
-		})
+			"end_ts":      time.Now().UTC().Format(time.RFC3339Nano),
+			"attempt":     attempt,
+		}
+		if maxRetries > 0 {
+			failureFields["max_retries"] = maxRetries
+		}
+		failureFields["dead_letter"] = true
+		jobstatus.Publish(ctx, rdb, j.JobID, "FAILED", failureFields)
+		errPayload, _ := json.Marshal(map[string]string{"error": err.Error()})
+		resultCtx, cancelResult := context.WithTimeout(ctx, 2*time.Second)
+		if pushErr := rdb.RPush(resultCtx, "result:"+j.JobID, string(errPayload)).Err(); pushErr != nil {
+			logging.Logger.Sugar().Errorf("rpush error result: %v", pushErr)
+		}
+		cancelResult()
+		deadData := map[string]any{
+			"error":    err.Error(),
+			"queue":    queueName,
+			"attempts": attempt,
+		}
+		if payload, marshalErr := json.Marshal(j); marshalErr == nil {
+			deadData["data"] = string(payload)
+		} else {
+			logging.Logger.Sugar().Errorw("dead-letter marshal failed",
+				"job_id", j.JobID,
+				"error", marshalErr,
+			)
+		}
+		deadCtx, cancelDead := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+		if err := rdb.XAdd(deadCtx, &redis.XAddArgs{Stream: cfg.deadStream, Values: deadData}).Err(); err != nil {
+			logging.Logger.Sugar().Errorw("dead-letter enqueue failed",
+				"job_id", j.JobID,
+				"stream", cfg.deadStream,
+				"error", err,
+			)
+		}
+		cancelDead()
 		return
 	}
 	// final flush
@@ -369,39 +478,26 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		logging.Logger.Sugar().Errorf("rpush: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
+	durationMs := time.Since(start).Milliseconds()
 	logging.Logger.Sugar().Infow("generation finished",
 		"job_id", j.JobID,
 		"status", "ok",
-		"duration_ms", time.Since(start).Milliseconds(),
+		"queue", j.Queue,
+		"duration_ms", durationMs,
 		"tokens", emittedTokens,
 	)
-	publishStatus(ctx, rdb, j.JobID, "COMPLETED", map[string]any{
-		"duration_ms": time.Since(start).Milliseconds(),
+	completedFields := map[string]any{
+		"queue":       j.Queue,
+		"worker":      cfg.consumer,
+		"duration_ms": durationMs,
 		"tokens":      emittedTokens,
-	})
-}
-
-// publishStatus sends a small JSON blob to status:<job_id> so clients can
-// observe worker progress without scraping logs. Best-effort: errors are logged
-// at debug level and otherwise ignored to avoid interfering with the hot path.
-func publishStatus(ctx context.Context, rdb *redis.Client, jobID, event string, extra map[string]any) {
-	if jobID == "" || rdb == nil {
-		return
+		"end_ts":      time.Now().UTC().Format(time.RFC3339Nano),
+		"attempt":     attempt,
 	}
-	m := map[string]any{
-		"event":  strings.ToUpper(strings.TrimSpace(event)),
-		"job_id": jobID,
-		"ts":     time.Now().UTC().Format(time.RFC3339Nano),
+	if maxRetries > 0 {
+		completedFields["max_retries"] = maxRetries
 	}
-	for k, v := range extra {
-		m[k] = v
-	}
-	b, _ := json.Marshal(m)
-	pubCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
-	defer cancel()
-	if err := rdb.Publish(pubCtx, "status:"+jobID, string(b)).Err(); err != nil {
-		logging.Logger.Sugar().Debugf("status publish: %v", err)
-	}
+	jobstatus.Publish(ctx, rdb, j.JobID, "COMPLETED", completedFields)
 }
 
 // Run starts the worker loop with the given options.
@@ -708,8 +804,19 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				ackMessages(id)
 				continue
 			}
+			if j.Queue == "" {
+				j.Queue = cfg.queue
+			}
 			logJobClaim("claim-pending", j)
-			publishStatus(ctx, rdb, j.JobID, "CLAIMED", map[string]any{"queue": cfg.queue, "consumer": cfg.consumer})
+			claimedFields := map[string]any{
+				"queue":   j.Queue,
+				"worker":  cfg.consumer,
+				"attempt": j.Attempts,
+			}
+			if cfg.maxRetries > 0 {
+				claimedFields["max_retries"] = cfg.maxRetries
+			}
+			jobstatus.Publish(ctx, rdb, j.JobID, "CLAIMED", claimedFields)
 			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 			pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 			svc, svcErr := getService(pref)
@@ -812,16 +919,16 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 						)
 					}
 				}
-			if val == "" {
-				logging.Logger.Sugar().Warnw("stream entry missing data",
-					"queue", cfg.queue,
-					"entry_id", msg.ID,
-				)
-				ackIDs = append(ackIDs, msg.ID)
-				continue
-			}
-			var j job
-			if err := json.Unmarshal([]byte(val), &j); err != nil {
+				if val == "" {
+					logging.Logger.Sugar().Warnw("stream entry missing data",
+						"queue", cfg.queue,
+						"entry_id", msg.ID,
+					)
+					ackIDs = append(ackIDs, msg.ID)
+					continue
+				}
+				var j job
+				if err := json.Unmarshal([]byte(val), &j); err != nil {
 					logging.Logger.Sugar().Warnw("invalid job payload",
 						"queue", cfg.queue,
 						"entry_id", msg.ID,
@@ -842,15 +949,26 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					"job_id", j.JobID,
 					"queue", cfg.queue,
 				)
+				if j.Queue == "" {
+					j.Queue = cfg.queue
+				}
 				logJobClaim("stream", j)
-				publishStatus(ctx, rdb, j.JobID, "CLAIMED", map[string]any{"queue": cfg.queue, "consumer": cfg.consumer})
+				claimedFields := map[string]any{
+					"queue":   j.Queue,
+					"worker":  cfg.consumer,
+					"attempt": j.Attempts,
+				}
+				if cfg.maxRetries > 0 {
+					claimedFields["max_retries"] = cfg.maxRetries
+				}
+				jobstatus.Publish(ctx, rdb, j.JobID, "CLAIMED", claimedFields)
 				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 				pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 				svc, svcErr := getService(pref)
 				if svcErr != nil {
 					logging.Logger.Sugar().Errorf("model load: %v", svcErr)
 					_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
-					rdb.XAck(ctx, cfg.queue, group, msg.ID)
+					ackMessages(msg.ID)
 					continue
 				}
 				handleJob(ctx, rdb, svc, cfg, j)
@@ -880,6 +998,8 @@ type job struct {
 	MaxTokens     int      `json:"max_tokens,omitempty"`
 	Temperature   float32  `json:"temperature,omitempty"`
 	Role          string   `json:"role,omitempty"`
+	Queue         string   `json:"queue,omitempty"`
+	Attempts      int      `json:"attempts,omitempty"`
 }
 
 // loraCache stores loaded adapters to avoid repeated file I/O.

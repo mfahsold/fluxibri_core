@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 # Quickstart Installation Guide
@@ -60,6 +60,13 @@ fluxibri up --non-interactive
 >   veraltetes Paket meldet oder `DEVUP_FORCE_BUILD=1` gesetzt ist. Die
 >   historischen Flags `DEVUP_SKIP_BUILD` bzw. `NO_ON_THE_FLY_BUILD` erzwingen
 >   weiterhin reine Reuse-Läufe.
+> - `fluxibri prompt …` gibt jetzt die `job_id` direkt aus und zeigt Status-Events
+>   (CLAIMED/GENERATING/PROGRESS/COMPLETED/FAILED) live an. Das erleichtert das
+>   Debuggen von Retries und Dead-Letter-Fällen.
+> - Der CLI-Befehl `fluxibri status <job_id>` liest jetzt sowohl den
+>   Pub/Sub-Stream (`status:<job_id>`) als auch die persistente Hash-Struktur
+>   `job_status:<job_id>` aus Redis. Damit bleiben State, Worker, Timestamps
+>   und Token-Progress auch nach einem Neustart sichtbar (TTL ≈ 6 h).
 
 Quickstart ruft dabei `scripts/bootstrap/install_system_prereqs.sh` auf, um cmake, Compiler-Toolchains, ccache, Redis, libcurl-Header, ffmpeg sowie Git/Git LFS nachzuinstallieren. Zusätzlich richtet die Build-Phase standardmäßig Whisper Mini ein (`scripts/bootstrap/setup_whisper_mini.sh`), sodass STT und Voice-Tests sofort einsatzbereit sind. Mit `--dry-run` sehen Sie die vorgesehenen Paketmanager-Kommandos, ohne Änderungen vorzunehmen:
 
@@ -178,6 +185,16 @@ SMALL_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
 MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
 ```
 
+### Worker-Retries & Dead-Letter-Queue
+
+```bash
+# In .env.local (optional)
+WORKER_MAX_RETRIES=2     # Anzahl automatischer Wiederholungen pro Job (0 = aus)
+JOB_DEAD_STREAM=jobs.dead
+```
+
+Fehlgeschlagene Jobs landen anschließend im Redis-Stream `jobs.dead`. Statusabrufe (`fluxibri status <job_id>`) zeigen Retries und Fehler inklusive Zeitstempel an.
+
 ## Vollständiges Setup-Beispiel
 
 ### 1. Repository klonen
@@ -205,6 +222,68 @@ echo "HF_TOKEN=hf_YourNewTokenHere" >> .env.local
 # Model-Cache Verzeichnis anlegen
 mkdir -p "$HOME/fluxibri-models"
 ```
+
+## Zwischenstand: CPU-Tuning für ARM64 und AMD
+
+Die Backlog-Einträge [PERF-21](../../general/backlog.md) bis [PERF-23](../../general/backlog.md) automatisieren mittelfristig die CPU-Optimierung. Bis diese Aufgaben umgesetzt sind, helfen folgende konservative Schritte, um Snapdragon‑X‑(ARM64) und aktuelle AMD‑Zen‑Systeme besser auszulasten und Antwortzeiten zu verkürzen:
+
+1. **ARM64/Snapdragon X – richtige Intrinsics aktivieren**
+   ```bash
+   # In .env.local setzen und anschließend llama.cpp neu bauen
+   echo "LLAMA_ARM_BASELINE=armv8.2-a+dotprod+i8mm" >> .env.local
+   ./scripts/bootstrap/setup_llama_cpp.sh --force
+   ./check_llama_env   # bestätigt Baseline und gelinkte Bibliotheken
+   ```
+   Falls die Kombination instabil wirkt, auf `armv8.2-a+dotprod` zurückschalten.
+
+2. **AMD Zen 3/4 – VNNI/AVX2 in llama.cpp erzwingen**
+   ```bash
+   cat <<'EOF' >> .env.local
+   export LLAMA_CMAKE_ARGS="${LLAMA_CMAKE_ARGS} -DLLAMA_NATIVE=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_VNNI=ON"
+   EOF
+   ./scripts/bootstrap/setup_llama_cpp.sh --force
+   ```
+   Damit werden die wichtigsten SIMD-Pfade für Ryzen-CPUs aktiviert, bis PERF-21 das automatisch erledigt.
+
+3. **Worker-Threads und Affinität justieren**
+   ```bash
+   cores=$(nproc)
+   threads=$(( cores > 4 ? cores - 2 : cores ))
+   cat <<EOF >> .env.local
+   WORKER_THREADS=${threads}
+   GOMAXPROCS=${threads}
+   OMP_NUM_THREADS=${threads}
+   EOF
+   taskset 0x$(printf '%x' $(( (1<<threads) - 1 ))) ./fluxibri up   # optional, pinnt den Prozess
+   ```
+   Diese Werte liefern eine solide Ausgangsbasis, bis PERF-22 automatische Topologie-Heuristiken ergänzt.
+
+4. **Quantisierung testen und festhalten**
+   ```bash
+   ./scripts/quickstart.sh --prepare-only
+   ./fluxibri prompt "Warmup" --translate=false >/dev/null
+   ./scripts/quickstart.sh --tune-only   # aktuell manuell: Q4_K_M vs. Q5_K_M/Q8_0 vergleichen
+   ```
+   Notieren Sie den besten Mix in `.env.local` (z. B. `SMALL_MODEL_PATH=...Q5_K_M.gguf`). PERF-23 ersetzt diesen manuellen Schritt künftig durch einen Quickstart-Benchmark.
+
+5. **GPU-Backends nutzen**
+   ```bash
+   # vLLM für GPU-Nodes aktivieren
+   echo "FLUXIBRI_BACKEND=vllm" >> .env.local
+   echo "VLLM_ENDPOINT=http://localhost:8000" >> .env.local
+   ```
+   Starten Sie `vllm serve` (oder TensorRT-LLM) auf dem Node, um >60 Token/s mit Mistral‑7B (RTX 4090) zu erreichen. Für Tests eignet sich das mitgelieferte `scripts/vllm/README.md`.
+
+6. **Retry- und Dead-Letter-Verhalten konfigurieren**
+   ```bash
+   cat <<'EOF' >> .env.local
+   WORKER_MAX_RETRIES=2    # 0 deaktiviert Retries
+   JOB_DEAD_STREAM=jobs.dead
+   EOF
+   ```
+   Permanente Fehler landen in `jobs.dead`. Der Befehl `fluxibri status <job_id>` zeigt Retry-Versuche und das finale Ergebnis an.
+
+Die Kombination aus passender Baseline, Threads und Quantisierung reduziert die Token-Latenz spürbar und liefert bereits messbare Daten für die anstehenden Optimierungen.
 
 ## Fehlerbehebung
 

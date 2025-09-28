@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/jobstatus"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
@@ -36,6 +37,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -311,6 +313,8 @@ type job struct {
 	MaxTokens     int      `json:"max_tokens,omitempty"`
 	Temperature   float32  `json:"temperature,omitempty"`
 	Role          string   `json:"role,omitempty"`
+	Queue         string   `json:"queue,omitempty"`
+	Attempts      int      `json:"attempts,omitempty"`
 }
 
 type jobResult struct {
@@ -326,11 +330,25 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	} else if node == "worker_big" {
 		q = s.QueueBig
 	}
+	j.Queue = q
 	data, err := json.Marshal(j)
 	if err != nil {
 		return q, err
 	}
-	return q, s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
+	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err(); err != nil {
+		return q, err
+	}
+	jobstatus.Publish(ctx, s.RDB, j.JobID, "QUEUED", map[string]any{
+		"queue":             q,
+		"requested_backend": j.PreferBackend,
+		"max_tokens":        j.MaxTokens,
+		"temperature":       j.Temperature,
+		"role":              j.Role,
+		"queued_ts":         time.Now().UTC().Format(time.RFC3339Nano),
+		"attempt":           j.Attempts,
+		"max_retries":       config.WorkerMaxRetries(),
+	})
+	return q, nil
 }
 
 func (s *Server) enqueueVoiceJob(ctx context.Context, j voice.Job) error {
@@ -599,6 +617,10 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	defer cancel()
 	out, err := s.awaitResult(c, jobID)
 	if err != nil {
+		jobstatus.Publish(ctx, s.RDB, jobID, "FAILED", map[string]any{
+			"node":  node,
+			"error": err.Error(),
+		})
 		logging.Logger.Sugar().Errorw("job failed",
 			"job_id", jobID,
 			"node", node,

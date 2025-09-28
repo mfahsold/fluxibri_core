@@ -494,6 +494,28 @@ func StreamProgressTokens() int {
 	return n
 }
 
+// WorkerMaxRetries returns how often the worker retries a job before sending it
+// to the dead-letter queue. Defaults to 2 retries (0 disables retries).
+func WorkerMaxRetries() int {
+	if !viper.IsSet("WORKER_MAX_RETRIES") {
+		return 2
+	}
+	n := viper.GetInt("WORKER_MAX_RETRIES")
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+// JobDeadLetterStream returns the Redis stream used for failed jobs.
+func JobDeadLetterStream() string {
+	stream := strings.TrimSpace(viper.GetString("JOB_DEAD_STREAM"))
+	if stream == "" {
+		return "jobs.dead"
+	}
+	return stream
+}
+
 func CTXStore() string {
 	return strings.ToLower(getString("CTX_STORE", "warp"))
 }

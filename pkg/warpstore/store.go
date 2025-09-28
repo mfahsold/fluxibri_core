@@ -6,6 +6,7 @@ package warpstore
 
 import (
 	"bufio"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/gob"
@@ -17,9 +18,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/contexttree"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -33,6 +37,7 @@ type Store struct {
 	segmentDir string
 	indexPath  string
 	indexHash  string
+	videoHash  string
 
 	mean      []float64
 	u1        []float64
@@ -84,21 +89,36 @@ type CandidateBound struct {
 
 // diskStore mirrors Store with exported fields for gob encoding.
 type diskStore struct {
-	Mean            []float64
-	U1              []float64
-	U2              []float64
-	U3              []float64
-	IndexY          []float32
-	ResidualNorms   []float32
-	Cbcr            [][2]float32
-	Count           int
-	Video           string
-	Segments        string
-	UseMemvid       bool
-	RefineThreshold float32
-	IndexSnapshot   string
-	IndexHash       string
-	SegmentHash     string
+	Mean             []float64
+	U1               []float64
+	U2               []float64
+	U3               []float64
+	IndexY           []float32
+	ResidualNorms    []float32
+	Cbcr             [][2]float32
+	CbcrQuant        []byte
+	CbScale          float32
+	CrScale          float32
+	FrameWidth       int
+	FrameHeight      int
+	Count            int
+	Video            string
+	Segments         string
+	VideoHash        string
+	UseMemvid        bool
+	RefineThreshold  float32
+	CandidateInflate int
+	TauAdaptive      bool
+	TauFloor         float32
+	TauScale         float32
+	LastTau          float32
+	YIndexMode       string
+	YIndexNList      int
+	YIndexNProbe     int
+	IndexSnapshot    string
+	IndexHash        string
+	SegmentHash      string
+	ResidualCodec    string
 }
 
 // BuildOptions configures how a warpstore is created.
@@ -213,38 +233,52 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		}
 		residuals[i] = float32(math.Sqrt(residual))
 	}
+	quantised, videoMeta := quantiseResiduals(pairs)
+	frame := layoutNV12Frame(&videoMeta, quantised)
+	indexCfg := selectYIndexConfig(len(indexY))
 	ids := make([]int, len(embeds))
 	for i := range ids {
 		ids[i] = i
 	}
 	store := &Store{
-		metaPath:        opts.MetaPath,
-		videoPath:       opts.VideoPath,
-		segmentDir:      opts.SegmentDir,
-		indexPath:       opts.IndexPath,
-		mean:            mean,
-		u1:              u1,
-		u2:              u2,
-		u3:              u3,
-		indexY:          indexY,
-		residuals:       residuals,
-		refineThreshold: 0.35,
-		tree:            contexttree.BuildTree(ids, indexY),
+		metaPath:         opts.MetaPath,
+		videoPath:        opts.VideoPath,
+		segmentDir:       opts.SegmentDir,
+		indexPath:        opts.IndexPath,
+		mean:             mean,
+		u1:               u1,
+		u2:               u2,
+		u3:               u3,
+		indexY:           indexY,
+		residuals:        residuals,
+		refineThreshold:  0.35,
+		tree:             contexttree.BuildTree(ids, indexY),
+		cbcrQuant:        quantised,
+		residualMeta:     videoMeta,
+		residualCodec:    residualEncoderHint,
+		candidateInflate: 3,
+		tauAdaptive:       true,
+		tauFloor:          0.12,
+		tauScale:          1.5,
+		lastTau:           0.35,
+		yIndexMode:        indexCfg.Mode,
+		yIndexNList:       indexCfg.NList,
+		yIndexNProbe:      indexCfg.NProbe,
 	}
 	store.rebuildSortedIndex()
+	store.initYIndex(indexCfg)
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
 		return store, nil
 	}
-	mem, err := persistResidualsToMemvid(opts.SegmentDir, opts.VideoPath, pairs)
+	videoHash, err := persistResidualVideo(opts.VideoPath, frame, videoMeta)
 	if err != nil {
 		store.cbcrLocal = pairs
 		store.memvidError = err
-		logging.Logger.Sugar().Warnf("warpstore memvid disabled: %v", err)
+		logging.Logger.Sugar().Warnf("warpstore residual encode disabled: %v", err)
 		return store, nil
 	}
-	store.memvid = mem
-	store.memvidUsed = true
+	store.videoHash = videoHash
 	if opts.WarmCache {
 		cache := make(map[int][2]float32, len(pairs))
 		for i, pair := range pairs {
@@ -405,47 +439,116 @@ func (s *Store) fetchMemvidSegments(ids []int) ([]string, error) {
 	return fallback, nil
 }
 
-func persistResidualsToMemvid(segmentDir, videoPath string, pairs [][2]float32) (memvidAPI, error) {
-	if segmentDir == "" {
-		return nil, errors.New("warpstore: memvid segment directory not set")
-	}
+func persistResidualVideo(videoPath string, frame []byte, meta residualVideoMeta) (string, error) {
 	if videoPath == "" {
-		return nil, errors.New("warpstore: memvid video path not set")
+		return "", errors.New("warpstore: residual video path not set")
 	}
-	cleanDir := filepath.Clean(segmentDir)
-	if cleanDir == "" || cleanDir == "." {
-		return nil, fmt.Errorf("warpstore: unsafe segment directory %q", segmentDir)
-	}
-	if filepath.Dir(cleanDir) == cleanDir {
-		return nil, fmt.Errorf("warpstore: refusing to clean root directory %q", segmentDir)
-	}
-	if err := os.RemoveAll(segmentDir); err != nil {
-		return nil, err
-	}
-	if err := os.MkdirAll(segmentDir, 0o755); err != nil {
-		return nil, err
-	}
-	for i, pair := range pairs {
-		file := filepath.Join(segmentDir, fmt.Sprintf("%09d.bin", i))
-		if err := os.WriteFile(file, encodeResidual(pair), 0o600); err != nil {
-			return nil, err
-		}
+	if len(frame) == 0 {
+		return "", errors.New("warpstore: residual frame empty")
 	}
 	if dir := filepath.Dir(videoPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, err
+			return "", err
 		}
 	}
-	store := newMemvidStore(segmentDir, videoPath)
-	if err := store.Build(); err != nil {
-		return nil, err
-	}
-	if !store.Loaded() {
-		if err := store.Load(); err != nil {
-			return nil, err
+	encoder := encoderConfig.OverrideEncoder
+	if encoder == "" {
+		if envEnc, strict := parseResidualEncoderEnv(); envEnc != "" {
+			encoder = envEnc
+			if strict {
+				encoderConfig.OverrideEncoder = envEnc
+			}
 		}
 	}
-	return store, nil
+	ctx := context.Background()
+	var err error
+	if encoderConfig.OverrideEncoder != "" || encoder != "" {
+		if encoderConfig.OverrideEncoder == "" {
+			encoderConfig.OverrideEncoder = encoder
+		}
+		err = encodeResidualVideoWithConfig(ctx, frame, meta, videoPath)
+	} else {
+		err = encodeResidualVideo(ctx, frame, meta, videoPath)
+	}
+	if err != nil {
+		return "", err
+	}
+	hash, err := computeFileHash(videoPath)
+	if err != nil {
+		return "", err
+	}
+	if err := writeChecksumFile(videoPath, hash); err != nil {
+		logging.Logger.Sugar().Warnf("warpstore checksum write failed: %v", err)
+	}
+	if err := createVideoBackup(videoPath); err != nil {
+		logging.Logger.Sugar().Warnf("warpstore backup failed: %v", err)
+	}
+	logResidualEncoding(meta, encoderConfig.OverrideEncoder)
+	return hash, nil
+}
+
+func computeFileHash(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func writeChecksumFile(path, hash string) error {
+	checksumPath := path + ".sha256"
+	return os.WriteFile(checksumPath, []byte(hash+"\n"), 0o600)
+}
+
+func createVideoBackup(path string) error {
+	if path == "" {
+		return nil
+	}
+	backupDir := path + ".bak"
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+		return err
+	}
+	stamp := time.Now().UTC().Format("20060102T150405")
+	base := filepath.Base(path)
+	dst := filepath.Join(backupDir, fmt.Sprintf("%s.%s", base, stamp))
+	if err := copyFile(path, dst); err != nil {
+		return err
+	}
+	pruneOldBackups(backupDir, 5)
+	return nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = out.Close() }()
+	if _, err := io.Copy(out, in); err != nil {
+		return err
+	}
+	return out.Sync()
+}
+
+func pruneOldBackups(dir string, keep int) {
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) <= keep {
+		return
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	for i := 0; i < len(entries)-keep; i++ {
+		_ = os.Remove(filepath.Join(dir, entries[i].Name()))
+	}
 }
 
 func (s *Store) rebuildSortedIndex() {
@@ -975,26 +1078,47 @@ func (s *Store) Save() error {
 	if err != nil {
 		return err
 	}
+	if s.videoPath != "" && s.videoHash == "" {
+		hash, err := computeFileHash(s.videoPath)
+		if err == nil {
+			s.videoHash = hash
+		}
+	}
 	f, err := os.Create(s.metaPath)
 	if err != nil {
 		return err
 	}
 	enc := gob.NewEncoder(f)
 	ds := diskStore{
-		Mean:            s.mean,
-		U1:              s.u1,
-		U2:              s.u2,
-		U3:              s.u3,
-		IndexY:          s.indexY,
-		ResidualNorms:   s.residuals,
-		Count:           len(s.indexY),
-		Video:           s.videoPath,
-		Segments:        s.segmentDir,
-		UseMemvid:       s.memvidUsed,
-		RefineThreshold: s.RefineThreshold(),
-		IndexSnapshot:   s.indexPath,
-		IndexHash:       indexHash,
-		SegmentHash:     segmentHash,
+		Mean:             s.mean,
+		U1:               s.u1,
+		U2:               s.u2,
+		U3:               s.u3,
+		IndexY:           s.indexY,
+		ResidualNorms:    s.residuals,
+		CbcrQuant:        append([]byte(nil), s.cbcrQuant...),
+		CbScale:          s.residualMeta.CbScale,
+		CrScale:          s.residualMeta.CrScale,
+		FrameWidth:       s.residualMeta.FrameWidth,
+		FrameHeight:      s.residualMeta.FrameHeight,
+		Count:            len(s.indexY),
+		Video:            s.videoPath,
+		Segments:         s.segmentDir,
+		VideoHash:        s.videoHash,
+		UseMemvid:        s.memvidUsed,
+		RefineThreshold:  s.RefineThreshold(),
+		CandidateInflate: s.candidateInflate,
+		TauAdaptive:      s.tauAdaptive,
+		TauFloor:         s.tauFloor,
+		TauScale:         s.tauScale,
+		LastTau:          s.lastTau,
+		YIndexMode:       s.yIndexMode,
+		YIndexNList:      s.yIndexNList,
+		YIndexNProbe:     s.yIndexNProbe,
+		IndexSnapshot:    s.indexPath,
+		IndexHash:        indexHash,
+		SegmentHash:      segmentHash,
+		ResidualCodec:    s.residualCodec,
 	}
 	if s.cbcrLocal != nil {
 		ds.Cbcr = s.cbcrLocal
