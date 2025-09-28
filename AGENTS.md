@@ -62,15 +62,16 @@ Add a short, authoritative start/run section so agents and contributors know the
 
 - Dev quickstart (local):
   - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=llama.cpp`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
-  - Build artefacts: `./scripts/quickstart.sh --build-only` compiles the `fluxibri` CLI, rebuilds llama.cpp libraries under `third_party/llama.cpp/build/$GOARCH`, and refreshes `local_env/llama_env.sh`.
-  - Full pipeline: `./scripts/quickstart.sh` (or pass `--delegate` to hand off to Dev Containers/Makefile) runs prepare ➝ build ➝ quick smoke tests. Use `--no-install` for read-only validation or `--skip-tests` for docs-only edits.
+  - Build artefacts: `./scripts/quickstart.sh --build-only` kompiliert CLI, Worker und Tools automatisch. Wiederholungen greifen auf Cache-Stamps zurück; `--prebuild-all` erzwingt einen vollständigen Rebuild.
+  - Full pipeline: `./scripts/quickstart.sh` (oder pass `--delegate` an Dev Containers/Makefile) läuft prepare ➝ build ➝ smoke tests ohne zusätzliche Flags. Nutze `--no-install` für read-only Checks oder `--skip-tests` für Docs-only Edits.
   - Cross-compiling: Quickstart builds stack images for the host architecture. Set `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` (or pass `--platform` to `fluxibri install stack`) when you need multi-arch artefacts. Llama builds pin the ARM baseline to `armv8-a`; override with `LLAMA_ARM_BASELINE=armv8.2-a+dotprod` to enable additional instructions.
+  - LTO safety: ARM builds run without LTO to avoid upstream `llama_batch_free` crashes. Re-enable only if you have a patched llama.cpp by exporting `LLAMA_LTO=1` (and keep an eye on stability).
   - TLS defaults: When TLS certificates are absent and `WORKER_INSECURE` is not set, Quickstart generates a self-signed bundle under `certs/` and writes the required `GRPC_CERT_FILE`, `GRPC_KEY_FILE`, `GRPC_CA_FILE`, `TLS_CERT`, and `TLS_KEY` entries to `.env.local` so Dev Up launches with secure defaults.
   - Cache reuse: Repeat runs skip prebuilding llama artefacts once a build stamp exists. Add `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) to force a full rebuild when you invalidate caches manually.
 
 - TUI preflight & launch:
-  - Sanity-check artefacts with `./fluxibri up --preflight` (or `scripts/checks/tui_preflight.sh`). Logs land in `logs/tui_preflight_*.log` so failures point to the exact rebuild command (`--build-only` vs `--prepare-only`).
-  - Launch the stack via `./fluxibri up` for the interactive menu or `./fluxibri up --non-interactive` to run `dev-up` headlessly. `--preflight-only` exits after checks when you just need confirmation.
+  - Sanity-check artefacts with `./fluxibri up --preflight` (or `scripts/checks/tui_preflight.sh`). Logs landen in `logs/tui_preflight_*.log` und zeigen, ob `--build-only` oder `--prepare-only` erneut nötig ist.
+  - Stack-Start: meist zwei Terminals verwenden – Terminal A startet `./fluxibri up` (oder `--non-interactive`/`--quick`), Terminal B sendet Befehle (`prompt`, `tls doctor`, `grpcurl`). Für Skripte genügt `./fluxibri up --non-interactive` im Hintergrund; `--preflight-only` prüft nur.
 
 - Notes on Hugging Face tokens:
   - Put your token in `.env` as `HF_TOKEN=hf_xxx` and mirror it with `HUGGINGFACE_TOKEN=${HF_TOKEN}`.

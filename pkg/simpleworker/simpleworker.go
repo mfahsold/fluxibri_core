@@ -130,23 +130,23 @@ func checkModelPath(env, path string) {
 }
 
 func loadConfig(opt Options) config {
-    host := os.Getenv("REDIS_HOST")
-    port := os.Getenv("REDIS_PORT")
-    db := 0
-    if u := os.Getenv("REDIS_URL"); u != "" {
-        if opts, err := redis.ParseURL(u); err == nil {
-            // Robustly parse host:port, including IPv6 forms like [::1]:6379
-            h, p, err := net.SplitHostPort(opts.Addr)
-            if err == nil {
-                host = h
-                port = p
-            } else {
-                // If no port present, keep existing port and treat full Addr as host
-                host = opts.Addr
-            }
-            db = opts.DB
-        }
-    }
+	host := os.Getenv("REDIS_HOST")
+	port := os.Getenv("REDIS_PORT")
+	db := 0
+	if u := os.Getenv("REDIS_URL"); u != "" {
+		if opts, err := redis.ParseURL(u); err == nil {
+			// Robustly parse host:port, including IPv6 forms like [::1]:6379
+			h, p, err := net.SplitHostPort(opts.Addr)
+			if err == nil {
+				host = h
+				port = p
+			} else {
+				// If no port present, keep existing port and treat full Addr as host
+				host = opts.Addr
+			}
+			db = opts.DB
+		}
+	}
 	if host == "" {
 		host = "localhost"
 	}
@@ -219,6 +219,15 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	}
 	defer cancel()
 
+	start := time.Now()
+	logging.Logger.Sugar().Infow("generation started",
+		"job_id", j.JobID,
+		"queue", cfg.queue,
+		"max_tokens", j.MaxTokens,
+		"temperature", j.Temperature,
+		"role", j.Role,
+	)
+
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
 
@@ -254,19 +263,21 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
 	lastFlush := time.Now()
-    flush := func() {
-        if pubBuf.Len() == 0 {
-            return
-        }
-        s := pubBuf.String()
-        pubBuf.Reset()
-        // Publish with a short timeout to avoid wedging on stalled connections
-        pubCtx, pubCancel := context.WithTimeout(jobCtx, cfgpkg.RedisPubSubTimeout())
-        defer pubCancel()
-        if err := rdb.Publish(pubCtx, "stream:"+j.JobID, s).Err(); err != nil {
-            logging.Logger.Sugar().Warnf("publish: %v", err)
-        }
-    }
+	lastProgressLog := start
+	var emittedTokens int
+	flush := func() {
+		if pubBuf.Len() == 0 {
+			return
+		}
+		s := pubBuf.String()
+		pubBuf.Reset()
+		// Publish with a short timeout to avoid wedging on stalled connections
+		pubCtx, pubCancel := context.WithTimeout(jobCtx, cfgpkg.RedisPubSubTimeout())
+		defer pubCancel()
+		if err := rdb.Publish(pubCtx, "stream:"+j.JobID, s).Err(); err != nil {
+			logging.Logger.Sugar().Warnf("publish: %v", err)
+		}
+	}
 	opts := llmservice.GenerateOptions{
 		Threads:     cfg.threads,
 		MaxTokens:   j.MaxTokens,
@@ -279,6 +290,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		builder.WriteString(tok)
 		pubBuf.WriteString(tok)
+		emittedTokens++
 		needFlush := false
 		if strings.ContainsAny(tok, " \n\t.") {
 			needFlush = true
@@ -293,10 +305,24 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			flush()
 			lastFlush = time.Now()
 		}
+		if time.Since(lastProgressLog) >= time.Second {
+			logging.Logger.Sugar().Infow("generation streaming",
+				"job_id", j.JobID,
+				"tokens", emittedTokens,
+				"elapsed_ms", time.Since(start).Milliseconds(),
+			)
+			lastProgressLog = time.Now()
+		}
 		return true
 	})
 	if err != nil {
 		logging.Logger.Sugar().Errorf("predict error: %v", err)
+		logging.Logger.Sugar().Infow("generation finished",
+			"job_id", j.JobID,
+			"status", "error",
+			"duration_ms", time.Since(start).Milliseconds(),
+			"tokens", emittedTokens,
+		)
 		return
 	}
 	// final flush
@@ -311,6 +337,12 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		logging.Logger.Sugar().Errorf("rpush: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
+	logging.Logger.Sugar().Infow("generation finished",
+		"job_id", j.JobID,
+		"status", "ok",
+		"duration_ms", time.Since(start).Milliseconds(),
+		"tokens", emittedTokens,
+	)
 }
 
 // Run starts the worker loop with the given options.
@@ -538,6 +570,13 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}
 	readBackoff := workerutil.NewExponentialBackoff(200*time.Millisecond, maxBackoff)
 	pending := true
+	logJobClaim := func(source string, j job) {
+		logging.Logger.Sugar().Infow("job claimed",
+			"job_id", j.JobID,
+			"queue", cfg.queue,
+			"source", source,
+		)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -552,13 +591,29 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			ctxMsg, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 			msgs, err := rdb.XRange(ctxMsg, cfg.queue, id, id).Result()
 			cancelMsg()
-			if err != nil || len(msgs) == 0 {
+			if err != nil {
+				logging.Logger.Sugar().Debugw("pending range error",
+					"queue", cfg.queue,
+					"id", id,
+					"error", err,
+				)
+				continue
+			}
+			if len(msgs) == 0 {
+				logging.Logger.Sugar().Debugw("pending range empty",
+					"queue", cfg.queue,
+					"id", id,
+				)
 				continue
 			}
 			msg := msgs[0]
 			val, ok := msg.Values["data"].(string)
 			if !ok {
 				rdb.XAck(ctx, cfg.queue, group, id)
+				logging.Logger.Sugar().Warnw("pending entry missing data",
+					"queue", cfg.queue,
+					"entry_id", msg.ID,
+				)
 				continue
 			}
 			var j job
@@ -566,6 +621,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				rdb.XAck(ctx, cfg.queue, group, id)
 				continue
 			}
+			logJobClaim("claim-pending", j)
 			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 			pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 			svc, svcErr := getService(pref)
@@ -578,6 +634,10 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			handleJob(ctx, rdb, svc, cfg, j)
 			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 			rdb.XAck(ctx, cfg.queue, group, id)
+			logging.Logger.Sugar().Debugw("job ack",
+				"job_id", j.JobID,
+				"queue", cfg.queue,
+			)
 			readBackoff.Reset()
 			continue
 		default:
@@ -623,7 +683,17 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			pending = false
 			continue
 		}
+		logging.Logger.Sugar().Debugw("stream read",
+			"queue", cfg.queue,
+			"count", len(res),
+			"pending", pending,
+		)
 		for _, strm := range res {
+			logging.Logger.Sugar().Debugw("stream batch",
+				"queue", cfg.queue,
+				"stream", strm.Stream,
+				"message_count", len(strm.Messages),
+			)
 			// batch acknowledgements for this page to reduce round-trips
 			var ackIDs []string
 			for _, msg := range strm.Messages {
@@ -634,13 +704,27 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				}
 				var j job
 				if err := json.Unmarshal([]byte(val), &j); err != nil {
+					logging.Logger.Sugar().Warnw("invalid job payload",
+						"queue", cfg.queue,
+						"entry_id", msg.ID,
+						"error", err,
+					)
 					ackIDs = append(ackIDs, msg.ID)
 					continue
 				}
 				if j.JobID == "" {
+					logging.Logger.Sugar().Warnw("missing job id",
+						"queue", cfg.queue,
+						"entry_id", msg.ID,
+					)
 					ackIDs = append(ackIDs, msg.ID)
 					continue
 				}
+				logging.Logger.Sugar().Debugw("job payload parsed",
+					"job_id", j.JobID,
+					"queue", cfg.queue,
+				)
+				logJobClaim("stream", j)
 				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 				pref := strings.ToLower(strings.TrimSpace(j.PreferBackend))
 				svc, svcErr := getService(pref)
@@ -657,6 +741,10 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			if len(ackIDs) > 0 {
 				// Acknowledge all processed messages in one call
 				rdb.XAck(ctx, cfg.queue, group, ackIDs...)
+				logging.Logger.Sugar().Debugw("job ack",
+					"job_ids", ackIDs,
+					"queue", cfg.queue,
+				)
 			}
 		}
 	}

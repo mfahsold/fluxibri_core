@@ -20,16 +20,16 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
     export CCACHE_DIR=/opt/llama-ccache; \
     arch="${TARGETARCH:-$(uname -m)}"; \
     build_root="/opt/llama-build/${arch}"; \
+    rm -f "${build_root}/CMakeCache.txt"; \
+    rm -rf "${build_root}/CMakeFiles"; \
     if [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then \
-        # Keep instruction set generic to maximize compatibility; feature
-        # toggles are handled via CMake (LLAMA_ARM_DOTPROD/I8MM) already.
+        # Keep instruction set generic to maximize compatibility and let ggml
+        # pick features. GGML_CPU_ARM_ARCH handles baseline selection.
         baseline="${LLAMA_ARM_BASELINE:-armv8-a}"; \
-        export CFLAGS="-march=${baseline}"; \
-        export CXXFLAGS="$CFLAGS"; \
     else \
         baseline=""; \
     fi; \
-    default_cmake_args='-DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF'; \
+    default_cmake_args='-DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_LTO=OFF'; \
     cmake_args="${LLAMA_CMAKE_ARGS:-$default_cmake_args}"; \
     if [ -n "$baseline" ]; then \
         case " $cmake_args " in \
