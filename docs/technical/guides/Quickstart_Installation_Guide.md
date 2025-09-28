@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 
 # Quickstart Installation Guide
@@ -17,6 +17,18 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 - **Orchestrator Sync:** Quickstart führt nach dem Download `fluxibri model ensure` aus, berechnet so die SHA256-Digests der konfigurierten Modelle und schreibt sie in das lokale Cache-Verzeichnis. Der Orchestrator übernimmt dieselben Pfade und startet sofort; die periodische Modell-Synchronisation läuft nur noch im Hintergrund und blockiert den gRPC-Boot nicht mehr.
 - **HF-Token-Prüfung:** `check_hf_login` verifiziert `HF_TOKEN`/`HUGGINGFACE_TOKEN` vor dem ersten Download. Fehlende oder ungültige Tokens werden früh gemeldet.
 - **Lokaler phi-mini Stub:** Quickstart startet automatisch `cmd/phi_mini_embed_server`, wenn `CTX_STORE=warp` und kein `PHI_MINI_ENDPOINT` gesetzt ist. Der Preflight prüft `/healthz` und schickt einen kurzen Embed-Ping, damit Warp-Core Warmups out-of-the-box mit echten Vektoren laufen; setzen Sie eine eigene URL oder `PHI_MINI_STUB_DISABLE=1`, wenn ein produktiver Embed-Service verfügbar ist.
+
+### Warp-Core Benchmarks
+
+- **Recall & Energie prüfen:** Nach erfolgreichem Quickstart steht das Kommando `warpbench` (Build über `go build ./cmd/warpbench`) bereit. Es akzeptiert vorbereitete Query-Vektoren (`--queries queries.json`) und die persistierte Warp-Core-Store-Datei (`--store path/to/warpstore.gob`). Die Ausgabe enthält Recall@K, p95-Latenz sowie Tokens/Joule – ideal für Regressionstests nach Änderungen an `pkg/warpstore` oder GPU-/ANN-Konfigurationen.
+- **Sample Workflow:**
+
+  ```bash
+  go build -o warpbench ./cmd/warpbench
+  ./warpbench --store $HOME/.fluxibri/warp_store/warp.gob --queries benchmarks/hotpot_qa_vectors.json --top_k 10 --refine=true
+  ```
+
+  Die JSON-Datei erwartet pro Eintrag ein Float-Vektor-Feld (`vector`) und eine Liste relevanter Dokument-IDs (`expected`). Nutzen Sie bestehende Evaluations-Snippets oder exportierte Embeddings aus Ihrer Pipeline, um diesen Benchmark zu füttern.
 
 Diese Schritte wurden im Build-Log `logs/quickstart_20250925-182507.log` und beim anschließenden `./fluxibri up` validiert.
 

@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Changed: Warp-Core now persists chroma residuals as NV12 MP4 shards with checksum/backups, supports GPU-assisted refinement with adaptive τ and quantized Y-plane IVF, and exposes energy hints + telemetry/warpbench harness for recall tracking. (`pkg/warpstore`, `pkg/retriever`, `pkg/metrics`, `cmd/warpbench`) (Refs AGENTS.md)
 
 - Fixed: Quiet idle worker DEBUG logs by skipping empty Redis stream batches so consoles stay readable when no jobs are available. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
 - Changed: Orchestrator + workers persist job lifecycle metadata in Redis (`job_status:<job_id>`) and emit structured status events so CLI/dashboards can inspect progress and errors without log scraping. (`pkg/jobstatus`, `pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)

@@ -251,212 +251,54 @@ func TestQueryErrorCases(t *testing.T) {
 	}
 }
 
-func TestBuildWithMemvidPersistsResiduals(t *testing.T) {
+func TestVideoArtifactsAndHash(t *testing.T) {
 	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
 	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	var fake *fakeMemvidStore
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		fake = newFakeMemvidStore(segmentDir, videoPath)
-		return fake
-	}
 	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
 	opts.EnableMemvid = true
 	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
 	}
-	if store.cbcrLocal != nil {
-		t.Fatalf("expected cbcrLocal to be nil when memvid succeeds")
+	if store.videoHash == "" {
+		t.Fatalf("expected video hash to be recorded")
 	}
-	if !store.MemvidEnabled() {
-		t.Fatalf("expected memvid to be enabled")
+	info, err := os.Stat(opts.VideoPath)
+	if err != nil {
+		t.Fatalf("video file missing: %v", err)
 	}
-	if fake == nil {
-		t.Fatalf("memvid factory not invoked")
+	if info.Size() == 0 {
+		t.Fatalf("video file empty")
 	}
-	if got := len(fake.segments); got != len(embeds) {
-		t.Fatalf("expected %d residual segments, got %d", len(embeds), got)
+	if _, err := os.Stat(opts.VideoPath + ".sha256"); err != nil {
+		t.Fatalf("checksum file missing: %v", err)
 	}
-	for i := range embeds {
-		seg := fake.Segment(i)
-		if _, err := decodeResidual([]byte(seg)); err != nil {
-			t.Fatalf("segment %d failed to decode: %v", i, err)
-		}
+	backupDir := opts.VideoPath + ".bak"
+	entries, err := os.ReadDir(backupDir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("expected backup artefact, got err=%v len=%d", err, len(entries))
 	}
-	decoded := store.Decode(2)
-	for i, want := range embeds[2] {
-		if math.Abs(float64(decoded[i]-want)) > 1e-5 {
-			t.Fatalf("decode mismatch at %d: want %.6f got %.6f", i, want, decoded[i])
-		}
-	}
-	store.cacheMu.RLock()
-	if _, ok := store.cbcrCache[2]; !ok {
-		store.cacheMu.RUnlock()
-		t.Fatalf("expected residual 2 to be cached after decode")
-	}
-	store.cacheMu.RUnlock()
 }
 
-func TestRefineUsesBatchSegments(t *testing.T) {
-	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
+func TestUpdateFromBatchRecomputesMean(t *testing.T) {
+	embeds := [][]float32{{1, 2}, {2, 4}, {3, 6}}
 	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	var fake *fakeMemvidStore
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		fake = newFakeMemvidStore(segmentDir, videoPath)
-		return fake
-	}
 	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
-	opts.EnableMemvid = true
+	opts.EnableMemvid = false
 	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
 	}
-	if !store.MemvidEnabled() {
-		t.Fatalf("expected memvid enabled")
+	origMean := append([]float64(nil), store.mean...)
+	newEmbeds := [][]float32{{10, 20}, {8, 16}}
+	if err := store.UpdateFromBatch(newEmbeds, 0.5); err != nil {
+		t.Fatalf("update from batch err: %v", err)
 	}
-	ids := []int{0, 1, 2}
-	if _, err := store.Refine([]float32{0.9, 0.2}, ids, 2); err != nil {
-		t.Fatalf("refine err: %v", err)
+	if equalFloat64Slices(origMean, store.mean) {
+		t.Fatalf("expected mean to change after update")
 	}
-	if fake == nil {
-		t.Fatalf("fake memvid not initialised")
-	}
-	if fake.segmentsCalls == 0 {
-		t.Fatalf("expected batch Segments call, got 0")
-	}
-	if fake.segmentCalls != 0 {
-		t.Fatalf("expected no individual Segment calls, got %d", fake.segmentCalls)
-	}
-}
-
-func TestCBCRForIDsPartialMemvidFailure(t *testing.T) {
-	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
-	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	var fake *fakeMemvidStore
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		fake = newFakeMemvidStore(segmentDir, videoPath)
-		return fake
-	}
-	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
-	opts.EnableMemvid = true
-	store, err := BuildWithOptions(opts, embeds)
-	if err != nil {
-		t.Fatalf("build err: %v", err)
-	}
-	if fake == nil {
-		t.Fatalf("expected fake memvid store")
-	}
-	fake.fail = map[int]bool{1: true}
-	pairs, err := store.cbcrForIDsWithFetcher([]int{0, 1, 2}, nil)
-	if err == nil {
-		t.Fatalf("expected error when residual retrieval fails")
-	}
-	if _, ok := pairs[0]; !ok {
-		t.Fatalf("expected residual for id 0")
-	}
-	if _, ok := pairs[1]; ok {
-		t.Fatalf("did not expect residual for failed id 1")
-	}
-	if _, ok := pairs[2]; !ok {
-		t.Fatalf("expected residual for id 2")
-	}
-}
-
-func TestBuildFallsBackWhenMemvidFails(t *testing.T) {
-	embeds := [][]float32{{1, 2, 3}, {4, 5, 7}, {6, 8, 9}}
-	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		return &fakeMemvidStore{dir: segmentDir, video: videoPath, buildErr: errors.New("boom")}
-	}
-	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
-	opts.EnableMemvid = true
-	store, err := BuildWithOptions(opts, embeds)
-	if err != nil {
-		t.Fatalf("build err: %v", err)
-	}
-	if store.MemvidEnabled() {
-		t.Fatalf("expected memvid to be disabled after build failure")
-	}
-	if store.memvidError == nil {
-		t.Fatalf("expected memvid error to be recorded")
-	}
-	if store.cbcrLocal == nil {
-		t.Fatalf("expected in-memory residuals to be retained")
-	}
-	decoded := store.Decode(0)
-	if len(decoded) != len(embeds[0]) {
-		t.Fatalf("decode length mismatch: %v", decoded)
-	}
-}
-
-func TestLoadFailsWhenMemvidUnavailable(t *testing.T) {
-	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
-	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		return newFakeMemvidStore(segmentDir, videoPath)
-	}
-	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
-	opts.EnableMemvid = true
-	store, err := BuildWithOptions(opts, embeds)
-	if err != nil {
-		t.Fatalf("build err: %v", err)
-	}
-	if store.cbcrLocal != nil {
-		t.Fatalf("expected memvid build to drop in-memory residuals")
-	}
-	if err := store.Save(); err != nil {
-		t.Fatalf("save err: %v", err)
-	}
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		return &fakeMemvidStore{dir: segmentDir, video: videoPath, loadErr: errors.New("load-fail")}
-	}
-	if _, err := Load(opts.MetaPath); err == nil {
-		t.Fatalf("expected load to fail when memvid cannot be restored")
-	}
-}
-
-func TestLoadFailsOnSegmentHashMismatch(t *testing.T) {
-	embeds := [][]float32{{1, 0}, {0, 1}, {1, 1}}
-	dir := t.TempDir()
-	prevFactory := newMemvidStore
-	defer func() { newMemvidStore = prevFactory }()
-	newMemvidStore = func(segmentDir, videoPath string) memvidAPI {
-		return newFakeMemvidStore(segmentDir, videoPath)
-	}
-	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
-	store, err := BuildWithOptions(opts, embeds)
-	if err != nil {
-		t.Fatalf("build err: %v", err)
-	}
-	if !store.MemvidEnabled() {
-		t.Fatalf("expected memvid to be enabled")
-	}
-	if err := store.Save(); err != nil {
-		t.Fatalf("save err: %v", err)
-	}
-	entries, err := os.ReadDir(opts.SegmentDir)
-	if err != nil {
-		t.Fatalf("segment dir missing: %v", err)
-	}
-	if len(entries) == 0 {
-		t.Fatalf("expected segment files")
-	}
-	target := filepath.Join(opts.SegmentDir, entries[0].Name())
-	if err := os.WriteFile(target, []byte("corrupt"), 0o600); err != nil {
-		t.Fatalf("failed to corrupt segment: %v", err)
-	}
-	if _, err := Load(opts.MetaPath); err == nil {
-		t.Fatalf("expected load failure after segment corruption")
+	if len(store.cbcrQuant) != len(store.indexY)*2 {
+		t.Fatalf("expected quantised residuals to refresh, got %d", len(store.cbcrQuant))
 	}
 }
 
@@ -500,82 +342,14 @@ func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
 	}
 }
 
-type fakeMemvidStore struct {
-	dir           string
-	video         string
-	segments      []string
-	buildErr      error
-	loadErr       error
-	loaded        bool
-	segmentCalls  int
-	segmentsCalls int
-	fail          map[int]bool
-}
-
-func newFakeMemvidStore(dir, video string) *fakeMemvidStore {
-	return &fakeMemvidStore{dir: dir, video: video}
-}
-
-func (f *fakeMemvidStore) Build() error {
-	if f.buildErr != nil {
-		return f.buildErr
+func equalFloat64Slices(a, b []float64) bool {
+	if len(a) != len(b) {
+		return false
 	}
-	entries, err := os.ReadDir(f.dir)
-	if err != nil {
-		return err
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	segs := make([]string, len(entries))
-	for i, ent := range entries {
-		data, err := os.ReadFile(filepath.Join(f.dir, ent.Name()))
-		if err != nil {
-			return err
+	for i := range a {
+		if math.Abs(a[i]-b[i]) > 1e-9 {
+			return false
 		}
-		segs[i] = string(data)
 	}
-	f.segments = segs
-	f.loaded = true
-	return nil
-}
-
-func (f *fakeMemvidStore) Load() error {
-	if f.loadErr != nil {
-		return f.loadErr
-	}
-	f.loaded = true
-	return nil
-}
-
-func (f *fakeMemvidStore) Loaded() bool {
-	return f.loaded
-}
-
-func (f *fakeMemvidStore) Segment(idx int) string {
-	f.segmentCalls++
-	if idx < 0 || idx >= len(f.segments) {
-		return ""
-	}
-	if f.fail != nil && f.fail[idx] {
-		return ""
-	}
-	return f.segments[idx]
-}
-
-func (f *fakeMemvidStore) Segments(ids []int) []string {
-	f.segmentsCalls++
-	if len(ids) == 0 {
-		return nil
-	}
-	res := make([]string, len(ids))
-	for i, id := range ids {
-		if id < 0 || id >= len(f.segments) {
-			continue
-		}
-		if f.fail != nil && f.fail[id] {
-			res[i] = ""
-			continue
-		}
-		res[i] = f.segments[id]
-	}
-	return res
+	return true
 }

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -41,19 +41,19 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
 
 - **Phase 1 – Persistent colour-aware storage**
   - [x] SHARD-01 — Minimal NV12 → all-intra shard encoder using FFmpeg HW codecs (2025-09-25).
-  - [ ] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win.
+  - [x] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win. (2025-09-30)
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
   - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
-  - [ ] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in.
+  - [x] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in. (2025-09-30)
 
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
   - [x] Wire τ-based refinement signals into `HierarchicalContext.Candidates` and `warpstore` so retrieval now marks blocks that should trigger Cb/Cr decode once GPU paths land (2025-09-24).
   - [ ] RET-07 — Train FAISS IVF-PQ/OPQ configs on GPU for Y-plane ANN; target Recall@M ≥ spec on dev corpus.
-  - [ ] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (NPP SAD/L2) to re-rank Y candidates before return.
+  - [x] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (NPP SAD/L2) to re-rank Y candidates before return. (2025-09-30)
   - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
-  - [ ] DEC-03 — Emit `warp_decode_seconds_bucket{mode}` and `warp_tau_trigger_total` metrics so Recall/p95 dashboards can track τ tuning.
+  - [x] DEC-03 — Emit `warp_decode_seconds_bucket{mode}` and `warp_tau_trigger_total` metrics so Recall/p95 dashboards can track τ tuning. (2025-09-30)
   - [ ] REF-03 — Wire recall@{5,10} + p95 decode latency logging into Honey Badger and Grafana (plan reference above).
 
 - **Phase 3 – KV-cache management and prompt routing**
@@ -69,7 +69,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
 - **Phase 5 – Integrations, tests, and guides**
   - [ ] Publish LangChain and LlamaIndex adapters so external agents can leverage the Warp-Core store.
   - [ ] Document hardware decoder enablement (CUDA, VAAPI, QSV, AMF, Vulkan Video) in operator guides.
-  - [ ] Deliver benchmark harness (Recall@K, p95 latency, Tokens/Joule) for regression tracking across codecs and ANN settings.
+  - [x] Deliver benchmark harness (Recall@K, p95 latency, Tokens/Joule) for regression tracking across codecs and ANN settings. (2025-09-30)
 
 ## OSS MVP Readiness
 *A crisp hover sets the stage for first contributors.*
