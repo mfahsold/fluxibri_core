@@ -175,7 +175,7 @@ func RunE() error {
 	client := pb.NewLLMServiceClient(conn)
 	timeout := config.ClientTimeout()
 
-	embSvc, _ := llmservice.NewFromEnv("") // darf nil sein
+    var embSvc llmservice.Service // lazy init on first use
 	if _, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
 		log.Printf("metrics listen: %v", err)
 	}
@@ -379,15 +379,21 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-		case "/v1/embeddings":
-			if !ctx.IsPost() {
-				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
-				return
-			}
-			if embSvc == nil {
-				ctx.Error("embedding service unavailable", fasthttp.StatusInternalServerError)
-				return
-			}
+        case "/v1/embeddings":
+            if !ctx.IsPost() {
+                ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+                return
+            }
+            if embSvc == nil {
+                // Try to initialize on-demand; tolerate failure gracefully
+                if svc, err := llmservice.NewFromEnv(""); err == nil {
+                    embSvc = svc
+                }
+            }
+            if embSvc == nil {
+                ctx.Error("embedding service unavailable", fasthttp.StatusServiceUnavailable)
+                return
+            }
 			var in struct {
 				Input string `json:"input"`
 			}

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-30
+updated: 2025-09-28
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -42,6 +42,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
 - **Phase 1 – Persistent colour-aware storage**
   - [x] SHARD-01 — Minimal NV12 → all-intra shard encoder using FFmpeg HW codecs (2025-09-25).
   - [x] Encode chroma residuals as 4:2:0 MP4 segments through the Memvid pipeline so the store regains its 10× compression win. (2025-09-30)
+  - [x] RET-10 — Threshold-based fallback to RediSearch when Warp latency exceeds `WARP_MAX_LATENCY_MS` or results < `WARP_MIN_RESULTS` (toggle `WARP_FALLBACK_REDIS`). (2025-09-28)
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
   - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
@@ -54,7 +55,12 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - [x] Implement 3×k Top-K+Refinement with GPU-accelerated Cb/Cr distance (NPP SAD/L2) to re-rank Y candidates before return. (2025-09-30)
   - [ ] Introduce chat-history summarisation runners so long contexts can be condensed before KV cache warm-up.
   - [x] DEC-03 — Emit `warp_decode_seconds_bucket{mode}` and `warp_tau_trigger_total` metrics so Recall/p95 dashboards can track τ tuning. (2025-09-30)
+  - [ ] CTX-CACHE — Redis cache for context summaries/leaves (`summary:node:<id>`, `leaf:y:<docID>:<blockID>`, `leaf:cbcr:<docID>:<blockID>`) with TTL to accelerate hot paths and enable reproducible benchmarks.
+  - [ ] PCA-REFIT — Incremental PCA/SVD refit path to track embedding drift; expose `warp_pca_update_total` and a maintenance CLI.
   - [ ] REF-03 — Wire recall@{5,10} + p95 decode latency logging into Honey Badger and Grafana (plan reference above).
+  - [ ] RAG-02 — Integrate a simple Graph‑RAG planner (`deepresearch.Planner`) that can trigger multi‑hop retrieval (call retriever multiple times with narrowed queries; aggregate context).
+  - [ ] RERANK-01 — Add Cross‑Encoder reranking pass for Top‑N Warp/Memvid hits behind a feature flag; expose latency/energy deltas in metrics.
+  - [ ] SUM-01 — Session summariser that periodically compacts chat history into a context‑tree node and trims KV growth.
 
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
@@ -197,6 +203,12 @@ Takeaway: These trims steady the flock’s takeoff by taming hangs, noisy retrie
 - [ ] THR-01 — Priority: High — Auto-detect GPU-capable nodes and default `FLUXIBRI_BACKEND=vllm`, including vLLM deployment docs and health checks for the GPU path.
 - [ ] THR-02 — Priority: High — Package INT4 ONNX models for CPU workers and update Quickstart so `WORKER_THREADS`/`MODEL_PATH` pick the INT4 variant automatically for micro/small tiers.
 - [ ] THR-03 — Priority: Medium — Introduce Redis pipelining for token publish batches (≈5 tokens) to reach the 1.6 k ops/s benchmark and cut publish latency.
+
+## Configuration & Flags
+*Small ergonomics that reduce friction.*
+
+- [x] CFG-07 — Accept Warp flag aliases (`WARP_REFINE_ENABLED`, `WARP_TREE_ENABLED`, `WARP_USE_SUMMARIES`) and default Retriever Top‑K via `FLUXIBRI_RETRIEVER_TOPK`. (2025-09-28)
+- [ ] CFG-08 — `fluxibri env` subcommand to inspect/toggle context & warp flags interactively; add CI coverage for env parsing and env→runtime wiring.
 - [ ] THR-04 — Priority: Medium — Persist KV caches per worker (PagedAttention) so repeated prompts avoid cold-start time; expose cache hit ratios in Prometheus.
 - [ ] THR-05 — Priority: Low — Explore runtime quantisation & sparsity toggles driven by `ENERGY_MODE` (FP8, Helix scheduling) to balance energy vs. throughput.
 
@@ -1763,3 +1775,7 @@ grep -q "FAIL" verify.log && exit 1
   func Load() Config { /* read env and defaults */ }
   ```
 *Takeaway: leaner branches make future features perch with ease.*
+## Prompt Ergonomics
+*Lightweight quality knobs that are easy to A/B.*
+
+- [ ] PRM-01 — Optional motivation prefix (`MOTIVATION_ENABLED=1`) injected at orchestrator level; measure quality deltas and token overhead.

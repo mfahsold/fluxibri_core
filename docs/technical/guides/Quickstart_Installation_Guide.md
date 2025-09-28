@@ -342,6 +342,45 @@ Das Beispiel zeigt, wie `fluxibri prompt` den Verlauf mitsamt Resolution aufbere
 
 > Hinweis (Build ≥ 2025‑09‑28): Die Worker bereinigen den llama.cpp-KV-Cache inzwischen automatisch vor jeder Anfrage. Aktualisieren Sie die Binaries mit `./scripts/quickstart.sh --build-only`, falls der Fehler noch aus einer älteren Installation stammt.
 
+### Kleine, wirkungsvolle Tweaks (Retriever/Warp)
+
+- Standard‑Top‑K für den Retriever setzen (ohne Codeänderung):
+  ```bash
+  echo "FLUXIBRI_RETRIEVER_TOPK=2" >> .env.local
+  ./fluxibri up
+  ```
+  Der CLI‑Aufruf `./fluxibri prompt ...` nutzt dann `TopK=2`, sofern kein expliziter Wert übergeben wird.
+
+- Warp‑Core Flags (Aliases unterstützt):
+  - Refinement aktivieren: `WARP_REFINE=1` (Alias: `WARP_REFINE_ENABLED=1`)
+  - Summaries/Tree Retrieval: `WARP_USE_TREE=1` (Aliase: `WARP_TREE_ENABLED=1`, `WARP_USE_SUMMARIES=1`)
+  - Feintuning:
+    ```bash
+    echo "WARP_REFINE_INFLATE=3" >> .env.local           # 3×K Kandidaten
+    echo "WARP_REFINE_MARGIN=0.12" >> .env.local         # Auto‑Refine Margin
+    echo "WARP_REFINE_AUTO=1" >> .env.local             # Heuristik an
+    ```
+  - Energie/Telemetry: Metriken wie `warp_decode_seconds` und `warp_refine_candidates_total` werden bereits emittiert; Grafana‑Dashboards können diese direkt verwenden.
+
+- Warp‑Fallbacks & adaptive τ:
+  ```bash
+  echo "WARP_FALLBACK_REDIS=1" >> .env.local    # Fallback zu RediSearch bei Latenz/zu wenigen Treffern
+  echo "WARP_MAX_LATENCY_MS=120" >> .env.local  # optional: max. erlaubte Warp‑Latenz
+  echo "WARP_MIN_RESULTS=1" >> .env.local       # optional: min. Trefferzahl
+  echo "WARP_ADAPT_TAU=1" >> .env.local         # τ nach ENERGY_MODE voreinstellen (eco/balanced/performance)
+  ```
+
+- CTX‑CACHE (Redis‑gestützter Kontext‑Cache):
+  ```bash
+  echo "CTX_CACHE_REDIS=1" >> .env.local        # Context‑Tree Read‑Through Cache aktivieren
+  echo "CTX_CACHE_TTL=10m" >> .env.local        # TTL für Summaries/Leaf‑Tokens (optional)
+  echo "CTX_CACHE_WARM=1" >> .env.local         # Cache beim Laden vorwärmen (optional)
+  ```
+  Anzeigen der effektiven Einstellungen:
+  ```bash
+  ./fluxibri env show
+  ```
+
 ## Fehlerbehebung
 
 ### Problem: sudo Passwort wird abgefragt

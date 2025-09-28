@@ -600,6 +600,24 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
+func getIntEnv(key string, def int) int {
+    if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+        if n, err := strconv.Atoi(v); err == nil {
+            return n
+        }
+    }
+    return def
+}
+
+func getFloatEnv(key string, def float64) float64 {
+    if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+        if f, err := strconv.ParseFloat(v, 64); err == nil {
+            return f
+        }
+    }
+    return def
+}
+
 // logBootBar prints a simple green boot progress bar to the console logs.
 // Cosmetic aid to visualize dev-up progress.
 func logBootBar(step string, idx, total int) {
@@ -2667,6 +2685,63 @@ func RunE() error {
 			return rootCmd.GenPowerShellCompletionWithDesc(os.Stdout)
 		},
 	})
+
+	// env inspector: shows context/warp flags and effective defaults
+	envShowCmd := &cobra.Command{Use: "show", Short: "Show context/warp env and effective defaults",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// Effective addresses and paths
+			docDir := config.CTXDocDir()
+			persist := config.CTXPersistPath()
+			warpMeta := config.WarpMetadataPath()
+			fmt.Println("Context")
+			fmt.Printf("  CTX_STORE = %s\n", os.Getenv("CTX_STORE"))
+			fmt.Printf("  CTX_DOC_DIR = %s\n", docDir)
+			fmt.Printf("  CTX_PERSIST_PATH = %s\n", persist)
+			fmt.Printf("  WARP_PATH = %s\n", warpMeta)
+			fmt.Println()
+
+			// Warp flags
+			refine := envBool("WARP_REFINE", false) || envBool("WARP_REFINE_ENABLED", false)
+			useTree := envBool("WARP_USE_TREE", !refine) || envBool("WARP_TREE_ENABLED", !refine) || envBool("WARP_USE_SUMMARIES", !refine)
+			inflate := getIntEnv("WARP_REFINE_INFLATE", 3)
+			margin := getFloatEnv("WARP_REFINE_MARGIN", 0.12)
+			threshold := getFloatEnv("WARP_REFINE_THRESHOLD", 0)
+			adaptTau := envBool("WARP_ADAPT_TAU", false)
+			energyMode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+			if threshold == 0 && adaptTau {
+				switch energyMode {
+				case "performance":
+					threshold = 0.08
+				case "eco":
+					threshold = 0.18
+				default:
+					threshold = 0.12
+				}
+			}
+			fmt.Println("Warp")
+			fmt.Printf("  refine_enabled = %v\n", refine)
+			fmt.Printf("  use_tree = %v\n", useTree)
+			fmt.Printf("  refine_inflate = %d\n", inflate)
+			fmt.Printf("  refine_margin = %.3f\n", margin)
+			fmt.Printf("  refine_threshold_tau = %.3f\n", threshold)
+			fmt.Printf("  energy_mode = %s\n", energyMode)
+			fmt.Println()
+
+			// Fallback and cache
+			fallback := envBool("WARP_FALLBACK_REDIS", false)
+			maxLatency := getIntEnv("WARP_MAX_LATENCY_MS", 0)
+			minResults := getIntEnv("WARP_MIN_RESULTS", 0)
+			topK := getIntEnv("FLUXIBRI_RETRIEVER_TOPK", 5)
+			cacheRedis := envBool("CTX_CACHE_REDIS", false)
+			cacheTTL := strings.TrimSpace(os.Getenv("CTX_CACHE_TTL"))
+			cacheWarm := envBool("CTX_CACHE_WARM", false)
+			fmt.Println("Retriever & Cache")
+			fmt.Printf("  default_top_k = %d\n", topK)
+			fmt.Printf("  warp_fallback_redis = %v (max_latency_ms=%d, min_results=%d)\n", fallback, maxLatency, minResults)
+			fmt.Printf("  ctx_cache_redis = %v (ttl=%s warm=%v)\n", cacheRedis, cacheTTL, cacheWarm)
+			return nil
+		}}
+	// will be attached to the existing env helpers group below
 	rootCmd.AddCommand(completionCmd)
 
 	// docgen: generate CLI docs as Markdown
@@ -3698,6 +3773,7 @@ func RunE() error {
 
 	// env helpers
 	envCmd := &cobra.Command{Use: "env", Short: "Environment helpers"}
+	envCmd.AddCommand(envShowCmd)
 	envExampleCmd := &cobra.Command{Use: "example", Short: "Write/update .env.local.example",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			content := `# Local overrides for Fluxibri (.env.local)
