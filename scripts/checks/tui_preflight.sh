@@ -73,6 +73,11 @@ fi
 flux_load_dotenv .env
 flux_load_dotenv .env.local
 
+# Security nudge: highlight missing Redis password like the HF token check
+if [[ -z "${REDIS_PASSWORD:-}" ]]; then
+  flux_log_warn "REDIS_PASSWORD is unset; the local Redis will run without authentication. Set REDIS_PASSWORD in .env to secure your dev stack."
+fi
+
 maybe_start_phi_stub() {
   local store="${CTX_STORE:-}"
   store="${store,,}"

@@ -5,14 +5,14 @@
 package workerutil
 
 import (
-	"context"
-	"net"
-	"os"
-	"os/exec"
-	"runtime"
-	"strconv"
-	"strings"
-	"time"
+    "context"
+    "net"
+    "os"
+    "os/exec"
+    "runtime"
+    "strconv"
+    "strings"
+    "time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -208,13 +208,18 @@ func DetectMAC() string {
 // It first checks `nvidia-smi`, then `rocm-smi --showproductname` and
 // finally falls back to parsing `lspci` output for common GPU strings.
 func GPUNames() []string {
-	// NVIDIA GPUs
-	if out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput(); err == nil {
-		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-		if len(lines) > 0 && !(len(lines) == 1 && lines[0] == "") {
-			return lines
-		}
-	}
+    // Cache across calls while PATH stays the same to avoid repeated shell probes.
+    if names := cachedGPUNames(); names != nil {
+        return names
+    }
+    // NVIDIA GPUs
+    if out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput(); err == nil {
+        lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+        if len(lines) > 0 && !(len(lines) == 1 && lines[0] == "") {
+            setCachedGPUNames(lines)
+            return lines
+        }
+    }
 
 	// AMD GPUs
 	if out, err := exec.Command("rocm-smi", "--showproductname").CombinedOutput(); err == nil {
@@ -227,20 +232,21 @@ func GPUNames() []string {
 				}
 			}
 		}
-		if len(names) > 0 {
-			return names
-		}
-	}
+        if len(names) > 0 {
+            setCachedGPUNames(names)
+            return names
+        }
+    }
 
 	// Generic PCI lookup
 	out, err := exec.Command("lspci").CombinedOutput()
-	if err != nil {
-		return nil
-	}
-	var names []string
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		lower := strings.ToLower(line)
-		if strings.Contains(lower, " vga ") || strings.Contains(lower, " 3d ") || strings.Contains(lower, " display ") {
+    if err != nil {
+        return nil
+    }
+    var names []string
+    for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+        lower := strings.ToLower(line)
+        if strings.Contains(lower, " vga ") || strings.Contains(lower, " 3d ") || strings.Contains(lower, " display ") {
 			parts := strings.SplitN(line, ":", 3)
 			name := strings.TrimSpace(parts[len(parts)-1])
 			if idx := strings.Index(name, "("); idx != -1 {
@@ -251,10 +257,34 @@ func GPUNames() []string {
 			}
 		}
 	}
-	if len(names) == 0 {
-		return nil
-	}
-	return names
+    if len(names) == 0 {
+        return nil
+    }
+    setCachedGPUNames(names)
+    return names
+}
+
+var (
+    gpuCache     []string
+    gpuCachePATH string
+)
+
+func cachedGPUNames() []string {
+    if os.Getenv("PATH") == gpuCachePATH && gpuCache != nil {
+        return gpuCache
+    }
+    return nil
+}
+
+func setCachedGPUNames(names []string) {
+    if len(names) == 0 {
+        return
+    }
+    // copy slice to avoid aliasing caller memory
+    cp := make([]string, len(names))
+    copy(cp, names)
+    gpuCache = cp
+    gpuCachePATH = os.Getenv("PATH")
 }
 
 // CollectHardwareInfo gathers CPU count, memory and GPU presence.

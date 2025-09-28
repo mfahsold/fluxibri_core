@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math/rand"
 	"os"
 	"strings"
 	"time"
@@ -73,7 +74,7 @@ func (m *monitorModel) Init() tea.Cmd {
 }
 
 func (m *monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
+    switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c", "Q", "ctrl+q", "ctrl+\\":
@@ -82,12 +83,14 @@ func (m *monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		return m, nil
-	case tickMsg:
-		// perform check
-		m.checkOnce()
-		m.last = time.Now()
-		return m, tea.Tick(m.interval, func(time.Time) tea.Msg { return tickMsg{} })
-	}
+    case tickMsg:
+        // perform check
+        m.checkOnce()
+        m.last = time.Now()
+        // Add small jitter to avoid synchronized spikes when multiple terminals run
+        jitter := time.Duration(rand.Int63n(int64(250 * time.Millisecond)))
+        return m, tea.Tick(m.interval+jitter, func(time.Time) tea.Msg { return tickMsg{} })
+    }
 	var cmd tea.Cmd
 	m.spin, cmd = m.spin.Update(msg)
 	return m, cmd

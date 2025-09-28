@@ -97,6 +97,31 @@ pkg_filter=$(echo "$pkg_filter" | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //;s/ $//
 export QUICK_TEST_PACKAGES="$pkg_filter"
 flux_log_info "Quick tests packages: $pkg_filter"
 
+ensure_local_redis() {
+  # Only ensure when orchestrator package is included or when tests expect a default Redis.
+  if ! grep -Eq '(pkg/orchestrator|cmd/orchestrator|./tests)' <<<"$pkg_filter"; then
+    return 0
+  fi
+  # If a local Redis answers on 127.0.0.1:6379, nothing to do.
+  if command -v redis-cli >/dev/null 2>&1; then
+    if redis-cli -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; then
+      return 0
+    fi
+  fi
+  # Try to bring up the lightweight Redis stack via Docker if available.
+  if command -v docker >/dev/null 2>&1; then
+    flux_log_info "Ensuring local Redis for tests (127.0.0.1:6379)"
+    scripts/start_redis_stack.sh 6379 || true
+    if ! scripts/wait_for_redis.sh; then
+      flux_log_warn "Redis did not become healthy; orchestrator tests may fail"
+    fi
+  else
+    flux_log_warn "Docker not available and no Redis on 127.0.0.1:6379 — some tests may fail"
+  fi
+}
+
+ensure_local_redis
+
 extra_flags=()
 if (( failfast_default == 1 )); then
   extra_flags+=('-failfast')

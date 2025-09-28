@@ -158,10 +158,10 @@ func sha256File(path string) (string, error) {
 // Download retrieves url and stores it under dest. Existing files resume
 // automatically so aborted transfers continue where they stopped.
 func Download(url, dest string, progress func(written, total int64)) error {
-	var start int64
-	if info, err := os.Stat(dest); err == nil {
-		start = info.Size()
-	}
+    var start int64
+    if info, err := os.Stat(dest); err == nil {
+        start = info.Size()
+    }
 
 	for attempt := 1; attempt <= maxDownloadAttempts; attempt++ {
 		req, err := http.NewRequest("GET", url, nil)
@@ -185,12 +185,12 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
 			continue
 		}
-		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-			if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && start > 0 {
-				resp.Body.Close()
-				return nil
-			}
-			errDetail := buildHTTPError(url, resp)
+        if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+            if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && start > 0 {
+                resp.Body.Close()
+                return nil
+            }
+            errDetail := buildHTTPError(url, resp)
 			if attempt == maxDownloadAttempts {
 				return errDetail
 			}
@@ -198,33 +198,43 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			continue
 		}
 		defer resp.Body.Close()
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			resp.Body.Close()
-			return err
-		}
-		f, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-		if err != nil {
-			resp.Body.Close()
-			return err
-		}
-		defer f.Close()
-		bufPtr := copyBufPool.Get().(*[]byte)
-		buf := *bufPtr
-		var reader io.Reader = resp.Body
-		if progress != nil {
-			total := resp.ContentLength
-			if total >= 0 {
-				total += start
-			}
-			pw := &progressWriter{total: total, cb: progress}
-			progress(0, total)
-			reader = io.TeeReader(resp.Body, pw)
-		}
-		_, err = io.CopyBuffer(f, reader, buf)
-		*bufPtr = buf
-		copyBufPool.Put(bufPtr)
-		return err
-	}
+        if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+            resp.Body.Close()
+            return err
+        }
+        // If server ignored Range and responded with 200 OK, start from scratch
+        if start > 0 && resp.StatusCode == http.StatusOK {
+            start = 0
+        }
+        flags := os.O_CREATE | os.O_WRONLY
+        if start > 0 {
+            flags |= os.O_APPEND
+        } else {
+            flags |= os.O_TRUNC
+        }
+        f, err := os.OpenFile(dest, flags, 0o644)
+        if err != nil {
+            resp.Body.Close()
+            return err
+        }
+        defer f.Close()
+        bufPtr := copyBufPool.Get().(*[]byte)
+        buf := *bufPtr
+        var reader io.Reader = resp.Body
+        if progress != nil {
+            total := resp.ContentLength
+            if total >= 0 {
+                total += start
+            }
+            pw := &progressWriter{total: total, cb: progress}
+            progress(0, total)
+            reader = io.TeeReader(resp.Body, pw)
+        }
+        _, err = io.CopyBuffer(f, reader, buf)
+        *bufPtr = buf
+        copyBufPool.Put(bufPtr)
+        return err
+    }
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
 }
 
