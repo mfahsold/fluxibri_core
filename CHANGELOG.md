@@ -1,12 +1,19 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Fixed: Quiet idle worker DEBUG logs by skipping empty Redis stream batches so consoles stay readable when no jobs are available. (`pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
+- New: Minimal job status Pub/Sub and CLI watcher.
+  - Orchestrator publishes `QUEUED` and `RESULT_READY` on `status:<job_id>`.
+  - Workers publish `CLAIMED`, `GENERATING`, periodic `PROGRESS`, and `COMPLETED`/`FAILED`.
+  - Added `fluxibri status <job_id>` to subscribe and print a compact ticker. (Refs AGENTS.md)
+  - Hardened Redis stream parsing in workers (accept `string`/`[]byte` payloads) and added focused progress logs to diagnose idle workers. (`pkg/simpleworker/simpleworker.go`, `pkg/orchestrator/server.go`, `cmd/fluxibri/main.go`) (Refs AGENTS.md)
 
 - Fixed: Align gRPC keepalive defaults between workers and the orchestrator so Dev Up no longer trips ENHANCE_YOUR_CALM disconnects when .env values are loaded without Viper. (`pkg/config/config.go`, `cmd/worker_small/main.go`, `cmd/worker_micro/main.go`, `cmd/worker_big/main.go`) (Refs AGENTS.md)
 - Fixed: Quickstart builds now pull a `llama.cpp` revision that avoids `-mno-dotprod/-mno-i8mm` probes and use updated Docker build images that require no extra flags for arm64 hosts. (`third_party/llama.cpp`, `infra/docker/llama_build/Dockerfile`, `infra/docker/base/Dockerfile`, `scripts/bootstrap/setup_llama_cpp.sh`) (Refs AGENTS.md)

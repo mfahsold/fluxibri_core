@@ -398,6 +398,27 @@ func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) 
 	return res.Output, nil
 }
 
+// publishStatus emits a small JSON blob to status:<job_id> so clients can
+// subscribe to orchestration milestones. It's best-effort and silent on errors
+// to avoid impacting hot paths.
+func (s *Server) publishStatus(ctx context.Context, jobID, event string, extra map[string]any) {
+    if s == nil || s.RDB == nil || jobID == "" {
+        return
+    }
+    m := map[string]any{
+        "event":  strings.ToUpper(strings.TrimSpace(event)),
+        "job_id": jobID,
+        "ts":     time.Now().UTC().Format(time.RFC3339Nano),
+    }
+    for k, v := range extra {
+        m[k] = v
+    }
+    b, _ := json.Marshal(m)
+    pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
+    defer cancel()
+    _ = s.RDB.Publish(pubCtx, "status:"+jobID, string(b)).Err()
+}
+
 func (s *Server) awaitJobResult(ctx context.Context, jobID string) (jobResult, error) {
 	key := "result:" + jobID
 	for {
@@ -565,6 +586,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	if err != nil {
 		return nil, err
 	}
+	s.publishStatus(ctx, jobID, "QUEUED", map[string]any{"queue": queue, "node": node})
 	logging.Logger.Sugar().Infow("job enqueued",
 		"job_id", jobID,
 		"node", node,
@@ -584,6 +606,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 		)
 		return nil, err
 	}
+	s.publishStatus(ctx, jobID, "RESULT_READY", map[string]any{"node": node})
 	if n := utf8.RuneCountInString(out); n > 0 {
 		metrics.ResponseChars.WithLabelValues(mode).Observe(float64(n))
 	}
@@ -636,6 +659,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		)
 		return err
 	}
+	s.publishStatus(ctx, jobID, "QUEUED", map[string]any{"queue": queue, "node": node})
 	logging.Logger.Sugar().Infow("job enqueued",
 		"job_id", jobID,
 		"node", node,

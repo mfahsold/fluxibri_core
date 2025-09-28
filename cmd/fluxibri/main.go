@@ -3307,6 +3307,60 @@ func RunE() error {
 	promptCmd.Flags().DurationVar(&timeout, "timeout", config.ClientTimeout(), "request timeout")
 	rootCmd.AddCommand(promptCmd)
 
+	// status: subscribe to Redis status:<job_id> pub/sub and print compact updates
+	var statusCmd = &cobra.Command{
+		Use:   "status <job_id>",
+		Short: "Watch job status via Redis Pub/Sub",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			jobID := strings.TrimSpace(args[0])
+			if jobID == "" {
+				return fmt.Errorf("job_id required")
+			}
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			rdb := redis.NewClient(&redis.Options{
+				Addr:        config.RedisAddr(),
+				Password:    os.Getenv("REDIS_PASSWORD"),
+				PoolSize:    config.RedisPoolSize(),
+				PoolTimeout: config.RedisPoolTimeout(),
+			})
+			defer rdb.Close()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			sub := rdb.Subscribe(ctx, "status:"+jobID)
+			defer sub.Close()
+			// Confirm subscription before reading the channel
+			if _, err := sub.Receive(ctx); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "Subscribed to status:%s\n", jobID)
+			ch := sub.Channel()
+			for msg := range ch {
+				var m map[string]any
+				line := strings.TrimSpace(msg.Payload)
+				if err := json.Unmarshal([]byte(line), &m); err == nil && len(m) > 0 {
+					event, _ := m["event"].(string)
+					ts, _ := m["ts"].(string)
+					tokens := ""
+					if v, ok := m["tokens"]; ok {
+						tokens = fmt.Sprintf(" tokens=%v", v)
+					}
+					elapsed := ""
+					if v, ok := m["elapsed_ms"]; ok {
+						elapsed = fmt.Sprintf(" elapsed_ms=%v", v)
+					}
+					fmt.Printf("[%s] %-11s%s%s\n", ts, event, tokens, elapsed)
+				} else {
+					fmt.Println(line)
+				}
+			}
+			return nil
+		},
+	}
+	rootCmd.AddCommand(statusCmd)
+
 	var registry string
 	var checkHeader bool
 	var pullCmd = &cobra.Command{

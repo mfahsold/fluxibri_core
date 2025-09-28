@@ -470,6 +470,30 @@ func StreamFlushChars() int {
 	return n
 }
 
+// StreamProgressInterval returns how often we emit generation progress logs.
+func StreamProgressInterval() time.Duration {
+	ms := viper.GetInt("STREAM_PROGRESS_INTERVAL_MS")
+	if ms <= 0 {
+		ms = 3000
+	}
+	if ms < 250 {
+		ms = 250
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// StreamProgressTokens returns the minimum token delta before logging progress.
+func StreamProgressTokens() int {
+	n := viper.GetInt("STREAM_PROGRESS_TOKENS")
+	if n <= 0 {
+		n = 80
+	}
+	if n < 16 {
+		n = 16
+	}
+	return n
+}
+
 func CTXStore() string {
 	return strings.ToLower(getString("CTX_STORE", "warp"))
 }

@@ -7,6 +7,7 @@ updated: 2025-09-28
 *A watchful hummingbird keeps track of each upcoming flight.*
 
 This backlog collects ideas that have not yet been prioritized.
+\n+- ✔ CLI — Add `fluxibri status <job_id>` to subscribe to `status:<job_id>` and show a compact progress ticker; workers/orchestrator publish `QUEUED/CLAIMED/GENERATING/PROGRESS/COMPLETED` (and `FAILED`).
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
 Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_archive.md.
 - 🧠 Andrej Karpathy posts on writing code, write like bacteria, share code without friction.
