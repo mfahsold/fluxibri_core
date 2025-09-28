@@ -271,11 +271,52 @@ ensure_env_local_var() {
   else
     printf '%s=%s\n' "$key" "$val" >> .env.local
   fi
+  export "$key=$val"
+}
+
+ensure_tls_bundle() {
+  if [[ "${WORKER_INSECURE:-}" == "1" ]]; then
+    return 0
+  fi
+  local tls_dir="${QUICKSTART_TLS_DIR:-certs}"
+  local server_cert="${GRPC_CERT_FILE:-}"
+  local server_key="${GRPC_KEY_FILE:-}"
+  local ca_cert="${GRPC_CA_FILE:-${CA_CERT:-}}"
+  local worker_cert="${TLS_CERT:-}"
+  local worker_key="${TLS_KEY:-}"
+
+  local have_server=0
+  local have_worker=0
+  if [[ -n "$server_cert" && -n "$server_key" && -f "${server_cert/#\~/$HOME}" && -f "${server_key/#\~/$HOME}" ]]; then
+    have_server=1
+  fi
+  if [[ -n "$worker_cert" && -n "$worker_key" && -f "${worker_cert/#\~/$HOME}" && -f "${worker_key/#\~/$HOME}" ]]; then
+    have_worker=1
+  fi
+  if (( have_server )) && (( have_worker )); then
+    if [[ -z "$ca_cert" || -f "${ca_cert/#\~/$HOME}" ]]; then
+      return 0
+    fi
+  fi
+
+  flux_log_info "TLS certificates missing; generating a local bundle in ${tls_dir}"
+  if ! flux_run_step "Generating TLS bundle" bash "$repo_root/scripts/setup_tls.sh" "$tls_dir"; then
+    flux_log_warn "TLS generation failed; set WORKER_INSECURE=1 to start without TLS or rerun after installing openssl"
+    return 0
+  fi
+
+  ensure_env_local_var GRPC_CERT_FILE "$tls_dir/orchestrator.crt"
+  ensure_env_local_var GRPC_KEY_FILE "$tls_dir/orchestrator.key"
+  ensure_env_local_var GRPC_CA_FILE "$tls_dir/ca.crt"
+  ensure_env_local_var CA_CERT "$tls_dir/ca.crt"
+  ensure_env_local_var TLS_CERT "$tls_dir/worker.crt"
+  ensure_env_local_var TLS_KEY "$tls_dir/worker.key"
 }
 
 normalize_persist_model_paths
 sanitize_env_local_empty_overrides
 migrate_legacy_model_paths
+ensure_tls_bundle
 ensure_hf_token_env
 
 warn_missing_redis_password() {
@@ -441,6 +482,8 @@ check_core_build_tooling() {
     "pkg-config missing – required to detect libcurl development headers"
   ensure_command ccache ccache ccache ccache \
     "ccache missing – install it to enable compiler caching for llama.cpp builds"
+  ensure_command openssl openssl openssl openssl \
+    "openssl missing – required to generate TLS certificates"
   ensure_command "redis-stack-server redis-server" "redis-stack-server" "redis" "redis" \
     "Redis binary missing – install redis-stack-server (preferred) or redis-server"
 }

@@ -311,6 +311,15 @@ build_skip_whisper=0
 parallel_build=1
 prebuild_all=1
 
+if [[ -z "${QUICKSTART_PREBUILD_ALL:-}" ]]; then
+  build_stamp="$(qs_stamp_path build)"
+  if [[ -f "$build_stamp" ]]; then
+    prebuild_all=0
+  fi
+else
+  prebuild_all=${QUICKSTART_PREBUILD_ALL}
+fi
+
 force_prepare=0
 force_build=0
 force_quick=0
@@ -346,7 +355,7 @@ Usage: quickstart.sh [options]
                       Build Docker images during preflight (heavier, speeds up first TUI run)
   --parallel-build    Run build and preflight phases in parallel (default)
   --no-parallel-build Disable parallel execution of build and preflight
-  --prebuild-all      Prebuild all artefacts even if cached (default)
+  --prebuild-all      Prebuild all artefacts even if cached (default on first run)
   --no-prebuild-all   Skip prebuilding cached artefacts
   --launch            Launch the Fluxibri TUI after the pipeline completes
   --no-launch         Skip launching the TUI (default)

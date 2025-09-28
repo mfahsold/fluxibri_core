@@ -433,7 +433,7 @@ func (s *Server) SelectWorker(role, backend string) string {
 	mode := s.CurrentMode()
 	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode, role, backend)
 	if err != nil {
-		logging.Logger.Sugar().Errorf("scheduler error: %v", err)
+		logging.Logger.Sugar().Warnf("scheduler fallback: %v", err)
 		if mode == "performance" {
 			return "worker_big"
 		}

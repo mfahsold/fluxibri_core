@@ -1,7 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog)
-updated: 2025-09-25
+updated: 2025-09-28
 ---
 
 ## Repo Agent Guidelines
@@ -64,6 +64,9 @@ Add a short, authoritative start/run section so agents and contributors know the
   - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=llama.cpp`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
   - Build artefacts: `./scripts/quickstart.sh --build-only` compiles the `fluxibri` CLI, rebuilds llama.cpp libraries under `third_party/llama.cpp/build/$GOARCH`, and refreshes `local_env/llama_env.sh`.
   - Full pipeline: `./scripts/quickstart.sh` (or pass `--delegate` to hand off to Dev Containers/Makefile) runs prepare ➝ build ➝ quick smoke tests. Use `--no-install` for read-only validation or `--skip-tests` for docs-only edits.
+  - Cross-compiling: Quickstart builds stack images for the host architecture. Set `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` (or pass `--platform` to `fluxibri install stack`) when you need multi-arch artefacts. Llama builds pin the ARM baseline to `armv8-a`; override with `LLAMA_ARM_BASELINE=armv8.2-a+dotprod` to enable additional instructions.
+  - TLS defaults: When TLS certificates are absent and `WORKER_INSECURE` is not set, Quickstart generates a self-signed bundle under `certs/` and writes the required `GRPC_CERT_FILE`, `GRPC_KEY_FILE`, `GRPC_CA_FILE`, `TLS_CERT`, and `TLS_KEY` entries to `.env.local` so Dev Up launches with secure defaults.
+  - Cache reuse: Repeat runs skip prebuilding llama artefacts once a build stamp exists. Add `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) to force a full rebuild when you invalidate caches manually.
 
 - TUI preflight & launch:
   - Sanity-check artefacts with `./fluxibri up --preflight` (or `scripts/checks/tui_preflight.sh`). Logs land in `logs/tui_preflight_*.log` so failures point to the exact rebuild command (`--build-only` vs `--prepare-only`).
@@ -76,6 +79,7 @@ Add a short, authoritative start/run section so agents and contributors know the
 - Troubleshooting common failures:
   - `401 Unauthorized` on model download: verify `.env` entries, then run `huggingface-cli whoami` (or `hf auth whoami`) to confirm the cached token matches your `.env` value.
   - CGO / llama.cpp errors: rerun `./scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` before rebuilding Go binaries that use the `llama` tag.
+  - Llama CMake complains about `-mno-dotprod` or `-mno-i8mm`: the build now exports an explicit `GGML_CPU_ARM_ARCH` baseline. Override `LLAMA_ARM_BASELINE` when targeting newer ARM cores that expect dotprod/i8mm instructions.
   - Missing `up` subcommand: ensure you invoke the freshly built binary (`./fluxibri`). Legacy copies in `bin/` do not auto-update.
   - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` locally or set `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
 
