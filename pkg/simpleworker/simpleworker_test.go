@@ -747,7 +747,7 @@ func TestClaimPendingXAFallback(t *testing.T) {
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
 
-	claimPendingXA(context.Background(), rdb, stream, group, "c", nil, time.Second)
+	claimPendingXA(context.Background(), rdb, stream, group, "c", nil, time.Second, 0)
 
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	if err != nil {
@@ -775,7 +775,7 @@ func TestAutoClaim(t *testing.T) {
 	ch := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond)
+	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond, 0)
 
 	select {
 	case got := <-ch:
@@ -805,7 +805,7 @@ func TestAutoClaimFallback(t *testing.T) {
 	ch := make(chan string)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond)
+	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond, 0)
 
 	time.Sleep(700 * time.Millisecond)
 

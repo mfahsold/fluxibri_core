@@ -91,6 +91,14 @@ var (
 		Name: "orchestrator_active_generations",
 		Help: "Concurrent generation jobs handled by the orchestrator",
 	}, []string{"mode"})
+	SessionMemorySentences = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "session_memory_sentences_total",
+		Help: "Number of session sentences persisted for chat memory",
+	}, []string{"store"})
+	SessionMemoryLoads = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "session_memory_loads_total",
+		Help: "Number of session memory loads performed",
+	}, []string{"store"})
 
 	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "llm_generation_tokens_per_second",
@@ -152,6 +160,15 @@ var (
 		Name: "redis_pool_in_use",
 		Help: "Connections currently in use",
 	}, []string{"service"})
+	RedisClaimIdle = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "worker_claim_pending_idle_seconds",
+		Help:    "Observed idle duration of Redis stream entries before claim",
+		Buckets: []float64{0.005, 0.01, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10},
+	}, []string{"worker"})
+	RedisClaimRetries = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "worker_claim_retries_total",
+		Help: "Count of Redis claim retries by reason",
+	}, []string{"worker", "reason"})
 
 	// Build pipeline metrics
 	BuildJobs = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -230,6 +247,8 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			ResponseChars,
 			RequestedMaxTokens,
 			ActiveGenerations,
+			SessionMemorySentences,
+			SessionMemoryLoads,
 			LLMTokenRate,
 			LLMGenerationLatency,
 			LLMSpecAcceptance,
@@ -242,6 +261,8 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			TaskDuration,
 			RedisPoolSize,
 			RedisPoolInUse,
+			RedisClaimIdle,
+			RedisClaimRetries,
 			BuildJobs,
 			BuildDuration,
 			CacheExportDuration,

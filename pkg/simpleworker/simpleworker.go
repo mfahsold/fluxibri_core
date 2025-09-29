@@ -110,6 +110,7 @@ type config struct {
 	maxRetries    int
 	deadStream    string
 	stopSeqs      []string
+	claimMinIdle  time.Duration
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -193,6 +194,12 @@ func loadConfig(opt Options) config {
 	if endpoint == "" {
 		endpoint = "http://localhost:8081"
 	}
+	minIdle := 500 * time.Millisecond
+	if v := strings.TrimSpace(os.Getenv("WORKER_CLAIM_MIN_IDLE_MS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			minIdle = time.Duration(n) * time.Millisecond
+		}
+	}
 	return config{
 		redisAddr:     host + ":" + port,
 		redisDB:       db,
@@ -204,6 +211,7 @@ func loadConfig(opt Options) config {
 		maxRetries:    cfgpkg.WorkerMaxRetries(),
 		deadStream:    cfgpkg.JobDeadLetterStream(),
 		stopSeqs:      cfgpkg.StreamStopSequences(),
+		claimMinIdle:  minIdle,
 	}
 }
 
@@ -732,7 +740,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 	// Claim any orphaned jobs before entering the main loop.
-	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, 0, readTimeout)
+	claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, cfg.claimMinIdle, readTimeout)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -797,7 +805,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}
 
 	idCh := make(chan string, 100)
-	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout, claimInterval)
+	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout, claimInterval, cfg.claimMinIdle)
 	go func() {
 		t := time.NewTicker(claimInterval)
 		defer t.Stop()
@@ -806,7 +814,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout)
+				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout, cfg.claimMinIdle)
 			}
 		}
 	}()
@@ -1293,11 +1301,15 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 			return
 		}
 	}
+	for _, p := range pendings {
+		metrics.RedisClaimIdle.WithLabelValues(workerName).Observe(p.Idle.Seconds())
+	}
 	if len(pendings) == 0 {
 		// retry with auto claim when no entries were returned but
 		// the stream still contains messages
 		if n, _ := rdb.XLen(opCtx, stream).Result(); n > 0 {
-			claimPendingXA(ctx, rdb, stream, group, consumer, nil, timeout)
+			metrics.RedisClaimRetries.WithLabelValues(workerName, "autoclaim_empty").Inc()
+			claimPendingXA(ctx, rdb, stream, group, consumer, nil, timeout, idle)
 		}
 		return
 	}
@@ -1316,7 +1328,7 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}
 }
 
-func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout time.Duration) {
+func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout, minIdle time.Duration) {
 	opCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	msgs, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
@@ -1324,12 +1336,13 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 		Group:    group,
 		Consumer: consumer,
 		Start:    "0-0",
-		MinIdle:  0,
+		MinIdle:  minIdle,
 		Count:    10,
 	}).Result()
 	if err != nil {
 		if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
-			claimPending(ctx, rdb, stream, group, consumer, 0, timeout)
+			metrics.RedisClaimRetries.WithLabelValues(workerName, "xautoclaim_fallback").Inc()
+			claimPending(ctx, rdb, stream, group, consumer, minIdle, timeout)
 		} else {
 			logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 		}
@@ -1347,7 +1360,7 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 	}
 }
 
-func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout, interval time.Duration) {
+func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string, timeout, interval, minIdle time.Duration) {
 	if interval <= 0 {
 		interval = 500 * time.Millisecond
 	}
@@ -1367,14 +1380,16 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 				Group:    group,
 				Consumer: consumer,
 				Start:    "0-0",
-				MinIdle:  0,
+				MinIdle:  minIdle,
 				Count:    100,
 			}).Result()
 			cancel()
 			if err != nil {
 				if err == redis.Nil || strings.Contains(err.Error(), "unknown command") {
-					claimPending(ctx, rdb, stream, group, consumer, 0, timeout)
+					metrics.RedisClaimRetries.WithLabelValues(workerName, "autoclaim_recover").Inc()
+					claimPending(ctx, rdb, stream, group, consumer, minIdle, timeout)
 				} else {
+					metrics.RedisClaimRetries.WithLabelValues(workerName, "autoclaim_error").Inc()
 					logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 				}
 				break

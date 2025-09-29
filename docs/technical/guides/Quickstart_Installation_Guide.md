@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 # Quickstart Installation Guide
@@ -75,6 +75,36 @@ fluxibri up --non-interactive
 > - `fluxibri prompt …` gibt jetzt die `job_id` direkt aus und zeigt Status-Events
 >   (CLAIMED/GENERATING/PROGRESS/COMPLETED/FAILED) live an. Das erleichtert das
 >   Debuggen von Retries und Dead-Letter-Fällen.
+> - `fluxibri ask --session <id>` speichert Unterhaltungen unter
+>   `~/.fluxibri/chat/<id>.jsonl` und kann mit `--history` wiedergegeben werden.
+>   Verwenden Sie `--docs`, um die vom Retriever gelieferten Top-Snippets auf
+>   `stderr` anzuzeigen – ideal, um Warp-Core-Ergebnisse zu verifizieren.
+> - Die neue Umgebungsvariable `WORKER_CLAIM_MIN_IDLE_MS` steuert, wie lange
+>   Worker auf ausstehende Redis-Events warten, bevor Jobs per `XAUTOCLAIM`
+>   zurückgeholt werden. Ein Wert ≥500 ms vermeidet Doppel-Claims bei
+>   laufenden Jobs.
+> - Session-Memory-Parameter (`SESSION_MEMORY_MAX_SENTENCES`,
+>   `SESSION_MEMORY_SENTENCES_PER_DOC`, `SESSION_MEMORY_TTL_SEC`) steuern, wie
+>   viele Focus-Mode-Sätze pro `session_id` persistiert werden und wie lange sie
+>   verfügbar bleiben. Die gespeicherten Sätze werden bei Folgeturns wieder als
+>   Kontext eingeblendet und in den Warp-Core-Fokus integriert.
+
+## Monitoring & Metriken
+
+- **Prometheus-Endpoint:** `fluxibri up` startet standardmäßig einen Exporter
+  auf `http://localhost:${PROM_PORT:-8000}/metrics`. Nutzen Sie
+  `watch -n5 'curl -s localhost:8000/metrics | rg "worker_jobs_total"'`, um
+  Durchsatz und Latenzen live zu verfolgen, oder binden Sie den Endpoint in
+  Grafana ein.
+- **Warp-Core-Qualität:** Über die neue CLI-Option `fluxibri ask --docs` können
+  Sie die abgerufenen Sätze eines Sessions mitsamt Doc-IDs kontrollieren und
+  so Focus-Mode- oder Contrastive-ICL-Experimente nachvollziehen.
+- **Redis-Streams:** Setzen Sie bei Bedarf `redis-cli xpending jobs.small
+  flux-workers`, um zu prüfen, ob Worker durch `WORKER_CLAIM_MIN_IDLE_MS`
+  ausreichend Wartezeit vor Reclaims einhalten.
+- **Auto-Claim-Metriken:** Die Histogramme `worker_claim_pending_idle_seconds`
+  und `worker_claim_retries_total` zeigen im Prometheus-Endpoint, ob weitere
+  Feinjustierungen (z. B. höhere `WORKER_CLAIM_MIN_IDLE_MS`) nötig sind.
 > - Der CLI-Befehl `fluxibri status <job_id>` liest jetzt sowohl den
 >   Pub/Sub-Stream (`status:<job_id>`) als auch die persistente Hash-Struktur
 >   `job_status:<job_id>` aus Redis. Damit bleiben State, Worker, Timestamps

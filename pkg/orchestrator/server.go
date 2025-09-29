@@ -102,6 +102,7 @@ type Server struct {
 	Decorators   PromptDecorators
 	Preprocessor PromptPreprocessor
 	poolCancel   context.CancelFunc
+	sessionMem   *sessionMemoryStore
 }
 
 // NewServer creates a Server using environment configuration.
@@ -174,6 +175,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		},
 		Preprocessor: newPromptPreprocessorFromEnv(),
 	}
+	s.sessionMem = newSessionMemoryStore(rdb)
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -581,60 +583,17 @@ func selectFocusSentences(query, text string) []string {
 	if limit == 0 {
 		return nil
 	}
-	queryTokens := focusModeTokens(query)
-	sentences := splitSentences(text)
-	if len(sentences) == 0 {
+	candidates := focusSentenceCandidates(focusModeTokens(query), text)
+	if len(candidates) == 0 {
 		return nil
 	}
-	cleaned := make([]string, 0, len(sentences))
-	for _, s := range sentences {
-		trimmed := strings.TrimSpace(s)
-		if trimmed != "" {
-			cleaned = append(cleaned, trimmed)
-		}
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
 	}
-	if len(cleaned) == 0 {
-		return nil
-	}
-	if len(queryTokens) == 0 {
-		return cleaned[:min(limit, len(cleaned))]
-	}
-	type scored struct {
-		idx   int
-		text  string
-		score int
-	}
-	results := make([]scored, 0, len(cleaned))
-	for idx, sentence := range cleaned {
-		lower := strings.ToLower(sentence)
-		score := 0
-		for _, token := range queryTokens {
-			if strings.Contains(lower, token) {
-				score += len(token)
-			}
-		}
-		results = append(results, scored{idx: idx, text: sentence, score: score})
-	}
-	sort.SliceStable(results, func(i, j int) bool {
-		if results[i].score == results[j].score {
-			return results[i].idx < results[j].idx
-		}
-		return results[i].score > results[j].score
-	})
-	if len(results) == 0 {
-		return nil
-	}
-	if results[0].score <= 0 {
-		return cleaned[:min(limit, len(cleaned))]
-	}
-	sel := results
-	if len(sel) > limit {
-		sel = sel[:limit]
-	}
-	sort.Slice(sel, func(i, j int) bool { return sel[i].idx < sel[j].idx })
-	out := make([]string, 0, len(sel))
-	for _, s := range sel {
-		out = append(out, s.text)
+	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].idx < candidates[j].idx })
+	out := make([]string, 0, len(candidates))
+	for _, c := range candidates {
+		out = append(out, c.text)
 	}
 	return out
 }
@@ -1007,6 +966,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
 		return nil, status.Error(codes.Internal, "context retrieval failed")
 	}
+	retrievedOriginal := docs
+	sessionID := strings.TrimSpace(req.GetSessionId())
+	if sessionID != "" && s.sessionMem != nil {
+		if stored, loadErr := s.sessionMem.load(ctx, sessionID); loadErr != nil {
+			logging.Logger.Sugar().Warnw("session memory load failed", "session_id", sessionID, "error", loadErr)
+		} else if len(stored) > 0 {
+			docs = append(stored, docs...)
+		}
+	}
 	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan})
 	jobID := uuid.NewString()
 	mode := s.CurrentMode()
@@ -1066,6 +1034,9 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			Content:  strings.TrimSpace(d.GetContent()),
 			Metadata: d.GetMetadata(),
 		})
+	}
+	if sessionID != "" && s.sessionMem != nil {
+		go s.sessionMem.store(context.Background(), sessionID, query, answer, retrievedOriginal)
 	}
 	return &pb.QueryResponse{AnswerText: answer, RetrievedDocs: retrieved}, nil
 }

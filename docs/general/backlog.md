@@ -44,6 +44,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] CTX-25 — Contrastive exemplar library: store “good vs bad” answers per recurring intent and inject contrastive ICL pairs when confidence drops.
 - [ ] CTX-26 — Knowledge base hygiene loop: automate PCA refits, aggressive summarisation, and stale-document pruning with recall vs. context metrics.
 - [ ] CTX-27 — Adaptive retrieval tuning: expose chunk size, stride, and query expansion settings, adjusting them via follow-up signals (latency, recall@K).
+- [ ] MEM-02 — Summaries + Memory layer: auto-generate post-retrieval summaries for long threads, sync them into the planned `MemoryStore`, and add energy-aware eviction hooks so Warp-Core can serve condensed context when τ skips refinement (see `docs/technical/concepts/Memory_Layered_Retrieval.md`).
 
 ### Inference Acceleration
 - [ ] INF-10 — Speculative decoding (draft model / MTP) behind a feature flag; test with `llama.cpp` and vLLM.
