@@ -30,6 +30,9 @@ This backlog collects ideas that have not yet been prioritized.
 - 🔜 [ ] AGNT-05 — Harden guardrails for tool/web agents following OWASP LLM Top 10: enforce allow/deny lists, input sanitisation, click budgets, and prompt-injection detectors; integrate WASP regression tests into CI. Exit: CI job `agent-guardrails` runs WASP suite and fails on ≥1 critical finding.
 - ⏭️ [ ] AGNT-06 — Design adaptive test-time compute policies with tiers (cheap/balanced/max-fidelity) that selectively add planning/verification steps based on detected difficulty; expose orchestrator scheduling hints. Exit: telemetry shows per-tier latency/quality trade-offs documented in PRD metrics appendix.
 - ⏭️ [ ] AGNT-07 — Define escalation and “honest fail fast” policies: criteria for big-model/MoE fallback or explicit deferral, including auditing hooks and user notifications. Exit: policy doc under `docs/ops/` plus orchestrator implementation stub returning structured escalation events.
+- ⏳ [ ] AGNT-08 — Planner iteration 2: calibrate coverage/confidence thresholds (foundation shipped: per-plan scoring + stop reasons) and wire dashboards to the evaluation harness. Exit: planner plan block emits `confidence` + `coverage`, dashboards show correlation vs. critic revisions.
+- ⏳ [ ] AGNT-09 — Self-RAG loop-in: critic feedback now drives a single guarded retry; extend with evidence attribution + user-facing escalation signals. Exit: planner revision count capped at 1 with explicit escalation when evidence stays thin.
+- ⏭️ [ ] AGNT-10 — Guardrail evaluation hooks: feed planner guardrail hits into WASP/WebArena suites, document allow/deny policy ops, and surface violations in CLI/TUI. Exit: guardrail dashboard shows reason counts and CI fails on new WASP regressions.
 
 ## Web Research Integration
 *Fresh context arrives only after guardrails, telemetry, and fallbacks line up.*
