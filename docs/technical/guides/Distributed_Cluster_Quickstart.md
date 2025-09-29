@@ -1,7 +1,7 @@
 ---
 title: Distributed Cluster Quickstart
 summary: Bring up a controller and worker nodes with roles, overlay tips, and checks.
-updated: 2025-09-27
+updated: 2025-09-29
 ---
 
 # Distributed Cluster Quickstart
@@ -69,13 +69,22 @@ Workers automatically:
 
 ## Step 3 — Verify
 
-On the controller, list active nodes and their recent heartbeats:
+On the controller, list registered nodes and their metadata:
+
+```bash
+./fluxibri nodes list
+```
+
+Add `--active 2m` to focus on nodes that have sent a heartbeat in the last two
+minutes or `--json` for machine-readable output.
+
+Prefer raw gRPC calls? The registry exposes the same data via `ActiveSince`:
 
 ```bash
 grpcurl -plaintext -d '{"seconds": 120}' $CTL_IP:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
 ```
 
-Or via the CLI TUI:
+Or check the condensed TUI monitor:
 
 ```bash
 ./fluxibri monitor

@@ -29,6 +29,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -3583,6 +3584,134 @@ func RunE() error {
 		},
 	}
 	rootCmd.AddCommand(monitorCmd)
+
+	var nodesAddr string
+	var nodesJSON bool
+	var nodesActiveWindow time.Duration
+	var nodesSkipHardware bool
+	nodesCmd := &cobra.Command{Use: "nodes", Short: "Inspect orchestrator node registry"}
+	nodesCmd.PersistentFlags().StringVar(&nodesAddr, "addr", "", "orchestrator gRPC address (defaults to env configuration)")
+	nodesListCmd := &cobra.Command{Use: "list", Short: "List registered nodes", RunE: func(cmd *cobra.Command, args []string) error {
+		addr := nodesAddr
+		conn, err := dialOrchestrator(addr)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = conn.Close() }()
+		client := pb.NewNodeRegistryClient(conn)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		var resp *pb.ListNodesReply
+		if nodesActiveWindow > 0 {
+			secs := int64(nodesActiveWindow.Seconds())
+			if secs <= 0 {
+				secs = 1
+			}
+			req := &pb.ActiveSinceRequest{Seconds: secs}
+			r, err := client.ActiveSince(ctx, req)
+			if err != nil {
+				return err
+			}
+			resp = r
+		} else {
+			r, err := client.ListNodes(ctx, &pb.ListNodesRequest{})
+			if err != nil {
+				return err
+			}
+			resp = r
+		}
+		nodes := resp.GetNodes()
+		sort.Slice(nodes, func(i, j int) bool {
+			return strings.ToLower(nodes[i].GetName()) < strings.ToLower(nodes[j].GetName())
+		})
+		var hardware map[string]*pb.HardwareInfo
+		if !nodesSkipHardware {
+			hctx, hcancel := context.WithTimeout(context.Background(), 3*time.Second)
+			hr, err := client.ListHardwareInfo(hctx, &pb.ListHardwareInfoRequest{})
+			hcancel()
+			if err != nil {
+				if !quiet {
+					fmt.Fprintf(os.Stderr, "hardware metadata unavailable: %v\n", err)
+				}
+			} else {
+				hardware = hr.GetInfo()
+			}
+		}
+		if nodesJSON {
+			out := make([]map[string]any, 0, len(nodes))
+			for _, n := range nodes {
+				entry := map[string]any{
+					"name":       n.GetName(),
+					"tier":       n.GetTier(),
+					"ip":         n.GetIp(),
+					"mac":        n.GetMac(),
+					"models":     n.GetModels(),
+					"backends":   n.GetBackends(),
+					"warm_cache": n.GetWarmCache(),
+				}
+				if hw := hardware[n.GetName()]; hw != nil {
+					entry["hardware"] = map[string]any{
+						"cores":     hw.GetCores(),
+						"memory_gb": hw.GetMemoryGb(),
+						"has_gpu":   hw.GetHasGpu(),
+					}
+				}
+				out = append(out, entry)
+			}
+			enc := json.NewEncoder(os.Stdout)
+			if !quiet {
+				enc.SetIndent("", "  ")
+			}
+			return enc.Encode(out)
+		}
+		if len(nodes) == 0 {
+			if !quiet {
+				fmt.Println("No nodes registered.")
+			}
+			return nil
+		}
+		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(tw, "NAME\tTIER\tIP\tMODELS\tBACKENDS\tWARM\tCORES\tMEM(GB)\tGPU")
+		for _, n := range nodes {
+			warm := "no"
+			if n.GetWarmCache() {
+				warm = "yes"
+			}
+			cores := "-"
+			mem := "-"
+			gpu := "-"
+			if hw := hardware[n.GetName()]; hw != nil {
+				if hw.GetCores() > 0 {
+					cores = fmt.Sprintf("%d", hw.GetCores())
+				}
+				if hw.GetMemoryGb() > 0 {
+					mem = fmt.Sprintf("%d", hw.GetMemoryGb())
+				}
+				if hw.GetHasGpu() {
+					gpu = "yes"
+				} else {
+					gpu = "no"
+				}
+			}
+			models := strings.Join(n.GetModels(), ",")
+			if models == "" {
+				models = "-"
+			}
+			backends := strings.Join(n.GetBackends(), ",")
+			if backends == "" {
+				backends = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				n.GetName(), n.GetTier(), firstNonEmpty(n.GetIp(), "-"), models, backends, warm, cores, mem, gpu)
+		}
+		tw.Flush()
+		return nil
+	}}
+	nodesListCmd.Flags().BoolVar(&nodesJSON, "json", false, "print nodes as JSON")
+	nodesListCmd.Flags().DurationVar(&nodesActiveWindow, "active", 0, "only include nodes seen within the provided window (e.g. 2m)")
+	nodesListCmd.Flags().BoolVar(&nodesSkipHardware, "no-hardware", false, "skip hardware metadata lookup")
+	nodesCmd.AddCommand(nodesListCmd)
+	rootCmd.AddCommand(nodesCmd)
 
 	var cleanupCmd = &cobra.Command{
 		Use:   "cleanup",
