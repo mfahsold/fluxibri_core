@@ -592,6 +592,23 @@ func (s *Store) fetchMemvidSegments(ids []int) ([]string, error) {
 	return fallback, nil
 }
 
+// Segments returns the raw text for the requested candidate IDs using the
+// memvid index when configured. When memvid is disabled the function returns
+// nil so callers can fall back to ID-only context.
+func (s *Store) Segments(ids []int) []string {
+	if s == nil || len(ids) == 0 {
+		return nil
+	}
+	if !s.memvidUsed || s.memvid == nil {
+		return nil
+	}
+	segs, err := s.fetchMemvidSegments(ids)
+	if err != nil {
+		logging.Logger.Sugar().Debugw("warpstore segments fetch", "error", err)
+	}
+	return segs
+}
+
 func persistResidualVideo(videoPath string, frame []byte, meta residualVideoMeta) (string, error) {
 	if videoPath == "" {
 		return "", errors.New("warpstore: residual video path not set")

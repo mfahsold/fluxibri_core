@@ -103,7 +103,7 @@ func TestAssemblePrompt(t *testing.T) {
 		RetrTimeout: time.Second,
 	}
 	out := srv.assemblePrompt(context.Background(), "foo {bar}", true, PromptOptions{})
-	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
+	exp := "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
 	if out != exp {
 		t.Fatalf("unexpected prompt: %q", out)
 	}
@@ -170,7 +170,7 @@ func TestAssemblePromptTranslate(t *testing.T) {
 	srv := &Server{Retriever: tr, RetrTimeout: time.Second}
 	os.Unsetenv("SYSTEM_PROMPT")
 	out := srv.assemblePrompt(context.Background(), "Frage", true, PromptOptions{})
-	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
+	exp := "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
 	if out != exp {
 		t.Fatalf("prompt %q", out)
 	}
