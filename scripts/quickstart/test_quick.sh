@@ -88,6 +88,11 @@ if [[ -z "$pkg_filter" ]]; then
   pkg_filter="./pkg/... ./tests"
 fi
 
+# Always run the CLI tests so config/env handling stays realistic.
+if ! grep -Eq "(^| )\./cmd/fluxibri(/|$)" <<<"$pkg_filter"; then
+  pkg_filter+=" ./cmd/fluxibri"
+fi
+
 extra_packages=$(echo "${QUICK_TEST_EXTRA_PACKAGES:-}" | tr '\n' ' ' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ //;s/ $//')
 if [[ -n "$extra_packages" ]]; then
   pkg_filter+=" $extra_packages"
@@ -145,7 +150,13 @@ run_go_tests() {
     fi
     cmd_desc+=" $pkg"
     flux_log_info "▶ $cmd_desc"
-    local -a cmd=(env "CGO_ENABLED=$cgo" "NO_DOTENV=1" go test)
+    local -a env_prefix=(env "CGO_ENABLED=$cgo")
+    if [[ $pkg == ./cmd/fluxibri* ]]; then
+      env_prefix+=("NO_DOTENV=")
+    else
+      env_prefix+=("NO_DOTENV=1")
+    fi
+    local -a cmd=("${env_prefix[@]}" go test)
     if [[ -n "$tags" ]]; then
       cmd+=(-tags "$tags")
     fi

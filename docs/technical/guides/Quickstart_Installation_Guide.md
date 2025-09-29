@@ -134,6 +134,7 @@ Overrides bleiben erhalten: gesetzte Umgebungsvariablen haben Vorrang vor den Qu
 - Schnellere Wiederholungen: `ENABLE_KV_CACHE=1` aktiviert den KV‑Cache.
 - Streaming‑Flush: Für weniger Overhead `STREAM_FLUSH_INTERVAL_MS=200` und `STREAM_FLUSH_CHARS=128` testen.
 - Timeouts skalieren: `JOB_TIMEOUT_AUTO=1` + optional `WORKER_TARGET_TPS=20` (Standard 15). Die dynamische Berechnung erhöht das Job‑Timeout je nach `max_tokens` (+5s Puffer) und fällt nie unter `JOB_TIMEOUT_SEC`.
+- RAG-Präzision nachregeln: `FOCUS_MODE_SENTENCES=1` + optional `RERANK_ENABLE=1` aktivieren Fokussatz-Pakete und Cross-Encoder-Reranking. Setzen Sie `RERANK_PROVIDER=llama-server`, wenn ein externes Reranker-Endpoint verfügbar ist.
 
 ## Chat‑Speicher (Redis)
 

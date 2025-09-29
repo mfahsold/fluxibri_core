@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -16,7 +16,7 @@ GitHub
 GitHub
 , giving users sovereignty over their AI workloads.
 
-Vision check (2025-09-28): The latest repo analysis (docs/general/status/repo_analysis_2025-07-22.md) reaffirmed that NVML-powered budgeting, idle-memory trims, and LoRA adapter surfacing all expand the hummingbird mandate rather than shrinking the MVP. Each initiative deepens the promise of agile, renewable-first inference without ballooning scope.
+Vision check (2025-09-29): The latest repo analysis (docs/general/status/repo_analysis_2025-07-22.md) reaffirmed that NVML-powered budgeting, idle-memory trims, and LoRA adapter surfacing all expand the hummingbird mandate rather than shrinking the MVP. The new Focus Mode retriever flag, prompt pre-processor, and session-aware CLI reinforce that ethos: we squeeze more accuracy, context discipline, and continuity out of the same watts instead of leaning on larger fleets. Each initiative deepens the promise of agile, renewable-first inference without ballooning scope.
 
 Strategic north star (2026–2030):
 - Fluxibri cells act as cooperatively governed “micro data centers” that trade power-aware AI capacity inside local communities. The new `pkg/fluxicollab` hub and `pkg/healthdash` service deliver always-on collaboration channels and health telemetry so fleets can be orchestrated like a miniature grid.
@@ -34,16 +34,28 @@ GitHub
 - **RAG engine (Warp-Core retrieval)** – A local Retrieval-Augmented Generation engine using the custom Warp-Core vector store. It employs YCbCr-compressed embeddings, a √N tree index, and can hybridize with traditional search (BM25 + FAISS) for precision
 GitHub
 .
-Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the LLM consumes only the most relevant slices, while refinement keeps energy-aware fallbacks to Y-only mode when budgets tighten.
+Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the LLM consumes only the most relevant slices. A cross-encoder reranker (`RERANK_ENABLE=1`) sharpens the shortlist when energy budgets allow, while refinement keeps energy-aware fallbacks to Y-only mode when budgets tighten.
+- **Web research augmentation** – A lightweight Brave Search + SearxNG pipeline feeds fresh web context into Warp-Core. The MVP ships sentence-level focus packs, robots-aware fetching, citation metadata, and planner tooling so agents can request `web.research` context without manual glue code. This keeps Fluxibri competitive on newsier prompts while staying vendor-agnostic.
+
 - **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware.
 - **CLI, TUI & IDE integrations** – Primary interfaces are the command-line tool, Bubble Tea TUI, and the VS Code Cline extension. A thin web UI is prototyped through FluxiDesk for documentation previews and live status.
 - **LoRA surfacing** – Surface domain-specific LoRA adapters through CLI/API hooks so operators can list, select, and audit adapters per request while Honey Badger logs associated energy heuristics. MVP nodes can therefore rotate personas without restarts.
-- **Prompt orchestration** – Planner → retriever → generator pre-processing injects task-specific exemplars, format guards, and token budgets; Honey Badger picks few-shot, chain-of-thought, or concise styles per use case.
+- **Prompt orchestration** – Planner → retriever → generator pre-processing injects task-specific exemplars, format guards, and token budgets; Honey Badger picks few-shot, chain-of-thought, or concise styles per use case. The new prompt pre-processor (`PROMPT_PREPROCESSOR=1`) summarises tool plans and retrieval hints alongside user prompts so downstream workers share the same intent envelope.
 - **Off-grid operation** – Offline functionality for inference and retrieval is critical. Core features work without Internet connectivity. Optional modules like web crawling or external API plugins (Office 365, Atlassian) can be enabled by the user when connectivity allows.
+- **Session continuity** – Chat APIs and the CLI now persist `conversation_id` context in Redis and Warp-Core, with short-lived session caches powering Focus Mode follow-ups. Session telemetry feeds Honey Badger so we can budget longer conversations without overcommitting memory.
+
 - **Operational telemetry** – HealthDash and Flight Recorder must expose lightweight dashboards, while the future FluxShare network keeps peer discovery resilient without central servers.
 - **Out-of-scope (early releases)** – A comprehensive graphical UI remains out of scope initially; onboarding flows and tutorials stay focused on CLI/TUI. Cloud-hosted multi-tenant services are explicitly excluded – the platform focuses on local installation and execution
 GitHub
 .
+### Near-term roadmap (Q4 2025 – Q1 2026)
+- Default Focus Mode sentence packs once telemetry shows recall parity; add guardrails that fall back when energy caps tighten.
+- Land the web research MVP (Brave primary, SearxNG fallback) and expose `web.research` as a planner tool with robust citation blocks.
+- Graduate the prompt pre-processor into planner default, including contrastive exemplars and latency budgets surfaced to Honey Badger.
+- Harden session caches and auto timeouts so CLI, API, and kiosk flows keep context without leaking memory; extend metrics to capture session retention and drop-offs.
+- Prepare agentic research experiments (LangGraph / CrewAI) behind review gates so cooperative deployments can trial multi-step plans safely.
+
+
 
 1.1 Long-range horizon
 

@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-09-27
+updated: 2025-09-29
 importance: 9
 ---
 
@@ -74,6 +74,9 @@ software schedules heavy tasks when solar energy is abundant.
 - **Flight recorder traces** – enable `ENABLE_FLIGHT_RECORDER=1` when starting services and capture on-demand traces with `fluxibri flight dump --out trace.out`. Export them into your observability stack or attach them to cooperative root-cause reports.
 - **Fluxicollab broadcasts** – embed the `pkg/fluxicollab` hub in custom workers to broadcast maintenance messages, energy alerts, or prompt-of-the-day updates across kiosk and CLI clients.
 - **FluxShare everywhere** – Quickstart and distributed setup samples mount `/mnt/fluxibri-models` automatically, so Pi clusters, GPU towers, and kiosk deployments reuse cached models instead of racing to download them individually.
+- **Focus Mode context packs** – Enable `FOCUS_MODE_SENTENCES=1` to shrink prompts to the highest scoring sentences, paired with optional cross-encoder reranking for higher fidelity without waking bigger workers unnecessarily.
+- **Prompt pre-processor & session memory** – Turn on `PROMPT_PREPROCESSOR=1` so the orchestrator shares tool plans and retrieval hints with workers; pair it with conversation IDs to reuse Redis/Warp session caches across CLI, kiosk, and API flows.
+- **Web research runway** – Follow the new [Web Research MVP plan](technical/plans/Web_Research_MVP_Plan.md) to wire Brave Search + SearxNG context into Warp-Core with citations, focus packs, and vendor resilience baked in.
 - **FluxiDesk docs app** – launch `FluxiDesk` → `task dev` for an offline-first documentation reader that mirrors this hierarchy with live search and theming.
 
 ### Why Fluxibri?

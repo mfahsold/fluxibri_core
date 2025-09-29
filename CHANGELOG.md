@@ -8,6 +8,10 @@ updated: 2025-09-29
 
 ## [Unreleased]
 
+- Quickstart: Run CLI package tests during quick tests and skip NO_DOTENV for them so env loading stays realistic. (`scripts/quickstart/test_quick.sh`) (Refs AGENTS.md)
+- Config: Enabled Focus Mode, reranker, and prompt preprocessor defaults and documented Brave/SearxNG env placeholders in `.env` and `.env.example`. (Refs AGENTS.md)
+- Docs: Refreshed the documentation index, Quickstart guide, and PRD to highlight Focus Mode, prompt pre-processing, session memory, and the upcoming web research pipeline. (`docs/README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`, `docs/Product_Requirements_Document.md`) (Refs AGENTS.md)
+- Docs: Added a web research MVP blueprint covering search sourcing, pipeline interfaces, and focus-mode roadmap. (`docs/technical/plans/Web_Research_MVP_Plan.md`, `docs/technical/plans/README.md`) (Refs AGENTS.md)
 - Docs/Backlog: Clarified Warp-Core GPU refinement status, mapped theory to the live store, and logged the MEM-02 memory-layer summarisation task. (`docs/technical/concepts/Warp_Core_Deeper_Dive.md`, `docs/technical/concepts/Warp_Core_Formal_Model_and_Validation.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
 - Warp-Core: Honoured `WARP_MP4_ENABLED`/`CUDA_ENABLED`, added adaptive τ gating with energy-aware GPU fallback, and exported `warp_tau_adjust_total`, `warp_gpu_refine_seconds`, and `warp_gpu_refine_fallback_total` for telemetry. (`pkg/warpstore`, `pkg/retriever/warp_backend.go`, `pkg/metrics/metrics.go`, `docs/general/backlog.md`, `docs/technical/concepts/Warp_Core_*`) (Refs AGENTS.md)
 - Docs: Synced backlog, FutureIdeas, PRD, performance toggles, and the new response-quality strategy brief with NVML budgeting, `madvise` trims, LoRA surfacing, and persona-aware scheduling guidance. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/technical/guides/Performance_And_Quality_Toggles.md`, `docs/technical/concepts/Response_Quality_Strategy.md`) (Refs AGENTS.md)
