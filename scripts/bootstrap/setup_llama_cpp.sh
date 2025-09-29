@@ -26,7 +26,7 @@ flux_silence_mise
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(flux_repo_root)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
-DEFAULT_LLAMA_REV="b58663cedc089c1d37118b0952653cfad2db4838"
+DEFAULT_LLAMA_REV="5f7e166cbf7b9ca928c7fad990098ef32358ac75"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 # Use all cores by default; override with MAKE_JOBS=N
