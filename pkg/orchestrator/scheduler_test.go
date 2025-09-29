@@ -75,6 +75,25 @@ func TestSelectWorkerPerformancePrefersBigTier(t *testing.T) {
 	}
 }
 
+func TestSelectWorkerSciencePrefersGpuWithWarmCache(t *testing.T) {
+	env := setupSchedulerEnv(t)
+	hw := map[string]sched.HardwareInfo{
+		"micro": {Cores: 4, MemoryGB: 8},
+		"big":   {Cores: 24, MemoryGB: 64, HasGPU: true},
+	}
+	env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:13", noderegistry.NodeOptions{Tier: "micro", WarmCache: true})
+	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:14", noderegistry.NodeOptions{Tier: "big", WarmCache: true, Models: []string{"science"}})
+	env.Registry.UpdateHeartbeat("micro")
+	env.Registry.UpdateHeartbeat("big")
+	node, err := SelectWorker(env.Registry, env.Redis, hw, "balanced", "science", "")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "big" {
+		t.Fatalf("expected science job on gpu tier, got %s", node)
+	}
+}
+
 func TestSelectWorkerVoiceRequiresWarmCache(t *testing.T) {
 	env := setupSchedulerEnv(t)
 	hw := map[string]sched.HardwareInfo{

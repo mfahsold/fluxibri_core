@@ -494,6 +494,38 @@ func StreamProgressTokens() int {
 	return n
 }
 
+// StreamStopSequences returns the list of token suffixes that should stop
+// streaming generation. Accepts comma- or newline-separated values via
+// STREAM_STOP_SEQUENCES and defaults to the Gemma/GGUF sentinel token.
+func StreamStopSequences() []string {
+	defaultSeqs := []string{"<end_of_turn>"}
+	if !viper.IsSet("STREAM_STOP_SEQUENCES") {
+		return defaultSeqs
+	}
+	raw := viper.GetString("STREAM_STOP_SEQUENCES")
+	if strings.TrimSpace(raw) == "" {
+		return defaultSeqs
+	}
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		switch r {
+		case ',', '\n', '\r', ';':
+			return true
+		default:
+			return false
+		}
+	})
+	seqs := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if s := strings.TrimSpace(part); s != "" {
+			seqs = append(seqs, s)
+		}
+	}
+	if len(seqs) == 0 {
+		return defaultSeqs
+	}
+	return seqs
+}
+
 // WorkerMaxRetries returns how often the worker retries a job before sending it
 // to the dead-letter queue. Defaults to 2 retries (0 disables retries).
 func WorkerMaxRetries() int {

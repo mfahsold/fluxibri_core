@@ -8,7 +8,10 @@ updated: 2025-09-28
 
 ## [Unreleased]
 
-- Docs: Synced backlog, FutureIdeas, and PRD with NVML budgeting, `madvise` trims, LoRA surfacing, and the 2025-09-28 response-quality analysis (Focus Mode retrieval, prompt orchestration, persona-aware scheduling), plus a fresh MVP vision check. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`) (Refs AGENTS.md)
+- Docs: Synced backlog, FutureIdeas, PRD, performance toggles, and the new response-quality strategy brief with NVML budgeting, `madvise` trims, LoRA surfacing, and persona-aware scheduling guidance. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/technical/guides/Performance_And_Quality_Toggles.md`, `docs/technical/concepts/Response_Quality_Strategy.md`) (Refs AGENTS.md)
+- Orchestrator: Map `science`/`research` roles to GPU + warm-cache tiers so analytical queries land on high-capability workers, keeping micro tiers free for chat/voice flows. (`pkg/orchestrator/policy.go`, `pkg/orchestrator/scheduler_test.go`) (Refs AGENTS.md)
+- Orchestrator: Added an opt-in prompt preprocessor (`PROMPT_PREPROCESSOR`) that emits structured plans, retrieval hints, and output guidelines alongside prompts; retrieval now uses the canonicalised question while preserving existing defaults when disabled. (`pkg/orchestrator/preprocess.go`, `pkg/orchestrator/server.go`) (Refs AGENTS.md)
+- Orchestrator/Retrieval: Introduced Focus Mode sentence ranking behind `FOCUS_MODE_SENTENCES`, trimming context to the highest-scoring sentences while keeping fallbacks unchanged. (`pkg/orchestrator/server.go`, `pkg/orchestrator/server_test.go`) (Refs AGENTS.md)
 
 - Docs/Configs: Added a concise toggles guide for context pruning, lightweight reranking, backchannel, and persona decorators, and surfaced the corresponding env vars in `.env.example`. See `docs/technical/guides/Performance_And_Quality_Toggles.md`. (Refs AGENTS.md)
 - Backlog: Logged context/pyramid template, DRAGIN planner wiring, cross‑encoder providers, speculative decoding, dynamic batching, and GPU pipelining items. (`docs/general/backlog.md`) (Refs AGENTS.md)

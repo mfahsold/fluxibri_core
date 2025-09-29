@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -40,7 +40,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] CTX-20 — Pyramid context template: clarify background → specifics and include a short rationale/example per snippet in the default `SYSTEM_PROMPT`.
 - [ ] CTX-21 — Context isolation per specialized agent; store per‑role memories to avoid cross‑contamination.
 - [ ] CTX-22 — Tool routing: minimal per‑role tool whitelist (keep orchestration simple; document defaults).
-- [ ] CTX-24 — Focus Mode sentence retrieval: upgrade Warp-Store to re-rank sentences inside top documents and supply only the highest scoring snippets.
+- [x] CTX-24 — Focus Mode sentence retrieval: orchestrator now trims context to the top-scoring sentences when `FOCUS_MODE_SENTENCES=1`; follow-ups can elevate Warp-Store GPU paths once ready.
 - [ ] CTX-25 — Contrastive exemplar library: store “good vs bad” answers per recurring intent and inject contrastive ICL pairs when confidence drops.
 - [ ] CTX-26 — Knowledge base hygiene loop: automate PCA refits, aggressive summarisation, and stale-document pruning with recall vs. context metrics.
 - [ ] CTX-27 — Adaptive retrieval tuning: expose chunk size, stride, and query expansion settings, adjusting them via follow-up signals (latency, recall@K).
@@ -56,8 +56,9 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] PROMPT-07 — Planner/Retriever/Generator split: formalise the prompt pipeline so questions decompose, context fetches, and generation stay modular.
 - [ ] PROMPT-08 — Prompt style catalogue: maintain few-shot, chain-of-thought, role-play, and self-critique templates; let the scheduler pick by use case.
 - [ ] PROMPT-09 — Prompt budgeter: enforce output schemas, trim redundant context, and cap token spend before dispatching to the backend.
-- [ ] PROMPT-10 — Prompt preprocessor: translate user questions into planner/retriever/generator substeps, inject exemplars/formatting hints, and strip redundant context before the LLM call (per 2025-09-28 response-quality analysis).
+- [x] PROMPT-10 — Prompt preprocessor: translate user questions into planner/retriever/generator substeps, inject exemplars/formatting hints, and strip redundant context before the LLM call (per 2025-09-28 response-quality analysis).
 - [ ] PROMPT-11 — Self-critique gating: trigger self-review only when confidence metrics (logprobs, entropy) or user uncertainty flags warrant the extra tokens, and wire the toggle into Honey Badger energy budgets.
+- [ ] PROMPT-12 — Technique selector: auto-pick few-shot, chain-of-thought, role-play, or self-critique templates per persona/uncertainty signals and record quality/latency metrics.
 
 ### Scheduling & Worker Policies
 - [ ] SCHED-01 — Use-case policy scheduler: map voice/chat/science personas to worker tiers, KV cache retention, and energy budgets so NodeRegistry data drives routing beyond static tier labels (2025-09-28 response-quality analysis).
@@ -90,6 +91,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
   - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
   - [x] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in. (2025-09-30)
+  - [ ] DEC-04 — Finalise nvJPEG/CuFFT refinement: stream Cb/Cr shards into GPU memory, compare p95 latency vs. CPU fallback, and surface `warp_gpu_refine_seconds_bucket` metrics.
 
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
@@ -104,6 +106,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - [ ] RAG-02 — Integrate a simple Graph‑RAG planner (`deepresearch.Planner`) that can trigger multi‑hop retrieval (call retriever multiple times with narrowed queries; aggregate context).
   - [ ] RERANK-01 — Add Cross‑Encoder reranking pass for Top‑N Warp/Memvid hits behind a feature flag; expose latency/energy deltas in metrics.
   - [ ] SUM-01 — Session summariser that periodically compacts chat history into a context‑tree node and trims KV growth.
+  - [ ] TAU-02 — Adaptive τ gating: derive thresholds from Y-distance variance + energy hints, log `warp_tau_adjust_total`, and fall back to CPU refine when GPU budgets are tight.
 
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
