@@ -37,6 +37,13 @@ updated: 2025-09-29
 - Expose status feed via HTTP SSE: `/v1/jobs/{id}/status` streaming JSON events.
 - TUI integrates the same feed to populate a progress sidebar.
 
+## HTTP SSE Endpoint
+- Endpoint: `GET /v1/jobs/{job_id}/status`
+- Returns Server-Sent Events with the same JSON payloads published on `status:<job_id>`.
+- Initial snapshot: the API emits the current Redis hash (`job_status:<job_id>`) before streaming live events.
+- Clients subscribe by holding the connection open; each event is delivered as `data: { ... }\n\n` with `Content-Type: text/event-stream`.
+- Error handling: `503` when Redis is unavailable, `400` for invalid job IDs, graceful connection close on timeout or publish failure.
+
 ## Next Steps
 1. Implement worker event enrichment and publish cadence.
 2. Update `cmd/fluxibri/ask.go` with Redis subscription and HUD renderer.

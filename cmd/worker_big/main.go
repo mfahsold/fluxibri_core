@@ -27,10 +27,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
 
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -443,14 +443,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	keep := keepalive.ClientParameters{
-		Time:    5 * time.Minute,
-		Timeout: 20 * time.Second,
-	}
-	opts := []grpc.DialOption{
-		grpc.WithTransportCredentials(dialCreds),
-		grpc.WithKeepaliveParams(keep),
-	}
+	opts := grpcutil.DefaultDialOptions(dialCreds)
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),

@@ -968,6 +968,9 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	retrievedOriginal := docs
 	sessionID := strings.TrimSpace(req.GetSessionId())
+	if sessionID == "" {
+		sessionID = uuid.NewString()
+	}
 	if sessionID != "" && s.sessionMem != nil {
 		if stored, loadErr := s.sessionMem.load(ctx, sessionID); loadErr != nil {
 			logging.Logger.Sugar().Warnw("session memory load failed", "session_id", sessionID, "error", loadErr)
@@ -990,7 +993,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if err != nil {
 		logging.Logger.Sugar().Errorw("rag enqueue failed",
 			"job_id", jobID,
-			"session_id", req.GetSessionId(),
+			"session_id", sessionID,
 			"node", node,
 			"error", err,
 		)
@@ -998,7 +1001,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	logging.Logger.Sugar().Infow("rag job enqueued",
 		"job_id", jobID,
-		"session_id", req.GetSessionId(),
+		"session_id", sessionID,
 		"node", node,
 		"queue", queue,
 		"top_k", topK,
@@ -1016,7 +1019,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 		logging.Logger.Sugar().Errorw("rag job failed",
 			"job_id", jobID,
-			"session_id", req.GetSessionId(),
+			"session_id", sessionID,
 			"node", node,
 			"error", err,
 		)
@@ -1024,7 +1027,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	logging.Logger.Sugar().Infow("rag job completed",
 		"job_id", jobID,
-		"session_id", req.GetSessionId(),
+		"session_id", sessionID,
 		"node", node,
 	)
 	retrieved := make([]*pb.Document, 0, len(docs))
@@ -1038,7 +1041,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if sessionID != "" && s.sessionMem != nil {
 		go s.sessionMem.store(context.Background(), sessionID, query, answer, retrievedOriginal)
 	}
-	return &pb.QueryResponse{AnswerText: answer, RetrievedDocs: retrieved}, nil
+	return &pb.QueryResponse{AnswerText: strings.TrimSpace(answer), RetrievedDocs: retrieved, SessionId: sessionID}, nil
 }
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {

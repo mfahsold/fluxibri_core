@@ -5,12 +5,12 @@
 package noderegistry
 
 import (
-    "context"
-    "errors"
-    "fmt"
-    "strconv"
-    "strings"
-    "time"
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -46,8 +46,8 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 		return err
 	}
 
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
 	upperMAC := strings.ToUpper(mac)
 	opts = sanitizeOptions(opts)
 
@@ -60,8 +60,8 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	}
 
 	// fetch previous values to clean maps
-    prev, _ := r.rdb.HGetAll(ctx, nodeKey(name)).Result()
-    pipe := r.rdb.TxPipeline()
+	prev, _ := r.rdb.HGetAll(ctx, nodeKey(name)).Result()
+	pipe := r.rdb.TxPipeline()
 	if pIP, ok := prev["ip"]; ok && pIP != ip {
 		pipe.HDel(ctx, ipMapKey, pIP)
 	}
@@ -85,14 +85,14 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	pipe.HSet(ctx, ipMapKey, ip, name)
 	pipe.HSet(ctx, macMapKey, upperMAC, name)
 	pipe.Set(ctx, hbKey(name), "1", r.ttl)
-    _, err := pipe.Exec(ctx)
-    return err
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 // List returns all registered nodes.
 func (r *RedisRegistry) List() []NodeEntry {
-    ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-    defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
 	var res []NodeEntry
 	var cursor uint64
 	for {
@@ -113,12 +113,12 @@ func (r *RedisRegistry) List() []NodeEntry {
 			for i, k := range filtered {
 				cmds[i] = pipe.HGetAll(ctx, k)
 			}
-            if _, err := pipe.Exec(ctx); err != nil {
-                cursor = next
-                if cursor == 0 {
-                    break
-                }
-                continue
+			if _, err := pipe.Exec(ctx); err != nil {
+				cursor = next
+				if cursor == 0 {
+					break
+				}
+				continue
 			}
 			for i, k := range filtered {
 				fields, err := cmds[i].Result()
@@ -152,29 +152,29 @@ func (r *RedisRegistry) List() []NodeEntry {
 
 // Delete removes a node entry.
 func (r *RedisRegistry) Delete(name string) error {
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
 	fields, err := r.rdb.HGetAll(ctx, nodeKey(name)).Result()
 	if err != nil || len(fields) == 0 {
 		return errors.New("not found")
 	}
-    r.rdb.HDel(ctx, ipMapKey, fields["ip"])
-    r.rdb.HDel(ctx, macMapKey, fields["mac"])
-    r.rdb.Del(ctx, nodeKey(name), hbKey(name), hwKey(name))
-    return nil
+	r.rdb.HDel(ctx, ipMapKey, fields["ip"])
+	r.rdb.HDel(ctx, macMapKey, fields["mac"])
+	r.rdb.Del(ctx, nodeKey(name), hbKey(name), hwKey(name))
+	return nil
 }
 
 // UpdateHeartbeat refreshes the TTL for the node heartbeat.
 func (r *RedisRegistry) UpdateHeartbeat(name string) bool {
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
-    if ok, _ := r.rdb.Exists(ctx, nodeKey(name)).Result(); ok == 0 {
-        return false
-    }
-    r.rdb.Set(ctx, hbKey(name), "1", r.ttl)
-    now := fmt.Sprint(time.Now().UnixMilli())
-    r.rdb.HSet(ctx, nodeKey(name), "last_seen", now)
-    return true
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if ok, _ := r.rdb.Exists(ctx, nodeKey(name)).Result(); ok == 0 {
+		return false
+	}
+	r.rdb.Set(ctx, hbKey(name), "1", r.ttl)
+	now := fmt.Sprint(time.Now().UnixMilli())
+	r.rdb.HSet(ctx, nodeKey(name), "last_seen", now)
+	return true
 }
 
 // ActiveSince returns nodes with a heartbeat not older than d.
@@ -192,36 +192,36 @@ func (r *RedisRegistry) ActiveSince(d time.Duration) []NodeEntry {
 
 // SetHardwareInfo stores hardware details for a node.
 func (r *RedisRegistry) SetHardwareInfo(name string, data []byte) bool {
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
-    if ok, _ := r.rdb.Exists(ctx, nodeKey(name)).Result(); ok == 0 {
-        return false
-    }
-    buf := make([]byte, len(data))
-    copy(buf, data)
-    return r.rdb.Set(ctx, hwKey(name), buf, 0).Err() == nil
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if ok, _ := r.rdb.Exists(ctx, nodeKey(name)).Result(); ok == 0 {
+		return false
+	}
+	buf := make([]byte, len(data))
+	copy(buf, data)
+	return r.rdb.Set(ctx, hwKey(name), buf, 0).Err() == nil
 }
 
 // GetHardwareInfo retrieves stored hardware details.
 func (r *RedisRegistry) GetHardwareInfo(name string) ([]byte, bool) {
-    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-    defer cancel()
-    val, err := r.rdb.Get(ctx, hwKey(name)).Bytes()
-    if err != nil {
-        return nil, false
-    }
-    return val, true
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	val, err := r.rdb.Get(ctx, hwKey(name)).Bytes()
+	if err != nil {
+		return nil, false
+	}
+	return val, true
 }
 
 // ListHardwareInfo returns all stored hardware details keyed by node name.
 func (r *RedisRegistry) ListHardwareInfo() map[string][]byte {
-    ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-    defer cancel()
-    out := make(map[string][]byte)
-    var cursor uint64
-    for {
-        // Iterate keys in pages to avoid blocking Redis with KEYS
-        keys, next, err := r.rdb.Scan(ctx, cursor, "hardware:*", 256).Result()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out := make(map[string][]byte)
+	var cursor uint64
+	for {
+		// Iterate keys in pages to avoid blocking Redis with KEYS
+		keys, next, err := r.rdb.Scan(ctx, cursor, "hardware:*", 256).Result()
 		if err != nil {
 			// return what we have so far; callers can handle partials
 			return out
@@ -247,6 +247,21 @@ func (r *RedisRegistry) ListHardwareInfo() map[string][]byte {
 		}
 	}
 	return out
+}
+
+// HealthCheck verifies that the Redis connection backing the registry is
+// responsive. Any ping error is surfaced so callers can mark the registry
+// service as degraded.
+func (r *RedisRegistry) HealthCheck(ctx context.Context) error {
+	if r == nil || r.rdb == nil {
+		return errors.New("redis client not initialised")
+	}
+	c, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := r.rdb.Ping(c).Err(); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Close closes the underlying Redis connection.

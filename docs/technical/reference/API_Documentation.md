@@ -34,19 +34,14 @@ The orchestrator is the central service that coordinates language model requests
 
 - **Ask** – Retrieval-gestützte Antwort mit Session-Speicher
   - **Input:** `QueryRequest` (`session_id`, `query_text`, optional `top_k`)
-  - **Output:** `QueryResponse` mit `answer_text` und `retrieved_docs`
-  - **Hinweis:** Die CLI nutzt `fluxibri ask --session <id>` um Konversationen
-    in `~/.fluxibri/chat/<id>.jsonl` abzulegen. Mit `--history` kann die
-    gespeicherte Historie vor dem nächsten Turn ausgegeben werden; `--docs`
-    streamt die gelieferten Warp-Core-Snippets zu `stderr`. Die Orchestrator-Session
-    speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`,
-    `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core
-    Treffern.
+  - **Output:** `QueryResponse` mit `answer_text`, `retrieved_docs` **und** der verwendeten `session_id`
+  - **Hinweis:** Der CLI-Befehl `fluxibri ask` verwendet ohne weiteres Flag die Session `default` und legt die Unterhaltung automatisch unter `~/.fluxibri/chat/default.jsonl` ab. Mit `--session <id>` lässt sich eine benannte Konversation wählen, `--history` gibt die gespeicherte Historie aus und `--docs` streamt die gelieferten Warp-Core-Snippets zu `stderr`. Die Orchestrator-Session speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`, `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core Treffern. Die Live-Ausgabe des Jobstatus lässt sich bei Bedarf mit `--no-progress` deaktivieren.
 
 - **Health** - Health check endpoint
   - **Input:** `HealthCheckRequest`
   - **Output:** `HealthCheckResponse`
   - **Port:** 9000 (default)
+  - **Notes:** Reports `SERVING` only when Redis and the active NodeRegistry backend respond; per-service statuses are exposed for `LLMService`, `Orchestrator`, `NodeRegistry`, `BackchannelService`, `APIFetcher`, and `HoneyNegotiator` so probes can target individual subsystems.
 
 #### Environment Variables
 
@@ -158,6 +153,11 @@ http://localhost:8100/v1
 **POST /v1/audio/transcriptions**
 - Speech-to-text transcription
 - Supports various audio formats
+
+**GET /v1/jobs/{job_id}/status**
+- Streams Server-Sent Events containing job progress updates (`event`, `job_id`, `ts`, metrics)
+- Mirrors the Redis `status:<job_id>` channel and includes an initial snapshot from `job_status:<job_id>`
+- Response headers: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`
 
 **POST /v1/audio/speech**
 - Text-to-speech synthesis

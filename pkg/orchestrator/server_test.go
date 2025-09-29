@@ -303,6 +303,9 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 	if got := resp.GetAnswerText(); got != "answer text" {
 		t.Fatalf("unexpected answer %q", got)
 	}
+	if resp.GetSessionId() != "sess-1" {
+		t.Fatalf("expected session id to echo, got %q", resp.GetSessionId())
+	}
 	docs := resp.GetRetrievedDocs()
 	if len(docs) != 2 {
 		t.Fatalf("expected 2 docs, got %d", len(docs))
@@ -319,6 +322,51 @@ func TestCurrentModeEnv(t *testing.T) {
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
 	if m := srv.CurrentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
+	}
+}
+
+func TestAskCreatesSession(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	reg.Register("worker_small", "127.0.0.1", "aa:bb", noderegistry.NodeOptions{Tier: "small"})
+	reg.UpdateHeartbeat("worker_small")
+	srv := &Server{
+		RDB:         rdb,
+		Retriever:   stubRetriever{results: []string{"doc"}},
+		RetrTimeout: time.Second,
+		JobTimeout:  time.Second,
+		QueueSmall:  "jobs.small",
+		Registry:    reg,
+	}
+	srv.Mode.Store("eco")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
+			if err == nil && len(entries) > 0 {
+				val, _ := entries[0].Values["data"].(string)
+				var j job
+				if json.Unmarshal([]byte(val), &j) != nil {
+					return
+				}
+				payload, _ := json.Marshal(jobResult{Output: "auto session"})
+				rdb.RPush(context.Background(), "result:"+j.JobID, string(payload))
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	resp, err := srv.Ask(context.Background(), &pb.QueryRequest{QueryText: "Hallo"})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	<-done
+	if resp.GetSessionId() == "" {
+		t.Fatalf("expected session id in response")
 	}
 }
 

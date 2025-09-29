@@ -24,6 +24,7 @@ var (
 	faintStyle     = lipgloss.NewStyle().Faint(true)
 	keyStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("39")).Bold(true)
 	hintStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
+	hudStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("45")).Bold(true)
 	// Scrollbar styles
 	scrollTrackStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))           // gray track
 	scrollThumbStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("63")).Bold(true) // blue thumb

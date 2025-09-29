@@ -75,7 +75,7 @@ software schedules heavy tasks when solar energy is abundant.
 - **Fluxicollab broadcasts** – embed the `pkg/fluxicollab` hub in custom workers to broadcast maintenance messages, energy alerts, or prompt-of-the-day updates across kiosk and CLI clients.
 - **FluxShare everywhere** – Quickstart and distributed setup samples mount `/mnt/fluxibri-models` automatically, so Pi clusters, GPU towers, and kiosk deployments reuse cached models instead of racing to download them individually.
 - **Focus Mode context packs** – Enable `FOCUS_MODE_SENTENCES=1` to shrink prompts to the highest scoring sentences, paired with optional cross-encoder reranking for higher fidelity without waking bigger workers unnecessarily.
-- **Prompt pre-processor & session memory** – Turn on `PROMPT_PREPROCESSOR=1` so the orchestrator shares tool plans and retrieval hints with workers; pair it with conversation IDs to reuse Redis/Warp session caches across CLI, kiosk, and API flows.
+- **Prompt pre-processor & session memory** – Turn on `PROMPT_PREPROCESSOR=1` so the orchestrator shares tool plans and retrieval hints with workers; pair it with conversation IDs to reuse Redis/Warp session caches across CLI, kiosk, and API flows. The CLI command `fluxibri ask` now keeps a default session (`default`) so follow-up questions pick up the previous answer automatically unless you override the session name.
 - **Web research runway** – Follow the new [Web Research MVP plan](technical/plans/Web_Research_MVP_Plan.md) to wire Brave Search + SearxNG context into Warp-Core with citations, focus packs, and vendor resilience baked in.
 - **FluxiDesk docs app** – launch `FluxiDesk` → `task dev` for an offline-first documentation reader that mirrors this hierarchy with live search and theming.
 

@@ -7,6 +7,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/base64"
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	urlpkg "net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -110,11 +112,11 @@ type chatMessage struct {
 }
 
 type chatRequest struct {
-    Messages    []chatMessage `json:"messages"`
-    Stream      bool          `json:"stream"`
-    MaxTokens   int           `json:"max_tokens"`
-    Temperature float32       `json:"temperature"`
-    ConversationID string     `json:"conversation_id,omitempty"`
+	Messages       []chatMessage `json:"messages"`
+	Stream         bool          `json:"stream"`
+	MaxTokens      int           `json:"max_tokens"`
+	Temperature    float32       `json:"temperature"`
+	ConversationID string        `json:"conversation_id,omitempty"`
 }
 
 type audioRequest struct {
@@ -161,7 +163,11 @@ func RunE() error {
 	var rdb *redis.Client
 	if opts, err := config.RedisOptions(); err == nil && opts != nil {
 		rdb = redis.NewClient(opts)
-		defer func() { if rdb != nil { _ = rdb.Close() } }()
+		defer func() {
+			if rdb != nil {
+				_ = rdb.Close()
+			}
+		}()
 	}
 
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
@@ -184,15 +190,37 @@ func RunE() error {
 	client := pb.NewLLMServiceClient(conn)
 	timeout := config.ClientTimeout()
 
-    var embSvc llmservice.Service // lazy init on first use
+	var embSvc llmservice.Service // lazy init on first use
 	if _, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
 		log.Printf("metrics listen: %v", err)
 	}
 	defer func() { _ = metrics.Stop(context.Background()) }()
 
 	handler := func(ctx *fasthttp.RequestCtx) {
-		switch string(ctx.Path()) {
-		case "/api/v1/voice/webrtc/offer":
+		path := string(ctx.Path())
+		switch {
+		case strings.HasPrefix(path, "/v1/jobs/") && strings.HasSuffix(path, "/status"):
+			if ctx.IsGet() {
+				if rdb == nil {
+					ctx.Error("job status unavailable", fasthttp.StatusServiceUnavailable)
+					return
+				}
+				parts := strings.Split(path, "/")
+				if len(parts) != 5 {
+					ctx.Error("invalid job path", fasthttp.StatusBadRequest)
+					return
+				}
+				jobID, err := urlpkg.QueryUnescape(parts[3])
+				if err != nil || strings.TrimSpace(jobID) == "" {
+					ctx.Error("invalid job id", fasthttp.StatusBadRequest)
+					return
+				}
+				serveJobStatusSSE(ctx, rdb, jobID)
+				return
+			}
+			ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+			return
+		case path == "/api/v1/voice/webrtc/offer":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -274,7 +302,7 @@ func RunE() error {
 			ctx.Response.SetBodyRaw(resp.Body())
 			return
 
-		case "/v1/models":
+		case path == "/v1/models":
 			if !ctx.IsGet() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -306,7 +334,7 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-		case "/v1/chat/completions":
+		case path == "/v1/chat/completions":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -405,21 +433,21 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-        case "/v1/embeddings":
-            if !ctx.IsPost() {
-                ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
-                return
-            }
-            if embSvc == nil {
-                // Try to initialize on-demand; tolerate failure gracefully
-                if svc, err := llmservice.NewFromEnv(""); err == nil {
-                    embSvc = svc
-                }
-            }
-            if embSvc == nil {
-                ctx.Error("embedding service unavailable", fasthttp.StatusServiceUnavailable)
-                return
-            }
+		case path == "/v1/embeddings":
+			if !ctx.IsPost() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			if embSvc == nil {
+				// Try to initialize on-demand; tolerate failure gracefully
+				if svc, err := llmservice.NewFromEnv(""); err == nil {
+					embSvc = svc
+				}
+			}
+			if embSvc == nil {
+				ctx.Error("embedding service unavailable", fasthttp.StatusServiceUnavailable)
+				return
+			}
 			var in struct {
 				Input string `json:"input"`
 			}
@@ -437,7 +465,7 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-		case "/v1/audio/transcriptions":
+		case path == "/v1/audio/transcriptions":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -479,7 +507,7 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-		case "/v1/audio/status":
+		case path == "/v1/audio/status":
 			if !ctx.IsGet() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -489,7 +517,7 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-		case "/api/v1/voice-order":
+		case path == "/api/v1/voice-order":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
@@ -593,73 +621,153 @@ func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message s
 // buildHistoryPrompt reads recent chat messages from Redis and formats them
 // into a lightweight conversation preamble for LLM prompts.
 func buildHistoryPrompt(rdb *redis.Client, convID string) string {
-    if rdb == nil || strings.TrimSpace(convID) == "" {
-        return ""
-    }
-    key := "chat:" + convID + ":msgs"
-    max := 30
-    if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
-        if n, err := strconv.Atoi(v); err == nil && n > 0 {
-            max = n
-        }
-    }
-    ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-    defer cancel()
-    vals, err := rdb.LRange(ctx, key, -int64(max), -1).Result()
-    if err != nil || len(vals) == 0 {
-        return ""
-    }
-    var b strings.Builder
-    b.Grow(256)
-    b.WriteString("System: You are the Fluxibri Assistant.\n")
-    for _, v := range vals {
-        var m chatMessage
-        if json.Unmarshal([]byte(v), &m) != nil || m.Content == "" {
-            continue
-        }
-        role := m.Role
-        if role == "" { role = "user" }
-        b.WriteString(strings.Title(role))
-        b.WriteString(": ")
-        b.WriteString(m.Content)
-        b.WriteByte('\n')
-    }
-    return b.String()
+	if rdb == nil || strings.TrimSpace(convID) == "" {
+		return ""
+	}
+	key := "chat:" + convID + ":msgs"
+	max := 30
+	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			max = n
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	vals, err := rdb.LRange(ctx, key, -int64(max), -1).Result()
+	if err != nil || len(vals) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(256)
+	b.WriteString("System: You are the Fluxibri Assistant.\n")
+	for _, v := range vals {
+		var m chatMessage
+		if json.Unmarshal([]byte(v), &m) != nil || m.Content == "" {
+			continue
+		}
+		role := m.Role
+		if role == "" {
+			role = "user"
+		}
+		b.WriteString(strings.Title(role))
+		b.WriteString(": ")
+		b.WriteString(m.Content)
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // persistChatTurn appends the user and assistant messages to the Redis chat
 // list for the given conversation id and applies TTL + size trimming.
 func persistChatTurn(rdb *redis.Client, convID, user, assistant string) {
-    if rdb == nil || strings.TrimSpace(convID) == "" {
-        return
-    }
-    key := "chat:" + convID + ":msgs"
-    ttl := 86400
-    if v := strings.TrimSpace(os.Getenv("CHAT_TTL_SEC")); v != "" {
-        if n, err := strconv.Atoi(v); err == nil && n > 0 {
-            ttl = n
-        }
-    }
-    max := 30
-    if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
-        if n, err := strconv.Atoi(v); err == nil && n > 0 {
-            max = n
-        }
-    }
-    ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-    defer cancel()
-    pipe := rdb.TxPipeline()
-    if strings.TrimSpace(user) != "" {
-        urec, _ := json.Marshal(chatMessage{Role: "user", Content: user})
-        pipe.RPush(ctx, key, string(urec))
-    }
-    if strings.TrimSpace(assistant) != "" {
-        arec, _ := json.Marshal(chatMessage{Role: "assistant", Content: assistant})
-        pipe.RPush(ctx, key, string(arec))
-    }
-    pipe.LTrim(ctx, key, -int64(max), -1)
-    pipe.Expire(ctx, key, time.Duration(ttl)*time.Second)
-    _, _ = pipe.Exec(ctx)
+	if rdb == nil || strings.TrimSpace(convID) == "" {
+		return
+	}
+	key := "chat:" + convID + ":msgs"
+	ttl := 86400
+	if v := strings.TrimSpace(os.Getenv("CHAT_TTL_SEC")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			ttl = n
+		}
+	}
+	max := 30
+	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			max = n
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	pipe := rdb.TxPipeline()
+	if strings.TrimSpace(user) != "" {
+		urec, _ := json.Marshal(chatMessage{Role: "user", Content: user})
+		pipe.RPush(ctx, key, string(urec))
+	}
+	if strings.TrimSpace(assistant) != "" {
+		arec, _ := json.Marshal(chatMessage{Role: "assistant", Content: assistant})
+		pipe.RPush(ctx, key, string(arec))
+	}
+	pipe.LTrim(ctx, key, -int64(max), -1)
+	pipe.Expire(ctx, key, time.Duration(ttl)*time.Second)
+	_, _ = pipe.Exec(ctx)
+}
+
+func serveJobStatusSSE(ctx *fasthttp.RequestCtx, rdb *redis.Client, jobID string) {
+	ctx.Response.Header.Set("Content-Type", "text/event-stream")
+	ctx.Response.Header.Set("Cache-Control", "no-cache")
+	ctx.Response.Header.Set("Connection", "keep-alive")
+	ctx.Response.SetStatusCode(fasthttp.StatusOK)
+	ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
+		streamCtx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		defer w.Flush()
+		if hash, err := rdb.HGetAll(streamCtx, "job_status:"+jobID).Result(); err == nil && len(hash) > 0 {
+			if payload, err := statusSnapshotPayload(jobID, hash); err == nil && len(payload) > 0 {
+				_ = writeSSEEvent(w, payload)
+			}
+		}
+		sub := rdb.Subscribe(streamCtx, "status:"+jobID)
+		defer sub.Close()
+		if _, err := sub.ReceiveTimeout(streamCtx, 5*time.Second); err != nil {
+			return
+		}
+		for {
+			msg, err := sub.ReceiveMessage(streamCtx)
+			if err != nil {
+				return
+			}
+			if err := writeSSEEvent(w, []byte(msg.Payload)); err != nil {
+				return
+			}
+		}
+	})
+}
+
+func statusSnapshotPayload(jobID string, hash map[string]string) ([]byte, error) {
+	if len(hash) == 0 {
+		return nil, nil
+	}
+	event := strings.ToUpper(hash["state"])
+	if event == "" {
+		event = strings.ToUpper(hash["last_event"])
+	}
+	if event == "" {
+		event = "UNKNOWN"
+	}
+	payload := map[string]any{
+		"event":  event,
+		"job_id": jobID,
+		"ts":     hash["updated_ts"],
+	}
+	for k, v := range hash {
+		if k == "state" || k == "updated_ts" || k == "last_event" {
+			continue
+		}
+		payload[k] = v
+	}
+	return json.Marshal(payload)
+}
+
+func writeSSEEvent(w *bufio.Writer, data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+	lines := bytes.Split(data, []byte{'\n'})
+	for _, line := range lines {
+		if _, err := w.WriteString("data: "); err != nil {
+			return err
+		}
+		if _, err := w.Write(line); err != nil {
+			return err
+		}
+		if err := w.WriteByte('\n'); err != nil {
+			return err
+		}
+	}
+	if _, err := w.WriteString("\n"); err != nil {
+		return err
+	}
+	return w.Flush()
 }
 
 func main() {

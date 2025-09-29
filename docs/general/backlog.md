@@ -10,6 +10,16 @@ This backlog collects ideas that have not yet been prioritized.
 - ✔ CLI — Add `fluxibri status <job_id>` to subscribe to `status:<job_id>` and show a compact progress ticker; workers/orchestrator publish `QUEUED/CLAIMED/GENERATING/PROGRESS/COMPLETED` (and `FAILED`).
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
  
+## Distributed Cluster Evolution
+*Coordinated wings keep the formation agile.*
+
+- 🔜 [ ] CLSTR-01 — Harden the NodeRegistry: enforce gRPC keepalive/backoff defaults, expose health probes, and persist heartbeat metadata for tier, cache warmness, Joules/token, GPU watt draw, and backend labels so routing decisions stay resilient during transient disconnects. *(Phase 1 · Target Week 2–4)*
+- 🔜 [ ] CLSTR-02 — Add dynamic discovery overlays: ship optional WireGuard/Tailscale bootstrap scripts, reconcile overlay identities with node labels, and fall back to `infra/nodes.yaml` when the overlay or registry is unavailable. *(Phase 2 · Target Week 4–7)*
+- 🔜 [ ] CLSTR-03 — Deliver use-case aware scheduling profiles that blend role presets (voice/chat/code/science), cache state, backend compatibility, and Energy Manager output; surface runtime toggles via CLI/Orchestrator RPCs. *(Phase 3 · Target Week 6–9)*
+- ⏭️ [ ] CLSTR-04 — Graduate the Build Coordinator to multi-node readiness with gRPC streaming, worker agents, cancellation hooks, and platform labels wired into the registry metadata. *(Phase 4 · Target Week 8–11)*
+- ⏭️ [ ] CLSTR-05 — Publish a multi-node cluster operations guide that walks controller/worker setup, registry configuration, build coordination, and overlay networking end to end, including Raspberry Pi + GPU hybrid scenarios. *(Phase 5 · Target Week 11–12)*
+- ⏭️ [ ] CLSTR-06 — Establish feedback loops: add integration tests for register/heartbeat/discovery flows, scheduling decisions, and build coordination; spin up a canary cluster (micro/small/big) to exercise energy switching and feature flags before GA rollouts. *(Phase 6 · Target Week 12–14)*
+
 ### Documentation Sync (2025-09-28)
 - [x] DOC-13 — Quickstart: fix `context_builder` invocation to `go run ./cmd/context_builder` and clarify that `devstack/up` warm the index automatically.
 - [x] DOC-14 — SmokeTests: check `pkg/docsdata/docs_index.json` (embedded) and add an optional `gen_doc_index` step for local tools; fix missing front matter in `docs/general/status/README.md`.
@@ -41,7 +51,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 
 ### Web Research Module
 - [ ] WR-01 — Phase 1 MVP: Brave + SearxNG search adapters, robots-aware fetcher, readability extractor, BM25 → cross-encoder ranking, Focus Mode sentence packs, and baseline guardrails (domain allow-list, PII/safety filters, user confirmation for sensitive actions). Wire results into a `web.research` gRPC endpoint with profile toggles (cheap/balanced/max).
-- [ ] WR-02 — Phase 2 workflow integration: Planner decides when to call `web.research`, supports iterative retrieval loops with critic feedback, writes context packs into Warp-Store with TTL/dedupe, and fuses them with internal knowledge sources.
+- [ ] WR-02 — Phase 2 workflow integration: Planner decides when to call `web.research`, supports iterative retrieval loops with critic feedback, writes context packs into Warp-Store with TTL/dedupe (including session snippets as ephemeral context), and fuses them with internal knowledge sources.
 - [ ] WR-03 — Phase 3+ hardening: session isolation for browser tasks, fuzz/static analysis of prompts, telemetry for recall@k/search latency/blocked actions, and audit-friendly citation logging.
 - [ ] WR-04 — AWI exploration & advanced decoding: pilot Agentic Web Interface partnerships, evaluate speculative decoding + LoRA fine-tunes for research prompts, and stage multi-agent (Planner/Researcher/Generator/Critic) orchestration once MVP metrics stabilise.
 

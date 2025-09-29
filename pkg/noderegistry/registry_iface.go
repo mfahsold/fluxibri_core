@@ -4,7 +4,10 @@
 
 package noderegistry
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // NodeOptions captures optional metadata supplied during registration.
 type NodeOptions struct {
@@ -27,4 +30,5 @@ type Registry interface {
 	GetHardwareInfo(name string) ([]byte, bool)
 	ListHardwareInfo() map[string][]byte
 	Close() error
+	HealthCheck(ctx context.Context) error
 }
