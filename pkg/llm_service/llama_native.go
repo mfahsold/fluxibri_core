@@ -19,6 +19,7 @@ package llm_service
 #include <stdlib.h>
 #include <stdio.h>
 #include "llama.h"
+#include "ggml-backend.h"
 
 void llama_go_log_squelch(enum ggml_log_level level, const char * text, void * user_data) {
     if (level >= GGML_LOG_LEVEL_ERROR) {
@@ -56,6 +57,7 @@ func ensureLlamaLogSquelch() {
 
 func ensureLlamaBackendInit() {
 	backendInitOnce.Do(func() {
+		C.ggml_backend_load_all()
 		C.llama_backend_init()
 	})
 }
