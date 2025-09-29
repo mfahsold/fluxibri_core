@@ -197,6 +197,91 @@ func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 	}
 }
 
+func TestWebResearchProviderPriorityDefault(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	got := WebResearchProviderPriority()
+	if len(got) != 2 || got[0] != "brave" || got[1] != "searxng" {
+		t.Fatalf("unexpected priority %+v", got)
+	}
+}
+
+func TestWebResearchProviderPriorityOverride(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("WEB_RESEARCH_PROVIDER_PRIORITY", " searxng , brave , brave , Custom ")
+	Load()
+	got := WebResearchProviderPriority()
+	if len(got) != 3 {
+		t.Fatalf("unexpected length %d", len(got))
+	}
+	want := []string{"searxng", "brave", "custom"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("priority mismatch %v vs %v", got, want)
+		}
+	}
+}
+
+func TestWebResearchOptionsDefaults(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	opts := WebResearchOptions()
+	if opts.UserAgent == "" {
+		t.Fatal("user agent should have default")
+	}
+	if opts.CacheTTL != 5*time.Minute {
+		t.Fatalf("cache ttl %v", opts.CacheTTL)
+	}
+	if opts.MaxParallelFetches != 3 {
+		t.Fatalf("max fetches %d", opts.MaxParallelFetches)
+	}
+	if opts.MaxSnippetsPerRequest != 6 {
+		t.Fatalf("max snippets %d", opts.MaxSnippetsPerRequest)
+	}
+}
+
+func TestWebResearchOptionsOverrides(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("WEB_RESEARCH_USER_AGENT", "FluxiTest/0.1")
+	t.Setenv("WEB_RESEARCH_CACHE_TTL", "90s")
+	t.Setenv("WEB_RESEARCH_MAX_PARALLEL_FETCHES", "8")
+	t.Setenv("WEB_RESEARCH_MAX_SNIPPETS", "4")
+	t.Setenv("WEB_RESEARCH_FRESHNESS_DEFAULT", "past_day")
+	t.Setenv("WEB_RESEARCH_DEFAULT_LANGUAGE", "de")
+	t.Setenv("WEB_RESEARCH_DEFAULT_COUNTRY", "DE")
+	t.Setenv("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS", "1")
+	Load()
+	opts := WebResearchOptions()
+	if opts.UserAgent != "FluxiTest/0.1" {
+		t.Fatalf("user agent %s", opts.UserAgent)
+	}
+	if opts.CacheTTL != 90*time.Second {
+		t.Fatalf("cache ttl %v", opts.CacheTTL)
+	}
+	if opts.MaxParallelFetches != 8 {
+		t.Fatalf("max fetches %d", opts.MaxParallelFetches)
+	}
+	if opts.MaxSnippetsPerRequest != 4 {
+		t.Fatalf("max snippets %d", opts.MaxSnippetsPerRequest)
+	}
+	if !opts.AllowRobotsBypass {
+		t.Fatal("expected robots bypass true")
+	}
+	if opts.FreshnessDefault != "past_day" {
+		t.Fatalf("freshness %s", opts.FreshnessDefault)
+	}
+	if opts.DefaultLang != "de" {
+		t.Fatalf("lang %s", opts.DefaultLang)
+	}
+	if opts.DefaultCountry != "DE" {
+		t.Fatalf("country %s", opts.DefaultCountry)
+	}
+}
+
 func TestRetrieverTimeoutEnv(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

@@ -14,6 +14,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 )
@@ -46,6 +47,16 @@ func Load() {
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
 	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
+	viper.SetDefault("WEB_RESEARCH_ENABLED", false)
+	viper.SetDefault("WEB_RESEARCH_PROVIDER_PRIORITY", "brave,searxng")
+	viper.SetDefault("WEB_RESEARCH_CACHE_TTL", 5*time.Minute)
+	viper.SetDefault("WEB_RESEARCH_MAX_PARALLEL_FETCHES", 3)
+	viper.SetDefault("WEB_RESEARCH_USER_AGENT", "FluxibriWebResearch/1.0 (+https://fluxibri.ai)")
+	viper.SetDefault("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS", false)
+	viper.SetDefault("WEB_RESEARCH_MAX_SNIPPETS", 6)
+	viper.SetDefault("WEB_RESEARCH_FRESHNESS_DEFAULT", "")
+	viper.SetDefault("WEB_RESEARCH_DEFAULT_LANGUAGE", "")
+	viper.SetDefault("WEB_RESEARCH_DEFAULT_COUNTRY", "")
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -297,6 +308,88 @@ func DefaultMaxTokens() int {
 		return 32
 	}
 	return max
+}
+
+// WebResearchEnabled reports whether the experimental web research pipeline is allowed to run.
+func WebResearchEnabled() bool {
+	return viper.GetBool("WEB_RESEARCH_ENABLED")
+}
+
+// WebResearchProviderPriority returns the sanitized provider order derived from the environment.
+func WebResearchProviderPriority() []string {
+	return sanitizeProviderPriority(viper.GetString("WEB_RESEARCH_PROVIDER_PRIORITY"))
+}
+
+func sanitizeProviderPriority(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, p := range parts {
+		name := strings.ToLower(strings.TrimSpace(p))
+		if name == "" {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	return out
+}
+
+func webResearchFirst(keys ...string) string {
+	for _, key := range keys {
+		if val := strings.TrimSpace(viper.GetString(key)); val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
+// WebResearchOptions materialises the web research configuration as a strongly typed struct.
+func WebResearchOptions() webresearch.Options {
+	priority := WebResearchProviderPriority()
+	if len(priority) == 0 {
+		priority = []string{"brave", "searxng"}
+	}
+	cacheTTL := viper.GetDuration("WEB_RESEARCH_CACHE_TTL")
+	if cacheTTL <= 0 {
+		if raw := strings.TrimSpace(viper.GetString("WEB_RESEARCH_CACHE_TTL")); raw != "" {
+			if parsed, err := time.ParseDuration(raw); err == nil {
+				cacheTTL = parsed
+			}
+		}
+	}
+	if cacheTTL <= 0 {
+		cacheTTL = 5 * time.Minute
+	}
+	maxFetch := viper.GetInt("WEB_RESEARCH_MAX_PARALLEL_FETCHES")
+	if maxFetch <= 0 {
+		maxFetch = 3
+	}
+	maxSnippets := viper.GetInt("WEB_RESEARCH_MAX_SNIPPETS")
+	if maxSnippets <= 0 {
+		maxSnippets = 6
+	}
+	userAgent := strings.TrimSpace(viper.GetString("WEB_RESEARCH_USER_AGENT"))
+	if userAgent == "" {
+		userAgent = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
+	}
+	return webresearch.Options{
+		UserAgent:             userAgent,
+		ProviderPriority:      priority,
+		MaxParallelFetches:    maxFetch,
+		CacheTTL:              cacheTTL,
+		FreshnessDefault:      webResearchFirst("WEB_RESEARCH_FRESHNESS_DEFAULT", "BRAVE_FRESHNESS_DEFAULT", "BRAVE_SEARCH_FRESHNESS"),
+		DefaultLang:           webResearchFirst("WEB_RESEARCH_DEFAULT_LANGUAGE", "WEB_RESEARCH_DEFAULT_LANG", "BRAVE_DEFAULT_LANGUAGE"),
+		DefaultCountry:        webResearchFirst("WEB_RESEARCH_DEFAULT_COUNTRY", "BRAVE_DEFAULT_COUNTRY", "BRAVE_SEARCH_COUNTRY"),
+		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
+		MaxSnippetsPerRequest: maxSnippets,
+	}
 }
 
 // VoiceWebRTCEnabled returns true when WebRTC signaling is enabled for the kiosk flow.

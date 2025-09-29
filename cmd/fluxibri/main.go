@@ -3410,6 +3410,7 @@ func RunE() error {
 	cliDocCmd.Flags().String("out", "", "output directory for Markdown files")
 	docgenCmd.AddCommand(cliDocCmd)
 	rootCmd.AddCommand(docgenCmd)
+	rootCmd.AddCommand(newToolsCmd())
 
 	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.
 	flightCmd := &cobra.Command{Use: "flight", Short: "Runtime flight recorder tools (Go 1.25+)"}

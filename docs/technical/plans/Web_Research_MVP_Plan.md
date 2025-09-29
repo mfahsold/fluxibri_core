@@ -11,10 +11,10 @@ We start small and steady; every fetch must earn its keep.
 - Create a foundation that graduates into agentic research without rework.
 
 ## Immediate Next Steps
-- Finalise the configuration loader that maps environment variables into `webresearch.Options`, including provider priority parsing and safe defaults.
-- Implement a `DefaultResearcher` skeleton that stitches together the new interfaces so orchestration tests can start running against fakes.
-- Add Brave API client scaffolding (request builder, response DTOs, quota guard) backed by fixture-based unit tests.
-- Document the feature flag and CLI entry point (`fluxibri tools web-research`) in the operator guide to align with upcoming testing.
+- Build the Brave Search client (query builder, response DTOs, quota guard) with fixture-driven unit tests.
+- Add the SearxNG fallback client plus a lightweight health probe so Phase 1 handles provider failover.
+- Implement the HTTP fetcher with robots.txt enforcement, retry/backoff, and cache integration driven by the new config knobs.
+- Expose a thin `DefaultResearcher` that wires providers, fetcher, extractor, and ranking stubs so orchestrator tests can execute against fakes.
 
 ## Source Strategy
 - **Primary**: Brave Search API (Web + News) for fresh, first-party results with `search_lang`, `country`, and `freshness` controls. [Brave API Documentation][brave-docs]
@@ -41,6 +41,7 @@ flowchart LR
 - **Fetcher & Compliance**
   - Wrap `net/http` client with user-agent override, connection pooling, and exponential backoff for 429/503.
   - Preflight `robots.txt` using a Google-compatible parser (e.g., `temoto/robotstxt` or `jimsmart/grobotstxt`), honoring `crawl-delay` when present. [Google Robots Guide][robots-guide]
+  - Stream raw HTML snapshots that pass robots checks into a Warp Core ingest topic so offline reruns and audit tooling can reuse the material.
 - **Extractor**
   - Integrate `go-shiori/go-readability` for boilerplate stripping.
   - Optional Python sidecar with `trafilatura` for pages that defeat Readability (trigger via MIME/content heuristics).
@@ -52,6 +53,7 @@ flowchart LR
   - Include ±1 neighboring sentence to preserve context and mitigate fragmentary quotes. [Focus Mode Study][focus-mode]
 - **Citations**
   - Parse OpenGraph and Schema.org metadata (title, authors, `datePublished`) during fetch, normalise canonical URLs, and propagate into the final context pack. [Open Graph Protocol][ogp]
+  - Deliver cleaned documents + metadata to the Warp Store via the micro worker queue (`jobs.micro`) so each research run enriches the retrieval corpus.
 
 ## Go Interfaces
 ```go
@@ -174,8 +176,8 @@ Dependencies:
 
 ## Implementation Checklist
 - **Phase 0**
-  - [ ] Config toggles (`WEB_RESEARCH_*`), CLI dry-run, env documentation.
-  - [ ] Provider priority parser + validation.
+  - [x] Config toggles (`WEB_RESEARCH_*`), CLI dry-run, env documentation.
+  - [x] Provider priority parser + validation.
 - **Phase 1**
   - [ ] Brave API client with pagination, freshness, locale filters, tests.
   - [ ] Optional SearxNG client with health probe and graceful degradation.
@@ -184,6 +186,7 @@ Dependencies:
   - [ ] Bleve BM25 index tuned for German/English analyzers.
   - [ ] Focus-mode sentence selector with neighborhood stitching.
   - [ ] Citation collector extracting OpenGraph/Schema metadata into the response payload.
+  - [ ] Warp Core ingestion path that streams cleaned docs + citations to the micro worker queue for indexing.
 - **Phase 2**
   - [ ] ONNX cross-encoder reranker service (CPU/GPU configs) scoring top ~12 passages down to final 6.
   - [ ] Prometheus + JSONL metrics wiring.
