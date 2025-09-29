@@ -1,7 +1,7 @@
 ---
 title: "API Documentation"
 summary: Complete API reference for Fluxibri Core gRPC services and REST endpoints.
-updated: 2025-09-29
+updated: 2025-10-02
 ---
 
 # API Documentation
@@ -62,10 +62,20 @@ DEFAULT_MODEL=small
 MODEL_CACHE_PATH=/opt/fluxibri/models
 WEB_RESEARCH_ENABLED=false
 WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng
-BRAVE_API_KEY= # required when Brave is enabled
-SEARXNG_ENDPOINT=http://localhost:8080
 WEB_RESEARCH_CACHE_TTL=5m
 WEB_RESEARCH_MAX_PARALLEL_FETCHES=3
+WEB_RESEARCH_MAX_SNIPPETS=6
+WEB_RESEARCH_USER_AGENT="FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
+WEB_RESEARCH_FRESHNESS_DEFAULT=past_week
+WEB_RESEARCH_DEFAULT_LANGUAGE=
+WEB_RESEARCH_DEFAULT_COUNTRY=
+WEB_RESEARCH_ALLOW_ROBOTS_BYPASS=0
+BRAVE_API_KEY= # required when Brave is enabled
+BRAVE_FRESHNESS_DEFAULT=
+BRAVE_DEFAULT_LANGUAGE=
+BRAVE_DEFAULT_COUNTRY=
+SEARXNG_ENDPOINT=http://localhost:8080
+SEARXNG_API_KEY=
 PLANNER_PREVIEW_TOPK=3
 PLANNER_HINT_TARGET=6
 PLANNER_COVERAGE_STOP=0.75
@@ -95,7 +105,7 @@ Fluxibri will expose a planner tool named `web.research` once the web search int
 - **Failure modes:**
   - `robots_blocked` – indicates the fetcher respected `robots.txt` and skipped a URL.
   - `quota_exhausted` – provider-specific quotas reached; planner should retry later or degrade to cached snippets.
-- **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run` (Phase 0).
+- **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run --json` (Phase 0). The command emits a dry-run context pack so teams can verify configuration before the live pipeline lands.
 
 If the optional REST surface is enabled in Phase 3, it will appear under `POST /v1/tools/web-research` mirroring the CLI contract and returning the context pack as JSON.
 

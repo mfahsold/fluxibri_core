@@ -1407,6 +1407,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			docs = append(stored, docs...)
 		}
 	}
+	forceEscalate := len(docs) == 0
 	contextCount, contextChars := summarizeDocuments(docs)
 	retrievedCount, retrievedChars := summarizeDocuments(retrievedOriginal)
 	memoryDocs := contextCount - retrievedCount
@@ -1418,6 +1419,17 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"retrieved_docs": retrievedCount,
 		"memory_docs":    memoryDocs,
 		"context_chars":  contextChars,
+	}
+	escalate := forceEscalate
+	if plan != nil {
+		plan.Escalate = plan.Escalate || forceEscalate
+		escalate = plan.Escalate
+	}
+	if escalate {
+		workerRole = "big"
+		if plan != nil && plan.StopReason == "" {
+			plan.StopReason = "context-empty"
+		}
 	}
 	if contextTokens := estimateTokens(contextChars); contextTokens > 0 {
 		contextPayload["context_tokens"] = contextTokens
@@ -1468,7 +1480,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if len(variant.Adapters) > 0 {
 		j.Adapters = append([]string(nil), variant.Adapters...)
 	}
-	node := s.SelectWorker(workerRole, backend)
+	var node string
+	if escalate {
+		node = s.selectWarmBigNode(backend)
+		if node == "" {
+			node = s.SelectWorker(workerRole, backend)
+		}
+	} else {
+		node = s.SelectWorker(workerRole, backend)
+	}
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("rag enqueue failed",
@@ -1486,10 +1506,16 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"queue", queue,
 		"top_k", topK,
 	)
-	if plan != nil && plan.Escalate {
-		// Emit an explicit escalation event with reason for HUDs and logs
+		if plan != nil && plan.Escalate {
+			// Emit an explicit escalation event with reason for HUDs and logs
+			s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
+				"reason":      plan.StopReason,
+				"target_node": node,
+		})
+	}
+	if escalate && (plan == nil || plan.StopReason == "") {
 		s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
-			"reason":      plan.StopReason,
+			"reason":      "context-empty",
 			"target_node": node,
 		})
 	}

@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-29
+updated: 2025-10-02
 ---
 _A humble hummingbird ushers us in._
 
@@ -430,9 +430,19 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable | Description |
 | -------- | ----------- |
 | `WEB_RESEARCH_ENABLED` | Toggle (`1`) that lets the planner call the experimental web research pipeline for fresh context. |
+| `WEB_RESEARCH_PROVIDER_PRIORITY` | Comma-separated provider order (`brave,searxng` by default). The first available provider handles the query. |
+| `WEB_RESEARCH_CACHE_TTL` | Cache retention for fetched pages (Go duration syntax, default `5m`). |
+| `WEB_RESEARCH_MAX_PARALLEL_FETCHES` | Upper bound for concurrent HTTP fetches per query (default `3`). |
+| `WEB_RESEARCH_MAX_SNIPPETS` | Maximum number of snippets returned to the planner/LLM (default `6`). |
+| `WEB_RESEARCH_USER_AGENT` | User-Agent string advertised by the fetcher; set it to an internal contact address/domain. Default `"FluxibriWebResearch/1.0 (+https://fluxibri.ai)"`; keep the quotes if you source the file in a shell. |
+| `WEB_RESEARCH_FRESHNESS_DEFAULT` | Pipeline-wide fallback freshness window (e.g. `past_week`). Provider-specific overrides can still apply. |
+| `WEB_RESEARCH_DEFAULT_LANGUAGE` | Optional default language hint (IETF BCP 47) propagated to providers. |
+| `WEB_RESEARCH_DEFAULT_COUNTRY` | Optional ISO 3166-1 alpha‑2 country hint propagated to providers. |
+| `WEB_RESEARCH_ALLOW_ROBOTS_BYPASS` | Leave at `0`. When set to `1`, robots.txt denials are ignored (only for controlled offline tests). |
 | `BRAVE_API_KEY` | API key for the Brave Search integration. Required when Brave is the primary provider. |
-| `BRAVE_SEARCH_FRESHNESS` | Freshness window passed to Brave (for example `past_day`, `past_week`). |
-| `BRAVE_SEARCH_COUNTRY` | Two-letter country code that biases Brave Search results (`US`, `DE`, etc.). |
+| `BRAVE_FRESHNESS_DEFAULT` | Freshness window passed to Brave (e.g. `past_day`, `past_week`). Falls back to `WEB_RESEARCH_FRESHNESS_DEFAULT`. |
+| `BRAVE_DEFAULT_LANGUAGE` | Preferred language hint for Brave queries (overrides `WEB_RESEARCH_DEFAULT_LANGUAGE`). |
+| `BRAVE_DEFAULT_COUNTRY` | Two-letter country code biasing Brave Search results (`US`, `DE`, etc.). Falls back to `WEB_RESEARCH_DEFAULT_COUNTRY`. |
 | `SEARXNG_ENDPOINT` | Base URL of the SearxNG fallback instance (e.g. `https://search.example.com`). |
 | `SEARXNG_API_KEY` | Optional SearxNG token when the endpoint enforces per-client authentication. |
 
