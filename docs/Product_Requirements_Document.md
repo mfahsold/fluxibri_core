@@ -414,6 +414,12 @@ Incident Response: Key events and errors are logged centrally (and potentially s
 GitHub
  (for instance, adding monitoring or adjusting thresholds to prevent recurrence).
 In essence, Honey Badger ensures Fluxibri is robust and energy-sensible – it won’t drain your battery overnight or crash without graceful recovery.
+Agent orchestration loop (2025 Q4 addition): Honey Badger promotes a structured Planner→Executor→Critic workflow for complex jobs. A lightweight planner (SLM tier) drafts sub-tasks, decides whether retrieval is needed, and sets a confidence goal. Specialist executors then run each step with Warp-Core focus mode, and a critic compares the response against cited evidence—either approving, requesting one revision, or ending with an “insufficient evidence” result. Acceptance criteria:
+- Planner telemetry records step count, retrieval depth, and confidence per request in `metrics/agents/planner.jsonl`.
+- Critic fail-close behaviour triggers a structured escalation event instead of silently returning low-evidence answers.
+- The loop ships behind feature flag `AGENT_CRITIC_ENABLED`, defaulting to `false` until QA sign-off.
+
+Adaptive test-time compute: Honey Badger offers three execution tiers (`cheap`, `balanced`, `max_fidelity`) that selectively add planning and verification passes when prompts appear difficult (low retrieval score, prior failures, or high-risk tool calls). The orchestrator logs latency deltas, Joules/token, and accuracy deltas per tier to prove the “extra thinking” budget is worthwhile. After two failed critic passes or unmet evidence thresholds, Honey Badger either escalates to a larger MoE/back-end model or emits a graceful refusal with remediation hints. These structured decisions power compliance reporting while keeping users in control of accuracy versus energy.
 9. Models & Quality Evaluation
 Fluxibri is model-agnostic but comes with a set of default models tuned for local deployment. These include smaller LLMs and specialized models that balance performance and efficiency:
 Category	Model & Size	Rationale (Edge Suitability)
@@ -453,6 +459,7 @@ GitHub
 . The goal is to run benchmarks weekly and track trends. Any regression in core metrics (accuracy or efficiency dropping below targets) will block releases until fixed
 GitHub
 . This ensures that as we add features like Warp-Core, we maintain or improve the key KPIs over time.
+Agent scenario harness: alongside the QA suite, engineering operates a mirrored WebArena/VisualWebArena environment (offline data snapshot) to score real web/tool tasks. Required metrics: success rate, average/median step count, p95 end-to-end latency, hallucination rate (critic vs. evidence), and citation coverage. Baseline collection happens before enabling the critic loop; regressions greater than 5% in success rate or 20% in latency trigger an immediate investigation gate before release.
 10. Security & Privacy
 Security is paramount for a local AI platform, and privacy is a key selling point of Fluxibri. The system is designed to minimize data exposure and follow best practices:
 Data Boundaries: By default, all data stays local on the Fluxibri node. No user data (documents, queries, embeddings, etc.) is sent to external servers. Any integration that requires external calls (e.g. using an online API or a cloud model) will be disabled by default and clearly require user opt-in
@@ -479,6 +486,7 @@ GitHub
 . Audit logs will note if/when data was deleted. The system also encourages privacy-by-design – e.g. the default is not to log full user prompts unless the user enables verbose logging. We follow guidance from the EU’s EDPB to assess and mitigate privacy risks
 GitHub
 . (Since Fluxibri can be self-hosted by different parties, compliance ultimately falls to the operator, but the software will make it easier to comply.)
+Agent guardrails: Web and tool automations must comply with the OWASP Top 10 for LLM applications. Fluxibri enforces allow/deny lists for outbound domains, caps execution budgets, sanitises DOM inputs, and applies prompt-injection detection before acting on remote content. The WASP benchmark suite runs in CI; any critical finding blocks the release until mitigated and documented. Sensitive flows (form submissions, credential prompts) demand explicit user confirmation or policy overrides, keeping automation auditable and honest.
 In summary, Fluxibri treats local-first as not just an efficiency goal but a security principle: the user’s data remains in their hands, and every reasonable measure is taken to prevent leaks or unauthorized access.
 11. User Experience & Configuration
 While Fluxibri is a backend platform, attention is given to user experience for developers and tinkerers configuring the system:

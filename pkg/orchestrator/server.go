@@ -101,6 +101,7 @@ type Server struct {
 	Mode         atomic.Value
 	Decorators   PromptDecorators
 	Preprocessor PromptPreprocessor
+	planner      *Planner
 	poolCancel   context.CancelFunc
 	sessionMem   *sessionMemoryStore
 	verifyState  *verificationState
@@ -180,6 +181,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
 	s.promptTuner = newPromptTuner(rdb)
+	s.planner = newPlanner(s.Preprocessor, stub, s.RetrTimeout)
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -660,7 +662,7 @@ type PromptOptions struct {
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
-	preparedPrompt, plan := s.preprocessPrompt(prompt, opts.Role)
+	preparedPrompt, plan := s.preprocessPrompt(ctx, prompt, opts.Role)
 	docs, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
@@ -970,15 +972,26 @@ func (s *Server) recordVerificationFeedback(variant, role string, documents int)
 	}
 }
 
-func (s *Server) preprocessPrompt(prompt, role string) (string, *PromptPlan) {
+func (s *Server) preprocessPrompt(ctx context.Context, prompt, role string) (string, *PromptPlan) {
 	trimmed := strings.TrimSpace(prompt)
 	if trimmed == "" {
 		return trimmed, nil
 	}
-	if s == nil || s.Preprocessor == nil || !s.Preprocessor.Enabled() {
+	if s == nil {
 		return trimmed, nil
 	}
-	plan := s.Preprocessor.Plan(trimmed, role)
+	var plan *PromptPlan
+	if s.planner != nil && s.planner.Enabled() {
+		crafted, trace := s.planner.Draft(ctx, trimmed, role)
+		plan = &crafted
+		logging.Logger.Sugar().Debugw("planner draft", "role", trace.Role, "steps", trace.Steps, "hints", trace.Hints, "added_hints", trace.AddedHints, "preview_sources", trace.PreviewSources, "duration_ms", trace.Duration.Milliseconds(), "errored", trace.Errored)
+	} else if s.Preprocessor != nil && s.Preprocessor.Enabled() {
+		crafted := s.Preprocessor.Plan(trimmed, role)
+		plan = &crafted
+	}
+	if plan == nil {
+		return trimmed, nil
+	}
 	canonical := strings.TrimSpace(plan.CanonicalQuestion)
 	if canonical == "" {
 		canonical = trimmed
@@ -988,7 +1001,7 @@ func (s *Server) preprocessPrompt(prompt, role string) (string, *PromptPlan) {
 		canonical = trimmed
 	}
 	plan.CanonicalQuestion = canonical
-	return canonical, &plan
+	return canonical, plan
 }
 
 // rerankDocs reorders retrieved documents by relevance. Provider "overlap" is
@@ -1296,7 +1309,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if workerRole == "" {
 		workerRole = tuningRole
 	}
-	preparedQuery, plan := s.preprocessPrompt(query, "chat")
+	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
 	docs, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)

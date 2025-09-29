@@ -59,7 +59,36 @@ WORKER_MAX_RETRIES=3
 # Model Settings
 DEFAULT_MODEL=small
 MODEL_CACHE_PATH=/opt/fluxibri/models
+WEB_RESEARCH_ENABLED=false
+WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng
+BRAVE_API_KEY= # required when Brave is enabled
+SEARXNG_ENDPOINT=http://localhost:8080
+WEB_RESEARCH_CACHE_TTL=5m
+WEB_RESEARCH_MAX_PARALLEL_FETCHES=3
 ```
+
+#### Planner Tool: `web.research` (planned)
+
+Fluxibri will expose a planner tool named `web.research` once the web search integration (see `docs/technical/plans/Web_Research_MVP_Plan.md`) reaches Phase 2.
+
+- **Status:** behind feature flag `WEB_RESEARCH_ENABLED` (default `false`).
+- **Inputs:**
+  - `query` (string) – user question to research.
+  - `tier` (enum `cheap|balanced|max_fidelity`) – maps to BM25-only, reranker, or reranker+focus flows.
+  - `lang` (BCP47) & `country` (ISO 3166-1 alpha-2) – optional locale hints.
+  - `freshness` (enum, e.g. `past_day`, `past_week`) – optional recency bias.
+  - `max_results` (default 6) – final snippets returned after focus mode.
+- **Outputs:**
+  - `snippets` – array of `{text, sentence_window, score, citation}`.
+  - `sources` – metadata with canonical URL, title, author, `datePublished`, license hints.
+  - `provider_metrics` – per-provider latency, cache hit flags, quota usage.
+  - `tier_used` and `fallbacks` (e.g., Brave→SearxNG).
+- **Failure modes:**
+  - `robots_blocked` – indicates the fetcher respected `robots.txt` and skipped a URL.
+  - `quota_exhausted` – provider-specific quotas reached; planner should retry later or degrade to cached snippets.
+- **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run` (Phase 0).
+
+If the optional REST surface is enabled in Phase 3, it will appear under `POST /v1/tools/web-research` mirroring the CLI contract and returning the context pack as JSON.
 
 ### Retriever Service (`retriever`)
 

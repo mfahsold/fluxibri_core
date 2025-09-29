@@ -26,6 +26,7 @@ flux_silence_mise
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(flux_repo_root)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
+DEFAULT_LLAMA_REV="b58663cedc089c1d37118b0952653cfad2db4838"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 # Use all cores by default; override with MAKE_JOBS=N
@@ -256,6 +257,14 @@ fi
 if (( UPDATE_REMOTE )); then
   echo "▶ updating llama.cpp to latest" >&2
   (( DRY )) || git submodule update --remote --recursive third_party/llama.cpp
+fi
+
+TARGET_LLAMA_REV="${LLAMA_CPP_REV:-$DEFAULT_LLAMA_REV}"
+if [[ $TARGET_LLAMA_REV != "latest" && $TARGET_LLAMA_REV != "master" ]]; then
+  echo "▶ pinning llama.cpp to $TARGET_LLAMA_REV" >&2
+  if (( ! DRY )); then
+    (cd "$LLAMA_DIR" && git fetch --tags origin && git checkout "$TARGET_LLAMA_REV")
+  fi
 fi
 
 # ensure common.h exists for the bindings

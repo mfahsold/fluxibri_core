@@ -107,6 +107,45 @@ func LlamaFlags() (string, string, error) {
 		return "", "", err
 	}
 	ld := strings.TrimSpace(string(ldflags))
+	buildLib := filepath.Join(root, "third_party", "llama.cpp", "build", arch)
+	installBase := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "install")
+	installLib := filepath.Join(installBase, "lib")
+	if fi, err := os.Stat(installLib); err == nil && fi.IsDir() {
+		fields := strings.Fields(ld)
+		buildLibClean := filepath.Clean(buildLib)
+		installBaseClean := filepath.Clean(installBase)
+		installLibClean := filepath.Clean(installLib)
+		for i, token := range fields {
+			if !strings.HasPrefix(token, "-L") || len(token) <= 2 {
+				continue
+			}
+			pathPart := token[2:]
+			if pathPart == "" {
+				continue
+			}
+			cleanPath := filepath.Clean(pathPart)
+			if hasPathPrefix(cleanPath, installBaseClean) {
+				fields[i] = "-L" + cleanPath
+				continue
+			}
+			if hasPathPrefix(cleanPath, buildLibClean) {
+				rel, err := filepath.Rel(buildLibClean, cleanPath)
+				if err != nil || strings.HasPrefix(rel, "..") {
+					continue
+				}
+				var target string
+				rel = filepath.Clean(rel)
+				switch rel {
+				case ".", "":
+					target = installLibClean
+				default:
+					target = filepath.Join(installBaseClean, rel)
+				}
+				fields[i] = "-L" + filepath.Clean(target)
+			}
+		}
+		ld = strings.Join(fields, " ")
+	}
 	if plugin := strings.TrimSpace(os.Getenv("LLAMA_LTO_PLUGIN_FLAGS")); plugin != "" && !strings.Contains(ld, plugin) {
 		ld = strings.TrimSpace(ld + " " + plugin)
 	}
@@ -123,6 +162,14 @@ func LlamaFlags() (string, string, error) {
 		}
 	}
 	return cf, ld, nil
+}
+
+func hasPathPrefix(path, prefix string) bool {
+	if path == prefix {
+		return true
+	}
+	prefixWithSep := prefix + string(os.PathSeparator)
+	return strings.HasPrefix(path, prefixWithSep)
 }
 
 // llamaFlags points to LlamaFlags for tests to override.

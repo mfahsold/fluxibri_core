@@ -20,6 +20,7 @@ package llm_service
 #include <stdio.h>
 #include "llama.h"
 #include "ggml-backend.h"
+#include "ggml-cpu.h"
 
 void llama_go_log_squelch(enum ggml_log_level level, const char * text, void * user_data) {
     if (level >= GGML_LOG_LEVEL_ERROR) {
@@ -57,6 +58,8 @@ func ensureLlamaLogSquelch() {
 
 func ensureLlamaBackendInit() {
 	backendInitOnce.Do(func() {
+		// ensure built-in CPU backend is registered even when only static archives are linked
+		C.ggml_backend_cpu_init()
 		C.ggml_backend_load_all()
 		C.llama_backend_init()
 	})
