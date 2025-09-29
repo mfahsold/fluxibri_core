@@ -33,6 +33,7 @@ This backlog collects ideas that have not yet been prioritized.
 - ⏳ [ ] AGNT-08 — Planner iteration 2: calibrate coverage/confidence thresholds (foundation shipped: per-plan scoring + stop reasons) and wire dashboards to the evaluation harness. Exit: planner plan block emits `confidence` + `coverage`, dashboards show correlation vs. critic revisions.
 - ⏳ [ ] AGNT-09 — Self-RAG loop-in: critic feedback now drives a single guarded retry; extend with evidence attribution + user-facing escalation signals. Exit: planner revision count capped at 1 with explicit escalation when evidence stays thin.
 - ⏭️ [ ] AGNT-10 — Guardrail evaluation hooks: feed planner guardrail hits into WASP/WebArena suites, document allow/deny policy ops, and surface violations in CLI/TUI. Exit: guardrail dashboard shows reason counts and CI fails on new WASP regressions.
+- ⏭️ [ ] API-08 — Escalation metadata in API responses: add optional `escalation{reason,target_node,tier,policy,coverage,confidence}` to gRPC QueryResponse and mirror via REST header `X-Fluxibri-Escalation` + JSON object. Gate via `EXPOSE_ESCALATION_META=1`. Exit: UI clients can display concise escalation reasons without breaking older callers.
 
 ## Web Research Integration
 *Fresh context arrives only after guardrails, telemetry, and fallbacks line up.*

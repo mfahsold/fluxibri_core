@@ -42,6 +42,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"sort"
 )
@@ -575,6 +576,13 @@ func selfVerifyEnabled() bool {
 	return !envBoolLocal("SELF_VERIFY_DISABLE", false)
 }
 
+func selfVerifySyncRetryEnabled() bool {
+	// When false (default), the orchestrator will not block the Ask path for a
+	// synchronous retry; instead it will run post‑answer verification only.
+	// Enable to allow a single blocking retry before returning.
+	return envBoolLocal("SELF_VERIFY_SYNC_RETRY", false)
+}
+
 func selfVerifyTopK() int {
 	return getIntEnv("SELF_VERIFY_TOPK", 3)
 }
@@ -707,7 +715,7 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 
 func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, plan *PromptPlan, variant promptVariant, workerRole, backend string, docs []*pb.Document, answer string) (string, []*pb.Document, bool, string) {
 	trimmed := strings.TrimSpace(answer)
-	if !selfVerifyEnabled() {
+	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
 		return trimmed, docs, false, variant.Name
 	}
 	vDocs, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
@@ -767,6 +775,10 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 		retryJob.Adapters = append([]string(nil), variant.Adapters...)
 	}
 	node := s.SelectWorker(workerRole, backend)
+	if plan != nil && plan.Escalate {
+		// Prefer warm big-tier nodes when escalating.
+		node = s.selectWarmBigNode(backend)
+	}
 	queue, err := s.enqueueJob(ctx, retryJob, node)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("self-verify retry enqueue failed", "job_id", retryID, "error", err)
@@ -1125,6 +1137,7 @@ type job struct {
 	Role          string   `json:"role,omitempty"`
 	Queue         string   `json:"queue,omitempty"`
 	Attempts      int      `json:"attempts,omitempty"`
+	ClientID      string   `json:"client_id,omitempty"`
 }
 
 type jobResult struct {
@@ -1157,6 +1170,7 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 		"queued_ts":         time.Now().UTC().Format(time.RFC3339Nano),
 		"attempt":           j.Attempts,
 		"max_retries":       config.WorkerMaxRetries(),
+		"client_id":         j.ClientID,
 	})
 	return q, nil
 }
@@ -1299,6 +1313,27 @@ func (s *Server) SelectWorker(role, backend string) string {
 	return node
 }
 
+// selectWarmBigNode prefers warm cached big-tier nodes for escalations.
+// Falls back to any big-tier node and finally to legacy scheduler when none fit.
+func (s *Server) selectWarmBigNode(backend string) string {
+	policy := UseCasePolicy{
+		MinCores:         4,
+		MinMemoryGB:      8,
+		RequiresGPU:      false,
+		AllowedTiers:     []string{"big"},
+		RequireWarmCache: true,
+		PreferredModels:  nil,
+	}
+	if node, err := selectWorkerWithPolicy(s.Registry, s.RDB, s.hardwareInfo(), policy, backend); err == nil {
+		return node
+	}
+	policy.RequireWarmCache = false
+	if node, err := selectWorkerWithPolicy(s.Registry, s.RDB, s.hardwareInfo(), policy, backend); err == nil {
+		return node
+	}
+	return "worker_big"
+}
+
 func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
 	return &pb.PingReply{Msg: "pong"}, nil
 }
@@ -1343,6 +1378,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
+
+	// Correlate client progress HUDs via metadata (optional)
+	var clientID string
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		vals := md.Get("x-client-id")
+		if len(vals) > 0 {
+			clientID = strings.TrimSpace(vals[0])
+		}
+	}
 	jobID := uuid.NewString()
 	mode := s.CurrentMode()
 	backend := s.selectBackend(mode)
@@ -1355,6 +1399,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		Timeout:       int(s.JobTimeout.Seconds()),
 		PreferBackend: backend,
 		Role:          workerRole,
+		ClientID:      clientID,
 	}
 	if temp := variant.Temperature; temp > 0 {
 		j.Temperature = temp
@@ -1380,6 +1425,27 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"queue", queue,
 		"top_k", topK,
 	)
+	if plan != nil && plan.Escalate {
+		// Emit an explicit escalation event with reason for HUDs and logs
+		s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
+			"reason":      plan.StopReason,
+			"target_node": node,
+		})
+	}
+	// Announce job id to the requesting client so the CLI can subscribe to status
+	if clientID != "" {
+		ann := map[string]any{
+			"event":  "ANNOUNCE",
+			"job_id": jobID,
+			"node":   node,
+			"queue":  queue,
+			"ts":     time.Now().UTC().Format(time.RFC3339Nano),
+		}
+		b, _ := json.Marshal(ann)
+		pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
+		_ = s.RDB.Publish(pubCtx, "status-announce:"+clientID, string(b)).Err()
+		cancel()
+	}
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
 	answer, err := s.awaitResult(c, jobID)

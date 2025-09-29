@@ -35,7 +35,8 @@ The orchestrator is the central service that coordinates language model requests
 - **Ask** – Retrieval-gestützte Antwort mit Session-Speicher
   - **Input:** `QueryRequest` (`session_id`, `query_text`, optional `top_k`)
   - **Output:** `QueryResponse` mit `answer_text`, `retrieved_docs` **und** der verwendeten `session_id`
-  - **Hinweis:** Der CLI-Befehl `fluxibri ask` verwendet ohne weiteres Flag die Session `default` und legt die Unterhaltung automatisch unter `~/.fluxibri/chat/default.jsonl` ab. Mit `--session <id>` lässt sich eine benannte Konversation wählen, `--history` gibt die gespeicherte Historie aus und `--docs` streamt die gelieferten Warp-Core-Snippets zu `stderr`. Die Orchestrator-Session speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`, `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core Treffern. Die Live-Ausgabe des Jobstatus lässt sich bei Bedarf mit `--no-progress` deaktivieren.
+  - **Antwortformat:** Der Orchestrator hängt einen Zitationsblock an (`Sources: [doc-id, …]`), wenn Dokumente genutzt wurden. In einer späteren Iteration wird dies zu `title/url/date` erweitert.
+- **Hinweis:** Der CLI-Befehl `fluxibri ask` startet jetzt standardmäßig **zustandslos**. Setze `--session <id>`, wenn du Verlauf und Session-Memory nutzen möchtest (`~/.fluxibri/chat/<id>.jsonl`). `--history` zeigt vorhandene Logs, `--docs` streamt die Fokus-Snippets, und `--no-progress` deaktiviert die neue Job-HUD. Die Orchestrator-Session speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`, `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core Treffern.
 
 - **Health** - Health check endpoint
   - **Input:** `HealthCheckRequest`
@@ -99,6 +100,17 @@ Fluxibri will expose a planner tool named `web.research` once the web search int
 If the optional REST surface is enabled in Phase 3, it will appear under `POST /v1/tools/web-research` mirroring the CLI contract and returning the context pack as JSON.
 
 Planner telemetry is exported via Prometheus metrics (`planner_steps_total`, `planner_hints_total`, `planner_duration_seconds`, `planner_preview_docs`, `planner_coverage_ratio`, `planner_confidence_ratio`, `planner_guardrail_hits`, `planner_escalations_total`, `planner_critic_revisions_total`, `planner_errors_total`) so agents can track plan depth, coverage, and critic escalations in alignment with the Plan→Execute→Critic loop. Guardrail counters are emitted via `guardrail_violations_total` grouped by reason.
+
+#### Planned: Escalation Metadata in API
+- gRPC: `QueryResponse` will gain an optional `escalation` block with `reason`, `target_node`, `target_tier`, `policy`, `coverage`, and `confidence`. Existing clients remain compatible.
+- REST: the Ask response will include a header `X-Fluxibri-Escalation` (e.g., `reason=coverage_low;target=worker_big;tier=big`) and a JSON `escalation` object mirroring the gRPC shape.
+- See plan: technical/plans/API_Escalation_Metadata.md
+
+#### Phase A Defaults (recommended)
+- `FOCUS_MODE_SENTENCES=1` und `FOCUS_MODE_MAX_SENTENCES=3` für satzweisen Kontext.
+- `RERANK_ENABLE=1` und optional `RERANK_PROVIDER=llama-server` für Cross‑Encoder‑Reranking.
+- Planner‑Schwellen: `PLANNER_COVERAGE_STOP=0.75`, `PLANNER_CONFIDENCE_THRESHOLD=0.65`, `PLANNER_ESCALATE_THRESHOLD=0.25`.
+- Guardrails: `TOOL_ALLOWLIST`, `TOOL_DENYLIST`, `GUARDRAIL_EVAL_HOOKS=true` nach Bedarf.
 
 ### Retriever Service (`retriever`)
 

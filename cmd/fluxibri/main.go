@@ -32,6 +32,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
@@ -47,6 +48,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 
 	"github.com/spf13/viper"
 
@@ -76,7 +78,7 @@ const modulePath = "github.com/mfahsold/fluxibri_core"
 
 const binaryMetaExt = ".meta.json"
 
-const defaultAskSessionID = "default"
+const defaultAskSessionID = ""
 
 var binaryEnvKeys = []string{
 	"CGO_CFLAGS",
@@ -216,6 +218,19 @@ func (h *statusHUD) handleEvent(ev *statusEvent) bool {
 			wp.queue = q
 		}
 		h.printLine()
+		return true
+	case "ESCALATED":
+		// One-shot informational line with reason/target; no worker assigned yet
+		reason := stringField(ev.Fields["reason"])
+		target := stringField(ev.Fields["target_node"])
+		if reason == "" {
+			reason = "unspecified"
+		}
+		msg := "escalation: reason=" + reason
+		if target != "" {
+			msg += " target=" + target
+		}
+		fmt.Fprintln(h.writer, msg)
 		return true
 	case "FAILED", "COMPLETED":
 		worker := stringField(ev.Fields["worker"])
@@ -2437,6 +2452,97 @@ func askYes(prompt string) bool {
 	return ans == "y" || ans == "yes"
 }
 
+// startAskHUD subscribes to status-announce:<clientID>, extracts the job_id,
+// then subscribes to status:<job_id> and renders a compact HUD until ctx is
+// canceled or the job completes. Returns a stop function that waits for exit.
+func startAskHUD(ctx context.Context, clientID string) func() {
+	if strings.TrimSpace(clientID) == "" {
+		return func() {}
+	}
+	if err := config.LoadAll(); err != nil {
+		return func() {}
+	}
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        config.RedisAddr(),
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    config.RedisPoolSize(),
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer rdb.Close()
+		annCh := rdb.Subscribe(ctx, "status-announce:"+clientID)
+		// wait for subscription
+		if _, err := annCh.Receive(ctx); err != nil {
+			return
+		}
+		var jobID string
+		var targetNode, targetQueue string
+		for msg := range annCh.Channel() {
+			payload := strings.TrimSpace(msg.Payload)
+			if payload == "" {
+				continue
+			}
+			var m map[string]any
+			if json.Unmarshal([]byte(payload), &m) != nil {
+				continue
+			}
+			if id, ok := m["job_id"].(string); ok && strings.TrimSpace(id) != "" {
+				jobID = strings.TrimSpace(id)
+			}
+			if node, ok := m["node"].(string); ok {
+				targetNode = strings.TrimSpace(node)
+			}
+			if q, ok := m["queue"].(string); ok {
+				targetQueue = strings.TrimSpace(q)
+			}
+			if jobID != "" {
+				break
+			}
+		}
+		if jobID == "" || ctx.Err() != nil {
+			return
+		}
+		notice := "[ask] job:" + jobID
+		if targetNode != "" {
+			notice += " node:" + targetNode
+		}
+		if targetQueue != "" {
+			notice += " queue:" + targetQueue
+		}
+		fmt.Fprintln(os.Stderr, notice)
+		hud := newStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
+		sub := rdb.Subscribe(ctx, "status:"+jobID)
+		if _, err := sub.Receive(ctx); err != nil {
+			_ = sub.Close()
+			return
+		}
+		ch := sub.Channel()
+		for {
+			select {
+			case <-ctx.Done():
+				_ = sub.Close()
+				return
+			case msg, ok := <-ch:
+				if !ok {
+					_ = sub.Close()
+					return
+				}
+				ev, err := decodeStatusPayload(strings.TrimSpace(msg.Payload))
+				if err != nil {
+					continue
+				}
+				if !hud.handleEvent(ev) {
+					_ = sub.Close()
+					return
+				}
+			}
+		}
+	}()
+	return func() { <-done }
+}
+
 func fileExists(p string) bool {
 	if p == "" {
 		return false
@@ -3892,6 +3998,24 @@ func RunE() error {
 			useSessionFlow := sessionID != "" || askTopK > 0 || askShowDocs || askShowHistory
 			if useSessionFlow {
 				orchClient := pb.NewOrchestratorClient(conn)
+				// Optional live HUD: subscribe to job status via client announce
+				var hudCtx context.Context
+				var hudCancel context.CancelFunc
+				var clientID string
+				var hudStop func()
+				if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
+					clientID = uuid.NewString()
+					hudCtx, hudCancel = context.WithCancel(context.Background())
+					hudStop = startAskHUD(hudCtx, clientID)
+					defer func() {
+						if hudStop != nil {
+							hudStop()
+						}
+						if hudCancel != nil {
+							hudCancel()
+						}
+					}()
+				}
 				req := &pb.QueryRequest{
 					QueryText: question,
 				}
@@ -3906,9 +4030,18 @@ func RunE() error {
 						return err
 					}
 				}
+				// Attach client id so the server can announce the job id
+				if clientID != "" {
+					md := metadata.New(map[string]string{"x-client-id": clientID})
+					ctx = metadata.NewOutgoingContext(ctx, md)
+				}
 				resp, err := orchClient.Ask(ctx, req)
 				if err != nil {
 					return err
+				}
+				if hudCancel != nil {
+					hudCancel()
+					hudCancel = nil
 				}
 				answer := strings.TrimSpace(resp.GetAnswerText())
 				fmt.Println(answer)
@@ -3942,7 +4075,7 @@ func RunE() error {
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
 	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
-	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, fmt.Sprintf("reuse a session for follow-up questions (default %q)", defaultAskSessionID))
+	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr when using --session")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")

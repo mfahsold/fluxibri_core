@@ -76,8 +76,9 @@ fluxibri up --non-interactive
 > - `fluxibri prompt …` gibt jetzt die `job_id` direkt aus und zeigt Status-Events
 >   (CLAIMED/GENERATING/PROGRESS/COMPLETED/FAILED) live an. Das erleichtert das
 >   Debuggen von Retries und Dead-Letter-Fällen.
-> - `fluxibri ask --session <id>` speichert Unterhaltungen unter
->   `~/.fluxibri/chat/<id>.jsonl` und kann mit `--history` wiedergegeben werden.
+> - `fluxibri ask` arbeitet ohne Session, bis du `--session <id>` setzt. Mit
+>   Session landen Unterhaltungen unter `~/.fluxibri/chat/<id>.jsonl` und lassen
+>   sich via `--history` wiedergeben.
 >   Verwenden Sie `--docs`, um die vom Retriever gelieferten Top-Snippets auf
 >   `stderr` anzuzeigen – ideal, um Warp-Core-Ergebnisse zu verifizieren.
 > - Die neue Umgebungsvariable `WORKER_CLAIM_MIN_IDLE_MS` steuert, wie lange
