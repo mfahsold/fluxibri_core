@@ -15,6 +15,7 @@ message QueryRequest {
 message QueryResponse {
   string answer_text = 1;               // final LLM answer
   repeated Document retrieved_docs = 2; // optional return of document context
+  string session_id = 3;                // session id associated with this answer
 }
 
 // Structure of a document (context)

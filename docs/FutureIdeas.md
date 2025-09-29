@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 *A curious hummingbird peers toward new horizons.*
@@ -20,10 +20,12 @@ updated: 2025-09-28
 - Self-Critique & Energy Balancing: Activate self-critique or DRAGIN retrieval loops only when uncertainty metrics exceed thresholds and energy budgets allow the extra passes.
 - FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
  - Speculative Decoding: Integrate draft‑model / multi‑token prediction (MTP) paths for `llama.cpp` and vLLM; measure latency/quality trade‑offs per hardware tier; gate behind a feature flag.
- - Adaptive CoT Gating: Add per‑role token caps and heuristics to suppress unnecessary chain‑of‑thought unless explicitly requested; expose a `COT_MAX_TOKENS` default and role overrides.
+ - Adaptive CoT Gating: Add per‑role token caps and heuristics to suppress unnecessary chain‑of-thought unless explicitly requested; expose a `COT_MAX_TOKENS` default and role overrides.
 - Build & Delivery: Spin up a lightweight distributed Buildx pool that emits per-role binaries (worker_voice, bitnet, GPU) with baked tags; push build metadata into the node registry so the orchestrator can schedule features only on compatible revisions.
 - UX & Ecosystem: CLI-first flows refined; VS Code Cline integration recipes; minimal policy examples for budget/privacy toggles. TUI KPIs from PRD: p95 time‑to‑first‑log < 500 ms; persistent transcripts; PTY→pipe fallback.
 - Solar-aware service mesh: Fuse PV telemetry ingestion (`pv_w`, `battery_soc`) with Honey Badger forecasts so workers, kiosk nodes, and batch jobs follow Eco/Balanced/Performance envelopes without manual babysitting.
+- Status Streaming & MoE Telemetry: Extend `jobstatus` events with per-node token counts, latency and speculative/LoRA flags; design a MoE-aware progress HUD for CLI/TUI so end-users see shard contributions, total tokens, and elapsed time in real time; expose structured SSE hooks for downstream dashboards.
+- Web Research Agents: Follow 2025 best practices—layered guardrails (relevance/PII/safety filters), planner/executor isolation, confirmation gates—to build a Brave/SearxNG-backed research module. Iteratively add Focus Mode sentence packs, cross-encoder reranking, iterative planner loops with critic review, and AWI partnerships that surface agent-friendly endpoints. Track metrics (recall@k, blocked actions, latency) and maintain citation logs for auditability.
 
 Takeaway: Prioritise energy-impacting ideas like concurrency plateaus and FP8 trials while instrumenting the journey; defer UI and marketplace until the core stays measurably efficient.
 

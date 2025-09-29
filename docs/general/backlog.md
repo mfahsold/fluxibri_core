@@ -38,6 +38,15 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - [ ] CTX-16 — Cross‑Encoder reranking for Top‑N results (provider plug‑in: llama‑server `/v1/rerank` or local tiny models). Expose latency/energy deltas in metrics.
 - [ ] CTX-18 — DRAGIN loop integration for Ask path: use `pkg/deepresearch.Planner` to merge backchannel snippets when `ENABLE_BACKCHANNEL=1`.
 - [ ] CTX-20 — Pyramid context template: clarify background → specifics and include a short rationale/example per snippet in the default `SYSTEM_PROMPT`.
+
+### Web Research Module
+- [ ] WR-01 — Phase 1 MVP: Brave + SearxNG search adapters, robots-aware fetcher, readability extractor, BM25 → cross-encoder ranking, Focus Mode sentence packs, and baseline guardrails (domain allow-list, PII/safety filters, user confirmation for sensitive actions). Wire results into a `web.research` gRPC endpoint with profile toggles (cheap/balanced/max).
+- [ ] WR-02 — Phase 2 workflow integration: Planner decides when to call `web.research`, supports iterative retrieval loops with critic feedback, writes context packs into Warp-Store with TTL/dedupe, and fuses them with internal knowledge sources.
+- [ ] WR-03 — Phase 3+ hardening: session isolation for browser tasks, fuzz/static analysis of prompts, telemetry for recall@k/search latency/blocked actions, and audit-friendly citation logging.
+- [ ] WR-04 — AWI exploration & advanced decoding: pilot Agentic Web Interface partnerships, evaluate speculative decoding + LoRA fine-tunes for research prompts, and stage multi-agent (Planner/Researcher/Generator/Critic) orchestration once MVP metrics stabilise.
+
+### Telemetry & UX
+- [ ] UX-09 — Progress HUD for `fluxibri ask`: subscribe to `jobstatus` events, display queue/worker, tokens, and elapsed time; ensure MoE runs aggregate per-node stats. Default on for TTY clients with `--no-progress` opt-out.
 - [ ] CTX-21 — Context isolation per specialized agent; store per‑role memories to avoid cross‑contamination.
 - [ ] CTX-22 — Tool routing: minimal per‑role tool whitelist (keep orchestration simple; document defaults).
 - [x] CTX-24 — Focus Mode sentence retrieval: orchestrator now trims context to the top-scoring sentences when `FOCUS_MODE_SENTENCES=1`; follow-ups can elevate Warp-Store GPU paths once ready.
