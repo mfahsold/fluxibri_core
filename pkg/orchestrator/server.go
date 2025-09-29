@@ -101,6 +101,7 @@ type Server struct {
 	Mode         atomic.Value
 	Decorators   PromptDecorators
 	Preprocessor PromptPreprocessor
+	guardrails   *GuardrailPolicy
 	planner      *Planner
 	poolCancel   context.CancelFunc
 	sessionMem   *sessionMemoryStore
@@ -181,7 +182,8 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
 	s.promptTuner = newPromptTuner(rdb)
-	s.planner = newPlanner(s.Preprocessor, stub, s.RetrTimeout)
+	s.guardrails = newGuardrailPolicyFromEnv()
+	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -713,6 +715,9 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
 	}
+	if plan != nil && plan.criticApplied {
+		return trimmed, mergeDocuments(docs, vDocs), false, variant.Name
+	}
 	combined := mergeDocuments(docs, vDocs)
 	if !shouldRetryVerification(docs, vDocs) {
 		return trimmed, combined, false, variant.Name
@@ -724,6 +729,15 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 		if remaining := time.Until(deadline); remaining <= 2*time.Second {
 			logging.Logger.Sugar().Debugw("self-verify retry skipped (deadline)", "remaining_ms", remaining.Milliseconds())
 			return trimmed, combined, false, variant.Name
+		}
+	}
+	if plan != nil {
+		plan.criticApplied = true
+		plan.CriticNotes = append(plan.CriticNotes, "Critic detected insufficient evidence; retrying once with refreshed documents.")
+		plan.Confidence = clampFloat64(plan.Confidence * 0.5)
+		plan.StopReason = "critic-feedback"
+		if len(vDocs) == 0 {
+			plan.Escalate = true
 		}
 	}
 	retryGuidance := strings.TrimSpace(variant.Guidance)
@@ -748,6 +762,7 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	if temp := variant.Temperature; temp > 0 {
 		retryJob.Temperature = temp
 	}
+	metrics.PlannerCriticRevisions.WithLabelValues(workerRole).Inc()
 	if len(variant.Adapters) > 0 {
 		retryJob.Adapters = append([]string(nil), variant.Adapters...)
 	}
