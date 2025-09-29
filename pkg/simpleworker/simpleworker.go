@@ -363,17 +363,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		builder.WriteString(text)
 		pubBuf.WriteString(text)
-		needFlush := false
-		if strings.ContainsAny(text, " \n\t.") {
-			needFlush = true
-		}
-		if !needFlush && pubBuf.Len() >= flushChars {
-			needFlush = true
-		}
-		if !needFlush && time.Since(lastFlush) >= flushInterval {
-			needFlush = true
-		}
-		if needFlush {
+		if needsImmediateFlush(text) || pubBuf.Len() >= flushChars || time.Since(lastFlush) >= flushInterval {
 			flush()
 			lastFlush = time.Now()
 		}
@@ -1242,6 +1232,16 @@ func defaultBackendList() []string {
 		backend = "llama"
 	}
 	return backends.Normalize([]string{backend})
+}
+
+func needsImmediateFlush(text string) bool {
+	for i := 0; i < len(text); i++ {
+		switch text[i] {
+		case ' ', '\n', '\t', '.':
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeModels(values []string) []string {
