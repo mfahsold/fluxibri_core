@@ -12,7 +12,7 @@ role profiles and a simple discovery baseline.
 ## Prerequisites
 
 - Two or more hosts (laptop/server + optional Raspberry Pi). Install Docker and Go.
-- Optional overlay network (Tailscale/WireGuard) so nodes can reach each other reliably.
+- Overlay network strongly recommended so nodes can reach each other when NAT or guest Wi-Fi is involved. Follow [Overlay Network Quickstart](Overlay_Network_Quickstart.md) for Tailscale/WireGuard recipes.
 - A shared model cache directory improves first‑run times (see `docs/snippets/fluxshare_network.md`).
 
 ## Step 1 — Controller
@@ -27,7 +27,7 @@ On the controller host:
 ./fluxibri up --role controller -v
 ```
 
-Note the controller’s reachable IP (overlay IP if using Tailscale). Export it for worker nodes:
+Note the controller’s reachable IP (overlay IP when using Tailscale/WireGuard). Export it for worker nodes:
 
 ```bash
 export CTL_IP=100.64.0.10   # example Tailscale IP

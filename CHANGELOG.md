@@ -9,6 +9,9 @@ updated: 2025-09-29
 ## [Unreleased]
 
 - CLI: Added `fluxibri nodes list` to summarize NodeRegistry entries and hardware metadata; documented usage in the distributed cluster guide. (`cmd/fluxibri/main.go`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
+- Docs: Published an overlay network quickstart covering Tailscale and WireGuard setups, link it from the distributed cluster doc, and detail how to feed overlay IPs into node configuration. (`docs/technical/guides/Overlay_Network_Quickstart.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
+- Orchestrator: Added a lightweight self-verification pass that reuses retrieval after responses, feeds metrics into an adaptive warp fallback, and wires a prompt tuner that experiments with guidance variants based on verification hits. (`pkg/orchestrator/server.go`, `pkg/orchestrator/session_memory.go`, `pkg/orchestrator/prompt_tuner.go`, `pkg/orchestrator/verification_state.go`) (Refs AGENTS.md)
+- Fix: Normalised llama CGO include paths to the install directory so worker builds and runtime checks stop tripping the env mismatch that led to llama load segfaults. (`pkg/config/env.go`) (Refs AGENTS.md)
 - TUI: Settings screen now highlights rerunning `bash scripts/quickstart.sh --build-only` after saving configuration changes so rebuilt artefacts pick up the new environment. (`cmd/fluxibri/tui_config.go`) (Refs AGENTS.md)
 - Docs/Cluster: Logged the distributed NodeRegistry, overlay discovery, scheduler, and build coordinator roadmap across backlog, FutureIdeas, and the PRD question set. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/plans/fluxibri_prd_questions.md`) (Refs AGENTS.md)
 - Docs/Plans: Published a phased distributed cluster implementation plan and marked CLSTR backlog priorities with phase targets to prepare the multi-node rollout. (`docs/plans/Distributed_Cluster_Implementation.md`, `docs/general/backlog.md`) (Refs AGENTS.md)

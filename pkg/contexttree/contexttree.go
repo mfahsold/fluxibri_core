@@ -29,11 +29,11 @@ type LeafBlock struct {
 
 // HierarchicalContext groups the root and all leaves.
 type HierarchicalContext struct {
-    Root   *SummaryNode
-    Leaves []*LeafBlock
+	Root   *SummaryNode
+	Leaves []*LeafBlock
 
-    tokenIndex map[int]*LeafBlock
-    cache      SummaryCache
+	tokenIndex map[int]*LeafBlock
+	cache      SummaryCache
 }
 
 // Candidate captures the scoring metadata for a leaf relative to a query.
@@ -106,20 +106,20 @@ func BuildTree(tokens []int, yValues []float32) *HierarchicalContext {
 // no per-token index is available the method falls back to positional lookup.
 // Future versions will decode Cb/Cr residuals via GPU if similarity is low.
 func (hc *HierarchicalContext) Retrieve(id int) []int {
-    if hc == nil || hc.Root == nil {
-        return nil
-    }
-    // Try cached leaf tokens when available and we are in positional mode
-    if hc.cache != nil && (hc.tokenIndex == nil || len(hc.tokenIndex) == 0) {
-        if toks, ok := hc.cache.GetLeafTokens(id); ok && len(toks) > 0 {
-            return toks
-        }
-    }
-    if hc.tokenIndex != nil {
-        if leaf, ok := hc.tokenIndex[id]; ok && leaf != nil {
-            return leaf.Tokens
-        }
-    }
+	if hc == nil || hc.Root == nil {
+		return nil
+	}
+	// Try cached leaf tokens when available and we are in positional mode
+	if hc.cache != nil && (hc.tokenIndex == nil || len(hc.tokenIndex) == 0) {
+		if toks, ok := hc.cache.GetLeafTokens(id); ok && len(toks) > 0 {
+			return toks
+		}
+	}
+	if hc.tokenIndex != nil {
+		if leaf, ok := hc.tokenIndex[id]; ok && leaf != nil {
+			return leaf.Tokens
+		}
+	}
 	if id < 0 || id >= len(hc.Leaves) {
 		return nil
 	}
@@ -160,30 +160,30 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 		missing bool
 	}
 	scores := make([]scoredLeaf, 0, len(hc.Root.Children))
-    for _, child := range hc.Root.Children {
-        if child == nil || child.Leaf == nil {
-            continue
-        }
-        mean := float32(0)
-        if len(child.Summary) == 0 {
-            // Try cache for the missing summary
-            if hc.cache != nil {
-                if sum, ok := hc.cache.GetSummary(child.ID); ok && len(sum) > 0 {
-                    mean = sum[0]
-                } else {
-                    scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
-                    continue
-                }
-            } else {
-                scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
-                continue
-            }
-        } else {
-            mean = child.Summary[0]
-        }
-        diff := float32(math.Abs(float64(queryY - mean)))
-        scores = append(scores, scoredLeaf{child: child, diff: diff, meanY: mean})
-    }
+	for _, child := range hc.Root.Children {
+		if child == nil || child.Leaf == nil {
+			continue
+		}
+		mean := float32(0)
+		if len(child.Summary) == 0 {
+			// Try cache for the missing summary
+			if hc.cache != nil {
+				if sum, ok := hc.cache.GetSummary(child.ID); ok && len(sum) > 0 {
+					mean = sum[0]
+				} else {
+					scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
+					continue
+				}
+			} else {
+				scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
+				continue
+			}
+		} else {
+			mean = child.Summary[0]
+		}
+		diff := float32(math.Abs(float64(queryY - mean)))
+		scores = append(scores, scoredLeaf{child: child, diff: diff, meanY: mean})
+	}
 	if len(scores) == 0 {
 		return nil
 	}

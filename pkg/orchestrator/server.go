@@ -103,6 +103,8 @@ type Server struct {
 	Preprocessor PromptPreprocessor
 	poolCancel   context.CancelFunc
 	sessionMem   *sessionMemoryStore
+	verifyState  *verificationState
+	promptTuner  *promptTuner
 }
 
 // NewServer creates a Server using environment configuration.
@@ -176,6 +178,8 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		Preprocessor: newPromptPreprocessorFromEnv(),
 	}
 	s.sessionMem = newSessionMemoryStore(rdb)
+	s.verifyState = newVerificationState()
+	s.promptTuner = newPromptTuner()
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -534,15 +538,21 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
 		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
 	}
 	// Optional reasoning hint / CoT gating
-	hint := strings.TrimSpace(os.Getenv("REASONING_HINT"))
+	guidance := strings.TrimSpace(os.Getenv("REASONING_HINT"))
 	if max := getIntEnv("COT_MAX_TOKENS", 0); max > 0 {
-		if hint != "" {
-			hint += "\n"
+		if guidance != "" {
+			guidance += "\n"
 		}
-		hint += fmt.Sprintf("Keep internal reasoning very brief (<= %d tokens) and answer directly unless complexity demands otherwise.", max)
+		guidance += fmt.Sprintf("Keep internal reasoning very brief (<= %d tokens) and answer directly unless complexity demands otherwise.", max)
 	}
-	if hint != "" {
-		tmpl += "\n\n[GUIDANCE]\n" + hint
+	if extra := strings.TrimSpace(opts.Guidance); extra != "" {
+		if guidance != "" {
+			guidance += "\n"
+		}
+		guidance += extra
+	}
+	if guidance != "" {
+		tmpl += "\n\n[GUIDANCE]\n" + guidance
 	}
 	if opts.Plan != nil && !opts.Plan.Empty() {
 		if block := opts.Plan.FormatBlock(); block != "" {
@@ -553,6 +563,22 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
 }
 
 func ctxTopK() int { return config.CTXTopK() }
+
+func selfVerifyEnabled() bool {
+	return !envBoolLocal("SELF_VERIFY_DISABLE", false)
+}
+
+func selfVerifyTopK() int {
+	return getIntEnv("SELF_VERIFY_TOPK", 3)
+}
+
+func selfVerifyMinResults() int {
+	v := getIntEnv("SELF_VERIFY_MIN_RESULTS", 1)
+	if v < 1 {
+		v = 1
+	}
+	return v
+}
 
 func focusModeEnabled() bool {
 	val := strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE_SENTENCES")))
@@ -626,6 +652,8 @@ type PromptOptions struct {
 	PromptTemplate string
 	Role           string
 	Plan           *PromptPlan
+	Guidance       string
+	Variant        string
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
@@ -643,7 +671,47 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 		PromptTemplate: opts.PromptTemplate,
 		Role:           opts.Role,
 		Plan:           plan,
+		Guidance:       opts.Guidance,
+		Variant:        opts.Variant,
 	})
+}
+
+func (s *Server) selfVerify(sessionID, answer, variant string) {
+	if s == nil || s.sessionMem == nil {
+		return
+	}
+	answer = strings.TrimSpace(answer)
+	if answer == "" {
+		return
+	}
+	docs, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
+	if err != nil {
+		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
+		s.recordVerificationFeedback(variant, 0)
+		return
+	}
+	count := len(docs)
+	s.recordVerificationFeedback(variant, count)
+	if count == 0 {
+		return
+	}
+	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
+}
+
+func (s *Server) recordVerificationFeedback(variant string, documents int) {
+	if variant == "" {
+		variant = "default"
+	}
+	if documents < 0 {
+		documents = 0
+	}
+	metrics.SelfVerifyDocs.WithLabelValues(variant).Observe(float64(documents))
+	if s.verifyState != nil {
+		s.verifyState.record(documents)
+	}
+	if s.promptTuner != nil {
+		s.promptTuner.Record(variant, documents)
+	}
 }
 
 func (s *Server) preprocessPrompt(prompt, role string) (string, *PromptPlan) {
@@ -960,6 +1028,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
+	variant := promptVariant{Name: "default"}
+	if s.promptTuner != nil {
+		variant = s.promptTuner.Select()
+		if variant.Name == "" {
+			variant.Name = "default"
+		}
+	}
 	preparedQuery, plan := s.preprocessPrompt(query, "chat")
 	docs, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
 	if err != nil {
@@ -978,7 +1053,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			docs = append(stored, docs...)
 		}
 	}
-	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan})
+	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
 	jobID := uuid.NewString()
 	mode := s.CurrentMode()
 	backend := s.selectBackend(mode)
@@ -1040,6 +1115,9 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	if sessionID != "" && s.sessionMem != nil {
 		go s.sessionMem.store(context.Background(), sessionID, query, answer, retrievedOriginal)
+		if selfVerifyEnabled() {
+			go s.selfVerify(sessionID, answer, variant.Name)
+		}
 	}
 	return &pb.QueryResponse{AnswerText: strings.TrimSpace(answer), RetrievedDocs: retrieved, SessionId: sessionID}, nil
 }
@@ -1047,7 +1125,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
 	role := strings.TrimSpace(req.GetRole())
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role, Variant: "default"})
 	mode := s.CurrentMode()
 	if n := utf8.RuneCountInString(combined); n > 0 {
 		metrics.PromptChars.WithLabelValues(mode).Observe(float64(n))
@@ -1118,7 +1196,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	defer cancel()
 	jobID := uuid.NewString()
 	role := strings.TrimSpace(req.GetRole())
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role})
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{Role: role, Variant: "default"})
 	mode := s.CurrentMode()
 	if n := utf8.RuneCountInString(combined); n > 0 {
 		metrics.PromptChars.WithLabelValues(mode).Observe(float64(n))

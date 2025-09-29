@@ -91,6 +91,15 @@ func LlamaFlags() (string, string, error) {
 		return "", "", err
 	}
 
+	cf := strings.TrimSpace(string(cflags))
+	buildInclude := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "include")
+	installInclude := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "install", "include")
+	if strings.Contains(cf, buildInclude) {
+		if fi, err := os.Stat(installInclude); err == nil && fi.IsDir() {
+			cf = strings.ReplaceAll(cf, buildInclude, installInclude)
+		}
+	}
+
 	cmd = exec.Command(PkgConfigBin(), "--libs", "--static", "llama")
 	cmd.Env = env
 	ldflags, err := cmd.Output()
@@ -113,7 +122,7 @@ func LlamaFlags() (string, string, error) {
 			ld = strings.TrimSpace(ld + " -lgomp")
 		}
 	}
-	return strings.TrimSpace(string(cflags)), ld, nil
+	return cf, ld, nil
 }
 
 // llamaFlags points to LlamaFlags for tests to override.

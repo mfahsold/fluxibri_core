@@ -173,15 +173,28 @@ func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client) (strin
 	if len(candidates) == 0 {
 		return "", errors.New("no candidates")
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	names := make([]string, 0, len(candidates))
+	for _, cand := range candidates {
+		names = append(names, cand.name)
+	}
+	counts, err := workerregistry.ActiveJobCounts(ctx, rdb, names)
+	if err != nil {
+		counts = map[string]int{}
+	}
 	minJobs := math.MaxInt
 	bestTier := math.MaxInt
 	var ties []string
 	for _, cand := range candidates {
-		w, err := workerregistry.Info(context.Background(), rdb, cand.name)
-		if err != nil {
-			continue
+		jobs, ok := counts[cand.name]
+		if !ok {
+			w, err := workerregistry.Info(ctx, rdb, cand.name)
+			if err != nil {
+				continue
+			}
+			jobs = w.ActiveJobs
 		}
-		jobs := w.ActiveJobs
 		switch {
 		case jobs < minJobs:
 			minJobs = jobs

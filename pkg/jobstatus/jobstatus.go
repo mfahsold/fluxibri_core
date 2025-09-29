@@ -6,11 +6,11 @@ package jobstatus
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/redis/go-redis/v9"
@@ -19,6 +19,11 @@ import (
 const (
 	hashPrefix       = "job_status:"
 	defaultStatusTTL = 6 * time.Hour
+)
+
+var (
+	payloadPool = sync.Pool{New: func() any { return make(map[string]any, 12) }}
+	fieldsPool  = sync.Pool{New: func() any { return make(map[string]any, 12) }}
 )
 
 // Publish emits a structured job status event via Pub/Sub and persists the
@@ -37,11 +42,14 @@ func Publish(ctx context.Context, rdb *redis.Client, jobID, event string, extra 
 	now := time.Now().UTC()
 	ts := now.Format(time.RFC3339Nano)
 
-	payload := map[string]any{
-		"event":  evt,
-		"job_id": jobID,
-		"ts":     ts,
+	payload := payloadPool.Get().(map[string]any)
+	for k := range payload {
+		delete(payload, k)
 	}
+	defer payloadPool.Put(payload)
+	payload["event"] = evt
+	payload["job_id"] = jobID
+	payload["ts"] = ts
 	if len(extra) > 0 {
 		for k, v := range extra {
 			if k == "" || v == nil {
@@ -57,26 +65,30 @@ func Publish(ctx context.Context, rdb *redis.Client, jobID, event string, extra 
 		return
 	}
 
-	pubCtx, cancelPub := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+	redisTimeout := cfgpkg.RedisPubSubTimeout()
+	pubCtx, cancelPub := context.WithTimeout(ctx, redisTimeout)
 	if err := rdb.Publish(pubCtx, "status:"+jobID, data).Err(); err != nil {
 		logging.Logger.Sugar().Debugf("jobstatus publish: %v", err)
 	}
 	cancelPub()
 
 	hashKey := hashPrefix + jobID
-	fields := map[string]any{
-		"state":      evt,
-		"updated_ts": ts,
-		"last_event": evt,
+	fields := fieldsPool.Get().(map[string]any)
+	for k := range fields {
+		delete(fields, k)
 	}
+	defer fieldsPool.Put(fields)
+	fields["state"] = evt
+	fields["updated_ts"] = ts
+	fields["last_event"] = evt
 	for k, v := range payload {
 		if k == "event" || k == "job_id" || k == "ts" {
 			continue
 		}
-		fields[k] = fmt.Sprint(v)
+		fields[k] = v
 	}
 
-	statusCtx, cancelStatus := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+	statusCtx, cancelStatus := context.WithTimeout(ctx, redisTimeout)
 	pipe := rdb.TxPipeline()
 	pipe.HSet(statusCtx, hashKey, fields)
 	pipe.Expire(statusCtx, hashKey, defaultStatusTTL)

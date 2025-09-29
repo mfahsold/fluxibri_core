@@ -11,8 +11,8 @@ import (
 )
 
 func TestLoadEnvOverride(t *testing.T) {
-    t.Setenv("NO_DOTENV", "")
-    envLoaded = false
+	t.Setenv("NO_DOTENV", "")
+	envLoaded = false
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
