@@ -91,16 +91,18 @@ Reference CLI: cmd/warpbench (added in this change). See README usage snippet.
   candidate set before refinement touches chroma data.
 - **Refinement path:** `Refine` and `RefineGPU` honour the decomposition: they
   reconstruct Cb/Cr pairs (or fall back when unavailable) and recompute full L2
-  distances prior to re-ranking. GPU acceleration remains guarded until
-  `PERF-22` finishes nvJPEG/CuFFT integration.
+  distances prior to re-ranking. Adaptive τ now tunes per query, records
+  `warp_tau_adjust_total`, adds `warp_gpu_refine_seconds{mode,outcome}` telemetry,
+  and keeps GPU refinement off when the energy mode is `eco`/`low`. CUDA
+  acceleration remains guarded until `PERF-22` completes the nvJPEG/CuFFT
+  fast-path.
 - **Adaptive gateways:** τ metadata is persisted (`Store.LastTau()`), and
   context candidates carry `ShouldRefine` flags, but the adaptive policy still
   relies on static thresholds pending `TAU-02`.
 - **Outstanding theory hooks:**
   1. `PERF-22` / `DEC-04` – GPU residual decode + metrics instrumentation.
-  2. `TAU-02` – data-driven τ schedules keyed off Y variance and energy hints.
-  3. `CTX-25` – contrastive exemplar prompts for higher factual precision.
-  4. `MEM-02` (new) – summarisation/Memory-Layer integration so long threads
+  2. `CTX-25` – contrastive exemplar prompts for higher factual precision.
+  3. `MEM-02` (new) – summarisation/Memory-Layer integration so long threads
      stream condensed context instead of raw leaf blocks.
 
 **Takeaway:** The production store already enforces the PCA decomposition and

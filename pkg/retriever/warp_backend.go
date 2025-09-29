@@ -34,37 +34,37 @@ type warpBackend struct {
 }
 
 func newWarpBackend() Backend {
-    path := config.WarpMetadataPath()
-    store, err := warpstore.Load(path)
+	path := config.WarpMetadataPath()
+	store, err := warpstore.Load(path)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("warp load failed", "path", path, "error", err)
 		return nil
 	}
-    // Refinement threshold (τ): explicit env wins; otherwise optional adaptive presets
-    if v := strings.TrimSpace(os.Getenv("WARP_REFINE_THRESHOLD")); v != "" {
-        if f, err := strconv.ParseFloat(v, 32); err == nil {
-            store.SetRefineThreshold(float32(f))
-        }
-    } else if envBool("WARP_ADAPT_TAU", false) {
-        switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
-        case "performance":
-            store.SetRefineThreshold(0.08) // lower τ → mehr Refinement, höhere Qualität
-        case "eco":
-            store.SetRefineThreshold(0.18) // höheres τ → weniger Refinement, Energie sparen
-        default: // balanced
-            store.SetRefineThreshold(0.12)
-        }
-    }
-    // Accept both canonical and alias flags for refinement toggle
-    refine := envBool("WARP_REFINE", false) || envBool("WARP_REFINE_ENABLED", false)
+	// Refinement threshold (τ): explicit env wins; otherwise optional adaptive presets
+	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_THRESHOLD")); v != "" {
+		if f, err := strconv.ParseFloat(v, 32); err == nil {
+			store.SetRefineThreshold(float32(f))
+		}
+	} else if envBool("WARP_ADAPT_TAU", false) {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE"))) {
+		case "performance":
+			store.SetRefineThreshold(0.08) // lower τ → mehr Refinement, höhere Qualität
+		case "eco":
+			store.SetRefineThreshold(0.18) // höheres τ → weniger Refinement, Energie sparen
+		default: // balanced
+			store.SetRefineThreshold(0.12)
+		}
+	}
+	// Accept both canonical and alias flags for refinement toggle
+	refine := envBool("WARP_REFINE", false) || envBool("WARP_REFINE_ENABLED", false)
 	inflate := 3
 	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_INFLATE")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			inflate = n
 		}
 	}
-    // Tree/summaries retrieval: accept aliases to ease config
-    useTree := envBool("WARP_USE_TREE", !refine) || envBool("WARP_TREE_ENABLED", !refine) || envBool("WARP_USE_SUMMARIES", !refine)
+	// Tree/summaries retrieval: accept aliases to ease config
+	useTree := envBool("WARP_USE_TREE", !refine) || envBool("WARP_TREE_ENABLED", !refine) || envBool("WARP_USE_SUMMARIES", !refine)
 	refineAuto := envBool("WARP_REFINE_AUTO", false)
 	margin := float32(0.12)
 	if v := strings.TrimSpace(os.Getenv("WARP_REFINE_MARGIN")); v != "" {
@@ -86,17 +86,22 @@ func newWarpBackend() Backend {
 }
 
 func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
-    startAll := time.Now()
-    vec, err := b.embed(query)
-    if err != nil {
-        return nil, err
-    }
+	startAll := time.Now()
+	vec, err := b.embed(query)
+	if err != nil {
+		return nil, err
+	}
+	if b.store != nil {
+		b.store.SetEnergyMode(os.Getenv("ENERGY_MODE"))
+	}
 	var (
-		ids        []int
-		refined    bool
-		gpuUsed    bool
-		candCount  int
-		decodeTime time.Duration
+		ids          []int
+		refined      bool
+		gpuUsed      bool
+		candCount    int
+		decodeTime   time.Duration
+		gpuAttempted bool
+		gpuError     error
 	)
 	if b.refineEnabled {
 		cand, qerr := b.store.Query(vec, topK*b.refineInflate)
@@ -105,10 +110,12 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 		}
 		candCount = len(cand)
 		start := time.Now()
-		out, usedGPU, gpuErr := b.store.RefineGPU(vec, cand, topK)
+		out, usedGPU, callErr := b.store.RefineGPU(vec, cand, topK)
+		gpuAttempted = true
 		decodeTime = time.Since(start)
-		if gpuErr != nil {
-			logging.Logger.Sugar().Debugw("warp gpu refine fallback", "error", gpuErr)
+		if callErr != nil {
+			gpuError = callErr
+			logging.Logger.Sugar().Debugw("warp gpu refine fallback", "error", callErr)
 			ids, err = b.store.Refine(vec, cand, topK)
 			if err != nil {
 				return nil, err
@@ -132,64 +139,80 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 			return nil, err
 		}
 	}
-    if b.refineAuto && !refined && len(ids) > 0 {
+	if b.refineAuto && !refined && len(ids) > 0 {
 		if b.shouldRefine(vec, ids) {
 			cand := ids
 			candCount = len(cand)
 			start := time.Now()
 			out, usedGPU, rerr := b.store.RefineGPU(vec, cand, topK)
+			gpuAttempted = true
 			decodeTime = time.Since(start)
 			if rerr == nil && len(out) > 0 {
 				ids = out
 				gpuUsed = usedGPU
 				refined = true
 			} else if rerr != nil {
+				if gpuError == nil {
+					gpuError = rerr
+				}
 				logging.Logger.Sugar().Debugw("warp auto-refine skipped", "error", rerr)
 			}
 		}
-    }
-    res := make([]*pb.Document, len(ids))
-    for i, id := range ids {
-        res[i] = &pb.Document{DocId: fmt.Sprintf("%d", id)}
-    }
-    energy := b.estimateEnergy(refined, gpuUsed, candCount)
+	}
+	res := make([]*pb.Document, len(ids))
+	for i, id := range ids {
+		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", id)}
+	}
+	energy := b.estimateEnergy(refined, gpuUsed, candCount)
 	mode := energy.Mode
 	if mode == "" {
 		mode = "cpu"
 	}
-    if refined {
-        metrics.WarpRefineCandidates.WithLabelValues(mode).Add(float64(candCount))
+	if gpuAttempted && decodeTime > 0 {
+		outcome := "cpu"
+		if gpuUsed {
+			outcome = "gpu"
+		} else if gpuError != nil {
+			outcome = "fallback"
+		}
+		metrics.WarpGPURefineDuration.WithLabelValues(mode, outcome).Observe(decodeTime.Seconds())
+		if gpuError != nil {
+			metrics.WarpGPURefineFallbacks.WithLabelValues("execution_error").Inc()
+		}
+	}
+	if refined {
+		metrics.WarpRefineCandidates.WithLabelValues(mode).Add(float64(candCount))
 		if decodeTime > 0 {
 			metrics.WarpDecodeDuration.WithLabelValues(mode).Observe(decodeTime.Seconds())
 		}
 		if energy.Joules > 0 {
 			metrics.WarpEnergyJoules.WithLabelValues(mode).Add(energy.Joules)
 		}
-    }
-    // Optional fallback to Redis when latency is high or results are too sparse
-    fallback := envBool("WARP_FALLBACK_REDIS", false)
-    maxLatencyMs := 0
-    if v := strings.TrimSpace(os.Getenv("WARP_MAX_LATENCY_MS")); v != "" {
-        if n, err := strconv.Atoi(v); err == nil && n > 0 {
-            maxLatencyMs = n
-        }
-    }
-    minResults := 0
-    if v := strings.TrimSpace(os.Getenv("WARP_MIN_RESULTS")); v != "" {
-        if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-            minResults = n
-        }
-    }
-    took := time.Since(startAll)
-    if fallback && ((maxLatencyMs > 0 && took.Milliseconds() > int64(maxLatencyMs)) || (minResults > 0 && len(res) < minResults)) {
-        logging.Logger.Sugar().Infow("warp fallback to redis", "took_ms", took.Milliseconds(), "have", len(res), "need", minResults)
-        rb := newRedisBackend()
-        if alt, ferr := rb.Search(query, topK); ferr == nil && alt != nil {
-            return alt, nil
-        }
-        // if fallback fails, continue with current result
-    }
-    return &SearchResult{Documents: res, Energy: energy}, nil
+	}
+	// Optional fallback to Redis when latency is high or results are too sparse
+	fallback := envBool("WARP_FALLBACK_REDIS", false)
+	maxLatencyMs := 0
+	if v := strings.TrimSpace(os.Getenv("WARP_MAX_LATENCY_MS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			maxLatencyMs = n
+		}
+	}
+	minResults := 0
+	if v := strings.TrimSpace(os.Getenv("WARP_MIN_RESULTS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			minResults = n
+		}
+	}
+	took := time.Since(startAll)
+	if fallback && ((maxLatencyMs > 0 && took.Milliseconds() > int64(maxLatencyMs)) || (minResults > 0 && len(res) < minResults)) {
+		logging.Logger.Sugar().Infow("warp fallback to redis", "took_ms", took.Milliseconds(), "have", len(res), "need", minResults)
+		rb := newRedisBackend()
+		if alt, ferr := rb.Search(query, topK); ferr == nil && alt != nil {
+			return alt, nil
+		}
+		// if fallback fails, continue with current result
+	}
+	return &SearchResult{Documents: res, Energy: energy}, nil
 }
 
 func (b *warpBackend) shouldRefine(query []float32, ids []int) bool {

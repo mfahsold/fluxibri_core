@@ -340,6 +340,32 @@ func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
 	}
 }
 
+func TestAdjustTauAdaptive(t *testing.T) {
+	store := &Store{
+		refineThreshold: 0.15,
+		tauFloor:        0.08,
+		tauScale:        1.5,
+		tauAdaptive:     true,
+		tauAlpha:        0.5,
+	}
+	store.SetEnergyMode("performance")
+	tight := store.adjustTau([]float32{0.12, 0.14, 0.16, 0.2}, 0.02)
+	if tight <= 0 {
+		t.Fatalf("expected positive tau, got %.4f", tight)
+	}
+	store.SetEnergyMode("eco")
+	relaxed := store.adjustTau([]float32{0.12, 0.14, 0.16, 0.2}, 0.02)
+	if relaxed <= tight {
+		t.Fatalf("expected relaxed tau > %.4f, got %.4f", tight, relaxed)
+	}
+	store.candMu.RLock()
+	if got := len(store.lastYDistances); got != 4 {
+		store.candMu.RUnlock()
+		t.Fatalf("expected 4 distances tracked, got %d", got)
+	}
+	store.candMu.RUnlock()
+}
+
 func equalFloat64Slices(a, b []float64) bool {
 	if len(a) != len(b) {
 		return false

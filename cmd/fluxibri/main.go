@@ -3467,7 +3467,7 @@ func RunE() error {
 						return err
 					}
 				}
-				resp, err := torchClient.Ask(ctx, req)
+				resp, err := orchClient.Ask(ctx, req)
 				if err != nil {
 					return err
 				}
@@ -3501,6 +3501,77 @@ func RunE() error {
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr when using --session")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	rootCmd.AddCommand(askCmd)
+
+	// cline-bridge command
+	var clineSession string
+	var clineShowHistory bool = true
+	var clineShowDocs bool = true
+	clineCmd := &cobra.Command{Use: "cline", Short: "Integrations helpers", SilenceUsage: true}
+	clineBridgeCmd := &cobra.Command{Use: "bridge", Short: "Read prompt from stdin/args and answer via orchestrator", Args: cobra.ArbitraryArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			prompt := strings.Join(args, " ")
+			if strings.TrimSpace(prompt) == "" {
+				if !term.IsTerminal(int(os.Stdin.Fd())) {
+					bytes, err := io.ReadAll(os.Stdin)
+					if err != nil {
+						return err
+					}
+					prompt = string(bytes)
+				}
+			}
+			prompt = strings.TrimSpace(prompt)
+			if prompt == "" {
+				return fmt.Errorf("no prompt provided; pass as argument or via stdin")
+			}
+
+			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
+			if viper.GetString("ORCHESTRATOR_HOST") == "" {
+				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
+			}
+			conn, err := dialOrchestrator(addr)
+			if err != nil {
+				return err
+			}
+			defer func() {
+				_ = conn.Close()
+			}()
+
+			ctx := context.Background()
+			orchClient := pb.NewOrchestratorClient(conn)
+			req := &pb.QueryRequest{QueryText: prompt}
+			sessionID := strings.TrimSpace(clineSession)
+			if sessionID == "" {
+				sessionID = "cline-default"
+			}
+			req.SessionId = sessionID
+			if clineShowHistory {
+				if err := printChatHistory(os.Stderr, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+			resp, err := orchClient.Ask(ctx, req)
+			if err != nil {
+				return err
+			}
+			answer := strings.TrimSpace(resp.GetAnswerText())
+			fmt.Fprintln(os.Stdout, answer)
+			if clineShowDocs {
+				for idx, doc := range resp.GetRetrievedDocs() {
+					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
+				}
+			}
+			if sessionID != "" {
+				if err := appendChatLog(sessionID, prompt, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
+				}
+			}
+			return nil
+		}}
+	clineBridgeCmd.Flags().StringVar(&clineSession, "session", "cline-default", "session identifier shared with Cline")
+	clineBridgeCmd.Flags().BoolVar(&clineShowHistory, "history", true, "print stored JSONL history to stderr before answering")
+	clineBridgeCmd.Flags().BoolVar(&clineShowDocs, "docs", true, "stream retrieved snippets to stderr")
+	clineCmd.AddCommand(clineBridgeCmd)
+	rootCmd.AddCommand(clineCmd)
 
 	// self-check command
 	selfCheckCmd := &cobra.Command{Use: "self-check", Short: "Verify Redis, Retriever and Orchestrator health",

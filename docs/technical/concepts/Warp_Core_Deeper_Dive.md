@@ -35,6 +35,9 @@ The 120-word overview sketches the Warp-Core idea in broad strokes. This page di
   still gated behind backlog item `PERF-22` (nvJPEG/CuFFT integration and
   `warp_gpu_refine_seconds_bucket` metrics) plus `TAU-02` for adaptive
   thresholds.
+- Prometheus now exposes `warp_gpu_refine_seconds{mode,outcome}` and
+  `warp_gpu_refine_fallback_total{reason}` so we can profile attempts even while
+  the CUDA pipeline remains in flux.
 - A neutral `YToNV12` helper is shipping (`pkg/memvid/shard_encoder.go`) so the
   pipeline can feed 4:2:0 containers once the GPU path lands, avoiding format
   churn later.
@@ -93,10 +96,10 @@ for task := range inbox {
 - **Phase 1 – Memvid storage:** Y-plane NV12 shards persist and hash correctly,
   yet Cb/Cr residuals default to RAM; `PERF-22`/`RET-07` cover the MP4 rewrite
   and GPU-ready IVF sweeps so the chroma path stops being aspirational prose.
-- **Phase 2 – Context refinement:** The √N tree and τ markers are in
-  production (`pkg/contexttree/contexttree.go`, `pkg/warpstore/store.go`), but
-  refinement still leans on CPU decode; `TAU-02` plus `DEC-04` must land before
-  Honey Badger can budget GPU work in earnest.
+- **Phase 2 – Context refinement:** The √N tree, τ markers, and adaptive gating
+  ship in production (`pkg/contexttree/contexttree.go`, `pkg/warpstore/store.go`).
+  τ now auto-tunes from Y variance, emits `warp_tau_adjust_total`, and keeps GPU
+  refinement off in eco modes while we finish `DEC-04` for full CUDA telemetry.
 - **Phase 3 – KV cache and prompts:** Prompt preprocessing and Focus Mode are
   live, while persistent KV caches and redis-backed memo layers are open (`MEM-01`
   for idle trims, planned MemoryStore work for summaries).
