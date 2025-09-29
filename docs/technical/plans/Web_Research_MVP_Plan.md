@@ -1,7 +1,7 @@
 ---
 title: "Web Research MVP Plan"
 summary: "Blueprint for a robust, extensible web research pipeline"
-updated: 2025-09-29
+updated: 2025-10-01
 ---
 We start small and steady; every fetch must earn its keep.
 
@@ -9,6 +9,12 @@ We start small and steady; every fetch must earn its keep.
 - Deliver high-signal context packs for Fluxibri agents while keeping vendor lock-in low.
 - Respect publisher policies (robots.txt, rate limits) and surface transparent citations.
 - Create a foundation that graduates into agentic research without rework.
+
+## Immediate Next Steps
+- Finalise the configuration loader that maps environment variables into `webresearch.Options`, including provider priority parsing and safe defaults.
+- Implement a `DefaultResearcher` skeleton that stitches together the new interfaces so orchestration tests can start running against fakes.
+- Add Brave API client scaffolding (request builder, response DTOs, quota guard) backed by fixture-based unit tests.
+- Document the feature flag and CLI entry point (`fluxibri tools web-research`) in the operator guide to align with upcoming testing.
 
 ## Source Strategy
 - **Primary**: Brave Search API (Web + News) for fresh, first-party results with `search_lang`, `country`, and `freshness` controls. [Brave API Documentation][brave-docs]
