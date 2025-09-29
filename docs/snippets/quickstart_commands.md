@@ -1,7 +1,7 @@
 ---
 title: Quickstart Commands
 summary: Canonical shell snippet for the bootstrapping script
-updated: 2025-09-25
+updated: 2025-09-29
 ---
 
 *A hummingbird zips along the keyboard, guiding feathers toward the fastest launch.*
@@ -20,8 +20,7 @@ set -o allexport; source .env; set +o allexport
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
-HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh # set FETCH_LATEST_LLAMA=0 to skip submodule update; append --launch to hand off to the TUI automatically
-./fluxibri up --preflight
+HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh --start-model-server # set FETCH_LATEST_LLAMA=0 to skip submodule update; add --start-model-server to launch the demo server
 ```
 
 Phases live under `scripts/quickstart/` (prepare ➝ build ➝ quick tests ➝ smoke ➝ launch). The launch phase only runs when you pass `--launch`; provisioning stops after tests by default so you can decide when to start the stack. Each phase respects stamp files in `logs/.qs_*` so unchanged trees skip rebuilds; add `--force-*` flags when you need a fresh pass. Quick tests disable CGO by default and lean on the Go test cache so repeated runs finish in a few seconds, while the smoke target (`scripts/quickstart.sh --tests=smoke`) exercises the full llama/WebRTC stack.
