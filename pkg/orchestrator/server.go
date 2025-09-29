@@ -259,7 +259,7 @@ func getIntEnv(key string, def int) int {
 	return def
 }
 
-func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, error) {
+func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, *pb.EnergyHint, error) {
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
@@ -267,21 +267,23 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	cancel()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
 		s.verifyState.observeRetrieval(energy)
 	}
 	docs := resp.GetResults()
+	energy := resp.GetEnergy()
 	if allowTranslate && len(docs) == 0 && translate != nil {
 		if eng, tErr := translate(query); tErr == nil && eng != query {
 			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
 			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
 			cancel2()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			docs = resp.GetResults()
+			energy = resp.GetEnergy()
 		}
 	}
 	// Optional cross-encoder reranking (provider-selectable)
@@ -330,7 +332,7 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			docs = overlapRerank(ctx, query, docs, topK)
 		}
 	}
-	return docs, nil
+	return docs, energy, nil
 }
 
 func containsDoc(list []*pb.Document, d *pb.Document) bool {
@@ -657,7 +659,7 @@ func focusModeTokens(query string) []string {
 	return tokens
 }
 
-const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
+const defaultPromptTemplate = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
 
 // PromptOptions configure how assemblePrompt combines text snippets.
 // PromptTemplate may contain the placeholders {context} and {prompt}.
@@ -673,7 +675,7 @@ type PromptOptions struct {
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
 	preparedPrompt, plan := s.preprocessPrompt(ctx, prompt, opts.Role)
-	docs, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
+	docs, _, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
@@ -699,7 +701,7 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	if answer == "" {
 		return
 	}
-	docs, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
+	docs, _, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
 		s.recordVerificationFeedback(variant, role, 0)
@@ -718,7 +720,7 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
 		return trimmed, docs, false, variant.Name
 	}
-	vDocs, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
+	vDocs, _, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
@@ -873,6 +875,32 @@ func countDocOverlap(a, b []*pb.Document) int {
 		}
 	}
 	return overlap
+}
+
+func summarizeDocuments(docs []*pb.Document) (count int, totalChars int) {
+	for _, d := range docs {
+		if d == nil {
+			continue
+		}
+		text := strings.TrimSpace(d.GetContent())
+		if text == "" {
+			continue
+		}
+		count++
+		totalChars += len(text)
+	}
+	return count, totalChars
+}
+
+func estimateTokens(chars int) int {
+	if chars <= 0 {
+		return 0
+	}
+	tokens := chars / 4
+	if tokens <= 0 {
+		tokens = 1
+	}
+	return tokens
 }
 
 func documentKey(d *pb.Document) string {
@@ -1359,13 +1387,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if workerRole == "" {
 		workerRole = tuningRole
 	}
+	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-	docs, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
+	docs, energyHint, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
 		return nil, status.Error(codes.Internal, "context retrieval failed")
 	}
 	retrievedOriginal := docs
+	var contextPayload map[string]any
 	sessionID := strings.TrimSpace(req.GetSessionId())
 	if sessionID == "" {
 		sessionID = uuid.NewString()
@@ -1375,6 +1405,38 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			logging.Logger.Sugar().Warnw("session memory load failed", "session_id", sessionID, "error", loadErr)
 		} else if len(stored) > 0 {
 			docs = append(stored, docs...)
+		}
+	}
+	contextCount, contextChars := summarizeDocuments(docs)
+	retrievedCount, retrievedChars := summarizeDocuments(retrievedOriginal)
+	memoryDocs := contextCount - retrievedCount
+	if memoryDocs < 0 {
+		memoryDocs = 0
+	}
+	contextPayload = map[string]any{
+		"doc_count":      contextCount,
+		"retrieved_docs": retrievedCount,
+		"memory_docs":    memoryDocs,
+		"context_chars":  contextChars,
+	}
+	if contextTokens := estimateTokens(contextChars); contextTokens > 0 {
+		contextPayload["context_tokens"] = contextTokens
+	}
+	if retrievedTokens := estimateTokens(retrievedChars); retrievedTokens > 0 {
+		contextPayload["retrieved_tokens"] = retrievedTokens
+	}
+	if energyHint != nil {
+		if mode := strings.TrimSpace(energyHint.GetMode()); mode != "" {
+			contextPayload["warp_mode"] = mode
+		}
+		if detail := strings.TrimSpace(energyHint.GetDetail()); detail != "" {
+			contextPayload["warp_detail"] = detail
+		}
+		if joules := energyHint.GetJoules(); joules > 0 {
+			contextPayload["warp_joules"] = joules
+		}
+		if refine := energyHint.GetRefinement(); refine > 0 {
+			contextPayload["warp_refinement"] = refine
 		}
 	}
 	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
@@ -1387,7 +1449,6 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			clientID = strings.TrimSpace(vals[0])
 		}
 	}
-	jobID := uuid.NewString()
 	mode := s.CurrentMode()
 	backend := s.selectBackend(mode)
 	if vb := strings.TrimSpace(variant.BackendHint); vb != "" {
@@ -1445,6 +1506,11 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
 		_ = s.RDB.Publish(pubCtx, "status-announce:"+clientID, string(b)).Err()
 		cancel()
+	}
+	if contextPayload != nil {
+		contextPayload["queue"] = queue
+		contextPayload["node"] = node
+		s.publishStatus(ctx, jobID, "CONTEXT", contextPayload)
 	}
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()

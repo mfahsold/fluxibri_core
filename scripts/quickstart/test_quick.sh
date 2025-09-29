@@ -153,7 +153,36 @@ ensure_local_redis() {
   fi
 }
 
+check_cli_prereqs() {
+  if [[ "${QUICKSTART_TEST_SKIP_PREREQS:-0}" == "1" ]]; then
+    flux_log_info "Skipping quick-test prerequisite checks (QUICKSTART_TEST_SKIP_PREREQS=1)."
+    return
+  fi
+
+  local -a missing=()
+  if ! command -v ffmpeg >/dev/null 2>&1; then
+    missing+=("ffmpeg (install via system package manager; required for memvid/voice tests)")
+  fi
+  if [[ -z "${SMALL_MODEL_PATH:-}" ]]; then
+    missing+=("SMALL_MODEL_PATH environment variable (set to your small model GGUF path; see docs/model setup)")
+  fi
+
+  if (( ${#missing[@]} )); then
+    flux_log_error "Quick tests prerequisites missing:"
+    local item
+    for item in "${missing[@]}"; do
+      flux_log_error "  - ${item}"
+    done
+    flux_log_info "Resolve the prerequisites above or rerun quickstart with QUICKSTART_SKIP_TESTS=1 to bypass tests temporarily."
+    return 1
+  fi
+}
+
 ensure_local_redis
+
+if ! check_cli_prereqs; then
+  exit 1
+fi
 
 extra_flags=()
 if (( failfast_default == 1 )); then

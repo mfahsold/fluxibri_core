@@ -80,6 +80,8 @@ const binaryMetaExt = ".meta.json"
 
 const defaultAskSessionID = ""
 
+const fluxSystemPrompt = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
+
 var binaryEnvKeys = []string{
 	"CGO_CFLAGS",
 	"CGO_CXXFLAGS",
@@ -114,12 +116,21 @@ type statusEvent struct {
 }
 
 type statusHUD struct {
-	jobID       string
-	interactive bool
-	writer      io.Writer
-	workers     map[string]*workerProgress
-	lastLen     int
-	active      bool
+	jobID             string
+	interactive       bool
+	writer            io.Writer
+	workers           map[string]*workerProgress
+	lastLen           int
+	active            bool
+	contextReady      bool
+	contextDocCount   int
+	retrievedDocCount int
+	contextTokens     int
+	contextChars      int
+	warpMode          string
+	warpDetail        string
+	warpRefinement    int
+	warpJoules        float64
 }
 
 type workerProgress struct {
@@ -232,6 +243,30 @@ func (h *statusHUD) handleEvent(ev *statusEvent) bool {
 		}
 		fmt.Fprintln(h.writer, msg)
 		return true
+	case "CONTEXT":
+		if count, ok := intField(ev.Fields["doc_count"]); ok {
+			h.contextDocCount = count
+		}
+		if ret, ok := intField(ev.Fields["retrieved_docs"]); ok {
+			h.retrievedDocCount = ret
+		}
+		if chars, ok := intField(ev.Fields["context_chars"]); ok {
+			h.contextChars = chars
+		}
+		if tokens, ok := intField(ev.Fields["context_tokens"]); ok {
+			h.contextTokens = tokens
+		}
+		h.warpMode = stringField(ev.Fields["warp_mode"])
+		h.warpDetail = stringField(ev.Fields["warp_detail"])
+		if refine, ok := intField(ev.Fields["warp_refinement"]); ok {
+			h.warpRefinement = refine
+		}
+		if joules, ok := floatField(ev.Fields["warp_joules"]); ok {
+			h.warpJoules = joules
+		}
+		h.contextReady = true
+		h.printLine()
+		return true
 	case "FAILED", "COMPLETED":
 		worker := stringField(ev.Fields["worker"])
 		if worker != "" {
@@ -279,8 +314,53 @@ func (h *statusHUD) finish() {
 	fmt.Fprint(h.writer, "\n")
 }
 
+func (h *statusHUD) contextSummary() string {
+	if h == nil || !h.contextReady {
+		return ""
+	}
+	builder := strings.Builder{}
+	builder.WriteString("context:")
+	builder.WriteString(strconv.Itoa(h.contextDocCount))
+	builder.WriteString(" docs")
+	var extras []string
+	if h.retrievedDocCount > 0 && h.retrievedDocCount != h.contextDocCount {
+		extras = append(extras, fmt.Sprintf("retrieved=%d", h.retrievedDocCount))
+	}
+	if mem := h.contextDocCount - h.retrievedDocCount; mem > 0 {
+		extras = append(extras, fmt.Sprintf("memory=%d", mem))
+	}
+	if len(extras) > 0 {
+		builder.WriteString(" (")
+		builder.WriteString(strings.Join(extras, ", "))
+		builder.WriteString(")")
+	}
+	if h.contextTokens > 0 {
+		builder.WriteString(fmt.Sprintf(" ≈%d tok", h.contextTokens))
+	}
+	if h.warpMode != "" {
+		builder.WriteString(" warp=")
+		builder.WriteString(h.warpMode)
+	}
+	if h.warpJoules > 0 {
+		builder.WriteString(fmt.Sprintf(" %.2fj", h.warpJoules))
+	}
+	if h.warpRefinement > 0 {
+		builder.WriteString(fmt.Sprintf(" refine=%d", h.warpRefinement))
+	}
+	if h.warpDetail != "" {
+		builder.WriteString(" (")
+		builder.WriteString(h.warpDetail)
+		builder.WriteString(")")
+	}
+	return builder.String()
+}
+
 func (h *statusHUD) render() string {
+	summary := h.contextSummary()
 	if len(h.workers) == 0 {
+		if summary != "" {
+			return fmt.Sprintf("[%s] %s", h.jobID, summary)
+		}
 		return fmt.Sprintf("[%s] waiting for workers", h.jobID)
 	}
 	totalTokens := 0
@@ -319,7 +399,11 @@ func (h *statusHUD) render() string {
 	if maxElapsed > 0 && totalTokens > 0 {
 		rate = float64(totalTokens) / maxElapsed.Seconds()
 	}
-	parts := []string{fmt.Sprintf("tokens:%d", totalTokens)}
+	parts := make([]string, 0, 1+len(h.workers))
+	if summary != "" {
+		parts = append(parts, summary)
+	}
+	parts = append(parts, fmt.Sprintf("tokens:%d", totalTokens))
 	if maxElapsed > 0 {
 		parts = append(parts, "elapsed:"+runtime)
 	}
@@ -1871,6 +1955,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 			rport = portutil.FindFree()
 			viper.Set("REDIS_PORT", rport)
 			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
+			persistLocalEnv(map[string]string{"REDIS_PORT": strconv.Itoa(rport)})
 			logging.Logger.Sugar().Infof("[dev-up] redis port %d busy, using %d", old, rport)
 		} else if forceFree {
 			logging.Logger.Sugar().Infof("[dev-up] freeing busy redis port %d", rport)
@@ -2371,15 +2456,56 @@ func applyEnergyMode(mode string) {
 		mode = "eco"
 	}
 	_ = os.Setenv("ENERGY_MODE", mode)
+	persistLocalEnv(map[string]string{"ENERGY_MODE": mode})
+}
+
+func persistLocalEnv(updates map[string]string) {
+	if len(updates) == 0 {
+		return
+	}
 	vars, err := godotenv.Read(".env.local")
 	if err != nil {
 		if os.IsNotExist(err) {
-			_ = godotenv.Write(map[string]string{"ENERGY_MODE": mode}, ".env.local")
+			vars = make(map[string]string, len(updates))
+		} else {
+			logging.Logger.Sugar().Warnf("env persist read failed: %v", err)
+			return
 		}
+	}
+	changed := false
+	for k, v := range updates {
+		if strings.TrimSpace(v) == "" {
+			continue
+		}
+		if current, ok := vars[k]; ok && current == v {
+			continue
+		}
+		vars[k] = v
+		changed = true
+	}
+	if !changed {
 		return
 	}
-	vars["ENERGY_MODE"] = mode
-	_ = godotenv.Write(vars, ".env.local")
+	if err := godotenv.Write(vars, ".env.local"); err != nil {
+		logging.Logger.Sugar().Warnf("env persist write failed: %v", err)
+	}
+}
+
+func ensureAskDefaults() {
+	updates := map[string]string{}
+	if strings.TrimSpace(os.Getenv("SYSTEM_PROMPT")) == "" {
+		os.Setenv("SYSTEM_PROMPT", fluxSystemPrompt)
+		viper.Set("SYSTEM_PROMPT", fluxSystemPrompt)
+		updates["SYSTEM_PROMPT"] = fluxSystemPrompt
+	}
+	if strings.TrimSpace(os.Getenv("PROMPT_PREPROCESSOR")) == "" && strings.TrimSpace(os.Getenv("PROMPT_PREPROCESSOR_ENABLED")) == "" {
+		os.Setenv("PROMPT_PREPROCESSOR", "1")
+		viper.Set("PROMPT_PREPROCESSOR", "1")
+		updates["PROMPT_PREPROCESSOR"] = "1"
+	}
+	if len(updates) > 0 {
+		persistLocalEnv(updates)
+	}
 }
 
 // runQuickUp performs the legacy 'up' steps headlessly:
@@ -3972,8 +4098,13 @@ func RunE() error {
 	var askShowDocs bool
 	var askShowHistory bool
 	var askDisableHUD bool
+	var askRaw bool
 	askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			ensureAskDefaults()
 			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
@@ -3993,93 +4124,96 @@ func RunE() error {
 				defer cancel()
 			}
 
-			question := args[0]
+			question := strings.TrimSpace(args[0])
+			if question == "" {
+				return fmt.Errorf("question must not be empty")
+			}
+
 			sessionID := strings.TrimSpace(askSession)
-			useSessionFlow := sessionID != "" || askTopK > 0 || askShowDocs || askShowHistory
-			if useSessionFlow {
-				orchClient := pb.NewOrchestratorClient(conn)
-				// Optional live HUD: subscribe to job status via client announce
-				var hudCtx context.Context
-				var hudCancel context.CancelFunc
-				var clientID string
-				var hudStop func()
-				if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
-					clientID = uuid.NewString()
-					hudCtx, hudCancel = context.WithCancel(context.Background())
-					hudStop = startAskHUD(hudCtx, clientID)
-					defer func() {
-						if hudStop != nil {
-							hudStop()
-						}
-						if hudCancel != nil {
-							hudCancel()
-						}
-					}()
-				}
-				req := &pb.QueryRequest{
-					QueryText: question,
-				}
-				if sessionID != "" {
-					req.SessionId = sessionID
-				}
-				if askTopK > 0 {
-					req.TopK = int32(askTopK)
-				}
-				if askShowHistory && sessionID != "" {
-					if err := printChatHistory(os.Stdout, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
-						return err
-					}
-				}
-				// Attach client id so the server can announce the job id
-				if clientID != "" {
-					md := metadata.New(map[string]string{"x-client-id": clientID})
-					ctx = metadata.NewOutgoingContext(ctx, md)
-				}
-				resp, err := orchClient.Ask(ctx, req)
+			if askRaw {
+				client := pb.NewLLMServiceClient(conn)
+				resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
 				if err != nil {
 					return err
 				}
-				if hudCancel != nil {
-					hudCancel()
-					hudCancel = nil
-				}
-				answer := strings.TrimSpace(resp.GetAnswerText())
-				fmt.Println(answer)
-				if askShowDocs {
-					for idx, doc := range resp.GetRetrievedDocs() {
-						fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
-					}
-				}
-				sessionUsed := sessionID
-				if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
-					sessionUsed = respSession
-					if sessionID != respSession && !quiet {
-						fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
-					}
-				}
-				if sessionUsed != "" {
-					if err := appendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
-						fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
-					}
-				}
+				fmt.Println(strings.TrimSpace(resp.GetOutputText()))
 				return nil
 			}
 
-			client := pb.NewLLMServiceClient(conn)
-			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
+			orchClient := pb.NewOrchestratorClient(conn)
+			var hudCtx context.Context
+			var hudCancel context.CancelFunc
+			var hudStop func()
+			clientID := ""
+			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
+				clientID = uuid.NewString()
+				hudCtx, hudCancel = context.WithCancel(context.Background())
+				hudStop = startAskHUD(hudCtx, clientID)
+				defer func() {
+					if hudStop != nil {
+						hudStop()
+					}
+					if hudCancel != nil {
+						hudCancel()
+					}
+				}()
+			}
+
+			req := &pb.QueryRequest{QueryText: question}
+			if sessionID != "" {
+				req.SessionId = sessionID
+			}
+			if askTopK > 0 {
+				req.TopK = int32(askTopK)
+			}
+			if askShowHistory && sessionID != "" {
+				if err := printChatHistory(os.Stdout, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+			if clientID != "" {
+				md := metadata.New(map[string]string{"x-client-id": clientID})
+				ctx = metadata.NewOutgoingContext(ctx, md)
+			}
+
+			resp, err := orchClient.Ask(ctx, req)
+			if hudCancel != nil {
+				hudCancel()
+				hudCancel = nil
+			}
 			if err != nil {
 				return err
 			}
-			fmt.Println(strings.TrimSpace(resp.GetOutputText()))
+
+			answer := strings.TrimSpace(resp.GetAnswerText())
+			fmt.Println(answer)
+			if askShowDocs {
+				for idx, doc := range resp.GetRetrievedDocs() {
+					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
+				}
+			}
+			sessionUsed := sessionID
+			if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
+				sessionUsed = respSession
+				if sessionID != respSession && !quiet {
+					fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
+				}
+			}
+			if sessionUsed != "" {
+				if err := appendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
+				}
+			}
 			return nil
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
 	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
 	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
-	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr when using --session")
+	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
+	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
 	rootCmd.AddCommand(askCmd)
 
 	// cline-bridge command

@@ -168,9 +168,20 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 			}
 		}
 	}
+	var segments []string
+	if len(ids) > 0 && b.store != nil {
+		segments = b.store.Segments(ids)
+	}
 	res := make([]*pb.Document, len(ids))
 	for i, id := range ids {
-		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", id)}
+		doc := &pb.Document{DocId: fmt.Sprintf("%d", id)}
+		if i < len(segments) {
+			text := strings.TrimSpace(segments[i])
+			if text != "" {
+				doc.Content = text
+			}
+		}
+		res[i] = doc
 	}
 	energy := b.estimateEnergy(refined, gpuUsed, candCount)
 	mode := energy.Mode
