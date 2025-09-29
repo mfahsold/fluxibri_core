@@ -8,6 +8,7 @@ updated: 2025-09-29
 
 ## [Unreleased]
 
+- CLI: Added `fluxibri nodes list` to summarize NodeRegistry entries and hardware metadata; documented usage in the distributed cluster guide. (`cmd/fluxibri/main.go`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
 - TUI: Settings screen now highlights rerunning `bash scripts/quickstart.sh --build-only` after saving configuration changes so rebuilt artefacts pick up the new environment. (`cmd/fluxibri/tui_config.go`) (Refs AGENTS.md)
 - Docs/Cluster: Logged the distributed NodeRegistry, overlay discovery, scheduler, and build coordinator roadmap across backlog, FutureIdeas, and the PRD question set. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/plans/fluxibri_prd_questions.md`) (Refs AGENTS.md)
 - Docs/Plans: Published a phased distributed cluster implementation plan and marked CLSTR backlog priorities with phase targets to prepare the multi-node rollout. (`docs/plans/Distributed_Cluster_Implementation.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
