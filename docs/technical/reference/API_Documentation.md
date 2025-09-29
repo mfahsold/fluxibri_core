@@ -1,7 +1,7 @@
 ---
 title: "API Documentation"
 summary: Complete API reference for Fluxibri Core gRPC services and REST endpoints.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 # API Documentation
@@ -29,6 +29,19 @@ The orchestrator is the central service that coordinates language model requests
   - **Input:** `GenerateRequest`
   - **Output:** `GenerateResponse`
   - **Port:** 9000 (default)
+
+**Service:** `fluxibri.orchestrator.Orchestrator`
+
+- **Ask** – Retrieval-gestützte Antwort mit Session-Speicher
+  - **Input:** `QueryRequest` (`session_id`, `query_text`, optional `top_k`)
+  - **Output:** `QueryResponse` mit `answer_text` und `retrieved_docs`
+  - **Hinweis:** Die CLI nutzt `fluxibri ask --session <id>` um Konversationen
+    in `~/.fluxibri/chat/<id>.jsonl` abzulegen. Mit `--history` kann die
+    gespeicherte Historie vor dem nächsten Turn ausgegeben werden; `--docs`
+    streamt die gelieferten Warp-Core-Snippets zu `stderr`. Die Orchestrator-Session
+    speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`,
+    `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core
+    Treffern.
 
 - **Health** - Health check endpoint
   - **Input:** `HealthCheckRequest`

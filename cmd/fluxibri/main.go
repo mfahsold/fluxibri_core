@@ -255,6 +255,109 @@ func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 	}, nil
 }
 
+type chatLogEntry struct {
+	Timestamp string       `json:"ts"`
+	Role      string       `json:"role"`
+	Content   string       `json:"content"`
+	Docs      []chatLogDoc `json:"docs,omitempty"`
+}
+
+type chatLogDoc struct {
+	ID       string `json:"id,omitempty"`
+	Metadata string `json:"metadata,omitempty"`
+	Content  string `json:"content,omitempty"`
+}
+
+func appendChatLog(session, question, answer string, docs []*pb.Document) error {
+	path, err := chatLogPath(session)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	stamp := time.Now().UTC().Format(time.RFC3339Nano)
+	entries := []chatLogEntry{
+		{Timestamp: stamp, Role: "user", Content: question},
+		{Timestamp: stamp, Role: "assistant", Content: answer, Docs: mapDocs(docs)},
+	}
+	enc := json.NewEncoder(f)
+	for _, entry := range entries {
+		if err := enc.Encode(entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func printChatHistory(w io.Writer, session string) error {
+	path, err := chatLogPath(session)
+	if err != nil {
+		return err
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		var entry chatLogEntry
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "%s [%s] %s\n", entry.Timestamp, entry.Role, entry.Content)
+	}
+	return scanner.Err()
+}
+
+func chatLogPath(session string) (string, error) {
+	base, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	file := sanitizeSession(session)
+	if file == "" {
+		return "", fmt.Errorf("invalid session identifier")
+	}
+	return filepath.Join(base, ".fluxibri", "chat", file+".jsonl"), nil
+}
+
+func sanitizeSession(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return ""
+	}
+	replacer := strings.NewReplacer("/", "_", "\\", "_", "..", "_", "\n", "_", "\r", "_")
+	return replacer.Replace(trimmed)
+}
+
+func mapDocs(docs []*pb.Document) []chatLogDoc {
+	if len(docs) == 0 {
+		return nil
+	}
+	out := make([]chatLogDoc, 0, len(docs))
+	for _, d := range docs {
+		if d == nil {
+			continue
+		}
+		out = append(out, chatLogDoc{
+			ID:       strings.TrimSpace(d.GetDocId()),
+			Metadata: strings.TrimSpace(d.GetMetadata()),
+			Content:  strings.TrimSpace(d.GetContent()),
+		})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func composePSListing() ([]composePSRow, error) {
 	composePSMu.Lock()
 	if composePSValid {
@@ -3321,6 +3424,10 @@ func RunE() error {
 	// ask command
 	var askTranslate bool
 	var askTimeout int
+	var askSession string
+	var askTopK int
+	var askShowDocs bool
+	var askShowHistory bool
 	askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
@@ -3334,14 +3441,53 @@ func RunE() error {
 			defer func() {
 				_ = conn.Close()
 			}()
-			client := pb.NewLLMServiceClient(conn)
+
 			ctx := context.Background()
 			if askTimeout > 0 {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
 				defer cancel()
 			}
-			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: args[0], Translate: askTranslate, Role: "user"})
+
+			question := args[0]
+			useSessionFlow := askSession != "" || askTopK > 0 || askShowDocs || askShowHistory
+			if useSessionFlow {
+				orchClient := pb.NewOrchestratorClient(conn)
+				req := &pb.QueryRequest{
+					QueryText: question,
+				}
+				if askSession != "" {
+					req.SessionId = askSession
+				}
+				if askTopK > 0 {
+					req.TopK = int32(askTopK)
+				}
+				if askShowHistory && askSession != "" {
+					if err := printChatHistory(os.Stdout, askSession); err != nil && !errors.Is(err, os.ErrNotExist) {
+						return err
+					}
+				}
+				resp, err := torchClient.Ask(ctx, req)
+				if err != nil {
+					return err
+				}
+				answer := strings.TrimSpace(resp.GetAnswerText())
+				fmt.Println(answer)
+				if askShowDocs {
+					for idx, doc := range resp.GetRetrievedDocs() {
+						fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
+					}
+				}
+				if askSession != "" {
+					if err := appendChatLog(askSession, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+						fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
+					}
+				}
+				return nil
+			}
+
+			client := pb.NewLLMServiceClient(conn)
+			resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
 			if err != nil {
 				return err
 			}
@@ -3350,6 +3496,10 @@ func RunE() error {
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
 	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
+	askCmd.Flags().StringVar(&askSession, "session", "", "reuse a session for follow-up questions (enables retrieved context memory)")
+	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
+	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr when using --session")
+	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	rootCmd.AddCommand(askCmd)
 
 	// self-check command

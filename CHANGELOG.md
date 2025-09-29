@@ -1,13 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Docs/Backlog: Clarified Warp-Core GPU refinement status, mapped theory to the live store, and logged the MEM-02 memory-layer summarisation task. (`docs/technical/concepts/Warp_Core_Deeper_Dive.md`, `docs/technical/concepts/Warp_Core_Formal_Model_and_Validation.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
 - Docs: Synced backlog, FutureIdeas, PRD, performance toggles, and the new response-quality strategy brief with NVML budgeting, `madvise` trims, LoRA surfacing, and persona-aware scheduling guidance. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/Product_Requirements_Document.md`, `docs/technical/guides/Performance_And_Quality_Toggles.md`, `docs/technical/concepts/Response_Quality_Strategy.md`) (Refs AGENTS.md)
 - Orchestrator: Map `science`/`research` roles to GPU + warm-cache tiers so analytical queries land on high-capability workers, keeping micro tiers free for chat/voice flows. (`pkg/orchestrator/policy.go`, `pkg/orchestrator/scheduler_test.go`) (Refs AGENTS.md)
 - Orchestrator: Added an opt-in prompt preprocessor (`PROMPT_PREPROCESSOR`) that emits structured plans, retrieval hints, and output guidelines alongside prompts; retrieval now uses the canonicalised question while preserving existing defaults when disabled. (`pkg/orchestrator/preprocess.go`, `pkg/orchestrator/server.go`) (Refs AGENTS.md)
@@ -22,8 +23,10 @@ updated: 2025-09-28
 - Changed: Quickstart now applies a central architecture profile: detects host arch, sets `QUICKSTART_STACK_PLATFORMS` accordingly, disables LTO by default on ARM64 (`LLAMA_LTO=0`), and auto‑selects a safe `LLAMA_ARM_BASELINE` (`armv8.2-a+dotprod[+i8mm]` when supported, else `armv8-a`). This stabilizes llama.cpp builds and removes per‑script guesswork. (`scripts/bootstrap/quickstart.sh`, docs) (Refs AGENTS.md)
 
 - Performance: Better CPU utilisation on workers by exporting `OMP_PROC_BIND=close` and `OMP_PLACES=cores` alongside thread hints, and logging when `ENERGY_MODE` caps threads below `NumCPU`. (`pkg/workerutil/workerutil.go`, `pkg/simpleworker/simpleworker.go`) (Refs AGENTS.md)
-- Timeouts: Optional autoscaling of per‑job timeouts based on `max_tokens` and a target tokens/sec hint (`JOB_TIMEOUT_AUTO=1`, `WORKER_TARGET_TPS`, +5s margin). Keeps long generations from hitting the default 60s. (`pkg/simpleworker/simpleworker.go`, docs) (Refs AGENTS.md)
+- Timeouts: Optional autoscaling of per-job timeouts based on `max_tokens` and a target tokens/sec hint (`JOB_TIMEOUT_AUTO=1`, `WORKER_TARGET_TPS`, +5s margin). Keeps long generations from hitting the default 60s. (`pkg/simpleworker/simpleworker.go`, docs) (Refs AGENTS.md)
 - Chat memory: API gains lightweight conversation memory in Redis when clients pass `conversation_id` to `/v1/chat/completions`. Tunables: `CHAT_TTL_SEC`, `CHAT_HISTORY_MAX`. (`cmd/api_server/main.go`, docs) (Refs AGENTS.md)
+
+- Orchestrator/CLI/Workers: `fluxibri ask` nutzt nun einen Warp-Core Session-Speicher – Focus-Mode-Sätze und kontrastive Beispiele werden pro `session_id` in Redis abgelegt und bei Folgeturns wieder in den Prompt injiziert. CLI-Optionen (`--session`, `--history`, `--docs`) schreiben/lesen JSONL-Logs, während neue Metriken (`session_memory_*`, `worker_claim_*`) und `WORKER_CLAIM_MIN_IDLE_MS` Reclaim-Tuning transparent machen. (`cmd/fluxibri/main.go`, `pkg/orchestrator/{server,session_memory}.go`, `pkg/simpleworker/simpleworker.go`, `pkg/metrics/metrics.go`, docs) (Refs AGENTS.md)
 
 - Docs: Quickstart and SmokeTests corrected to match the CLI and scripts (context_builder invocation; docs index path), and fixed missing front matter in `docs/general/status/README.md`. (Refs AGENTS.md)
 - Docs/Backlog: Added a backlog item to implement `devstack` docs index regeneration (`gen_doc_index`) and marked related doc cleanups as completed. (Refs AGENTS.md)

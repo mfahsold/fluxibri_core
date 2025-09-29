@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Deeper Dive"
 summary: Exploring the internals behind the 120-word Warp-Core overview
-updated: 2025-09-25
+updated: 2025-09-29
 ---
 
 *A nimble hummingbird swoops closer to the glowing engine, eager to uncover every gear.*
@@ -21,22 +21,26 @@ The 120-word overview sketches the Warp-Core idea in broad strokes. This page di
 
 ## 2  GPU Decode Path
 
-*A burst of speed recovers detail only when the query demands it.*
+*A burst of speed is planned for the day the query truly demands it.*
 
-```go
-func gpuBatchDecode(ids []int) [][]float32 {
-    frames := memvid.LoadFrames(ids)
-    y, cb, cr := nvjpeg.Decode(frames)
-    return cufft.IDCT(y, cb, cr)
-}
-```
+- Today the CUDA refinement hook is a guarded path: builds without the
+  `memvid_cuda` tag surface `RefineGPU` as an explicit “unavailable” error
+  (`pkg/warpstore/refine_gpu_stub.go`). Even with the tag enabled, the store
+  still falls back to CPU refinement whenever the chroma cache is empty or a
+  CUDA fetch fails (`pkg/warpstore/refine_gpu_cuda.go`).
+- Residuals already quantise to NV12 frames via `EncodeMemvidShard`, but the
+  MP4 pipeline persists only luminance by default; the chroma-dense shards and
+  nvJPEG→cuFFT refinement kernels remain on the roadmap.
+- Honey Badger metrics track when τ asks for refinement, yet the GPU leg is
+  still gated behind backlog item `PERF-22` (nvJPEG/CuFFT integration and
+  `warp_gpu_refine_seconds_bucket` metrics) plus `TAU-02` for adaptive
+  thresholds.
+- A neutral `YToNV12` helper is shipping (`pkg/memvid/shard_encoder.go`) so the
+  pipeline can feed 4:2:0 containers once the GPU path lands, avoiding format
+  churn later.
 
-- `nvjpeg` handles JPEG decompression in under three milliseconds per batch.
-- `cufft.IDCT` reconstructs chroma channels with an in-place transform.
-- Shards now persist as all-intra MP4/AV1 with NV12 input, so ffmpeg can tap NVENC/NVDEC, QSV, AMF, or Vulkan Video and keep decode on the device that fetched them.
-- A neutral `YToNV12` helper fills UV = 128 when only the luminance plane is present, letting coarse retrieval skip chroma entirely.
-
-**Takeaway:** Deferred decode keeps RAM low and leverages the GPU only on demand.
+**Takeaway:** Deferred decode is architected, but the CUDA-backed distance
+kernel is still a TODO; until `PERF-22` closes, refinement rides the CPU path.
 
 ## 3  Hardware Video Paths
 
@@ -86,13 +90,26 @@ for task := range inbox {
 
 *A candid glide shows which wings are still growing.*
 
-- **Phase 1 – Memvid storage:** NV12 → all-intra shards now flow through ffmpeg so hardware decode and NV12-first retrieval can be profiled. Upcoming work: chroma MP4 residuals, pure-Go 4:2:0 builders, and container images with codec dependencies baked in.
-- **Phase 2 – Context refinement:** Y summaries and τ markers ship; next up are FAISS IVF-PQ sweeps on the Y plane and NPP-powered Cb/Cr refinement kernels gated by Honey Badger.
-- **Phase 3 – KV cache and prompts:** Prefill hooks and prompt routing remain on paper; energy-aware heuristics will be validated on LongRAG/LONG2RAG benches.
-- **Phase 4 – Scheduling:** PebbleScheduler gRPC, NVML/Level Zero telemetry, and multiplicative-weights offloading are still open tasks, now backed by clearer power metrics needs.
-- **Phase 5 – Tooling and docs:** Framework adapters, operator guides for hardware codecs, and benchmark harness automation stay in backlog as downstream deliverables.
+- **Phase 1 – Memvid storage:** Y-plane NV12 shards persist and hash correctly,
+  yet Cb/Cr residuals default to RAM; `PERF-22`/`RET-07` cover the MP4 rewrite
+  and GPU-ready IVF sweeps so the chroma path stops being aspirational prose.
+- **Phase 2 – Context refinement:** The √N tree and τ markers are in
+  production (`pkg/contexttree/contexttree.go`, `pkg/warpstore/store.go`), but
+  refinement still leans on CPU decode; `TAU-02` plus `DEC-04` must land before
+  Honey Badger can budget GPU work in earnest.
+- **Phase 3 – KV cache and prompts:** Prompt preprocessing and Focus Mode are
+  live, while persistent KV caches and redis-backed memo layers are open (`MEM-01`
+  for idle trims, planned MemoryStore work for summaries).
+- **Phase 4 – Scheduling:** Scheduler policies exist but lack the
+  use-case-aware layer and energy hints noted in the backlog (see `THR-01` and
+  `INF-03`). NVML-driven budgeting is tracked under `ENE-06`.
+- **Phase 5 – Tooling and docs:** Hardware codec guides, GPU smoke tests, and
+  the doc/quickstart updates sit in the operator backlog so future contributors
+  inherit reproducible workflows.
 
-**Takeaway:** The prototype proves the architecture, while storage, refinement, and scheduling still need implementation to realise the promised energy gains.
+**Takeaway:** The prototype proves the architecture; CUDA refinement, adaptive
+τ, and energy-aware scheduling remain the critical TODOs before Warp-Core can
+claim the full performance win.
 
 ## Conclusion
 

@@ -1,7 +1,7 @@
 ---
 title: "Warp‑Core Formal Model & Validation Plan"
 summary: Definitions, hypotheses, and an empirical plan for the Warp‑Core as a multidimensional context store.
-updated: 2025-09-25
+updated: 2025-09-29
 ---
 
 "A focused beam reveals the core’s geometry."
@@ -78,6 +78,35 @@ YCbCr analogy:
 
 Reference CLI: cmd/warpbench (added in this change). See README usage snippet.
 
+## Implementation Alignment (September 2025)
+
+*The math has a home in `pkg/warpstore`; this section checks which beams are already bolted in place.*
+
+- **PCA split → code:** `pkg/warpstore/pca.go` centres embeddings and extracts the
+  top three components via Gonum SVD, populating `mean`, `u1`, `u2`, `u3`.
+  `BuildWithOptions` projects incoming vectors onto these axes and records
+  `indexY`, `cbcrLocal`, and residual norms exactly as the formal model states.
+- **Monotone Y bound:** The sorted Y index powers `nearestByY` and the √N
+  context tree (`pkg/contexttree/contexttree.go`), providing the first-stage
+  candidate set before refinement touches chroma data.
+- **Refinement path:** `Refine` and `RefineGPU` honour the decomposition: they
+  reconstruct Cb/Cr pairs (or fall back when unavailable) and recompute full L2
+  distances prior to re-ranking. GPU acceleration remains guarded until
+  `PERF-22` finishes nvJPEG/CuFFT integration.
+- **Adaptive gateways:** τ metadata is persisted (`Store.LastTau()`), and
+  context candidates carry `ShouldRefine` flags, but the adaptive policy still
+  relies on static thresholds pending `TAU-02`.
+- **Outstanding theory hooks:**
+  1. `PERF-22` / `DEC-04` – GPU residual decode + metrics instrumentation.
+  2. `TAU-02` – data-driven τ schedules keyed off Y variance and energy hints.
+  3. `CTX-25` – contrastive exemplar prompts for higher factual precision.
+  4. `MEM-02` (new) – summarisation/Memory-Layer integration so long threads
+     stream condensed context instead of raw leaf blocks.
+
+**Takeaway:** The production store already enforces the PCA decomposition and
+the monotone Y gate; the remaining theoretical promises hinge on closing the GPU
+refinement, adaptive τ, and memory/summarisation loops tracked above.
+
 ## Next Steps
 
 - Implement dataset loaders and CSV emit; integrate RedisSearch/HNSW baselines; add NVML energy sampling.
@@ -90,4 +119,3 @@ The formal model aligns with pkg/warpstore: Y index in `.warp.y.bin`, residuals 
 - docs/technical/concepts/Warp_Core_Deeper_Dive.md
 - docs/technical/concepts/Warp_Core_Memvid.md
 - docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md
-
