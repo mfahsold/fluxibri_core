@@ -40,7 +40,10 @@ import (
 	"unsafe"
 )
 
-var installLlamaLogOnce sync.Once
+var (
+	installLlamaLogOnce sync.Once
+	backendInitOnce     sync.Once
+)
 
 func ensureLlamaLogSquelch() {
 	if allow := strings.ToLower(os.Getenv("LLAMA_ALLOW_WARNINGS")); allow == "1" || allow == "true" {
@@ -51,9 +54,16 @@ func ensureLlamaLogSquelch() {
 	})
 }
 
+func ensureLlamaBackendInit() {
+	backendInitOnce.Do(func() {
+		C.llama_backend_init()
+	})
+}
+
 // Load opens the GGUF model at path and returns a context with the new API.
 func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
 	ensureLlamaLogSquelch()
+	ensureLlamaBackendInit()
 
 	// Fail fast with a clear error when the model path is missing or is a directory
 	p := strings.TrimSpace(os.ExpandEnv(path))
