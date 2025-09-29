@@ -1,13 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-30
+updated: 2025-10-01
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Web Research: Added foundational Go interfaces and error wiring for the internet research pipeline to anchor the upcoming `web.research` tool. (`pkg/webresearch/types.go`) (Refs AGENTS.md)
 - CLI/Orchestrator/Quickstart: Defaulted `fluxibri ask` to the orchestrated RAG flow (with a new `--raw` bypass), auto-enable the planner preprocessor, persist dynamic Redis ports, ship a Fluxibri system prompt, publish CONTEXT status events with Warp metrics, render context/token stats in the HUD, and added fast-fail prerequisite checks for quick tests (ffmpeg, model paths) to avoid confusing go test errors. (`cmd/fluxibri/main.go`, `pkg/orchestrator/server.go`, `pkg/retriever/warp_backend.go`, `scripts/quickstart/test_quick.sh`) (Refs AGENTS.md)
 
 - Docs/Agents: Logged the agent evaluation harness, planner→critic workflow, guardrail policies, and escalation roadmap across the backlog, PRD, and technical plans. (`docs/general/backlog.md`, `docs/Product_Requirements_Document.md`, `docs/technical/plans/Agent_Evaluation_Harness.md`, `docs/technical/plans/README.md`) (Refs AGENTS.md)

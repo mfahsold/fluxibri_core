@@ -2594,6 +2594,14 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
+	pingCtx, cancelPing := context.WithTimeout(ctx, 750*time.Millisecond)
+	if err := rdb.Ping(pingCtx).Err(); err != nil {
+		cancelPing()
+		fmt.Fprintf(os.Stderr, "[ask] HUD disabled — Redis %s unreachable (%v). Ensure REDIS_PORT in .env.local matches your running stack.\n", config.RedisAddr(), err)
+		_ = rdb.Close()
+		return func() {}
+	}
+	cancelPing()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -2601,6 +2609,7 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 		annCh := rdb.Subscribe(ctx, "status-announce:"+clientID)
 		// wait for subscription
 		if _, err := annCh.Receive(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "[ask] HUD subscription failed: %v\n", err)
 			return
 		}
 		var jobID string
@@ -2641,6 +2650,7 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 		hud := newStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
 		sub := rdb.Subscribe(ctx, "status:"+jobID)
 		if _, err := sub.Receive(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
 			_ = sub.Close()
 			return
 		}
@@ -4207,7 +4217,7 @@ func RunE() error {
 			return nil
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
-	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
+	askCmd.Flags().IntVar(&askTimeout, "timeout", 180, "timeout in seconds")
 	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
