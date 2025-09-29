@@ -2582,39 +2582,17 @@ func RunE() error {
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
 	}
-	needsEnv := map[string]bool{
-		"devstack":       true,
-		"dev-up":         true,
-		"prompt":         true,
-		"ask":            true,
-		"status":         true,
-		"energy":         true,
-		"wol":            true,
-		"monitor":        true,
-		"tls":            true,
-		"api":            true,
-		"voice":          true,
-		"worker":         true,
-		"runner":         true,
-		"worker_small":   true,
-		"worker_micro":   true,
-		"worker_big":     true,
-		"worker_batcher": true,
-		"self-check":     true,
-	}
 	skipEnv := map[string]bool{
 		"env-info":   true,
 		"completion": true,
 		"logs":       true,
 	}
 
-	if needsEnv[cmd] {
+	if cmd != "" && !skipEnv[cmd] {
 		if err := config.LoadAll(); err != nil {
 			return err
 		}
 		config.ApplyCGOEnv()
-	} else if skipEnv[cmd] {
-		// skip environment loading completely
 	}
 
 	level := os.Getenv("LOG_LEVEL")
