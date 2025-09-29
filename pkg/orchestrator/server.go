@@ -32,6 +32,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/mfahsold/fluxibri_core/pkg/wol"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -108,6 +110,7 @@ type Server struct {
 	sessionMem   *sessionMemoryStore
 	verifyState  *verificationState
 	promptTuner  *promptTuner
+	webResearch  *webservice.Service
 }
 
 // NewServer creates a Server using environment configuration.
@@ -185,6 +188,14 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.promptTuner = newPromptTuner(rdb)
 	s.guardrails = newGuardrailPolicyFromEnv()
 	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
+	if config.WebResearchEnabled() {
+		if svc, err := webservice.New(config.WebResearchOptions(), nil); err != nil {
+			logging.Logger.Sugar().Warnw("web research init failed", "error", err)
+		} else {
+			s.webResearch = svc
+			logging.Logger.Sugar().Info("web research pipeline enabled")
+		}
+	}
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -259,7 +270,7 @@ func getIntEnv(key string, def int) int {
 	return def
 }
 
-func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, *pb.EnergyHint, error) {
+func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
@@ -267,7 +278,7 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	cancel()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
 		s.verifyState.observeRetrieval(energy)
@@ -280,7 +291,7 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
 			cancel2()
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 			docs = resp.GetResults()
 			energy = resp.GetEnergy()
@@ -332,7 +343,8 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			docs = overlapRerank(ctx, query, docs, topK)
 		}
 	}
-	return docs, energy, nil
+	docs, pack := s.augmentWithWebResearch(ctx, query, topK, docs)
+	return docs, energy, pack, nil
 }
 
 func containsDoc(list []*pb.Document, d *pb.Document) bool {
@@ -363,6 +375,76 @@ func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK 
 		docs = docs[:topK]
 	}
 	return docs
+}
+
+func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK int, docs []*pb.Document) ([]*pb.Document, *webresearch.ContextPack) {
+	if s == nil || s.webResearch == nil {
+		return docs, nil
+	}
+	if topK > 0 && len(docs) >= topK {
+		return docs, nil
+	}
+	pack, err := s.webResearch.Research(ctx, query, topK)
+	if err != nil || len(pack.Snippets) == 0 {
+		return docs, nil
+	}
+	extra := convertWebPackToDocs(pack, len(docs))
+	if len(extra) == 0 {
+		return docs, nil
+	}
+	docs = append(docs, extra...)
+	if topK > 0 && len(docs) > topK {
+		docs = docs[:topK]
+	}
+	return docs, &pack
+}
+
+func convertWebPackToDocs(pack webresearch.ContextPack, offset int) []*pb.Document {
+	limit := len(pack.Snippets)
+	if limit == 0 {
+		return nil
+	}
+	result := make([]*pb.Document, 0, limit)
+	for i, snippet := range pack.Snippets {
+		meta := map[string]any{
+			"title":        snippet.Title,
+			"url":          snippet.SourceURL,
+			"score":        snippet.Score,
+			"provider":     pack.Provider,
+			"generated_at": pack.GeneratedAt.Format(time.RFC3339),
+		}
+		if i < len(pack.Citations) {
+			cite := pack.Citations[i]
+			if cite.URL != "" {
+				meta["citation_url"] = cite.URL
+			}
+			if cite.Title != "" {
+				meta["citation_title"] = cite.Title
+			}
+			if len(cite.Authors) > 0 {
+				meta["authors"] = cite.Authors
+			}
+			if cite.SiteName != "" {
+				meta["site_name"] = cite.SiteName
+			}
+			if cite.PublishedAt != nil {
+				meta["published_at"] = cite.PublishedAt.Format(time.RFC3339)
+			}
+		}
+		if len(pack.Notes) > 0 {
+			meta["notes"] = pack.Notes
+		}
+		payload, err := json.Marshal(meta)
+		if err != nil {
+			payload = []byte("{}")
+		}
+		result = append(result, &pb.Document{
+			DocId:    fmt.Sprintf("web:%d", offset+i),
+			Content:  strings.TrimSpace(snippet.Text),
+			Metadata: string(payload),
+		})
+	}
+	return result
 }
 
 // llamaServerRerank calls a llama.cpp server rerank endpoint and returns a permutation
@@ -675,7 +757,7 @@ type PromptOptions struct {
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
 	preparedPrompt, plan := s.preprocessPrompt(ctx, prompt, opts.Role)
-	docs, _, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
+	docs, _, _, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
@@ -701,7 +783,7 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	if answer == "" {
 		return
 	}
-	docs, _, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
+	docs, _, _, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
 		s.recordVerificationFeedback(variant, role, 0)
@@ -720,7 +802,7 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
 		return trimmed, docs, false, variant.Name
 	}
-	vDocs, _, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
+	vDocs, _, _, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
@@ -1389,7 +1471,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-	docs, energyHint, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
+	docs, energyHint, webPack, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
 		return nil, status.Error(codes.Internal, "context retrieval failed")
@@ -1419,6 +1501,10 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"retrieved_docs": retrievedCount,
 		"memory_docs":    memoryDocs,
 		"context_chars":  contextChars,
+	}
+	if webPack != nil {
+		contextPayload["web_research_provider"] = strings.TrimSpace(webPack.Provider)
+		contextPayload["web_research_docs"] = len(webPack.Snippets)
 	}
 	escalate := forceEscalate
 	if plan != nil {
@@ -1506,11 +1592,11 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"queue", queue,
 		"top_k", topK,
 	)
-		if plan != nil && plan.Escalate {
-			// Emit an explicit escalation event with reason for HUDs and logs
-			s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
-				"reason":      plan.StopReason,
-				"target_node": node,
+	if plan != nil && plan.Escalate {
+		// Emit an explicit escalation event with reason for HUDs and logs
+		s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
+			"reason":      plan.StopReason,
+			"target_node": node,
 		})
 	}
 	if escalate && (plan == nil || plan.StopReason == "") {

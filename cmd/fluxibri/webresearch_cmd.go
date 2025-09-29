@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/spf13/cobra"
 )
 
@@ -58,16 +60,47 @@ func newWebResearchCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "web-research",
-		Short: "Preview the web research pipeline",
-		Long:  "Return a dry-run preview of the upcoming web.research tool so env wiring and provider priority can be verified.",
+		Short: "Preview or execute the web research pipeline",
+		Long:  "Inspect the configured web research pipeline, or run a live query when the feature flag is enabled.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !dryRun {
-				return errors.New("web research pipeline is not yet active; re-run with --dry-run for a stub response")
-			}
 			opts := config.WebResearchOptions()
 			enabled := config.WebResearchEnabled()
-			output := assembleWebResearchDryRun(query, tier, lang, country, enabled, opts)
+			if strings.TrimSpace(lang) != "" {
+				opts.DefaultLang = strings.TrimSpace(lang)
+			}
+			if strings.TrimSpace(country) != "" {
+				opts.DefaultCountry = strings.TrimSpace(country)
+			}
+			if dryRun {
+				output := assembleWebResearchDryRun(query, tier, lang, country, enabled, opts)
+				if !jsonOut {
+					printWebResearchPreview(cmd, output)
+					return nil
+				}
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetIndent("", "  ")
+				return enc.Encode(output)
+			}
+
+			trimmedQuery := strings.TrimSpace(query)
+			if trimmedQuery == "" {
+				return errors.New("--query is required for a live run")
+			}
+			if !enabled {
+				return errors.New("WEB_RESEARCH_ENABLED must be set for live runs; rerun with --dry-run to preview")
+			}
+			svc, err := webservice.New(opts, nil)
+			if err != nil {
+				return fmt.Errorf("init web research: %w", err)
+			}
+			runCtx, cancel := context.WithTimeout(cmd.Context(), 45*time.Second)
+			defer cancel()
+			pack, err := svc.Research(runCtx, trimmedQuery, 6)
+			if err != nil {
+				return fmt.Errorf("web research: %w", err)
+			}
+			output := assembleWebResearchResult(trimmedQuery, tier, opts.DefaultLang, opts.DefaultCountry, enabled, opts, pack)
 			if !jsonOut {
 				printWebResearchPreview(cmd, output)
 				return nil
@@ -159,6 +192,38 @@ func assembleWebResearchDryRun(query, tier, lang, country string, enabled bool, 
 	return preview
 }
 
+func assembleWebResearchResult(query, tier, lang, country string, enabled bool, opts webresearch.Options, pack webresearch.ContextPack) webResearchDryRun {
+	priority := opts.ProviderPriority
+	if len(priority) == 0 {
+		priority = []string{"brave", "searxng"}
+	}
+	result := webResearchDryRun{
+		Enabled: enabled,
+		DryRun:  false,
+		Query:   strings.TrimSpace(query),
+		Tier:    strings.TrimSpace(tier),
+		Lang:    strings.TrimSpace(lang),
+		Country: strings.TrimSpace(country),
+		Options: webResearchOptionsPreview{
+			UserAgent:             opts.UserAgent,
+			CacheTTL:              opts.CacheTTL.String(),
+			ProviderPriority:      priority,
+			MaxParallelFetches:    opts.MaxParallelFetches,
+			FreshnessDefault:      opts.FreshnessDefault,
+			DefaultLang:           opts.DefaultLang,
+			DefaultCountry:        opts.DefaultCountry,
+			AllowRobotsBypass:     opts.AllowRobotsBypass,
+			MaxSnippetsPerRequest: opts.MaxSnippetsPerRequest,
+		},
+		Context:          pack,
+		ProviderPriority: priority,
+	}
+	if !enabled {
+		result.FeatureFlagWarning = "WEB_RESEARCH_ENABLED=0; enable the flag for live runs."
+	}
+	return result
+}
+
 func printWebResearchPreview(cmd *cobra.Command, out webResearchDryRun) {
 	w := cmd.OutOrStdout()
 	fmt.Fprintf(w, "Web research feature flag: %v\n", out.Enabled)
@@ -170,7 +235,11 @@ func printWebResearchPreview(cmd *cobra.Command, out webResearchDryRun) {
 	fmt.Fprintf(w, "Max parallel fetches: %d\n", out.Options.MaxParallelFetches)
 	fmt.Fprintf(w, "User-Agent: %s\n", out.Options.UserAgent)
 	fmt.Fprintf(w, "Max snippets per request: %d\n", out.Options.MaxSnippetsPerRequest)
-	fmt.Fprintf(w, "\nDry-run context pack for query %q (%s/%s, tier=%s):\n", out.Query, out.Lang, out.Country, out.Tier)
+	modeLabel := "Dry-run"
+	if !out.DryRun {
+		modeLabel = "Context"
+	}
+	fmt.Fprintf(w, "\n%s context pack for query %q (%s/%s, tier=%s):\n", modeLabel, out.Query, out.Lang, out.Country, out.Tier)
 	for i, sn := range out.Context.Snippets {
 		fmt.Fprintf(w, "  [%d] %s\n", i+1, sn.Text)
 		fmt.Fprintf(w, "      Source: %s\n", sn.SourceURL)

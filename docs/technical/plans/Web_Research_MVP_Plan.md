@@ -1,7 +1,7 @@
 ---
 title: "Web Research MVP Plan"
 summary: "Blueprint for a robust, extensible web research pipeline"
-updated: 2025-10-01
+updated: 2025-10-02
 ---
 We start small and steady; every fetch must earn its keep.
 
@@ -149,6 +149,7 @@ Dependencies:
 ## Interfaces & Configuration
 
 - **Orchestrator Tooling**: expose `web.research` via the planner registry with options `{quality_tier, freshness, max_results}`. Feature flag defaults to `false` until Phase 2 completes.
+- **Orchestrator integration (Phase 1)**: the orchestrator now appends live web research snippets when `WEB_RESEARCH_ENABLED=1` and internal retrieval is sparse. CLI (`fluxibri tools web-research`) can run live queries for manual validation.
 - **Environment Variables**:
   - `WEB_RESEARCH_ENABLED` (bool) – master toggle.
   - `WEB_RESEARCH_PROVIDER_PRIORITY` (comma list) – e.g. `brave,searxng`.
@@ -179,10 +180,10 @@ Dependencies:
   - [x] Config toggles (`WEB_RESEARCH_*`), CLI dry-run, env documentation.
   - [x] Provider priority parser + validation.
 - **Phase 1**
-  - [ ] Brave API client with pagination, freshness, locale filters, tests.
-  - [ ] Optional SearxNG client with health probe and graceful degradation.
-  - [ ] Fetcher enforcing robots checks, crawl-delay, resilient retries/backoff.
-  - [ ] Readability extraction + trafilatura sidecar for hard cases.
+  - [x] Brave API client with pagination, freshness, locale filters, tests.
+  - [x] Optional SearxNG client with health probe and graceful degradation.
+  - [x] Fetcher enforcing robots checks, crawl-delay, resilient retries/backoff.
+  - [x] Readability extraction + trafilatura sidecar for hard cases.
   - [ ] Bleve BM25 index tuned for German/English analyzers.
   - [ ] Focus-mode sentence selector with neighborhood stitching.
   - [ ] Citation collector extracting OpenGraph/Schema metadata into the response payload.
