@@ -43,9 +43,7 @@ func Publish(ctx context.Context, rdb *redis.Client, jobID, event string, extra 
 	ts := now.Format(time.RFC3339Nano)
 
 	payload := payloadPool.Get().(map[string]any)
-	for k := range payload {
-		delete(payload, k)
-	}
+	clear(payload)
 	defer payloadPool.Put(payload)
 	payload["event"] = evt
 	payload["job_id"] = jobID
@@ -74,9 +72,7 @@ func Publish(ctx context.Context, rdb *redis.Client, jobID, event string, extra 
 
 	hashKey := hashPrefix + jobID
 	fields := fieldsPool.Get().(map[string]any)
-	for k := range fields {
-		delete(fields, k)
-	}
+	clear(fields)
 	defer fieldsPool.Put(fields)
 	fields["state"] = evt
 	fields["updated_ts"] = ts

@@ -88,10 +88,16 @@ func ApplyThreadHints(threads int) {
 	if threads <= 0 {
 		threads = runtime.NumCPU()
 	}
-	runtime.GOMAXPROCS(threads)
+	if runtime.GOMAXPROCS(0) != threads {
+		runtime.GOMAXPROCS(threads)
+	}
 	val := strconv.Itoa(threads)
-	_ = os.Setenv("OMP_NUM_THREADS", val)
-	_ = os.Setenv("GGML_N_THREADS", val)
+	if os.Getenv("OMP_NUM_THREADS") != val {
+		_ = os.Setenv("OMP_NUM_THREADS", val)
+	}
+	if os.Getenv("GGML_N_THREADS") != val {
+		_ = os.Setenv("GGML_N_THREADS", val)
+	}
 	// Provide sensible OpenMP defaults to improve CPU utilisation and reduce
 	// cross‑core migration on NUMA/SMP systems. These are safe no‑ops on
 	// platforms without OpenMP runtimes.
