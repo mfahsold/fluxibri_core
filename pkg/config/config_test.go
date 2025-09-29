@@ -241,6 +241,9 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	if opts.MaxSnippetsPerRequest != 6 {
 		t.Fatalf("max snippets %d", opts.MaxSnippetsPerRequest)
 	}
+	if opts.BraveEndpoint == "" {
+		t.Fatal("expected brave endpoint default")
+	}
 }
 
 func TestWebResearchOptionsOverrides(t *testing.T) {
@@ -254,6 +257,10 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	t.Setenv("WEB_RESEARCH_DEFAULT_LANGUAGE", "de")
 	t.Setenv("WEB_RESEARCH_DEFAULT_COUNTRY", "DE")
 	t.Setenv("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS", "1")
+	t.Setenv("BRAVE_API_KEY", "key")
+	t.Setenv("BRAVE_ENDPOINT", "https://example.com")
+	t.Setenv("SEARXNG_ENDPOINT", "https://searx.local")
+	t.Setenv("SEARXNG_API_KEY", "secret")
 	Load()
 	opts := WebResearchOptions()
 	if opts.UserAgent != "FluxiTest/0.1" {
@@ -279,6 +286,12 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	}
 	if opts.DefaultCountry != "DE" {
 		t.Fatalf("country %s", opts.DefaultCountry)
+	}
+	if opts.BraveAPIKey != "key" || opts.BraveEndpoint != "https://example.com" {
+		t.Fatalf("brave config %+v", opts)
+	}
+	if opts.SearxEndpoint != "https://searx.local" || opts.SearxAPIKey != "secret" {
+		t.Fatalf("searx config %+v", opts)
 	}
 }
 

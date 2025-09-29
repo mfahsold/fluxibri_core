@@ -139,6 +139,20 @@ type Researcher interface {
 	Research(ctx context.Context, query string, topK int) (ContextPack, error)
 }
 
+// Ingestor persists fetched documents into downstream stores (e.g. Warp Core).
+// Implementations are expected to perform best-effort ingestion; failures are
+// surfaced as errors but should not be fatal for the primary research flow.
+type Ingestor interface {
+	Ingest(ctx context.Context, item IngestItem) error
+}
+
+// IngestItem represents the artefacts collected for a single URL.
+type IngestItem struct {
+	Document Document
+	RawHTML  []byte
+	FinalURL string
+}
+
 // Options combines the knobs required to run the researcher. The Config layer
 // will translate environment variables into this structure.
 type Options struct {
@@ -151,6 +165,10 @@ type Options struct {
 	DefaultCountry        string
 	AllowRobotsBypass     bool
 	MaxSnippetsPerRequest int
+	BraveAPIKey           string
+	BraveEndpoint         string
+	SearxEndpoint         string
+	SearxAPIKey           string
 }
 
 // ErrDisallowedByRobots signals that crawling a URL would violate robots.txt

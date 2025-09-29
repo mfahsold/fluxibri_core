@@ -379,6 +379,13 @@ func WebResearchOptions() webresearch.Options {
 	if userAgent == "" {
 		userAgent = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
 	}
+	braveAPIKey := strings.TrimSpace(viper.GetString("BRAVE_API_KEY"))
+	braveEndpoint := strings.TrimSpace(viper.GetString("BRAVE_ENDPOINT"))
+	if braveEndpoint == "" {
+		braveEndpoint = "https://api.search.brave.com"
+	}
+	searxEndpoint := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT"))
+	searxAPIKey := strings.TrimSpace(viper.GetString("SEARXNG_API_KEY"))
 	return webresearch.Options{
 		UserAgent:             userAgent,
 		ProviderPriority:      priority,
@@ -389,6 +396,10 @@ func WebResearchOptions() webresearch.Options {
 		DefaultCountry:        webResearchFirst("WEB_RESEARCH_DEFAULT_COUNTRY", "BRAVE_DEFAULT_COUNTRY", "BRAVE_SEARCH_COUNTRY"),
 		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
 		MaxSnippetsPerRequest: maxSnippets,
+		BraveAPIKey:           braveAPIKey,
+		BraveEndpoint:         braveEndpoint,
+		SearxEndpoint:         searxEndpoint,
+		SearxAPIKey:           searxAPIKey,
 	}
 }
 

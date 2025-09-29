@@ -86,9 +86,9 @@ TOOL_DENYLIST=
 GUARDRAIL_EVAL_HOOKS=false
 ```
 
-#### Planner Tool: `web.research` (planned)
+#### Planner Tool: `web.research`
 
-Fluxibri will expose a planner tool named `web.research` once the web search integration (see `docs/technical/plans/Web_Research_MVP_Plan.md`) reaches Phase 2.
+Fluxibri exposes a planner tool named `web.research` behind the feature flag `WEB_RESEARCH_ENABLED`. When enabled, the orchestrator augments retrieval results with Brave/SearxNG snippets if the primary store returns thin context (see `docs/technical/plans/Web_Research_MVP_Plan.md`).
 
 - **Status:** behind feature flag `WEB_RESEARCH_ENABLED` (default `false`).
 - **Inputs:**
@@ -105,7 +105,7 @@ Fluxibri will expose a planner tool named `web.research` once the web search int
 - **Failure modes:**
   - `robots_blocked` – indicates the fetcher respected `robots.txt` and skipped a URL.
   - `quota_exhausted` – provider-specific quotas reached; planner should retry later or degrade to cached snippets.
-- **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run --json` (Phase 0). The command emits a dry-run context pack so teams can verify configuration before the live pipeline lands.
+- **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run --json` emits a dry-run context pack. Drop `--dry-run` to execute the live pipeline when the feature flag is enabled.
 
 If the optional REST surface is enabled in Phase 3, it will appear under `POST /v1/tools/web-research` mirroring the CLI contract and returning the context pack as JSON.
 

@@ -440,6 +440,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `WEB_RESEARCH_DEFAULT_COUNTRY` | Optional ISO 3166-1 alpha‑2 country hint propagated to providers. |
 | `WEB_RESEARCH_ALLOW_ROBOTS_BYPASS` | Leave at `0`. When set to `1`, robots.txt denials are ignored (only for controlled offline tests). |
 | `BRAVE_API_KEY` | API key for the Brave Search integration. Required when Brave is the primary provider. |
+| `BRAVE_ENDPOINT` | Optional Brave base URL override (default `https://api.search.brave.com`). |
 | `BRAVE_FRESHNESS_DEFAULT` | Freshness window passed to Brave (e.g. `past_day`, `past_week`). Falls back to `WEB_RESEARCH_FRESHNESS_DEFAULT`. |
 | `BRAVE_DEFAULT_LANGUAGE` | Preferred language hint for Brave queries (overrides `WEB_RESEARCH_DEFAULT_LANGUAGE`). |
 | `BRAVE_DEFAULT_COUNTRY` | Two-letter country code biasing Brave Search results (`US`, `DE`, etc.). Falls back to `WEB_RESEARCH_DEFAULT_COUNTRY`. |
