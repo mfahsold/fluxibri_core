@@ -6,119 +6,184 @@ package researcher
 
 import (
 	"context"
-	"strconv"
+	"fmt"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch/ranker"
 )
 
-// DefaultResearcher orchestrates the search → fetch → extract → rank loop.
+// DefaultResearcher orchestrates provider search, fetching, extraction, ranking,
+// and optional archival of results.
 type DefaultResearcher struct {
 	Providers           []webresearch.SearchProvider
 	Fetcher             webresearch.Fetcher
 	Extractor           webresearch.Extractor
 	Ranker              webresearch.Ranker
+	Reranker            webresearch.Reranker
+	Archive             webresearch.Archive
 	MaxFetchPerProvider int
 	MaxSnippets         int
 	AllowRobotsBypass   bool
 	SearchDefaults      webresearch.SearchOpts
-	Ingestor            webresearch.Ingestor
+	stateMu             sync.Mutex
+	providerState       map[string]*providerState
 }
 
-// Research gathers context for the given query.
-func (r *DefaultResearcher) Research(ctx context.Context, query string, topK int) (webresearch.ContextPack, error) {
+type tierConfig struct {
+	FetchCap       int
+	SnippetCap     int
+	FocusSentences int
+	UseReranker    bool
+}
+
+// Research gathers context for a query according to the provided options.
+func (r *DefaultResearcher) Research(ctx context.Context, req webresearch.QueryRequest) (webresearch.ContextPack, error) {
+	query := strings.TrimSpace(req.Query)
+	if query == "" {
+		return webresearch.ContextPack{}, nil
+	}
+	topK := req.TopK
 	if topK <= 0 {
 		topK = 6
 	}
-	maxFetch := r.MaxFetchPerProvider
-	if maxFetch <= 0 {
-		maxFetch = 12
-	}
-	rankedLimit := r.MaxSnippets
-	if rankedLimit <= 0 {
-		rankedLimit = topK
-	}
-	rankedLimit = min(rankedLimit, topK)
 
-	var (
-		combined     []webresearch.Document
-		providerUsed string
-		fetchedByKey = make(map[string]fetchedDoc)
-	)
+	tier := normalizeTier(req.Tier)
+	cfg := r.tierSettings(tier, topK)
+
+	metrics.WebResearchRequests.WithLabelValues(tier).Inc()
+
+	r.ensureState()
 
 	opts := r.SearchDefaults
-	if opts.Count <= 0 {
-		opts.Count = maxFetch
-	}
-	if opts.Count < maxFetch {
-		opts.Count = maxFetch
+	if opts.Count <= 0 || opts.Count < cfg.FetchCap {
+		opts.Count = cfg.FetchCap
 	}
 
+	combined := make([]webresearch.Document, 0, cfg.FetchCap)
+	fetched := make(map[string]fetchedDoc)
+	providerUsed := ""
+
 	for _, provider := range r.Providers {
+		label := providerLabel(provider)
+		if r.shouldSkipProvider(label) {
+			metrics.WebResearchProviderErrors.WithLabelValues(label, "cooldown").Inc()
+			continue
+		}
 		select {
 		case <-ctx.Done():
 			return webresearch.ContextPack{}, ctx.Err()
 		default:
 		}
+		start := time.Now()
 		results, err := provider.Search(ctx, query, opts)
+		metrics.WebResearchProviderLatency.WithLabelValues(label).Observe(time.Since(start).Seconds())
 		if err != nil || len(results) == 0 {
+			metrics.WebResearchProviderErrors.WithLabelValues(label, "search").Inc()
+			reason := err
+			if reason == nil {
+				reason = fmt.Errorf("no_results")
+			}
+			r.recordFailure(label, reason)
 			continue
 		}
-		providerUsed = strings.TrimSpace(results[0].Source)
-		documents := r.fetchAndExtract(ctx, results, maxFetch)
-		for _, doc := range documents {
-			combined = append(combined, doc.Doc)
-			if doc.Key != "" {
-				fetchedByKey[doc.Key] = doc
+		r.recordSuccess(label)
+		if providerUsed == "" {
+			providerUsed = strings.TrimSpace(results[0].Source)
+		}
+		docs := r.fetchAndExtract(ctx, results, cfg.FetchCap)
+		for _, d := range docs {
+			combined = append(combined, d.Doc)
+			if d.Key != "" {
+				fetched[d.Key] = d
+			}
+			if len(combined) >= cfg.FetchCap {
+				break
 			}
 		}
-		if len(combined) >= maxFetch {
+		if len(combined) >= cfg.FetchCap {
 			break
 		}
 	}
 
 	if len(combined) == 0 {
-		return webresearch.ContextPack{Query: query, GeneratedAt: time.Now().UTC(), Provider: providerUsed, Notes: map[string]string{"status": "no_results"}}, nil
+		return webresearch.ContextPack{
+			Query:       query,
+			GeneratedAt: time.Now().UTC(),
+			Provider:    providerUsed,
+			Notes: map[string]string{
+				"status": "no_results",
+				"tier":   tier,
+			},
+		}, nil
 	}
 
-	ranked := r.Ranker.RankBM25(query, combined)
-	if len(ranked) > rankedLimit {
-		ranked = ranked[:rankedLimit]
+	initial := r.Ranker.RankBM25(query, combined)
+	ranked := initial
+	if cfg.UseReranker && r.Reranker != nil {
+		limit := cfg.SnippetCap * 2
+		if limit <= 0 || limit > len(ranked) {
+			limit = len(ranked)
+		}
+		docs := make([]webresearch.Document, 0, limit)
+		for i := 0; i < limit; i++ {
+			docs = append(docs, ranked[i].Doc)
+		}
+		if len(docs) > 0 {
+			rr, err := r.Reranker.Rerank(ctx, query, docs, cfg.SnippetCap)
+			if err == nil && len(rr) > 0 {
+				ranked = rr
+			} else if err != nil && metrics.WebResearchProviderErrors != nil {
+				metrics.WebResearchProviderErrors.WithLabelValues("reranker", "rerank").Inc()
+			}
+		}
+	}
+	if len(ranked) > cfg.SnippetCap {
+		ranked = ranked[:cfg.SnippetCap]
 	}
 
+	tokens := ranker.Tokenize(query)
 	snippets := make([]webresearch.Snippet, 0, len(ranked))
 	citations := make([]webresearch.Citation, 0, len(ranked))
-	ingestErrors := 0
+	seen := make(map[string]struct{}, len(ranked))
+
 	for _, sd := range ranked {
-		snippetText := sd.Doc.Excerpt
-		if strings.TrimSpace(snippetText) == "" {
-			snippetText = clip(sd.Doc.Content, 400)
+		canon := firstNonEmpty(sd.Doc.Canonical, sd.Doc.URL)
+		if canon != "" {
+			if _, ok := seen[canon]; ok {
+				continue
+			}
+			seen[canon] = struct{}{}
 		}
+
+		snippetText := sd.Doc.Excerpt
+		if cfg.FocusSentences > 0 {
+			if focus := focusContent(sd.Doc, tokens, cfg.FocusSentences); focus != "" {
+				snippetText = focus
+			}
+		}
+		if strings.TrimSpace(snippetText) == "" {
+			snippetText = clip(sd.Doc.Content, 480)
+		}
+
 		snippets = append(snippets, webresearch.Snippet{
 			Text:       snippetText,
-			SourceURL:  firstNonEmpty(sd.Doc.Canonical, sd.Doc.URL),
+			SourceURL:  canon,
 			Title:      sd.Doc.Title,
 			Score:      sd.Score,
 			StartIndex: 0,
 		})
 		citations = append(citations, webresearch.Citation{
-			URL:         firstNonEmpty(sd.Doc.Canonical, sd.Doc.URL),
+			URL:         canon,
 			Title:       sd.Doc.Title,
 			Authors:     sd.Doc.Authors,
 			PublishedAt: sd.Doc.PublishedAt,
 			SiteName:    sd.Doc.SiteName,
 		})
-
-		if r.Ingestor != nil {
-			key := canonicalKey(sd.Doc)
-			if entry, ok := fetchedByKey[key]; ok {
-				item := webresearch.IngestItem{Document: sd.Doc, RawHTML: entry.RawHTML, FinalURL: entry.FinalURL}
-				if err := r.Ingestor.Ingest(ctx, item); err != nil {
-					ingestErrors++
-				}
-			}
-		}
 	}
 
 	pack := webresearch.ContextPack{
@@ -130,15 +195,71 @@ func (r *DefaultResearcher) Research(ctx context.Context, query string, topK int
 		Notes: map[string]string{
 			"provider_priority": strings.Join(r.providerNames(), ","),
 			"mode":              "live",
+			"tier":              tier,
 		},
 	}
 	if r.AllowRobotsBypass {
 		pack.Notes["robots_bypass"] = "true"
 	}
-	if ingestErrors > 0 {
-		pack.Notes["ingest_errors"] = strconv.Itoa(ingestErrors)
+
+	if r.Archive != nil {
+		_ = r.Archive.Store(ctx, query, pack)
 	}
 	return pack, nil
+}
+
+func (r *DefaultResearcher) tierSettings(tier string, topK int) tierConfig {
+	cfg := tierConfig{
+		FetchCap:       r.MaxFetchPerProvider,
+		SnippetCap:     r.MaxSnippets,
+		FocusSentences: 2,
+		UseReranker:    true,
+	}
+	if cfg.FetchCap <= 0 {
+		cfg.FetchCap = 12
+	}
+	if cfg.SnippetCap <= 0 {
+		cfg.SnippetCap = topK
+	}
+	switch tier {
+	case "cheap":
+		if cfg.FetchCap > 6 {
+			cfg.FetchCap = 6
+		}
+		if cfg.SnippetCap == 0 || cfg.SnippetCap > 3 {
+			cfg.SnippetCap = 3
+		}
+		cfg.FocusSentences = 0
+		cfg.UseReranker = false
+	case "max_fidelity":
+		if cfg.FetchCap < 18 {
+			cfg.FetchCap = 18
+		}
+		if cfg.SnippetCap < topK {
+			cfg.SnippetCap = topK
+		}
+		cfg.FocusSentences = 3
+	default: // balanced
+		if cfg.FetchCap < 12 {
+			cfg.FetchCap = 12
+		}
+		if cfg.SnippetCap < topK {
+			cfg.SnippetCap = topK
+		}
+		cfg.FocusSentences = 2
+	}
+	if topK > 0 {
+		if cfg.SnippetCap == 0 || cfg.SnippetCap > topK {
+			cfg.SnippetCap = topK
+		}
+	}
+	if cfg.SnippetCap <= 0 {
+		cfg.SnippetCap = 4
+	}
+	if cfg.FetchCap < cfg.SnippetCap {
+		cfg.FetchCap = cfg.SnippetCap
+	}
+	return cfg
 }
 
 func (r *DefaultResearcher) providerNames() []string {
@@ -199,17 +320,101 @@ func (r *DefaultResearcher) fetchAndExtract(ctx context.Context, results []webre
 			doc.PublishedAt = res.PublishedAt
 		}
 		key := canonicalKey(doc)
-		if key == "" {
-			key = strings.TrimSpace(finalURL)
-		}
 		docs = append(docs, fetchedDoc{Doc: doc, RawHTML: body, FinalURL: finalURL, Key: key})
-		if key != "" {
-			seen[key] = struct{}{}
-		} else {
-			seen[canonical] = struct{}{}
-		}
+		seen[canonical] = struct{}{}
 	}
 	return docs
+}
+
+func canonicalKey(doc webresearch.Document) string {
+	key := firstNonEmpty(doc.Canonical, doc.URL)
+	if key == "" {
+		if doc.Meta != nil {
+			key = strings.TrimSpace(doc.Meta["canonical_url"])
+		}
+	}
+	return key
+}
+
+func focusContent(doc webresearch.Document, queryTokens []string, maxSentences int) string {
+	text := doc.Content
+	if strings.TrimSpace(text) == "" {
+		text = doc.Excerpt
+	}
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	sentences := splitSentences(text)
+	if len(sentences) == 0 {
+		return ""
+	}
+	type scored struct {
+		idx   int
+		score float32
+	}
+	scoredSentences := make([]scored, 0, len(sentences))
+	for i, sentence := range sentences {
+		s := lexicalScore(queryTokens, sentence)
+		if s > 0 {
+			scoredSentences = append(scoredSentences, scored{idx: i, score: s})
+		}
+	}
+	if len(scoredSentences) == 0 {
+		return ""
+	}
+	sort.SliceStable(scoredSentences, func(i, j int) bool {
+		if scoredSentences[i].score == scoredSentences[j].score {
+			return scoredSentences[i].idx < scoredSentences[j].idx
+		}
+		return scoredSentences[i].score > scoredSentences[j].score
+	})
+	if len(scoredSentences) > maxSentences {
+		scoredSentences = scoredSentences[:maxSentences]
+	}
+	sort.Slice(scoredSentences, func(i, j int) bool {
+		return scoredSentences[i].idx < scoredSentences[j].idx
+	})
+	builder := strings.Builder{}
+	for i, s := range scoredSentences {
+		if i > 0 {
+			builder.WriteString(" ")
+		}
+		builder.WriteString(strings.TrimSpace(sentences[s.idx]))
+	}
+	return builder.String()
+}
+
+func splitSentences(text string) []string {
+	replacer := strings.NewReplacer("\n", " ", "\r", " ")
+	clean := replacer.Replace(text)
+	parts := strings.FieldsFunc(clean, func(r rune) bool {
+		switch r {
+		case '.', '!', '?':
+			return true
+		default:
+			return false
+		}
+	})
+	sentences := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed != "" {
+			sentences = append(sentences, trimmed)
+		}
+	}
+	return sentences
+}
+
+func lexicalScore(tokens []string, text string) float32 {
+	if len(tokens) == 0 {
+		return 0
+	}
+	lower := strings.ToLower(text)
+	score := float32(0)
+	for _, token := range tokens {
+		score += float32(strings.Count(lower, token))
+	}
+	return score
 }
 
 func clip(s string, max int) string {
@@ -229,21 +434,149 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func canonicalKey(doc webresearch.Document) string {
-	key := firstNonEmpty(doc.Canonical, doc.URL)
-	if key == "" {
-		if doc.Meta != nil {
-			key = strings.TrimSpace(doc.Meta["canonical_url"])
-		}
-	}
-	return key
+const (
+	providerFailureThreshold = 3
+	providerCooldown         = 2 * time.Minute
+)
+
+type providerState struct {
+	consecutive   int
+	cooldownUntil time.Time
+	lastError     string
+	lastFailure   time.Time
+	lastSuccess   time.Time
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
+func (r *DefaultResearcher) ensureState() {
+	r.stateMu.Lock()
+	if r.providerState == nil {
+		r.providerState = make(map[string]*providerState)
 	}
-	return b
+	r.stateMu.Unlock()
+}
+
+func providerLabel(p webresearch.SearchProvider) string {
+	if named, ok := p.(interface{ Name() string }); ok {
+		name := strings.ToLower(strings.TrimSpace(named.Name()))
+		if name != "" {
+			return name
+		}
+	}
+	return "provider"
+}
+
+func (r *DefaultResearcher) shouldSkipProvider(label string) bool {
+	r.stateMu.Lock()
+	state := r.providerState[label]
+	r.stateMu.Unlock()
+	if state == nil {
+		if metrics.WebResearchProviderHealth != nil {
+			metrics.WebResearchProviderHealth.WithLabelValues(label).Set(1)
+		}
+		return false
+	}
+	if time.Now().Before(state.cooldownUntil) {
+		if metrics.WebResearchProviderHealth != nil {
+			metrics.WebResearchProviderHealth.WithLabelValues(label).Set(0)
+		}
+		return true
+	}
+	if metrics.WebResearchProviderHealth != nil {
+		metrics.WebResearchProviderHealth.WithLabelValues(label).Set(1)
+	}
+	return false
+}
+
+func (r *DefaultResearcher) recordFailure(label string, err error) {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	state := r.providerState[label]
+	if state == nil {
+		state = &providerState{}
+		r.providerState[label] = state
+	}
+	state.consecutive++
+	state.lastFailure = time.Now()
+	if err != nil {
+		state.lastError = err.Error()
+	} else {
+		state.lastError = "unknown"
+	}
+	if state.consecutive >= providerFailureThreshold {
+		state.cooldownUntil = time.Now().Add(providerCooldown)
+	}
+	if metrics.WebResearchProviderHealth != nil {
+		value := 1.0
+		if time.Now().Before(state.cooldownUntil) {
+			value = 0
+		}
+		metrics.WebResearchProviderHealth.WithLabelValues(label).Set(value)
+	}
+}
+
+func (r *DefaultResearcher) recordSuccess(label string) {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	state := r.providerState[label]
+	if state == nil {
+		state = &providerState{}
+		r.providerState[label] = state
+	}
+	state.consecutive = 0
+	state.cooldownUntil = time.Time{}
+	state.lastSuccess = time.Now()
+	if metrics.WebResearchProviderHealth != nil {
+		metrics.WebResearchProviderHealth.WithLabelValues(label).Set(1)
+	}
+}
+
+// ProviderHealth summarises per-provider availability.
+func (r *DefaultResearcher) ProviderHealth() []webresearch.ProviderStatus {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	now := time.Now()
+	statuses := make([]webresearch.ProviderStatus, 0, len(r.Providers))
+	seen := make(map[string]struct{}, len(r.providerState))
+	for _, provider := range r.Providers {
+		label := providerLabel(provider)
+		status := webresearch.ProviderStatus{Name: label, Available: true}
+		if state, ok := r.providerState[label]; ok {
+			status.ConsecutiveErr = state.consecutive
+			status.CooldownUntil = state.cooldownUntil
+			status.LastError = state.lastError
+			if now.Before(state.cooldownUntil) {
+				status.Available = false
+			}
+		}
+		statuses = append(statuses, status)
+		seen[label] = struct{}{}
+	}
+	for label, state := range r.providerState {
+		if _, ok := seen[label]; ok {
+			continue
+		}
+		status := webresearch.ProviderStatus{
+			Name:           label,
+			Available:      !now.Before(state.cooldownUntil),
+			CooldownUntil:  state.cooldownUntil,
+			ConsecutiveErr: state.consecutive,
+			LastError:      state.lastError,
+		}
+		statuses = append(statuses, status)
+	}
+	sort.Slice(statuses, func(i, j int) bool { return statuses[i].Name < statuses[j].Name })
+	return statuses
+}
+
+func normalizeTier(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "cheap":
+		return "cheap"
+	case "max_fidelity", "max", "maxfidelity":
+		return "max_fidelity"
+	default:
+		return "balanced"
+	}
 }
 
 var _ webresearch.Researcher = (*DefaultResearcher)(nil)

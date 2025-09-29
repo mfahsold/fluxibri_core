@@ -468,6 +468,11 @@ var defaults = map[string]string{
 	"WEB_RESEARCH_FRESHNESS_DEFAULT":    "",
 	"WEB_RESEARCH_DEFAULT_LANGUAGE":     "",
 	"WEB_RESEARCH_DEFAULT_COUNTRY":      "",
+	"WEB_RESEARCH_DEFAULT_TIER":         "balanced",
+	"WEB_RESEARCH_ARCHIVE_TTL":          "",
+	"WEB_RESEARCH_ARCHIVE_MAX_DOCS":     "200",
+	"WEB_RESEARCH_ARCHIVE_BACKENDS":     "redis,warp",
+	"WEB_RESEARCH_WARP_PATH":            "",
 }
 
 // envLoaded tracks whether LoadEnv has processed the .env file.

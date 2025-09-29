@@ -136,21 +136,21 @@ type ContextPack struct {
 // Researcher orchestrates the full web research pipeline and returns a context
 // pack suitable for downstream tools or the LLM.
 type Researcher interface {
-	Research(ctx context.Context, query string, topK int) (ContextPack, error)
+	Research(ctx context.Context, req QueryRequest) (ContextPack, error)
 }
 
-// Ingestor persists fetched documents into downstream stores (e.g. Warp Core).
-// Implementations are expected to perform best-effort ingestion; failures are
-// surfaced as errors but should not be fatal for the primary research flow.
-type Ingestor interface {
-	Ingest(ctx context.Context, item IngestItem) error
+// Archive persists harvested context and exposes a lightweight retrieval API so
+// future turns can reuse the material without recontacting upstream providers.
+type Archive interface {
+	Store(ctx context.Context, query string, pack ContextPack) error
+	Search(ctx context.Context, query string, limit int) ([]Document, error)
 }
 
-// IngestItem represents the artefacts collected for a single URL.
-type IngestItem struct {
-	Document Document
-	RawHTML  []byte
-	FinalURL string
+// QueryRequest configures a single web research run.
+type QueryRequest struct {
+	Query string
+	TopK  int
+	Tier  string
 }
 
 // Options combines the knobs required to run the researcher. The Config layer
@@ -169,6 +169,11 @@ type Options struct {
 	BraveEndpoint         string
 	SearxEndpoint         string
 	SearxAPIKey           string
+	DefaultTier           string
+	ArchiveTTL            time.Duration
+	ArchiveMaxDocs        int
+	ArchiveBackends       []string
+	ArchiveWarpPath       string
 }
 
 // ErrDisallowedByRobots signals that crawling a URL would violate robots.txt
@@ -180,4 +185,14 @@ type ErrDisallowedByRobots struct {
 
 func (e ErrDisallowedByRobots) Error() string {
 	return "webresearch: robots disallow " + e.URL + " for user-agent " + e.UserAgent
+}
+
+// ProviderStatus summarises the health of an upstream provider so callers can
+// degrade gracefully when quotas are exhausted or failures spike.
+type ProviderStatus struct {
+	Name           string
+	Available      bool
+	CooldownUntil  time.Time
+	ConsecutiveErr int
+	LastError      string
 }

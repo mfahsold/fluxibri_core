@@ -24,14 +24,16 @@ import (
 
 // Service coordinates the configured providers and fetch pipeline.
 type Service struct {
-	researcher webresearch.Researcher
+	researcher  webresearch.Researcher
+	archive     webresearch.Archive
+	defaultTier string
 }
 
 // ErrNoProviders is returned when no providers can be constructed from the options.
 var ErrNoProviders = errors.New("webresearch: no providers configured")
 
 // New builds a web research pipeline using the provided options.
-func New(opts webresearch.Options, ing webresearch.Ingestor) (*Service, error) {
+func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error) {
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	ttl := opts.CacheTTL
 	if ttl <= 0 {
@@ -90,6 +92,8 @@ func New(opts webresearch.Options, ing webresearch.Ingestor) (*Service, error) {
 		Fetcher:             fetch,
 		Extractor:           extract,
 		Ranker:              rank,
+		Reranker:            ranker.BM25Reranker{Ranker: rank},
+		Archive:             archive,
 		MaxFetchPerProvider: fetchLimit,
 		MaxSnippets:         opts.MaxSnippetsPerRequest,
 		AllowRobotsBypass:   opts.AllowRobotsBypass,
@@ -98,16 +102,41 @@ func New(opts webresearch.Options, ing webresearch.Ingestor) (*Service, error) {
 			Country:   opts.DefaultCountry,
 			Freshness: opts.FreshnessDefault,
 		},
-		Ingestor: ing,
 	}
 
-	return &Service{researcher: def}, nil
+	tier := strings.TrimSpace(opts.DefaultTier)
+	if tier == "" {
+		tier = "balanced"
+	}
+	return &Service{researcher: def, archive: archive, defaultTier: tier}, nil
 }
 
 // Research executes the pipeline and returns a context pack.
-func (s *Service) Research(ctx context.Context, query string, topK int) (webresearch.ContextPack, error) {
+func (s *Service) Research(ctx context.Context, req webresearch.QueryRequest) (webresearch.ContextPack, error) {
 	if s == nil || s.researcher == nil {
 		return webresearch.ContextPack{}, fmt.Errorf("webresearch: service not initialised")
 	}
-	return s.researcher.Research(ctx, query, topK)
+	if strings.TrimSpace(req.Tier) == "" {
+		req.Tier = s.defaultTier
+	}
+	return s.researcher.Research(ctx, req)
+}
+
+// Archive returns the underlying archive (may be nil).
+func (s *Service) Archive() webresearch.Archive {
+	if s == nil {
+		return nil
+	}
+	return s.archive
+}
+
+// Health reports provider availability when the underlying researcher supports it.
+func (s *Service) Health() []webresearch.ProviderStatus {
+	if s == nil {
+		return nil
+	}
+	if def, ok := s.researcher.(*researcher.DefaultResearcher); ok {
+		return def.ProviderHealth()
+	}
+	return nil
 }

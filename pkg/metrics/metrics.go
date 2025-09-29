@@ -155,6 +155,35 @@ var (
 		Name: "guardrail_violations_total",
 		Help: "Guardrail policy violations grouped by reason",
 	}, []string{"reason"})
+	WebResearchRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "webresearch_requests_total",
+		Help: "Total web research requests grouped by tier",
+	}, []string{"tier"})
+	WebResearchProviderLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "webresearch_provider_latency_seconds",
+		Help:    "Latency of upstream web research provider calls",
+		Buckets: []float64{0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 3, 5},
+	}, []string{"provider"})
+	WebResearchProviderErrors = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "webresearch_provider_errors_total",
+		Help: "Count of provider errors grouped by provider and stage",
+	}, []string{"provider", "stage"})
+	WebResearchProviderHealth = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "webresearch_provider_health",
+		Help: "Provider availability gauge (1=available,0=cooldown)",
+	}, []string{"provider"})
+	WebResearchProviderQuota = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "webresearch_provider_quota",
+		Help: "Quota information reported by upstream providers",
+	}, []string{"provider", "metric"})
+	WebResearchCacheHits = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "webresearch_cache_access_total",
+		Help: "Redis archive cache access results",
+	}, []string{"result"})
+	WebResearchArchiveDocs = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "webresearch_archive_documents",
+		Help: "Number of documents stored in the web research archive",
+	})
 
 	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "llm_generation_tokens_per_second",
@@ -330,6 +359,13 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			PlannerEscalations,
 			PlannerCriticRevisions,
 			GuardrailViolations,
+			WebResearchRequests,
+			WebResearchProviderLatency,
+			WebResearchProviderErrors,
+			WebResearchProviderHealth,
+			WebResearchProviderQuota,
+			WebResearchCacheHits,
+			WebResearchArchiveDocs,
 			LLMTokenRate,
 			LLMGenerationLatency,
 			LLMSpecAcceptance,

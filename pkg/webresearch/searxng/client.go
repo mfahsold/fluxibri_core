@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 )
 
@@ -81,6 +82,7 @@ func (c *Client) Search(ctx context.Context, query string, opts webresearch.Sear
 		return nil, fmt.Errorf("searxng: request failed: %w", err)
 	}
 	defer resp.Body.Close()
+	recordSearxQuota(resp.Header)
 	if resp.StatusCode >= http.StatusBadRequest {
 		return nil, fmt.Errorf("searxng: unexpected status %d", resp.StatusCode)
 	}
@@ -125,4 +127,25 @@ func (r response) toResults() []webresearch.SearchResult {
 		})
 	}
 	return results
+}
+
+func recordSearxQuota(header http.Header) {
+	if metrics.WebResearchProviderQuota == nil || header == nil {
+		return
+	}
+	set := func(metric, value string) {
+		if strings.TrimSpace(value) == "" {
+			return
+		}
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			metrics.WebResearchProviderQuota.WithLabelValues("searxng", metric).Set(v)
+		}
+	}
+	set("rate_remaining", header.Get("X-RateLimit-Remaining"))
+	set("rate_limit", header.Get("X-RateLimit-Limit"))
+	if retry := header.Get("Retry-After"); strings.TrimSpace(retry) != "" {
+		if v, err := strconv.ParseFloat(retry, 64); err == nil {
+			metrics.WebResearchProviderQuota.WithLabelValues("searxng", "retry_after_seconds").Set(v)
+		}
+	}
 }

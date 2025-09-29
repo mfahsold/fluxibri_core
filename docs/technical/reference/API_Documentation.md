@@ -1,7 +1,7 @@
 ---
 title: "API Documentation"
 summary: Complete API reference for Fluxibri Core gRPC services and REST endpoints.
-updated: 2025-10-02
+updated: 2025-10-09
 ---
 
 # API Documentation
@@ -88,7 +88,7 @@ GUARDRAIL_EVAL_HOOKS=false
 
 #### Planner Tool: `web.research`
 
-Fluxibri exposes a planner tool named `web.research` behind the feature flag `WEB_RESEARCH_ENABLED`. When enabled, the orchestrator augments retrieval results with Brave/SearxNG snippets if the primary store returns thin context (see `docs/technical/plans/Web_Research_MVP_Plan.md`).
+Fluxibri exposes a planner tool named `web.research` behind the feature flag `WEB_RESEARCH_ENABLED`. When enabled, the orchestrator augments retrieval results with Brave/SearxNG snippets if the primary store returns thin context (see `docs/technical/plans/Web_Research_MVP_Plan.md`). Focus-mode snippets are cached in a Warp-backed store with TTL/deduplication so healthy turns can reuse fresh context without hitting upstream quotas.
 
 - **Status:** behind feature flag `WEB_RESEARCH_ENABLED` (default `false`).
 - **Inputs:**
@@ -100,11 +100,18 @@ Fluxibri exposes a planner tool named `web.research` behind the feature flag `WE
 - **Outputs:**
   - `snippets` – array of `{text, sentence_window, score, citation}`.
   - `sources` – metadata with canonical URL, title, author, `datePublished`, license hints.
-  - `provider_metrics` – per-provider latency, cache hit flags, quota usage.
+  - `provider_metrics` – per-provider latency, cache hit flags, quota usage, and cooldown hints.
+  - `cache` – Warp archive metadata (`stored_at`, `tier`, `ttl_seconds`).
   - `tier_used` and `fallbacks` (e.g., Brave→SearxNG).
 - **Failure modes:**
   - `robots_blocked` – indicates the fetcher respected `robots.txt` and skipped a URL.
   - `quota_exhausted` – provider-specific quotas reached; planner should retry later or degrade to cached snippets.
+  - `provider_unhealthy` – all live providers are cooling down; planner skips live fetches and relies on the archive.
+- **Manual smoke tests:**
+  1. `fluxibri tools web-research --query "fluxibri roadmap" --tier balanced --lang en-US --json` (twice). First run should return live snippets (`mode:"live"`), second run should hit the Warp cache (`cache.ttl_seconds` present, `webresearch_cache_access_total{result="hit"}` increments).
+  2. Repeat the command with `--tier cheap` and `--tier max_fidelity`; verify snippet counts (≤3 for `cheap`, `max_fidelity` retains focus-mode sentences) and Prometheus counters `webresearch_provider_latency_seconds` / `webresearch_provider_quota` update per tier.
+  3. Temporarily unset `BRAVE_API_KEY` (or set an invalid value) and rerun the query; the CLI should report a fallback to SearxNG, and `webresearch_provider_health{provider="brave"}` should drop to `0` during cooldown.
+  4. Inspect the archive directory referenced by `WEB_RESEARCH_WARP_PATH`; ensure a `.warp.mp4` file and manifest exist, then confirm snippets surface via `fluxibri tools web-research --tier balanced --dry-run --json` even after disabling network access.
 - **CLI preview:** `fluxibri tools web-research --query "climate neutral data centers" --tier balanced --lang en-US --dry-run --json` emits a dry-run context pack. Drop `--dry-run` to execute the live pipeline when the feature flag is enabled.
 
 If the optional REST surface is enabled in Phase 3, it will appear under `POST /v1/tools/web-research` mirroring the CLI contract and returning the context pack as JSON.

@@ -6,10 +6,12 @@ package researcher
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch/ranker"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,55 +24,74 @@ func (s searchStub) Search(context.Context, string, webresearch.SearchOpts) ([]w
 	return s.results, s.err
 }
 
+func (searchStub) Name() string { return "stub" }
+
 type fetchStub struct{ body []byte }
 
 func (f fetchStub) Fetch(context.Context, string) ([]byte, string, webresearch.HTTPMeta, error) {
 	return f.body, "https://example.com/article", webresearch.HTTPMeta{StatusCode: 200}, nil
 }
 
-type extractStub struct {
-	doc webresearch.Document
-}
+type extractStub struct{ doc webresearch.Document }
 
 func (e extractStub) Extract(context.Context, []byte, string) (webresearch.Document, error) {
 	return e.doc, nil
 }
 
-type ingestStub struct {
-	items []webresearch.IngestItem
+type archiveStub struct {
+	packs []webresearch.ContextPack
 }
 
-func (i *ingestStub) Ingest(ctx context.Context, item webresearch.IngestItem) error {
-	i.items = append(i.items, item)
+func (a *archiveStub) Store(ctx context.Context, query string, pack webresearch.ContextPack) error {
+	a.packs = append(a.packs, pack)
 	return nil
 }
 
-func TestDefaultResearcher(t *testing.T) {
+func (a *archiveStub) Search(ctx context.Context, query string, limit int) ([]webresearch.Document, error) {
+	return nil, nil
+}
+
+func TestDefaultResearcherStoresPack(t *testing.T) {
 	published := time.Date(2025, 3, 4, 5, 6, 7, 0, time.UTC)
-	ing := &ingestStub{}
+	arch := &archiveStub{}
 	r := &DefaultResearcher{
 		Providers:           []webresearch.SearchProvider{searchStub{results: []webresearch.SearchResult{{URL: "https://example.com/article", Title: "Example"}}}},
 		Fetcher:             fetchStub{body: []byte("<html>")},
-		Extractor:           extractStub{doc: webresearch.Document{URL: "https://example.com/article", Title: "Example", Content: "Fluxibri launches web research", PublishedAt: &published}},
-		Ranker:              simpleRankerStub{},
+		Extractor:           extractStub{doc: webresearch.Document{Title: "Example", Content: "Fluxibri launches web research module", PublishedAt: &published}},
+		Ranker:              rankerSimple{},
+		Reranker:            ranker.BM25Reranker{Ranker: rankerSimple{}},
+		Archive:             arch,
 		MaxFetchPerProvider: 5,
 		MaxSnippets:         3,
-		Ingestor:            ing,
 	}
-	pack, err := r.Research(context.Background(), "fluxibri web research", 2)
+	pack, err := r.Research(context.Background(), webresearch.QueryRequest{Query: "fluxibri web research", TopK: 2, Tier: "balanced"})
 	require.NoError(t, err)
 	require.Len(t, pack.Snippets, 1)
 	require.Equal(t, "Example", pack.Citations[0].Title)
-	require.Equal(t, "live", pack.Notes["mode"])
-	require.Len(t, ing.items, 1)
+	require.Equal(t, "balanced", pack.Notes["tier"])
+	require.Len(t, arch.packs, 1)
 }
 
-type simpleRankerStub struct{}
+type rankerSimple struct{}
 
-func (simpleRankerStub) RankBM25(_ string, docs []webresearch.Document) []webresearch.ScoredDocument {
+func (rankerSimple) RankBM25(_ string, docs []webresearch.Document) []webresearch.ScoredDocument {
 	out := make([]webresearch.ScoredDocument, len(docs))
 	for i, d := range docs {
 		out[i] = webresearch.ScoredDocument{Doc: d, Score: float32(len(d.Title)), Rank: i + 1}
 	}
 	return out
+}
+
+func TestProviderHealthCooldown(t *testing.T) {
+	r := &DefaultResearcher{
+		Providers: []webresearch.SearchProvider{searchStub{}},
+	}
+	r.providerState = make(map[string]*providerState)
+	for i := 0; i < providerFailureThreshold; i++ {
+		r.recordFailure("stub", errors.New("boom"))
+	}
+	statuses := r.ProviderHealth()
+	require.Len(t, statuses, 1)
+	require.Equal(t, "stub", statuses[0].Name)
+	require.False(t, statuses[0].Available)
 }

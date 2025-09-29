@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 )
 
@@ -103,6 +104,7 @@ func (c *Client) Search(ctx context.Context, query string, opts webresearch.Sear
 		return nil, fmt.Errorf("brave: request failed: %w", err)
 	}
 	defer resp.Body.Close()
+	recordBraveQuota(resp.Header)
 	if resp.StatusCode >= http.StatusBadRequest {
 		return nil, fmt.Errorf("brave: unexpected status %d", resp.StatusCode)
 	}
@@ -186,4 +188,26 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+func recordBraveQuota(header http.Header) {
+	if metrics.WebResearchProviderQuota == nil || header == nil {
+		return
+	}
+	set := func(metric, value string) {
+		if strings.TrimSpace(value) == "" {
+			return
+		}
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			metrics.WebResearchProviderQuota.WithLabelValues("brave", metric).Set(v)
+		}
+	}
+	set("subscription_remaining", header.Get("X-Subscription-Remaining"))
+	set("subscription_limit", header.Get("X-Subscription-Limit"))
+	set("rate_remaining", header.Get("Ratelimit-Remaining"))
+	if retry := header.Get("Retry-After"); strings.TrimSpace(retry) != "" {
+		if v, err := strconv.ParseFloat(retry, 64); err == nil {
+			metrics.WebResearchProviderQuota.WithLabelValues("brave", "retry_after_seconds").Set(v)
+		}
+	}
 }
