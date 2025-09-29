@@ -20,6 +20,26 @@ This backlog collects ideas that have not yet been prioritized.
 - ⏭️ [ ] CLSTR-05 — Publish a multi-node cluster operations guide that walks controller/worker setup, registry configuration, build coordination, and overlay networking end to end, including Raspberry Pi + GPU hybrid scenarios. *(Phase 5 · Target Week 11–12)*
 - ⏭️ [ ] CLSTR-06 — Establish feedback loops: add integration tests for register/heartbeat/discovery flows, scheduling decisions, and build coordination; spin up a canary cluster (micro/small/big) to exercise energy switching and feature flags before GA rollouts. *(Phase 6 · Target Week 12–14)*
 
+## Agent Reliability & Evaluation
+*Agents earn trust through measured, cited, and guarded outputs.*
+
+- 🚨 [ ] AGNT-01 — Stand up a reproducible agent eval harness by mirroring WebArena/VisualWebArena locally; capture success rate, step count, p95 latency, hallucination rate, and evidence coverage, and baseline current orchestrator behaviour. Exit: metrics stored in `metrics/agents/` with weekly trend jobs.
+- 🔜 [ ] AGNT-02 — Ship a minimal Planner→Executor→Critic loop for the orchestrator using ReAct-style prompts, per-step confidence logging, and a single revision pass; wire metrics into the new eval harness. Exit: feature flag `AGENT_CRITIC_ENABLED` defaulting to `false` with docs for rollout.
+- 🔜 [ ] AGNT-03 — Extend Warp-Core focus mode with sentence-level rerankers (BM25→cross-encoder), context windows capped by relevance, and evidence attribution tags (`evidence_id`) that downstream workers can quote. Exit: benchmark shows ≥15% reduction in “lost-in-the-middle” misses on internal QA set.
+- 🔜 [ ] AGNT-04 — Add Self-RAG gating: orchestrator must confirm retrieval sufficiency, retry retrieval on thin evidence, or emit an uncertainty flag; surface a confidence score in responses. Exit: responses without sources trigger a “needs more evidence” status instead of final output.
+- 🔜 [ ] AGNT-05 — Harden guardrails for tool/web agents following OWASP LLM Top 10: enforce allow/deny lists, input sanitisation, click budgets, and prompt-injection detectors; integrate WASP regression tests into CI. Exit: CI job `agent-guardrails` runs WASP suite and fails on ≥1 critical finding.
+- ⏭️ [ ] AGNT-06 — Design adaptive test-time compute policies with tiers (cheap/balanced/max-fidelity) that selectively add planning/verification steps based on detected difficulty; expose orchestrator scheduling hints. Exit: telemetry shows per-tier latency/quality trade-offs documented in PRD metrics appendix.
+- ⏭️ [ ] AGNT-07 — Define escalation and “honest fail fast” policies: criteria for big-model/MoE fallback or explicit deferral, including auditing hooks and user notifications. Exit: policy doc under `docs/ops/` plus orchestrator implementation stub returning structured escalation events.
+
+## Web Research Integration
+*Fresh context arrives only after guardrails, telemetry, and fallbacks line up.*
+
+- 🔜 [ ] WEB-01 — Phase 0 foundations: introduce `WEB_RESEARCH_*` config toggles, provider priority parsing, CLI dry-run (`fluxibri tools web-research --dry-run`), and update docs/env samples. Exit: dry-run returns mock payload, feature flag defaults to off.
+- 🔜 [ ] WEB-02 — Phase 1 MVP fetch: Brave + SearxNG clients, robots-aware fetcher, Readability + trafilatura extraction, BM25 focus-mode snippets with citations cached in Warp Store. Exit: `web.research` tool returns ≤6 cited snippets within 5 s p95 on baseline German/English queries.
+- ⏳ [ ] WEB-03 — Phase 2 quality & metrics: deploy ONNX cross-encoder reranker (CPU/GPU paths), wire Prometheus/JSONL metrics, and publish Grafana panel + alerts for quota/robots/fetch latency. Exit: reranker lifts success ≥10% on harness scenarios and dashboards show live metrics.
+- ⏭️ [ ] WEB-04 — Phase 3 orchestrator integration: planner gating, adaptive quality tiers, critic citation verification, and cache reuse with TTL invalidation. Exit: with `AGENT_CRITIC_ENABLED`, planner invokes `web.research` in ≤25% of turns while critic confirms sources; fallback/escalation policies documented.
+- ⏭️ [ ] WEB-05 — Phase 4 hardening: WASP regression suite coverage, domain allow/deny policies with audit logs, docs update (API, operator, Quickstart). Exit: WASP suite passes, allow/deny config shipped, documentation synced.
+
 ### Documentation Sync (2025-09-28)
 - [x] DOC-13 — Quickstart: fix `context_builder` invocation to `go run ./cmd/context_builder` and clarify that `devstack/up` warm the index automatically.
 - [x] DOC-14 — SmokeTests: check `pkg/docsdata/docs_index.json` (embedded) and add an optional `gen_doc_index` step for local tools; fix missing front matter in `docs/general/status/README.md`.
@@ -817,6 +837,9 @@ with a `strings.Builder` for fewer allocations. The
 - **Solar symphony scheduling** blends PV forecasts, Honey Badger mode gates, and kiosk preemption heuristics so Eco/Balanced/Performance profiles match real surplus windows.
 - Launch **memory reclamation experiments** that lean on `madvise` to drop idle model pages and highlight how much solar-powered headroom the trims unlock.
 - Shape a **LoRA adapter catalog UX** where Honey Badger advertises domain adapters, the CLI lets users pick per task, and energy heuristics rate each adapter before selection.
+- Prototype a **confidence-aware task router** that scores planner outputs and automatically escalates to larger models when risk outweighs latency/energy budgets; log refusal cases for human review.
+- Explore a **self-healing evaluator** where failed WASP/WebArena scenarios auto-generate regression prompts and seed new guardrail tests.
+- Investigate **retrieval freshness beacons** that tag documents with update timestamps and weigh them during reranking so agents prefer current sources in rapidly changing domains.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*
