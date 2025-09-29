@@ -140,6 +140,19 @@ var (
 		Name: "warp_energy_joules_total",
 		Help: "Estimated joules consumed by Warp-Core retrieval by mode",
 	}, []string{"mode"})
+	WarpGPURefineDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_gpu_refine_seconds",
+		Help:    "Latency of Warp-Core GPU refinement attempts by mode/outcome",
+		Buckets: []float64{5e-4, 1e-3, 2.5e-3, 5e-3, 1e-2, 2.5e-2, 5e-2, 0.1, 0.2, 0.5},
+	}, []string{"mode", "outcome"})
+	WarpGPURefineFallbacks = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_gpu_refine_fallback_total",
+		Help: "Count of Warp-Core GPU refine fallbacks by reason",
+	}, []string{"reason"})
+	WarpTauAdjust = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_tau_adjust_total",
+		Help: "Count of adaptive tau adjustments grouped by energy mode and direction",
+	}, []string{"energy_mode", "direction"})
 
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -257,6 +270,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpDecodeDuration,
 			WarpRefineCandidates,
 			WarpEnergyJoules,
+			WarpGPURefineDuration,
+			WarpGPURefineFallbacks,
+			WarpTauAdjust,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

@@ -22,12 +22,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/contexttree"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -57,15 +59,18 @@ type Store struct {
 	residualCodec string
 
 	refineThreshold  float32
+	tauAlpha         float32
 	candMu           sync.RWMutex
 	lastCandidates   []contexttree.Candidate
 	lastBounds       []CandidateBound
 	lastYDistances   []float32
-    lastTau          float32
+	lastTau          float32
 	candidateInflate int
 	tauAdaptive      bool
 	tauFloor         float32
 	tauScale         float32
+	energyMode       atomic.Value
+	gpuEnabled       bool
 
 	memvid       memvidAPI
 	memvidError  error
@@ -83,6 +88,50 @@ type Store struct {
 // so integration layers (e.g., retriever backends) can surface tau in energy
 // hints and logs without depending on unexported fields.
 func (s *Store) LastTau() float32 { return s.lastTau }
+
+// SetEnergyMode records the latest energy mode so adaptive logic can respond to
+// power budgets (e.g., skipping GPU refinement in eco modes).
+func (s *Store) SetEnergyMode(mode string) {
+	if s == nil {
+		return
+	}
+	s.energyMode.Store(strings.ToLower(strings.TrimSpace(mode)))
+}
+
+func (s *Store) currentEnergyMode() string {
+	if s == nil {
+		return ""
+	}
+	if v := s.energyMode.Load(); v != nil {
+		if mode, ok := v.(string); ok {
+			return mode
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+}
+
+func (s *Store) currentEnergyModeLabel() string {
+	mode := s.currentEnergyMode()
+	if mode == "" {
+		return "unknown"
+	}
+	return mode
+}
+
+func (s *Store) shouldUseGPU() bool {
+	if s == nil {
+		return false
+	}
+	if !s.gpuEnabled || !s.memvidUsed || s.memvid == nil {
+		return false
+	}
+	switch s.currentEnergyMode() {
+	case "eco", "battery", "low", "powersave":
+		return false
+	default:
+		return true
+	}
+}
 
 type memvidAPI interface {
 	Build() error
@@ -175,7 +224,7 @@ func DefaultBuildOptions(path string) BuildOptions {
 		VideoPath:    video,
 		SegmentDir:   segments,
 		IndexPath:    indexPath,
-		EnableMemvid: true,
+		EnableMemvid: envBoolDefault("WARP_MP4_ENABLED", true),
 		WarmCache:    false,
 	}
 }
@@ -215,6 +264,39 @@ func parseEnvInt(key string, def int) int {
 		return n
 	}
 	return def
+}
+
+func parseEnvFloat32(key string, def float32) float32 {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return def
+	}
+	if f, err := strconv.ParseFloat(v, 32); err == nil {
+		return float32(f)
+	}
+	return def
+}
+
+func envBoolDefault(key string, def bool) bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	if v == "" {
+		return def
+	}
+	switch v {
+	case "1", "true", "yes", "on", "enable", "enabled":
+		return true
+	case "0", "false", "no", "off", "disable", "disabled":
+		return false
+	default:
+		return def
+	}
+}
+
+func clampTauAlpha(val float32) float32 {
+	if val <= 0 || val > 1 {
+		return 0.3
+	}
+	return val
 }
 
 func maxInt(a, b int) int {
@@ -329,6 +411,10 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		yIndexNList:      indexCfg.NList,
 		yIndexNProbe:     indexCfg.NProbe,
 	}
+	store.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
+	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true)
+	store.gpuEnabled = envBoolDefault("CUDA_ENABLED", opts.EnableMemvid)
+	store.SetEnergyMode(os.Getenv("ENERGY_MODE"))
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
 	// Optional: attach a Redis-backed cache for summaries/leaves
@@ -895,18 +981,35 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	}
 	yq, _, _, queryResidual := s.projectComponentsWithResidual(query)
 	leafCands := s.tree.Candidates(yq, k, s.refineThreshold)
-	if s.refineThreshold > 0 {
+	distances := make([]float32, 0, len(leafCands))
+	for _, cand := range leafCands {
+		if len(cand.Tokens) == 0 {
+			continue
+		}
+		distances = append(distances, cand.Distance)
+	}
+	originalFlags := make([]bool, len(leafCands))
+	for i := range leafCands {
+		originalFlags[i] = leafCands[i].ShouldRefine
+		leafCands[i].ShouldRefine = false
+	}
+	tauNow := s.adjustTau(distances, queryResidual)
+	if tauNow > 0 {
 		for i := range leafCands {
+			need := originalFlags[i]
 			if len(leafCands[i].Tokens) == 0 {
+				leafCands[i].ShouldRefine = need
 				continue
 			}
 			budget := queryResidual + s.maxResidualForTokens(leafCands[i].Tokens)
-			if budget <= 0 {
-				continue
+			if budget > 0 && leafCands[i].Distance+budget > tauNow {
+				need = true
 			}
-			if leafCands[i].Distance+budget > s.refineThreshold {
-				leafCands[i].ShouldRefine = true
-			}
+			leafCands[i].ShouldRefine = need
+		}
+	} else {
+		for i := range leafCands {
+			leafCands[i].ShouldRefine = originalFlags[i]
 		}
 	}
 	s.recordCandidates(leafCands, queryResidual)
@@ -976,6 +1079,99 @@ func (s *Store) recordCandidates(c []contexttree.Candidate, queryResidual float3
 	defer s.candMu.Unlock()
 	s.lastCandidates = append([]contexttree.Candidate(nil), c...)
 	s.lastBounds = s.computeCandidateBoundsLocked(c, queryResidual)
+}
+
+func (s *Store) adjustTau(distances []float32, queryResidual float32) float32 {
+	if s == nil {
+		return 0
+	}
+	if len(distances) == 0 {
+		s.candMu.Lock()
+		s.lastYDistances = nil
+		s.lastTau = s.refineThreshold
+		s.candMu.Unlock()
+		return s.refineThreshold
+	}
+	if !s.tauAdaptive {
+		s.candMu.Lock()
+		s.lastYDistances = append([]float32(nil), distances...)
+		s.lastTau = s.refineThreshold
+		s.candMu.Unlock()
+		return s.refineThreshold
+	}
+	n := float64(len(distances))
+	var sum, sumsq, maxVal float64
+	for _, d := range distances {
+		val := float64(d)
+		sum += val
+		sumsq += val * val
+		if val > maxVal {
+			maxVal = val
+		}
+	}
+	mean := sum / n
+	variance := sumsq/n - mean*mean
+	if variance < 0 {
+		variance = 0
+	}
+	std := math.Sqrt(variance + 1e-9)
+	base := mean + float64(queryResidual)
+	dynamic := base + float64(s.tauScale)*std
+	upper := maxVal + float64(queryResidual) + std
+	if upper > 0 && dynamic > upper {
+		dynamic = upper
+	}
+	energyMode := s.currentEnergyMode()
+	switch energyMode {
+	case "performance":
+		dynamic *= 0.88
+	case "eco", "battery", "low", "powersave":
+		dynamic *= 1.12
+	}
+	if dynamic < float64(s.tauFloor) {
+		dynamic = float64(s.tauFloor)
+	}
+	alpha := float64(s.tauAlpha)
+	if alpha <= 0 || alpha > 1 {
+		alpha = 0.3
+	}
+	s.candMu.Lock()
+	prev := float64(s.refineThreshold)
+	if prev <= 0 {
+		prev = float64(s.tauFloor)
+	}
+	newTau := (1-alpha)*prev + alpha*dynamic
+	deltaLimit := math.Max(prev*0.35, 0.02)
+	diff := newTau - prev
+	if diff > deltaLimit {
+		newTau = prev + deltaLimit
+	} else if diff < -deltaLimit {
+		newTau = prev - deltaLimit
+	}
+	if newTau < float64(s.tauFloor) {
+		newTau = float64(s.tauFloor)
+	}
+	direction := "steady"
+	if math.Abs(newTau-prev) > 0.003 {
+		if newTau < prev {
+			direction = "tighten"
+		} else {
+			direction = "relax"
+		}
+	}
+	newTauF := float32(newTau)
+	s.refineThreshold = newTauF
+	s.lastTau = newTauF
+	s.lastYDistances = append([]float32(nil), distances...)
+	s.candMu.Unlock()
+	label := energyMode
+	if label == "" {
+		label = "unknown"
+	}
+	if direction != "steady" {
+		metrics.WarpTauAdjust.WithLabelValues(label, direction).Inc()
+	}
+	return newTauF
 }
 
 func (s *Store) appendFallbackCandidate(c contexttree.Candidate, queryResidual float32) {
@@ -1131,6 +1327,7 @@ func (s *Store) SetRefineThreshold(threshold float32) {
 		threshold = 0
 	}
 	s.refineThreshold = threshold
+	s.lastTau = threshold
 }
 
 // RefineThreshold returns the currently configured refinement threshold.
@@ -1261,6 +1458,10 @@ func Load(path string) (*Store, error) {
 		yIndexNProbe:     ds.YIndexNProbe,
 		residualCodec:    ds.ResidualCodec,
 	}
+	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
+	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)
+	s.gpuEnabled = envBoolDefault("CUDA_ENABLED", ds.UseMemvid)
+	s.SetEnergyMode(os.Getenv("ENERGY_MODE"))
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
 	}
@@ -1322,39 +1523,39 @@ func Load(path string) (*Store, error) {
 // attachContextCacheFromEnv wires a Redis read-through cache into the
 // context tree when enabled via environment variables.
 func (s *Store) attachContextCacheFromEnv() {
-    if s == nil || s.tree == nil {
-        return
-    }
-    if os.Getenv("CTX_CACHE_REDIS") != "1" {
-        return
-    }
-    host := os.Getenv("REDIS_RS_HOST")
-    if host == "" {
-        host = os.Getenv("REDIS_HOST")
-        if host == "" {
-            host = "localhost"
-        }
-    }
-    port := os.Getenv("REDIS_RS_PORT")
-    if port == "" {
-        port = os.Getenv("REDIS_PORT")
-        if port == "" {
-            port = "6379"
-        }
-    }
-    addr := host + ":" + port
-    rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
-    ttl := time.Duration(0)
-    if v := os.Getenv("CTX_CACHE_TTL"); v != "" {
-        if d, err := time.ParseDuration(v); err == nil {
-            ttl = d
-        }
-    }
-    cache := contexttree.NewRedisCache(rdb, "ctx:", ttl)
-    s.tree.WithCache(cache)
-    if os.Getenv("CTX_CACHE_WARM") == "1" {
-        s.tree.WarmCache()
-    }
+	if s == nil || s.tree == nil {
+		return
+	}
+	if os.Getenv("CTX_CACHE_REDIS") != "1" {
+		return
+	}
+	host := os.Getenv("REDIS_RS_HOST")
+	if host == "" {
+		host = os.Getenv("REDIS_HOST")
+		if host == "" {
+			host = "localhost"
+		}
+	}
+	port := os.Getenv("REDIS_RS_PORT")
+	if port == "" {
+		port = os.Getenv("REDIS_PORT")
+		if port == "" {
+			port = "6379"
+		}
+	}
+	addr := host + ":" + port
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+	ttl := time.Duration(0)
+	if v := os.Getenv("CTX_CACHE_TTL"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			ttl = d
+		}
+	}
+	cache := contexttree.NewRedisCache(rdb, "ctx:", ttl)
+	s.tree.WithCache(cache)
+	if os.Getenv("CTX_CACHE_WARM") == "1" {
+		s.tree.WarmCache()
+	}
 }
 
 // Decode reconstructs the embedding at id.

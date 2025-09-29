@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 type cudaSegments interface {
@@ -29,12 +30,19 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 	if len(ids) == 0 {
 		return nil, true, nil
 	}
+	if !s.shouldUseGPU() {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("energy_mode").Inc()
+		out, err := s.Refine(query, ids, k)
+		return out, false, err
+	}
 	if s.cbcrLocal == nil && !s.memvidUsed {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("memvid_disabled").Inc()
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
 	cudaStore, ok := s.memvid.(cudaSegments)
 	if !ok {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("cuda_store_missing").Inc()
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
@@ -54,6 +62,7 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 	if len(cbcrPairs) == 0 {
 		if fetchErr != nil {
 			logging.Logger.Sugar().Warnw("warpstore gpu refine fallback", "error", fetchErr)
+			metrics.WarpGPURefineFallbacks.WithLabelValues("residual_fetch_error").Inc()
 		}
 		out, fallbackErr := s.Refine(query, ids, k)
 		if fallbackErr != nil {
@@ -95,6 +104,7 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		scored = append(scored, pair{id: id, d: d2})
 	}
 	if len(scored) == 0 {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("no_candidates").Inc()
 		out, fallbackErr := s.Refine(query, ids, k)
 		if fallbackErr != nil {
 			if fetchErr != nil {

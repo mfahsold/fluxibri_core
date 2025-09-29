@@ -90,9 +90,9 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - [x] RET-10 — Threshold-based fallback to RediSearch when Warp latency exceeds `WARP_MAX_LATENCY_MS` or results < `WARP_MIN_RESULTS` (toggle `WARP_FALLBACK_REDIS`). (2025-09-28)
   - [ ] Add CGO bindings to the Rust/C Memvid decoder and gate GPU acceleration behind `CUDA_ENABLED`.
   - [x] Stream Y-only index snapshots to disk and collect parity hashes for segment verification during load (2025-09-24).
-  - [ ] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`).
+  - [x] FND-01 — Ship container/runtime prerequisites (FFmpeg + CUDA base image) and expose `WARP_MP4_ENABLED`/`CUDA_ENABLED` flags (see `plans/Warp_Core_MP4_GPU_Acceleration_Plan.md`). (2025-09-29) — Warp-Core build/load now honours both env toggles and disables memvid/GPU paths when they are unset.
   - [x] ENC-01 — Build the pure-Go 4:2:0 frame builder and land the backend interface so MP4 muxing can plug in. (2025-09-30)
-  - [ ] DEC-04 — Finalise nvJPEG/CuFFT refinement: stream Cb/Cr shards into GPU memory, compare p95 latency vs. CPU fallback, and surface `warp_gpu_refine_seconds_bucket` metrics.
+  - [ ] DEC-04 — Finalise nvJPEG/CuFFT refinement: stream Cb/Cr shards into GPU memory, compare p95 latency vs. CPU fallback, and surface `warp_gpu_refine_seconds_bucket` metrics. *(Telemetry in place; fast-path decode still pending.)*
 
 - **Phase 2 – Context selection and compression**
   - [x] Populate leaf-level Y summaries plus nearest-leaf retrieval in `pkg/contexttree` to prepare refined lookups (2025-09-24).
@@ -107,7 +107,7 @@ Status 2025-09-25: All-intra shard encoding now lands NV12 → MP4/AV1 via FFmpe
   - [ ] RAG-02 — Integrate a simple Graph‑RAG planner (`deepresearch.Planner`) that can trigger multi‑hop retrieval (call retriever multiple times with narrowed queries; aggregate context).
   - [ ] RERANK-01 — Add Cross‑Encoder reranking pass for Top‑N Warp/Memvid hits behind a feature flag; expose latency/energy deltas in metrics.
   - [ ] SUM-01 — Session summariser that periodically compacts chat history into a context‑tree node and trims KV growth.
-  - [ ] TAU-02 — Adaptive τ gating: derive thresholds from Y-distance variance + energy hints, log `warp_tau_adjust_total`, and fall back to CPU refine when GPU budgets are tight.
+  - [x] TAU-02 — Adaptive τ gating: derive thresholds from Y-distance variance + energy hints, log `warp_tau_adjust_total`, and fall back to CPU refine when GPU budgets are tight. (2025-09-29) — Store auto-tunes τ per query, emits the new metric, and skips GPU refine in eco/low-power modes.
 
 - **Phase 3 – KV-cache management and prompt routing**
   - [ ] Expose a `PrefillKV` helper that streams retrieved blocks into model caches with eviction policies per session.
