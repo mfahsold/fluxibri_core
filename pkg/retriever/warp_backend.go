@@ -31,6 +31,7 @@ type warpBackend struct {
 	useTree          bool
 	refineAuto       bool
 	autoRefineMargin float32
+	tauOverride      float32
 }
 
 func newWarpBackend() Backend {
@@ -74,7 +75,7 @@ func newWarpBackend() Backend {
 	}
 
 	emb := embedding.NewPhiMini(embedding.DefaultEndpoint).Encode
-	return &warpBackend{
+	backend := &warpBackend{
 		store:            store,
 		embed:            emb,
 		refineEnabled:    refine,
@@ -83,10 +84,15 @@ func newWarpBackend() Backend {
 		refineAuto:       refineAuto,
 		autoRefineMargin: margin,
 	}
+	if refine {
+		backend.tauOverride = store.LastTau()
+	}
+	return backend
 }
 
 func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 	startAll := time.Now()
+	b.refreshDynamicTau()
 	vec, err := b.embed(query)
 	if err != nil {
 		return nil, err
@@ -138,6 +144,9 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	if candCount == 0 {
+		candCount = len(ids)
 	}
 	if b.refineAuto && !refined && len(ids) > 0 {
 		if b.shouldRefine(vec, ids) {
@@ -204,6 +213,17 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 		}
 	}
 	took := time.Since(startAll)
+	logging.Logger.Sugar().Debugw("warp search summary",
+		"latency_ms", took.Milliseconds(),
+		"refined", refined,
+		"candidates", candCount,
+		"gpu_attempted", gpuAttempted,
+		"gpu_used", gpuUsed,
+		"tau", b.store.LastTau(),
+		"energy_mode", energy.Mode,
+		"joules", energy.Joules,
+		"result_count", len(res),
+	)
 	if fallback && ((maxLatencyMs > 0 && took.Milliseconds() > int64(maxLatencyMs)) || (minResults > 0 && len(res) < minResults)) {
 		logging.Logger.Sugar().Infow("warp fallback to redis", "took_ms", took.Milliseconds(), "have", len(res), "need", minResults)
 		rb := newRedisBackend()
@@ -213,6 +233,38 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 		// if fallback fails, continue with current result
 	}
 	return &SearchResult{Documents: res, Energy: energy}, nil
+}
+
+func (b *warpBackend) refreshDynamicTau() {
+	if b == nil || b.store == nil {
+		return
+	}
+	raw := strings.TrimSpace(os.Getenv("WARP_REFINE_THRESHOLD"))
+	if raw == "" {
+		return
+	}
+	val, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return
+	}
+	tau := float32(val)
+	if tau <= 0 {
+		return
+	}
+	if almostEqual32(tau, b.tauOverride) {
+		return
+	}
+	b.store.SetRefineThreshold(tau)
+	b.tauOverride = tau
+	logging.Logger.Sugar().Debugw("warp tau override applied", "tau", tau)
+}
+
+func almostEqual32(a, b float32) bool {
+	diff := a - b
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff <= 1e-4
 }
 
 func (b *warpBackend) shouldRefine(query []float32, ids []int) bool {

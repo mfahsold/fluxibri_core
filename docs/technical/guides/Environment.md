@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-28
+updated: 2025-09-29
 ---
 _A humble hummingbird ushers us in._
 
@@ -367,6 +367,10 @@ before running Quickstart or `fluxibri up` (or export
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
 | `LLAMA_GPU_LAYERS`          | Number of model layers to offload to the GPU (`0` keeps everything on CPU)                                                  |
+| `LLAMA_ARG_MODEL_DRAFT`     | Optional GGUF path for the speculative decoding draft model. When unset, llama-server skips drafts entirely.                |
+| `LLAMA_ARG_DRAFT_MAX`       | Maximum tokens produced per speculative decoding step (leaves llama.cpp default when empty).                                |
+| `LLAMA_ARG_DRAFT_MIN`       | Minimum tokens per speculative decoding step (default `0`).                                                                  |
+| `LLAMA_ARG_DRAFT_P_MIN`     | Minimum acceptance probability for speculative tokens (default `0.80`).                                                      |
 | `ONNX_MODEL_PATH`           | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx`) |
 | `ONNX_MODEL_REPO`           | Hugging Face repo with the ONNX weights (default `microsoft/Phi-3-mini-4k-instruct-onnx`)                                    |
 | `ORCHESTRATOR_ADDR`         | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`)                                     |
@@ -410,6 +414,27 @@ overriding the endpoint.
 The retriever service itself listens on `RETRIEVER_PORT`.
 When `fluxibri up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
+
+### Prompt and retrieval toggles
+
+| Variable | Description |
+| -------- | ----------- |
+| `PROMPT_PREPROCESSOR` | When set to `1`, the orchestrator runs the prompt preprocessor before each request. It canonicalises the question, emits sub-tasks and guidance, and appends the plan to the final prompt. |
+| `FOCUS_MODE_SENTENCES` | Enable sentence-level Focus Mode (`1`) so the orchestrator keeps only the highest scoring sentences from each document. |
+| `FOCUS_MODE_MAX_SENTENCES` | Upper bound for sentences per document when Focus Mode is active (default `3`, valid range `1–8`). |
+| `RERANK_ENABLE` | Set to `1` to invoke the cross-encoder reranker when multiple snippets are returned. Falls back to lexical overlap when disabled or on error. |
+| `RERANK_PROVIDER` | Choose the reranker backend. Use `overlap` (default) for heuristic ordering or `llama-server` to call `${LLAMA_SERVER_ENDPOINT}/v1/rerank`. |
+
+### Web research providers
+
+| Variable | Description |
+| -------- | ----------- |
+| `WEB_RESEARCH_ENABLED` | Toggle (`1`) that lets the planner call the experimental web research pipeline for fresh context. |
+| `BRAVE_API_KEY` | API key for the Brave Search integration. Required when Brave is the primary provider. |
+| `BRAVE_SEARCH_FRESHNESS` | Freshness window passed to Brave (for example `past_day`, `past_week`). |
+| `BRAVE_SEARCH_COUNTRY` | Two-letter country code that biases Brave Search results (`US`, `DE`, etc.). |
+| `SEARXNG_ENDPOINT` | Base URL of the SearxNG fallback instance (e.g. `https://search.example.com`). |
+| `SEARXNG_API_KEY` | Optional SearxNG token when the endpoint enforces per-client authentication. |
 
 ## Monitoring
 

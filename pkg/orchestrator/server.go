@@ -179,7 +179,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	}
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
-	s.promptTuner = newPromptTuner()
+	s.promptTuner = newPromptTuner(rdb)
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -263,6 +263,9 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 	cancel()
 	if err != nil {
 		return nil, err
+	}
+	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
+		s.verifyState.observeRetrieval(energy)
 	}
 	docs := resp.GetResults()
 	if allowTranslate && len(docs) == 0 && translate != nil {
@@ -676,7 +679,7 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 	})
 }
 
-func (s *Server) selfVerify(sessionID, answer, variant string) {
+func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	if s == nil || s.sessionMem == nil {
 		return
 	}
@@ -687,18 +690,18 @@ func (s *Server) selfVerify(sessionID, answer, variant string) {
 	docs, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
-		s.recordVerificationFeedback(variant, 0)
+		s.recordVerificationFeedback(variant, role, 0)
 		return
 	}
 	count := len(docs)
-	s.recordVerificationFeedback(variant, count)
+	s.recordVerificationFeedback(variant, role, count)
 	if count == 0 {
 		return
 	}
 	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
 }
 
-func (s *Server) recordVerificationFeedback(variant string, documents int) {
+func (s *Server) recordVerificationFeedback(variant, role string, documents int) {
 	if variant == "" {
 		variant = "default"
 	}
@@ -710,7 +713,7 @@ func (s *Server) recordVerificationFeedback(variant string, documents int) {
 		s.verifyState.record(documents)
 	}
 	if s.promptTuner != nil {
-		s.promptTuner.Record(variant, documents)
+		s.promptTuner.Record(role, variant, promptFeedback{Docs: documents})
 	}
 }
 
@@ -1028,12 +1031,17 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
+	tuningRole := "chat"
 	variant := promptVariant{Name: "default"}
 	if s.promptTuner != nil {
-		variant = s.promptTuner.Select()
+		variant = s.promptTuner.Select(tuningRole)
 		if variant.Name == "" {
 			variant.Name = "default"
 		}
+	}
+	workerRole := strings.TrimSpace(variant.RoleHint)
+	if workerRole == "" {
+		workerRole = tuningRole
 	}
 	preparedQuery, plan := s.preprocessPrompt(query, "chat")
 	docs, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
@@ -1057,13 +1065,23 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	jobID := uuid.NewString()
 	mode := s.CurrentMode()
 	backend := s.selectBackend(mode)
+	if vb := strings.TrimSpace(variant.BackendHint); vb != "" {
+		backend = vb
+	}
 	j := job{
 		JobID:         jobID,
 		Prompt:        promptText,
 		Timeout:       int(s.JobTimeout.Seconds()),
 		PreferBackend: backend,
+		Role:          workerRole,
 	}
-	node := s.SelectWorker("", backend)
+	if temp := variant.Temperature; temp > 0 {
+		j.Temperature = temp
+	}
+	if len(variant.Adapters) > 0 {
+		j.Adapters = append([]string(nil), variant.Adapters...)
+	}
+	node := s.SelectWorker(workerRole, backend)
 	queue, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("rag enqueue failed",
@@ -1116,7 +1134,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if sessionID != "" && s.sessionMem != nil {
 		go s.sessionMem.store(context.Background(), sessionID, query, answer, retrievedOriginal)
 		if selfVerifyEnabled() {
-			go s.selfVerify(sessionID, answer, variant.Name)
+			go s.selfVerify(sessionID, answer, variant.Name, tuningRole)
 		}
 	}
 	return &pb.QueryResponse{AnswerText: strings.TrimSpace(answer), RetrievedDocs: retrieved, SessionId: sessionID}, nil
