@@ -17,6 +17,7 @@ func TestWriteLocalEnv(t *testing.T) {
 	dir := t.TempDir()
 	os.Setenv("HOME", dir)
 	t.Cleanup(func() { os.Unsetenv("HOME") })
+	t.Setenv("FLUXIBRI_REPO_ROOT", dir)
 
 	llamaFlags = func() (string, string, error) { return "-I.", "-L.", nil }
 	writeONNXEnv = func() error {
@@ -59,6 +60,7 @@ func TestWriteLlamaEnvTrimColon(t *testing.T) {
 		t.Fatalf("chdir: %v", err)
 	}
 	t.Cleanup(func() { os.Chdir(cwd) })
+	t.Setenv("FLUXIBRI_REPO_ROOT", dir)
 
 	if err := WriteLlamaEnv(); err != nil {
 		t.Fatalf("write llama env: %v", err)
@@ -87,6 +89,7 @@ func TestWriteLlamaEnvNoDir(t *testing.T) {
 		t.Fatalf("chdir: %v", err)
 	}
 	t.Cleanup(func() { os.Chdir(cwd) })
+	t.Setenv("FLUXIBRI_REPO_ROOT", dir)
 
 	if err := WriteLlamaEnv(); err != nil {
 		t.Fatalf("write llama env: %v", err)

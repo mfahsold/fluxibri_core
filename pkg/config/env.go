@@ -33,6 +33,27 @@ var dockerCommand = func(ctx context.Context, args ...string) *exec.Cmd {
 	return exec.CommandContext(ctx, "docker", args...)
 }
 
+func repoRoot() string {
+	if root := os.Getenv("FLUXIBRI_REPO_ROOT"); root != "" {
+		return root
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	dir := wd
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return wd
+		}
+		dir = parent
+	}
+}
+
 // WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
@@ -40,6 +61,7 @@ var dockerCommand = func(ctx context.Context, args ...string) *exec.Cmd {
 // before invoking this function.
 func LlamaFlags() (string, string, error) {
 	pc := strings.TrimSuffix(os.Getenv("PKG_CONFIG_PATH"), string(os.PathListSeparator))
+	root := repoRoot()
 	arch := runtime.GOARCH
 	switch arch {
 	case "x86_64":
@@ -47,7 +69,7 @@ func LlamaFlags() (string, string, error) {
 	case "aarch64":
 		arch = "arm64"
 	}
-	defaultPC := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	defaultPC := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
 	absPC, err := filepath.Abs(defaultPC)
 	if err != nil {
 		return "", "", err
@@ -109,9 +131,10 @@ func WriteLlamaEnv() error {
 	case "aarch64":
 		arch = "arm64"
 	}
-	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	root := repoRoot()
+	pcDir := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
 	// Also include BitNet stub's pkg-config directory when present
-	bitnetPC := filepath.Join("third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
+	bitnetPC := filepath.Join(root, "third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
 	absPC, err := filepath.Abs(pcDir)
 	if err != nil {
 		return err
@@ -125,10 +148,10 @@ func WriteLlamaEnv() error {
 		absBN, _ := filepath.Abs(bitnetPC)
 		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
 	}
-	if err := os.MkdirAll("local_env", 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "local_env"), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
+	return os.WriteFile(filepath.Join(root, "local_env", "llama_env.sh"), []byte(out), 0o644)
 }
 
 // CheckLlamaEnv verifies that libllama.a exists for the current architecture
@@ -136,7 +159,8 @@ func WriteLlamaEnv() error {
 // scripts/check_llama_env.sh so tests can depend on a single source.
 func CheckLlamaEnv(ctx context.Context) error {
 	arch := runtime.GOARCH
-	dir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	root := repoRoot()
+	dir := filepath.Join(root, "third_party", "llama.cpp", "build", arch)
 	lib := filepath.Join(dir, "libllama.a")
 	cpu := filepath.Join(dir, "libggml-cpu.a")
 	ggml := filepath.Join(dir, "libggml.a")
@@ -238,7 +262,7 @@ func CheckLlamaEnv(ctx context.Context) error {
 	case "aarch64":
 		pcArch = "arm64"
 	}
-	pcDir := filepath.Join("third_party", "llama.cpp", "build", pcArch, "install", "lib", "pkgconfig")
+	pcDir := filepath.Join(root, "third_party", "llama.cpp", "build", pcArch, "install", "lib", "pkgconfig")
 	env := os.Environ()
 	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
 		absPC, _ := filepath.Abs(pcDir)
@@ -253,6 +277,51 @@ func CheckLlamaEnv(ctx context.Context) error {
 	cmd.Env = env
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("llama.pc missing: %w", err)
+	}
+
+	expectedCFlags, expectedLDFlags, err := llamaFlags()
+	if err != nil {
+		return fmt.Errorf("resolve llama flags: %w", err)
+	}
+	normalize := func(s string) []string {
+		parts := strings.Fields(strings.TrimSpace(s))
+		out := make([]string, 0, len(parts))
+		for _, p := range parts {
+			if p != "" {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	missingFlags := func(have, want []string) []string {
+		set := make(map[string]struct{}, len(have))
+		for _, flag := range have {
+			set[flag] = struct{}{}
+		}
+		missing := make([]string, 0)
+		for _, flag := range want {
+			if _, ok := set[flag]; !ok {
+				missing = append(missing, flag)
+			}
+		}
+		return missing
+	}
+	haveC := normalize(os.Getenv("CGO_CFLAGS"))
+	wantC := normalize(expectedCFlags)
+	if miss := missingFlags(haveC, wantC); len(miss) > 0 {
+		return fmt.Errorf("CGO_CFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
+	}
+	haveCXX := normalize(os.Getenv("CGO_CXXFLAGS"))
+	if len(haveCXX) == 0 {
+		return fmt.Errorf("CGO_CXXFLAGS unset; regenerate local_env/llama_env.sh via scripts/setup_llama_cpp.sh --force")
+	}
+	if miss := missingFlags(haveCXX, wantC); len(miss) > 0 {
+		return fmt.Errorf("CGO_CXXFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
+	}
+	haveLD := normalize(os.Getenv("CGO_LDFLAGS"))
+	wantLD := normalize(expectedLDFlags)
+	if miss := missingFlags(haveLD, wantLD); len(miss) > 0 {
+		return fmt.Errorf("CGO_LDFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
 	}
 	return nil
 }
@@ -342,24 +411,24 @@ var envLoaded bool
 // exports the variables. Existing environment settings take precedence.
 // The function also persists CGO flags under local_env/.
 func LoadEnv() error {
-    // Honour NO_DOTENV in the same way as config.Load(): when set, skip reading
-    // .env and .env.local entirely so tests and callsites using t.Setenv or
-    // process-level overrides are not surprised by repo defaults.
-    var base, overlay map[string]string
-    if os.Getenv("NO_DOTENV") == "" {
-        var err error
-        base, err = godotenv.Read(".env")
-        if err != nil && !os.IsNotExist(err) {
-            return err
-        }
-        overlay, err = godotenv.Read(".env.local")
-        if err != nil && !os.IsNotExist(err) {
-            return err
-        }
-    }
-    if base == nil {
-        base = map[string]string{}
-    }
+	// Honour NO_DOTENV in the same way as config.Load(): when set, skip reading
+	// .env and .env.local entirely so tests and callsites using t.Setenv or
+	// process-level overrides are not surprised by repo defaults.
+	var base, overlay map[string]string
+	if os.Getenv("NO_DOTENV") == "" {
+		var err error
+		base, err = godotenv.Read(".env")
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		overlay, err = godotenv.Read(".env.local")
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if base == nil {
+		base = map[string]string{}
+	}
 	// merge base -> overlay
 	vars := map[string]string{}
 	for k, v := range base {

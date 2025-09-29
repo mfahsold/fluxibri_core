@@ -37,6 +37,14 @@ func RequireLlamaLib(t *testing.T) {
 	lib := filepath.Join(repoRoot, "third_party", "llama.cpp", "build", arch, "libllama.a")
 
 	if _, err := os.Stat(lib); err == nil {
+		wd, _ := os.Getwd()
+		if wd != repoRoot {
+			if err := os.Chdir(repoRoot); err == nil {
+				t.Cleanup(func() { _ = os.Chdir(wd) })
+			} else {
+				t.Logf("RequireLlamaEnv: failed to chdir to %s: %v", repoRoot, err)
+			}
+		}
 		return
 	}
 
@@ -78,9 +86,19 @@ func RequireLlamaEnv(t *testing.T) {
 		arch = "arm64"
 	}
 
-	_, ldflags, err := config.LlamaFlags()
+	cflags, ldflags, err := config.LlamaFlags()
 	if err != nil {
 		t.Skipf("llama flags: %v", err)
+	}
+
+	if err := os.Setenv("CGO_CFLAGS", cflags); err != nil {
+		t.Fatalf("set CGO_CFLAGS: %v", err)
+	}
+	if err := os.Setenv("CGO_CXXFLAGS", cflags); err != nil {
+		t.Fatalf("set CGO_CXXFLAGS: %v", err)
+	}
+	if err := os.Setenv("CGO_LDFLAGS", ldflags); err != nil {
+		t.Fatalf("set CGO_LDFLAGS: %v", err)
 	}
 
 	flags := os.Getenv("CGO_LDFLAGS")

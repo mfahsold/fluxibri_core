@@ -23,9 +23,13 @@ func chdirRepoRoot(t *testing.T) func() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repoRoot, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
+	repoRoot := os.Getenv("FLUXIBRI_REPO_ROOT")
+	if repoRoot == "" {
+		var err error
+		repoRoot, err = filepath.Abs("../..")
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.Chdir(repoRoot); err != nil {
 		t.Fatal(err)

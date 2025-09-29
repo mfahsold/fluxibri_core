@@ -135,6 +135,17 @@ if (( skip_llama == 0 )); then
   source local_env/llama_env.sh
   export CGO_CFLAGS_ALLOW='-f.*'
   export CGO_LDFLAGS_ALLOW='-f.*'
+
+  if ! flux_run_step "Validating llama environment" scripts/checks/check_llama_env.sh; then
+    flux_log_error "llama environment validation failed"
+    exit 1
+  fi
+
+  # The validation step can rebuild llama.cpp and regenerate env flags; reload them.
+  # shellcheck disable=SC1091
+  source local_env/llama_env.sh
+  export CGO_CFLAGS_ALLOW='-f.*'
+  export CGO_LDFLAGS_ALLOW='-f.*'
 fi
 
 if (( skip_cli == 0 )); then
