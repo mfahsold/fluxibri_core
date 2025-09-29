@@ -124,6 +124,37 @@ func TestAssemblePromptOverride(t *testing.T) {
 	}
 }
 
+func TestSelectFocusSentencesUsesQueryTokens(t *testing.T) {
+	t.Setenv("FOCUS_MODE_MAX_SENTENCES", "2")
+	query := "Explain solar battery efficiency improvements"
+	text := "General introduction. Solar panel efficiency improves with MPPT controllers. Battery thermal management prevents losses."
+	sentences := selectFocusSentences(query, text)
+	if len(sentences) != 2 {
+		t.Fatalf("expected 2 sentences, got %d", len(sentences))
+	}
+	if !strings.Contains(sentences[0], "Solar panel efficiency") {
+		t.Fatalf("expected solar efficiency sentence first, got %q", sentences[0])
+	}
+	if !strings.Contains(sentences[1], "Battery thermal management") {
+		t.Fatalf("expected battery management sentence second, got %q", sentences[1])
+	}
+}
+
+func TestRenderPromptFromDocsFocusMode(t *testing.T) {
+	t.Setenv("FOCUS_MODE_SENTENCES", "1")
+	t.Setenv("FOCUS_MODE_MAX_SENTENCES", "1")
+	os.Unsetenv("SYSTEM_PROMPT")
+	srv := &Server{}
+	docs := []*pb.Document{{DocId: "doc1", Content: "Intro sentence. Solar energy efficiency improves with better storage."}}
+	prompt := srv.renderPromptFromDocs("Explain solar energy efficiency", docs, PromptOptions{})
+	if !strings.Contains(prompt, "Solar energy efficiency improves with better storage.") {
+		t.Fatalf("focus mode sentence missing in prompt: %q", prompt)
+	}
+	if strings.Contains(prompt, "Intro sentence.") {
+		t.Fatalf("expected intro sentence trimmed, got %q", prompt)
+	}
+}
+
 func TestAssemblePromptTranslate(t *testing.T) {
 	oldTranslate := translate
 	defer func() { translate = oldTranslate }()

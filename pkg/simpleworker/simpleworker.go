@@ -109,6 +109,7 @@ type config struct {
 	llamaEndpoint string
 	maxRetries    int
 	deadStream    string
+	stopSeqs      []string
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -202,6 +203,7 @@ func loadConfig(opt Options) config {
 		llamaEndpoint: endpoint,
 		maxRetries:    cfgpkg.WorkerMaxRetries(),
 		deadStream:    cfgpkg.JobDeadLetterStream(),
+		stopSeqs:      cfgpkg.StreamStopSequences(),
 	}
 }
 
@@ -340,21 +342,22 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			logging.Logger.Sugar().Warnf("publish: %v", err)
 		}
 	}
-	opts := llmservice.GenerateOptions{
-		Threads:     cfg.threads,
-		MaxTokens:   j.MaxTokens,
-		Temperature: j.Temperature,
-		Role:        j.Role,
-	}
-	err := l.Generate(j.Prompt, opts, func(tok string) bool {
-		if jobCtx.Err() != nil {
-			return false
+	stopSeqs := cfg.stopSeqs
+	maxStopLen := 0
+	for _, seq := range stopSeqs {
+		if l := len(seq); l > maxStopLen {
+			maxStopLen = l
 		}
-		builder.WriteString(tok)
-		pubBuf.WriteString(tok)
-		emittedTokens++
+	}
+	pendingTail := ""
+	emitText := func(text string) {
+		if text == "" {
+			return
+		}
+		builder.WriteString(text)
+		pubBuf.WriteString(text)
 		needFlush := false
-		if strings.ContainsAny(tok, " \n\t.") {
+		if strings.ContainsAny(text, " \n\t.") {
 			needFlush = true
 		}
 		if !needFlush && pubBuf.Len() >= flushChars {
@@ -367,6 +370,19 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			flush()
 			lastFlush = time.Now()
 		}
+	}
+	opts := llmservice.GenerateOptions{
+		Threads:     cfg.threads,
+		MaxTokens:   j.MaxTokens,
+		Temperature: j.Temperature,
+		Role:        j.Role,
+	}
+	err := l.Generate(j.Prompt, opts, func(tok string) bool {
+		if jobCtx.Err() != nil {
+			return false
+		}
+		pendingTail += tok
+		emittedTokens++
 		logNow := time.Since(lastProgressLog) >= progressInterval
 		if !logNow && emittedTokens-lastProgressTokens >= progressTokens {
 			logNow = true
@@ -405,8 +421,50 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			lastProgressLog = time.Now()
 			lastProgressTokens = emittedTokens
 		}
+		stopIdx := -1
+		if len(stopSeqs) > 0 {
+			for _, stop := range stopSeqs {
+				if stop == "" {
+					continue
+				}
+				if idx := strings.Index(pendingTail, stop); idx >= 0 {
+					if stopIdx == -1 || idx < stopIdx {
+						stopIdx = idx
+					}
+				}
+			}
+		}
+		if stopIdx >= 0 {
+			safe := pendingTail[:stopIdx]
+			if safe != "" {
+				emitText(safe)
+			}
+			pendingTail = ""
+			if pubBuf.Len() > 0 {
+				flush()
+				lastFlush = time.Now()
+			}
+			return false
+		}
+		if maxStopLen > 0 {
+			if len(pendingTail) > maxStopLen {
+				emitLen := len(pendingTail) - maxStopLen
+				safe := pendingTail[:emitLen]
+				if safe != "" {
+					emitText(safe)
+				}
+				pendingTail = pendingTail[emitLen:]
+			}
+		} else if pendingTail != "" {
+			emitText(pendingTail)
+			pendingTail = ""
+		}
 		return true
 	})
+	if pendingTail != "" {
+		emitText(pendingTail)
+		pendingTail = ""
+	}
 	if err != nil {
 		logging.Logger.Sugar().Errorf("predict error: %v", err)
 		durationMs := time.Since(start).Milliseconds()

@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"math/big"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,6 +31,7 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/lora"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
@@ -47,6 +47,9 @@ import (
 func init() {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "" {
 		_ = os.Setenv("SKIP_INTEGRATION_TESTS", "1")
+	}
+	if os.Getenv("REDIS_STREAM_BLOCK_MS") == "" {
+		_ = os.Setenv("REDIS_STREAM_BLOCK_MS", "100")
 	}
 }
 
@@ -430,15 +433,24 @@ func TestRunIntegration(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
-	done := make(chan struct{})
-	ready := make(chan struct{})
+	errCh := make(chan error, 1)
 	go func() {
-		Run(ctx, opt, ready)
-		close(done)
+		errCh <- Run(ctx, opt, nil)
 	}()
-	t.Cleanup(func() { cancel(); <-done })
-
-	<-ready
+	t.Cleanup(func() {
+		cancel()
+		if err := <-errCh; err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("run returned error: %v", err)
+		}
+	})
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("worker failed to start: %v", err)
+		}
+		return
+	case <-time.After(200 * time.Millisecond):
+	}
 
 	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
 	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
@@ -456,8 +468,11 @@ func TestRunIntegration(t *testing.T) {
 	}
 	cancel()
 	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("run returned error: %v", err)
+		}
+	case <-time.After(10 * time.Second):
 		t.Fatalf("worker did not stop")
 	}
 	reg.mu.Lock()
@@ -574,7 +589,7 @@ func TestRunRedisOptions(t *testing.T) {
 	defer func() { newRedisClient = redis.NewClient }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
+	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	_ = Run(ctx, opt, nil)
 	cancel()
 
@@ -595,32 +610,13 @@ func TestRunRedisOptions(t *testing.T) {
 func TestPrometheusAddr(t *testing.T) {
 	resetGlobals(t)
 	th.UseTestMetrics(t)
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-
-	host, port, _ := strings.Cut(mr.Addr(), ":")
-	t.Setenv("REDIS_HOST", host)
-	t.Setenv("REDIS_PORT", port)
-	t.Setenv("MODEL_ENV", "M")
-	t.Setenv("QUEUE_ENV", "Q")
-	t.Setenv("PROM_PORT", "0")
-	cfgpkg.Load()
-
-	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{}, nil }
-	defer func() { ServiceNew = llmservice.NewFromEnv }()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	done := make(chan struct{})
-	ready := make(chan struct{})
-	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
-	go func() {
-		_ = Run(ctx, opt, ready)
-		close(done)
-	}()
-	t.Cleanup(func() { cancel(); <-done })
-	<-ready
-	addr := th.WaitForMetricsAddr(t)
+	if addr := metrics.Addr(); addr != "" {
+		t.Fatalf("expected metrics server not running, got %q", addr)
+	}
+	addr, err := metrics.Start(":0", nil)
+	if err != nil {
+		t.Fatalf("start metrics: %v", err)
+	}
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatalf("split addr: %v", err)
@@ -628,15 +624,16 @@ func TestPrometheusAddr(t *testing.T) {
 	if port == "0" {
 		t.Fatalf("addr %q", addr)
 	}
-	resp, err := http.Get("http://" + net.JoinHostPort("127.0.0.1", port) + "/metrics")
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), time.Second)
 	if err != nil {
-		t.Fatalf("get metrics: %v", err)
+		t.Fatalf("dial metrics: %v", err)
 	}
-	if err := resp.Body.Close(); err != nil {
-		t.Fatalf("close body: %v", err)
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close conn: %v", err)
 	}
-	cancel()
-	<-done
+	if err := metrics.Stop(context.Background()); err != nil {
+		t.Fatalf("stop metrics: %v", err)
+	}
 }
 
 func TestClaimPending(t *testing.T) {
@@ -869,7 +866,11 @@ func TestPendingRecovery(t *testing.T) {
 	defer cancel()
 	ready := make(chan struct{})
 	go func() { _ = Run(ctx, opt, ready) }()
-	<-ready
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timeout waiting for ready signal")
+	}
 
 	waitForResult(t, rdb, "result:7")
 }

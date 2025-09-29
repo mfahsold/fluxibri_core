@@ -5,12 +5,12 @@
 package orchestrator
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"bytes"
 	"net/http"
 	"os"
 	"strconv"
@@ -24,7 +24,6 @@ import (
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
-	"sort"
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
@@ -44,6 +43,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
+	"sort"
 )
 
 // retrieverCredsFromEnv loads TLS credentials for the retriever connection when
@@ -87,20 +87,21 @@ var translate = func(text string) (string, error) {
 type Server struct {
 	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
-	RDB         *redis.Client
-	Retriever   pb.RetrieverClient
-	RetrConn    *grpc.ClientConn
-	WolPort     int
-	Registry    noderegistry.Registry
-	JobTimeout  time.Duration
-	RetrTimeout time.Duration
-	QueueMicro  string
-	QueueSmall  string
-	QueueBig    string
-	QueueVoice  string
-	Mode        atomic.Value
-	Decorators  PromptDecorators
-	poolCancel  context.CancelFunc
+	RDB          *redis.Client
+	Retriever    pb.RetrieverClient
+	RetrConn     *grpc.ClientConn
+	WolPort      int
+	Registry     noderegistry.Registry
+	JobTimeout   time.Duration
+	RetrTimeout  time.Duration
+	QueueMicro   string
+	QueueSmall   string
+	QueueBig     string
+	QueueVoice   string
+	Mode         atomic.Value
+	Decorators   PromptDecorators
+	Preprocessor PromptPreprocessor
+	poolCancel   context.CancelFunc
 }
 
 // NewServer creates a Server using environment configuration.
@@ -171,6 +172,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			PepTalk:      config.PepTalk(),
 			FantasyWorld: config.FantasyWorld(),
 		},
+		Preprocessor: newPromptPreprocessorFromEnv(),
 	}
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
@@ -230,20 +232,20 @@ func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
 }
 
 func sanitizeText(s string) string {
-    s = strings.ReplaceAll(s, "{", "")
-    s = strings.ReplaceAll(s, "}", "")
-    return s
+	s = strings.ReplaceAll(s, "{", "")
+	s = strings.ReplaceAll(s, "}", "")
+	return s
 }
 
 func getIntEnv(key string, def int) int {
-    v := strings.TrimSpace(os.Getenv(key))
-    if v == "" {
-        return def
-    }
-    if n, err := strconv.Atoi(v); err == nil {
-        return n
-    }
-    return def
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return def
+	}
+	if n, err := strconv.Atoi(v); err == nil {
+		return n
+	}
+	return def
 }
 
 func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, error) {
@@ -268,222 +270,392 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			docs = resp.GetResults()
 		}
 	}
-    // Optional cross-encoder reranking (provider-selectable)
-    if os.Getenv("RERANK_ENABLE") == "1" && len(docs) > 1 {
-        provider := strings.ToLower(strings.TrimSpace(os.Getenv("RERANK_PROVIDER")))
-        if provider == "" {
-            provider = "overlap"
-        }
-        switch provider {
-        case "llama-server", "llamaserver":
-            endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")), "/")
-            if endpoint == "" {
-                endpoint = strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")), "/")
-                if endpoint == "" {
-                    endpoint = "http://localhost:8081"
-                }
-            }
-            if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
-                reordered := make([]*pb.Document, len(docs))
-                for i, idx := range order {
-                    if idx >= 0 && idx < len(docs) {
-                        reordered[i] = docs[idx]
-                    }
-                }
-                // Fill any nils by original order to be safe
-                pos := 0
-                for _, d := range docs {
-                    if !containsDoc(reordered, d) {
-                        for pos < len(reordered) && reordered[pos] != nil { pos++ }
-                        if pos < len(reordered) { reordered[pos] = d }
-                    }
-                }
-                docs = reordered
-                if topK > 0 && len(docs) > topK {
-                    docs = docs[:topK]
-                }
-            } else {
-                // Fallback to overlap on error
-                docs = overlapRerank(ctx, query, docs, topK)
-            }
-        default:
-            docs = overlapRerank(ctx, query, docs, topK)
-        }
-    }
-    return docs, nil
+	// Optional cross-encoder reranking (provider-selectable)
+	if os.Getenv("RERANK_ENABLE") == "1" && len(docs) > 1 {
+		provider := strings.ToLower(strings.TrimSpace(os.Getenv("RERANK_PROVIDER")))
+		if provider == "" {
+			provider = "overlap"
+		}
+		switch provider {
+		case "llama-server", "llamaserver":
+			endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")), "/")
+			if endpoint == "" {
+				endpoint = strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")), "/")
+				if endpoint == "" {
+					endpoint = "http://localhost:8081"
+				}
+			}
+			if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
+				reordered := make([]*pb.Document, len(docs))
+				for i, idx := range order {
+					if idx >= 0 && idx < len(docs) {
+						reordered[i] = docs[idx]
+					}
+				}
+				// Fill any nils by original order to be safe
+				pos := 0
+				for _, d := range docs {
+					if !containsDoc(reordered, d) {
+						for pos < len(reordered) && reordered[pos] != nil {
+							pos++
+						}
+						if pos < len(reordered) {
+							reordered[pos] = d
+						}
+					}
+				}
+				docs = reordered
+				if topK > 0 && len(docs) > topK {
+					docs = docs[:topK]
+				}
+			} else {
+				// Fallback to overlap on error
+				docs = overlapRerank(ctx, query, docs, topK)
+			}
+		default:
+			docs = overlapRerank(ctx, query, docs, topK)
+		}
+	}
+	return docs, nil
 }
 
 func containsDoc(list []*pb.Document, d *pb.Document) bool {
-    for _, x := range list {
-        if x == d { return true }
-    }
-    return false
+	for _, x := range list {
+		if x == d {
+			return true
+		}
+	}
+	return false
 }
 
 func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK int) []*pb.Document {
-    type scored struct{ d *pb.Document; s float32 }
-    scoredDocs := make([]scored, 0, len(docs))
-    ranker := deepresearch.OverlapRanker{}
-    for _, d := range docs {
-        s, _ := ranker.Score(ctx, query, d)
-        scoredDocs = append(scoredDocs, scored{d: d, s: s})
-    }
-    sort.Slice(scoredDocs, func(i, j int) bool { return scoredDocs[i].s > scoredDocs[j].s })
-    for i := range scoredDocs {
-        docs[i] = scoredDocs[i].d
-    }
-    if topK > 0 && len(docs) > topK {
-        docs = docs[:topK]
-    }
-    return docs
+	type scored struct {
+		d *pb.Document
+		s float32
+	}
+	scoredDocs := make([]scored, 0, len(docs))
+	ranker := deepresearch.OverlapRanker{}
+	for _, d := range docs {
+		s, _ := ranker.Score(ctx, query, d)
+		scoredDocs = append(scoredDocs, scored{d: d, s: s})
+	}
+	sort.Slice(scoredDocs, func(i, j int) bool { return scoredDocs[i].s > scoredDocs[j].s })
+	for i := range scoredDocs {
+		docs[i] = scoredDocs[i].d
+	}
+	if topK > 0 && len(docs) > topK {
+		docs = docs[:topK]
+	}
+	return docs
 }
 
 // llamaServerRerank calls a llama.cpp server rerank endpoint and returns a permutation
 // of indices representing the reranked order. On error, returns a non-nil error.
 func llamaServerRerank(ctx context.Context, baseURL, query string, docs []*pb.Document, topK int) ([]int, error) {
-    // Build payload with non-empty texts and remember index mapping
-    type item struct{ idx int; text string }
-    items := make([]item, 0, len(docs))
-    for i, d := range docs {
-        t := strings.TrimSpace(d.GetContent())
-        if t != "" { items = append(items, item{idx: i, text: t}) }
-    }
-    if len(items) < 2 {
-        // not enough content to rerank
-        order := make([]int, len(docs))
-        for i := range order { order[i] = i }
-        return order, nil
-    }
-    texts := make([]string, len(items))
-    for i, it := range items { texts[i] = it.text }
-    body := map[string]any{
-        "query":     query,
-        "documents": texts,
-    }
-    if topK > 0 { body["top_n"] = topK }
-    payload, _ := json.Marshal(body)
-    req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/rerank", bytes.NewReader(payload))
-    if err != nil { return nil, err }
-    req.Header.Set("Content-Type", "application/json")
-    client := &http.Client{Timeout: 3 * time.Second}
-    resp, err := client.Do(req)
-    if err != nil { return nil, err }
-    defer resp.Body.Close()
-    if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-        return nil, fmt.Errorf("rerank http %d", resp.StatusCode)
-    }
-    var out struct {
-        Results []struct {
-            Index          int     `json:"index"`
-            RelevanceScore float64 `json:"relevance_score"`
-        } `json:"results"`
-    }
-    if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-        return nil, err
-    }
-    // Build new order: convert ranked indices (relative to texts) back to original doc indices
-    order := make([]int, 0, len(docs))
-    // If response is empty or not TEI/Jina format, return identity
-    if len(out.Results) == 0 {
-        for i := range docs { order = append(order, i) }
-        return order, nil
-    }
-    for _, r := range out.Results {
-        if r.Index >= 0 && r.Index < len(items) {
-            order = append(order, items[r.Index].idx)
-        }
-    }
-    // append any skipped/empty-content docs in original order
-    present := make(map[int]struct{}, len(order))
-    for _, idx := range order { present[idx] = struct{}{} }
-    for i := range docs {
-        if _, ok := present[i]; !ok { order = append(order, i) }
-    }
-    return order, nil
+	// Build payload with non-empty texts and remember index mapping
+	type item struct {
+		idx  int
+		text string
+	}
+	items := make([]item, 0, len(docs))
+	for i, d := range docs {
+		t := strings.TrimSpace(d.GetContent())
+		if t != "" {
+			items = append(items, item{idx: i, text: t})
+		}
+	}
+	if len(items) < 2 {
+		// not enough content to rerank
+		order := make([]int, len(docs))
+		for i := range order {
+			order[i] = i
+		}
+		return order, nil
+	}
+	texts := make([]string, len(items))
+	for i, it := range items {
+		texts[i] = it.text
+	}
+	body := map[string]any{
+		"query":     query,
+		"documents": texts,
+	}
+	if topK > 0 {
+		body["top_n"] = topK
+	}
+	payload, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/rerank", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("rerank http %d", resp.StatusCode)
+	}
+	var out struct {
+		Results []struct {
+			Index          int     `json:"index"`
+			RelevanceScore float64 `json:"relevance_score"`
+		} `json:"results"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	// Build new order: convert ranked indices (relative to texts) back to original doc indices
+	order := make([]int, 0, len(docs))
+	// If response is empty or not TEI/Jina format, return identity
+	if len(out.Results) == 0 {
+		for i := range docs {
+			order = append(order, i)
+		}
+		return order, nil
+	}
+	for _, r := range out.Results {
+		if r.Index >= 0 && r.Index < len(items) {
+			order = append(order, items[r.Index].idx)
+		}
+	}
+	// append any skipped/empty-content docs in original order
+	present := make(map[int]struct{}, len(order))
+	for _, idx := range order {
+		present[idx] = struct{}{}
+	}
+	for i := range docs {
+		if _, ok := present[i]; !ok {
+			order = append(order, i)
+		}
+	}
+	return order, nil
 }
 
 func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts PromptOptions) string {
-    // Optional session summarisation: combine overflow docs into one short summary
-    if maxDocs := getIntEnv("SUM_MAX_DOCS", 0); maxDocs > 0 && len(docs) > maxDocs {
-        keep := docs[:maxDocs]
-        rest := docs[maxDocs:]
-        var sb strings.Builder
-        budget := getIntEnv("SUM_CHAR_BUDGET", 400)
-        for _, d := range rest {
-            if budget <= 0 { break }
-            t := strings.TrimSpace(d.GetContent())
-            if t == "" { continue }
-            if len(t) > 200 { t = t[:200] }
-            if sb.Len() > 0 { sb.WriteString(" ") }
-            if len(t) > budget { t = t[:budget] }
-            sb.WriteString(t)
-            budget -= len(t)
-        }
-        if sb.Len() > 0 {
-            keep = append(keep, &pb.Document{DocId: "summary", Content: "Summary: " + sb.String()})
-        }
-        docs = keep
-    }
-    // Optional pyramid ordering: shortest first approximates background → specifics
-    pyr := strings.TrimSpace(strings.ToLower(os.Getenv("PYRAMID_CONTEXT"))) == "1"
-    sortMode := strings.TrimSpace(strings.ToLower(os.Getenv("CONTEXT_SORT")))
-    type elem struct{ id string; text string }
-    items := make([]elem, 0, len(docs))
-    for _, d := range docs {
-        t := sanitizeText(strings.TrimSpace(d.GetContent()))
-        if t == "" { continue }
-        items = append(items, elem{id: d.GetDocId(), text: t})
-    }
-    if pyr || sortMode == "length_asc" {
-        sort.SliceStable(items, func(i, j int) bool { return len(items[i].text) < len(items[j].text) })
-    }
-    // Optional bullet formatting (default off to keep prompts compact and tests stable)
-    bullets := strings.TrimSpace(os.Getenv("CONTEXT_BULLETS")) == "1"
-    snippets := make([]string, 0, len(items))
-    if bullets {
-        for _, it := range items {
-            if it.id != "" {
-                snippets = append(snippets, "- ["+it.id+"] "+ it.text)
-            } else {
-                snippets = append(snippets, "- "+ it.text)
-            }
-        }
-    } else {
-        for _, it := range items {
-            // plain lines without bullets, ignore ids for brevity
-            snippets = append(snippets, it.text)
-        }
-    }
-    joined := strings.Join(snippets, "\n")
-    tmpl := opts.PromptTemplate
-    if tmpl == "" {
-        tmpl = viper.GetString("SYSTEM_PROMPT")
-    }
-    if tmpl == "" {
-        tmpl = defaultPromptTemplate
-    }
-    cleanPrompt := sanitizeText(prompt)
-    cleanPrompt = s.Decorators.Apply(cleanPrompt)
-    tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
-    tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
-    tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
-    if opts.Role != "" {
-        cleanRole := sanitizeText(opts.Role)
-        tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
-    }
-    // Optional reasoning hint / CoT gating
-    hint := strings.TrimSpace(os.Getenv("REASONING_HINT"))
-    if max := getIntEnv("COT_MAX_TOKENS", 0); max > 0 {
-        if hint != "" { hint += "\n" }
-        hint += fmt.Sprintf("Keep internal reasoning very brief (<= %d tokens) and answer directly unless complexity demands otherwise.", max)
-    }
-    if hint != "" {
-        tmpl += "\n\n[GUIDANCE]\n" + hint
-    }
-    return tmpl
+	// Optional session summarisation: combine overflow docs into one short summary
+	if maxDocs := getIntEnv("SUM_MAX_DOCS", 0); maxDocs > 0 && len(docs) > maxDocs {
+		keep := docs[:maxDocs]
+		rest := docs[maxDocs:]
+		var sb strings.Builder
+		budget := getIntEnv("SUM_CHAR_BUDGET", 400)
+		for _, d := range rest {
+			if budget <= 0 {
+				break
+			}
+			t := strings.TrimSpace(d.GetContent())
+			if t == "" {
+				continue
+			}
+			if len(t) > 200 {
+				t = t[:200]
+			}
+			if sb.Len() > 0 {
+				sb.WriteString(" ")
+			}
+			if len(t) > budget {
+				t = t[:budget]
+			}
+			sb.WriteString(t)
+			budget -= len(t)
+		}
+		if sb.Len() > 0 {
+			keep = append(keep, &pb.Document{DocId: "summary", Content: "Summary: " + sb.String()})
+		}
+		docs = keep
+	}
+	// Optional pyramid ordering: shortest first approximates background → specifics
+	pyr := strings.TrimSpace(strings.ToLower(os.Getenv("PYRAMID_CONTEXT"))) == "1"
+	sortMode := strings.TrimSpace(strings.ToLower(os.Getenv("CONTEXT_SORT")))
+	type elem struct {
+		id   string
+		text string
+	}
+	items := make([]elem, 0, len(docs))
+	for _, d := range docs {
+		t := sanitizeText(strings.TrimSpace(d.GetContent()))
+		if t == "" {
+			continue
+		}
+		if focusModeEnabled() {
+			sentences := selectFocusSentences(prompt, t)
+			if len(sentences) > 0 {
+				for idx, sentence := range sentences {
+					segmentID := d.GetDocId()
+					if segmentID != "" {
+						segmentID = fmt.Sprintf("%s#s%d", segmentID, idx+1)
+					}
+					items = append(items, elem{id: segmentID, text: sentence})
+				}
+				continue
+			}
+		}
+		items = append(items, elem{id: d.GetDocId(), text: t})
+	}
+	if pyr || sortMode == "length_asc" {
+		sort.SliceStable(items, func(i, j int) bool { return len(items[i].text) < len(items[j].text) })
+	}
+	// Optional bullet formatting (default off to keep prompts compact and tests stable)
+	bullets := strings.TrimSpace(os.Getenv("CONTEXT_BULLETS")) == "1"
+	snippets := make([]string, 0, len(items))
+	if bullets {
+		for _, it := range items {
+			if it.id != "" {
+				snippets = append(snippets, "- ["+it.id+"] "+it.text)
+			} else {
+				snippets = append(snippets, "- "+it.text)
+			}
+		}
+	} else {
+		for _, it := range items {
+			// plain lines without bullets, ignore ids for brevity
+			snippets = append(snippets, it.text)
+		}
+	}
+	joined := strings.Join(snippets, "\n")
+	tmpl := opts.PromptTemplate
+	if tmpl == "" {
+		tmpl = viper.GetString("SYSTEM_PROMPT")
+	}
+	if tmpl == "" {
+		tmpl = defaultPromptTemplate
+	}
+	cleanPrompt := sanitizeText(prompt)
+	cleanPrompt = s.Decorators.Apply(cleanPrompt)
+	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
+	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
+	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
+	if opts.Role != "" {
+		cleanRole := sanitizeText(opts.Role)
+		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
+	}
+	// Optional reasoning hint / CoT gating
+	hint := strings.TrimSpace(os.Getenv("REASONING_HINT"))
+	if max := getIntEnv("COT_MAX_TOKENS", 0); max > 0 {
+		if hint != "" {
+			hint += "\n"
+		}
+		hint += fmt.Sprintf("Keep internal reasoning very brief (<= %d tokens) and answer directly unless complexity demands otherwise.", max)
+	}
+	if hint != "" {
+		tmpl += "\n\n[GUIDANCE]\n" + hint
+	}
+	if opts.Plan != nil && !opts.Plan.Empty() {
+		if block := opts.Plan.FormatBlock(); block != "" {
+			tmpl += "\n\n" + block
+		}
+	}
+	return tmpl
 }
 
 func ctxTopK() int { return config.CTXTopK() }
+
+func focusModeEnabled() bool {
+	val := strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE_SENTENCES")))
+	if val == "" {
+		val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE")))
+	}
+	switch val {
+	case "1", "true", "t", "on", "sentences", "focus", "enabled":
+		return true
+	default:
+		return false
+	}
+}
+
+func focusModeSentenceLimit() int {
+	limit := getIntEnv("FOCUS_MODE_MAX_SENTENCES", 3)
+	if limit <= 0 {
+		return 0
+	}
+	if limit > 8 {
+		return 8
+	}
+	return limit
+}
+
+func selectFocusSentences(query, text string) []string {
+	limit := focusModeSentenceLimit()
+	if limit == 0 {
+		return nil
+	}
+	queryTokens := focusModeTokens(query)
+	sentences := splitSentences(text)
+	if len(sentences) == 0 {
+		return nil
+	}
+	cleaned := make([]string, 0, len(sentences))
+	for _, s := range sentences {
+		trimmed := strings.TrimSpace(s)
+		if trimmed != "" {
+			cleaned = append(cleaned, trimmed)
+		}
+	}
+	if len(cleaned) == 0 {
+		return nil
+	}
+	if len(queryTokens) == 0 {
+		return cleaned[:min(limit, len(cleaned))]
+	}
+	type scored struct {
+		idx   int
+		text  string
+		score int
+	}
+	results := make([]scored, 0, len(cleaned))
+	for idx, sentence := range cleaned {
+		lower := strings.ToLower(sentence)
+		score := 0
+		for _, token := range queryTokens {
+			if strings.Contains(lower, token) {
+				score += len(token)
+			}
+		}
+		results = append(results, scored{idx: idx, text: sentence, score: score})
+	}
+	sort.SliceStable(results, func(i, j int) bool {
+		if results[i].score == results[j].score {
+			return results[i].idx < results[j].idx
+		}
+		return results[i].score > results[j].score
+	})
+	if len(results) == 0 {
+		return nil
+	}
+	if results[0].score <= 0 {
+		return cleaned[:min(limit, len(cleaned))]
+	}
+	sel := results
+	if len(sel) > limit {
+		sel = sel[:limit]
+	}
+	sort.Slice(sel, func(i, j int) bool { return sel[i].idx < sel[j].idx })
+	out := make([]string, 0, len(sel))
+	for _, s := range sel {
+		out = append(out, s.text)
+	}
+	return out
+}
+
+func focusModeTokens(query string) []string {
+	lower := strings.ToLower(sanitizeText(strings.TrimSpace(query)))
+	parts := strings.Fields(lower)
+	tokens := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, p := range parts {
+		if len(p) < 4 {
+			continue
+		}
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		seen[p] = struct{}{}
+		tokens = append(tokens, p)
+	}
+	return tokens
+}
 
 const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
 
@@ -494,86 +666,141 @@ const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONT
 type PromptOptions struct {
 	PromptTemplate string
 	Role           string
+	Plan           *PromptPlan
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
-    docs, err := s.retrieveDocuments(ctx, prompt, ctxTopK(), doTranslate)
-    if err != nil {
-        logging.Logger.Sugar().Errorf("retriever error: %v", err)
-    }
-    // Optional reranking step before rendering
-    if strings.TrimSpace(os.Getenv("RERANK_ENABLE")) == "1" && len(docs) > 1 {
-        provider := strings.TrimSpace(os.Getenv("RERANK_PROVIDER"))
-        docs = s.rerankDocs(ctx, provider, prompt, docs)
-    }
-    return s.renderPromptFromDocs(prompt, docs, opts)
+	preparedPrompt, plan := s.preprocessPrompt(prompt, opts.Role)
+	docs, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
+	if err != nil {
+		logging.Logger.Sugar().Errorf("retriever error: %v", err)
+	}
+	// Optional reranking step before rendering
+	if strings.TrimSpace(os.Getenv("RERANK_ENABLE")) == "1" && len(docs) > 1 {
+		provider := strings.TrimSpace(os.Getenv("RERANK_PROVIDER"))
+		docs = s.rerankDocs(ctx, provider, preparedPrompt, docs)
+	}
+	return s.renderPromptFromDocs(preparedPrompt, docs, PromptOptions{
+		PromptTemplate: opts.PromptTemplate,
+		Role:           opts.Role,
+		Plan:           plan,
+	})
+}
+
+func (s *Server) preprocessPrompt(prompt, role string) (string, *PromptPlan) {
+	trimmed := strings.TrimSpace(prompt)
+	if trimmed == "" {
+		return trimmed, nil
+	}
+	if s == nil || s.Preprocessor == nil || !s.Preprocessor.Enabled() {
+		return trimmed, nil
+	}
+	plan := s.Preprocessor.Plan(trimmed, role)
+	canonical := strings.TrimSpace(plan.CanonicalQuestion)
+	if canonical == "" {
+		canonical = trimmed
+	}
+	canonical = sanitizeText(canonical)
+	if len(canonical) == 0 {
+		canonical = trimmed
+	}
+	plan.CanonicalQuestion = canonical
+	return canonical, &plan
 }
 
 // rerankDocs reorders retrieved documents by relevance. Provider "overlap" is
 // built-in; "llama-server" calls an external rerank endpoint and falls back to
 // overlap on error.
 func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
-    switch strings.ToLower(strings.TrimSpace(provider)) {
-    case "", "overlap":
-        return rerankOverlap(query, docs)
-    case "llama-server":
-        if out, ok := rerankViaLlamaServer(ctx, query, docs); ok {
-            return out
-        }
-        return rerankOverlap(query, docs)
-    default:
-        logging.Logger.Sugar().Warnf("unknown rerank provider %q; using overlap", provider)
-        return rerankOverlap(query, docs)
-    }
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "", "overlap":
+		return rerankOverlap(query, docs)
+	case "llama-server":
+		if out, ok := rerankViaLlamaServer(ctx, query, docs); ok {
+			return out
+		}
+		return rerankOverlap(query, docs)
+	default:
+		logging.Logger.Sugar().Warnf("unknown rerank provider %q; using overlap", provider)
+		return rerankOverlap(query, docs)
+	}
 }
 
 func rerankOverlap(query string, docs []*pb.Document) []*pb.Document {
-    qset := make(map[string]struct{})
-    for _, w := range strings.Fields(strings.ToLower(sanitizeText(query))) {
-        if len(w) >= 2 { qset[w] = struct{}{} }
-    }
-    type scored struct{ d *pb.Document; s int }
-    ss := make([]scored, 0, len(docs))
-    for _, d := range docs {
-        score := 0
-        for _, w := range strings.Fields(strings.ToLower(sanitizeText(d.GetContent()))) {
-            if _, ok := qset[w]; ok { score++ }
-        }
-        ss = append(ss, scored{d: d, s: score})
-    }
-    sort.SliceStable(ss, func(i, j int) bool { return ss[i].s > ss[j].s })
-    out := make([]*pb.Document, len(ss))
-    for i := range ss { out[i] = ss[i].d }
-    return out
+	qset := make(map[string]struct{})
+	for _, w := range strings.Fields(strings.ToLower(sanitizeText(query))) {
+		if len(w) >= 2 {
+			qset[w] = struct{}{}
+		}
+	}
+	type scored struct {
+		d *pb.Document
+		s int
+	}
+	ss := make([]scored, 0, len(docs))
+	for _, d := range docs {
+		score := 0
+		for _, w := range strings.Fields(strings.ToLower(sanitizeText(d.GetContent()))) {
+			if _, ok := qset[w]; ok {
+				score++
+			}
+		}
+		ss = append(ss, scored{d: d, s: score})
+	}
+	sort.SliceStable(ss, func(i, j int) bool { return ss[i].s > ss[j].s })
+	out := make([]*pb.Document, len(ss))
+	for i := range ss {
+		out[i] = ss[i].d
+	}
+	return out
 }
 
 func rerankViaLlamaServer(ctx context.Context, query string, docs []*pb.Document) ([]*pb.Document, bool) {
-    base := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
-    if base == "" { base = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")) }
-    if base == "" { return nil, false }
-    url := strings.TrimRight(base, "/") + "/v1/rerank"
-    payload := struct {
-        Query     string   `json:"query"`
-        Documents []string `json:"documents"`
-    }{Query: query, Documents: make([]string, len(docs))}
-    for i, d := range docs { payload.Documents[i] = d.GetContent() }
-    body, _ := json.Marshal(payload)
-    req, _ := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-    req.Header.Set("Content-Type", "application/json")
-    hc := &http.Client{ Timeout: 2 * time.Second }
-    resp, err := hc.Do(req)
-    if err != nil || resp == nil || resp.StatusCode >= 400 { return nil, false }
-    defer resp.Body.Close()
-    var res struct { Results []struct{ Index int `json:"index"`; Score float64 `json:"score"` } `json:"results"` }
-    dec := json.NewDecoder(resp.Body)
-    if err := dec.Decode(&res); err != nil || len(res.Results) == 0 { return nil, false }
-    sort.SliceStable(res.Results, func(i, j int) bool { return res.Results[i].Score > res.Results[j].Score })
-    out := make([]*pb.Document, 0, len(docs))
-    for _, r := range res.Results {
-        if r.Index >= 0 && r.Index < len(docs) { out = append(out, docs[r.Index]) }
-    }
-    if len(out) == 0 { return nil, false }
-    return out, true
+	base := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
+	if base == "" {
+		base = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT"))
+	}
+	if base == "" {
+		return nil, false
+	}
+	url := strings.TrimRight(base, "/") + "/v1/rerank"
+	payload := struct {
+		Query     string   `json:"query"`
+		Documents []string `json:"documents"`
+	}{Query: query, Documents: make([]string, len(docs))}
+	for i, d := range docs {
+		payload.Documents[i] = d.GetContent()
+	}
+	body, _ := json.Marshal(payload)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	hc := &http.Client{Timeout: 2 * time.Second}
+	resp, err := hc.Do(req)
+	if err != nil || resp == nil || resp.StatusCode >= 400 {
+		return nil, false
+	}
+	defer resp.Body.Close()
+	var res struct {
+		Results []struct {
+			Index int     `json:"index"`
+			Score float64 `json:"score"`
+		} `json:"results"`
+	}
+	dec := json.NewDecoder(resp.Body)
+	if err := dec.Decode(&res); err != nil || len(res.Results) == 0 {
+		return nil, false
+	}
+	sort.SliceStable(res.Results, func(i, j int) bool { return res.Results[i].Score > res.Results[j].Score })
+	out := make([]*pb.Document, 0, len(docs))
+	for _, r := range res.Results {
+		if r.Index >= 0 && r.Index < len(docs) {
+			out = append(out, docs[r.Index])
+		}
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 type job struct {
@@ -774,12 +1001,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
-	docs, err := s.retrieveDocuments(ctx, query, topK, true)
+	preparedQuery, plan := s.preprocessPrompt(query, "chat")
+	docs, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
 		return nil, status.Error(codes.Internal, "context retrieval failed")
 	}
-	promptText := s.renderPromptFromDocs(query, docs, PromptOptions{})
+	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan})
 	jobID := uuid.NewString()
 	mode := s.CurrentMode()
 	backend := s.selectBackend(mode)
