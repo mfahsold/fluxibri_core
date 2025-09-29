@@ -12,5 +12,6 @@ updated: 2025-09-29
 - Web Research MVP Plan: technical/plans/Web_Research_MVP_Plan.md
 - Agent Evaluation Harness Plan: technical/plans/Agent_Evaluation_Harness.md
 - Planner Iteration Log: technical/plans/Planner_Iteration_Log.md
+- Phase A Implementation: technical/plans/Phase_A_Implementation.md
 
 Takeaway: Keep these plans short and focused; promote finished work into Guides.
