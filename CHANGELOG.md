@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-02
+updated: 2025-10-09
 ---
 
 ## Changelog
@@ -10,6 +10,7 @@ updated: 2025-10-02
 
 - Web Research: Added foundational Go interfaces plus config loaders and a CLI dry-run stub so Phase 0 wiring is testable without providers. (`pkg/webresearch/types.go`, `pkg/config/config.go`, `cmd/fluxibri/webresearch_cmd.go`) (Refs AGENTS.md)
 - Web Research: Completed Phase 1 pipeline wiring with Brave/SearxNG providers, robots-aware fetching, orchestrator fallback integration, and a live CLI path behind `WEB_RESEARCH_ENABLED`. (`pkg/webresearch/**`, `pkg/orchestrator/server.go`, `cmd/fluxibri/webresearch_cmd.go`, `docs/technical/plans/Web_Research_MVP_Plan.md`, `docs/technical/reference/API_Documentation.md`) (Refs AGENTS.md)
+- Web Research: Persist focus-mode snippets into a Warp-backed cache, layer BM25 reranking/quality tiers, and export provider quota + health telemetry so planner fallbacks skip unhealthy providers. (`pkg/webresearch/archive`, `pkg/webresearch/researcher/default.go`, `pkg/webresearch/ranker`, `pkg/orchestrator/server.go`, `pkg/metrics/metrics.go`, `docs/technical/reference/API_Documentation.md`) (Refs AGENTS.md)
 - Fix: Quoted `WEB_RESEARCH_USER_AGENT` in the env template and docs so sourcing `.env` no longer fails on the parentheses-only User-Agent value. (`.env.example`, `docs/technical/reference/API_Documentation.md`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
 - Build: Repinned llama.cpp setup to `5f7e166cbf7b9ca928c7fad990098ef32358ac75` because the old commit was garbage-collected upstream, restoring quickstart builds. (`scripts/bootstrap/setup_llama_cpp.sh`) (Refs AGENTS.md)
 - CLI/Orchestrator/Quickstart: Defaulted `fluxibri ask` to the orchestrated RAG flow (with a new `--raw` bypass), auto-enable the planner preprocessor, persist dynamic Redis ports, ship a Fluxibri system prompt, publish CONTEXT status events with Warp metrics, render context/token stats in the HUD, and added fast-fail prerequisite checks for quick tests (ffmpeg, model paths) to avoid confusing go test errors. (`cmd/fluxibri/main.go`, `pkg/orchestrator/server.go`, `pkg/retriever/warp_backend.go`, `scripts/quickstart/test_quick.sh`) (Refs AGENTS.md)

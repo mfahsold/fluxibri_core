@@ -96,7 +96,7 @@ func newWebResearchCmd() *cobra.Command {
 			}
 			runCtx, cancel := context.WithTimeout(cmd.Context(), 45*time.Second)
 			defer cancel()
-			pack, err := svc.Research(runCtx, trimmedQuery, 6)
+			pack, err := svc.Research(runCtx, webresearch.QueryRequest{Query: trimmedQuery, TopK: 6, Tier: tier})
 			if err != nil {
 				return fmt.Errorf("web research: %w", err)
 			}
@@ -196,6 +196,9 @@ func assembleWebResearchResult(query, tier, lang, country string, enabled bool, 
 	priority := opts.ProviderPriority
 	if len(priority) == 0 {
 		priority = []string{"brave", "searxng"}
+	}
+	if note := strings.TrimSpace(pack.Notes["tier"]); note != "" {
+		tier = note
 	}
 	result := webResearchDryRun{
 		Enabled: enabled,

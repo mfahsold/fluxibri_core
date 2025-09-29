@@ -57,6 +57,9 @@ func Load() {
 	viper.SetDefault("WEB_RESEARCH_FRESHNESS_DEFAULT", "")
 	viper.SetDefault("WEB_RESEARCH_DEFAULT_LANGUAGE", "")
 	viper.SetDefault("WEB_RESEARCH_DEFAULT_COUNTRY", "")
+	viper.SetDefault("WEB_RESEARCH_DEFAULT_TIER", "balanced")
+	viper.SetDefault("WEB_RESEARCH_ARCHIVE_TTL", "")
+	viper.SetDefault("WEB_RESEARCH_ARCHIVE_MAX_DOCS", 200)
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -386,6 +389,32 @@ func WebResearchOptions() webresearch.Options {
 	}
 	searxEndpoint := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT"))
 	searxAPIKey := strings.TrimSpace(viper.GetString("SEARXNG_API_KEY"))
+	defaultTier := strings.TrimSpace(viper.GetString("WEB_RESEARCH_DEFAULT_TIER"))
+	if defaultTier == "" {
+		defaultTier = "balanced"
+	}
+	archiveTTL := cacheTTL
+	if raw := strings.TrimSpace(viper.GetString("WEB_RESEARCH_ARCHIVE_TTL")); raw != "" {
+		if parsed, err := time.ParseDuration(raw); err == nil {
+			archiveTTL = parsed
+		}
+	}
+	maxDocs := viper.GetInt("WEB_RESEARCH_ARCHIVE_MAX_DOCS")
+	if maxDocs <= 0 {
+		maxDocs = 200
+	}
+	backends := sanitizeArchiveBackends(viper.GetString("WEB_RESEARCH_ARCHIVE_BACKENDS"))
+	if len(backends) == 0 {
+		backends = []string{"redis", "warp"}
+	}
+	warpPath := strings.TrimSpace(viper.GetString("WEB_RESEARCH_WARP_PATH"))
+	if warpPath == "" {
+		base := WarpMetadataPath()
+		if ext := filepath.Ext(base); ext != "" {
+			base = strings.TrimSuffix(base, ext)
+		}
+		warpPath = base + "_webresearch.warp.gob"
+	}
 	return webresearch.Options{
 		UserAgent:             userAgent,
 		ProviderPriority:      priority,
@@ -400,7 +429,36 @@ func WebResearchOptions() webresearch.Options {
 		BraveEndpoint:         braveEndpoint,
 		SearxEndpoint:         searxEndpoint,
 		SearxAPIKey:           searxAPIKey,
+		DefaultTier:           defaultTier,
+		ArchiveTTL:            archiveTTL,
+		ArchiveMaxDocs:        maxDocs,
+		ArchiveBackends:       backends,
+		ArchiveWarpPath:       warpPath,
 	}
+}
+
+func sanitizeArchiveBackends(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		name := strings.ToLower(strings.TrimSpace(part))
+		if name == "" {
+			continue
+		}
+		switch name {
+		case "redis", "warp":
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // VoiceWebRTCEnabled returns true when WebRTC signaling is enabled for the kiosk flow.

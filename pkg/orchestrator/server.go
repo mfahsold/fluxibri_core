@@ -33,6 +33,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/mfahsold/fluxibri_core/pkg/wol"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -90,27 +91,29 @@ var translate = func(text string) (string, error) {
 type Server struct {
 	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
-	RDB          *redis.Client
-	Retriever    pb.RetrieverClient
-	RetrConn     *grpc.ClientConn
-	WolPort      int
-	Registry     noderegistry.Registry
-	JobTimeout   time.Duration
-	RetrTimeout  time.Duration
-	QueueMicro   string
-	QueueSmall   string
-	QueueBig     string
-	QueueVoice   string
-	Mode         atomic.Value
-	Decorators   PromptDecorators
-	Preprocessor PromptPreprocessor
-	guardrails   *GuardrailPolicy
-	planner      *Planner
-	poolCancel   context.CancelFunc
-	sessionMem   *sessionMemoryStore
-	verifyState  *verificationState
-	promptTuner  *promptTuner
-	webResearch  *webservice.Service
+	RDB             *redis.Client
+	Retriever       pb.RetrieverClient
+	RetrConn        *grpc.ClientConn
+	WolPort         int
+	Registry        noderegistry.Registry
+	JobTimeout      time.Duration
+	RetrTimeout     time.Duration
+	QueueMicro      string
+	QueueSmall      string
+	QueueBig        string
+	QueueVoice      string
+	Mode            atomic.Value
+	Decorators      PromptDecorators
+	Preprocessor    PromptPreprocessor
+	guardrails      *GuardrailPolicy
+	planner         *Planner
+	poolCancel      context.CancelFunc
+	sessionMem      *sessionMemoryStore
+	verifyState     *verificationState
+	promptTuner     *promptTuner
+	webResearch     *webservice.Service
+	webArchive      webresearch.Archive
+	webResearchTier string
 }
 
 // NewServer creates a Server using environment configuration.
@@ -188,11 +191,32 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.promptTuner = newPromptTuner(rdb)
 	s.guardrails = newGuardrailPolicyFromEnv()
 	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
+	s.webResearchTier = "balanced"
 	if config.WebResearchEnabled() {
-		if svc, err := webservice.New(config.WebResearchOptions(), nil); err != nil {
+		opts := config.WebResearchOptions()
+		var archives []webresearch.Archive
+		for _, backend := range opts.ArchiveBackends {
+			switch backend {
+			case "redis":
+				archives = append(archives, webarchive.NewRedisArchive(rdb, opts.ArchiveTTL, opts.ArchiveMaxDocs))
+			case "warp":
+				warpArch, err := webarchive.NewWarpArchive(opts.ArchiveWarpPath, opts.ArchiveTTL, opts.ArchiveMaxDocs)
+				if err != nil {
+					logging.Logger.Sugar().Warnw("warp archive init failed", "error", err)
+					continue
+				}
+				if warpArch != nil {
+					archives = append(archives, warpArch)
+				}
+			}
+		}
+		archive := webarchive.NewMultiArchive(archives...)
+		if svc, err := webservice.New(opts, archive); err != nil {
 			logging.Logger.Sugar().Warnw("web research init failed", "error", err)
 		} else {
 			s.webResearch = svc
+			s.webArchive = archive
+			s.webResearchTier = opts.DefaultTier
 			logging.Logger.Sugar().Info("web research pipeline enabled")
 		}
 	}
@@ -274,16 +298,17 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
+	storedDocs := s.loadStoredWebDocs(ctx, query, topK)
 	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	cancel()
 	if err != nil {
-		return nil, nil, nil, err
+		return storedDocs, nil, nil, err
 	}
 	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
 		s.verifyState.observeRetrieval(energy)
 	}
-	docs := resp.GetResults()
+	docs := mergeDocuments(storedDocs, resp.GetResults(), topK)
 	energy := resp.GetEnergy()
 	if allowTranslate && len(docs) == 0 && translate != nil {
 		if eng, tErr := translate(query); tErr == nil && eng != query {
@@ -293,7 +318,7 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 			if err != nil {
 				return nil, nil, nil, err
 			}
-			docs = resp.GetResults()
+			docs = mergeDocuments(storedDocs, resp.GetResults(), topK)
 			energy = resp.GetEnergy()
 		}
 	}
@@ -384,7 +409,19 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 	if topK > 0 && len(docs) >= topK {
 		return docs, nil
 	}
-	pack, err := s.webResearch.Research(ctx, query, topK)
+	if statuses := s.webResearch.Health(); len(statuses) > 0 {
+		available := false
+		for _, st := range statuses {
+			if st.Available {
+				available = true
+				break
+			}
+		}
+		if !available {
+			return docs, nil
+		}
+	}
+	pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: query, TopK: topK, Tier: s.webResearchTier})
 	if err != nil || len(pack.Snippets) == 0 {
 		return docs, nil
 	}
@@ -445,6 +482,85 @@ func convertWebPackToDocs(pack webresearch.ContextPack, offset int) []*pb.Docume
 		})
 	}
 	return result
+}
+
+func (s *Server) loadStoredWebDocs(ctx context.Context, query string, limit int) []*pb.Document {
+	if s == nil || s.webArchive == nil {
+		return nil
+	}
+	docs, err := s.webArchive.Search(ctx, query, limit)
+	if err != nil || len(docs) == 0 {
+		return nil
+	}
+	return convertStoredDocs(docs)
+}
+
+func convertStoredDocs(docs []webresearch.Document) []*pb.Document {
+	out := make([]*pb.Document, 0, len(docs))
+	for i, doc := range docs {
+		meta := map[string]any{}
+		for k, v := range doc.Meta {
+			meta[k] = v
+		}
+		meta["provider"] = doc.SiteName
+		payload, err := json.Marshal(meta)
+		if err != nil {
+			payload = []byte("{}")
+		}
+		id := doc.URL
+		if id == "" {
+			id = fmt.Sprintf("web-archive:%d", i)
+		}
+		out = append(out, &pb.Document{
+			DocId:    id,
+			Content:  strings.TrimSpace(doc.Content),
+			Metadata: string(payload),
+		})
+	}
+	return out
+}
+
+func mergeDocuments(stored []*pb.Document, fresh []*pb.Document, topK int) []*pb.Document {
+	if len(stored) == 0 {
+		return fresh
+	}
+	seen := make(map[string]struct{}, len(stored)+len(fresh))
+	merged := make([]*pb.Document, 0, len(stored)+len(fresh))
+	for _, doc := range stored {
+		key := documentKey(doc)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, doc)
+	}
+	for _, doc := range fresh {
+		key := documentKey(doc)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, doc)
+	}
+	if topK > 0 && len(merged) > topK {
+		merged = merged[:topK]
+	}
+	return merged
+}
+
+func documentKey(doc *pb.Document) string {
+	id := strings.TrimSpace(doc.GetDocId())
+	if id != "" {
+		return id
+	}
+	content := strings.TrimSpace(doc.GetContent())
+	if content != "" {
+		if len(content) > 64 {
+			return content[:64]
+		}
+		return content
+	}
+	return fmt.Sprintf("doc-%p", doc)
 }
 
 // llamaServerRerank calls a llama.cpp server rerank endpoint and returns a permutation
@@ -808,9 +924,9 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 		return trimmed, docs, false, variant.Name
 	}
 	if plan != nil && plan.criticApplied {
-		return trimmed, mergeDocuments(docs, vDocs), false, variant.Name
+		return trimmed, mergeVerificationDocuments(docs, vDocs), false, variant.Name
 	}
-	combined := mergeDocuments(docs, vDocs)
+	combined := mergeVerificationDocuments(docs, vDocs)
 	if !shouldRetryVerification(docs, vDocs) {
 		return trimmed, combined, false, variant.Name
 	}
@@ -904,7 +1020,7 @@ func shouldRetryVerification(baseDocs, verifyDocs []*pb.Document) bool {
 	return countDocOverlap(baseDocs, verifyDocs) == 0
 }
 
-func mergeDocuments(primary, additional []*pb.Document) []*pb.Document {
+func mergeVerificationDocuments(primary, additional []*pb.Document) []*pb.Document {
 	if len(primary) == 0 && len(additional) == 0 {
 		return nil
 	}
@@ -915,7 +1031,7 @@ func mergeDocuments(primary, additional []*pb.Document) []*pb.Document {
 		if clone == nil {
 			continue
 		}
-		if key := documentKey(clone); key != "" {
+		if key := normalizedDocumentKey(clone); key != "" {
 			seen[key] = struct{}{}
 		}
 		out = append(out, clone)
@@ -925,7 +1041,7 @@ func mergeDocuments(primary, additional []*pb.Document) []*pb.Document {
 		if clone == nil {
 			continue
 		}
-		key := documentKey(clone)
+		key := normalizedDocumentKey(clone)
 		if key != "" {
 			if _, ok := seen[key]; ok {
 				continue
@@ -944,13 +1060,13 @@ func countDocOverlap(a, b []*pb.Document) int {
 	}
 	set := make(map[string]struct{}, len(a))
 	for _, d := range a {
-		if key := documentKey(d); key != "" {
+		if key := normalizedDocumentKey(d); key != "" {
 			set[key] = struct{}{}
 		}
 	}
 	var overlap int
 	for _, d := range b {
-		if key := documentKey(d); key != "" {
+		if key := normalizedDocumentKey(d); key != "" {
 			if _, ok := set[key]; ok {
 				overlap++
 			}
@@ -985,7 +1101,7 @@ func estimateTokens(chars int) int {
 	return tokens
 }
 
-func documentKey(d *pb.Document) string {
+func normalizedDocumentKey(d *pb.Document) string {
 	if d == nil {
 		return ""
 	}

@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-02
+updated: 2025-10-09
 ---
 _A humble hummingbird ushers us in._
 
@@ -439,6 +439,11 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `WEB_RESEARCH_DEFAULT_LANGUAGE` | Optional default language hint (IETF BCP 47) propagated to providers. |
 | `WEB_RESEARCH_DEFAULT_COUNTRY` | Optional ISO 3166-1 alpha‑2 country hint propagated to providers. |
 | `WEB_RESEARCH_ALLOW_ROBOTS_BYPASS` | Leave at `0`. When set to `1`, robots.txt denials are ignored (only for controlled offline tests). |
+| `WEB_RESEARCH_DEFAULT_TIER` | Default quality tier (`cheap`, `balanced`, `max_fidelity`). |
+| `WEB_RESEARCH_ARCHIVE_TTL` | TTL for the on-disk/Redis archive (inherits cache TTL when empty). |
+| `WEB_RESEARCH_ARCHIVE_MAX_DOCS` | Maximum number of archived documents kept before trimming (default `200`). |
+| `WEB_RESEARCH_ARCHIVE_BACKENDS` | Comma list of archive backends; supports `redis` and `warp`. |
+| `WEB_RESEARCH_WARP_PATH` | Optional override for the Warp archive metadata (`.warp.gob`). |
 | `BRAVE_API_KEY` | API key for the Brave Search integration. Required when Brave is the primary provider. |
 | `BRAVE_ENDPOINT` | Optional Brave base URL override (default `https://api.search.brave.com`). |
 | `BRAVE_FRESHNESS_DEFAULT` | Freshness window passed to Brave (e.g. `past_day`, `past_week`). Falls back to `WEB_RESEARCH_FRESHNESS_DEFAULT`. |

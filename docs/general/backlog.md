@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-10-02
+updated: 2025-10-09
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -39,7 +39,7 @@ This backlog collects ideas that have not yet been prioritized.
 *Fresh context arrives only after guardrails, telemetry, and fallbacks line up.*
 
 - ✔ WEB-01 — Phase 0 foundations: introduce `WEB_RESEARCH_*` config toggles, provider priority parsing, CLI dry-run (`fluxibri tools web-research --dry-run`), and update docs/env samples. Exit: dry-run returns mock payload, feature flag defaults to off.
-- 🔜 [ ] WEB-02 — Phase 1 MVP fetch: Brave + SearxNG clients, robots-aware fetcher, Readability + trafilatura extraction, BM25 focus-mode snippets with citations cached in Warp Store. *(Live fallback now wired into the orchestrator; focus-mode + Warp ingestion remain open.)* Exit: `web.research` tool returns ≤6 cited snippets within 5 s p95 on baseline German/English queries.
+- ✔ WEB-02 — Phase 1 MVP fetch: Brave + SearxNG clients, robots-aware fetcher, Readability + trafilatura extraction, BM25 focus-mode snippets with citations cached in Warp Store. *(Focus-mode + Warp ingestion shipped; provider health telemetry gates planner usage.)* Exit: `web.research` tool returns ≤6 cited snippets within 5 s p95 on baseline German/English queries.
 - ⏳ [ ] WEB-03 — Phase 2 quality & metrics: deploy ONNX cross-encoder reranker (CPU/GPU paths), wire Prometheus/JSONL metrics, and publish Grafana panel + alerts for quota/robots/fetch latency. Exit: reranker lifts success ≥10% on harness scenarios and dashboards show live metrics.
 - ⏭️ [ ] WEB-04 — Phase 3 orchestrator integration: planner gating, adaptive quality tiers, critic citation verification, and cache reuse with TTL invalidation. Exit: with `AGENT_CRITIC_ENABLED`, planner invokes `web.research` in ≤25% of turns while critic confirms sources; fallback/escalation policies documented.
 - ⏭️ [ ] WEB-05 — Phase 4 hardening: WASP regression suite coverage, domain allow/deny policies with audit logs, docs update (API, operator, Quickstart). Exit: WASP suite passes, allow/deny config shipped, documentation synced.
