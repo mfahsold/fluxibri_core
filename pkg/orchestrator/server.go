@@ -701,6 +701,259 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
 }
 
+func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, plan *PromptPlan, variant promptVariant, workerRole, backend string, docs []*pb.Document, answer string) (string, []*pb.Document, bool, string) {
+	trimmed := strings.TrimSpace(answer)
+	if !selfVerifyEnabled() {
+		return trimmed, docs, false, variant.Name
+	}
+	vDocs, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
+	if err != nil {
+		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
+		return trimmed, docs, false, variant.Name
+	}
+	combined := mergeDocuments(docs, vDocs)
+	if !shouldRetryVerification(docs, vDocs) {
+		return trimmed, combined, false, variant.Name
+	}
+	if ctx.Err() != nil {
+		return trimmed, combined, false, variant.Name
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(deadline); remaining <= 2*time.Second {
+			logging.Logger.Sugar().Debugw("self-verify retry skipped (deadline)", "remaining_ms", remaining.Milliseconds())
+			return trimmed, combined, false, variant.Name
+		}
+	}
+	retryGuidance := strings.TrimSpace(variant.Guidance)
+	if retryGuidance != "" {
+		retryGuidance += "\n"
+	}
+	retryGuidance += "Re-evaluate the question with the refreshed documents and cite document IDs inline in the final answer."
+	retryVariant := variant.Name
+	if retryVariant == "" {
+		retryVariant = "default"
+	}
+	prompt := s.renderPromptFromDocs(preparedQuery, combined, PromptOptions{Plan: plan, Guidance: retryGuidance, Variant: retryVariant + "_retry"})
+	retryID := uuid.NewString()
+	retryJob := job{
+		JobID:         retryID,
+		Prompt:        prompt,
+		Timeout:       int(s.JobTimeout.Seconds()),
+		PreferBackend: backend,
+		Role:          workerRole,
+		Attempts:      1,
+	}
+	if temp := variant.Temperature; temp > 0 {
+		retryJob.Temperature = temp
+	}
+	if len(variant.Adapters) > 0 {
+		retryJob.Adapters = append([]string(nil), variant.Adapters...)
+	}
+	node := s.SelectWorker(workerRole, backend)
+	queue, err := s.enqueueJob(ctx, retryJob, node)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("self-verify retry enqueue failed", "job_id", retryID, "error", err)
+		return trimmed, combined, false, variant.Name
+	}
+	logging.Logger.Sugar().Infow("self-verify retry enqueued",
+		"job_id", retryID,
+		"queue", queue,
+		"node", node,
+	)
+	cRetry, cancel := context.WithTimeout(ctx, s.JobTimeout)
+	defer cancel()
+	newAnswer, err := s.awaitResult(cRetry, retryID)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("self-verify retry failed", "job_id", retryID, "error", err)
+		return trimmed, combined, false, variant.Name
+	}
+	newAnswer = strings.TrimSpace(newAnswer)
+	if newAnswer == "" {
+		logging.Logger.Sugar().Warnw("self-verify retry returned empty answer", "job_id", retryID)
+		return trimmed, combined, false, variant.Name
+	}
+	if newAnswer == trimmed {
+		logging.Logger.Sugar().Debugw("self-verify retry yielded no change", "job_id", retryID)
+		return trimmed, combined, false, variant.Name
+	}
+	logging.Logger.Sugar().Infow("self-verify retry completed", "job_id", retryID, "node", node)
+	return newAnswer, combined, true, retryVariant + "_retry"
+}
+
+func shouldRetryVerification(baseDocs, verifyDocs []*pb.Document) bool {
+	threshold := selfVerifyMinResults()
+	if threshold < 1 {
+		threshold = 1
+	}
+	if len(verifyDocs) < threshold {
+		return true
+	}
+	return countDocOverlap(baseDocs, verifyDocs) == 0
+}
+
+func mergeDocuments(primary, additional []*pb.Document) []*pb.Document {
+	if len(primary) == 0 && len(additional) == 0 {
+		return nil
+	}
+	out := make([]*pb.Document, 0, len(primary)+len(additional))
+	seen := make(map[string]struct{})
+	for _, d := range primary {
+		clone := cloneDocument(d)
+		if clone == nil {
+			continue
+		}
+		if key := documentKey(clone); key != "" {
+			seen[key] = struct{}{}
+		}
+		out = append(out, clone)
+	}
+	for _, d := range additional {
+		clone := cloneDocument(d)
+		if clone == nil {
+			continue
+		}
+		key := documentKey(clone)
+		if key != "" {
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+		}
+		clone = addMetadataTag(clone, "source", "verification")
+		out = append(out, clone)
+	}
+	return out
+}
+
+func countDocOverlap(a, b []*pb.Document) int {
+	if len(a) == 0 || len(b) == 0 {
+		return 0
+	}
+	set := make(map[string]struct{}, len(a))
+	for _, d := range a {
+		if key := documentKey(d); key != "" {
+			set[key] = struct{}{}
+		}
+	}
+	var overlap int
+	for _, d := range b {
+		if key := documentKey(d); key != "" {
+			if _, ok := set[key]; ok {
+				overlap++
+			}
+		}
+	}
+	return overlap
+}
+
+func documentKey(d *pb.Document) string {
+	if d == nil {
+		return ""
+	}
+	id := strings.ToLower(strings.TrimSpace(d.GetDocId()))
+	if id != "" {
+		return id
+	}
+	content := strings.TrimSpace(d.GetContent())
+	if content == "" {
+		return ""
+	}
+	if len(content) > 64 {
+		content = content[:64]
+	}
+	return strings.ToLower(content)
+}
+
+func cloneDocument(d *pb.Document) *pb.Document {
+	if d == nil {
+		return nil
+	}
+	return &pb.Document{
+		DocId:    d.GetDocId(),
+		Content:  d.GetContent(),
+		Metadata: d.GetMetadata(),
+	}
+}
+
+func addMetadataTag(d *pb.Document, key, value string) *pb.Document {
+	if d == nil {
+		return nil
+	}
+	tag := fmt.Sprintf("%s=%s", key, value)
+	existing := strings.Split(d.GetMetadata(), ",")
+	lowerTag := strings.ToLower(strings.TrimSpace(tag))
+	trimmed := make([]string, 0, len(existing)+1)
+	for _, part := range existing {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		trimmed = append(trimmed, p)
+		if strings.ToLower(p) == lowerTag {
+			d.Metadata = strings.Join(trimmed, ",")
+			return d
+		}
+	}
+	trimmed = append(trimmed, tag)
+	d.Metadata = strings.Join(trimmed, ",")
+	return d
+}
+
+func extractDocIDs(docs []*pb.Document) []string {
+	if len(docs) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(docs))
+	out := make([]string, 0, len(docs))
+	for _, d := range docs {
+		id := strings.TrimSpace(d.GetDocId())
+		if id == "" {
+			continue
+		}
+		key := strings.ToLower(id)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
+func ensureInlineDocIDs(answer string, docIDs []string) string {
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" || len(docIDs) == 0 {
+		return trimmed
+	}
+	result := trimmed
+	lower := strings.ToLower(result)
+	for _, id := range docIDs {
+		clean := strings.TrimSpace(id)
+		if clean == "" {
+			continue
+		}
+		normalized := strings.ToLower(clean)
+		if strings.Contains(lower, normalized) {
+			continue
+		}
+		result += " [" + clean + "]"
+		lower = strings.ToLower(result)
+	}
+	return result
+}
+
+func appendSources(answer string, docIDs []string) string {
+	trimmed := strings.TrimSpace(answer)
+	if len(docIDs) == 0 {
+		return trimmed
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.Contains(lower, "sources:") {
+		return trimmed
+	}
+	return trimmed + "\n\nSources: " + strings.Join(docIDs, ", ")
+}
+
 func (s *Server) recordVerificationFeedback(variant, role string, documents int) {
 	if variant == "" {
 		variant = "default"
@@ -1123,8 +1376,16 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"session_id", sessionID,
 		"node", node,
 	)
-	retrieved := make([]*pb.Document, 0, len(docs))
-	for _, d := range docs {
+	finalAnswer, finalDocs, retried, variantLabel := s.enforceVerification(ctx, preparedQuery, plan, variant, workerRole, backend, retrievedOriginal, answer)
+	if retried {
+		logging.Logger.Sugar().Infow("rag answer regenerated after self-verify", "job_id", jobID, "session_id", sessionID)
+	}
+	docIDs := extractDocIDs(finalDocs)
+	answerInline := ensureInlineDocIDs(finalAnswer, docIDs)
+	answerForSelfVerify := answerInline
+	answerWithSources := appendSources(answerInline, docIDs)
+	retrieved := make([]*pb.Document, 0, len(finalDocs))
+	for _, d := range finalDocs {
 		retrieved = append(retrieved, &pb.Document{
 			DocId:    d.GetDocId(),
 			Content:  strings.TrimSpace(d.GetContent()),
@@ -1132,12 +1393,12 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		})
 	}
 	if sessionID != "" && s.sessionMem != nil {
-		go s.sessionMem.store(context.Background(), sessionID, query, answer, retrievedOriginal)
+		go s.sessionMem.store(context.Background(), sessionID, query, answerWithSources, finalDocs)
 		if selfVerifyEnabled() {
-			go s.selfVerify(sessionID, answer, variant.Name, tuningRole)
+			go s.selfVerify(sessionID, answerForSelfVerify, variantLabel, tuningRole)
 		}
 	}
-	return &pb.QueryResponse{AnswerText: strings.TrimSpace(answer), RetrievedDocs: retrieved, SessionId: sessionID}, nil
+	return &pb.QueryResponse{AnswerText: answerWithSources, RetrievedDocs: retrieved, SessionId: sessionID}, nil
 }
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {

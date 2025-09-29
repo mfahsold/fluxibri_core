@@ -110,7 +110,7 @@ func (hc *HierarchicalContext) Retrieve(id int) []int {
 		return nil
 	}
 	// Try cached leaf tokens when available and we are in positional mode
-	if hc.cache != nil && (hc.tokenIndex == nil || len(hc.tokenIndex) == 0) {
+	if hc.cache != nil && len(hc.tokenIndex) == 0 {
 		if toks, ok := hc.cache.GetLeafTokens(id); ok && len(toks) > 0 {
 			return toks
 		}

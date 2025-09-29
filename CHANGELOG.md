@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 
 ## Changelog
@@ -9,6 +9,8 @@ updated: 2025-09-29
 ## [Unreleased]
 
 - CLI: Added `fluxibri nodes list` to summarize NodeRegistry entries and hardware metadata; documented usage in the distributed cluster guide. (`cmd/fluxibri/main.go`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
+- Orchestrator: Hardened the self-verification loop with deadline guards, inline `[doc-id]` citations, and metadata tags so critic feedback shows up directly in responses and session memory. (`pkg/orchestrator/server.go`) (Refs AGENTS.md)
+- QA: Introduced an evaluation harness that replays session fixtures and emits DeepEval-style fact and citation metrics to track hallucinations. (`pkg/evaluation/*`, `tests/fixtures/evaluation/sample_session.json`) (Refs AGENTS.md)
 - Docs: Published an overlay network quickstart covering Tailscale and WireGuard setups, link it from the distributed cluster doc, and detail how to feed overlay IPs into node configuration. (`docs/technical/guides/Overlay_Network_Quickstart.md`, `docs/technical/guides/Distributed_Cluster_Quickstart.md`) (Refs AGENTS.md)
 - Orchestrator: Added a lightweight self-verification pass that reuses retrieval after responses, feeds metrics into an adaptive warp fallback, and wires a prompt tuner that experiments with guidance variants based on verification hits. (`pkg/orchestrator/server.go`, `pkg/orchestrator/session_memory.go`, `pkg/orchestrator/prompt_tuner.go`, `pkg/orchestrator/verification_state.go`) (Refs AGENTS.md)
 - Fix: Normalised llama CGO include paths to the install directory so worker builds and runtime checks stop tripping the env mismatch that led to llama load segfaults. (`pkg/config/env.go`) (Refs AGENTS.md)

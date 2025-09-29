@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
+//lint:file-ignore U1000 Residual decode helpers remain unused until video caches are enabled
 
 package warpstore
 

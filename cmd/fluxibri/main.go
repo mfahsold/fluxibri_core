@@ -282,7 +282,7 @@ func (h *statusHUD) render() string {
 		if wp.elapsed > maxElapsed {
 			maxElapsed = wp.elapsed
 		}
-		seg := fmt.Sprintf("%s", wp.name)
+		seg := wp.name
 		if wp.tokens > 0 {
 			seg += fmt.Sprintf("=%d tok", wp.tokens)
 		} else if wp.state == "CLAIMED" {
@@ -1637,9 +1637,7 @@ func extraDependencyModTime(tags []string) time.Time {
 func extraDependencyPaths(tags []string) []string {
 	var paths []string
 	if containsTag(tags, "llama") {
-		for _, p := range llamaStaticLibs() {
-			paths = append(paths, p)
-		}
+		paths = append(paths, llamaStaticLibs()...)
 		paths = append(paths, filepath.Join("local_env", "llama_env.sh"))
 	}
 	if containsTag(tags, "onnx") {
