@@ -23,13 +23,12 @@ import (
 	json "github.com/goccy/go-json"
 
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
-	grpcbackoff "google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -665,16 +664,13 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: cfgpkg.GRPCKeepaliveTime(), Timeout: cfgpkg.GRPCKeepaliveTimeout(), PermitWithoutStream: true})}
+	opts := grpcutil.DefaultDialOptions(dialCreds)
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
 			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 		)
 	}
-	// Apply gentle reconnect backoff so workers survive orchestrator restarts gracefully.
-	cp := grpc.ConnectParams{Backoff: grpcbackoff.Config{BaseDelay: 500 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second}, MinConnectTimeout: 5 * time.Second}
-	opts = append(opts, grpc.WithConnectParams(cp))
 	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)

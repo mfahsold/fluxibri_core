@@ -27,6 +27,16 @@ updated: 2025-09-29
 - Status Streaming & MoE Telemetry: Extend `jobstatus` events with per-node token counts, latency and speculative/LoRA flags; design a MoE-aware progress HUD for CLI/TUI so end-users see shard contributions, total tokens, and elapsed time in real time; expose structured SSE hooks for downstream dashboards.
 - Web Research Agents: Follow 2025 best practices—layered guardrails (relevance/PII/safety filters), planner/executor isolation, confirmation gates—to build a Brave/SearxNG-backed research module. Iteratively add Focus Mode sentence packs, cross-encoder reranking, iterative planner loops with critic review, and AWI partnerships that surface agent-friendly endpoints. Track metrics (recall@k, blocked actions, latency) and maintain citation logs for auditability.
 
+### Distributed Multi-Node Mesh
+*A synchronized swarm keeps clusters resilient.*
+
+- NodeRegistry Hardening & Telemetry: Standardise gRPC keepalive/backoff defaults, expose health probes, and persist heartbeat metadata (tier, cache state, Joules/token, GPU watt draw, backend labels) so scheduling remains stable through transient disconnects.
+- Overlay & Service Discovery: Offer Tailscale/WireGuard bootstrap paths, map overlay identities to node labels, and enable Consul/etcd/Serf backends with TTL heartbeats while retaining `infra/nodes.yaml` as an offline fallback.
+- Scheduler & Energy Feedback: Publish configurable role profiles (voice, chat, code, science) that incorporate cache warmth, backend compatibility, and Honey Badger energy budgets; allow runtime switches via CLI/API so operators can pivot policies quickly.
+- Build Coordinator & Remote Execution: Evolve the coordinator into a gRPC streaming service with worker agents, cancel support, platform labels, and optional Bazel REAPI compliance to unlock remote cache/execution flows.
+- Cluster Guide & Tooling: Produce a multi-node operations guide covering controller/worker setup, build coordination, overlay networking, and monitoring dashboards (Prometheus/Grafana, CLI status views) for hybrid Pi + GPU fleets.
+- Tests & Canary Clusters: Add integration tests for register/heartbeat/discovery, scheduler decisions, and build coordination; maintain a canary cluster (micro/small/big) to exercise feature flags, energy switching, and failure drills before GA.
+
 Takeaway: Prioritise energy-impacting ideas like concurrency plateaus and FP8 trials while instrumenting the journey; defer UI and marketplace until the core stays measurably efficient.
 
 ## Energy & Network Research Seeds

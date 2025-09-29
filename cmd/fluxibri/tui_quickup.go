@@ -8,6 +8,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,6 +21,9 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	ptypkg "github.com/creack/pty"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type stepStatus int
@@ -92,6 +96,9 @@ type quickUpModel struct {
 	parseEvery time.Duration
 	// avoid double-starts of steps
 	starting bool
+	// live job progress HUD
+	hudLine    string
+	hudWatcher *jobHUDWatcher
 }
 
 // keep method symbol referenced so static analyzers don't flag it as unused
@@ -106,6 +113,28 @@ type childStartedMsg struct {
 	cmd    *exec.Cmd
 	reader *bufio.Reader
 	ptyF   *os.File
+}
+
+type hudReadyMsg struct {
+	line    string
+	watcher *jobHUDWatcher
+	err     error
+}
+
+type hudUpdateMsg struct{ line string }
+
+type hudDoneMsg struct {
+	line string
+	err  error
+}
+
+type jobHUDWatcher struct {
+	jobID  string
+	hud    *statusHUD
+	rdb    *redis.Client
+	sub    *redis.PubSub
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 func newQuickUpModel(role, controller, platforms string) quickUpModel {
@@ -163,6 +192,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.child != nil {
 				_ = m.child.Process.Kill()
 			}
+			m.stopHUD()
 			m.quitting = true
 			m.confirmQuit = false
 			return m, tea.Quit
@@ -170,6 +200,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.child != nil {
 				_ = m.child.Process.Kill()
 			}
+			m.stopHUD()
 			m.quitting = true
 			return m, tea.Quit
 		}
@@ -191,6 +222,30 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var vcmd tea.Cmd
 		m.vp, vcmd = m.vp.Update(msg)
 		return m, vcmd
+	case hudReadyMsg:
+		if msg.err != nil {
+			m.appendLine(fmt.Sprintf("status HUD error: %v", msg.err))
+			return m, scheduleFlush(m.renderEvery)
+		}
+		m.hudWatcher = msg.watcher
+		m.hudLine = strings.TrimSpace(msg.line)
+		return m, tea.Batch(scheduleFlush(m.renderEvery), waitHUDEvent(m.hudWatcher))
+	case hudUpdateMsg:
+		m.hudLine = strings.TrimSpace(msg.line)
+		cmd := scheduleFlush(m.renderEvery)
+		if m.hudWatcher != nil {
+			return m, tea.Batch(cmd, waitHUDEvent(m.hudWatcher))
+		}
+		return m, cmd
+	case hudDoneMsg:
+		if msg.line != "" {
+			m.hudLine = strings.TrimSpace(msg.line)
+		}
+		if msg.err != nil {
+			m.appendLine(fmt.Sprintf("status HUD stopped: %v", msg.err))
+		}
+		m.stopHUD()
+		return m, scheduleFlush(m.renderEvery)
 	case tea.WindowSizeMsg:
 		m.winW, m.winH = msg.Width, msg.Height
 		applyViewportResize(&m.vp, m.ptyF, msg, m.reservedLines())
@@ -225,6 +280,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.quitting = true
 		return m, tea.Quit
 	case childExitMsg:
+		m.stopHUD()
 		// Child process for the current step finished; decide next action
 		switch m.idx {
 		case 0:
@@ -463,6 +519,12 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 				}
 			}
+			// Kick off status HUD when job ids are announced
+			if m.hudWatcher == nil {
+				if jobID := extractJobID(s); jobID != "" {
+					return m, tea.Batch(readNext(m.reader), m.startHUDWatcher(jobID))
+				}
+			}
 			// Recalculate viewport height when summary lines may change
 			if m.winW > 0 && m.winH > 0 {
 				applyViewportResize(&m.vp, m.ptyF, tea.WindowSizeMsg{Width: m.winW, Height: m.winH}, m.reservedLines())
@@ -562,6 +624,10 @@ func (m quickUpModel) View() string {
 	hdr := "Fluxibri Quick Up"
 	b.WriteString(headerStyle.Render(hdr))
 	b.WriteString("\n")
+	if strings.TrimSpace(m.hudLine) != "" {
+		b.WriteString(hudStyle.Render("Progress ") + hintStyle.Render(m.hudLine))
+		b.WriteString("\n")
+	}
 	// Current step header
 	if m.idx >= 0 && m.idx < len(m.steps) {
 		b.WriteString(stepTitleStyle.Render("Current Step: ") + m.steps[m.idx].title)
@@ -700,6 +766,9 @@ func (m *quickUpModel) reservedLines() int {
 	lines := 0
 	// Header
 	lines += 1
+	if strings.TrimSpace(m.hudLine) != "" {
+		lines += 1
+	}
 	// Below the viewport:
 	// 1 blank row after viewport
 	lines += 1
@@ -762,6 +831,107 @@ func (m *quickUpModel) appendLine(s string) {
 	if m.logFile != nil {
 		_, _ = m.logFile.WriteString(strings.TrimSuffix(s, "\n") + "\n")
 	}
+}
+
+func (w *jobHUDWatcher) close() {
+	if w == nil {
+		return
+	}
+	if w.cancel != nil {
+		w.cancel()
+	}
+	if w.sub != nil {
+		_ = w.sub.Close()
+	}
+	if w.rdb != nil {
+		_ = w.rdb.Close()
+	}
+}
+
+func (m *quickUpModel) stopHUD() {
+	if m.hudWatcher != nil {
+		m.hudWatcher.close()
+		m.hudWatcher = nil
+	}
+}
+
+func (m quickUpModel) startHUDWatcher(jobID string) tea.Cmd {
+	id := strings.TrimSpace(jobID)
+	if id == "" {
+		return nil
+	}
+	return func() tea.Msg {
+		if err := config.LoadAll(); err != nil {
+			return hudReadyMsg{err: err}
+		}
+		opts, err := config.RedisOptions()
+		if err != nil || opts == nil {
+			if err == nil {
+				err = fmt.Errorf("redis not configured")
+			}
+			return hudReadyMsg{err: err}
+		}
+		rdb := redis.NewClient(opts)
+		ctx, cancel := context.WithCancel(context.Background())
+		watcher := &jobHUDWatcher{
+			jobID:  id,
+			hud:    newStatusHUD(id, false, nil),
+			rdb:    rdb,
+			ctx:    ctx,
+			cancel: cancel,
+		}
+		if hash, err := rdb.HGetAll(ctx, "job_status:"+id).Result(); err == nil && len(hash) > 0 {
+			if ev := hashToEvent(hash); ev != nil {
+				watcher.hud.handleEvent(ev)
+			}
+		}
+		sub := rdb.Subscribe(ctx, "status:"+id)
+		if _, err := sub.ReceiveTimeout(ctx, 5*time.Second); err != nil {
+			watcher.close()
+			return hudReadyMsg{err: err}
+		}
+		watcher.sub = sub
+		line := strings.TrimSpace(watcher.hud.render())
+		if line == "" {
+			line = fmt.Sprintf("job %s awaiting status", id)
+		}
+		return hudReadyMsg{line: line, watcher: watcher}
+	}
+}
+
+func waitHUDEvent(w *jobHUDWatcher) tea.Cmd {
+	if w == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		msg, err := w.sub.ReceiveMessage(w.ctx)
+		if err != nil {
+			w.close()
+			return hudDoneMsg{err: err}
+		}
+		var done bool
+		if ev, derr := decodeStatusPayload(msg.Payload); derr == nil && ev != nil {
+			w.hud.handleEvent(ev)
+			if ev.Event == "COMPLETED" || ev.Event == "FAILED" {
+				done = true
+			}
+		}
+		line := strings.TrimSpace(w.hud.render())
+		if done {
+			w.hud.finish()
+			w.close()
+			return hudDoneMsg{line: line}
+		}
+		return hudUpdateMsg{line: line}
+	}
+}
+
+func extractJobID(line string) string {
+	idx := strings.Index(line, "Job ID:")
+	if idx == -1 {
+		return ""
+	}
+	return strings.TrimSpace(line[idx+len("Job ID:"):])
 }
 
 // runQuickUpTUI runs the Quick Up flow inside a Bubble Tea UI.

@@ -15,11 +15,11 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 )
@@ -56,10 +56,7 @@ type monitorModel struct {
 	nodeNames []string
 }
 
-var monitorDialOpts = []grpc.DialOption{
-	grpc.WithTransportCredentials(insecure.NewCredentials()),
-	grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 3 * time.Second, Timeout: 1 * time.Second}),
-}
+var monitorDialOpts = grpcutil.DefaultDialOptions(nil, grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 3 * time.Second, Timeout: 1 * time.Second, PermitWithoutStream: true}))
 
 type tickMsg struct{}
 
@@ -74,7 +71,7 @@ func (m *monitorModel) Init() tea.Cmd {
 }
 
 func (m *monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-    switch msg := msg.(type) {
+	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c", "Q", "ctrl+q", "ctrl+\\":
@@ -83,14 +80,14 @@ func (m *monitorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		return m, nil
-    case tickMsg:
-        // perform check
-        m.checkOnce()
-        m.last = time.Now()
-        // Add small jitter to avoid synchronized spikes when multiple terminals run
-        jitter := time.Duration(rand.Int63n(int64(250 * time.Millisecond)))
-        return m, tea.Tick(m.interval+jitter, func(time.Time) tea.Msg { return tickMsg{} })
-    }
+	case tickMsg:
+		// perform check
+		m.checkOnce()
+		m.last = time.Now()
+		// Add small jitter to avoid synchronized spikes when multiple terminals run
+		jitter := time.Duration(rand.Int63n(int64(250 * time.Millisecond)))
+		return m, tea.Tick(m.interval+jitter, func(time.Time) tea.Msg { return tickMsg{} })
+	}
 	var cmd tea.Cmd
 	m.spin, cmd = m.spin.Update(msg)
 	return m, cmd

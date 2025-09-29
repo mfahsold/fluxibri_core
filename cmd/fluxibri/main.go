@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -74,6 +75,8 @@ const modulePath = "github.com/mfahsold/fluxibri_core"
 
 const binaryMetaExt = ".meta.json"
 
+const defaultAskSessionID = "default"
+
 var binaryEnvKeys = []string{
 	"CGO_CFLAGS",
 	"CGO_CXXFLAGS",
@@ -87,6 +90,8 @@ var binaryEnvKeys = []string{
 	"CC",
 	"CXX",
 }
+
+var ansiRegexp = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
 type composePSRow struct {
 	Service string `json:"Service"`
@@ -103,6 +108,24 @@ type statusEvent struct {
 	Timestamp string
 	Event     string
 	Fields    map[string]any
+}
+
+type statusHUD struct {
+	jobID       string
+	interactive bool
+	writer      io.Writer
+	workers     map[string]*workerProgress
+	lastLen     int
+	active      bool
+}
+
+type workerProgress struct {
+	name    string
+	queue   string
+	tokens  int
+	rate    float64
+	elapsed time.Duration
+	state   string
 }
 
 func decodeStatusPayload(line string) (*statusEvent, error) {
@@ -129,6 +152,254 @@ func decodeStatusPayload(line string) (*statusEvent, error) {
 		ev.Event = "UNKNOWN"
 	}
 	return ev, nil
+}
+
+func newStatusHUD(jobID string, interactive bool, w io.Writer) *statusHUD {
+	if w == nil {
+		w = io.Discard
+	}
+	return &statusHUD{
+		jobID:       jobID,
+		interactive: interactive,
+		writer:      w,
+		workers:     make(map[string]*workerProgress),
+		active:      true,
+	}
+}
+
+func (h *statusHUD) ensureWorker(name string) *workerProgress {
+	key := strings.TrimSpace(name)
+	if key == "" {
+		key = "worker"
+	}
+	if w, ok := h.workers[key]; ok {
+		return w
+	}
+	w := &workerProgress{name: key, state: "CLAIMED"}
+	h.workers[key] = w
+	return w
+}
+
+func (h *statusHUD) handleEvent(ev *statusEvent) bool {
+	if h == nil || !h.active {
+		return false
+	}
+	switch ev.Event {
+	case "CLAIMED":
+		worker := stringField(ev.Fields["worker"])
+		if worker == "" {
+			return false
+		}
+		wp := h.ensureWorker(worker)
+		wp.queue = stringField(ev.Fields["queue"])
+		wp.state = "CLAIMED"
+		h.printLine()
+		return true
+	case "PROGRESS":
+		worker := stringField(ev.Fields["worker"])
+		if worker == "" {
+			return false
+		}
+		wp := h.ensureWorker(worker)
+		wp.state = "PROGRESS"
+		if tokens, ok := intField(ev.Fields["tokens"]); ok {
+			wp.tokens = tokens
+		}
+		if rate, ok := floatField(ev.Fields["rate_tps"]); ok {
+			wp.rate = rate
+		}
+		if elapsed, ok := durationField(ev.Fields["elapsed_ms"]); ok {
+			wp.elapsed = elapsed
+		}
+		if q := stringField(ev.Fields["queue"]); q != "" {
+			wp.queue = q
+		}
+		h.printLine()
+		return true
+	case "FAILED", "COMPLETED":
+		worker := stringField(ev.Fields["worker"])
+		if worker != "" {
+			wp := h.ensureWorker(worker)
+			wp.state = ev.Event
+			if tokens, ok := intField(ev.Fields["tokens"]); ok {
+				if tokens > 0 {
+					wp.tokens = tokens
+				}
+			}
+			if dur, ok := durationField(ev.Fields["duration_ms"]); ok {
+				wp.elapsed = dur
+			}
+		}
+		h.printLine()
+		h.finish()
+		return false
+	default:
+		return false
+	}
+}
+
+func (h *statusHUD) printLine() {
+	if h == nil {
+		return
+	}
+	line := h.render()
+	if !h.interactive {
+		fmt.Fprintln(h.writer, line)
+		return
+	}
+	plain := len(stripANSI(line))
+	fmt.Fprintf(h.writer, "\r%s", line)
+	if pad := h.lastLen - plain; pad > 0 {
+		fmt.Fprintf(h.writer, "%s", strings.Repeat(" ", pad))
+	}
+	h.lastLen = plain
+}
+
+func (h *statusHUD) finish() {
+	if h == nil || !h.interactive {
+		return
+	}
+	h.active = false
+	fmt.Fprint(h.writer, "\n")
+}
+
+func (h *statusHUD) render() string {
+	if len(h.workers) == 0 {
+		return fmt.Sprintf("[%s] waiting for workers", h.jobID)
+	}
+	totalTokens := 0
+	maxElapsed := time.Duration(0)
+	segments := make([]string, 0, len(h.workers))
+	names := make([]string, 0, len(h.workers))
+	for name := range h.workers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		wp := h.workers[name]
+		totalTokens += wp.tokens
+		if wp.elapsed > maxElapsed {
+			maxElapsed = wp.elapsed
+		}
+		seg := fmt.Sprintf("%s", wp.name)
+		if wp.tokens > 0 {
+			seg += fmt.Sprintf("=%d tok", wp.tokens)
+		} else if wp.state == "CLAIMED" {
+			seg += " (warming)"
+		}
+		if wp.rate > 0 {
+			seg += fmt.Sprintf("@%.1f tps", wp.rate)
+		}
+		if wp.queue != "" {
+			seg += fmt.Sprintf(" [%s]", wp.queue)
+		}
+		if wp.state == "FAILED" {
+			seg += " ✗"
+		}
+		segments = append(segments, seg)
+	}
+	runtime := formatElapsed(maxElapsed)
+	rate := 0.0
+	if maxElapsed > 0 && totalTokens > 0 {
+		rate = float64(totalTokens) / maxElapsed.Seconds()
+	}
+	parts := []string{fmt.Sprintf("tokens:%d", totalTokens)}
+	if maxElapsed > 0 {
+		parts = append(parts, "elapsed:"+runtime)
+	}
+	if rate > 0 {
+		parts = append(parts, fmt.Sprintf("rate:%.1f tps", rate))
+	}
+	parts = append(parts, "workers:"+strings.Join(segments, "; "))
+	return strings.Join(parts, " | ")
+}
+
+func stringField(v any) string {
+	if v == nil {
+		return ""
+	}
+	switch val := v.(type) {
+	case string:
+		return strings.TrimSpace(val)
+	case fmt.Stringer:
+		return strings.TrimSpace(val.String())
+	default:
+		return strings.TrimSpace(fmt.Sprint(val))
+	}
+}
+
+func intField(v any) (int, bool) {
+	switch val := v.(type) {
+	case int:
+		return val, true
+	case int32:
+		return int(val), true
+	case int64:
+		return int(val), true
+	case float32:
+		return int(val), true
+	case float64:
+		return int(val), true
+	case json.Number:
+		if i, err := val.Int64(); err == nil {
+			return int(i), true
+		}
+	case string:
+		if val == "" {
+			return 0, false
+		}
+		if i, err := strconv.ParseFloat(val, 64); err == nil {
+			return int(i), true
+		}
+	}
+	return 0, false
+}
+
+func floatField(v any) (float64, bool) {
+	switch val := v.(type) {
+	case float32:
+		return float64(val), true
+	case float64:
+		return val, true
+	case json.Number:
+		if f, err := val.Float64(); err == nil {
+			return f, true
+		}
+	case string:
+		if val == "" {
+			return 0, false
+		}
+		if f, err := strconv.ParseFloat(val, 64); err == nil {
+			return f, true
+		}
+	case int:
+		return float64(val), true
+	case int32:
+		return float64(val), true
+	case int64:
+		return float64(val), true
+	}
+	return 0, false
+}
+
+func durationField(v any) (time.Duration, bool) {
+	if ms, ok := intField(v); ok {
+		return time.Duration(ms) * time.Millisecond, true
+	}
+	return 0, false
+}
+
+func formatElapsed(d time.Duration) string {
+	if d <= 0 {
+		return "00:00.0"
+	}
+	minutes := int(d.Minutes())
+	seconds := d.Seconds() - float64(minutes*60)
+	return fmt.Sprintf("%02d:%04.1f", minutes, seconds)
+}
+
+func stripANSI(s string) string {
+	return ansiRegexp.ReplaceAllString(s, "")
 }
 
 func formatStatusEvent(ev *statusEvent) string {
@@ -190,6 +461,30 @@ func formatStatusHash(hash map[string]string) string {
 	return formatStatusEvent(ev)
 }
 
+func hashToEvent(hash map[string]string) *statusEvent {
+	if len(hash) == 0 {
+		return nil
+	}
+	ev := &statusEvent{
+		Timestamp: hash["updated_ts"],
+		Event:     strings.ToUpper(hash["state"]),
+		Fields:    make(map[string]any, len(hash)),
+	}
+	if ev.Event == "" {
+		ev.Event = strings.ToUpper(hash["last_event"])
+	}
+	if ev.Event == "" {
+		ev.Event = "UNKNOWN"
+	}
+	for k, v := range hash {
+		if k == "state" || k == "updated_ts" || k == "last_event" {
+			continue
+		}
+		ev.Fields[k] = v
+	}
+	return ev
+}
+
 func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 	if quiet || strings.TrimSpace(jobID) == "" {
 		return func() {}, nil
@@ -205,6 +500,11 @@ func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	interactive := term.IsTerminal(int(os.Stderr.Fd())) && !quiet
+	var hud *statusHUD
+	if interactive {
+		hud = newStatusHUD(jobID, true, os.Stderr)
+	}
 	go func() {
 		defer close(done)
 		defer rdb.Close()
@@ -213,7 +513,11 @@ func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 		hash, err := rdb.HGetAll(hashCtx, "job_status:"+jobID).Result()
 		hashCancel()
 		if err == nil && len(hash) > 0 {
-			if line := formatStatusHash(hash); line != "" {
+			if hud != nil {
+				if ev := hashToEvent(hash); ev != nil {
+					hud.handleEvent(ev)
+				}
+			} else if line := formatStatusHash(hash); line != "" {
 				fmt.Fprintln(os.Stderr, line)
 			}
 		}
@@ -239,6 +543,12 @@ func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 					line := strings.TrimSpace(msg.Payload)
 					if line != "" {
 						fmt.Fprintln(os.Stderr, line)
+					}
+					continue
+				}
+				if hud != nil && hud.handleEvent(ev) {
+					if ev.Event == "COMPLETED" || ev.Event == "FAILED" {
+						return
 					}
 					continue
 				}
@@ -3428,6 +3738,7 @@ func RunE() error {
 	var askTopK int
 	var askShowDocs bool
 	var askShowHistory bool
+	var askDisableHUD bool
 	askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
@@ -3450,20 +3761,21 @@ func RunE() error {
 			}
 
 			question := args[0]
-			useSessionFlow := askSession != "" || askTopK > 0 || askShowDocs || askShowHistory
+			sessionID := strings.TrimSpace(askSession)
+			useSessionFlow := sessionID != "" || askTopK > 0 || askShowDocs || askShowHistory
 			if useSessionFlow {
 				orchClient := pb.NewOrchestratorClient(conn)
 				req := &pb.QueryRequest{
 					QueryText: question,
 				}
-				if askSession != "" {
-					req.SessionId = askSession
+				if sessionID != "" {
+					req.SessionId = sessionID
 				}
 				if askTopK > 0 {
 					req.TopK = int32(askTopK)
 				}
-				if askShowHistory && askSession != "" {
-					if err := printChatHistory(os.Stdout, askSession); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if askShowHistory && sessionID != "" {
+					if err := printChatHistory(os.Stdout, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
 						return err
 					}
 				}
@@ -3478,8 +3790,15 @@ func RunE() error {
 						fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
 					}
 				}
-				if askSession != "" {
-					if err := appendChatLog(askSession, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+				sessionUsed := sessionID
+				if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
+					sessionUsed = respSession
+					if sessionID != respSession && !quiet {
+						fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
+					}
+				}
+				if sessionUsed != "" {
+					if err := appendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
 						fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
 					}
 				}
@@ -3496,10 +3815,11 @@ func RunE() error {
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
 	askCmd.Flags().IntVar(&askTimeout, "timeout", 60, "timeout in seconds")
-	askCmd.Flags().StringVar(&askSession, "session", "", "reuse a session for follow-up questions (enables retrieved context memory)")
+	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, fmt.Sprintf("reuse a session for follow-up questions (default %q)", defaultAskSessionID))
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr when using --session")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
+	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
 	rootCmd.AddCommand(askCmd)
 
 	// cline-bridge command
@@ -3728,7 +4048,7 @@ func RunE() error {
 					if jobID != "" && !quiet {
 						fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
 					}
-					if cancelWatch, werr := startStatusPrinter(jobID, quiet); werr != nil {
+					if cancelWatch, werr := startStatusPrinter(jobID, quiet || askDisableHUD); werr != nil {
 						if !quiet {
 							fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
 						}

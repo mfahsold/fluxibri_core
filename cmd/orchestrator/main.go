@@ -226,7 +226,7 @@ func RunE() error {
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
 	interval := envDuration("REDIS_HEALTH_INTERVAL_SEC", 10*time.Second)
-	cancelHealth := startHealthWatch(healthSrv, srv.RDB, interval)
+	cancelHealth := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), interval)
 	logging.Logger.Sugar().Infof("gRPC server listening on %s", lis.Addr())
 
 	go func() {
@@ -240,9 +240,9 @@ func RunE() error {
 	grace := envDuration("ORCHESTRATOR_GRACEFUL_STOP_SEC", 10*time.Second)
 	force := envDuration("ORCHESTRATOR_FORCE_STOP_SEC", 5*time.Second)
 	stopGRPCServerWithTimeout(s, grace, force)
+	cancelHealth()
 	nrSvc.Close()
 	srv.Close()
-	cancelHealth()
 	return nil
 }
 
@@ -287,19 +287,42 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
-func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duration) context.CancelFunc {
+func startHealthWatch(h *health.Server, rdb *redis.Client, reg noderegistry.Registry, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 
-	h.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+	services := []string{
+		pb.LLMService_ServiceDesc.ServiceName,
+		pb.Orchestrator_ServiceDesc.ServiceName,
+		pb.NodeRegistry_ServiceDesc.ServiceName,
+		pb.BackchannelService_ServiceDesc.ServiceName,
+		pb.APIFetcher_ServiceDesc.ServiceName,
+		honeypb.HoneyNegotiator_ServiceDesc.ServiceName,
+	}
+
+	setStatus := func(status healthpb.HealthCheckResponse_ServingStatus) {
+		h.SetServingStatus("", status)
+		for _, svc := range services {
+			h.SetServingStatus(svc, status)
+		}
+	}
+
+	setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
 
 	check := func() {
-		c, done := context.WithTimeout(ctx, time.Second)
+		c, cancelPing := context.WithTimeout(ctx, time.Second)
+		defer cancelPing()
+		status := healthpb.HealthCheckResponse_SERVING
 		if err := rdb.Ping(c).Err(); err != nil {
-			h.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
-		} else {
-			h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+			logging.Logger.Sugar().Warnf("healthcheck redis ping failed: %v", err)
+			status = healthpb.HealthCheckResponse_NOT_SERVING
 		}
-		done()
+		if status == healthpb.HealthCheckResponse_SERVING && reg != nil {
+			if err := reg.HealthCheck(c); err != nil {
+				logging.Logger.Sugar().Warnf("healthcheck registry failed: %v", err)
+				status = healthpb.HealthCheckResponse_NOT_SERVING
+			}
+		}
+		setStatus(status)
 	}
 
 	check()

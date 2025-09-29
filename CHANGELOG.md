@@ -8,6 +8,9 @@ updated: 2025-09-29
 
 ## [Unreleased]
 
+- Docs/Cluster: Logged the distributed NodeRegistry, overlay discovery, scheduler, and build coordinator roadmap across backlog, FutureIdeas, and the PRD question set. (`docs/general/backlog.md`, `docs/FutureIdeas.md`, `docs/plans/fluxibri_prd_questions.md`) (Refs AGENTS.md)
+- Docs/Plans: Published a phased distributed cluster implementation plan and marked CLSTR backlog priorities with phase targets to prepare the multi-node rollout. (`docs/plans/Distributed_Cluster_Implementation.md`, `docs/general/backlog.md`) (Refs AGENTS.md)
+- Orchestrator: Added shared gRPC dial defaults with keepalive/backoff tuning for workers and TUI monitor clients, expanded health checks to cover the NodeRegistry backend, and surfaced per-service statuses via the standard health probe. (`pkg/grpcutil/dial.go`, `pkg/simpleworker/simpleworker.go`, `cmd/worker_big/main.go`, `cmd/fluxibri/tui_monitor.go`, `cmd/orchestrator/main.go`, `pkg/noderegistry/*`, `docs/technical/reference/API_Documentation.md`) (Refs AGENTS.md)
 - Quickstart: Run CLI package tests during quick tests and skip NO_DOTENV for them so env loading stays realistic. (`scripts/quickstart/test_quick.sh`) (Refs AGENTS.md)
 - Config: Enabled Focus Mode, reranker, and prompt preprocessor defaults and documented Brave/SearxNG env placeholders in `.env` and `.env.example`. (Refs AGENTS.md)
 - Docs: Refreshed the documentation index, Quickstart guide, and PRD to highlight Focus Mode, prompt pre-processing, session memory, and the upcoming web research pipeline. (`docs/README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`, `docs/Product_Requirements_Document.md`) (Refs AGENTS.md)

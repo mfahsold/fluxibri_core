@@ -6,9 +6,9 @@ package noderegistry
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"net"
 	"os"
 	"path/filepath"
@@ -20,6 +20,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"gopkg.in/yaml.v3"
 )
 
@@ -539,6 +540,30 @@ func (r *NodeRegistry) Close() error {
 		err := r.watcher.Close()
 		r.watcher = nil
 		return err
+	}
+	return nil
+}
+
+// HealthCheck verifies that the registry files remain accessible. Missing files
+// are treated as an empty registry and therefore not an error; other filesystem
+// issues bubble up so callers can surface degraded status.
+func (r *NodeRegistry) HealthCheck(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.path != "" {
+		if _, err := os.Stat(r.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if r.hwPath != "" {
+		if _, err := os.Stat(r.hwPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }
