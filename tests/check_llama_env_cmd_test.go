@@ -7,6 +7,8 @@ package tests
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -15,7 +17,13 @@ import (
 
 func TestCheckLlamaEnvCmd(t *testing.T) {
 	RequireLlamaEnv(t)
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Skip("unable to resolve repository root")
+	}
+	repoRoot := filepath.Dir(filepath.Dir(file))
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/check_llama_env")
+	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -21,10 +21,11 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	testhelpers.EnsureTool(t, "gcc")
 	testhelpers.EnsureTool(t, config.PkgConfigBin())
 
-	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Skip("unable to resolve repository root")
 	}
+	repoRoot := filepath.Dir(filepath.Dir(file))
 
 	tmp := t.TempDir()
 	binDir := filepath.Join(tmp, "bin")

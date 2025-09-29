@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -16,10 +17,11 @@ import (
 
 func TestPhiModelLoads(t *testing.T) {
 	RequireLlamaEnv(t)
-	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Skip("unable to resolve repository root")
 	}
+	repoRoot := filepath.Dir(filepath.Dir(file))
 	b64Path := filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64")
 	data, err := os.ReadFile(b64Path)
 	if err != nil {

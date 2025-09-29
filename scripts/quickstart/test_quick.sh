@@ -54,6 +54,34 @@ qs_phase_start "$phase_id" "$phase_label"
 
 repo_root="$(qs_repo_root)"
 cd "$repo_root"
+export FLUXIBRI_REPO_ROOT="$repo_root"
+
+if [[ -f local_env/llama_env.sh ]]; then
+  # shellcheck disable=SC1091
+  source local_env/llama_env.sh
+  if [[ -z ${CGO_CXXFLAGS:-} || -z ${CGO_CFLAGS:-} ]]; then
+    flux_log_warn "CGO flags empty; regenerating via go run ./cmd/llama_flags"
+    arch="$(go env GOARCH 2>/dev/null || echo arm64)"
+    pkg_paths=("$repo_root/third_party/llama.cpp/build/${arch}" "$repo_root/third_party/llama.cpp/build/${arch}/install/lib/pkgconfig")
+    joined_paths="$(printf '%s:' "${pkg_paths[@]}")"
+    joined_paths="${joined_paths%:}"
+    if [[ -n ${PKG_CONFIG_PATH:-} ]]; then
+      joined_paths="$joined_paths:${PKG_CONFIG_PATH}"
+    fi
+    if ! PKG_CONFIG_PATH="$joined_paths" go run ./cmd/llama_flags > local_env/llama_env.sh; then
+      flux_log_error "failed to regen llama env; tests may fail"
+    else
+      export PKG_CONFIG_PATH="$joined_paths"
+      # shellcheck disable=SC1091
+      source local_env/llama_env.sh
+    fi
+  fi
+  export CGO_CFLAGS_ALLOW='-f.*'
+  export CGO_LDFLAGS_ALLOW='-f.*'
+  unset pkg_paths joined_paths arch
+else
+  flux_log_warn "local_env/llama_env.sh missing; llama-dependent tests may fail"
+fi
 
 stamp="$(qs_stamp_path "$phase_id")"
 

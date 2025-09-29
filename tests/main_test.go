@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,15 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if wd, err := os.Getwd(); err == nil {
+		if strings.HasSuffix(wd, string(os.PathSeparator)+"tests") {
+			root := filepath.Dir(wd)
+			if err := os.Chdir(root); err != nil {
+				fmt.Fprintf(os.Stderr, "unable to chdir to repo root: %v\n", err)
+			}
+			_ = os.Setenv("FLUXIBRI_REPO_ROOT", root)
+		}
+	}
 	_ = godotenv.Load(".env")
 	os.Setenv("CI", "1")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "" {

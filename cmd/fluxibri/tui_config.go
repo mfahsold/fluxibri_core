@@ -149,25 +149,25 @@ func (m cfgModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.toggles[m.idx].val = !m.toggles[m.idx].val
 				return m, nil
 			}
-		case "enter":
-			if m.section == 2 {
-				// Save
-				if !m.allValid() {
-					m.msg = "Fix invalid fields before saving"
-					return m, nil
-				}
-				m.saving = true
-				if err := applyCfg(m); err != nil {
-					m.msg = "Error: " + err.Error()
-					m.saving = false
-				} else {
-					m.saving = false
-					m.msg = "Saved. Return to menu? (y/n)"
-					m.confirm = true
-				}
+	case "enter":
+		if m.section == 2 {
+			// Save
+			if !m.allValid() {
+				m.msg = "Fix invalid fields before saving"
 				return m, nil
 			}
-			return m.moveNext()
+			m.saving = true
+			if err := applyCfg(m); err != nil {
+				m.msg = "Error: " + err.Error()
+				m.saving = false
+			} else {
+				m.saving = false
+				m.msg = "Saved.\nRun `bash scripts/quickstart.sh --build-only` to rebuild before continuing.\nReturn to menu? (y/n)"
+				m.confirm = true
+			}
+			return m, nil
+		}
+		return m.moveNext()
 		}
 	}
 	if m.section == 0 && m.idx < len(m.fields) {
@@ -269,6 +269,8 @@ func (m cfgModel) View() string {
 		b.WriteString(fmt.Sprintf("%s%s %s\n", cursor, mark, t.label))
 	}
 	b.WriteString("\n")
+	b.WriteString(runningStyle.Render("Hint: After saving configuration changes, run `bash scripts/quickstart.sh --build-only` to rebuild and load the updates."))
+	b.WriteString("\n\n")
 	cursor := "  "
 	if m.section == 2 {
 		cursor = "> "
