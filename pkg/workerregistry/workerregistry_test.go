@@ -52,3 +52,42 @@ func TestRegisterAndHeartbeat(t *testing.T) {
 		t.Fatalf("expected 0 jobs, got %d", w.ActiveJobs)
 	}
 }
+
+func TestActiveJobCounts(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+
+	if err := Register(ctx, rdb, "n1", Worker{ModelClass: "phi", Addr: "1"}, 0); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := Register(ctx, rdb, "n2", Worker{ModelClass: "phi", Addr: "2"}, 0); err != nil {
+		t.Fatalf("register n2: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := IncActiveJobs(ctx, rdb, "n1"); err != nil {
+			t.Fatalf("inc n1: %v", err)
+		}
+	}
+	if err := IncActiveJobs(ctx, rdb, "n2"); err != nil {
+		t.Fatalf("inc n2: %v", err)
+	}
+	if err := DecActiveJobs(ctx, rdb, "n2"); err != nil {
+		t.Fatalf("dec n2: %v", err)
+	}
+
+	counts, err := ActiveJobCounts(ctx, rdb, []string{"n1", "n2", "missing"})
+	if err != nil {
+		t.Fatalf("active job counts: %v", err)
+	}
+	if counts["n1"] != 3 {
+		t.Fatalf("expected n1=3, got %d", counts["n1"])
+	}
+	if val, ok := counts["n2"]; !ok || val != 0 {
+		t.Fatalf("expected n2=0 present, got %d (present=%v)", val, ok)
+	}
+	if _, ok := counts["missing"]; ok {
+		t.Fatalf("expected missing worker to be absent, got %v", counts["missing"])
+	}
+}

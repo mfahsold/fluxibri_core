@@ -13,8 +13,8 @@ import (
 )
 
 func TestLoadAll(t *testing.T) {
-    t.Setenv("NO_DOTENV", "")
-    envLoaded = false
+	t.Setenv("NO_DOTENV", "")
+	envLoaded = false
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
@@ -42,8 +42,8 @@ func TestLoadAll(t *testing.T) {
 }
 
 func TestLoadEnvPrefersExistingEnv(t *testing.T) {
-    t.Setenv("NO_DOTENV", "")
-    envLoaded = false
+	t.Setenv("NO_DOTENV", "")
+	envLoaded = false
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
@@ -66,8 +66,8 @@ func TestLoadEnvPrefersExistingEnv(t *testing.T) {
 }
 
 func TestLoadAllWritesEnv(t *testing.T) {
-    t.Setenv("NO_DOTENV", "")
-    envLoaded = false
+	t.Setenv("NO_DOTENV", "")
+	envLoaded = false
 	writeLocalEnv = func() error {
 		os.MkdirAll("local_env", 0o755)
 		os.WriteFile("local_env/llama_env.sh", []byte(""), 0o644)

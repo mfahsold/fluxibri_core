@@ -99,6 +99,11 @@ var (
 		Name: "session_memory_loads_total",
 		Help: "Number of session memory loads performed",
 	}, []string{"store"})
+	SelfVerifyDocs = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "self_verify_docs",
+		Help:    "Document hits returned during post-answer self verification",
+		Buckets: []float64{0.5, 1.5, 2.5, 3.5, 5.5, 8.5},
+	}, []string{"variant"})
 
 	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "llm_generation_tokens_per_second",
@@ -262,6 +267,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			ActiveGenerations,
 			SessionMemorySentences,
 			SessionMemoryLoads,
+			SelfVerifyDocs,
 			LLMTokenRate,
 			LLMGenerationLatency,
 			LLMSpecAcceptance,

@@ -5,27 +5,49 @@
 package workerregistry
 
 import (
-    "context"
-    "fmt"
-    "strings"
-    "strconv"
-    "time"
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
 
-    "github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9"
 )
 
 // Worker holds registration info.
 type Worker struct {
-    ModelClass string
-    Addr       string
-    Status     string
-    ActiveJobs int
-    LastUpdate time.Time
-    Tier       string
-    Models     []string
-    Backends   []string
-    WarmCache  bool
+	ModelClass string
+	Addr       string
+	Status     string
+	ActiveJobs int
+	LastUpdate time.Time
+	Tier       string
+	Models     []string
+	Backends   []string
+	WarmCache  bool
 }
+
+var (
+	incActiveJobsScript = redis.NewScript(`
+local key = KEYS[1]
+local ts = ARGV[1]
+local val = redis.call('HINCRBY', key, 'activeJobs', 1)
+redis.call('HSET', key, 'lastUpdate', ts)
+return val
+`)
+
+	decActiveJobsScript = redis.NewScript(`
+local key = KEYS[1]
+local ts = ARGV[1]
+local val = redis.call('HINCRBY', key, 'activeJobs', -1)
+if val < 0 then
+  val = 0
+  redis.call('HSET', key, 'activeJobs', 0)
+end
+redis.call('HSET', key, 'lastUpdate', ts)
+return val
+`)
+)
 
 func key(id string) string { return fmt.Sprintf("nodes:%s", id) }
 
@@ -37,20 +59,20 @@ func Register(ctx context.Context, rdb *redis.Client, id string, w Worker, ttl t
 	if w.LastUpdate.IsZero() {
 		w.LastUpdate = time.Now()
 	}
-    // Join list fields for compact storage
-    models := strings.Join(w.Models, ",")
-    backs := strings.Join(w.Backends, ",")
-    fields := map[string]interface{}{
-        "modelClass": w.ModelClass,
-        "addr":       w.Addr,
-        "status":     w.Status,
-        "activeJobs": w.ActiveJobs,
-        "lastUpdate": w.LastUpdate.Unix(),
-        "tier":       strings.ToLower(strings.TrimSpace(w.Tier)),
-        "models":     models,
-        "backends":   backs,
-        "warmCache":  strconv.FormatBool(w.WarmCache),
-    }
+	// Join list fields for compact storage
+	models := strings.Join(w.Models, ",")
+	backs := strings.Join(w.Backends, ",")
+	fields := map[string]interface{}{
+		"modelClass": w.ModelClass,
+		"addr":       w.Addr,
+		"status":     w.Status,
+		"activeJobs": w.ActiveJobs,
+		"lastUpdate": w.LastUpdate.Unix(),
+		"tier":       strings.ToLower(strings.TrimSpace(w.Tier)),
+		"models":     models,
+		"backends":   backs,
+		"warmCache":  strconv.FormatBool(w.WarmCache),
+	}
 	if err := rdb.HSet(ctx, key(id), fields).Err(); err != nil {
 		return err
 	}
@@ -82,60 +104,98 @@ func SetStatus(ctx context.Context, rdb *redis.Client, id, status string, ttl ti
 
 // Info retrieves the worker fields.
 func Info(ctx context.Context, rdb *redis.Client, id string) (Worker, error) {
-    // Bound the call so stalled Redis does not hang callers
-    c, cancel := context.WithTimeout(ctx, 2*time.Second)
-    defer cancel()
-    vals, err := rdb.HGetAll(c, key(id)).Result()
-    if err != nil {
-        return Worker{}, err
-    }
-    jobs := 0
-    if v, ok := vals["activeJobs"]; ok && v != "" {
-        if n, err := strconv.Atoi(v); err == nil {
-            jobs = n
-        }
-    }
-    var ts int64
-    if v, ok := vals["lastUpdate"]; ok && v != "" {
-        ts, _ = strconv.ParseInt(v, 10, 64)
-    } else {
-        ts = time.Now().Unix()
-    }
-    return Worker{
-        ModelClass: vals["modelClass"],
-        Addr:       vals["addr"],
-        Status:     defaultStatus(vals["status"]),
-        ActiveJobs: jobs,
-        LastUpdate: time.Unix(ts, 0),
-    }, nil
+	// Bound the call so stalled Redis does not hang callers
+	c, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	vals, err := rdb.HGetAll(c, key(id)).Result()
+	if err != nil {
+		return Worker{}, err
+	}
+	jobs := 0
+	if v, ok := vals["activeJobs"]; ok && v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			jobs = n
+		}
+	}
+	var ts int64
+	if v, ok := vals["lastUpdate"]; ok && v != "" {
+		ts, _ = strconv.ParseInt(v, 10, 64)
+	} else {
+		ts = time.Now().Unix()
+	}
+	return Worker{
+		ModelClass: vals["modelClass"],
+		Addr:       vals["addr"],
+		Status:     defaultStatus(vals["status"]),
+		ActiveJobs: jobs,
+		LastUpdate: time.Unix(ts, 0),
+	}, nil
 }
 
 func IncActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
-	pipe := rdb.Pipeline()
-	pipe.HIncrBy(ctx, key(id), "activeJobs", 1)
-	pipe.HSet(ctx, key(id), "lastUpdate", time.Now().Unix())
-	_, err := pipe.Exec(ctx)
+	_, err := incActiveJobsScript.Run(ctx, rdb, []string{key(id)}, time.Now().Unix()).Result()
 	return err
 }
 
 func DecActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
-    // decrement and clamp to zero if negative
-    pipe := rdb.Pipeline()
-    pipe.HIncrBy(ctx, key(id), "activeJobs", -1)
-    pipe.HSet(ctx, key(id), "lastUpdate", time.Now().Unix())
-    _, err := pipe.Exec(ctx)
-    if err != nil {
-        return err
-    }
-    if v, err := rdb.HGet(ctx, key(id), "activeJobs").Int(); err == nil && v < 0 {
-        return rdb.HSet(ctx, key(id), "activeJobs", 0).Err()
-    }
-    return nil
+	_, err := decActiveJobsScript.Run(ctx, rdb, []string{key(id)}, time.Now().Unix()).Result()
+	return err
+}
+
+// ActiveJobCounts returns the active job counts for the requested worker IDs.
+// Missing workers resolve to zero and do not cause an error. The call batches
+// lookups into a single pipeline to reduce Redis round-trips for scheduling
+// decisions.
+func ActiveJobCounts(ctx context.Context, rdb *redis.Client, ids []string) (map[string]int, error) {
+	if len(ids) == 0 {
+		return map[string]int{}, nil
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	pipe := rdb.Pipeline()
+	cmds := make(map[string]*redis.StringCmd, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		cmds[id] = pipe.HGet(lookupCtx, key(id), "activeJobs")
+	}
+	if len(cmds) == 0 {
+		return map[string]int{}, nil
+	}
+	if _, err := pipe.Exec(lookupCtx); err != nil && err != redis.Nil {
+		return nil, err
+	}
+	result := make(map[string]int, len(cmds))
+	for id, cmd := range cmds {
+		if cmd == nil {
+			continue
+		}
+		val, err := cmd.Result()
+		if err == redis.Nil {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if val == "" {
+			continue
+		}
+		jobs, err := strconv.Atoi(val)
+		if err != nil {
+			continue
+		}
+		if jobs < 0 {
+			jobs = 0
+		}
+		result[id] = jobs
+	}
+	return result, nil
 }
 
 func defaultStatus(s string) string {
-    if strings.TrimSpace(s) == "" {
-        return "idle"
-    }
-    return s
+	if strings.TrimSpace(s) == "" {
+		return "idle"
+	}
+	return s
 }
