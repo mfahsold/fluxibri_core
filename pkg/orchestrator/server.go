@@ -1802,7 +1802,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-	docs, energyHint, webPack, err := s.retrieveDocuments(ctx, preparedQuery, topK, true)
+	docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, nil)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("retrieval failed", "session_id", req.GetSessionId(), "error", err)
 		return nil, status.Error(codes.Internal, "context retrieval failed")
