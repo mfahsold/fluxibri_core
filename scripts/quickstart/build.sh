@@ -93,6 +93,27 @@ fi
 arch="$($go_bin env GOARCH)"
 libdir="third_party/llama.cpp/build/$arch"
 
+validate_llama_env_file() {
+  local file="$1"
+  if [[ ! -s "$file" ]]; then
+    flux_log_error "Generated llama_env.sh is empty"
+    return 1
+  fi
+  if ! grep -q 'export CGO_CFLAGS="-I' "$file"; then
+    flux_log_error "Generated llama_env.sh missing CGO_CFLAGS include paths"
+    return 1
+  fi
+  if ! grep -q 'export CGO_CXXFLAGS="-I' "$file"; then
+    flux_log_error "Generated llama_env.sh missing CGO_CXXFLAGS include paths"
+    return 1
+  fi
+  if ! grep -q 'export CGO_LDFLAGS="-L' "$file"; then
+    flux_log_error "Generated llama_env.sh missing CGO_LDFLAGS library paths"
+    return 1
+  fi
+  return 0
+}
+
 if (( skip_llama == 0 )); then
   need_llama=$force
   (( prebuild_all )) && need_llama=1
@@ -124,6 +145,11 @@ if (( skip_llama == 0 )); then
     rc=$?
     rm -f "$tmp_flags"
     exit "$rc"
+  fi
+  if ! validate_llama_env_file "$tmp_flags"; then
+    flux_log_info "See docs/technical/guides/Troubleshooting.md for remediation steps"
+    rm -f "$tmp_flags"
+    exit 1
   fi
   if [[ -f local_env/llama_env.sh ]] && cmp -s "$tmp_flags" local_env/llama_env.sh; then
     rm "$tmp_flags"
