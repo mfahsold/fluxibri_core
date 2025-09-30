@@ -319,19 +319,36 @@ func DefaultMaxTokens() int {
 
 // WebResearchEnabled reports whether the experimental web research pipeline is allowed to run.
 func WebResearchEnabled() bool {
-    return viper.GetBool("WEB_RESEARCH_ENABLED")
+	return viper.GetBool("WEB_RESEARCH_ENABLED")
 }
 
 // LatentReasonerEnabled reports whether routing to the latent reasoning worker is allowed.
 func LatentReasonerEnabled() bool { return viper.GetBool("LATENT_REASONER_ENABLED") }
 
+// LatentReasonerEndpoint returns the HTTP endpoint for the latent reasoner service.
+func LatentReasonerEndpoint() string {
+	if endpoint := viper.GetString("LATENT_REASONER_ENDPOINT"); endpoint != "" {
+		return endpoint
+	}
+	return "http://localhost:5001/reason" // default
+}
+
+// LatentReasonerModes returns supported reasoning modes (comma-separated).
+func LatentReasonerModes() []string {
+	modesStr := viper.GetString("LATENT_REASONER_MODES")
+	if modesStr == "" {
+		return []string{"steer", "ccot", "coconut"}
+	}
+	return strings.Split(modesStr, ",")
+}
+
 // LatentReasonerAddr returns host:port for the LatentReasoner gRPC worker.
 func LatentReasonerAddr() string {
-    addr := strings.TrimSpace(viper.GetString("LATENT_REASONER_ADDR"))
-    if addr == "" {
-        return "localhost:9105"
-    }
-    return addr
+	addr := strings.TrimSpace(viper.GetString("LATENT_REASONER_ADDR"))
+	if addr == "" {
+		return "localhost:9105"
+	}
+	return addr
 }
 
 // WebResearchProviderPriority returns the sanitized provider order derived from the environment.

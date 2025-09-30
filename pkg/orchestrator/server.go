@@ -21,6 +21,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
+	"sort"
+
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
@@ -36,6 +38,7 @@ import (
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/mfahsold/fluxibri_core/pkg/wol"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
@@ -47,7 +50,6 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
-	"sort"
 )
 
 // retrieverCredsFromEnv loads TLS credentials for the retriever connection when
@@ -94,6 +96,8 @@ type Server struct {
 	RDB             *redis.Client
 	Retriever       pb.RetrieverClient
 	RetrConn        *grpc.ClientConn
+	LatentReasoner  latentpb.LatentReasonerClient
+	LatentConn      *grpc.ClientConn
 	WolPort         int
 	Registry        noderegistry.Registry
 	JobTimeout      time.Duration
@@ -191,6 +195,38 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.promptTuner = newPromptTuner(rdb)
 	s.guardrails = newGuardrailPolicyFromEnv()
 	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
+
+	// Initialize latent reasoner client
+	latentAddr := os.Getenv("LATENT_REASONER_ADDR")
+	if latentAddr == "" {
+		latentAddr = "localhost:5001" // Default latent reasoner port
+	}
+
+	latentCtx, latentCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer latentCancel()
+
+	latentConn, err := grpc.DialContext(latentCtx, latentAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{
+			Time:                10 * time.Second,
+			Timeout:             3 * time.Second,
+			PermitWithoutStream: true,
+		}),
+		grpc.WithDefaultCallOptions(
+			grpc.MaxCallRecvMsgSize(16*1024*1024),
+			grpc.MaxCallSendMsgSize(16*1024*1024),
+		),
+	)
+
+	if err != nil {
+		logging.Logger.Sugar().Warnf("Failed to connect to latent reasoner at %s: %v", latentAddr, err)
+		logging.Logger.Sugar().Warn("Latent reasoning will be unavailable")
+	} else {
+		s.LatentReasoner = latentpb.NewLatentReasonerClient(latentConn)
+		s.LatentConn = latentConn
+		logging.Logger.Sugar().Infof("Successfully connected to latent reasoner service at %s", latentAddr)
+	}
+
 	s.webResearchTier = "balanced"
 	if config.WebResearchEnabled() {
 		opts := config.WebResearchOptions()
@@ -239,6 +275,9 @@ func (s *Server) Close() {
 	}
 	if s.RetrConn != nil {
 		s.RetrConn.Close()
+	}
+	if s.LatentConn != nil {
+		s.LatentConn.Close()
 	}
 }
 
@@ -294,8 +333,109 @@ func getIntEnv(key string, def int) int {
 	return def
 }
 
+// shouldUseLatentReasoning determines if latent reasoning should be used for a given query
+func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, string) {
+	if s.LatentReasoner == nil {
+		return false, "latent-reasoner-unavailable"
+	}
 
-func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
+	// Check if latent reasoning is explicitly enabled/disabled
+	if os.Getenv("LATENT_REASONING_ENABLE") == "0" {
+		return false, "latent-reasoning-disabled"
+	}
+
+	// Default to enabled if not specified
+	if os.Getenv("LATENT_REASONING_ENABLE") != "" && os.Getenv("LATENT_REASONING_ENABLE") != "1" {
+		return false, "latent-reasoning-disabled"
+	}
+
+	// Analyze query characteristics for latent reasoning suitability
+	queryLower := strings.ToLower(strings.TrimSpace(query))
+
+	// Mathematical and structured problem indicators
+	mathIndicators := []string{
+		"equation", "formula", "theorem", "proof", "derive", "integrate", "differentiate",
+		"matrix", "vector", "optimization", "algorithm", "compute", "calculate",
+		"solve", "minimize", "maximize", "gradient", "eigenvalue", "determinant",
+		"polynomial", "trigonometric", "logarithm", "exponential", "complex",
+	}
+
+	// Reasoning complexity indicators
+	reasoningIndicators := []string{
+		"why", "how", "explain", "analyze", "compare", "contrast", "evaluate",
+		"reason", "think", "consider", "approach", "strategy", "method",
+		"conclude", "infer", "deduce", "logic", "argument", "evidence",
+	}
+
+	// Count matching indicators
+	mathScore := 0
+	reasoningScore := 0
+
+	for _, indicator := range mathIndicators {
+		if strings.Contains(queryLower, indicator) {
+			mathScore++
+		}
+	}
+
+	for _, indicator := range reasoningIndicators {
+		if strings.Contains(queryLower, indicator) {
+			reasoningScore++
+		}
+	}
+
+	// Calculate confidence thresholds
+	latentThreshold := getFloatEnv("LATENT_REASONING_THRESHOLD", 0.3)
+	docCountThreshold := getIntEnv("LATENT_REASONING_MIN_DOCS", 3)
+
+	// Use latent reasoning if:
+	// 1. We have sufficient documents (indicates complex topic)
+	// 2. High mathematical complexity score, OR
+	// 3. High reasoning complexity score with moderate document count
+	shouldUse := false
+	reason := ""
+
+	if docCount >= docCountThreshold {
+		if mathScore >= 2 {
+			shouldUse = true
+			reason = "high-math-complexity"
+		} else if reasoningScore >= 3 && mathScore >= 1 {
+			shouldUse = true
+			reason = "high-reasoning-complexity"
+		} else if reasoningScore >= 2 && docCount >= 5 {
+			shouldUse = true
+			reason = "complex-reasoning-topic"
+		}
+	}
+
+	// Override with explicit mode if set
+	if explicitMode := os.Getenv("LATENT_REASONING_MODE"); explicitMode != "" {
+		switch explicitMode {
+		case "always":
+			shouldUse = true
+			reason = "explicit-always-mode"
+		case "never":
+			shouldUse = false
+			reason = "explicit-never-mode"
+		case "auto":
+			// Use our heuristic logic (already computed above)
+		}
+	}
+
+	logging.Logger.Sugar().Debugw("latent reasoning decision",
+		"query", query,
+		"doc_count", docCount,
+		"math_score", mathScore,
+		"reasoning_score", reasoningScore,
+		"should_use", shouldUse,
+		"reason", reason,
+		"threshold", latentThreshold,
+	)
+
+	return shouldUse, reason
+}
+
+// retrieveDocumentsWithLatent performs document retrieval with latent space enhancements
+func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, topK int, allowTranslate bool, latentEmbeds []float32) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
@@ -311,6 +451,11 @@ func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, 
 	}
 	docs := mergeDocuments(storedDocs, resp.GetResults(), topK)
 	energy := resp.GetEnergy()
+
+	// Enhance retrieval with latent space evidence gating if latent embeddings are available
+	if len(latentEmbeds) > 0 && len(docs) > 0 {
+		docs = s.applyLatentEvidenceGating(ctx, query, docs, latentEmbeds, topK)
+	}
 	if allowTranslate && len(docs) == 0 && translate != nil {
 		if eng, tErr := translate(query); tErr == nil && eng != query {
 			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
@@ -874,7 +1019,7 @@ type PromptOptions struct {
 
 func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
 	preparedPrompt, plan := s.preprocessPrompt(ctx, prompt, opts.Role)
-	docs, _, _, err := s.retrieveDocuments(ctx, preparedPrompt, ctxTopK(), doTranslate)
+	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedPrompt, ctxTopK(), doTranslate, nil)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
@@ -900,7 +1045,7 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	if answer == "" {
 		return
 	}
-	docs, _, _, err := s.retrieveDocuments(context.Background(), answer, selfVerifyTopK(), false)
+	docs, _, _, err := s.retrieveDocumentsWithLatent(context.Background(), answer, selfVerifyTopK(), false, nil)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
 		s.recordVerificationFeedback(variant, role, 0)
@@ -914,12 +1059,81 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
 }
 
+// applyLatentEvidenceGating applies latent space evidence gating to filter documents
+func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, docs []*pb.Document, latentEmbeds []float32, topK int) []*pb.Document {
+	if len(latentEmbeds) == 0 || len(docs) == 0 {
+		return docs
+	}
+
+	logging.Logger.Sugar().Debugw("applying latent evidence gating",
+		"query", query,
+		"doc_count", len(docs),
+		"latent_embed_dim", len(latentEmbeds),
+	)
+
+	// For now, implement a simple similarity-based gating
+	// In a full implementation, this would use the latent embeddings to compute
+	// semantic similarity and filter documents based on latent space distance
+	gatedDocs := make([]*pb.Document, 0, len(docs))
+
+	for _, doc := range docs {
+		content := strings.TrimSpace(doc.GetContent())
+		if content == "" {
+			continue
+		}
+
+		// Simple heuristic: check if document contains mathematical or reasoning keywords
+		// that would benefit from latent reasoning
+		contentLower := strings.ToLower(content)
+		mathKeywords := []string{"equation", "formula", "solve", "compute", "calculate", "matrix", "vector"}
+		reasoningKeywords := []string{"therefore", "consequently", "because", "reason", "explain", "analyze"}
+
+		mathScore := 0
+		reasoningScore := 0
+
+		for _, keyword := range mathKeywords {
+			if strings.Contains(contentLower, keyword) {
+				mathScore++
+			}
+		}
+
+		for _, keyword := range reasoningKeywords {
+			if strings.Contains(contentLower, keyword) {
+				reasoningScore++
+			}
+		}
+
+		// Include document if it has significant mathematical or reasoning content
+		if mathScore >= 1 || reasoningScore >= 2 {
+			gatedDocs = append(gatedDocs, doc)
+		}
+	}
+
+	if len(gatedDocs) == 0 {
+		// If no documents pass the gate, return original docs to avoid empty results
+		logging.Logger.Sugar().Warn("latent evidence gating filtered all documents, using original set")
+		return docs
+	}
+
+	// Limit to topK if specified
+	if topK > 0 && len(gatedDocs) > topK {
+		gatedDocs = gatedDocs[:topK]
+	}
+
+	logging.Logger.Sugar().Debugw("latent evidence gating completed",
+		"original_docs", len(docs),
+		"gated_docs", len(gatedDocs),
+	)
+
+	return gatedDocs
+}
+
 func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, plan *PromptPlan, variant promptVariant, workerRole, backend string, docs []*pb.Document, answer string) (string, []*pb.Document, bool, string) {
 	trimmed := strings.TrimSpace(answer)
 	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
 		return trimmed, docs, false, variant.Name
 	}
-	vDocs, _, _, err := s.retrieveDocuments(ctx, trimmed, selfVerifyTopK(), false)
+	vDocs, _, _, err := s.retrieveDocumentsWithLatent(ctx, trimmed, selfVerifyTopK(), false, nil)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
@@ -1704,7 +1918,76 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 
-	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
+	// Check if we should use latent reasoning for this query
+	useLatent, latentReason := s.shouldUseLatentReasoning(preparedQuery, retrievedCount)
+
+	var promptText string
+	var latentResult *latentpb.LatentReply
+
+	if useLatent && s.LatentReasoner != nil {
+		logging.Logger.Sugar().Infow("using latent reasoning",
+			"query", preparedQuery,
+			"reason", latentReason,
+			"doc_count", retrievedCount,
+		)
+
+		// Perform latent reasoning
+		latentReq := &latentpb.LatentRequest{
+			SessionId: sessionID,
+			TaskId:    jobID,
+			Text:      preparedQuery,
+			Embeds:    []float32{}, // Could be enhanced with actual embeddings
+			MaxSteps:  10,
+			Mode:      "auto", // Let the latent reasoner decide the best mode
+		}
+
+		latentCtx, latentCancel := context.WithTimeout(ctx, 30*time.Second)
+		latentResult, err = s.LatentReasoner.Reason(latentCtx, latentReq)
+		latentCancel()
+
+		if err != nil {
+			logging.Logger.Sugar().Warnw("latent reasoning failed, falling back to classical RAG",
+				"error", err,
+				"query", preparedQuery,
+			)
+			useLatent = false
+		} else {
+			logging.Logger.Sugar().Infow("latent reasoning completed",
+				"confidence", latentResult.Confidence,
+				"trace_length", len(latentResult.Trace),
+			)
+
+			// Publish latent reasoning metrics
+			s.publishStatus(ctx, jobID, "LATENT_REASONING", map[string]any{
+				"confidence":    latentResult.Confidence,
+				"trace_length":  len(latentResult.Trace),
+				"evidence_note": latentResult.EvidenceNote,
+				"reason":        latentReason,
+			})
+		}
+	}
+
+	if useLatent && latentResult != nil {
+		// Use latent reasoning result to enhance the prompt
+		enhancedContext := fmt.Sprintf(`[LATENT_REASONING]
+%s
+
+[CONFIDENCE: %.2f]
+%s
+
+[CONTEXT]
+%s`,
+			latentResult.FinalAnswer,
+			latentResult.Confidence,
+			latentResult.EvidenceNote,
+			s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name + "_latent"}),
+		)
+
+		promptText = enhancedContext
+	} else {
+		// Use classical RAG approach
+		promptText = s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
+	}
 
 	// Correlate client progress HUDs via metadata (optional)
 	var clientID string
