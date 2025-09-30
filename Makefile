@@ -139,6 +139,15 @@ third_party/llama.cpp/build/$(ARCH)/libllama.a:
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
+# Generate Go code from protobuf files
+proto:
+	@echo "Generating Go code from .proto files..."
+	protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto
+	@echo "Moving generated files to correct location..."
+	@mv ./github.com/mfahsold/fluxibri_core/proto/fluxibri/latent/*.pb.go proto/fluxibri/latent/ 2>/dev/null || true
+	@rm -rf ./github.com 2>/dev/null || true
+	@echo "Proto generation complete"
+
 # -------------------------------
 # Komplett-Pipeline
 # -------------------------------
@@ -148,7 +157,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
 -lcurl -lm -pthread -lstdc++ -fopenmp -lgomp
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings
+.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings proto
 
 deps:
 	@if [ ! -d third_party/llama.cpp ]; then \
