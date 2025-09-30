@@ -1421,7 +1421,87 @@ func appendSources(answer string, docIDs []string) string {
 	if strings.Contains(lower, "sources:") {
 		return trimmed
 	}
-	return trimmed + "\n\nSources: " + strings.Join(docIDs, ", ")
+
+	// Enhanced source display with URLs for web research documents
+	sourceParts := make([]string, 0, len(docIDs))
+	for _, docID := range docIDs {
+		if strings.HasPrefix(docID, "web:") {
+			// For web research documents, try to show the actual URL
+			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+		} else {
+			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+		}
+	}
+
+	return trimmed + "\n\nSources: " + strings.Join(sourceParts, ", ")
+}
+
+// appendSourcesWithURLs creates enhanced source display that includes actual URLs from web research metadata
+func appendSourcesWithURLs(answer string, docIDs []string, docs []*pb.Document) string {
+	trimmed := strings.TrimSpace(answer)
+	if len(docIDs) == 0 {
+		return trimmed
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.Contains(lower, "sources:") {
+		return trimmed
+	}
+
+	// Extract URLs from web research documents
+	urlMap := extractWebResearchURLs(docs)
+
+	// Enhanced source display with URLs for web research documents
+	sourceParts := make([]string, 0, len(docIDs))
+	for _, docID := range docIDs {
+		if strings.HasPrefix(docID, "web:") {
+			// For web research documents, show the actual URL if available
+			if url, exists := urlMap[docID]; exists && url != "" {
+				// Show both the ID and the URL for transparency
+				sourceParts = append(sourceParts, fmt.Sprintf("[%s: %s]", docID, url))
+			} else {
+				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+			}
+		} else {
+			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+		}
+	}
+
+	return trimmed + "\n\nSources: " + strings.Join(sourceParts, ", ")
+}
+
+// extractWebResearchURLs extracts actual URLs from web research document metadata
+func extractWebResearchURLs(docs []*pb.Document) map[string]string {
+	urlMap := make(map[string]string)
+	for _, doc := range docs {
+		docID := strings.TrimSpace(doc.GetDocId())
+		if !strings.HasPrefix(docID, "web:") {
+			continue
+		}
+
+		metadata := strings.TrimSpace(doc.GetMetadata())
+		if metadata == "" || metadata == "{}" {
+			continue
+		}
+
+		// Parse the metadata JSON to extract URLs
+		var meta map[string]any
+		if err := json.Unmarshal([]byte(metadata), &meta); err != nil {
+			continue
+		}
+
+		// Try different URL fields that might be in the metadata
+		var url string
+		if citationURL, ok := meta["citation_url"].(string); ok && citationURL != "" {
+			url = citationURL
+		} else if sourceURL, ok := meta["url"].(string); ok && sourceURL != "" {
+			url = sourceURL
+		}
+
+		if url != "" {
+			urlMap[docID] = url
+		}
+	}
+	return urlMap
 }
 
 func (s *Server) recordVerificationFeedback(variant, role string, documents int) {
@@ -2105,7 +2185,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	docIDs := extractDocIDs(finalDocs)
 	answerInline := ensureInlineDocIDs(finalAnswer, docIDs)
 	answerForSelfVerify := answerInline
-	answerWithSources := appendSources(answerInline, docIDs)
+	answerWithSources := appendSourcesWithURLs(answerInline, docIDs, finalDocs)
 	retrieved := make([]*pb.Document, 0, len(finalDocs))
 	for _, d := range finalDocs {
 		retrieved = append(retrieved, &pb.Document{
