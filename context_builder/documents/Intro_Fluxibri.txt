@@ -1,2 +1,0 @@
-Fluxibri flutters with local power, orchestrating small models on minimal hardware.
-These notes outline how we started building a cooperative AI toolkit.

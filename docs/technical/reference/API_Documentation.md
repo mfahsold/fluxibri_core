@@ -36,7 +36,7 @@ The orchestrator is the central service that coordinates language model requests
   - **Input:** `QueryRequest` (`session_id`, `query_text`, optional `top_k`)
   - **Output:** `QueryResponse` mit `answer_text`, `retrieved_docs` **und** der verwendeten `session_id`
   - **Antwortformat:** Der Orchestrator hängt einen Zitationsblock an (`Sources: [doc-id, …]`), wenn Dokumente genutzt wurden. In einer späteren Iteration wird dies zu `title/url/date` erweitert.
-- **Hinweis:** Der CLI-Befehl `fluxibri ask` startet jetzt standardmäßig **zustandslos**. Setze `--session <id>`, wenn du Verlauf und Session-Memory nutzen möchtest (`~/.fluxibri/chat/<id>.jsonl`). `--history` zeigt vorhandene Logs, `--docs` streamt die Fokus-Snippets, und `--no-progress` deaktiviert die neue Job-HUD. Die Orchestrator-Session speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`, `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core Treffern.
+- **Hinweis:** Der CLI-Befehl `fluxibri ask` startet jetzt standardmäßig **zustandslos**. Setze `--session <id>`, wenn du Verlauf und Session-Memory nutzen möchtest (`~/.fluxibri/chat/<id>.jsonl`). `--history` zeigt vorhandene Logs, `--docs` streamt die Fokus-Snippets, und `--no-progress` deaktiviert die neue Job-HUD. Während ein Job läuft, streamt die CLI die Tokens live aus `stream:<job_id>`; wenn `--no-progress` gesetzt ist, fällt sie auf den finalen Block zurück. Die Orchestrator-Session speichert Focus-Mode-Sätze pro `session_id` (`SESSION_MEMORY_MAX_SENTENCES`, `SESSION_MEMORY_TTL_SEC`) und kombiniert sie bei Folgeturns mit neuen Warp-Core Treffern.
 
 - **Health** - Health check endpoint
   - **Input:** `HealthCheckRequest`
