@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-09
+updated: 2025-09-30
 ---
 _A humble hummingbird ushers us in._
 
@@ -67,6 +67,19 @@ This keeps local values from interfering with `t.Setenv` calls or other
 test settings.
 
 **Takeaway:** run `NO_DOTENV=1 go test ./...` to keep tests predictable.
+
+### Proto/Tooling for LatentReasoner
+
+- Install Protocol Buffers compiler and Go plugins to generate LatentReasoner stubs:
+  - `protoc --version` should print a version; install from your package manager if missing.
+  - `go install google.golang.org/protobuf/cmd/protoc-gen-go@latest`
+  - `go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest`
+- Generate Go stubs:
+  - `protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto`
+- Build tags: pass `-tags=latentpb` to enable the LatentReasoner client wrappers that depend on generated code.
+- Python worker (optional for dev):
+  - `python -m pip install grpcio grpcio-tools torch`
+  - `python -m grpc_tools.protoc -I proto --python_out=workers/latent_steer --grpc_python_out=workers/latent_steer proto/fluxibri/latent/latent.proto`
 
 ### Performance & Timeouts
 
@@ -444,6 +457,10 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `WEB_RESEARCH_ARCHIVE_MAX_DOCS` | Maximum number of archived documents kept before trimming (default `200`). |
 | `WEB_RESEARCH_ARCHIVE_BACKENDS` | Comma list of archive backends; supports `redis` and `warp`. |
 | `WEB_RESEARCH_WARP_PATH` | Optional override for the Warp archive metadata (`.warp.gob`). |
+| `WEB_RESEARCH_DOMAIN_ALLOWLIST` | Optional comma-separated allowlist (hostnames). When set, only listed domains are fetched. |
+| `WEB_RESEARCH_DOMAIN_DENYLIST` | Optional comma-separated denylist (hostnames) that will be dropped before fetching. |
+| `WEB_RESEARCH_ENABLE_PII_FILTER` | Drop snippets containing basic PII patterns (emails, SSNs) when set to `1`. |
+| `WEB_RESEARCH_ENABLE_MODERATION` | Enable a lightweight keyword moderation guardrail (`1`) to filter potentially sensitive content. |
 | `BRAVE_API_KEY` | API key for the Brave Search integration. Required when Brave is the primary provider. |
 | `BRAVE_ENDPOINT` | Optional Brave base URL override (default `https://api.search.brave.com`). |
 | `BRAVE_FRESHNESS_DEFAULT` | Freshness window passed to Brave (e.g. `past_day`, `past_week`). Falls back to `WEB_RESEARCH_FRESHNESS_DEFAULT`. |

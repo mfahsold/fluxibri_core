@@ -8,7 +8,12 @@ updated: 2025-09-30
 
 ## [Unreleased]
 
-- Docs: Logged the Latent Space Thinking goal across the PRD, backlog, and future ideas so routing, QoS, and evaluation pilots stay aligned. (`docs/Product_Requirements_Document.md`, `docs/general/backlog.md`, `docs/FutureIdeas.md`) (Refs AGENTS.md)
+- Docs: Logged the Latent Space Thinking goal across the PRD, backlog, and future ideas, detailing latent-vs-text energy targets and planner/QoS workstreams. (`docs/Product_Requirements_Document.md`, `docs/general/backlog.md`, `docs/FutureIdeas.md`) (Refs AGENTS.md)
+
+- Proto: Added `latent/latent.proto` defining the `LatentReasoner` service and request/response messages. (Refs AGENTS.md)
+- Bench: Introduced `pkg/latentreasoner/bench` with a minimal Compare() harness that emits Prometheus metrics for tokens, latency, energy, and tokens/Joule. (Refs AGENTS.md)
+- Docs/Plans: Added plans for LSP‑01 worker and LSP‑03 benchmarking harness. (`docs/technical/plans/LatentReasoner_Worker_Plan.md`, `docs/technical/plans/Latent_Benchmark_Harness.md`) (Refs AGENTS.md)
+ - CLI: Added experimental `fluxibri tools latent-bench` command with a dry‑run mode to exercise harness and metrics locally; live mode gates on generated stubs and worker availability. (`cmd/fluxibri/bench_cmd.go`) (Refs AGENTS.md)
 
 - Web Research: Added foundational Go interfaces plus config loaders and a CLI dry-run stub so Phase 0 wiring is testable without providers. (`pkg/webresearch/types.go`, `pkg/config/config.go`, `cmd/fluxibri/webresearch_cmd.go`) (Refs AGENTS.md)
 - Web Research: Completed Phase 1 pipeline wiring with Brave/SearxNG providers, robots-aware fetching, orchestrator fallback integration, and a live CLI path behind `WEB_RESEARCH_ENABLED`. (`pkg/webresearch/**`, `pkg/orchestrator/server.go`, `cmd/fluxibri/webresearch_cmd.go`, `docs/technical/plans/Web_Research_MVP_Plan.md`, `docs/technical/reference/API_Documentation.md`) (Refs AGENTS.md)

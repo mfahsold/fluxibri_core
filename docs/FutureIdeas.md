@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 
 *A curious hummingbird peers toward new horizons.*
@@ -17,6 +17,7 @@ updated: 2025-09-29
 - Models & Quality: Quantised small models as defaults; introduce a runtime quantisation controller that can downshift GGUF weights or KV caches when `ENERGY_MODE=eco`; lock in worker tiers (`large`, `small micro`, `pico`) with MoE routing rules so Honey Badger can mix experts on demand; prototype shard-aware scheduling so attention blocks stream across CPU/GPU workers without duplicating cache state; document how voice/chat flows stay on `pico`/`micro` paths while video or research jobs shard onto `large` tiers; longer context via paged KV where feasible. Surface LoRA adapter catalogs in the CLI/API so operators can expose per-domain adapters with energy hints before dispatch (per `repo_analysis_2025-07-22`).
 - Prompt Orchestration: Stand up a planner → retriever → generator preprocessor that injects task-specific exemplars, format guards, and token budgets before dispatch, auto-selecting chain-of-thought vs. concise modes per use case (2025-09-28 response-quality analysis).
 - Retrieval Focus Mode: Extend Warp-Core to sentence-level ranking, bundle contrastive exemplar snippets, and schedule PCA refits/summariser passes so the knowledge base favours precision over volume (2025-09-28 response-quality analysis).
+- Latent Space Thinking: Pilot latent reasoning modules (activation steering, CCoT, HRM) that operate on Warp-Core embeddings first, keeping textual output as a final surfacing step. Document planner heuristics for routing, latent self-evaluation metrics, and success criteria shared with the PRD/backlog.
 - Self-Critique & Energy Balancing: Activate self-critique or DRAGIN retrieval loops only when uncertainty metrics exceed thresholds and energy budgets allow the extra passes.
 - FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
  - Speculative Decoding: Integrate draft‑model / multi‑token prediction (MTP) paths for `llama.cpp` and vLLM; measure latency/quality trade‑offs per hardware tier; gate behind a feature flag.

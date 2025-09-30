@@ -56,6 +56,14 @@ repo_root="$(qs_repo_root)"
 cd "$repo_root"
 export FLUXIBRI_REPO_ROOT="$repo_root"
 
+# Derive SMALL_MODEL_PATH from .env/.env.local without polluting the environment (keep pkg/config tests' defaults intact)
+if [[ -z "${SMALL_MODEL_PATH:-}" ]]; then
+  sm_eval="$(bash -lc 'set -a; [[ -f .env ]] && source .env; [[ -f .env.local ]] && source .env.local; printf "%s" "$SMALL_MODEL_PATH"')"
+  if [[ -n "$sm_eval" ]]; then
+    export SMALL_MODEL_PATH="$sm_eval"
+  fi
+fi
+
 if [[ -f local_env/llama_env.sh ]]; then
   # shellcheck disable=SC1091
   source local_env/llama_env.sh

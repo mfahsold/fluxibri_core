@@ -244,6 +244,12 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	if opts.BraveEndpoint == "" {
 		t.Fatal("expected brave endpoint default")
 	}
+	if len(opts.DomainAllowlist) != 0 || len(opts.DomainDenylist) != 0 {
+		t.Fatalf("expected empty domain lists")
+	}
+	if opts.EnablePIIFilter || opts.EnableModeration {
+		t.Fatalf("expected guardrails disabled by default")
+	}
 	if opts.RerankProvider != "llama-server" {
 		t.Fatalf("unexpected rerank provider %s", opts.RerankProvider)
 	}
@@ -269,6 +275,10 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	t.Setenv("SEARXNG_API_KEY", "secret")
 	t.Setenv("WEB_RESEARCH_RERANK_PROVIDER", "overlap")
 	t.Setenv("WEB_RESEARCH_RERANK_ENDPOINT", "https://rerank.local")
+	t.Setenv("WEB_RESEARCH_DOMAIN_ALLOWLIST", "example.com,docs.example.com")
+	t.Setenv("WEB_RESEARCH_DOMAIN_DENYLIST", "bad.com")
+	t.Setenv("WEB_RESEARCH_ENABLE_PII_FILTER", "1")
+	t.Setenv("WEB_RESEARCH_ENABLE_MODERATION", "true")
 	Load()
 	opts := WebResearchOptions()
 	if opts.UserAgent != "FluxiTest/0.1" {
@@ -306,6 +316,15 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	}
 	if opts.RerankEndpoint != "https://rerank.local" {
 		t.Fatalf("rerank endpoint %s", opts.RerankEndpoint)
+	}
+	if len(opts.DomainAllowlist) != 2 || opts.DomainAllowlist[0] != "example.com" {
+		t.Fatalf("allowlist %+v", opts.DomainAllowlist)
+	}
+	if len(opts.DomainDenylist) != 1 || opts.DomainDenylist[0] != "bad.com" {
+		t.Fatalf("denylist %+v", opts.DomainDenylist)
+	}
+	if !opts.EnablePIIFilter || !opts.EnableModeration {
+		t.Fatalf("expected guardrails enabled")
 	}
 }
 

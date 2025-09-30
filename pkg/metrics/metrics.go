@@ -239,6 +239,32 @@ var (
 		Help: "Count of adaptive tau adjustments grouped by energy mode and direction",
 	}, []string{"energy_mode", "direction"})
 
+	// Latent reasoning benchmarks (latent vs classic) — used by evaluation harness
+	LatentBenchTokens = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "latent_benchmark_tokens",
+		Help:    "Output token count per run by mode (latent vs classic)",
+		Buckets: []float64{8, 16, 32, 64, 128, 256, 384, 512, 768, 1024},
+	}, []string{"mode"})
+	LatentBenchLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "latent_benchmark_latency_seconds",
+		Help:    "End-to-end latency per run by mode (latent vs classic)",
+		Buckets: []float64{0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 3, 5, 8, 13},
+	}, []string{"mode"})
+	LatentBenchEnergy = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "latent_benchmark_energy_joules",
+		Help:    "Estimated energy used per run by mode (latent vs classic)",
+		Buckets: []float64{1e-4, 5e-4, 1e-3, 5e-3, 1e-2, 5e-2, 0.1, 0.25, 0.5, 1, 2, 5},
+	}, []string{"mode"})
+	LatentBenchTPJ = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "latent_benchmark_tokens_per_joule",
+		Help:    "Tokens per Joule achieved per run by mode",
+		Buckets: []float64{10, 25, 50, 75, 100, 150, 200, 300, 450, 600},
+	}, []string{"mode"})
+	LatentBenchResult = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "latent_benchmark_result_total",
+		Help: "Benchmark run results by mode and outcome",
+	}, []string{"mode", "result"})
+
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "scheduler_tasks_total",
@@ -312,7 +338,11 @@ var (
 		return srv, a, srv.Shutdown, nil
 	}
 	// DefaultStartServer exposes the default implementation for tests.
-	DefaultStartServer = StartServer
+	DefaultStartServer         = StartServer
+	WebResearchGuardrailBlocks = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "webresearch_guardrail_blocks_total",
+		Help: "Counts documents dropped by web-research guardrails.",
+	}, []string{"reason"})
 )
 
 // Start launches the exporter on the given address. Pass ":0" to listen on an
@@ -366,6 +396,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WebResearchProviderQuota,
 			WebResearchCacheHits,
 			WebResearchArchiveDocs,
+			WebResearchGuardrailBlocks,
 			LLMTokenRate,
 			LLMGenerationLatency,
 			LLMSpecAcceptance,
@@ -377,6 +408,11 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpGPURefineDuration,
 			WarpGPURefineFallbacks,
 			WarpTauAdjust,
+			LatentBenchTokens,
+			LatentBenchLatency,
+			LatentBenchEnergy,
+			LatentBenchTPJ,
+			LatentBenchResult,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

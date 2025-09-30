@@ -26,6 +26,7 @@ type DefaultResearcher struct {
 	Ranker              webresearch.Ranker
 	Reranker            webresearch.Reranker
 	Archive             webresearch.Archive
+	Guard               webresearch.Guardrail
 	MaxFetchPerProvider int
 	MaxSnippets         int
 	AllowRobotsBypass   bool
@@ -208,6 +209,12 @@ func (r *DefaultResearcher) Research(ctx context.Context, req webresearch.QueryR
 	return pack, nil
 }
 
+func (r *DefaultResearcher) recordGuardrail(reason string) {
+	if reason == "" {
+		reason = "unknown"
+	}
+	metrics.WebResearchGuardrailBlocks.WithLabelValues(reason).Inc()
+}
 func (r *DefaultResearcher) tierSettings(tier string, topK int) tierConfig {
 	cfg := tierConfig{
 		FetchCap:       r.MaxFetchPerProvider,
@@ -296,12 +303,24 @@ func (r *DefaultResearcher) fetchAndExtract(ctx context.Context, results []webre
 		if _, ok := seen[canonical]; ok {
 			continue
 		}
+		if r.Guard != nil {
+			if ok, reason := r.Guard.AllowURL(res.URL); !ok {
+				r.recordGuardrail(reason)
+				continue
+			}
+		}
 		if r.Fetcher == nil || r.Extractor == nil {
 			continue
 		}
 		body, finalURL, _, err := r.Fetcher.Fetch(ctx, res.URL)
 		if err != nil {
 			continue
+		}
+		if r.Guard != nil {
+			if ok, reason := r.Guard.AllowURL(finalURL); !ok {
+				r.recordGuardrail(reason)
+				continue
+			}
 		}
 		doc, err := r.Extractor.Extract(ctx, body, finalURL)
 		if err != nil {
@@ -318,6 +337,12 @@ func (r *DefaultResearcher) fetchAndExtract(ctx context.Context, results []webre
 		}
 		if doc.PublishedAt == nil {
 			doc.PublishedAt = res.PublishedAt
+		}
+		if r.Guard != nil {
+			if ok, reason := r.Guard.AllowContent(doc); !ok {
+				r.recordGuardrail(reason)
+				continue
+			}
 		}
 		key := canonicalKey(doc)
 		docs = append(docs, fetchedDoc{Doc: doc, RawHTML: body, FinalURL: finalURL, Key: key})

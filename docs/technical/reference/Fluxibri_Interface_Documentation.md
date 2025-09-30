@@ -165,6 +165,8 @@ Protos live under `proto/fluxibri/`:
   - `SubmitBuild`, `GetStatus` — CI/build control for builders and platforms
 - `honeybadger/honey.proto` (HoneyNegotiator):
   - `SubmitBid(Bid)`, `UpdateBudget(UpdateBudgetRequest)` — experimental energy/latency/quality negotiation
+- `latent/latent.proto` (LatentReasoner):
+  - `Reason(LatentRequest) returns (LatentReply)` — latent-space reasoning worker; accepts optional Warp-Core embeddings and returns only final answer + confidence/trace
 
 Generated reference: see `technical/reference/generated/grpc/` (run the generator below). It includes RPC methods, request/response messages, and enum definitions for each service.
 
@@ -203,6 +205,14 @@ Prerequisites:
 Generators:
 - CLI: `go run ./cmd/fluxibri -- docgen cli --out docs/technical/reference/generated/cli`
 - gRPC: `scripts/generate_interface_docs.sh grpc`
+
+Proto generation (LatentReasoner)
+- Install `protoc` and Go plugins:
+  - `go install google.golang.org/protobuf/cmd/protoc-gen-go@latest`
+  - `go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest`
+- Generate stubs:
+  - `protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto`
+- Build with `-tags=latentpb` to enable the LatentReasoner Go client once generated.
 
 Common environment knobs:
 - `API_PORT` — HTTP port for API server; defaults to `8100`

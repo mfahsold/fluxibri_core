@@ -61,6 +61,10 @@ func Load() {
 	viper.SetDefault("WEB_RESEARCH_ARCHIVE_TTL", "")
 	viper.SetDefault("WEB_RESEARCH_ARCHIVE_MAX_DOCS", 200)
 
+	// Latent Reasoner (experimental)
+	viper.SetDefault("LATENT_REASONER_ENABLED", false)
+	viper.SetDefault("LATENT_REASONER_ADDR", "localhost:9105")
+
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
 		_ = godotenv.Load()
@@ -315,7 +319,19 @@ func DefaultMaxTokens() int {
 
 // WebResearchEnabled reports whether the experimental web research pipeline is allowed to run.
 func WebResearchEnabled() bool {
-	return viper.GetBool("WEB_RESEARCH_ENABLED")
+    return viper.GetBool("WEB_RESEARCH_ENABLED")
+}
+
+// LatentReasonerEnabled reports whether routing to the latent reasoning worker is allowed.
+func LatentReasonerEnabled() bool { return viper.GetBool("LATENT_REASONER_ENABLED") }
+
+// LatentReasonerAddr returns host:port for the LatentReasoner gRPC worker.
+func LatentReasonerAddr() string {
+    addr := strings.TrimSpace(viper.GetString("LATENT_REASONER_ADDR"))
+    if addr == "" {
+        return "localhost:9105"
+    }
+    return addr
 }
 
 // WebResearchProviderPriority returns the sanitized provider order derived from the environment.
@@ -415,6 +431,17 @@ func WebResearchOptions() webresearch.Options {
 		}
 		warpPath = base + "_webresearch.warp.gob"
 	}
+	allowDomains := parseCSVList(viper.GetString("WEB_RESEARCH_DOMAIN_ALLOWLIST"))
+	denyDomains := parseCSVList(viper.GetString("WEB_RESEARCH_DOMAIN_DENYLIST"))
+	enablePII := viper.GetBool("WEB_RESEARCH_ENABLE_PII_FILTER")
+	enableModeration := viper.GetBool("WEB_RESEARCH_ENABLE_MODERATION")
+	if warpPath == "" {
+		base := WarpMetadataPath()
+		if ext := filepath.Ext(base); ext != "" {
+			base = strings.TrimSuffix(base, ext)
+		}
+		warpPath = base + "_webresearch.warp.gob"
+	}
 	rerankProvider := strings.TrimSpace(viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"))
 	if rerankProvider == "" {
 		rerankProvider = "llama-server"
@@ -448,6 +475,10 @@ func WebResearchOptions() webresearch.Options {
 		ArchiveMaxDocs:        maxDocs,
 		ArchiveBackends:       backends,
 		ArchiveWarpPath:       warpPath,
+		DomainAllowlist:       allowDomains,
+		DomainDenylist:        denyDomains,
+		EnablePIIFilter:       enablePII,
+		EnableModeration:      enableModeration,
 		RerankProvider:        rerankProvider,
 		RerankEndpoint:        rerankEndpoint,
 	}
@@ -795,4 +826,25 @@ func NodeTTL() time.Duration {
 // the Honey Badger scheduler. A value of 0 means "unset/ignore".
 func PowerBudget() int {
 	return getInt("POWER_BUDGET", 0)
+}
+
+func parseCSVList(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		name := strings.ToLower(strings.TrimSpace(part))
+		if name == "" {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	return out
 }
