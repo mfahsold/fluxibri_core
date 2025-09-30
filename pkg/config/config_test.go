@@ -244,6 +244,12 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	if opts.BraveEndpoint == "" {
 		t.Fatal("expected brave endpoint default")
 	}
+	if opts.RerankProvider != "llama-server" {
+		t.Fatalf("unexpected rerank provider %s", opts.RerankProvider)
+	}
+	if opts.RerankEndpoint == "" {
+		t.Fatalf("expected rerank endpoint default")
+	}
 }
 
 func TestWebResearchOptionsOverrides(t *testing.T) {
@@ -261,6 +267,8 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	t.Setenv("BRAVE_ENDPOINT", "https://example.com")
 	t.Setenv("SEARXNG_ENDPOINT", "https://searx.local")
 	t.Setenv("SEARXNG_API_KEY", "secret")
+	t.Setenv("WEB_RESEARCH_RERANK_PROVIDER", "overlap")
+	t.Setenv("WEB_RESEARCH_RERANK_ENDPOINT", "https://rerank.local")
 	Load()
 	opts := WebResearchOptions()
 	if opts.UserAgent != "FluxiTest/0.1" {
@@ -292,6 +300,12 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	}
 	if opts.SearxEndpoint != "https://searx.local" || opts.SearxAPIKey != "secret" {
 		t.Fatalf("searx config %+v", opts)
+	}
+	if opts.RerankProvider != "overlap" {
+		t.Fatalf("rerank provider %s", opts.RerankProvider)
+	}
+	if opts.RerankEndpoint != "https://rerank.local" {
+		t.Fatalf("rerank endpoint %s", opts.RerankEndpoint)
 	}
 }
 

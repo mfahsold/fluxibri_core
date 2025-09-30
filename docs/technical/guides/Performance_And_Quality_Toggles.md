@@ -14,7 +14,8 @@ These switches help you tune context management, retrieval quality, and generati
 - `SUM_MAX_DOCS` — When set to a number > 0, keeps only the first N documents in the final prompt and appends a short summary for the rest. This prunes long contexts with negligible impact on quality.
 - `SUM_CHAR_BUDGET` — Character budget used for the summary produced when `SUM_MAX_DOCS` is enabled. Default 400.
 - `RERANK_ENABLE` — When `1`, applies a lightweight reranker to the retrieved snippets before building the prompt. This improves precision with minimal overhead.
-  - `RERANK_PROVIDER=overlap|llama-server` — Choose the reranker. `llama-server` uses the server’s `/v1/rerank` endpoint (batch), needs a rerank‑capable model.
+  - `RERANK_PROVIDER=llama-server|overlap` — Toggling at the orchestrator level; default is now `llama-server` for cross-encoder reranking. `overlap` restores lexical behaviour.
+  - `WEB_RESEARCH_RERANK_PROVIDER=llama-server|overlap` — Mirrors the setting for the web research pipeline; default `llama-server` when a reranker endpoint is reachable.
   - `LLAMA_RERANK_ENDPOINT` — Optional base URL for rerank requests (defaults to `LLAMA_SERVER_ENDPOINT`).
 - `FOCUS_MODE_SENTENCES` — Enable the sentence-level “Focus Mode” retriever. When set to `1`, the orchestrator scores sentences and keeps only the highest-scoring snippets, shrinking prompts while preserving recall.
   - `FOCUS_MODE_MAX_SENTENCES` — Caps how many sentences per document survive Focus Mode (default 3, valid range 1–8).

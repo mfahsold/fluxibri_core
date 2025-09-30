@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-09
+updated: 2025-09-30
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Docs: Logged the Latent Space Thinking goal across the PRD, backlog, and future ideas so routing, QoS, and evaluation pilots stay aligned. (`docs/Product_Requirements_Document.md`, `docs/general/backlog.md`, `docs/FutureIdeas.md`) (Refs AGENTS.md)
 
 - Web Research: Added foundational Go interfaces plus config loaders and a CLI dry-run stub so Phase 0 wiring is testable without providers. (`pkg/webresearch/types.go`, `pkg/config/config.go`, `cmd/fluxibri/webresearch_cmd.go`) (Refs AGENTS.md)
 - Web Research: Completed Phase 1 pipeline wiring with Brave/SearxNG providers, robots-aware fetching, orchestrator fallback integration, and a live CLI path behind `WEB_RESEARCH_ENABLED`. (`pkg/webresearch/**`, `pkg/orchestrator/server.go`, `cmd/fluxibri/webresearch_cmd.go`, `docs/technical/plans/Web_Research_MVP_Plan.md`, `docs/technical/reference/API_Documentation.md`) (Refs AGENTS.md)
@@ -15,6 +17,7 @@ updated: 2025-10-09
 - Build: Quickstart now validates regenerated `local_env/llama_env.sh` and points to the troubleshooting guide when CGO flags are missing. (`scripts/quickstart/build.sh`, `docs/technical/guides/Troubleshooting.md`) (Refs AGENTS.md)
 - CLI: `fluxibri ask` streams tokens live from Redis (`stream:<job_id>`), merging HUD status with incremental output while preserving citations on completion. (`cmd/fluxibri/main.go`, `docs/technical/reference/API_Documentation.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
 - Warp Core: Enabled Warp builds, Memvid residuals, and warm caching by default in the sample environment and added an end-to-end ingestion smoke test. (`.env.example`, `docs/technical/guides/Context_Builder_Workflow.md`, `tests/warp_context_builder_test.go`) (Refs AGENTS.md)
+- Web Research: Cross-encoder reranking (`llama-server`) is now the default, with overrides documented; added a llama reranker client and unit tests. (`pkg/webresearch/ranker`, `pkg/webresearch/service/service.go`, `pkg/config/config.go`, `.env.example`, docs) (Refs AGENTS.md)
 - Build: Repinned llama.cpp setup to `5f7e166cbf7b9ca928c7fad990098ef32358ac75` because the old commit was garbage-collected upstream, restoring quickstart builds. (`scripts/bootstrap/setup_llama_cpp.sh`) (Refs AGENTS.md)
 - CLI/Orchestrator/Quickstart: Defaulted `fluxibri ask` to the orchestrated RAG flow (with a new `--raw` bypass), auto-enable the planner preprocessor, persist dynamic Redis ports, ship a Fluxibri system prompt, publish CONTEXT status events with Warp metrics, render context/token stats in the HUD, and added fast-fail prerequisite checks for quick tests (ffmpeg, model paths) to avoid confusing go test errors. (`cmd/fluxibri/main.go`, `pkg/orchestrator/server.go`, `pkg/retriever/warp_backend.go`, `scripts/quickstart/test_quick.sh`) (Refs AGENTS.md)
 

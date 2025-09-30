@@ -174,6 +174,8 @@ type Options struct {
 	ArchiveMaxDocs        int
 	ArchiveBackends       []string
 	ArchiveWarpPath       string
+	RerankProvider        string
+	RerankEndpoint        string
 }
 
 // ErrDisallowedByRobots signals that crawling a URL would violate robots.txt
