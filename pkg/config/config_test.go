@@ -16,6 +16,10 @@ import (
 func TestRedisAddrDefault(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
+	// Ensure no Redis URL or port overrides interfere with the test
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("REDIS_HOST", "")
+	t.Setenv("REDIS_PORT", "")
 	Load()
 	got := RedisAddr()
 	if got != "localhost:6379" {
@@ -200,6 +204,8 @@ func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 func TestWebResearchProviderPriorityDefault(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
+	// Ensure no web research provider priority overrides interfere with the test
+	t.Setenv("WEB_RESEARCH_PROVIDER_PRIORITY", "")
 	Load()
 	got := WebResearchProviderPriority()
 	if len(got) != 2 || got[0] != "brave" || got[1] != "searxng" {
@@ -227,6 +233,13 @@ func TestWebResearchProviderPriorityOverride(t *testing.T) {
 func TestWebResearchOptionsDefaults(t *testing.T) {
 	envLoaded = false
 	viper.Reset()
+	// Clear guardrail environment variables to ensure they don't bleed from .env/.env.local into the test
+	os.Unsetenv("WEB_RESEARCH_ENABLE_PII_FILTER")
+	os.Unsetenv("WEB_RESEARCH_ENABLE_MODERATION")
+	t.Cleanup(func() {
+		os.Unsetenv("WEB_RESEARCH_ENABLE_PII_FILTER")
+		os.Unsetenv("WEB_RESEARCH_ENABLE_MODERATION")
+	})
 	Load()
 	opts := WebResearchOptions()
 	if opts.UserAgent == "" {

@@ -16,6 +16,10 @@ For commercial use cases, UI libraries, and domain-specific integrations, please
 
 <img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />
 
+### Latent Space Computing Integration
+
+Fluxibri integrates advanced latent space reasoning capabilities with intelligent routing based on query analysis. The `latentpb` build tag enables latent reasoner services that provide mathematical and complex reasoning over gRPC. See [Latent Reasoning Integration Guide](docs/technical/guides/Latent_Reasoning_Integration.md) for detailed documentation on configuring and using the latent reasoning pipeline.
+
 ## Warp-Core Retrieval
 
 *A brief wingbeat reveals the engine inside.* Fluxibri stores embeddings in a
