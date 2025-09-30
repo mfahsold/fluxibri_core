@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 summary: Common problems grouped by topic with reset instructions.
-updated: 2025-09-28
+updated: 2025-10-09
 
 ---
 
@@ -261,6 +261,31 @@ When `go build` or `go test` finishes instantly or shows no CPU usage, the nativ
 Use `strace go build -x` to diagnose lingering stalls.
 
 **Takeaway:** compile `llama.cpp` and load the CGO flags before building.
+
+
+### `CGO_CXXFLAGS` unset after rebuilding llama
+
+*A misaligned feather causes the wingbeat to stall.*
+
+When `go test ./cmd/fluxibri` or the quickstart health checks fail with messages such as
+`CGO_CXXFLAGS unset; regenerate local_env/llama_env.sh via scripts/setup_llama_cpp.sh --force`, the
+`local_env/llama_env.sh` file was overwritten without the include/library flags. This can happen after
+running `scripts/setup_llama_cpp.sh --force` when `pkg-config` cannot resolve `llama.pc`.
+
+Fix the environment and regenerate the file:
+
+```bash
+PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH}" \
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+env | grep CGO_
+```
+
+Ensure the printed `CGO_CFLAGS` and `CGO_LDFLAGS` contain `-I`/`-L` entries pointing at the
+`third_party/llama.cpp/build/<arch>/install` tree. If they are still empty, re-run
+`scripts/setup_llama_cpp.sh --force --arch $(go env GOARCH)` to rebuild the archives and then repeat the
+commands above. Quickstart now surfaces an error when the regenerated file is empty, so re-run
+`scripts/quickstart.sh --build-only` once the flags look correct.
 
 
 ### Linking multiple ggml archives
