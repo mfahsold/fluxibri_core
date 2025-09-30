@@ -86,6 +86,11 @@ TOOL_DENYLIST=
 GUARDRAIL_EVAL_HOOKS=false
 ```
 
+### Tools: Latent Bench (CLI)
+
+- `fluxibri tools latent-bench --dry-run --runs 3 --json`
+  - Compares synthetic latent vs. classic paths and emits Prometheus metrics for tokens, latency, energy, and tokens/Joule. Live mode will call the LatentReasoner and classic LLM services once gRPC stubs and workers are generated.
+
 #### Planner Tool: `web.research`
 
 Fluxibri exposes a planner tool named `web.research` behind the feature flag `WEB_RESEARCH_ENABLED`. When enabled, the orchestrator augments retrieval results with Brave/SearxNG snippets if the primary store returns thin context (see `docs/technical/plans/Web_Research_MVP_Plan.md`). Focus-mode snippets are cached in a Warp-backed store with TTL/deduplication so healthy turns can reuse fresh context without hitting upstream quotas.
@@ -107,6 +112,7 @@ Fluxibri exposes a planner tool named `web.research` behind the feature flag `WE
   - `robots_blocked` – indicates the fetcher respected `robots.txt` and skipped a URL.
   - `quota_exhausted` – provider-specific quotas reached; planner should retry later or degrade to cached snippets.
   - `provider_unhealthy` – all live providers are cooling down; planner skips live fetches and relies on the archive.
+  - `guardrail_blocked` – new guardrails rejected a URL or snippet (domain policy, basic PII/moderation filters).
 - **Manual smoke tests:**
   1. `fluxibri tools web-research --query "fluxibri roadmap" --tier balanced --lang en-US --json` (twice). First run should return live snippets (`mode:"live"`), second run should hit the Warp cache (`cache.ttl_seconds` present, `webresearch_cache_access_total{result="hit"}` increments).
   2. Repeat the command with `--tier cheap` and `--tier max_fidelity`; verify snippet counts (≤3 for `cheap`, `max_fidelity` retains focus-mode sentences) and Prometheus counters `webresearch_provider_latency_seconds` / `webresearch_provider_quota` update per tier.

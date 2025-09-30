@@ -120,7 +120,25 @@ type PromptPreprocessor interface {
 }
 
 func newPromptPreprocessorFromEnv() PromptPreprocessor {
-	enabled := envBoolLocal("PROMPT_PREPROCESSOR", false) || envBoolLocal("PROMPT_PREPROCESSOR_ENABLED", false)
+	// Default enabled: the planner/preprocessor path is now the default.
+	// Operators can disable via PROMPT_PREPROCESSOR=0 or PROMPT_PREPROCESSOR_DISABLED=1.
+	enabled := true
+	// Legacy disable toggles
+	if envBoolLocal("PROMPT_PREPROCESSOR_DISABLED", false) || envBoolLocal("PROMPT_PREPROCESSOR_DISABLE", false) {
+		enabled = false
+	}
+	// Explicit overrides
+	if v := strings.TrimSpace(os.Getenv("PROMPT_PREPROCESSOR")); v != "" {
+		switch strings.ToLower(v) {
+		case "0", "false", "off", "no", "disabled":
+			enabled = false
+		default:
+			enabled = true
+		}
+	}
+	if envBoolLocal("PROMPT_PREPROCESSOR_ENABLED", false) {
+		enabled = true
+	}
 	maxHints := parseEnvIntLocal("PROMPT_PREPROCESSOR_MAX_HINTS", 4)
 	maxTasks := parseEnvIntLocal("PROMPT_PREPROCESSOR_MAX_TASKS", 3)
 	return &keywordPreprocessor{

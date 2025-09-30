@@ -13,9 +13,9 @@ This backlog collects ideas that have not yet been prioritized.
 ## Latent Space Thinking Initiative
 *Hidden reasoning becomes a new flight pattern.*
 
-- 🔜 [ ] LSP-01 — Stand up the `LatentReasoner` worker tier with gRPC parity to classic LLM workers, supporting activation-steering (latent CoT) and experimental HRM adapters. Exit: worker image published, planner feature flag `LATENT_REASONER_ENABLED`, and docs mapped back to the PRD goal.
-- 🔜 [ ] LSP-02 — Teach the planner/QoS loop to route Sudoku/planning/math workloads through latent workers, consume latent self-evaluation scores, and fall back to text CoT when confidence drops below PRD thresholds. Exit: routing policy captured in `docs/technical/concepts/Multi_Tier_Prompt_Framework.md` with telemetry dashboards for latent vs. classic paths.
-- ⏳ [ ] LSP-03 — Run pilot benchmarks (GSM8K, ARC-style puzzles, internal logistics scenarios) comparing token count, latency, and Joules/token between latent and text reasoning. Exit: metrics annex added to the PRD and an energy delta summary recorded in Honey Badger dashboards.
+- 🔜 [ ] LSP-01 — Stand up the `LatentReasoner` worker tier with gRPC parity to classic LLM workers, supporting activation-steering (latent CoT) and experimental HRM adapters. Exit: worker image published, planner feature flag `LATENT_REASONER_ENABLED`, latent outputs limited to final answer + confidence traces, and docs mapped back to the PRD goal.
+- 🔜 [ ] LSP-02 — Teach the planner/QoS loop to route Sudoku/planning/math workloads through latent workers, consume latent self-evaluation scores, and fall back to text CoT when confidence drops below PRD thresholds. Exit: routing policy captured in `docs/technical/concepts/Multi_Tier_Prompt_Framework.md` with telemetry dashboards comparing latent vs. classic tokens, latency, and Joules.
+- ⏳ [ ] LSP-03 — Run pilot benchmarks (GSM8K, ARC-style puzzles, internal logistics scenarios) comparing token count, latency, and Joules/token between latent and text reasoning. Exit: metrics annex added to the PRD, latent vs. text deltas charted in Honey Badger dashboards, and planner heuristics updated from the findings.
 
 ## Distributed Cluster Evolution
 *Coordinated wings keep the formation agile.*

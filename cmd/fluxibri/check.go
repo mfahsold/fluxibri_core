@@ -150,7 +150,8 @@ func runCheck(strict, verbose bool) error {
 
 	if missing {
 		fmt.Fprintln(os.Stderr, "⚠️  prerequisites missing")
-		if term.IsTerminal(int(os.Stdin.Fd())) {
+		// Avoid interactive prompts when FLUXIBRI_NONINTERACTIVE=1 is set (e.g., quick tests/CI).
+		if term.IsTerminal(int(os.Stdin.Fd())) && os.Getenv("FLUXIBRI_NONINTERACTIVE") == "" {
 			if askYes("Run 'fluxibri install --yes' now? [y/N] ") {
 				args := []string{os.Args[0], "install", "--yes"}
 				if verbose {

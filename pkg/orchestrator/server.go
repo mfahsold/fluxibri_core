@@ -294,6 +294,7 @@ func getIntEnv(key string, def int) int {
 	return def
 }
 
+
 func (s *Server) retrieveDocuments(ctx context.Context, query string, topK int, allowTranslate bool) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
 	if topK <= 0 {
 		topK = ctxTopK()
@@ -1653,6 +1654,56 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			contextPayload["warp_refinement"] = refine
 		}
 	}
+	// Critic-triggered pre-generation web research retry (single augmentation)
+	coverageStop := getFloatEnv("PLANNER_COVERAGE_STOP", 0.75)
+	needWeb := false
+	if plan != nil && plan.Coverage > 0 && plan.Coverage < coverageStop {
+		needWeb = true
+	}
+	if retrievedCount < selfVerifyMinResults() {
+		needWeb = true
+	}
+	if needWeb && s.webResearch != nil {
+		// Only proceed when at least one provider is available
+		if statuses := s.webResearch.Health(); len(statuses) > 0 {
+			available := false
+			for _, st := range statuses {
+				if st.Available {
+					available = true
+					break
+				}
+			}
+			if !available {
+				needWeb = false
+			}
+		}
+	}
+	if needWeb {
+		if pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: preparedQuery, TopK: topK, Tier: s.webResearchTier}); err == nil && len(pack.Snippets) > 0 {
+			extra := convertWebPackToDocs(pack, len(docs))
+			// Merge and cap at topK to keep prompt size bounded
+			docs = mergeDocuments(docs, extra, topK)
+			if contextPayload != nil {
+				contextPayload["web_research_provider"] = strings.TrimSpace(pack.Provider)
+				contextPayload["web_research_docs"] = len(pack.Snippets)
+			}
+			if plan != nil {
+				plan.criticApplied = true
+				plan.CriticNotes = append(plan.CriticNotes, "Critic detected low coverage; web.research augmentation applied before generation.")
+				if plan.StopReason == "" {
+					plan.StopReason = "critic-webresearch"
+				}
+			}
+			metrics.PlannerCriticRevisions.WithLabelValues(tuningRole).Inc()
+			s.publishStatus(ctx, jobID, "WEB_RESEARCH", map[string]any{
+				"provider": strings.TrimSpace(pack.Provider),
+				"docs":     len(pack.Snippets),
+			})
+		} else if err != nil {
+			logging.Logger.Sugar().Debugw("web research augmentation failed", "error", err)
+		}
+	}
+
 	promptText := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
 
 	// Correlate client progress HUDs via metadata (optional)

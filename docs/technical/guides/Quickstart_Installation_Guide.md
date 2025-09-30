@@ -33,6 +33,13 @@ Das erweiterte Quickstart-System von Fluxibri ermöglicht eine vollständig auto
 
 Diese Schritte wurden im Build-Log `logs/quickstart_20250925-182507.log` und beim anschließenden `./fluxibri up` validiert.
 
+### LatentReasoner (experimentell)
+
+- Protobuf-Stub-Generierung (Go): `protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto`
+- Python-Worker (Activation Steering) vorbereiten: `python -m pip install grpcio grpcio-tools torch` und `python -m grpc_tools.protoc -I proto --python_out=workers/latent_steer --grpc_python_out=workers/latent_steer proto/fluxibri/latent/latent.proto`
+- Feature-Flag setzen: `LATENT_REASONER_ENABLED=1` und `LATENT_REASONER_ADDR=localhost:9105`
+- CLI Bench aktivieren: `go test -tags latentbench ./cmd/fluxibri -run LatentBench` oder `go build -tags latentbench ./cmd/fluxibri` und `fluxibri tools latent-bench --dry-run --runs 3`
+
 ## Automatische Installation
 
 ### Grundlegende Verwendung
@@ -283,6 +290,26 @@ export ENABLE_BACKCHANNEL=true
 # Persona / Pep‑Talk
 export PEP_TALK="You are precise and helpful."
 ```
+
+### Planner/Critic & Web Research (neu)
+
+- Planner/Preprocessor ist nun standardmäßig aktiv. Deaktivieren per `PROMPT_PREPROCESSOR=0` oder `PROMPT_PREPROCESSOR_DISABLED=1`.
+- Vor der Generierung führt der Critic bei niedriger Abdeckung genau eine Web‑Recherche‑Augmentation aus:
+  - Schwelle per `PLANNER_COVERAGE_STOP` (Default `0.75`) steuerbar.
+  - Zusätzlich wird augmentiert, wenn die verifizierten Treffer kleiner `SELF_VERIFY_MIN_RESULTS` sind (Default `1`).
+- Web‑Recherche aktivieren: `WEB_RESEARCH_ENABLED=1` und einen Provider konfigurieren:
+  - Brave: `BRAVE_API_KEY` (optional `BRAVE_ENDPOINT`, `BRAVE_DEFAULT_LANGUAGE`, `BRAVE_DEFAULT_COUNTRY`)
+  - oder SearxNG: `SEARXNG_ENDPOINT` (optional `SEARXNG_API_KEY`)
+  - Reihenfolge/Fallbacks: `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng`
+  - Qualitätsstufe: `WEB_RESEARCH_DEFAULT_TIER=cheap|balanced|max_fidelity` (Default `balanced`)
+  - Archivierung/Caching: `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp`, `WEB_RESEARCH_ARCHIVE_TTL=24h`, optional `WEB_RESEARCH_WARP_PATH`
+  - Reranker: `RERANK_PROVIDER=llama-server` (+ `LLAMA_SERVER_ENDPOINT` oder `LLAMA_RERANK_ENDPOINT`)
+- Verification‑Gating: `SELF_VERIFY_SYNC_RETRY=1` erlaubt genau einen synchronen Retry; weitere Schwellen per `SELF_VERIFY_TOPK` und `SELF_VERIFY_MIN_RESULTS`.
+- Telemetrie: Der Orchestrator sendet ein `WEB_RESEARCH`‑Status‑Event und erhöht `planner_critic_revisions`.
+
+Beobachtung/Debug:
+- CLI: `./fluxibri status <job_id>` zeigt `CONTEXT`, `ESCALATED`, `WEB_RESEARCH` und Laufzeitdaten.
+- Redis: `redis-cli PSUBSCRIBE status:<job_id>` für Roh‑Events.
 
 Starten Sie danach erneut `./fluxibri up` oder den betreffenden Dienst.
 

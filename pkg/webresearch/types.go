@@ -176,6 +176,18 @@ type Options struct {
 	ArchiveWarpPath       string
 	RerankProvider        string
 	RerankEndpoint        string
+	DomainAllowlist       []string
+	DomainDenylist        []string
+	EnablePIIFilter       bool
+	EnableModeration      bool
+}
+
+// Guardrail filters URLs and extracted content before they are surfaced
+// downstream. Returning false signals the caller should drop the item and use
+// the reason string for logging or metrics.
+type Guardrail interface {
+	AllowURL(url string) (bool, string)
+	AllowContent(doc Document) (bool, string)
 }
 
 // ErrDisallowedByRobots signals that crawling a URL would violate robots.txt

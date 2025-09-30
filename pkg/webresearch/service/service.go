@@ -17,6 +17,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/brave"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/extractor"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/fetcher"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch/guardrails"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/ranker"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/researcher"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/robots"
@@ -67,6 +68,16 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 		rerank = ranker.BM25Reranker{Ranker: rank}
 	}
 
+	guard := guardrails.New(guardrails.Options{
+		AllowDomains:     opts.DomainAllowlist,
+		DenyDomains:      opts.DomainDenylist,
+		EnablePIIFilter:  opts.EnablePIIFilter,
+		EnableModeration: opts.EnableModeration,
+	})
+	// Guardrails are applied within the default researcher; keep a reference
+	// to avoid unused warnings until the integration is fully wired here.
+	_ = guard
+
 	var providers []webresearch.SearchProvider
 	for _, name := range opts.ProviderPriority {
 		key := strings.ToLower(strings.TrimSpace(name))
@@ -106,6 +117,7 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 	}
 
 	def := &researcher.DefaultResearcher{
+		Guard:               guard,
 		Providers:           providers,
 		Fetcher:             fetch,
 		Extractor:           extract,

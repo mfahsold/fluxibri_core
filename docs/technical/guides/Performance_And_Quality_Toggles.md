@@ -1,7 +1,7 @@
 ---
 title: Performance and Quality Toggles
 summary: Practical env switches for retrieval pruning, reranking, focus mode, and prompt orchestration.
-updated: 2025-09-29
+updated: 2025-10-09
 ---
 
 # Performance and Quality Toggles
@@ -17,6 +17,7 @@ These switches help you tune context management, retrieval quality, and generati
   - `RERANK_PROVIDER=llama-server|overlap` — Toggling at the orchestrator level; default is now `llama-server` for cross-encoder reranking. `overlap` restores lexical behaviour.
   - `WEB_RESEARCH_RERANK_PROVIDER=llama-server|overlap` — Mirrors the setting for the web research pipeline; default `llama-server` when a reranker endpoint is reachable.
   - `LLAMA_RERANK_ENDPOINT` — Optional base URL for rerank requests (defaults to `LLAMA_SERVER_ENDPOINT`).
+- Guardrails: `WEB_RESEARCH_DOMAIN_ALLOWLIST` / `WEB_RESEARCH_DOMAIN_DENYLIST` enforce domain policies, while `WEB_RESEARCH_ENABLE_PII_FILTER=1` and `WEB_RESEARCH_ENABLE_MODERATION=1` drop snippets containing basic PII (emails/SSNs) or moderation keywords before they reach the LLM.
 - `FOCUS_MODE_SENTENCES` — Enable the sentence-level “Focus Mode” retriever. When set to `1`, the orchestrator scores sentences and keeps only the highest-scoring snippets, shrinking prompts while preserving recall.
   - `FOCUS_MODE_MAX_SENTENCES` — Caps how many sentences per document survive Focus Mode (default 3, valid range 1–8).
 

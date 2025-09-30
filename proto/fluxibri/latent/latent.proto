@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package fluxibri.latent;
+
+option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent;latent";
+
+// LatentReasoner defines a worker that performs reasoning in the latent
+// (hidden-state/embedding) space and surfaces only final answers plus compact
+// confidence traces.
+service LatentReasoner {
+  rpc Reason(LatentRequest) returns (LatentReply) {}
+}
+
+// LatentRequest carries the problem statement and optional Warp-Core context
+// as flattened embeddings. Implementations may ignore fields they do not use.
+message LatentRequest {
+  string session_id = 1;   // Correlates with chat/session memory
+  string task_id    = 2;   // Correlates orchestration/job graphs
+  string text       = 3;   // Problem statement or instruction
+  repeated float embeds = 4; // Optional: concatenated embedding vector(s)
+  int32 max_steps  = 5;    // Test-time compute budget for latent steps
+  string mode      = 6;    // "steer" | "ccot" | "coconut" | "hrm"
+}
+
+// LatentReply surfaces only the final answer and compact latent traces.
+message LatentReply {
+  string final_answer   = 1;
+  float  confidence     = 2;      // Latent QoS score (0..1)
+  repeated float trace  = 3;      // Optional: small latent summary vector
+  string  evidence_note = 4;      // e.g. "latent-consistent-with-ctx:0.82"
+}
+
