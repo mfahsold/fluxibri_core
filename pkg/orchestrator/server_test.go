@@ -22,6 +22,8 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"time"
+
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
@@ -29,7 +31,6 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
-	"time"
 )
 
 type stubRetriever struct {
@@ -633,6 +634,8 @@ func TestHardwareInfoParse(t *testing.T) {
 }
 
 func TestNewServerPoolOptions(t *testing.T) {
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	t.Setenv("REDIS_HOST", mr.Host())
@@ -696,6 +699,7 @@ func TestNewServerRedisURL(t *testing.T) {
 }
 
 func TestNewServerCredsEnv(t *testing.T) {
+	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	t.Setenv("REDIS_HOST", mr.Host())
