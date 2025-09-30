@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -48,6 +49,23 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 	}
 	extract := extractor.ReadabilityExtractor{}
 	rank := ranker.SimpleRanker{}
+
+	var rerank webresearch.Reranker
+	switch strings.ToLower(strings.TrimSpace(opts.RerankProvider)) {
+	case "", "overlap":
+		rerank = ranker.BM25Reranker{Ranker: rank}
+	case "llama-server", "llamaserver":
+		endpoint := strings.TrimSpace(opts.RerankEndpoint)
+		if endpoint == "" {
+			endpoint = strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
+			if endpoint == "" {
+				endpoint = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT"))
+			}
+		}
+		rerank = ranker.LlamaServerReranker{Endpoint: endpoint, Client: httpClient}
+	default:
+		rerank = ranker.BM25Reranker{Ranker: rank}
+	}
 
 	var providers []webresearch.SearchProvider
 	for _, name := range opts.ProviderPriority {
@@ -92,7 +110,7 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 		Fetcher:             fetch,
 		Extractor:           extract,
 		Ranker:              rank,
-		Reranker:            ranker.BM25Reranker{Ranker: rank},
+		Reranker:            rerank,
 		Archive:             archive,
 		MaxFetchPerProvider: fetchLimit,
 		MaxSnippets:         opts.MaxSnippetsPerRequest,

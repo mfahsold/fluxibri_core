@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-29
+updated: 2025-09-30
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -41,6 +41,7 @@ Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the
 - **CLI, TUI & IDE integrations** – Primary interfaces are the command-line tool, Bubble Tea TUI, and the VS Code Cline extension. A thin web UI is prototyped through FluxiDesk for documentation previews and live status.
 - **LoRA surfacing** – Surface domain-specific LoRA adapters through CLI/API hooks so operators can list, select, and audit adapters per request while Honey Badger logs associated energy heuristics. MVP nodes can therefore rotate personas without restarts.
 - **Prompt orchestration** – Planner → retriever → generator pre-processing injects task-specific exemplars, format guards, and token budgets; Honey Badger picks few-shot, chain-of-thought, or concise styles per use case. The new prompt pre-processor (`PROMPT_PREPROCESSOR=1`) summarises tool plans and retrieval hints alongside user prompts so downstream workers share the same intent envelope.
+- **Latent Space Thinking** – Establish latent reasoning as a first-class goal. Fluxibri will pilot activation-steered and HRM-style workers that think inside hidden-state space while Honey Badger measures token/Joule savings versus verbose chain-of-thought. Warp-Core embeddings become direct inputs for these workers so the planner can hand off Sudoku, planning, or analytics workloads without re-tokenising evidence. Exit criteria: a `LatentReasoner` worker tier with gRPC parity, QoS policies that ingest latent self-evaluation scores, and benchmark deltas that show equal or better accuracy with ≥20% fewer generated tokens.
 - **Off-grid operation** – Offline functionality for inference and retrieval is critical. Core features work without Internet connectivity. Optional modules like web crawling or external API plugins (Office 365, Atlassian) can be enabled by the user when connectivity allows.
 - **Session continuity** – Chat APIs and the CLI now persist `conversation_id` context in Redis and Warp-Core, with short-lived session caches powering Focus Mode follow-ups. Session telemetry feeds Honey Badger so we can budget longer conversations without overcommitting memory.
 
@@ -62,6 +63,7 @@ GitHub
 Fluxibri 2.x extends beyond resilient local deployments into cooperative federations. Core bets:
 - **Energy markets integration** – Nodes publish anonymised “energy intents” to municipal grids, negotiating deferred inference windows against actual PV output. Integrations with open energy APIs (SMARD, ENTSO-E) drive automated price-based scheduling.
 - **Hybrid cognition routing** – Warp-Core shards align with graph-based retrieval agents and small-device workers (Gemma 3, BitNet, RWKV). Honey Badger evolves into a policy engine that weights recall, privacy tier, carbon intensity, and cooperative commitments before routing a prompt.
+- **Latent space thinking** – Treat hidden-state reasoning as a peer path to classic token-by-token CoT. Planner policies select between text and latent pipelines, Warp-Core embeddings flow directly into latent workers, and self-critique verifies answers against latent traces before surfacing prose. Research anchors include activation recirculation, compressed chain-of-thought, and HRM-style recurrent stacks that deepen compute without flooding users with intermediate tokens.
 - **Trust fabric** – Flight recorder bundles, encrypted workspace exports, and co-op smart meter attestations converge into a compliance pack that regulators can audit without raw prompt data leaving the node. Ragnarok chaos exercises become quarterly drills for the cooperative, ensuring recovery handbooks stay current.
 - **Community impact metrics** – Success is measured via Tokens/Joule, Mean Time to Resilience (MTR) after grid loss, and cooperative participation (active members, shared datasets) alongside classic recall/latency benchmarks.
 2. Target Users & Use Cases

@@ -125,7 +125,7 @@ Planner telemetry is exported via Prometheus metrics (`planner_steps_total`, `pl
 
 #### Phase A Defaults (recommended)
 - `FOCUS_MODE_SENTENCES=1` und `FOCUS_MODE_MAX_SENTENCES=3` für satzweisen Kontext.
-- `RERANK_ENABLE=1` und optional `RERANK_PROVIDER=llama-server` für Cross‑Encoder‑Reranking.
+- `RERANK_ENABLE=1` und `RERANK_PROVIDER=llama-server` aktivieren Cross‑Encoder‑Reranking (fällt auf `overlap` zurück, wenn kein Rerank-Endpunkt erreichbar ist).
 - Planner‑Schwellen: `PLANNER_COVERAGE_STOP=0.75`, `PLANNER_CONFIDENCE_THRESHOLD=0.65`, `PLANNER_ESCALATE_THRESHOLD=0.25`.
 - Guardrails: `TOOL_ALLOWLIST`, `TOOL_DENYLIST`, `GUARDRAIL_EVAL_HOOKS=true` nach Bedarf.
 

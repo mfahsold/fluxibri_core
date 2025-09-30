@@ -415,6 +415,20 @@ func WebResearchOptions() webresearch.Options {
 		}
 		warpPath = base + "_webresearch.warp.gob"
 	}
+	rerankProvider := strings.TrimSpace(viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"))
+	if rerankProvider == "" {
+		rerankProvider = "llama-server"
+	}
+	rerankEndpoint := strings.TrimSpace(viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"))
+	if rerankEndpoint == "" {
+		if fallback := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")); fallback != "" {
+			rerankEndpoint = fallback
+		} else if fallback := strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")); fallback != "" {
+			rerankEndpoint = fallback
+		} else {
+			rerankEndpoint = "http://localhost:8081"
+		}
+	}
 	return webresearch.Options{
 		UserAgent:             userAgent,
 		ProviderPriority:      priority,
@@ -434,6 +448,8 @@ func WebResearchOptions() webresearch.Options {
 		ArchiveMaxDocs:        maxDocs,
 		ArchiveBackends:       backends,
 		ArchiveWarpPath:       warpPath,
+		RerankProvider:        rerankProvider,
+		RerankEndpoint:        rerankEndpoint,
 	}
 }
 

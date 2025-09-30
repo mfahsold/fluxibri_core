@@ -423,7 +423,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `FOCUS_MODE_SENTENCES` | Enable sentence-level Focus Mode (`1`) so the orchestrator keeps only the highest scoring sentences from each document. |
 | `FOCUS_MODE_MAX_SENTENCES` | Upper bound for sentences per document when Focus Mode is active (default `3`, valid range `1–8`). |
 | `RERANK_ENABLE` | Set to `1` to invoke the cross-encoder reranker when multiple snippets are returned. Falls back to lexical overlap when disabled or on error. |
-| `RERANK_PROVIDER` | Choose the reranker backend. Use `overlap` (default) for heuristic ordering or `llama-server` to call `${LLAMA_SERVER_ENDPOINT}/v1/rerank`. |
+| `RERANK_PROVIDER` | Choose the reranker backend. `llama-server` (default) calls `${LLAMA_SERVER_ENDPOINT}/v1/rerank`; set `overlap` to fall back to lexical scoring. |
 
 ### Web research providers
 

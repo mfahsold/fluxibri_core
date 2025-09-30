@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-10-09
+updated: 2025-09-30
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -10,6 +10,13 @@ This backlog collects ideas that have not yet been prioritized.
 - ✔ CLI — Add `fluxibri status <job_id>` to subscribe to `status:<job_id>` and show a compact progress ticker; workers/orchestrator publish `QUEUED/CLAIMED/GENERATING/PROGRESS/COMPLETED` (and `FAILED`).
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
  
+## Latent Space Thinking Initiative
+*Hidden reasoning becomes a new flight pattern.*
+
+- 🔜 [ ] LSP-01 — Stand up the `LatentReasoner` worker tier with gRPC parity to classic LLM workers, supporting activation-steering (latent CoT) and experimental HRM adapters. Exit: worker image published, planner feature flag `LATENT_REASONER_ENABLED`, and docs mapped back to the PRD goal.
+- 🔜 [ ] LSP-02 — Teach the planner/QoS loop to route Sudoku/planning/math workloads through latent workers, consume latent self-evaluation scores, and fall back to text CoT when confidence drops below PRD thresholds. Exit: routing policy captured in `docs/technical/concepts/Multi_Tier_Prompt_Framework.md` with telemetry dashboards for latent vs. classic paths.
+- ⏳ [ ] LSP-03 — Run pilot benchmarks (GSM8K, ARC-style puzzles, internal logistics scenarios) comparing token count, latency, and Joules/token between latent and text reasoning. Exit: metrics annex added to the PRD and an energy delta summary recorded in Honey Badger dashboards.
+
 ## Distributed Cluster Evolution
 *Coordinated wings keep the formation agile.*
 
