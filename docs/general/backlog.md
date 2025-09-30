@@ -19,6 +19,11 @@ This backlog collects ideas that have not yet been prioritized.
 - ⏭️ [ ] CLSTR-04 — Graduate the Build Coordinator to multi-node readiness with gRPC streaming, worker agents, cancellation hooks, and platform labels wired into the registry metadata. *(Phase 4 · Target Week 8–11)*
 - ⏭️ [ ] CLSTR-05 — Publish a multi-node cluster operations guide that walks controller/worker setup, registry configuration, build coordination, and overlay networking end to end, including Raspberry Pi + GPU hybrid scenarios. *(Phase 5 · Target Week 11–12)*
 - ⏭️ [ ] CLSTR-06 — Establish feedback loops: add integration tests for register/heartbeat/discovery flows, scheduling decisions, and build coordination; spin up a canary cluster (micro/small/big) to exercise energy switching and feature flags before GA rollouts. *(Phase 6 · Target Week 12–14)*
+- 🔜 [ ] CLSTR-07 — Raspberry Pi worker bring-up runbook: compile `llama.cpp`/Fluxibri for ARM64, run `fluxibri model ensure` to cache GGUF weights locally, and document the procedure in `docs/technical/guides/LlamaCPP_Setup.md` so every node (Pi + x86) carries its assigned models.
+- 🔜 [ ] CLSTR-08 — Model distribution pipeline: refresh the optional Pi share (`raspi_sync.sh`/`rsync`) to seed models and Warp artefacts, while enforcing local copies on each worker to avoid runtime latency; ship ops notes under `docs/ops/Raspberry_Pi_Workers.md`.
+- 🔜 [ ] CLSTR-09 — Overlay networking bootstraps: provide WireGuard/Tailscale setup scripts, store overlay IPs in `.env.local` (`FLUXIBRI_CONTROLLER`, `REDIS_URL`, `LLAMA_SERVER_ENDPOINT`, `NODE_IP`), and document firewall rules so Pi workers join securely.
+- 🔜 [ ] CLSTR-10 — Role-specific launch presets: add `./fluxibri up --role controller|workers`, validate controller stack health, and ensure Pi workers register with `NODE_TIER`/`NODE_MODELS` so `fluxibri nodes list`/`fluxibri monitor` show live heartbeats.
+- ⏳ [ ] CLSTR-11 — NodeRegistry hardening follow-up: layer TLS, keepalive tuning, and overlay-aware discovery so Pi workers survive transient drops and new nodes enrol without manual `nodes.yaml` edits.
 
 ## Agent Reliability & Evaluation
 *Agents earn trust through measured, cited, and guarded outputs.*
@@ -34,6 +39,10 @@ This backlog collects ideas that have not yet been prioritized.
 - ⏳ [ ] AGNT-09 — Self-RAG loop-in: critic feedback now drives a single guarded retry; extend with evidence attribution + user-facing escalation signals. Exit: planner revision count capped at 1 with explicit escalation when evidence stays thin.
 - ⏭️ [ ] AGNT-10 — Guardrail evaluation hooks: feed planner guardrail hits into WASP/WebArena suites, document allow/deny policy ops, and surface violations in CLI/TUI. Exit: guardrail dashboard shows reason counts and CI fails on new WASP regressions.
 - ⏭️ [ ] API-08 — Escalation metadata in API responses: add optional `escalation{reason,target_node,tier,policy,coverage,confidence}` to gRPC QueryResponse and mirror via REST header `X-Fluxibri-Escalation` + JSON object. Gate via `EXPOSE_ESCALATION_META=1`. Exit: UI clients can display concise escalation reasons without breaking older callers.
+- 🔜 [ ] AGNT-11 — Make the prompt preprocessor/Planner path the default for complex prompts, trigger Web Research on low coverage, and keep rollback flags for incidents. Exit: planner telemetry active on all Ask flows.
+- 🔜 [ ] AGNT-12 — Promote the MiniLM/Llama cross-encoder reranker to the default (`RERANK_PROVIDER=llama-server`), measure recall vs. latency, and add regression tests covering Warp hits.
+- 🔜 [ ] AGNT-13 — Implement Self-Critique gating: verify answers against retrieved evidence, escalate to big-tier workers on low confidence/coverage, and persist EscalationMeta for CLI/TUI surfaces.
+- 🔜 [ ] AGNT-14 — Upgrade citations to include title/URL/author per snippet so outputs remain auditable across UI clients.
 
 ## Web Research Integration
 *Fresh context arrives only after guardrails, telemetry, and fallbacks line up.*

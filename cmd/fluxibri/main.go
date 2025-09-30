@@ -2581,12 +2581,26 @@ func askYes(prompt string) bool {
 // startAskHUD subscribes to status-announce:<clientID>, extracts the job_id,
 // then subscribes to status:<job_id> and renders a compact HUD until ctx is
 // canceled or the job completes. Returns a stop function that waits for exit.
-func startAskHUD(ctx context.Context, clientID string) func() {
+type hudAnnounce struct {
+	JobID string
+	Node  string
+	Queue string
+}
+
+type streamOutcome struct {
+	text string
+	err  error
+}
+
+func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnounce) {
+	metaCh := make(chan hudAnnounce, 1)
 	if strings.TrimSpace(clientID) == "" {
-		return func() {}
+		close(metaCh)
+		return func() {}, metaCh
 	}
 	if err := config.LoadAll(); err != nil {
-		return func() {}
+		close(metaCh)
+		return func() {}, metaCh
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        config.RedisAddr(),
@@ -2599,13 +2613,15 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 		cancelPing()
 		fmt.Fprintf(os.Stderr, "[ask] HUD disabled — Redis %s unreachable (%v). Ensure REDIS_PORT in .env.local matches your running stack.\n", config.RedisAddr(), err)
 		_ = rdb.Close()
-		return func() {}
+		close(metaCh)
+		return func() {}, metaCh
 	}
 	cancelPing()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		defer rdb.Close()
+		defer close(metaCh)
 		annCh := rdb.Subscribe(ctx, "status-announce:"+clientID)
 		// wait for subscription
 		if _, err := annCh.Receive(ctx); err != nil {
@@ -2637,6 +2653,11 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 			}
 		}
 		if jobID == "" || ctx.Err() != nil {
+			return
+		}
+		select {
+		case metaCh <- hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue}:
+		default:
 			return
 		}
 		notice := "[ask] job:" + jobID
@@ -2676,7 +2697,66 @@ func startAskHUD(ctx context.Context, clientID string) func() {
 			}
 		}
 	}()
-	return func() { <-done }
+	return func() { <-done }, metaCh
+}
+
+func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan streamOutcome {
+	out := make(chan streamOutcome, 1)
+	if metaCh == nil {
+		close(out)
+		return out
+	}
+	go func() {
+		defer close(out)
+		meta, ok := <-metaCh
+		if !ok || strings.TrimSpace(meta.JobID) == "" {
+			return
+		}
+		if err := config.LoadAll(); err != nil {
+			out <- streamOutcome{err: err}
+			return
+		}
+		rdb := redis.NewClient(&redis.Options{
+			Addr:        config.RedisAddr(),
+			Password:    os.Getenv("REDIS_PASSWORD"),
+			PoolSize:    config.RedisPoolSize(),
+			PoolTimeout: config.RedisPoolTimeout(),
+		})
+		defer rdb.Close()
+
+		sub := rdb.Subscribe(ctx, "stream:"+meta.JobID)
+		if _, err := sub.Receive(ctx); err != nil {
+			out <- streamOutcome{err: err}
+			_ = sub.Close()
+			return
+		}
+		ch := sub.Channel()
+		var builder strings.Builder
+		for {
+			select {
+			case <-ctx.Done():
+				_ = sub.Close()
+				if ctx.Err() != context.Canceled {
+					out <- streamOutcome{text: builder.String(), err: ctx.Err()}
+				} else {
+					out <- streamOutcome{text: builder.String(), err: context.Canceled}
+				}
+				return
+			case msg, ok := <-ch:
+				if !ok {
+					out <- streamOutcome{text: builder.String()}
+					return
+				}
+				payload := msg.Payload
+				if payload == "" {
+					continue
+				}
+				builder.WriteString(payload)
+				fmt.Print(payload)
+			}
+		}
+	}()
+	return out
 }
 
 func fileExists(p string) bool {
@@ -4155,17 +4235,31 @@ func RunE() error {
 			var hudCtx context.Context
 			var hudCancel context.CancelFunc
 			var hudStop func()
+			var hudMeta <-chan hudAnnounce
 			clientID := ""
 			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
 				clientID = uuid.NewString()
 				hudCtx, hudCancel = context.WithCancel(context.Background())
-				hudStop = startAskHUD(hudCtx, clientID)
+				hudStop, hudMeta = startAskHUD(hudCtx, clientID)
 				defer func() {
 					if hudStop != nil {
 						hudStop()
 					}
 					if hudCancel != nil {
 						hudCancel()
+					}
+				}()
+			}
+
+			var streamCancel context.CancelFunc
+			var streamOutcomeCh <-chan streamOutcome
+			if hudMeta != nil {
+				streamCtx, cancel := context.WithCancel(context.Background())
+				streamCancel = cancel
+				streamOutcomeCh = startTokenStream(streamCtx, hudMeta)
+				defer func() {
+					if streamCancel != nil {
+						streamCancel()
 					}
 				}()
 			}
@@ -4192,12 +4286,49 @@ func RunE() error {
 				hudCancel()
 				hudCancel = nil
 			}
+			if streamCancel != nil {
+				streamCancel()
+				streamCancel = nil
+			}
 			if err != nil {
 				return err
 			}
 
+			var streamedText string
+			if streamOutcomeCh != nil {
+				outcome := <-streamOutcomeCh
+				if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
+					fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
+				}
+				streamedText = outcome.text
+			}
+
 			answer := strings.TrimSpace(resp.GetAnswerText())
-			fmt.Println(answer)
+			if streamedText == "" {
+				fmt.Println(answer)
+			} else {
+				trimmedStream := strings.TrimSpace(streamedText)
+				trimmedAnswer := strings.TrimSpace(answer)
+				if strings.HasPrefix(trimmedAnswer, trimmedStream) {
+					remainder := strings.TrimPrefix(answer, streamedText)
+					if strings.TrimSpace(remainder) != "" {
+						if !strings.HasSuffix(streamedText, "\n") {
+							fmt.Println()
+						}
+						fmt.Print(remainder)
+						if !strings.HasSuffix(remainder, "\n") {
+							fmt.Println()
+						}
+					} else if !strings.HasSuffix(streamedText, "\n") {
+						fmt.Println()
+					}
+				} else {
+					if !strings.HasSuffix(streamedText, "\n") {
+						fmt.Println()
+					}
+					fmt.Println(answer)
+				}
+			}
 			if askShowDocs {
 				for idx, doc := range resp.GetRetrievedDocs() {
 					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))

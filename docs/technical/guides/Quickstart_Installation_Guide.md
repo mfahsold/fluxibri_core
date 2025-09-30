@@ -753,7 +753,7 @@ Während der Entwicklung können Sie den Fortschritt einzelner Jobs live verfolg
 redis-cli -p "$REDIS_PORT" -a "$REDIS_PASSWORD" PSUBSCRIBE status:<job_id>
 ```
 
-Typische Reihenfolge: `QUEUED` → `CLAIMED` → `GENERATING` → `PROGRESS` … → `COMPLETED` (oder `FAILED`). Token‑Deltas werden zusätzlich auf `stream:<job_id>` veröffentlicht.
+Typische Reihenfolge: `QUEUED` → `CLAIMED` → `GENERATING` → `PROGRESS` … → `COMPLETED` (oder `FAILED`). Token‑Deltas werden zusätzlich auf `stream:<job_id>` veröffentlicht. Der CLI-Befehl `fluxibri ask` abonniert diesen Stream inzwischen automatisch, sodass Tokens live auf STDOUT erscheinen; verwenden Sie `--no-progress`, wenn Sie nur das Endergebnis ohne Streaming wünschen.
 
 ## Support
 

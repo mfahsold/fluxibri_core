@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2025-09-29
+updated: 2025-10-09
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -39,9 +39,11 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```
    To immediately load the snippets into RediSearch run with `--redis` or set
    `CTX_INDEX_REDIS=1`.
-   Pass `--warp` or set `CTX_BUILD_WARP=1` to emit a Warp-Core index alongside the
-   JSON snapshot. The builder requests embeddings via `PHI_MINI_ENDPOINT` and
-   saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). If the embedding
+   Quickstart sets `CTX_BUILD_WARP=1`, `WARP_DISABLE_MEMVID=0`, and `WARP_WARM_CACHE=1` by
+   default so every run produces a Warp-Core metadata file (`*.warp.gob`) with
+   warm residual caches. Pass `--warp` manually when running the builder outside
+   Quickstart to ensure the same behaviour. The builder requests embeddings via
+   `PHI_MINI_ENDPOINT` and saves the metadata (default `<CTX_PERSIST_PATH>.warp.gob`). If the embedding
    endpoint is unreachable (`ECONNREFUSED`, timeouts, etc.) the builder now logs a
    friendly info message (`embedding service unavailable`) and continues without
    Warp-Core output; start the phi-mini service or rerun once the endpoint is
@@ -66,6 +68,27 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    playback-friendly `*.preview.mp4` beside the lossless Memvid archive. The
    preview transcode makes spot-checks via VLC or mpv straightforward while the
    primary file remains byte-for-byte compatible with Warp-Core.
+
+   **Verify the store:** use the helper `cmd/context_ingest` to copy demo snippets
+   into `CTX_DOC_DIR` and rebuild the index, then query the Warp store via the
+   regression test or directly with the retriever CLI.
+
+   ```bash
+   # 1) Copy demo .txt files into the active CTX_DOC_DIR
+   go run ./cmd/context_ingest context_builder/demo
+
+   # 2) Rebuild JSON + Warp metadata (values from .env/.env.local are honoured)
+   go run ./cmd/context_builder --warp
+
+   # 3) Smoke-test the Warp store (runs without external embeddings)
+   go test ./tests -run TestWarpContextBuilderEndToEnd
+   ```
+
+   The smoke test launches a tiny stub embedder, rebuilds the Warp store, and
+   asserts that a query for “Kant” hits the sample knowledge base. Für einen
+   manuellen Check kannst du anschließend `go run ./cmd/retriever` starten
+   (`CTX_STORE=warp`) und mit einem gRPC-Client wie `grpcurl` einen Suche-Call
+   gegen `Retriever/Retrieve` abschicken.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever
