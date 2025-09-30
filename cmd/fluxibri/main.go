@@ -2316,6 +2316,13 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	} else {
 		logging.Logger.Sugar().Info("[dev-up] self-check OK: Redis, Retriever, Orchestrator reachable")
 	}
+
+	// Test web research capability with a sample query
+	if err := testWebResearchCapability(); err != nil {
+		logging.Logger.Sugar().Warnf("[dev-up] web research test failed: %v", err)
+	} else {
+		logging.Logger.Sugar().Info("[dev-up] web research capability verified")
+	}
 	sig := make(chan os.Signal, 1)
 	// Catch both Ctrl-C and SIGTERM so all child processes shut down
 	// cleanly even when fluxibri is terminated via `kill` or system
@@ -5398,4 +5405,58 @@ func printVoiceStatus(w io.Writer, status voice.Status) {
 	if issues := status.Issues(); len(issues) > 0 {
 		_, _ = fmt.Fprintf(w, "Warnings: %s\n", strings.Join(issues, "; "))
 	}
+}
+
+// testWebResearchCapability performs a test web search during startup to verify
+// that the web research module is working properly and can connect to search providers.
+func testWebResearchCapability() error {
+	fmt.Println("🔍 Testing Web Research: Current search for Fluxibri News")
+
+	// Test the configured search endpoint
+	endpoint := os.Getenv("SEARXNG_ENDPOINT")
+	if endpoint == "" {
+		return fmt.Errorf("SEARXNG_ENDPOINT not configured")
+	}
+
+	// Make a test search request
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Add query parameters for Fluxibri news
+	q := req.URL.Query()
+	q.Add("q", "Fluxibri AI news")
+	q.Add("format", "json")
+	q.Add("categories", "general")
+	q.Add("language", "en")
+	req.URL.RawQuery = q.Encode()
+
+	// Set user agent
+	req.Header.Set("User-Agent", "FluxibriWebResearch/1.0 (+https://fluxibri.ai)")
+
+	// Make the request
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("search request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Check response status
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("search endpoint returned status %d: %s", resp.StatusCode, resp.Status)
+	}
+
+	// Read a small portion of the response to verify it's working
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 500))
+	if err != nil {
+		return fmt.Errorf("failed to read response: %w", err)
+	}
+
+	// Log the test result
+	fmt.Printf("✅ Web Research Test: Successfully connected to %s\n", endpoint)
+	fmt.Printf("📊 Response Preview: %s...\n", strings.Split(string(body), "\n")[0])
+
+	return nil
 }
