@@ -79,12 +79,55 @@ This backlog collects ideas that have not yet been prioritized.
 - Log viewer handles 1k lines/sec without lag
 - User completes start→monitor→logs→stop workflow in <2 minutes
  
-## Latent Space Thinking Initiative
-*Hidden reasoning becomes a new flight pattern.*
+## Latent Space Computing (LSC) — Coconut Integration
+*The hummingbird learns to think in vectors, speak in tokens.*
 
-- 🔜 [ ] LSP-01 — Stand up the `LatentReasoner` worker tier with gRPC parity to classic LLM workers, supporting activation-steering (latent CoT) and experimental HRM adapters. Exit: worker image published, planner feature flag `LATENT_REASONER_ENABLED`, latent outputs limited to final answer + confidence traces, and docs mapped back to the PRD goal.
-- 🔜 [ ] LSP-02 — Teach the planner/QoS loop to route Sudoku/planning/math workloads through latent workers, consume latent self-evaluation scores, and fall back to text CoT when confidence drops below PRD thresholds. Exit: routing policy captured in `docs/technical/concepts/Multi_Tier_Prompt_Framework.md` with telemetry dashboards comparing latent vs. classic tokens, latency, and Joules.
-- ⏳ [ ] LSP-03 — Run pilot benchmarks (GSM8K, ARC-style puzzles, internal logistics scenarios) comparing token count, latency, and Joules/token between latent and text reasoning. Exit: metrics annex added to the PRD, latent vs. text deltas charted in Honey Badger dashboards, and planner heuristics updated from the findings.
+**Goal:** Enable continuous latent reasoning via Meta's Coconut methodology, reducing token generation by 50-80% while maintaining or improving accuracy on planning-intensive tasks.
+
+**Reference:** [Latent Space Computing Implementation Plan](../technical/plans/Latent_Space_Computing_Implementation.md) | Research: [Coconut (arXiv:2412.06769)](https://arxiv.org/abs/2412.06769)
+
+**Priority:** 🚨 HIGH (v1.1 roadmap) — Energy efficiency core to Fluxibri's mission.
+
+### Phase 1: Foundation (LSC-01 to LSC-03)
+
+- 🔜 [ ] **LSC-01** — Implement latent panel store in Warp-Core with session_id keyed LRU cache (16-64 vectors, 256-512 dims). Exit: `Panel.Add/Summarize/Project/Export` ops working, unit tests pass, docs mapped to Coconut paper §3. ~6 hours.
+
+- 🔜 [ ] **LSC-02** — Add special tokens `<bot>`/`<eot>` and mode switching to model forward pass. Exit: Latent mode feeds h_t as next input embedding, language mode uses e(x_t), toggle working in test harness, proto definitions complete. ~6 hours.
+
+- 🔜 [ ] **LSC-03** — Implement multi-stage training curriculum for Coconut (stage k = k×c thoughts, c=1 or 2). Exit: Training loop handles stage transitions, optimizer reset working, loss masked on questions/latents, docs complete with curriculum diagram. ~20 hours.
+
+### Phase 2: Latent Reasoner Core (LSC-04 to LSC-06)
+
+- 🔜 [ ] **LSC-04** — Create Latent Reasoner gRPC service (`cmd/latent_reasoner`) with `LatentPlan` RPC. Exit: Service compiles, TLS working, health checks passing, wire to orchestrator, docs in API guide. ~18 hours.
+
+- 🔜 [ ] **LSC-05** — Implement worker_pico latent operations (panel build, k-NN hops, clustering, JL projection). Exit: Pico worker handles latent ops, metrics exported (`latent_ops_total`), latency p50 < 1ms, unit tests pass. ~16 hours.
+
+- 🔜 [ ] **LSC-06** — Build worker_micro Perceiver-lite core (2-4 attention blocks over fixed latent array). Exit: Micro worker refines latent panel, decodes with mini model, metrics exported (`perceiver_duration_seconds`), benchmarks show improvement over baseline. ~20 hours.
+
+### Phase 3: Orchestrator Integration (LSC-07 to LSC-09)
+
+- 🔜 [ ] **LSC-07** — Integrate Latent Reasoner with Orchestrator routing policy (`REASON_MODE` env, confidence thresholds). Exit: Orchestrator routes to latent/classic based on policy, escalation working, metrics show token reduction ≥25% on test set. ~8 hours.
+
+- 🔜 [ ] **LSC-08** — Implement session panel lifecycle (multi-turn conversations, pruning, Redis persistence). Exit: Panel persists across 10+ turns without OOM, pruning keeps panel <64 vectors, session reload from Redis works. ~4 hours.
+
+- 🔜 [ ] **LSC-09** — Wire metrics & observability (`latent_requests_total`, `latent_plan_duration_seconds`, `latent_confidence_score`). Exit: Metrics visible in Prometheus, Grafana dashboard shows latent vs classic comparison, alerts configured for plan failures. ~4 hours.
+
+### Phase 4: Benchmarking & Optimization (LSC-10 to LSC-12)
+
+- 🔜 [ ] **LSC-10** — Run LSC benchmarks (GSM8k, HotpotQA, ProsQA-style tasks) and document performance (tokens, Joules, accuracy). Exit: Benchmark report shows ≥30% token reduction, ≥20% Joules reduction, maintained/improved accuracy, metrics in PRD appendix. ~8 hours.
+
+- 🔜 [ ] **LSC-11** — Optimization pass (JL projection caching, Perceiver-lite quantization, panel store memory optimization, batch embedding calls). Exit: Latency p50 improved by ≥20% vs baseline, memory footprint <50 MB for 1000 sessions, no accuracy regressions. ~8 hours.
+
+- 🔜 [ ] **LSC-12** — Energy profiling on Snapdragon X Elite and x86 (RAPL measurements, ONNX Runtime telemetry). Exit: Energy profiling script functional, results show ≥20% Joule savings (latent vs classic), report published to `docs/technical/benchmarks/latent_energy_report.md`. ~4 hours.
+
+**Estimated Duration:** 8-12 weeks (60-90 engineer hours)
+
+**Success Metrics:**
+- ≥25% token reduction vs baseline CoT with maintained/improved accuracy
+- ≥20% Joules/answer reduction on CPU-only workloads
+- p50 latency ≤ CoT baseline, p90 latency ≤ 1.5× CoT
+- Recall@10 after PQ quantization >0.95 on gold set
+- BFS-like emergent behavior validated on planning tasks (ProsQA-style)
 
 ## Distributed Cluster Evolution
 *Coordinated wings keep the formation agile.*

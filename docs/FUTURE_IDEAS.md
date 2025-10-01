@@ -1,12 +1,47 @@
 ---
 title: Future Ideas
-summary: Playful sketches for upcoming Fluxibri experiments.
-updated: 2026-10-23
+summary: Playful sketches for upcoming Fluxibri experiments—from advanced latent reasoning to multimodal intelligence
+updated: 2025-10-02
 ---
 
 # Future Ideas
 
 *A hummingbird dreams of future blossoms.*
+
+## Latent Space Computing — Beyond Coconut
+*The hummingbird learns to think without words, exploring richer patterns in the silent space between tokens.*
+
+**Context:** Phase LSC-01 to LSC-12 delivers core Coconut-based latent reasoning (50-80% token reduction, maintained accuracy). These ideas push toward AGI-scale reasoning efficiency and next-generation latent capabilities.
+
+**Research Foundation:** Meta's Coconut (arXiv:2412.06769, Dec 2024) demonstrates continuous latent thoughts reduce tokens while improving planning accuracy. Community validation: 182 posts, 3994 likes, HackerNews 281 points. BFS-like emergent behavior without explicit training.
+
+### Advanced Latent Reasoning Techniques
+
+- **Latent Dynamics Models:** Extend Perceiver-lite with dynamics head for trajectory rollouts (inspired by Dreamer/MuZero). Predict next latent states for k steps, score with value head, return best path. Implementation: Add `DynamicsHead` module to `pkg/latent/perceiver.go` that takes current latent state + action embedding, outputs next state distribution. Train on synthetic planning tasks (DAG navigation, Sokoban). **Exit:** Planning-intensive tasks (ProsQA-style) show ≥30% accuracy boost vs. static Perceiver, emergent tree search behavior validated, trajectory rollout latency <100ms per step.
+
+- **Cache Augmentation Integration:** Combine Coconut with offline coprocessor that optimizes KV cache (HuggingFace 2412.17747). Coprocessor augments cache with latent embeddings asynchronously, decoder remains frozen. Implementation: Deploy separate `cache_augmentation_service` that subscribes to generation streams, computes latent augmentations, publishes cache updates via Redis. Worker micro fetches augmented cache before decoding. **Exit:** Perplexity reduction + token reduction compound (e.g., 80% token reduction from Coconut + 15% perplexity drop from cache), latency unaffected (async operation), integration tests pass.
+
+- **Hybrid Latent-Language Reasoning:** Generate reasoning skeleton in language (e.g., "Step 1: Calculate X"), complete steps in latent space, decode latent checkpoints on-demand for explainability. Implementation: Modify orchestrator to alternate between language mode (skeleton generation) and latent mode (step execution). Add `decode_checkpoint` flag to Latent Reasoner RPC. **Exit:** Best of both worlds—explainability (users see skeleton) + efficiency (steps execute in latent space), debug mode shows latent → token decoding for each step, user satisfaction ≥8/10 on explainability surveys.
+
+- **Continuous Thought Pretraining:** Pretrain LLM with continuous thoughts from scratch (not just finetuning). Use synthetic CoT data from stronger models (e.g., GPT-4), gradually increase latent ratio during pretraining (stage 0: 100% language, stage 10: 80% latent). Training: Multi-stage curriculum over 100B tokens, optimizer reset every 10B tokens, c=1 initial → c=2 final. **Exit:** Better generalization across reasoning tasks (GSM8k, HotpotQA, ProsQA all improve ≥10% vs. finetuned baseline), reduced need for task-specific training, model checkpoints published under Apache 2.0 license.
+
+- **Latent Search Optimization:** Explicitly train value function for latent node scoring (currently implicit in Coconut). Use RL (PPO) or MCTS to optimize BFS-like exploration. Reward signal: distance to correct answer (dense) + correctness (sparse). Implementation: Add `ValueHead` to Perceiver-lite, train via policy gradient. Collect search traces during inference, use for offline training. **Exit:** Planning accuracy improves on hard cases (deep trees, many branches), search budget adaptable (k latent steps based on difficulty), value function correlation with ground truth >0.85.
+
+- **Multimodal Latent Reasoning:** Extend to vision/audio—latent thoughts over image patches, audio frames. Perceiver-style cross-attention between modalities (text query → image patches + audio frames). Implementation: Add modality-specific encoders (CLIP for vision, Whisper embeddings for audio), project to shared latent space (256 dims), feed into Perceiver-lite. Train on VQA (Visual Question Answering) + audio captioning datasets. **Exit:** Multimodal reasoning tasks show token reduction + accuracy gain (VQA accuracy ≥75%, audio captioning CIDEr score ≥100), image/audio latent thoughts visualizable via t-SNE, cross-modal attention patterns interpretable.
+
+- **Energy-Aware Latent Scheduling:** Dynamic c (thoughts per step) based on real-time energy budget and task difficulty. Scale down c when battery low (c=1, fewer latent steps), scale up for hard queries (c=3, deeper exploration). Integration: Wire Honey Badger energy telemetry into Latent Reasoner, adjust `num_latent_steps` per request. **Exit:** Energy consumption adapts to context (e.g., 30% reduction on battery vs. plugged in), mobile deployment viable (tested on Snapdragon X Elite, runs 4 hours on battery), quality degradation graceful (accuracy drops <5% at c=1 vs. c=2).
+
+- **Latent Memory Consolidation:** Store successful latent plans in Warp-Core for reuse. When similar query arrives, retrieve cached latent plan, adapt via few-shot finetuning. Implementation: Extend panel store with `latent_plan_cache` (session_id → plan vector), add similarity search (cosine distance), cache hit triggers plan retrieval + micro-finetuning (10 gradient steps). **Exit:** Cache hit rate >40% on recurring query patterns, latency drops 60% for cached queries (retrieval + adaptation faster than fresh generation), cache size <1GB for 10k plans.
+
+- **Adversarial Latent Robustness:** Train latent reasoner to resist adversarial prompts in latent space (e.g., perturbations that flip latent plan semantics). Use adversarial training: generate adversarial latents via gradient ascent on loss, train model to maintain correct output despite perturbations. **Exit:** Robustness improves ≥30% vs. baseline on adversarial benchmark (e.g., TextAttack adapted to latent space), latent plan confidence remains stable under perturbations (std dev <0.05), security audit passes.
+
+**Takeaway:** Latent reasoning is a paradigm shift—"think in vectors, speak in tokens." Coconut is the foundation; these directions push toward AGI-scale reasoning efficiency, multimodal intelligence, and energy-aware deployment at scale.
+
+**Community Validation:** Meta's Coconut garnered significant attention (HackerNews 281 points, Reddit 227 upvotes, YouTube 71K views). Related work (iCoT, Pause Tokens, Cache Augmentation) validates latent reasoning as a production-ready research direction, not speculative future work.
+
+**Implementation Priority:** After LSC-12 completes (core Coconut), prioritize based on user feedback and energy telemetry. Likely order: Cache Augmentation (low-hanging fruit, async) → Energy-Aware Scheduling (aligns with Honey Badger) → Hybrid Latent-Language (UX win) → Dynamics Models (research-heavy).
+
+---
 
 ## FluxibrTakeaway: Keep today's env and CLI stable; add new `PIPER_*`/`VAD_*` keys as features land, and route CLI transcribes to the dedicated `VoiceService`.
 
