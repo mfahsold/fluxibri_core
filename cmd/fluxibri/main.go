@@ -1350,19 +1350,15 @@ func stopProcessWithTimeout(p *proc, termWait, killWait time.Duration) {
 }
 
 func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-	goBin := "go"
-	runArgs := []string{"run"}
-	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
-	switch backend {
-	case "onnx":
-		runArgs = append(runArgs, "-tags=onnx")
-	case "", "llama.cpp", "llama", "llama-server":
-		runArgs = append(runArgs, "-tags=llama")
-	case "bitnet":
-		// Experimental: enable bitnet build tag when available
-		runArgs = append(runArgs, "-tags=bitnet")
-	}
-	runArgs = append(runArgs, subCmd)
+    goBin := "go"
+    runArgs := []string{"run"}
+    // Align go run tags with our build tag selection so warp_core (and others)
+    // are enabled in fallback mode as well.
+    tags := collectBuildTags()
+    if len(tags) > 0 {
+        runArgs = append(runArgs, "-tags="+strings.Join(tags, ","))
+    }
+    runArgs = append(runArgs, subCmd)
 	runArgs = append(runArgs, args...)
 	cmd := execCommand(goBin, runArgs...)
 	env := os.Environ()

@@ -44,6 +44,22 @@ func NewFromEnv() *Service {
 	return NewPhiMini(url)
 }
 
+// EmbedderFromEnv returns a phi-mini Embed function when either
+// WARP_EMBED_ENDPOINT or PHI_MINI_ENDPOINT is configured. The first non-empty
+// endpoint wins and the helper returns nil when neither is set so callers can
+// skip embedding gracefully.
+func EmbedderFromEnv() (func(string) ([]float64, error), string) {
+	endpoint := strings.TrimSpace(os.Getenv("WARP_EMBED_ENDPOINT"))
+	if endpoint == "" {
+		endpoint = strings.TrimSpace(os.Getenv("PHI_MINI_ENDPOINT"))
+	}
+	if endpoint == "" {
+		return nil, ""
+	}
+	svc := NewPhiMini(endpoint)
+	return svc.Embed, svc.endpoint
+}
+
 // Encode returns the embedding vector for text.
 func (s *Service) Encode(text string) ([]float32, error) {
 	return s.EncodeCtx(context.Background(), text)

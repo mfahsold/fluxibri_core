@@ -109,10 +109,10 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
-	if url := os.Getenv("PHI_MINI_ENDPOINT"); url != "" {
-		svc := embedding.NewPhiMini(url)
-		store.SetEmbedder(svc.Embed)
-	} else if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+    if embedFn, endpoint := embedding.EmbedderFromEnv(); embedFn != nil {
+        logging.Logger.Sugar().Infof("memvid embedding via %s", endpoint)
+        store.SetEmbedder(embedFn)
+    } else if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		svc, err := llmservice.NewFromEnv("")
 		if err == nil {
 			store.SetEmbedder(svc.Embed)
