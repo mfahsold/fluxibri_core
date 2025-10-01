@@ -7,13 +7,14 @@ package extract
 import (
 	"context"
 	"fmt"
+	"html"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"golang.org/x/net/html"
+	htmlparser "golang.org/x/net/html"
 )
 
 // ReadabilityConfig holds configuration for content extraction
@@ -79,7 +80,7 @@ func (ce *ContentExtractor) Extract(ctx context.Context, htmlContent, baseURL st
 	)
 
 	// Parse HTML
-	doc, err := html.Parse(strings.NewReader(htmlContent))
+	doc, err := htmlparser.Parse(strings.NewReader(htmlContent))
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse HTML: %w", err)
 	}
@@ -103,7 +104,7 @@ func (ce *ContentExtractor) Extract(ctx context.Context, htmlContent, baseURL st
 }
 
 // extractSecureContent extracts content with security measures
-func (ce *ContentExtractor) extractSecureContent(doc *html.Node, baseURL string) *ExtractedContent {
+func (ce *ContentExtractor) extractSecureContent(doc *htmlparser.Node, baseURL string) *ExtractedContent {
 	content := &ExtractedContent{
 		Title:       ce.extractTitle(doc),
 		Text:        ce.extractText(doc),
@@ -129,13 +130,13 @@ func (ce *ContentExtractor) extractSecureContent(doc *html.Node, baseURL string)
 }
 
 // extractTitle extracts the page title
-func (ce *ContentExtractor) extractTitle(doc *html.Node) string {
+func (ce *ContentExtractor) extractTitle(doc *htmlparser.Node) string {
 	var title string
 
 	// Find title tag
-	var findTitle func(*html.Node)
-	findTitle = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "title" {
+	var findTitle func(*htmlparser.Node)
+	findTitle = func(n *htmlparser.Node) {
+		if n.Type == htmlparser.ElementNode && n.Data == "title" {
 			if n.FirstChild != nil {
 				title = n.FirstChild.Data
 			}
@@ -160,7 +161,7 @@ func (ce *ContentExtractor) extractTitle(doc *html.Node) string {
 }
 
 // extractText extracts readable text content with security filtering
-func (ce *ContentExtractor) extractText(doc *html.Node) string {
+func (ce *ContentExtractor) extractText(doc *htmlparser.Node) string {
 	var textBuilder strings.Builder
 	ce.traverseText(doc, &textBuilder, 0)
 
@@ -181,9 +182,9 @@ func (ce *ContentExtractor) extractText(doc *html.Node) string {
 }
 
 // traverseText recursively extracts text from HTML nodes
-func (ce *ContentExtractor) traverseText(n *html.Node, builder *strings.Builder, depth int) {
+func (ce *ContentExtractor) traverseText(n *htmlparser.Node, builder *strings.Builder, depth int) {
 	// Skip script and style tags for security
-	if n.Type == html.ElementNode {
+	if n.Type == htmlparser.ElementNode {
 		switch n.Data {
 		case "script", "style", "noscript":
 			return
@@ -191,7 +192,7 @@ func (ce *ContentExtractor) traverseText(n *html.Node, builder *strings.Builder,
 	}
 
 	// Extract text from text nodes
-	if n.Type == html.TextNode {
+	if n.Type == htmlparser.TextNode {
 		text := strings.TrimSpace(n.Data)
 		if text != "" {
 			builder.WriteString(text)
@@ -245,13 +246,13 @@ func (ce *ContentExtractor) cleanText(text string) string {
 }
 
 // extractLinks extracts and validates links
-func (ce *ContentExtractor) extractLinks(doc *html.Node, baseURL string) []string {
+func (ce *ContentExtractor) extractLinks(doc *htmlparser.Node, baseURL string) []string {
 	var links []string
 	seen := make(map[string]bool)
 
-	var findLinks func(*html.Node)
-	findLinks = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "a" {
+	var findLinks func(*htmlparser.Node)
+	findLinks = func(n *htmlparser.Node) {
+		if n.Type == htmlparser.ElementNode && n.Data == "a" {
 			for _, attr := range n.Attr {
 				if attr.Key == "href" {
 					link := ce.validateAndNormalizeURL(attr.Val, baseURL)
@@ -280,13 +281,13 @@ func (ce *ContentExtractor) extractLinks(doc *html.Node, baseURL string) []strin
 }
 
 // extractImages extracts image sources
-func (ce *ContentExtractor) extractImages(doc *html.Node, baseURL string) []string {
+func (ce *ContentExtractor) extractImages(doc *htmlparser.Node, baseURL string) []string {
 	var images []string
 	seen := make(map[string]bool)
 
-	var findImages func(*html.Node)
-	findImages = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "img" {
+	var findImages func(*htmlparser.Node)
+	findImages = func(n *htmlparser.Node) {
+		if n.Type == htmlparser.ElementNode && n.Data == "img" {
 			for _, attr := range n.Attr {
 				if attr.Key == "src" {
 					img := ce.validateAndNormalizeURL(attr.Val, baseURL)
@@ -315,13 +316,13 @@ func (ce *ContentExtractor) extractImages(doc *html.Node, baseURL string) []stri
 }
 
 // extractMetadata extracts metadata from HTML
-func (ce *ContentExtractor) extractMetadata(doc *html.Node) map[string]string {
+func (ce *ContentExtractor) extractMetadata(doc *htmlparser.Node) map[string]string {
 	metadata := make(map[string]string)
 
 	// Extract meta tags
-	var findMeta func(*html.Node)
-	findMeta = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "meta" {
+	var findMeta func(*htmlparser.Node)
+	findMeta = func(n *htmlparser.Node) {
+		if n.Type == htmlparser.ElementNode && n.Data == "meta" {
 			var name, content string
 			for _, attr := range n.Attr {
 				switch attr.Key {

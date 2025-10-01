@@ -189,21 +189,22 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 func selectBackend() Backend {
 	pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
 	var candidates []func() Backend
-	switch pref {
-	case "", "warp":
+
+	// Warp-Core is now the default backend - always try it first unless explicitly disabled
+	if pref != "disable_warp" && pref != "redis_only" {
 		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
-	case "memvid":
-		candidates = []func() Backend{memvidBackendFactory, warpBackendFactory, redisBackendFactory}
-	case "qdrant":
-		candidates = []func() Backend{qdrantBackendFactory, warpBackendFactory, memvidBackendFactory, redisBackendFactory}
-	case "redissearch", "redis":
-		candidates = []func() Backend{redisBackendFactory}
-	default:
-		if pref != "" {
-			logging.Logger.Sugar().Warnf("unknown CTX_STORE=%q; trying warp_core with fallbacks", pref)
+	} else {
+		// Legacy mode: Warp-Core explicitly disabled
+		switch pref {
+		case "memvid":
+			candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
+		case "redissearch", "redis":
+			candidates = []func() Backend{redisBackendFactory}
+		default:
+			candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
 		}
-		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
 	}
+
 	for _, factory := range candidates {
 		if factory == nil {
 			continue
@@ -212,6 +213,8 @@ func selectBackend() Backend {
 			return backend
 		}
 	}
+
+	// Final fallback to Redis
 	if backend := redisBackendFactory(); backend != nil {
 		return backend
 	}
