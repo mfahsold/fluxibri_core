@@ -25,16 +25,53 @@ func CTXPersistPath() string {
 // .warp.gob. When CTX_PERSIST_PATH lacks an extension, the metadata is placed
 // under context_builder/documents/warp.gob for backwards compatibility.
 func WarpMetadataPath() string {
-	if v := strings.TrimSpace(os.Getenv("WARP_PATH")); v != "" {
-		return v
-	}
-	if v := strings.TrimSpace(getString("WARP_PATH", "")); v != "" {
-		return v
-	}
-	persist := CTXPersistPath()
-	base := strings.TrimSuffix(persist, filepath.Ext(persist))
-	if base == "" {
-		base = filepath.Join(CTXDocDir(), "warp")
-	}
-	return base + ".warp.gob"
+    if v := strings.TrimSpace(os.Getenv("WARP_STORE_PATH")); v != "" {
+        return v
+    }
+    if v := strings.TrimSpace(getString("WARP_STORE_PATH", "")); v != "" {
+        return v
+    }
+    if v := strings.TrimSpace(os.Getenv("WARP_PATH")); v != "" {
+        return v
+    }
+    if v := strings.TrimSpace(getString("WARP_PATH", "")); v != "" {
+        return v
+    }
+    persist := CTXPersistPath()
+    base := strings.TrimSuffix(persist, filepath.Ext(persist))
+    if base == "" {
+        base = filepath.Join(CTXDocDir(), "warp")
+    }
+    return base + ".warp.gob"
+}
+
+// EnsureWarpEnv exports commonly used Warp-Core paths so downstream binaries
+// and scripts have a consistent view without recomputing them.
+func EnsureWarpEnv() {
+    meta := strings.TrimSpace(os.Getenv("WARP_STORE_PATH"))
+    if meta == "" {
+        meta = WarpMetadataPath()
+        if meta != "" {
+            _ = os.Setenv("WARP_STORE_PATH", meta)
+        }
+    }
+    if meta == "" {
+        return
+    }
+    base := strings.TrimSuffix(meta, filepath.Ext(meta))
+    if base == "" {
+        base = meta
+    }
+    candidates := map[string]string{
+        "WARP_PATH":          meta,
+        "WARP_STORE_PATH":    meta,
+        "WARP_MEMVID_PATH":   base + ".warp.mp4",
+        "WARP_SEGMENT_DIR":   base + "_warp_segments",
+        "WARP_Y_INDEX_PATH":  base + ".warp.y.bin",
+    }
+    for key, value := range candidates {
+        if strings.TrimSpace(os.Getenv(key)) == "" {
+            _ = os.Setenv(key, value)
+        }
+    }
 }

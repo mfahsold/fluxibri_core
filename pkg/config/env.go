@@ -607,6 +607,7 @@ func LoadAll() error {
 		return err
 	}
 	Load()
+	EnsureWarpEnv()
 	return nil
 }
 
