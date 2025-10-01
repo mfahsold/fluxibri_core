@@ -118,21 +118,29 @@ These features constitute the **Minimal Loveable Product**—the smallest featur
 
 These features are valuable but deferred to post-MLP releases (v1.1+) to maintain focus:
 
-#### Deferred to v1.1 (Distributed Evolution)
-- ⏭️ **Multi-Node Clustering:** Distributed orchestrator with node discovery, shard routing
+#### Deferred to v1.1 (Distributed Clustering & Latent Reasoning)
+- ⏭️ **Multi-Node Clustering:** Distributed orchestrator with node discovery, shard routing (CLSTR-01 to CLSTR-11)
 - ⏭️ **Kubernetes Support:** `pkg/stack/kubernetes.go` backend for K8s deployments
 - ⏭️ **Distributed Monitoring:** TUI cluster view aggregating metrics from 5+ nodes
 - ⏭️ **Fleet Management:** Rolling updates, canary deployments, blue-green switching
+- ⏭️ **Latent Space Computing:** Coconut-based reasoning with 50-80% token reduction (LSC-01 to LSC-12)
+  - Latent Reasoner gRPC service with `LatentPlan` RPC
+  - Warp-Core latent panel with PQ/RVQ compression
+  - Worker tier integration (pico/micro/small latent ops)
+  - Multi-stage training curriculum (stage k = k×c thoughts)
+  - Special tokens `<bot>`/`<eot>` and mode switching
+  - Orchestrator routing policy (`REASON_MODE={classic,latent,hybrid}`)
 
-*Rationale:* MLP focuses on single-node simplicity. Distributed features add complexity that most users don't need initially. Wait for user demand signal.
+*Rationale:* MLP focuses on single-node simplicity. Distributed features add complexity that most users don't need initially. LSC requires stable v1.0 foundation and extensive benchmarking to validate 20%+ energy savings claim. Meta's Coconut research (Dec 2024) provides production-ready methodology. Wait for v1.0 user demand signal before prioritizing distributed vs LSC first.
 
-#### Deferred to v1.2 (Advanced Intelligence)
-- ⏭️ **Latent Reasoning:** LatentReasoner worker tier with activation steering (LSP-01 to LSP-03)
-- ⏭️ **Web Research:** SearxNG + Brave Search integration for internet augmentation
-- ⏭️ **Self-Verification:** DRAGIN iterative retrieval, self-RAG confidence gating
-- ⏭️ **Advanced Reranking:** ONNX cross-encoder, llama-server reranking (beyond basic RRF)
+#### Deferred to v1.2 (Advanced Intelligence & Web Research)
+- ⏭️ **Web Research Integration:** SearxNG + Brave Search clients for internet augmentation (WEB-01 to WEB-05)
+- ⏭️ **Advanced Reranking:** RRF (Reciprocal Rank Fusion), ONNX cross-encoder, llama-server `/v1/rerank`
+- ⏭️ **Self-RAG Confidence Gating:** Verify answers against retrieved evidence, escalate on low confidence
+- ⏭️ **Enhanced Citations:** Include title/URL/author per snippet for auditability
+- ⏭️ **Advanced Latent Features:** Cache Augmentation integration, Hybrid Latent-Language reasoning (see FUTURE_IDEAS.md)
 
-*Rationale:* Core RAG must be rock-solid before adding experimental features. These require extensive benchmarking and tuning.
+*Rationale:* Core RAG + LSC foundation must be rock-solid before adding experimental features. Web research requires guardrails (WASP integration, domain allow/deny lists). Advanced latent techniques (dynamics models, cache augmentation) build on v1.1 LSC core. These require extensive benchmarking and tuning.
 
 #### Deferred to v1.3 (Production Hardening)
 - ⏭️ **Interactive Debugging:** pprof flamegraphs, breakpoint manager, distributed tracing UI in TUI
@@ -396,27 +404,60 @@ All dependencies must:
 - Collect user feedback for v1.1 planning
 - Engage with community contributors (PR reviews, Discord)
 
-### v1.1 (Q2 2026) — Distributed Evolution
-**Goal:** Multi-node clustering, Kubernetes support, distributed monitoring.
+### v1.1 (Q2 2026) — Distributed Clustering & Latent Reasoning
+**Goal:** Scale to multiple nodes + unlock latent space reasoning efficiency.
+
+**Theme:** "The hummingbird learns to coordinate across nests while thinking in vectors, not words."
+
+**Core Features:**
+
+#### Distributed Infrastructure (CLSTR-01 to CLSTR-11)
+- Multi-node cluster orchestration with NodeRegistry enhancements (keepalive, health probes, heartbeat metadata)
+- K8s backend (`pkg/stack/kubernetes.go`) with deployment manifests
+- Dynamic discovery overlays (WireGuard/Tailscale bootstrap scripts)
+- Use-case aware scheduling profiles (voice/chat/code/science blend with cache state, backend compatibility, Energy Manager output)
+- Fleet monitoring dashboard via TUI advanced features (Phase 2G)
+
+#### Latent Space Computing (LSC-01 to LSC-12)
+- **Latent Reasoner gRPC service** with `LatentPlan` RPC endpoint
+- **Warp-Core latent panel** with session_id keyed LRU cache (16-64 vectors, PQ/RVQ compression)
+- **Worker tier integration:** pico (panel ops, k-NN, clustering, JL projection), micro (Perceiver-lite latent updates), small (refine when needed)
+- **Multi-stage training curriculum:** Stage k replaces k reasoning steps with k×c continuous thoughts (c=1 or 2), optimizer reset between stages
+- **Special tokens:** `<bot>` (begin latent mode), `<eot>` (end latent mode), mode switching in model forward pass
+- **Orchestrator routing policy:** `REASON_MODE={classic,latent,hybrid}` with confidence-based escalation
+
+**Success Metrics (LSC-specific):**
+- ≥30% token reduction vs baseline CoT on reasoning tasks (GSM8k, ProntoQA, ProsQA benchmarks)
+- ≥20% Joules/answer reduction (critical for edge deployment and Honey Badger energy-aware workflows)
+- Maintained or improved accuracy (baseline=CoT, target=≥CoT on GSM8k, >CoT on planning tasks)
+- p50 latency ≤ CoT, p90 latency ≤ 1.5× CoT
+- Recall@10 after PQ quantization >0.95 (validate compressed embeddings maintain quality)
+- BFS-like emergent behavior validated on planning-intensive tasks (ProsQA-style DAG navigation)
+
+**Research Foundation:**
+- **Meta's Coconut** (arXiv:2412.06769, Dec 2024): LLMs reason in continuous latent space using "Chain of Continuous Thought"
+- **Benchmark Results:** 50-80% token reduction with maintained/improved accuracy on GSM8k, ProntoQA, ProsQA
+- **Emergent Behavior:** BFS-like exploration without explicit training, progressive pruning, implicit value function
+- **Community Validation:** 182 posts, 3994 likes, HackerNews 281 points, Reddit 227 upvotes
+- **Related Work:** iCoT (Deng et al. 2024), Pause Tokens (Goyal et al. 2023), Perceiver/Perceiver IO (Jaegle et al. 2021), Cache Augmentation (Liu et al. 2024)
+
+**Rationale:** 
+- **Distributed:** Users with multi-GPU clusters request this. Foundation in v1.0 (single-node) must be solid first.
+- **LSC:** Energy efficiency is Fluxibri's core mission. 50-80% token reduction directly translates to energy savings. Meta's research (Dec 2024) demonstrates production-readiness. Aligns with Honey Badger energy-aware scheduling and edge deployment goals.
+
+### v1.2 (Q3 2026) — Advanced Intelligence & Web Research
+**Goal:** Experimental features for power users—advanced reranking, web research, self-verification.
+
+**Theme:** "The hummingbird explores beyond the local garden, verifying facts from distant flowers."
 
 **Key Features:**
-- TUI cluster view aggregating metrics from 5+ nodes
-- K8s backend (`pkg/stack/kubernetes.go`)
-- Node discovery and shard routing
-- Fleet management (rolling updates, canary deployments)
+- **Web Research Integration:** SearxNG + Brave Search clients, robots-aware fetcher, Readability + trafilatura extraction, BM25 focus-mode snippets with citations (WEB-01 to WEB-05)
+- **Advanced Reranking:** RRF (Reciprocal Rank Fusion), ONNX cross-encoder (CPU/GPU paths), llama-server `/v1/rerank` endpoint integration
+- **Self-RAG Confidence Gating:** Verify answers against retrieved evidence, escalate to big-tier workers on low confidence/coverage, persist EscalationMeta for CLI/TUI surfaces (AGNT-13)
+- **Enhanced Citations:** Include title/URL/author per snippet so outputs remain auditable across UI clients (AGNT-14)
+- **Advanced Latent Reasoning:** Cache Augmentation integration, Hybrid Latent-Language reasoning (see FUTURE_IDEAS.md)
 
-**Rationale:** Users with multi-GPU clusters request this. Foundation in v1.0 (single-node) must be solid first.
-
-### v1.2 (Q3 2026) — Advanced Intelligence
-**Goal:** Experimental features for power users—latent reasoning, web research, advanced reranking.
-
-**Key Features:**
-- LatentReasoner worker tier (LSP-01 to LSP-03)
-- SearxNG + Brave Search integration (WEB-01 to WEB-05)
-- ONNX cross-encoder reranking
-- Self-RAG confidence gating
-
-**Rationale:** Core RAG proven stable in v1.0-1.1. Now experiment with cutting-edge techniques.
+**Rationale:** Core RAG proven stable in v1.0-1.1. Now experiment with cutting-edge techniques. LSC foundation enables energy-aware web research (defer fetches during low battery, prioritize cached results).
 
 ### v1.3 (Q4 2026) — Production Hardening
 **Goal:** Enterprise features for production deployments—security, compliance, debugging.
