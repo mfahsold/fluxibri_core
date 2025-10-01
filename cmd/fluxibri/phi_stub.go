@@ -18,6 +18,10 @@ import (
 )
 
 func shouldStartPhiStub() bool {
+    // If a gRPC embedding address is configured, do not start the HTTP stub
+    if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
+        return false
+    }
 	disable := strings.ToLower(strings.TrimSpace(os.Getenv("PHI_MINI_STUB_DISABLE")))
 	if disable == "1" || disable == "true" {
 		return false

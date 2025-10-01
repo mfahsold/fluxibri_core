@@ -184,6 +184,14 @@ func TestCollectBuildTagsForceFlag(t *testing.T) {
 	require.Contains(t, tags, "warp_core")
 }
 
+func TestCollectBuildTagsAddsEmbedGRPC(t *testing.T) {
+    t.Setenv("CTX_STORE", "warp")
+    t.Setenv("WARP_CORE_DISABLE", "")
+    t.Setenv("EMBED_GRPC_ADDR", "127.0.0.1:8125")
+    tags := buildtags.Collect()
+    require.Contains(t, tags, "embed_grpc")
+}
+
 func TestClientTransportCredentialsInsecureByDefault(t *testing.T) {
 	t.Setenv("WORKER_INSECURE", "")
 	t.Setenv("GRPC_INSECURE", "")

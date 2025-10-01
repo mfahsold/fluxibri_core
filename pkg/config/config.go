@@ -422,6 +422,7 @@ func WebResearchOptions() webresearch.Options {
 	}
 	searxEndpoint := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT"))
 	searxAPIKey := strings.TrimSpace(viper.GetString("SEARXNG_API_KEY"))
+	searxFallbacks := parseCSVList(viper.GetString("SEARXNG_FALLBACKS"))
 	defaultTier := strings.TrimSpace(viper.GetString("WEB_RESEARCH_DEFAULT_TIER"))
 	if defaultTier == "" {
 		defaultTier = "balanced"
@@ -487,6 +488,7 @@ func WebResearchOptions() webresearch.Options {
 		BraveEndpoint:         braveEndpoint,
 		SearxEndpoint:         searxEndpoint,
 		SearxAPIKey:           searxAPIKey,
+		SearxFallbacks:        searxFallbacks,
 		DefaultTier:           defaultTier,
 		ArchiveTTL:            archiveTTL,
 		ArchiveMaxDocs:        maxDocs,

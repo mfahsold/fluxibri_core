@@ -69,7 +69,11 @@ if [[ -z "${REDIS_PASSWORD:-}" ]]; then
   flux_log_warn "REDIS_PASSWORD is unset; the local Redis will run without authentication. Set REDIS_PASSWORD in .env to secure your dev stack."
 fi
 
-qs_maybe_start_phi_stub
+if [[ -z "${EMBED_GRPC_ADDR:-}" ]]; then
+  qs_maybe_start_phi_stub
+else
+  flux_log_info "EMBED_GRPC_ADDR set; skipping phi-mini stub"
+fi
 
 flux_log_info "All prerequisites present. Launch './fluxibri up' to start the stack."
 
@@ -86,11 +90,15 @@ if [[ "$store" == "warp" ]]; then
     printf '%s\n' "Keep your hummingbird's wings warm." >"$doc_dir/Usage_Tips.txt"
     printf '%s\n' "Fluxibri thrives on efficient energy." >"$doc_dir/Energy_Manifest.txt"
   fi
-  # Only enable embedding if an embed endpoint is reachable. Respect
-  # WARP_EMBED_ENDPOINT when set; otherwise skip embedding in preflight
-  # to avoid noisy connection-refused logs on fresh setups.
-  embed_ep="${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}"
-  if [[ -n "$embed_ep" ]]; then
+  # Prefer gRPC embedding when configured. Otherwise, check HTTP endpoint reachability.
+  if [[ -n "${EMBED_GRPC_ADDR:-}" ]]; then
+    flux_log_info "Attempting Warp-Core warmup with gRPC embedding (${EMBED_GRPC_ADDR})"
+    if ! flux_run_step "Building Warp-Core index (preflight warmup, gRPC)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 EMBED_GRPC_ADDR="${EMBED_GRPC_ADDR}" go run -tags embed_grpc ./cmd/context_builder; then
+      flux_log_warn "Warp-Core warmup via gRPC failed; building context index without embedding"
+      flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+    fi
+  elif [[ -n "${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}" ]]; then
+    embed_ep="${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}"
     embed_ok=0
     if curl -fsS --max-time 2 "$embed_ep/healthz" >/dev/null 2>&1 || \
        curl -fsS --max-time 2 "$embed_ep/health" >/dev/null 2>&1; then

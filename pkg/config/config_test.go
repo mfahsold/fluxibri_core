@@ -269,6 +269,9 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	if opts.RerankEndpoint == "" {
 		t.Fatalf("expected rerank endpoint default")
 	}
+	if len(opts.SearxFallbacks) != 0 {
+		t.Fatalf("expected no searx fallbacks by default, got %v", opts.SearxFallbacks)
+	}
 }
 
 func TestWebResearchOptionsOverrides(t *testing.T) {
@@ -286,6 +289,7 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	t.Setenv("BRAVE_ENDPOINT", "https://example.com")
 	t.Setenv("SEARXNG_ENDPOINT", "https://searx.local")
 	t.Setenv("SEARXNG_API_KEY", "secret")
+	t.Setenv("SEARXNG_FALLBACKS", "https://fallback.one/search, https://fallback.two/search")
 	t.Setenv("WEB_RESEARCH_RERANK_PROVIDER", "overlap")
 	t.Setenv("WEB_RESEARCH_RERANK_ENDPOINT", "https://rerank.local")
 	t.Setenv("WEB_RESEARCH_DOMAIN_ALLOWLIST", "example.com,docs.example.com")
@@ -323,6 +327,9 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	}
 	if opts.SearxEndpoint != "https://searx.local" || opts.SearxAPIKey != "secret" {
 		t.Fatalf("searx config %+v", opts)
+	}
+	if len(opts.SearxFallbacks) != 2 || opts.SearxFallbacks[0] != "https://fallback.one/search" || opts.SearxFallbacks[1] != "https://fallback.two/search" {
+		t.Fatalf("searx fallbacks %+v", opts.SearxFallbacks)
 	}
 	if opts.RerankProvider != "overlap" {
 		t.Fatalf("rerank provider %s", opts.RerankProvider)

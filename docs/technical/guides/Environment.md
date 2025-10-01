@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-09-30
+updated: 2025-10-02
 ---
 _A humble hummingbird ushers us in._
 
@@ -335,7 +335,7 @@ generate self-signed certs. Integration tests rely on the resulting files.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Quickstart/`fluxibri up` launch the local stub automatically when unset. |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Quickstart/`fluxibri up` launch the local stub automatically when unset unless a gRPC embed address is provided. |
 | `PHI_MINI_STUB_DISABLE`     | Set to `1`/`true` to skip starting the local phi-mini stub even when `CTX_STORE=warp`. |
 | `PHI_MINI_STUB_PORT`        | Override the listening port for the local phi-mini stub (default `8123`). |
 
@@ -346,6 +346,20 @@ for each segment once the endpoint is present.
 When you deploy a production-grade embedding service, set `PHI_MINI_ENDPOINT`
 before running Quickstart or `fluxibri up` (or export
 `PHI_MINI_STUB_DISABLE=1`) so the automation skips the local stub.
+
+### Embedding gRPC
+
+When `CTX_STORE=warp`, Dev Up prefers a local gRPC embedding service. If none is configured, it starts `cmd/embed_server` automatically on a free port and exports `EMBED_GRPC_ADDR`. When this variable is present, the CLI adds the `embed_grpc` build tag for dependent binaries and suppresses the HTTP phi‑mini stub.
+
+| Variable           | Description |
+| ------------------ | ----------- |
+| `EMBED_GRPC_ADDR`  | Address of the embedding gRPC server (e.g. `127.0.0.1:8125`). When set, clients prefer gRPC for embeddings and the build includes tag `embed_grpc`. |
+| `EMBED_INSECURE`   | `1`/`true` to disable TLS and use plaintext gRPC. |
+| `EMBED_CA_FILE`    | Path to a CA bundle for verifying the server certificate. Optional; defaults to system roots when unset. |
+| `EMBED_TLS_CERT`   | Client TLS certificate for mutual TLS, when required by the server. Optional. |
+| `EMBED_TLS_KEY`    | Private key matching `EMBED_TLS_CERT`. Optional. |
+
+The embedding server (`cmd/embed_server`, behind the `embed_grpc` tag) also accepts `--addr`, `--insecure`, `--ca`, `--cert`, and `--key` flags. In development, `--insecure` is used by default.
 
 ## Voice worker
 
