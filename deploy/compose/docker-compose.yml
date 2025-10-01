@@ -14,7 +14,7 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
-      - ../../redis.conf:/redis.conf:ro
+      - ../configs/redis.conf:/redis.conf:ro
     command: >-
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
       if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
@@ -231,7 +231,86 @@ services:
       llama_server:
         condition: service_healthy
 
+  # ============================================================================
+  # Observability Stack (profiles: monitoring, logging)
+  # ============================================================================
+
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v2.52.0
+    container_name: prometheus
+    volumes:
+      - ../configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../infra/monitoring:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:10.2.3
+    container_name: grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ../../infra/monitoring:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  loki:
+    profiles: ["logging"]
+    image: grafana/loki:2.9.0
+    container_name: loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "${LOKI_PORT:-3100}:3100"
+    volumes:
+      - loki_data:/loki
+    restart: unless-stopped
+
+  promtail:
+    profiles: ["logging"]
+    image: grafana/promtail:2.9.0
+    container_name: promtail
+    volumes:
+      - ../../logs:/var/log/fluxibri:ro
+      - ../configs/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  # ============================================================================
+  # Local Container Registry (profile: registry)
+  # ============================================================================
+
+  registry:
+    profiles: ["registry"]
+    image: registry:2
+    container_name: flux-registry
+    restart: unless-stopped
+    ports:
+      - "${REGISTRY_PORT:-5000}:5000"
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - registry_data:/var/lib/registry
+
   
 
 volumes:
   redis_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  registry_data:
