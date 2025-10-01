@@ -446,17 +446,7 @@ func runDevUpTUI() error {
 		stopProcess(p)
 		return nil
 	}
-	exe := os.Args[0]
-	c := exec.Command(exe, "dev-up")
-	c.Env = append(os.Environ(), "FLUXIBRI_AUTO_CLEAN=1")
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel("Dev Up (bare metal) — press q to stop", c, ptyFile)
-	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
-	return err
+	return runFluxDashboard()
 }
 
 // mergeReaders copies all readers concurrently into a single pipe-backed reader.
