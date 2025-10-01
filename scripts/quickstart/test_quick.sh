@@ -222,6 +222,8 @@ run_go_tests() {
       env_prefix+=("NO_DOTENV=1")
     fi
     local -a cmd=("${env_prefix[@]}" go test)
+    # Use -short flag for quick tests to skip environment-sensitive tests
+    cmd+=(-short)
     if [[ -n "$tags" ]]; then
       cmd+=(-tags "$tags")
     fi

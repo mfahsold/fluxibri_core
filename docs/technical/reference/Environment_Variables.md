@@ -97,19 +97,66 @@ HF_HUB_OFFLINE=false              # Offline mode
 ### Warp-Core
 
 ```bash
-# Enable Warp-Core
-CTX_STORE=warp                     # redis, warp, hybrid
+# Backend Selection
+CTX_STORE=warp                     # redis, memvid, warp, hybrid
 
-# Configuration
-WARP_ARCHIVE_DIR=/data/warp
-WARP_PCA_DIM=64                    # Y channel dimension
-WARP_RESIDUAL_QUALITY=18          # MP4 quality (10-51, lower = better)
-WARP_CHUNK_SIZE=512               # Embedding chunk size
-WARP_K=10                          # Top-K retrieval
+# Store Configuration
+WARP_STORE_PATH=context_builder/warp.gob
+WARP_MP4_ENABLED=true              # Enable MemVid MP4 storage for residuals
+WARP_MP4_PATH=context_builder/warp.mp4
 
-# GPU Decode (CUDA)
-WARP_USE_CUDA=true
-WARP_CUDA_DEVICE=0
+# Index Configuration
+WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
+WARP_Y_INDEX_NLIST=3162            # Number of clusters for quantized index (√N)
+WARP_Y_INDEX_NPROBE=32             # Search scope for quantized index
+
+# Compression Settings
+WARP_PCA_COMPONENTS=3              # Number of PCA components (Y + 2 chrominance)
+WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
+WARP_RESIDUAL_QUALITY=18           # MP4 quality (10-51, lower = better compression)
+WARP_RESIDUAL_DOWNSAMPLE=4:2:0     # Chroma subsampling (4:2:0, 4:2:2, 4:4:4)
+
+# Context Tree
+CTX_TREE_FANOUT=100                # Tree branching factor (affects √N calculation)
+CTX_CACHE_ENABLED=true             # Enable Redis-backed context cache
+CTX_CACHE_TTL=1h                   # Context cache TTL
+CTX_CACHE_REDIS=true               # Use Redis for context cache
+
+# Threshold & Refinement
+WARP_REFINE_THRESHOLD=0.35         # Similarity threshold for refinement
+WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
+WARP_TAU_ALPHA=0.3                 # Smoothing factor for tau updates (0.0-1.0)
+WARP_TAU_FLOOR=0.12                # Minimum refinement threshold
+WARP_TAU_CEILING=0.8               # Maximum refinement threshold
+WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
+
+# GPU Acceleration
+CUDA_ENABLED=true                  # Enable CUDA GPU acceleration
+CUDA_VISIBLE_DEVICES=0             # GPU device selection
+CUDA_MEM_POOL_SIZE=1G              # CUDA memory pool size
+CUDA_STREAMS=4                     # Number of CUDA streams
+
+# Hardware Decoding
+MEMVID_HWACCEL=cuda                # Hardware acceleration (cuda, qsv, amf, vaapi)
+MEMVID_CUDA_DEVICE=0               # CUDA device for video decode
+MEMVID_FASTSTART=true              # Enable fast start for MP4
+MEMVID_INTRA_ONLY=true             # Intra-only frames for random access
+
+# Caching & Memory
+WARP_CACHE_TTL=30m                 # Residual cache TTL
+WARP_CACHE_SIZE_MB=512             # Maximum cache size in MB
+WARP_WARM_CACHE=true               # Warm cache on startup
+
+# Energy Management
+ENERGY_MODE=balanced               # eco, balanced, performance, custom
+WARP_ENERGY_BUDGET=100             # Power budget for Warp-Core operations (watts)
+WARP_GPU_REFINE_THRESHOLD=0.2      # Threshold for GPU vs CPU refinement
+
+# Monitoring & Debug
+WARP_METRICS_ENABLED=true          # Enable Prometheus metrics
+WARP_DEBUG_VERBOSE=false           # Verbose debug logging
+WARP_LOG_SLOW_QUERIES=true         # Log queries slower than threshold
+WARP_SLOW_QUERY_THRESHOLD=200ms    # Slow query threshold
 ```
 
 ### RedisSearch (Legacy/Fallback)
