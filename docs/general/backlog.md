@@ -9,6 +9,75 @@ updated: 2025-09-30
 This backlog collects ideas that have not yet been prioritized.
 - ✔ CLI — Add `fluxibri status <job_id>` to subscribe to `status:<job_id>` and show a compact progress ticker; workers/orchestrator publish `QUEUED/CLAIMED/GENERATING/PROGRESS/COMPLETED` (and `FAILED`).
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
+
+## Phase 2F: TUI Stack Management Implementation
+*The hummingbird tends its nest—starting, stopping, watching over all the busy workers.*
+
+**Goal:** Integrate complete stack lifecycle management directly into the Fluxibri TUI, enabling users to start, stop, monitor, and debug services without leaving the interface.
+
+**Reference:** [Phase 2F Implementation Plan](../technical/plans/Phase_2F_TUI_Stack_Implementation.md) | [TUI Stack Management Design](../technical/guides/TUI_Stack_Management.md)
+
+**Priority:** 🚨 HIGH (MLP critical path) — User journey: `clone → quickstart.sh → ./fluxibri up` must be seamless.
+
+### Core Infrastructure
+
+- 🔜 **TUI-01**: Implement `pkg/stack.Controller` interface  
+  *Create core controller with Start/Stop/Restart/Status methods; support StackMode enum (Compose/BareMetal/K8s); define StartOptions, ServiceStatus, StackStatus structs.*  
+  **Exit:** Controller compiles cleanly, unit tests pass, docs complete. ~6 hours.
+
+- 🔜 **TUI-02**: Implement Docker Compose backend (`pkg/stack/compose.go`)  
+  *Parse `docker compose ps --format json` for status; stream logs via stdout pipe; support profile selection and env injection.*  
+  **Exit:** Can start/stop stack with profiles, status parsing correct, logs stream real-time, integration tests pass. ~8 hours.
+
+- 🔜 **TUI-03**: Implement bare-metal backend (`pkg/stack/baremetal.go`)  
+  *Manage processes directly (redis-server, orchestrator, retriever, workers); handle SIGTERM graceful shutdown; redirect logs to files; check health via gRPC.*  
+  **Exit:** Services start/stop as processes, log files created, graceful shutdown works, unit tests pass. ~6 hours.
+
+### TUI Components
+
+- 🔜 **TUI-04**: Update `tui_up.go` main menu  
+  *Add 7 new menu items with keyboard shortcuts: Start (1/S), Stop (2/D), Restart (3/R), Monitor (4/M), Logs (5/L), Settings (6/C), Exit (0/X). Wire actions to handlers in main.go.*  
+  **Exit:** Menu displays new options, shortcuts work, returns to menu after action. ~3 hours.
+
+- 🔜 **TUI-05**: Create stack control wizard (`tui_stack_control.go`)  
+  *Bubble Tea model with progress spinner; deployment mode selector (Compose/BareMetal); profile selection; status updates per service; error handling.*  
+  **Exit:** Start/stop/restart work correctly, progress indication clear, errors displayed, returns to menu gracefully. ~8 hours.
+
+- 🔜 **TUI-06**: Build health dashboard (`tui_health.go`)  
+  *Real-time service status with uptime; system resources (CPU/RAM/Disk bar graphs); GPU metrics (utilization/memory/temperature); 2s auto-refresh; manual refresh (R key).*  
+  **Exit:** Dashboard displays correctly, auto-refresh works, GPU metrics show when available, quit (Q) returns to menu. ~8 hours.
+
+- 🔜 **TUI-07**: Build log viewer (`tui_logs.go`)  
+  *Service selector dropdown (Tab to cycle); real-time tail with auto-scroll; filter by level (DEBUG/INFO/WARN/ERROR); text search with highlight; scrollable viewport; 10k line buffer.*  
+  **Exit:** Logs stream real-time, filters work, service switching instant, buffer doesn't OOM, shortcuts intuitive. ~5 hours.
+
+### Integration & Testing
+
+- 🔜 **TUI-08**: Wire stack actions in `main.go`  
+  *Handle actionStartStack/StopStack/RestartStack/MonitorStack/ViewLogs in upCmd.RunE; return to menu after completion; error propagation.*  
+  **Exit:** All actions callable from menu, menu returns after completion, errors displayed to user. ~4 hours.
+
+- 🔜 **TUI-09**: Write integration tests (`tui_stack_integration_test.go`)  
+  *Test start/stop/status/logs workflows with actual Docker Compose; mock health data rendering; mock log filtering. Target >80% controller coverage, >70% TUI coverage.*  
+  **Exit:** Integration tests pass (with Docker), unit tests pass (without Docker), CI pipeline green. ~8 hours.
+
+- 🔜 **TUI-10**: Update documentation and examples  
+  *Update README.md with TUI stack management section; update TUI_Stack_Management.md with actual implementation; add screenshots/GIFs; write troubleshooting guide; update CHANGELOG.md.*  
+  **Exit:** All docs updated, screenshots added, troubleshooting complete, CHANGELOG entry added. ~4 hours.
+
+### Milestones
+
+- **M1: Core Infrastructure (Week 1)** — TUI-01, TUI-02, TUI-03 complete, unit tests passing  
+- **M2: TUI Components (Week 2)** — TUI-04, TUI-05, TUI-06, TUI-07 complete, functional demos  
+- **M3: Production Ready (Week 3)** — TUI-08, TUI-09, TUI-10 complete, user testing passed
+
+**Estimated Duration:** 2-3 weeks (40-60 engineer hours)
+
+**Success Metrics:**
+- Stack start time <30s (Compose mode)
+- Health dashboard latency <100ms per refresh
+- Log viewer handles 1k lines/sec without lag
+- User completes start→monitor→logs→stop workflow in <2 minutes
  
 ## Latent Space Thinking Initiative
 *Hidden reasoning becomes a new flight pattern.*
