@@ -31,8 +31,37 @@ fi
 # ensure persistent volume
 docker volume create redis_data >/dev/null
 
-REDIS_CONF_PATH="${REDIS_CONF:-$(flux_repo_root)/redis.conf}"
-REDIS_CONF_PATH="$(flux_redis_resolve_conf "$REDIS_CONF_PATH")"
+# Resolve redis.conf path. Prefer deploy/configs/redis.conf, then root redis.conf, or generate a minimal one.
+repo_root="$(flux_repo_root)"
+default_root_conf="$repo_root/redis.conf"
+default_deploy_conf="$repo_root/deploy/configs/redis.conf"
+
+candidate="${REDIS_CONF:-}"
+if [[ -z "$candidate" ]]; then
+  if [[ -f "$default_deploy_conf" ]]; then
+    candidate="$default_deploy_conf"
+  else
+    candidate="$default_root_conf"
+  fi
+fi
+
+if [[ ! -f "$candidate" ]]; then
+  mkdir -p "$repo_root/build"
+  candidate="$repo_root/build/redis_minimal.conf"
+  cat >"$candidate" <<'EOF'
+bind 127.0.0.1
+port 6379
+protected-mode yes
+timeout 0
+tcp-keepalive 300
+daemonize no
+supervised no
+databases 16
+save ""
+EOF
+fi
+
+REDIS_CONF_PATH="$(flux_redis_resolve_conf "$candidate")"
 health_cmd="redis-cli ping"
 # Pick desired port: argument > env REDIS_PORT > default
 port="${1:-${REDIS_PORT:-6379}}"

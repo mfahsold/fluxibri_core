@@ -5,6 +5,7 @@ go 1.25.0
 toolchain go1.25.1
 
 require (
+	github.com/PuerkitoBio/goquery v1.9.2
 	github.com/RediSearch/redisearch-go v1.1.1
 	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/bregydoc/gtranslate v0.0.0-20200913051839-1bd07f6c1fc5

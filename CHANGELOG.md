@@ -8,7 +8,22 @@ updated: 2025-10-01
 
 ## [Unreleased]
 
+- Changed: CLI `fluxibri ask` and `fluxibri cline bridge` now prefer `ORCHESTRATOR_ADDR` and auto‑detect the Dev Up dynamic orchestrator port from `logs/devup_state.json` when set. This avoids connecting to stale listeners on `localhost:9000` and fixes Internal errors when multiple orchestrators were started. (cmd/fluxibri/main.go) (Refs AGENTS.md)
+
+- Fixed: Prevent empty Ask answers by enqueueing a sane default `max_tokens` from the orchestrator when callers don’t specify one. Workers now generate up to `LLM_DEFAULT_MAX_TOKENS` tokens by default instead of backend defaults that could terminate early. (pkg/orchestrator/server.go) (Refs AGENTS.md)
+- Fixed: UTF‑8 safety in memvid context store. Decoding frames and reading source files now sanitize to valid UTF‑8, preventing `grpc: error while marshaling: string field contains invalid UTF-8` during retrieval. (pkg/memvid/segment_image_base.go, pkg/memvid/store.go) (Refs AGENTS.md)
+
 ### Repository Consolidation Phase 2C (2025-10-01)
+
+- Fixed: Resolve Go build failure in `pkg/gpu/software.go` by removing an unused variable (`rightI`) in placeholder CPU FFT; unblocks `scripts/bootstrap/quickstart.sh` quick tests. (Refs AGENTS.md)
+
+- Changed: Quickstart now starts TUI preflight in parallel with the build when artefacts are already present; also honors `--preflight-stack-build` to pre-build stack images when the build phase is skipped. Default remains quick tests; use `--tests=smoke` to run smoke tests. (Refs AGENTS.md)
+  - DRY: Extracted phi-mini stub startup and llama artefact readiness checks into shared helpers in `scripts/quickstart/common.sh`; both quickstart and preflight now use the shared logic. (Refs AGENTS.md)
+
+- Changed: Dev Up startup prints a compact “Fluxibri News” summary using the web research SearxNG provider (no Warp/embedding). Falls back gracefully when `SEARXNG_ENDPOINT` is unset. (Refs AGENTS.md)
+
+- New: Added Fluxibri Manifesto (V1.2) under `docs/general/Fluxibri_Manifesto.md`; linked from Guides Overview. Text recorded verbatim. (Refs AGENTS.md)
+ - New: Local Web Research endpoint (`cmd/search_endpoint`) used by Dev Up for the startup demo to avoid rate limits on public SearxNG. Enabled by default; exposes `/search` (SearxNG‑like JSON). New env toggles: `WEB_RESEARCH_LOCAL`, `SEARCH_ENDPOINT_PORT`, `SEARXNG_FALLBACKS`, `SEARXNG_DISCOVER`, `WEB_RESEARCH_DEBUG`. (Refs AGENTS.md)
 
 - **CONTRIBUTING.md Enhancement**: Comprehensive contributor onboarding improvements (Refs AGENTS.md)
   - Added Quick Start section with essential workflows (clone → setup → test → commit → PR)

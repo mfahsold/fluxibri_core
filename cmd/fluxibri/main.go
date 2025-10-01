@@ -11,7 +11,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"encoding/json"
+    "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +41,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	wr "github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	wrsearx "github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
@@ -141,6 +143,11 @@ type workerProgress struct {
 	elapsed time.Duration
 	state   string
 }
+
+// rtFunc adapts a function to a http.RoundTripper.
+type rtFunc func(*http.Request) (*http.Response, error)
+
+func (f rtFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 func decodeStatusPayload(line string) (*statusEvent, error) {
 	payload := strings.TrimSpace(line)
@@ -858,16 +865,56 @@ func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([
 }
 
 func dialOrchestrator(addr string) (*grpc.ClientConn, error) {
-	if addr == "" {
-		host := firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"), "localhost")
-		port := firstNonEmpty(os.Getenv("ORCHESTRATOR_GRPC_PORT"), "9000")
-		addr = net.JoinHostPort(host, port)
-	}
-	opts, err := grpcDialOptions(addr)
-	if err != nil {
-		return nil, err
-	}
-	return grpc.NewClient(addr, opts...)
+    if addr == "" {
+        host := firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"), "localhost")
+        port := firstNonEmpty(os.Getenv("ORCHESTRATOR_GRPC_PORT"), "9000")
+        addr = net.JoinHostPort(host, port)
+    }
+    opts, err := grpcDialOptions(addr)
+    if err != nil {
+        return nil, err
+    }
+    return grpc.NewClient(addr, opts...)
+}
+
+// resolveOrchestratorAddr returns the best-effort address to reach the orchestrator.
+// Preference order:
+// 1) ORCHESTRATOR_ADDR (explicit override)
+// 2) Dev Up state file (logs/devup_state.json) dynamic port
+// 3) viper ORCHESTRATOR_HOST + ORCHESTRATOR_GRPC_PORT, falling back to localhost:9000
+func resolveOrchestratorAddr() string {
+    if addr := strings.TrimSpace(os.Getenv("ORCHESTRATOR_ADDR")); addr != "" {
+        return addr
+    }
+    if addr := orchestratorAddrFromDevUpState(); addr != "" {
+        return addr
+    }
+    host := viper.GetString("ORCHESTRATOR_HOST")
+    if host == "" {
+        host = "localhost"
+    }
+    return fmt.Sprintf("%s:%d", host, config.OrchestratorPortInt())
+}
+
+func orchestratorAddrFromDevUpState() string {
+    // best-effort read; ignore errors
+    path := statePath()
+    b, err := os.ReadFile(path)
+    if err != nil || len(b) == 0 {
+        return ""
+    }
+    var st struct{
+        Ports map[string]int `json:"ports"`
+    }
+    if err := json.Unmarshal(b, &st); err != nil {
+        return ""
+    }
+    if st.Ports != nil {
+        if p := st.Ports["orchestrator"]; p > 0 {
+            return fmt.Sprintf("localhost:%d", p)
+        }
+    }
+    return ""
 }
 
 type proc struct {
@@ -2240,6 +2287,27 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 				logging.Logger.Sugar().Warnf("[dev-up] voice_service not reachable on %d: %v", voicePort, err)
 			} else {
 				logging.Logger.Sugar().Infof("[dev-up] voice_service on port %d", voicePort)
+			}
+		}
+	}
+
+	// Optional: start local web research endpoint (Go-based) to avoid rate limits
+	if envBool("WEB_RESEARCH_LOCAL", true) {
+		searchPort := getIntEnv("SEARCH_ENDPOINT_PORT", 8077)
+		if !portutil.IsFree(searchPort) {
+			searchPort = portutil.FindFree()
+		}
+		os.Setenv("SEARCH_ENDPOINT_PORT", strconv.Itoa(searchPort))
+			if sp, err := startSvc("./cmd/search_endpoint", nil); err != nil {
+				logging.Logger.Sugar().Warnf("[dev-up] search_endpoint start failed: %v", err)
+			} else {
+				_ = sp
+				if err := waitForPort(fmt.Sprintf("localhost:%d", searchPort), 10*time.Second); err != nil {
+				logging.Logger.Sugar().Warnf("[dev-up] search_endpoint not reachable on %d: %v", searchPort, err)
+			} else {
+				logging.Logger.Sugar().Infof("[dev-up] search_endpoint on port %d", searchPort)
+				// Export local endpoint so the startup test prefers it
+				os.Setenv("SEARXNG_ENDPOINT", fmt.Sprintf("http://127.0.0.1:%d/search", searchPort))
 			}
 		}
 	}
@@ -4188,12 +4256,12 @@ func RunE() error {
 	voiceCmd.AddCommand(voiceStatusCmd, voiceTranscribeCmd)
 	rootCmd.AddCommand(voiceCmd)
 
-	// ask command
-	var askTranslate bool
-	var askTimeout int
-	var askSession string
-	var askTopK int
-	var askShowDocs bool
+    // ask command
+    var askTranslate bool
+    var askTimeout int
+    var askSession string
+    var askTopK int
+    var askShowDocs bool
 	var askShowHistory bool
 	var askDisableHUD bool
 	var askRaw bool
@@ -4202,15 +4270,12 @@ func RunE() error {
 			if err := config.LoadAll(); err != nil {
 				return err
 			}
-			ensureAskDefaults()
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
+            ensureAskDefaults()
+            addr := resolveOrchestratorAddr()
+            conn, err := dialOrchestrator(addr)
+            if err != nil {
+                return err
+            }
 			defer func() {
 				_ = conn.Close()
 			}()
@@ -4387,14 +4452,11 @@ func RunE() error {
 				return fmt.Errorf("no prompt provided; pass as argument or via stdin")
 			}
 
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
+            addr := resolveOrchestratorAddr()
+            conn, err := dialOrchestrator(addr)
+            if err != nil {
+                return err
+            }
 			defer func() {
 				_ = conn.Close()
 			}()
@@ -5410,53 +5472,193 @@ func printVoiceStatus(w io.Writer, status voice.Status) {
 // testWebResearchCapability performs a test web search during startup to verify
 // that the web research module is working properly and can connect to search providers.
 func testWebResearchCapability() error {
-	fmt.Println("🔍 Testing Web Research: Current search for Fluxibri News")
+    fmt.Println("🔍 Testing Web Research: Current search for Fluxibri News")
 
-	// Test the configured search endpoint
-	endpoint := os.Getenv("SEARXNG_ENDPOINT")
-	if endpoint == "" {
-		return fmt.Errorf("SEARXNG_ENDPOINT not configured")
-	}
+    // Resolve endpoint via config (env-backed), fallback to SEARXNG_ENDPOINT
+    wro := config.WebResearchOptions()
+    endpoint := strings.TrimSpace(wro.SearxEndpoint)
+    if endpoint == "" {
+        if env := strings.TrimSpace(os.Getenv("SEARXNG_ENDPOINT")); env != "" {
+            endpoint = env
+        }
+    }
+    if endpoint == "" {
+        return fmt.Errorf("web research skipped: no SEARXNG endpoint configured")
+    }
+    if _, err := urlpkg.ParseRequestURI(endpoint); err != nil {
+        return fmt.Errorf("invalid SEARXNG endpoint: %v", err)
+    }
 
-	// Make a test search request
-	client := &http.Client{Timeout: 10 * time.Second}
-	req, err := http.NewRequest("GET", endpoint, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
+    // Build SearxNG provider (HTTP only, internal comms stay gRPC)
+    // Use a redirect policy that rejects host changes or HTTPS→HTTP downgrades
+    var ua = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
+    baseRT := http.DefaultTransport
+    httpClient := &http.Client{
+        Timeout: 8 * time.Second,
+        Transport: rtFunc(func(req *http.Request) (*http.Response, error) {
+            if req.Header.Get("User-Agent") == "" {
+                req.Header.Set("User-Agent", ua)
+            }
+            return baseRT.RoundTrip(req)
+        }),
+        CheckRedirect: func(req *http.Request, via []*http.Request) error {
+            if len(via) == 0 {
+                return nil
+            }
+            last := via[len(via)-1]
+            // Prevent scheme downgrade
+            if last.URL.Scheme == "https" && req.URL.Scheme != "https" {
+                return http.ErrUseLastResponse
+            }
+            // Prevent redirects to a different host
+            if !strings.EqualFold(req.URL.Host, last.URL.Host) {
+                return http.ErrUseLastResponse
+            }
+            if len(via) >= 5 {
+                return fmt.Errorf("too many redirects")
+            }
+            return nil
+        },
+    }
+    prov := &wrsearx.Client{Endpoint: endpoint, APIKey: strings.TrimSpace(wro.SearxAPIKey), HTTP: httpClient}
 
-	// Add query parameters for Fluxibri news
-	q := req.URL.Query()
-	q.Add("q", "Fluxibri AI news")
-	q.Add("format", "json")
-	q.Add("categories", "general")
-	q.Add("language", "en")
-	req.URL.RawQuery = q.Encode()
+    // We'll use short per-attempt timeouts below; no global ctx needed here
+    // Build a list of candidates: configured endpoint, env fallbacks, then defaults
+    uniq := func(list []string) []string {
+        seen := make(map[string]struct{}, len(list))
+        out := make([]string, 0, len(list))
+        for _, s := range list {
+            s = strings.TrimSpace(s)
+            if s == "" { continue }
+            if _, ok := seen[strings.ToLower(s)]; ok { continue }
+            seen[strings.ToLower(s)] = struct{}{}
+            out = append(out, s)
+        }
+        return out
+    }
+    candidates := []string{}
+    if endpoint != "" { candidates = append(candidates, endpoint) }
+    if envFB := strings.TrimSpace(os.Getenv("SEARXNG_FALLBACKS")); envFB != "" {
+        for _, part := range strings.Split(envFB, ",") { candidates = append(candidates, part) }
+    }
+    // conservative defaults to keep demo resilient
+    candidates = append(candidates,
+        "https://searx.be/search",
+        "https://searx.tiekoetter.com/search",
+    )
+    // Discovery from searx.space is enabled by default. Disable with SEARXNG_DISCOVER=0
+    discoverEnv := strings.TrimSpace(os.Getenv("SEARXNG_DISCOVER"))
+    discoverEnabled := true
+    if discoverEnv != "" && (discoverEnv == "0" || strings.EqualFold(discoverEnv, "false")) {
+        discoverEnabled = false
+    }
+    if discoverEnabled {
+        if disco, err := discoverSearxSpace(6, 1500*time.Millisecond); err == nil && len(disco) > 0 {
+            candidates = append(candidates, disco...)
+        }
+    }
+    candidates = uniq(candidates)
 
-	// Set user agent
-	req.Header.Set("User-Agent", "FluxibriWebResearch/1.0 (+https://fluxibri.ai)")
+    var results []wr.SearchResult
+    var lastErr error
+    for _, ep := range candidates {
+        if _, perr := urlpkg.ParseRequestURI(ep); perr != nil { continue }
+        prov.Endpoint = ep
+        // keep attempts fast: 4s per try
+        ctxTry, cancelTry := context.WithTimeout(context.Background(), 4*time.Second)
+        // Always print the attempts in Dev Up to keep startup transparent
+        fmt.Printf("[web-research] trying %s...\n", ep)
+        results, lastErr = prov.Search(ctxTry, "Fluxibri AI news", wr.SearchOpts{
+            Lang: "en", Country: "US", Freshness: "past_week", Count: 3, Vertical: "news",
+        })
+        cancelTry()
+        if lastErr == nil {
+            fmt.Printf("[web-research] success on %s\n", ep)
+            endpoint = ep
+            break
+        }
+        fmt.Printf("[web-research] failed on %s: %v\n", ep, lastErr)
+        // on 429, try next quickly
+        if strings.Contains(strings.ToLower(lastErr.Error()), "429") {
+            continue
+        }
+    }
+    if lastErr != nil {
+        // Rate limits or timeouts are non-fatal for the startup demo
+        low := strings.ToLower(lastErr.Error())
+        if strings.Contains(low, "429") || strings.Contains(low, "deadline exceeded") || strings.Contains(low, "timeout") {
+            fmt.Println("⚠ Web research demo skipped (rate-limited or timeout). Set SEARXNG_ENDPOINT or SEARXNG_FALLBACKS to a self-hosted instance.")
+            return nil
+        }
+        return fmt.Errorf("web research provider error: %w", lastErr)
+    }
 
-	// Make the request
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("search request failed: %w", err)
-	}
-	defer resp.Body.Close()
+    fmt.Printf("✅ Web Research Test: %s\n", endpoint)
+    if len(results) == 0 {
+        fmt.Println("📰 No recent results found.")
+        return nil
+    }
 
-	// Check response status
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("search endpoint returned status %d: %s", resp.StatusCode, resp.Status)
-	}
+    // Print compact summary (no Warp/ranking/fetch involved)
+    fmt.Println("📰 Top results:")
+    n := 3
+    if len(results) < n {
+        n = len(results)
+    }
+    for i := 0; i < n; i++ {
+        r := results[i]
+        dom := func(u string) string {
+            p, err := urlpkg.Parse(u)
+            if err != nil || p.Host == "" { return u }
+            return p.Host
+        }(r.URL)
+        var metaParts []string
+        if r.Source != "" { metaParts = append(metaParts, r.Source) }
+        if r.PublishedAt != nil { metaParts = append(metaParts, r.PublishedAt.Format("2006-01-02")) }
+        meta := ""
+        if len(metaParts) > 0 { meta = " [" + strings.Join(metaParts, " ") + "]" }
+        title := strings.TrimSpace(r.Title)
+        if title == "" { title = r.URL }
+        fmt.Printf("• %s — %s%s\n", title, dom, meta)
+    }
+    return nil
+}
 
-	// Read a small portion of the response to verify it's working
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 500))
-	if err != nil {
-		return fmt.Errorf("failed to read response: %w", err)
-	}
-
-	// Log the test result
-	fmt.Printf("✅ Web Research Test: Successfully connected to %s\n", endpoint)
-	fmt.Printf("📊 Response Preview: %s...\n", strings.Split(string(body), "\n")[0])
-
-	return nil
+// discoverSearxSpace fetches a small list of public SearxNG instances from searx.space
+// and returns candidate search endpoints (base + "/search"). It filters for HTTPS
+// and valid URLs. The function is best-effort and returns an empty list on error.
+func discoverSearxSpace(limit int, timeout time.Duration) ([]string, error) {
+    type instanceEntry struct {
+        HTTP struct{ StatusCode int `json:"status_code"` } `json:"http"`
+        HTML struct{ StatusCode int `json:"status_code"` } `json:"html"`
+    }
+    type disco struct {
+        Instances map[string]instanceEntry `json:"instances"`
+    }
+    client := &http.Client{ Timeout: timeout }
+    req, err := http.NewRequest(http.MethodGet, "https://searx.space/data/instances.json", nil)
+    if err != nil { return nil, err }
+    req.Header.Set("Accept", "application/json")
+    resp, err := client.Do(req)
+    if err != nil { return nil, err }
+    defer resp.Body.Close()
+    if resp.StatusCode != http.StatusOK { return nil, fmt.Errorf("searx.space status %d", resp.StatusCode) }
+    var d disco
+    if err := json.NewDecoder(resp.Body).Decode(&d); err != nil { return nil, err }
+    out := make([]string, 0, limit)
+    for base, meta := range d.Instances {
+        if len(out) >= limit { break }
+        if !strings.HasPrefix(base, "https://") { continue }
+        // quick sanity: prefer instances with HTTP 200 at least for the base
+        if meta.HTTP.StatusCode != 200 && meta.HTML.StatusCode != 200 { continue }
+        // Build search endpoint
+        ep := base
+        if !strings.HasSuffix(ep, "/") { ep += "/" }
+        if !strings.HasSuffix(ep, "/search") {
+            ep = strings.TrimSuffix(ep, "/") + "/search"
+        }
+        if _, err := urlpkg.ParseRequestURI(ep); err != nil { continue }
+        out = append(out, ep)
+    }
+    return out, nil
 }

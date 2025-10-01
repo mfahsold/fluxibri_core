@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2025-09-26
+updated: 2025-10-01
 ---
 
 *A humble hummingbird ushers us in.*
@@ -55,6 +55,9 @@ this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
 when you need a custom build or cross‑compilation. See the
 [Onboarding Overview](../../onboarding/README.md) for manual build details.
 Add `--start-model-server` to launch the demo server.
+
+Tests: Quickstart runs fast “quick tests” by default (CGO off, library focus).
+Use `--tests=smoke` to run smoke tests, or `--tests=all` for both.
 
 ### One-Command Up
 

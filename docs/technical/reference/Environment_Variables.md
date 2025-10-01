@@ -191,6 +191,14 @@ SEARXNG_RETRY_DELAY=1s
 SEARXNG_DEFAULT_LANGUAGE=en
 SEARXNG_DEFAULT_COUNTRY=US
 SEARXNG_SAFE_SEARCH=1             # 0=off, 1=moderate, 2=strict
+
+# Startup Demo (Dev Up) — Local Endpoint & Fallbacks
+SEARXNG_ENDPOINT=                 # If empty, Dev Up will point the startup demo to a local endpoint
+SEARXNG_FALLBACKS=                # CSV list of public instances tried in order if the primary fails
+SEARXNG_DISCOVER=1                # Append a few public instances discovered via searx.space (set 0 to disable)
+WEB_RESEARCH_LOCAL=1              # Start local Go search endpoint (cmd/search_endpoint) for the demo
+SEARCH_ENDPOINT_PORT=8077         # Port for the local endpoint
+WEB_RESEARCH_DEBUG=0              # Print attempted endpoints during the startup demo when set to 1
 ```
 
 ### Content Extraction

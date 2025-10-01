@@ -96,3 +96,87 @@ qs_build_go_bin() {
   fi
   flux_run_step "$title" "${cmd[@]}" "$pkg"
 }
+
+# Check whether llama artifacts are present for the host arch and the CLI exists.
+# Returns 0 when ready, 1 otherwise.
+qs_llama_artifacts_ready() {
+  local root="$(qs_repo_root)"
+  [[ -x "$root/fluxibri" ]] || return 1
+  [[ -f "$root/local_env/llama_env.sh" ]] || return 1
+  local go_bin arch libdir lib
+  go_bin="$(qs_go_bin)"
+  arch="$($go_bin env GOARCH 2>/dev/null || echo '')"
+  [[ -n "$arch" ]] || return 1
+  libdir="$root/third_party/llama.cpp/build/$arch"
+  for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
+    [[ -f "$libdir/$lib" ]] || return 1
+  done
+  return 0
+}
+
+# Dev-only: Start a local phi-mini embed HTTP stub when CTX_STORE=warp and no endpoint is set.
+# Sets QS_PHI_STUB_PID and exports PHI_MINI_ENDPOINT/WARP_EMBED_ENDPOINT on success.
+# Note: Internal system communication should use gRPC; this HTTP stub is limited to local dev.
+qs_maybe_start_phi_stub() {
+  local store="${CTX_STORE:-}"
+  store="${store,,}"
+  local disable="${PHI_MINI_STUB_DISABLE:-}"
+  disable="${disable,,}"
+  if [[ "$disable" == "1" || "$disable" == "true" ]]; then
+    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    fi
+    return 0
+  fi
+  if [[ "$store" != "warp" ]]; then
+    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    fi
+    return 0
+  fi
+  if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
+    export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
+    return 0
+  fi
+
+  local port="${PHI_MINI_STUB_PORT:-8123}"
+  if ! flux_port_is_free "$port"; then
+    port="$(flux_find_free_port)"
+  fi
+  if [[ -z "$port" ]]; then
+    flux_log_warn "Unable to determine a free port for phi-mini stub"
+    return 0
+  fi
+
+  local addr="http://127.0.0.1:${port}"
+  local root="$(qs_repo_root)"
+  flux_ensure_dir "$root/logs"
+  local stub_log="$root/logs/phi_mini_stub_$(date +%Y%m%d-%H%M%S).log"
+  flux_log_info "Starting phi-mini stub on ${addr} (log: ${stub_log})"
+  (
+    cd "$root"
+    go run ./cmd/phi_mini_embed_server --addr ":${port}"
+  ) >"${stub_log}" 2>&1 &
+  QS_PHI_STUB_PID=$!
+
+  if ! flux_wait_for_http "${addr}/healthz" 15; then
+    flux_log_warn "phi-mini stub failed to start (see ${stub_log})"
+    qs_cleanup_phi_stub || true
+    return 0
+  fi
+
+  export PHI_MINI_ENDPOINT="$addr"
+  export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$addr}"
+  flux_log_info "Using phi-mini stub at ${addr}"
+  return 0
+}
+
+qs_cleanup_phi_stub() {
+  if [[ -n "${QS_PHI_STUB_PID:-}" ]]; then
+    if kill -0 "$QS_PHI_STUB_PID" >/dev/null 2>&1; then
+      kill "$QS_PHI_STUB_PID" >/dev/null 2>&1 || true
+    fi
+    wait "$QS_PHI_STUB_PID" 2>/dev/null || true
+    unset QS_PHI_STUB_PID
+  fi
+}
