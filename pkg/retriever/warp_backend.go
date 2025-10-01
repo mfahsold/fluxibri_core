@@ -49,7 +49,7 @@ func newWarpBackend() Backend {
 
 func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 	// For text queries, we need to embed them first
-	embedder, err := embedding.SelectEnvEmbedder()
+	embedder, err := embedding.SelectEmbedder()
 	if err != nil {
 		if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
 			return nil, fmt.Errorf("warp-core: %w", err)

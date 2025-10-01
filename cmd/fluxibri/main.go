@@ -4894,6 +4894,27 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			return os.WriteFile(".env.local.example", []byte(content), 0o644)
 		}}
 	envCmd.AddCommand(envExampleCmd)
+	var envExportAll bool
+	var envExportRedact bool
+	envExportCmd := &cobra.Command{Use: "export", Short: "Print merged environment as shell exports",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := config.LoadAll(); err != nil {
+				return err
+			}
+			keys, fallbacks, err := envExportSnapshot()
+			if err != nil {
+				return err
+			}
+			lines := formatEnvExports(keys, fallbacks, envExportAll, envExportRedact)
+			for _, line := range lines {
+				fmt.Println(line)
+			}
+			return nil
+		},
+	}
+	envExportCmd.Flags().BoolVar(&envExportAll, "all", false, "include empty values (by default they are omitted)")
+	envExportCmd.Flags().BoolVar(&envExportRedact, "redact", false, "redact secrets like tokens/passwords in values")
+	envCmd.AddCommand(envExportCmd)
 	var outJSON bool
 	var fixDryRun bool
 	envFixCmd := &cobra.Command{Use: "fix", Short: "Normalize and persist env to .env.local",
@@ -5182,6 +5203,79 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 		return err
 	}
 	return nil
+}
+
+func envExportSnapshot() ([]string, map[string]string, error) {
+	keys := make(map[string]struct{})
+	fallbacks := make(map[string]string)
+	for _, k := range binaryEnvKeys {
+		keys[k] = struct{}{}
+	}
+	for _, path := range []string{".env", ".env.local", ".env.dev"} {
+		envMap, err := godotenv.Read(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return nil, nil, err
+		}
+		for k, v := range envMap {
+			keys[k] = struct{}{}
+			fallbacks[k] = v
+		}
+	}
+	ordered := make([]string, 0, len(keys))
+	for k := range keys {
+		ordered = append(ordered, k)
+	}
+	sort.Strings(ordered)
+	return ordered, fallbacks, nil
+}
+
+func formatEnvExports(keys []string, fallbacks map[string]string, includeEmpty, redact bool) []string {
+	lines := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if v, ok := os.LookupEnv(k); ok {
+			if !includeEmpty && strings.TrimSpace(v) == "" {
+				continue
+			}
+			lines = append(lines, fmt.Sprintf("export %s=%s", k, shellQuote(maybeRedact(k, v, redact))))
+			continue
+		}
+		if v, ok := fallbacks[k]; ok {
+			// Skip placeholder comment-like values from .env files
+			if strings.TrimSpace(v) == "" || strings.HasPrefix(strings.TrimSpace(v), "#") {
+				continue
+			}
+			if !includeEmpty && strings.TrimSpace(v) == "" {
+				continue
+			}
+			lines = append(lines, fmt.Sprintf("export %s=%s", k, shellQuote(maybeRedact(k, v, redact))))
+		}
+	}
+	return lines
+}
+
+func shellQuote(value string) string {
+	if value == "" {
+		return "''"
+	}
+	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
+}
+
+func maybeRedact(key, value string, redact bool) string {
+	if !redact {
+		return value
+	}
+	// Redact common secret-like keys but keep file paths (CERT_FILE/KEY_FILE) visible
+	upper := strings.ToUpper(key)
+	if strings.Contains(upper, "TOKEN") || strings.Contains(upper, "PASSWORD") || (strings.Contains(upper, "KEY") && !strings.Contains(upper, "_KEY_FILE")) || strings.Contains(upper, "SECRET") {
+		if value == "" {
+			return value
+		}
+		return "********"
+	}
+	return value
 }
 
 func main() {

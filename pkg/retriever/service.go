@@ -110,7 +110,7 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
-	if embedder, err := embedding.SelectEnvEmbedder(); err == nil {
+	if embedder, err := embedding.SelectEmbedder(); err == nil {
 		logging.Logger.Sugar().Infof("memvid embedding via %s (%s)", embedder.Endpoint, embedder.Source)
 		store.SetEmbedder(embedder.Embed)
 	} else if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {

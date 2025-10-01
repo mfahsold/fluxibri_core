@@ -14,8 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -197,6 +198,40 @@ func TestClientTransportCredentialsInsecureByDefault(t *testing.T) {
 	creds, err := grpcutil.ClientTransportCredentials("localhost:9000")
 	require.NoError(t, err)
 	require.Equal(t, reflect.TypeOf(insecure.NewCredentials()), reflect.TypeOf(creds))
+}
+
+func TestEnvExportHelpers(t *testing.T) {
+	oldWD, err := os.Getwd()
+	require.NoError(t, err)
+	defer func() { _ = os.Chdir(oldWD) }()
+
+	tmp := t.TempDir()
+	require.NoError(t, os.Chdir(tmp))
+
+	require.NoError(t, os.WriteFile(".env", []byte("FOO=foo\nBAR=default\n"), 0o644))
+	require.NoError(t, os.WriteFile(".env.local", []byte("BAR=ba'z\nGRPC_CA_FILE=certs/ca.crt\n"), 0o644))
+	t.Setenv("HOME", tmp)
+
+	require.NoError(t, config.LoadAll())
+
+	keys, fallbacks, err := envExportSnapshot()
+	require.NoError(t, err)
+	require.Contains(t, keys, "FOO")
+	require.Contains(t, keys, "BAR")
+	require.Contains(t, keys, "GRPC_CA_FILE")
+
+	lines := formatEnvExports(keys, fallbacks, false, false)
+	require.NotEmpty(t, lines)
+	mapped := make(map[string]string)
+	for _, line := range lines {
+		parts := strings.SplitN(line, "=", 2)
+		require.Len(t, parts, 2)
+		key := strings.TrimPrefix(parts[0], "export ")
+		mapped[key] = parts[1]
+	}
+	require.Equal(t, "'foo'", mapped["FOO"])
+	require.Equal(t, "'ba'\"'\"'z'", mapped["BAR"])
+	require.Equal(t, "'certs/ca.crt'", mapped["GRPC_CA_FILE"])
 }
 
 func TestClientTransportCredentialsRespectsSkipVerify(t *testing.T) {
