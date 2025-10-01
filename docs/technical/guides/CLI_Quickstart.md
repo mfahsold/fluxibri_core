@@ -10,7 +10,7 @@ updated: 2025-09-26
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-For a step‑by‑step installation see [Dev Up Workflow](Dev_Up_Workflow.md).
+For a step‑by‑step installation see [Quickstart Installation Guide](Quickstart_Installation_Guide.md#development-workflow).
 
 _A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI.
 `fluxibri devstack` replaces the old `scripts/dev_stack.sh` helper.

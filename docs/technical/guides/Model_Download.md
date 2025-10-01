@@ -1,14 +1,19 @@
 ---
 title: Model Download
-summary: Fetch GGUF weights via `./fluxibri model env`.
-updated: 2025-09-25
+summary: This guide has been consolidated into the Model Management Guide.
+updated: 2025-10-01
 ---
 
-# Downloading Models
+# Model Download → Model Management Guide
 
-*Our hummingbird gathers weights while building its nest.*
+**This document has been merged into the comprehensive [Model Management Guide](Model_Management.md).**
 
-See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
+## Quick Links
+
+- **Full Model Guide**: [Model_Management.md](Model_Management.md)
+- **Downloading Models Section**: [Model_Management.md#downloading-models](Model_Management.md#downloading-models)
+- **Configuration Section**: [Model_Management.md#configuration](Model_Management.md#configuration)
+- **Troubleshooting**: [Model_Management.md#troubleshooting](Model_Management.md#troubleshooting)
 
 Fluxibri stores model weights outside the repository. `fluxibri devstack --build` and `fluxibri up` fetch any missing files automatically, including ONNX weights when that backend is selected. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` so the commands know where to pull from. Define `BIG_MODEL_REPO` only when you need the large model.
 

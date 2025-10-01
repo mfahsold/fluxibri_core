@@ -1,7 +1,7 @@
 ---
 title: "Copilot & AI Agent Instructions"
 summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-09-23
+updated: 2025-10-01
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
@@ -12,6 +12,9 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - Modular Go services under `cmd/`: orchestrator, retriever, workers (micro/small/voice), API, chat TUI.
 - Retrieval uses Warp‑Core: embeddings split + residuals stored as MP4 frames for GPU decoding (see `docs/technical/concepts/*Warp_Core*`).
 - Data flow: gRPC between services, Redis as the backbone, local file caches for models.
+- **NEW**: Web research via `pkg/web/searxng` (SearxNG client) + `pkg/web/extract` (content extraction).
+- **NEW**: Advanced reranking: RRF (Reciprocal Rank Fusion) in `pkg/retriever`, ONNX cross-encoder in `pkg/rerank`.
+- **NEW**: Latent reasoning system with activation steering hooks in `internal/llama/hooks/` and policy in `pkg/orchestrator/latent_reasoner.go`.
 
 ### Core workflows
 - Setup (one-shot): `bash scripts/quickstart.sh` (installs tools, builds `llama.cpp`, runs tests, can start dev stack).
@@ -25,6 +28,9 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.
 - TLS in dev: pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`).
 - Third‑party code: never modify `third_party/`; patch upstream instead.
+- **Web Research**: Configure `SEARXNG_BASE_URL` for SearxNG instance (default: https://searx.work). Set `WEB_RESEARCH_TIER` in orchestrator.
+- **Reranking**: Use `RERANK_PROVIDER` env var: `overlap` (default), `rrf` (Reciprocal Rank Fusion), `onnx` (cross-encoder), or `llama-server`.
+- **Latent Reasoning**: Enable with `USE_LATENT_REASONING=true`. Steering vectors loaded from `/models/cot_steering_vector.bin` when available.
 
 ### Project conventions
 - Markdown front matter is mandatory: `title`, `summary`, `updated` (YYYY-MM-DD). The `check-front-matter` pre‑commit hook enforces this.

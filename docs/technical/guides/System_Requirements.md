@@ -236,7 +236,7 @@ See [Multi-Arch Build](Multi_Arch_Build.md) for building both at once.
 
    The helper verifies prerequisites and replaces the old `scripts/dev_stack.sh` shell script.
 
-Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
+Now the environment is ready. See [Quickstart Installation Guide](Quickstart_Installation_Guide.md#setup-options) for more details.
 
 
 If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder. The [quick worker preparation](Worker_Node_Setup.md#quick-worker-prep) explains which commands run on the workers or the build host and how to reserve an IP and copy your SSH key.

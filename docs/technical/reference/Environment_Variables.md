@@ -1,0 +1,588 @@
+---
+title: "Environment Variable Reference"
+summary: Complete reference for all Fluxibri environment variables and configuration options
+updated: 2025-10-01
+---
+
+# Environment Variable Reference
+
+This document provides a complete reference for all environment variables used across Fluxibri services. Variables are organized by subsystem.
+
+## Core Configuration
+
+### General Settings
+
+```bash
+# Environment Mode
+ENVIRONMENT=development            # development, staging, production
+FLUXIBRI_LOG_LEVEL=info           # debug, info, warn, error
+FLUXIBRI_BACKEND=llama.cpp        # llama.cpp, bitnet
+
+# Paths
+MODEL_CACHE=/home/user/fluxibri-models
+FLUXIBRI_HOME=/home/user/.fluxibri
+```
+
+### Redis Configuration
+
+```bash
+# Connection
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=                    # Optional password
+REDIS_DB=0                         # Database number (0-15)
+REDIS_CONTAINER_NAME=redis-stack  # For compose mode
+
+# Pool Settings
+REDIS_POOL_SIZE=50                 # Connection pool size
+REDIS_POOL_TIMEOUT_MS=2000        # Pool timeout in milliseconds
+
+# Sentinel (optional)
+REDIS_SENTINEL_ENABLED=false
+REDIS_SENTINEL_MASTER=mymaster
+REDIS_SENTINEL_ADDRS=localhost:26379,localhost:26380
+```
+
+## LLM Configuration
+
+### Model Paths
+
+```bash
+# Primary Models
+BIG_MODEL_PATH=${MODEL_CACHE}/llama-2-13b-chat.Q4_K_M.gguf
+SMALL_MODEL_PATH=${MODEL_CACHE}/llama-2-7b-chat.Q4_K_M.gguf
+MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-e2b-it.Q4_K_M.gguf
+
+# Model Repositories (Hugging Face)
+BIG_MODEL_REPO=TheBloke/Llama-2-13B-chat-GGUF
+SMALL_MODEL_REPO=TheBloke/Llama-2-7B-chat-GGUF
+MICRO_MODEL_REPO=google/gemma-3n-e2b-it
+
+# Embedding Model
+EMBEDDING_MODEL_PATH=${MODEL_CACHE}/bge-small-en-v1.5-q8_0.gguf
+EMBEDDING_DIM=384
+```
+
+### Inference Settings
+
+```bash
+# Context and Generation
+MAX_CONTEXT_LENGTH=4096
+MAX_TOKENS=512
+TEMPERATURE=0.7
+TOP_P=0.95
+TOP_K=40
+REPEAT_PENALTY=1.1
+
+# Performance
+N_THREADS=8                        # CPU threads
+N_GPU_LAYERS=32                    # GPU offload layers
+BATCH_SIZE=512                     # Batch size for prompt processing
+```
+
+### Hugging Face
+
+```bash
+# Authentication
+HF_TOKEN=hf_xxxxxxxxxxxxx          # Required for gated models
+HUGGINGFACE_TOKEN=${HF_TOKEN}     # Alternate name
+
+# Downloads
+HF_HUB_CACHE=${MODEL_CACHE}       # Cache directory
+HF_HUB_OFFLINE=false              # Offline mode
+```
+
+## Retrieval & Search
+
+### Warp-Core
+
+```bash
+# Enable Warp-Core
+CTX_STORE=warp                     # redis, warp, hybrid
+
+# Configuration
+WARP_ARCHIVE_DIR=/data/warp
+WARP_PCA_DIM=64                    # Y channel dimension
+WARP_RESIDUAL_QUALITY=18          # MP4 quality (10-51, lower = better)
+WARP_CHUNK_SIZE=512               # Embedding chunk size
+WARP_K=10                          # Top-K retrieval
+
+# GPU Decode (CUDA)
+WARP_USE_CUDA=true
+WARP_CUDA_DEVICE=0
+```
+
+### RedisSearch (Legacy/Fallback)
+
+```bash
+# Index Configuration
+REDIS_INDEX_NAME=fluxibri_contexts
+REDIS_VECTOR_ALGORITHM=FLAT       # FLAT, HNSW
+REDIS_VECTOR_DIM=384              # Match embedding model
+REDIS_HNSW_M=16                   # HNSW parameter
+REDIS_HNSW_EF_CONSTRUCTION=200   # HNSW build quality
+```
+
+## Web Research
+
+### SearxNG Client
+
+```bash
+# Instance Configuration
+SEARXNG_BASE_URL=https://searx.work
+SEARXNG_API_KEY=                   # Optional API key
+SEARXNG_TIMEOUT=10s
+SEARXNG_USER_AGENT=FluxibriWebResearch/1.0
+
+# Request Limits
+SEARXNG_MAX_RESULTS=20
+SEARXNG_RATE_LIMIT=100ms          # Min delay between requests
+SEARXNG_RETRY_ATTEMPTS=3
+SEARXNG_RETRY_DELAY=1s
+
+# Search Defaults
+SEARXNG_DEFAULT_LANGUAGE=en
+SEARXNG_DEFAULT_COUNTRY=US
+SEARXNG_SAFE_SEARCH=1             # 0=off, 1=moderate, 2=strict
+```
+
+### Content Extraction
+
+```bash
+# Extraction Limits
+MAX_CONTENT_LENGTH=50000          # Max content size (bytes)
+EXTRACTION_TIMEOUT=5s
+MIN_TEXT_RATIO=0.1                # Min text-to-tag ratio
+
+# Security Settings
+STRIP_SCRIPTS=true                 # Remove JavaScript
+STRIP_STYLES=true                  # Remove CSS
+STRIP_IMAGES=false                 # Keep images
+STRIP_LINKS=false                  # Keep links
+
+# Allowed URL Schemes
+ALLOWED_URL_SCHEMES=http,https,ftp
+```
+
+### Web Research Service
+
+```bash
+# Integration
+WEB_RESEARCH_TIER=small           # micro, small, big
+WEB_RESEARCH_ENABLED=true
+WEB_RESEARCH_CACHE_TTL=3600       # Cache TTL in seconds
+
+# Archive
+WEB_ARCHIVE_ENABLED=true
+WEB_ARCHIVE_DIR=/data/web_archive
+```
+
+## Reranking
+
+### Provider Selection
+
+```bash
+# Reranking Provider
+RERANK_PROVIDER=rrf               # overlap, rrf, onnx, llama-server
+```
+
+### Reciprocal Rank Fusion (RRF)
+
+```bash
+RRF_K=60                           # RRF constant (40-100)
+RRF_WEIGHTS=0.7,0.3               # Source weights (local, web)
+```
+
+### ONNX Cross-Encoder
+
+```bash
+# Model Configuration
+ONNX_MODEL_PATH=/models/ms-marco-MiniLM-L-6-v2/model.onnx
+ONNX_MAX_SEQ_LENGTH=512
+ONNX_BATCH_SIZE=32
+
+# Scoring
+ONNX_SCORE_THRESHOLD=0.0          # Min score to keep
+ONNX_NORMALIZE_SCORES=true        # Normalize to [0,1]
+
+# Performance
+ONNX_TIMEOUT=5s
+ONNX_USE_GPU=true                 # Require GPU support
+```
+
+### Llama-Server Reranking
+
+```bash
+LLAMA_RERANK_ENDPOINT=http://localhost:8080/rerank
+LLAMA_RERANK_TIMEOUT=10s
+LLAMA_RERANK_MAX_DOCS=50
+```
+
+## Latent Reasoning
+
+### Core Settings
+
+```bash
+# Enable System
+USE_LATENT_REASONING=true
+
+# Steering Vector
+LATENT_STEERING_VECTOR=/models/cot_steering_vector.bin
+
+# Steering Parameters
+LATENT_DEFAULT_GAIN=0.1           # Steering strength (0.0-1.0)
+LATENT_MIN_LAYER=16               # First steering layer
+LATENT_MAX_LAYER=31               # Last steering layer
+```
+
+### Model Configuration
+
+```bash
+# Model Dimensions (must match your model)
+LATENT_HIDDEN_SIZE=4096           # 7B: 4096, 13B: 5120, 70B: 8192
+LATENT_MAX_LAYERS=32              # 7B: 32, 13B: 40, 70B: 80
+```
+
+### Debug & Monitoring
+
+```bash
+LATENT_DEBUG=true
+LATENT_LOG_ADVICE=true            # Log steering decisions
+LATENT_METRICS_ENABLED=true
+```
+
+## Services
+
+### Orchestrator
+
+```bash
+# gRPC Server
+ORCHESTRATOR_PORT=9000
+ORCHESTRATOR_HOST=0.0.0.0
+ORCHESTRATOR_MAX_WORKERS=10
+
+# Retrieval
+RETRIEVER_ADDR=localhost:9001
+RETRIEVER_TIMEOUT=5s
+TOP_K_DOCUMENTS=10
+
+# Worker Selection
+SCHEDULER_STRATEGY=dynamic        # static, dynamic, auction
+ENERGY_MODE=balanced              # economy, balanced, performance
+```
+
+### Retriever
+
+```bash
+# gRPC Server
+RETRIEVER_PORT=9001
+RETRIEVER_HOST=0.0.0.0
+
+# Backends
+CTX_STORE=warp                    # redis, warp, hybrid
+FALLBACK_TO_REDIS=true           # Fall back if Warp fails
+```
+
+### Workers
+
+```bash
+# Worker Tiers
+WORKER_TIER=small                  # micro, small, big
+WORKER_ID=worker-small-001
+WORKER_POOL_SIZE=4
+
+# Model Loading
+WORKER_MODEL_PATH=${SMALL_MODEL_PATH}
+WORKER_WARMUP_ON_START=true       # Preload model
+
+# Resource Limits
+WORKER_MAX_MEMORY_MB=8192
+WORKER_MAX_GPU_MEMORY_MB=4096
+```
+
+### API Server
+
+```bash
+# HTTP Server
+API_PORT=8100
+API_HOST=0.0.0.0
+API_BASE_PATH=/v1
+
+# OpenAI Compatibility
+OPENAI_API_BASE=http://localhost:8100/v1
+OPENAI_API_KEY=                   # Optional (not enforced locally)
+
+# Rate Limiting
+API_RATE_LIMIT=100                # Requests per minute
+API_BURST=20                       # Burst allowance
+```
+
+### Voice Service
+
+```bash
+# gRPC Server
+VOICE_SERVICE_PORT=9003
+VOICE_SERVICE_HOST=0.0.0.0
+
+# Whisper Model
+WHISPER_MODEL_PATH=${MODEL_CACHE}/ggml-small.en.bin
+WHISPER_LANGUAGE=en
+
+# TTS (optional)
+TTS_ENABLED=false
+TTS_MODEL_PATH=${MODEL_CACHE}/tts_model.onnx
+```
+
+## Networking & Security
+
+### gRPC
+
+```bash
+# TLS Configuration
+GRPC_CERT_FILE=/path/to/server.crt
+GRPC_KEY_FILE=/path/to/server.key
+GRPC_CA_FILE=/path/to/ca.crt
+WORKER_INSECURE=false             # Skip TLS verification (dev only)
+
+# Connection Settings
+GRPC_MAX_RECV_MSG_SIZE=10485760  # 10MB
+GRPC_MAX_SEND_MSG_SIZE=10485760  # 10MB
+GRPC_KEEPALIVE_TIME=30s
+GRPC_KEEPALIVE_TIMEOUT=10s
+```
+
+### TLS (HTTP)
+
+```bash
+TLS_ENABLED=true
+TLS_CERT=/path/to/server.crt
+TLS_KEY=/path/to/server.key
+TLS_AUTO_CERT=false               # Use Let's Encrypt
+TLS_CERT_DOMAIN=fluxibri.example.com
+```
+
+### Firewall & Ports
+
+```bash
+# Service Ports (default)
+ORCHESTRATOR_PORT=9000
+RETRIEVER_PORT=9001
+WORKER_MICRO_PORT=9002
+WORKER_SMALL_PORT=9003
+WORKER_BIG_PORT=9004
+VOICE_SERVICE_PORT=9005
+API_PORT=8100
+```
+
+## Monitoring & Observability
+
+### Prometheus
+
+```bash
+# Metrics Export
+PROM_PORT=9090                     # Prometheus metrics port
+PROM_ENABLED=true
+PROM_PATH=/metrics
+```
+
+### Logging
+
+```bash
+# Log Configuration
+FLUXIBRI_LOG_LEVEL=info           # debug, info, warn, error
+FLUXIBRI_LOG_FORMAT=json          # json, text
+FLUXIBRI_LOG_FILE=/var/log/fluxibri/service.log
+FLUXIBRI_LOG_ROTATE=true
+
+# Component Logging
+RETRIEVER_LOG_LEVEL=debug
+ORCHESTRATOR_LOG_LEVEL=info
+WORKER_LOG_LEVEL=warn
+```
+
+### Tracing
+
+```bash
+# OpenTelemetry
+OTEL_ENABLED=true
+OTEL_EXPORTER=otlp                # otlp, jaeger, zipkin
+OTEL_ENDPOINT=localhost:4317
+OTEL_SERVICE_NAME=fluxibri
+
+# Flight Recorder
+ENABLE_FLIGHT_RECORDER=true
+FLIGHT_RECORDER_DURATION=30s
+FLIGHT_RECORDER_PATH=/tmp/traces
+```
+
+### Health Checks
+
+```bash
+# Health Endpoints
+HEALTH_CHECK_ENABLED=true
+HEALTH_CHECK_PORT=8080
+HEALTH_CHECK_PATH=/health
+```
+
+## Development & Testing
+
+### Build Configuration
+
+```bash
+# CGO for llama.cpp
+CGO_ENABLED=1
+PKG_CONFIG_PATH=/path/to/llama.cpp/install/lib/pkgconfig
+
+# Build Tags
+BUILD_TAGS=llama,warp_core,latentpb
+
+# Cross-Compilation
+GOOS=linux
+GOARCH=arm64
+LLAMA_ARM_BASELINE=armv8-a        # ARM architecture baseline
+```
+
+### Testing
+
+```bash
+# Test Configuration
+TEST_REDIS_HOST=localhost
+TEST_REDIS_PORT=6380              # Use separate DB for tests
+TEST_MODEL_PATH=${MODEL_CACHE}/test-model-q4.gguf
+
+# Integration Tests
+RUN_INTEGRATION_TESTS=true
+INTEGRATION_TEST_TIMEOUT=300s
+
+# Smoke Tests
+RUN_SMOKE_TESTS=true
+SMOKE_TEST_QUICK=true             # Skip heavy tests
+```
+
+### TUI & CLI
+
+```bash
+# TUI Configuration
+FLUXIBRI_NONINTERACTIVE=false     # Headless mode
+FLUXIBRI_TUI_DEBUG=true          # TUI debug logs
+FLUXIBRI_TUI_NO_ALTSCREEN=false  # Keep output on main screen
+
+# Preflight
+FLUXIBRI_SKIP_PREFLIGHT=false
+FLUXIBRI_PREFLIGHT_ONLY=false
+```
+
+## Docker & Compose
+
+### Compose Configuration
+
+```bash
+# Compose Files
+COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml
+COMPOSE_PROJECT_NAME=fluxibri
+
+# Build Args
+DOCKER_BUILDKIT=1
+BUILDKIT_PROGRESS=plain
+
+# Registry
+REGISTRY_URL=registry.example.com
+REGISTRY_USER=fluxibri
+REGISTRY_PASSWORD=
+```
+
+### Container Settings
+
+```bash
+# Resource Limits
+CONTAINER_MEMORY_LIMIT=8g
+CONTAINER_CPU_LIMIT=4
+
+# Volumes
+FLUXIBRI_DATA_DIR=/data/fluxibri
+FLUXIBRI_LOGS_DIR=/var/log/fluxibri
+FLUXIBRI_MODELS_DIR=/models
+```
+
+## Advanced Features
+
+### Energy Management
+
+```bash
+# Energy Mode
+ENERGY_MODE=balanced              # economy, balanced, performance
+
+# Honey Badger
+HONEY_BADGER_ENABLED=true
+HONEY_BADGER_POWER_BUDGET=100    # Watts
+HONEY_BADGER_STRATEGY=dynamic
+```
+
+### Distributed Setup
+
+```bash
+# FluxShare Network
+FLUXSHARE_ENABLED=true
+FLUXSHARE_MOUNT=/mnt/fluxibri-models
+FLUXSHARE_PROTOCOL=nfs            # nfs, smb
+
+# Node Registry
+NODE_REGISTRY_ENABLED=true
+NODE_REGISTRY_BACKEND=redis
+NODE_DISCOVERY=mdns               # mdns, static
+```
+
+### Cooperative Operations
+
+```bash
+# FluxiCollab
+FLUXICOLLAB_ENABLED=true
+FLUXICOLLAB_HUB_ADDR=localhost:9100
+
+# Maintenance Mode
+MAINTENANCE_MODE=false
+MAINTENANCE_MESSAGE="Scheduled maintenance in progress"
+```
+
+## Migration & Compatibility
+
+### Legacy Variables (Deprecated)
+
+```bash
+# Old → New
+OLD_REDIS_ADDR → REDIS_HOST:REDIS_PORT
+OLD_MODEL_DIR → MODEL_CACHE
+OLD_LOG_LEVEL → FLUXIBRI_LOG_LEVEL
+```
+
+### Version-Specific
+
+```bash
+# Feature Flags
+ENABLE_WARP_CORE=true             # v0.9+
+ENABLE_WEB_RESEARCH=true          # v0.10+
+ENABLE_LATENT_REASONING=true      # v0.11+
+```
+
+## References
+
+- [Quickstart Guide](../technical/guides/Quickstart_Installation_Guide.md)
+- [Environment Setup](../technical/guides/Environment.md)
+- [Web Research Integration](../technical/guides/Web_Research_Integration.md)
+- [Reranking Integration](../technical/guides/Reranking_Integration.md)
+- [Latent Reasoning System](../technical/guides/Latent_Reasoning_System.md)
+
+## Validation
+
+Check your configuration:
+
+```bash
+# Validate environment
+fluxibri validate-env
+
+# Check prerequisites
+make check-prereqs
+
+# Test configuration
+fluxibri self-check
+```

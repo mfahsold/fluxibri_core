@@ -1,12 +1,19 @@
 ---
 title: Model Pull Best Practices
-summary: Tips for reliable downloads and efficient loading
-updated: 2026-10-07
+summary: This guide has been consolidated into the Model Management Guide.
+updated: 2025-10-01
 ---
 
-*A quick wingbeat fetches the right weights without fuss.*
+# Model Pull Best Practices → Model Management Guide
 
-This note lists best practices gathered from llama.cpp, Ollama and vLLM.
+**This document has been merged into the comprehensive [Model Management Guide](Model_Management.md).**
+
+## Quick Links
+
+- **Full Model Guide**: [Model_Management.md](Model_Management.md)
+- **Best Practices Section**: [Model_Management.md#best-practices](Model_Management.md#best-practices)
+- **Download Best Practices**: [Model_Management.md#download-best-practices](Model_Management.md#download-best-practices)
+- **Loading Best Practices**: [Model_Management.md#loading-best-practices](Model_Management.md#loading-best-practices)
 
 ## Download and cache
 

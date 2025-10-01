@@ -7,19 +7,19 @@
 package main
 
 import (
-    "fmt"
-    "github.com/spf13/cobra"
+	"fmt"
+	"github.com/spf13/cobra"
 )
 
 // newLatentBenchCmd provides a hidden placeholder when the 'latentbench' build
 // tag is not enabled.
 func newLatentBenchCmd() *cobra.Command {
-    return &cobra.Command{
-        Use:    "latent-bench",
-        Short:  "(disabled) build with -tags=latentbench to enable",
-        Hidden: true,
-        RunE: func(cmd *cobra.Command, _ []string) error {
-            return fmt.Errorf("latent-bench disabled: rebuild with -tags=latentbench")
-        },
-    }
+	return &cobra.Command{
+		Use:    "latent-bench",
+		Short:  "(disabled) build with -tags=latentbench to enable",
+		Hidden: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return fmt.Errorf("latent-bench disabled: rebuild with -tags=latentbench")
+		},
+	}
 }

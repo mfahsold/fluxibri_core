@@ -1,6 +1,12 @@
 {
   "gopls": {
-    "buildFlags": ["-tags=llama"]
+    "buildFlags": ["-tags=llama"],
+    "env": {
+      "PKG_CONFIG_PATH": "/home/matthias/fluxibri_core/third_party/llama.cpp/build/arm64:${env:PKG_CONFIG_PATH}"
+    }
+  },
+  "go.testEnvVars": {
+    "PKG_CONFIG_PATH": "/home/matthias/fluxibri_core/third_party/llama.cpp/build/arm64:${env:PKG_CONFIG_PATH}"
   },
   "chatgpt.openOnStartup": true,
   "chatgpt.commentCodeLensEnabled": true

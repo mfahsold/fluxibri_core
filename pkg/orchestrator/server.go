@@ -20,6 +20,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/rerank"
+	"github.com/mfahsold/fluxibri_core/pkg/retriever"
 
 	"sort"
 
@@ -118,6 +120,7 @@ type Server struct {
 	webResearch     *webservice.Service
 	webArchive      webresearch.Archive
 	webResearchTier string
+	localReasoner   *Reasoner
 }
 
 // NewServer creates a Server using environment configuration.
@@ -1554,10 +1557,31 @@ func (s *Server) preprocessPrompt(ctx context.Context, prompt, role string) (str
 
 // rerankDocs reorders retrieved documents by relevance. Provider "overlap" is
 // built-in; "llama-server" calls an external rerank endpoint and falls back to
-// overlap on error.
+// overlap on error. New providers: "rrf" for Reciprocal Rank Fusion and "onnx"
+// for ONNX cross-encoder reranking.
 func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "", "overlap":
+		return rerankOverlap(query, docs)
+	case "rrf":
+		// Use Reciprocal Rank Fusion
+		rrfConfig := retriever.DefaultRRFConfig()
+		rrf := retriever.NewRRFFusion(rrfConfig)
+		if reranked, err := rrf.Fuse(ctx, docs); err == nil {
+			logging.Logger.Sugar().Debugw("RRF reranking completed", "docs", len(reranked))
+			return reranked
+		}
+		logging.Logger.Sugar().Warn("RRF reranking failed, falling back to overlap")
+		return rerankOverlap(query, docs)
+	case "onnx":
+		// Use ONNX Cross-Encoder
+		ceConfig := rerank.DefaultONNXCrossEncoderConfig()
+		ce := rerank.NewONNXCrossEncoder(ceConfig)
+		if reranked, err := ce.Rerank(ctx, query, docs); err == nil {
+			logging.Logger.Sugar().Debugw("ONNX cross-encoder reranking completed", "docs", len(reranked))
+			return reranked
+		}
+		logging.Logger.Sugar().Warn("ONNX cross-encoder reranking failed, falling back to overlap")
 		return rerankOverlap(query, docs)
 	case "llama-server":
 		if out, ok := rerankViaLlamaServer(ctx, query, docs); ok {
@@ -2043,6 +2067,51 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				"trace_length":  len(latentResult.Trace),
 				"evidence_note": latentResult.EvidenceNote,
 				"reason":        latentReason,
+			})
+		}
+	}
+
+	// Enhanced latent reasoning with local reasoner for steering advice
+	if useLatent {
+		// Initialize local latent reasoner if not already done
+		if s.localReasoner == nil {
+			// Use typical LLaMA model dimensions (adjust based on your model)
+			hiddenSize := 4096 // Typical for 7B models
+			maxLayers := 32    // Typical transformer layers
+			s.localReasoner = NewReasoner(hiddenSize, maxLayers)
+
+			// Try to load a pre-computed steering vector
+			if err := s.localReasoner.LoadSteeringVectorFromFile("/models/cot_steering_vector.bin"); err != nil {
+				logging.Logger.Sugar().Debugw("No steering vector file found, using default",
+					"error", err,
+				)
+			}
+		}
+
+		// Generate steering advice
+		if advice, err := s.localReasoner.Advise(preparedQuery, retrievedCount); err == nil {
+			logging.Logger.Sugar().Infow("Generated local latent steering advice",
+				"layer_start", advice.LayerStart,
+				"layer_end", advice.LayerEnd,
+				"gain", advice.Gain,
+				"confidence", advice.Confidence,
+				"reason", advice.Reason,
+			)
+
+			// Apply steering advice (in full implementation, this would call C hooks)
+			if err := s.localReasoner.ApplyAdvice(advice); err != nil {
+				logging.Logger.Sugar().Warnw("Failed to apply steering advice",
+					"error", err,
+				)
+			}
+
+			// Publish steering metrics
+			s.publishStatus(ctx, jobID, "LATENT_STEERING", map[string]any{
+				"layer_start": advice.LayerStart,
+				"layer_end":   advice.LayerEnd,
+				"gain":        advice.Gain,
+				"confidence":  advice.Confidence,
+				"reason":      advice.Reason,
 			})
 		}
 	}
