@@ -7,6 +7,7 @@
 package retriever
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -34,11 +35,13 @@ func newWarpBackend() Backend {
 		logging.Logger.Sugar().Warnf("warp-core load failed: %v", err)
 		return nil
 	}
-	// warpstore.Load() returns a ready-to-query store when successful.
-	// No explicit Loaded() method exists on *warpstore.Store; a non-nil store
-	// with a built context tree is considered usable.
+	// warpstore.Load() returns a Store with an initialized context tree when successful.
 	if store == nil {
 		logging.Logger.Sugar().Warn("warp-core store nil after load")
+		return nil
+	}
+	if !store.IsLoaded() {
+		logging.Logger.Sugar().Warn("warp-core store not ready after load")
 		return nil
 	}
 	return &warpBackend{store: store}
@@ -46,12 +49,18 @@ func newWarpBackend() Backend {
 
 func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 	// For text queries, we need to embed them first
-	embedFn, _ := embedding.EmbedderFromEnv()
-	if embedFn == nil {
+	embedder, err := embedding.SelectEnvEmbedder()
+	if err != nil {
+		if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
+			return nil, fmt.Errorf("warp-core: %w", err)
+		}
+		return nil, fmt.Errorf("warp-core: embedding init failed: %w", err)
+	}
+	if embedder == nil || embedder.Embed == nil {
 		return nil, fmt.Errorf("warp-core: embedding service unavailable; set WARP_EMBED_ENDPOINT or PHI_MINI_ENDPOINT")
 	}
 
-	embVec, err := embedFn(query)
+	embVec, err := embedder.Embed(query)
 	if err != nil {
 		return nil, fmt.Errorf("warp-core: embedding failed: %w", err)
 	}

@@ -37,6 +37,24 @@ func TestBuildAndQuery(t *testing.T) {
 	}
 }
 
+func TestStoreIsLoaded(t *testing.T) {
+	var s *Store
+	if s.IsLoaded() {
+		t.Fatalf("nil store should not report loaded")
+	}
+	embeds := [][]float32{{1, 0}, {0, 1}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if !store.IsLoaded() {
+		t.Fatalf("expected built store to report loaded")
+	}
+}
+
 func TestBuildComputesResiduals(t *testing.T) {
 	embeds := [][]float32{
 		{3, 0, 0, 0, 5},

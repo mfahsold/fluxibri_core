@@ -68,16 +68,14 @@ if (( run_attach )); then
   mkdir -p logs
   ts=$(date '+%Y%m%d-%H%M%S')
   log_file="logs/devstack_smoke_${ts}.log"
+  qs_prepare_go_run_flux_cmd
   flux_cmd=("./fluxibri" devstack)
+  if [[ ! -x ./fluxibri ]]; then
+    flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}" devstack)
+  fi
   # Only build container images when explicitly requested
   if [[ "${QUICKSTART_SMOKE_BUILD_IMAGES:-}" == "1" ]]; then
     flux_cmd+=(--build-images)
-  fi
-  if [[ ! -x ./fluxibri ]]; then
-    flux_cmd=(go run ./cmd/fluxibri devstack)
-    if [[ "${QUICKSTART_SMOKE_BUILD_IMAGES:-}" == "1" ]]; then
-      flux_cmd+=(--build-images)
-    fi
   fi
   (
     # Disable HF model auto-sync during smoke harness to avoid 401 noise and
