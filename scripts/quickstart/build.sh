@@ -188,7 +188,12 @@ if (( skip_cli == 0 )); then
       flux_log_info "Cleaning leftover ./fluxibri directory before rebuild"
       rm -rf "$repo_root/fluxibri"
     fi
-    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build -tags llama -o fluxibri ./cmd/fluxibri
+    tag_list=$("$go_bin" run ./cmd/build_tags)
+    tag_args=()
+    if [[ -n "$tag_list" ]]; then
+      tag_args=(-tags "$tag_list")
+    fi
+    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi

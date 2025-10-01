@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -51,7 +52,7 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	for _, key := range binaryEnvKeys {
 		t.Setenv(key, os.Getenv(key))
 	}
-	tags := collectBuildTags()
+	tags := buildtags.Collect()
 	require.NoError(t, saveBinaryMetadata(binPath, tags))
 
 	goListJSON := fmt.Sprintf(`{"ImportPath":"%s/cmd/orchestrator","Dir":"%s","GoFiles":["dummy.go"],"Module":{"Path":"%s"}}`, modulePath, tmp, modulePath)
@@ -80,7 +81,8 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	<-proc.done
 
 	joined := strings.Join(calls, "\n")
-	require.Contains(t, joined, "go list -json -tags=llama ./cmd/orchestrator")
+	require.Contains(t, joined, "go list -json")
+	require.Contains(t, joined, "-tags=llama")
 	require.NotContains(t, joined, "go build")
 }
 
@@ -103,7 +105,7 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 	require.NoError(t, os.WriteFile(binPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
 	require.NoError(t, os.WriteFile("dummy.go", []byte("package main\n"), 0o644))
 
-	tags := collectBuildTags()
+	tags := buildtags.Collect()
 	require.NoError(t, saveBinaryMetadata(binPath, tags))
 	old := time.Now().Add(-2 * time.Minute)
 	require.NoError(t, os.Chtimes(binPath, old, old))
@@ -162,14 +164,14 @@ func TestCollectBuildTagsIncludesWarpWhenStoreWarp(t *testing.T) {
 	t.Setenv("WARP_CORE_DISABLE", "")
 	t.Setenv("FLUXIBRI_BACKEND", "llama")
 	t.Setenv("VOICE_WEBRTC_ENABLED", "0")
-	tags := collectBuildTags()
+	tags := buildtags.Collect()
 	require.Contains(t, tags, "warp_core")
 }
 
 func TestCollectBuildTagsDisableOverridesStore(t *testing.T) {
 	t.Setenv("CTX_STORE", "warp")
 	t.Setenv("WARP_CORE_DISABLE", "true")
-	tags := collectBuildTags()
+	tags := buildtags.Collect()
 	require.NotContains(t, tags, "warp_core")
 }
 
@@ -177,7 +179,7 @@ func TestCollectBuildTagsForceFlag(t *testing.T) {
 	t.Setenv("CTX_STORE", "redissearch")
 	t.Setenv("WARP_CORE_DISABLE", "")
 	t.Setenv("WARP_CORE_FORCE", "1")
-	tags := collectBuildTags()
+	tags := buildtags.Collect()
 	require.Contains(t, tags, "warp_core")
 }
 
