@@ -1221,7 +1221,7 @@ func buildDockerRedisArgs(port int) []string {
 	}
 	args = append(args,
 		"-p", fmt.Sprintf("%d:6379", port),
-		"-v", "./redis.conf:/redis.conf:ro",
+		"-v", "./deploy/configs/redis.conf:/redis.conf:ro",
 		"-v", "redis_data:/data",
 		"-e", "REDIS_PASSWORD",
 		"--health-cmd=redis-cli ping",

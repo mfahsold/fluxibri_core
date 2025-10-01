@@ -190,19 +190,23 @@ func selectBackend() Backend {
 	pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
 	var candidates []func() Backend
 
-	// Warp-Core is now the default backend - always try it first unless explicitly disabled
-	if pref != "disable_warp" && pref != "redis_only" {
+	// Respect explicit backend preference first
+	switch pref {
+	case "redissearch", "redis", "redis_only":
+		// Explicit Redis preference - use only Redis
+		candidates = []func() Backend{redisBackendFactory}
+	case "memvid":
+		// Explicit Memvid preference - try memvid, fallback to redis
+		candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
+	case "warp", "warp_core":
+		// Explicit Warp-Core preference - try warp, fallback to memvid, then redis
 		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
-	} else {
-		// Legacy mode: Warp-Core explicitly disabled
-		switch pref {
-		case "memvid":
-			candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
-		case "redissearch", "redis":
-			candidates = []func() Backend{redisBackendFactory}
-		default:
-			candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
-		}
+	case "disable_warp", "no_warp":
+		// Warp-Core explicitly disabled - use legacy backends only
+		candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
+	default:
+		// Default: Warp-Core is the new default, with fallbacks
+		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
 	}
 
 	for _, factory := range candidates {

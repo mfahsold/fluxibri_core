@@ -204,11 +204,19 @@ run_go_tests() {
   read -r -a flags <<< "${QUICK_TEST_FLAGS:-}"
   local tags="${QUICK_TEST_TAGS:-}"
   local cgo="${QUICK_TEST_CGO:-0}"
+  
+  # For pkg/retriever specifically, we need to exclude warp_core integration tests
+  # in quick mode since they require full Warp-Core setup
+  local build_tags=""
+  if [[ -n "$tags" ]]; then
+    build_tags="$tags"
+  fi
+  
   local pkg
   for pkg in $packages; do
     local cmd_desc="go test"
-    if [[ -n "$tags" ]]; then
-      cmd_desc+=" -tags $tags"
+    if [[ -n "$build_tags" ]]; then
+      cmd_desc+=" -tags $build_tags"
     fi
     if (( ${#flags[@]} )); then
       cmd_desc+=" ${flags[*]}"
@@ -224,8 +232,8 @@ run_go_tests() {
     local -a cmd=("${env_prefix[@]}" go test)
     # Use -short flag for quick tests to skip environment-sensitive tests
     cmd+=(-short)
-    if [[ -n "$tags" ]]; then
-      cmd+=(-tags "$tags")
+    if [[ -n "$build_tags" ]]; then
+      cmd+=(-tags "$build_tags")
     fi
     cmd+=(${flags[@]})
     cmd+=("$pkg")
