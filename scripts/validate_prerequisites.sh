@@ -257,6 +257,14 @@ fi
 echo ""
 
 # Check GPU prerequisites
+# Load environment variables from .env if available
+if [[ -f "$repo_root/.env" ]]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "$repo_root/.env" 2>/dev/null || true
+    set +a
+fi
+
 echo "GPU Detection & Drivers"
 echo "-----------------------"
 
@@ -330,7 +338,7 @@ if [[ -x "$repo_root/scripts/detect_gpu.sh" ]] || [[ -f "$repo_root/scripts/dete
                     ;;
             esac
         else
-            log_check WARN "No GPU detected (CPU-only mode)"
+            log_check PASS "No GPU detected (CPU-only mode, inference will use CPU)"
         fi
     else
         log_check WARN "GPU detection returned no data"
@@ -346,11 +354,15 @@ echo "------------"
 
 if command -v huggingface-cli >/dev/null 2>&1; then
     log_check PASS "huggingface-cli available"
-    if huggingface-cli whoami >/dev/null 2>&1; then
-        HF_USER=$(huggingface-cli whoami | head -n1 || echo "unknown")
+    # Try new 'hf auth whoami' first, fall back to deprecated command
+    if command -v hf >/dev/null 2>&1 && hf auth whoami >/dev/null 2>&1; then
+        HF_USER=$(hf auth whoami 2>/dev/null | head -n1 || echo "unknown")
         log_check PASS "Logged in as: $HF_USER"
+    elif huggingface-cli whoami >/dev/null 2>&1; then
+        HF_USER=$(huggingface-cli whoami 2>&1 | grep -v "Warning:" | head -n1 || echo "unknown")
+        log_check PASS "Logged in as: $HF_USER (consider using 'hf auth' instead)"
     else
-        log_check WARN "Not logged in (run: huggingface-cli login)"
+        log_check WARN "Not logged in (run: hf auth login or huggingface-cli login)"
     fi
 elif command -v hf >/dev/null 2>&1; then
     log_check PASS "hf CLI available"
@@ -365,9 +377,17 @@ else
 fi
 
 if [[ -n "${HF_TOKEN:-}" ]]; then
-    log_check PASS "HF_TOKEN environment variable set"
+    TOKEN_LEN=${#HF_TOKEN}
+    if [[ $TOKEN_LEN -ge 20 ]]; then
+        MASKED_TOKEN="${HF_TOKEN:0:7}...${HF_TOKEN: -4}"
+        log_check PASS "HF_TOKEN set: $MASKED_TOKEN (length: $TOKEN_LEN)"
+    else
+        log_check WARN "HF_TOKEN set but looks invalid (too short: $TOKEN_LEN chars)"
+    fi
+elif [[ -n "${HUGGINGFACE_TOKEN:-}" ]]; then
+    log_check PASS "HUGGINGFACE_TOKEN set (will be used as HF_TOKEN)"
 else
-    log_check WARN "HF_TOKEN not set in environment"
+    log_check WARN "HF_TOKEN not set (model downloads from private repos will fail)"
 fi
 echo ""
 
