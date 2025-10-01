@@ -71,17 +71,8 @@ export CACHE_LOCAL="${CACHE_LOCAL:-1}"
 
 flux_silence_mise
 
-phi_stub_pid=""
-
-cleanup_phi_stub() {
-  if [[ -n "${phi_stub_pid:-}" ]]; then
-    if kill -0 "$phi_stub_pid" >/dev/null 2>&1; then
-      kill "$phi_stub_pid" >/dev/null 2>&1 || true
-    fi
-    wait "$phi_stub_pid" 2>/dev/null || true
-    phi_stub_pid=""
-  fi
-}
+preflight_pid=""
+preflight_spawned=0
 
 # Detect and apply architecture-specific defaults for the current run.
 # Centralizes host/target decisions so all quickstart phases behave consistently.
@@ -158,60 +149,7 @@ qs_apply_arch_profile() {
 # Apply the architecture profile before any phase spawns builds or checks.
 qs_apply_arch_profile
 
-start_phi_stub_if_needed() {
-  local store="${CTX_STORE:-}"
-  store="${store,,}"
-  local disable="${PHI_MINI_STUB_DISABLE:-}"
-  disable="${disable,,}"
-  if [[ "$disable" == "1" || "$disable" == "true" ]]; then
-    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    fi
-    return
-  fi
-  if [[ "$store" != "warp" ]]; then
-    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    fi
-    return
-  fi
-  if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-    export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    return
-  fi
-
-  local port="${PHI_MINI_STUB_PORT:-8123}"
-  if ! flux_port_is_free "$port"; then
-    port="$(flux_find_free_port)"
-  fi
-  if [[ -z "$port" ]]; then
-    flux_log_warn "Unable to determine a free port for phi-mini stub"
-    return
-  fi
-
-  local addr="http://127.0.0.1:${port}"
-  flux_ensure_dir logs
-  local stub_log="logs/phi_mini_stub_$(date +%Y%m%d-%H%M%S).log"
-  flux_log_info "Starting phi-mini stub on ${addr} (log: ${stub_log})"
-
-  (
-    cd "$(qs_repo_root)"
-    go run ./cmd/phi_mini_embed_server --addr ":${port}"
-  ) >"${stub_log}" 2>&1 &
-  phi_stub_pid=$!
-
-  if ! flux_wait_for_http "${addr}/healthz" 15; then
-    flux_log_warn "phi-mini stub failed to start (see ${stub_log})"
-    cleanup_phi_stub
-    return
-  fi
-
-  export PHI_MINI_ENDPOINT="$addr"
-  export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$addr}"
-  flux_log_info "Using phi-mini stub at ${addr}"
-}
-
-trap cleanup_phi_stub EXIT
+trap qs_cleanup_phi_stub EXIT
 
 # Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
 # Default: auto-delegate when a sane task runner exists (devcontainer or make)
@@ -718,7 +656,7 @@ repo_root="$(qs_repo_root)"
 flux_load_dotenv "$repo_root/.env"
 flux_load_dotenv "$repo_root/.env.local"
 normalize_model_env
-start_phi_stub_if_needed
+qs_maybe_start_phi_stub
 check_hf_login || true
 
 prepare_sources=(
@@ -764,6 +702,9 @@ preflight_sources=(
   "$repo_root/go.mod"
   "$repo_root/go.sum"
 )
+
+# Determine if preflight can run immediately (without waiting for build)
+can_run_preflight_now() { qs_llama_artifacts_ready; }
 
 ensure_llama_submodule() {
   local dir="$repo_root/third_party/llama.cpp"
@@ -906,6 +847,35 @@ if (( run_build == 0 && build )); then
   fi
 fi
 
+## Decide if preflight should run and whether to start it in parallel
+run_pf=0
+if (( run_preflight )); then
+  if should_run_phase "$force_preflight" "preflight" "${preflight_sources[@]}"; then
+    run_pf=1
+  else
+    qs_phase_skip "preflight" "cached results (use --force-preflight to rerun)" "Preflight TUI prerequisites"
+  fi
+fi
+
+# If preflight is requested and stack-image build is requested but build phase is skipped,
+# build only the stack images up front to speed up the first TUI run.
+if (( run_pf )) && (( preflight_stack_build )) && (( run_build == 0 )); then
+  flux_log_info "Preflight requested stack image build (no build phase)"
+  "$qs_dir/build.sh" --build-stack --skip-cli --skip-llama --skip-go-mod || flux_log_warn "Stack image prebuild failed; continuing"
+fi
+
+# Launch preflight in the background when allowed and beneficial — do this
+# before starting the (potentially long) build step when artefacts are ready.
+if (( run_pf )) && (( parallel_build )) && (( run_build )); then
+  if can_run_preflight_now; then
+    flux_log_info "Running TUI preflight in parallel"
+    current_phase="preflight"
+    ( "$repo_root/scripts/checks/tui_preflight.sh" ) &
+    preflight_pid=$!
+    preflight_spawned=1
+  fi
+fi
+
 if (( run_build )); then
   current_phase="build"
   args=()
@@ -922,16 +892,7 @@ if (( run_build )); then
   "$qs_dir/build.sh" "${args[@]}"
 fi
 
-run_pf=0
-if (( run_preflight )); then
-  if should_run_phase "$force_preflight" "preflight" "${preflight_sources[@]}"; then
-    run_pf=1
-  else
-    qs_phase_skip "preflight" "cached results (use --force-preflight to rerun)" "Preflight TUI prerequisites"
-  fi
-fi
-
-if (( run_pf )); then
+if (( run_pf )) && (( preflight_spawned == 0 )); then
   current_phase="preflight"
   args=()
   # Build phase already handled all prerequisites

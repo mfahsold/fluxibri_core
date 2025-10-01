@@ -98,6 +98,14 @@ STRIP_STYLES=true                     # Remove CSS
 # Web Research Tier
 WEB_RESEARCH_TIER=small               # Worker tier: micro, small, big
 WEB_ARCHIVE_ENABLED=true              # Enable result caching
+
+# Dev Up Startup Demo (local endpoint)
+WEB_RESEARCH_LOCAL=1                  # start local Go search endpoint for the startup demo (default)
+SEARCH_ENDPOINT_PORT=8077             # port for local endpoint (http://127.0.0.1:8077/search)
+SEARXNG_ENDPOINT=                     # if empty, Dev Up will override to the local endpoint for the demo
+SEARXNG_FALLBACKS=                    # optional CSV list of public instances to try if local endpoint disabled
+SEARXNG_DISCOVER=1                    # append a few public instances from searx.space as additional fallbacks
+WEB_RESEARCH_DEBUG=0                  # set 1 to print attempted endpoints during startup
 ```
 
 ### SearxNG Instance Setup

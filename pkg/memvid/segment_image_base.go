@@ -43,13 +43,15 @@ func segmentImageFallback(seg string) image.Image {
 // decodeImageFallback reverses segmentImageFallback and reconstructs the raw
 // bytes from the packed RGB pixels.
 func decodeImageFallback(img image.Image) string {
-	b := make([]byte, 0, img.Bounds().Dx()*img.Bounds().Dy()*3)
-	for y := 0; y < img.Bounds().Dy(); y++ {
-		for x := 0; x < img.Bounds().Dx(); x++ {
-			r, g, b2, _ := img.At(x, y).RGBA()
-			b = append(b, byte(r>>8), byte(g>>8), byte(b2>>8))
-		}
-	}
-	b = bytes.TrimRight(b, "\x00")
-	return string(b)
+    b := make([]byte, 0, img.Bounds().Dx()*img.Bounds().Dy()*3)
+    for y := 0; y < img.Bounds().Dy(); y++ {
+        for x := 0; x < img.Bounds().Dx(); x++ {
+            r, g, b2, _ := img.At(x, y).RGBA()
+            b = append(b, byte(r>>8), byte(g>>8), byte(b2>>8))
+        }
+    }
+    b = bytes.TrimRight(b, "\x00")
+    // Ensure valid UTF-8 for downstream protobuf string fields
+    cleaned := bytes.ToValidUTF8(b, []byte(" "))
+    return string(cleaned)
 }

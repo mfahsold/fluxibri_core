@@ -313,7 +313,8 @@ func (s *Store) Build() (err error) {
 					mtx.Unlock()
 					continue
 				}
-				segs[idx] = string(b)
+				// Sanitize to valid UTF-8 so gRPC string fields never carry invalid bytes
+				segs[idx] = string(bytes.ToValidUTF8(b, []byte(" ")))
 			}
 		}()
 	}

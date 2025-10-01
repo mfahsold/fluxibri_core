@@ -4,6 +4,8 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/../lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/../quickstart/common.sh"
 cd "$(flux_repo_root)"
 
 LOG_DIR="logs"
@@ -32,18 +34,7 @@ flux_log_info "Starting Fluxibri TUI preflight (log: $LOG_FILE)"
 
 # Preflight only verifies artefacts; provisioning stays in quickstart.sh
 
-# Optional phi-mini stub for warp store warmup
-phi_stub_pid=""
-cleanup_stub() {
-  if [[ -n "${phi_stub_pid:-}" ]]; then
-    if kill -0 "$phi_stub_pid" >/dev/null 2>&1; then
-      kill "$phi_stub_pid" >/dev/null 2>&1 || true
-    fi
-    wait "$phi_stub_pid" 2>/dev/null || true
-    phi_stub_pid=""
-  fi
-}
-trap cleanup_stub EXIT
+trap qs_cleanup_phi_stub EXIT
 
 # Check if builds are present
 if [[ ! -x ./fluxibri ]]; then
@@ -78,51 +69,7 @@ if [[ -z "${REDIS_PASSWORD:-}" ]]; then
   flux_log_warn "REDIS_PASSWORD is unset; the local Redis will run without authentication. Set REDIS_PASSWORD in .env to secure your dev stack."
 fi
 
-maybe_start_phi_stub() {
-  local store="${CTX_STORE:-}"
-  store="${store,,}"
-  local disable="${PHI_MINI_STUB_DISABLE:-}"
-  disable="${disable,,}"
-  if [[ "$disable" == "1" || "$disable" == "true" ]]; then
-    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    fi
-    return
-  fi
-  if [[ "$store" != "warp" ]]; then
-    if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-      export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    fi
-    return
-  fi
-  if [[ -n "${PHI_MINI_ENDPOINT:-}" ]]; then
-    export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$PHI_MINI_ENDPOINT}"
-    return
-  fi
-  local port="${PHI_MINI_STUB_PORT:-8123}"
-  if ! flux_port_is_free "$port"; then
-    port="$(flux_find_free_port)"
-  fi
-  if [[ -z "$port" ]]; then
-    flux_log_warn "Unable to determine free port for phi-mini stub"
-    return
-  fi
-  local addr="http://127.0.0.1:${port}"
-  local stub_log="logs/phi_mini_stub_preflight_$(date +%Y%m%d-%H%M%S).log"
-  flux_log_info "Starting phi-mini stub on ${addr} (log: ${stub_log})"
-  go run ./cmd/phi_mini_embed_server --addr ":${port}" >"${stub_log}" 2>&1 &
-  phi_stub_pid=$!
-  if ! flux_wait_for_http "${addr}/healthz" 15; then
-    flux_log_warn "phi-mini stub failed to respond (see ${stub_log})"
-    cleanup_stub
-    return
-  fi
-  export PHI_MINI_ENDPOINT="$addr"
-  export WARP_EMBED_ENDPOINT="${WARP_EMBED_ENDPOINT:-$addr}"
-  flux_log_info "Using phi-mini stub at ${addr}"
-}
-
-maybe_start_phi_stub
+qs_maybe_start_phi_stub
 
 flux_log_info "All prerequisites present. Launch './fluxibri up' to start the stack."
 
