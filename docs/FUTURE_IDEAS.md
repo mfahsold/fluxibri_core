@@ -8,7 +8,149 @@ updated: 2026-10-23
 
 *A hummingbird dreams of future blossoms.*
 
-## Fluxibri Speakeasy Fusion
+## FluxibrTakeaway: Keep today's env and CLI stable; add new `PIPER_*`/`VAD_*` keys as features land, and route CLI transcribes to the dedicated `VoiceService`.
+
+## Takeaway
+Invest in VAD/NS/AEC front‑end, streaming gRPC, and a clean split between voice (audio) and kiosk (domain). This preserves offline‑first strengths while cutting round‑trip time and reducing coupling so multiple "counters" (Cafe/Kiosk/Foodtruck) can adopt the same reliable kitchen.
+
+---
+
+## TUI Advanced Management Features (Phase 2G+)
+*When the nest grows, the hummingbird learns to watch many branches at once.*
+
+**Context:** Phase 2F delivers core TUI stack management (start/stop/monitor/logs). These ideas extend that foundation for advanced users, distributed deployments, and production operations.
+
+### Distributed Multi-Node Monitoring
+*One dashboard, many nests across the forest.*
+
+- **Cluster View Dashboard:** Aggregate health metrics from 5+ Fluxibri nodes via SSH or Tailscale tunnels; show per-node CPU/GPU/memory with unified color-coded status (green=healthy, yellow=degraded, red=down); support drill-down to individual node logs/config.
+- **Remote Stack Control:** Issue start/stop/restart commands to remote nodes from local TUI; confirm actions with 2-factor prompt (e.g., "Type node name to confirm shutdown"); stream progress updates back to local terminal.
+- **Latency Heatmap:** Visualize inter-node gRPC latency as a matrix (orchestrator↔retriever, retriever↔workers); highlight slow links >100ms; suggest network optimizations (e.g., "Enable TCP BBR on node-03").
+- **Fleet Upgrades:** Orchestrate rolling updates across cluster: select nodes → pull new images → drain connections → restart → health check → proceed to next node. Show progress bar with estimated completion time.
+
+**Implementation Notes:**
+- Extend `pkg/stack.Controller` with `ClusterMode` that wraps SSH/Tailscale clients
+- Reuse existing health dashboard components, multiplex data streams
+- Store node inventory in `~/.config/fluxibri/nodes.yaml` with SSH keys/Tailscale IPs
+- Leverage existing `detect_gpu.sh` for per-node GPU capability discovery
+
+### Kubernetes Integration
+*Container orchestration meets hummingbird agility.*
+
+- **K8s Backend:** Implement `pkg/stack/kubernetes.go` supporting `kubectl apply -f deploy/k8s/` manifests; parse `kubectl get pods --output json` for status; tail logs via `kubectl logs -f <pod>`.
+- **Namespace Selector:** TUI dropdown to switch between namespaces (fluxibri-dev, fluxibri-prod); show pod counts and resource quotas per namespace.
+- **Pod Shell Access:** Spawn interactive `kubectl exec -it <pod> -- /bin/bash` session from TUI logs view (keybind: Shift+E for "Execute"); preserve terminal state when returning to TUI.
+- **Helm Chart Wizard:** Guided TUI flow to `helm install fluxibri ./deploy/helm` with value overrides (replica counts, resource limits, ingress config); validate values before applying.
+- **Service Mesh Integration:** Display Istio/Linkerd service graph in TUI: nodes=pods, edges=gRPC calls, color=latency/error rate; click node to view detailed metrics.
+
+**Implementation Notes:**
+- Depend on `k8s.io/client-go` for native Kubernetes API access
+- Support both in-cluster (ServiceAccount) and external (kubeconfig) authentication
+- Reuse log viewer component, swap Docker backend for K8s log streaming
+- Add `scripts/deploy_k8s.sh` to generate manifests from templates
+
+### Interactive Debugging & Profiling
+*Peer into the hummingbird's heartbeat without disturbing the flight.*
+
+- **Process Inspector:** Select service → view live goroutine stacks, memory allocations, CPU profiles; keybind: `P` for profile, `G` for goroutines, `M` for memory.
+- **Profiler UI:** Embed `pprof` flamegraph visualization in TUI using `tcell` canvas; zoom/pan with arrow keys; export SVG with `E` key; auto-refresh every 5s.
+- **Breakpoint Manager:** Set conditional breakpoints on specific gRPC methods (e.g., "pause when RetrieveContext latency >500ms"); TUI pauses, shows request/response JSON, allows resume/abort.
+- **Distributed Tracing View:** Query Jaeger/Zipkin for traces matching search term (e.g., "job_id:abc123"); render timeline with span durations; highlight critical path in red.
+- **Slow Query Analyzer:** Detect Redis commands >10ms, show `SLOWLOG GET` output in TUI; suggest index additions or pipeline optimizations.
+- **Error Replay:** Capture failed requests to local `logs/errors/<timestamp>.json`; TUI loads and allows re-execution with modified parameters (e.g., adjust prompt, change model).
+
+**Implementation Notes:**
+- Integrate `net/http/pprof` handlers, expose on `localhost:6060` when `ENABLE_PPROF=true`
+- Parse `pprof` protobuf output, render as TUI canvas using `github.com/gdamore/tcell`
+- Require Jaeger/Zipkin for tracing (optional dependency, graceful fallback if unavailable)
+- Store error payloads in structured JSON, validate before replay to prevent injection
+
+### AI-Assisted Configuration
+*The hummingbird whispers: "Try this nectar blend instead."*
+
+- **Smart .env Editor:** LLM analyzes current `.env` + system specs (GPU memory, CPU cores, disk space) → suggests optimal values for `WORKER_THREADS`, `KV_CACHE_SIZE`, `MODEL_PARALLEL`; show before/after diff, allow accept/reject per-suggestion.
+- **Hardware Detection Tuning:** After running `detect_gpu.sh`, TUI proposes GPU-specific flags (e.g., "NVIDIA A100 detected → enable Flash Attention, set batch size=64"); explain reasoning in tooltip.
+- **Conflict Validator:** Highlight incompatible setting combinations (e.g., `ENABLE_KV_CACHE=1` + `MODEL_PARALLEL=4` on single GPU warns "KV cache sharing unsupported with tensor parallel"); link to docs explaining fix.
+- **Benchmark-Driven Recommendations:** After running `dev_test_bench.sh --bench`, TUI parses results, suggests "Increase WORKER_POOL_SIZE to 8 (detected CPU throttling at current 4)"; re-run benchmark to validate improvement.
+- **Profile Presets:** Ship curated `.env` profiles for common scenarios: "Laptop (CPU-only, low memory)", "Workstation (RTX 4090, 64GB RAM)", "Server (8xA100, NVLink)"; TUI wizard applies preset + prompts for missing values (HF_TOKEN, Redis password).
+
+**Implementation Notes:**
+- Embed small LLM (e.g., Phi-3 quantized) for local inference, or call `llm_service` endpoint
+- Parse `.env` with regex, validate against JSON schema defining constraints (min/max, dependencies)
+- Store validation rules in `deploy/configs/env_schema.json`
+- Capture `nvidia-smi`, `lscpu`, `free -h` output, pass to LLM as context for recommendations
+
+### Performance Profiling Dashboard
+*See where the hummingbird hesitates, optimize the path.*
+
+- **Real-Time Metrics:** Charted line graphs for tokens/sec, requests/sec, GPU utilization, memory usage; zoom to 1m/5m/1h/1d windows; keybind: `1`-`4` to toggle views.
+- **Hot Path Identification:** Highlight top 10 slowest functions from CPU profiler; show `self time` vs `cumulative time`; click function → jump to source file (if available locally).
+- **Memory Leak Detector:** Track Go heap growth over time; alert when RSS increases >500MB in 5 minutes without corresponding workload; suggest `GOGC` tuning or identify leaking goroutines.
+- **Comparative Benchmarking:** Load two benchmark result JSON files (e.g., before/after optimization); show side-by-side diff of latency, throughput, memory; highlight regressions in red.
+- **Energy Efficiency View:** When Honey Badger telemetry available, chart Joules/token over time; correlate with GPU clock speed and power limit; suggest undervolting or dynamic scaling policies.
+
+**Implementation Notes:**
+- Integrate Prometheus Go client, scrape metrics from `/metrics` endpoints
+- Render time-series charts with `github.com/gizak/termui` or custom TUI canvas
+- Parse `go tool pprof -top` output, format for TUI display
+- Support exporting charts as PNG/SVG via `F12` key (requires `gnuplot` or `matplotlib` backend)
+
+### Advanced Log Management
+*Filter the chirps, find the song.*
+
+- **Log Aggregation:** When cluster mode enabled, merge logs from all nodes into single stream; color-code by node (node-01=green, node-02=blue); filter `node:<name>` to isolate.
+- **Anomaly Detection:** Highlight unusual log patterns (e.g., sudden spike in `ERROR` lines, repeated `connection refused`); keybind: `A` to toggle anomaly overlay.
+- **Correlation View:** Show logs from all services involved in single request (trace ID); vertical timeline with synchronized scroll; click log line → highlight corresponding entry in other services.
+- **Log Export & Redaction:** Save filtered logs to file (`logs/export_<timestamp>.log`); auto-redact sensitive data (API keys, emails, IPs) before export; support regex-based custom redaction rules.
+- **Log Replay:** Load historical log file into TUI viewer; play back at original speed or 2x/10x; pause/resume; useful for post-mortem analysis.
+
+**Implementation Notes:**
+- Extend log viewer to accept multiple input streams (channels per node)
+- Implement LRU cache for log lines across services (keyed by trace ID)
+- Use `github.com/dlclark/regexp2` for advanced regex with backreferences (redaction)
+- Store log files compressed with `gzip` to save disk space
+
+### Security & Compliance
+*Even hummingbirds lock the nest at night.*
+
+- **TLS Certificate Manager:** List all TLS certs in `certs/` dir; show expiry dates; highlight certs expiring <30 days; button to regenerate self-signed or renew Let's Encrypt.
+- **Secret Rotation:** Detect secrets in `.env` (HF_TOKEN, Redis password, API keys); prompt to rotate every 90 days; generate new random values, update `.env`, restart affected services.
+- **Audit Log Viewer:** Show all TUI actions (start/stop stack, config changes, user logins) in chronological list; export to JSONL for SIEM integration.
+- **Role-Based Access:** Support multi-user TUI with roles (admin=full access, operator=start/stop only, viewer=read-only); authenticate via LDAP/OIDC or local password file.
+- **Compliance Reports:** Generate PDF summary of stack configuration + audit logs for SOC2/ISO27001; include checksums of binaries, list of open ports, TLS versions used.
+
+**Implementation Notes:**
+- Integrate `acme/autocert` for Let's Encrypt automation
+- Use `bcrypt` for local password hashing, `go-ldap` for directory auth
+- Append audit events to `logs/audit.jsonl` with structured fields (timestamp, user, action, result)
+- Generate PDFs with `github.com/jung-kurt/gofpdf` or invoke `wkhtmltopdf`
+
+### Developer Experience Enhancements
+*Make the hummingbird's tools joyful to wield.*
+
+- **CLI Parity:** All TUI actions available as `fluxibri stack <command>` for scripting; support `--json` output for CI/CD integration; examples: `fluxibri stack start --profile workers`, `fluxibri stack health --json | jq .healthy`.
+- **Watch Mode:** `fluxibri stack watch` continuously displays health dashboard in terminal; auto-refresh every 2s; useful for monitoring during development.
+- **Notification Hooks:** Trigger webhooks or desktop notifications on events (stack started, service crashed, GPU overheating); configure in `~/.config/fluxibri/hooks.yaml`.
+- **Plugin System:** Load custom TUI panels from `~/.config/fluxibri/plugins/*.so` (Go plugins); example: company-specific compliance checker, cost estimator.
+- **Theme Customization:** Ship 5 color themes (default, nord, dracula, solarized, gruvbox); configurable in `~/.config/fluxibri/theme.toml`; live preview in settings menu.
+- **Contextual Help:** Keybind `?` shows help overlay specific to current screen; include examples and links to docs; searchable with `/` key.
+
+**Implementation Notes:**
+- Factor TUI logic into `pkg/tui` library, expose public API for CLI commands
+- Use `github.com/spf13/cobra` for CLI structure, `--json` flag enables JSON output
+- Desktop notifications via `github.com/gen2brain/beeep` (cross-platform)
+- Go plugin system requires `CGO_ENABLED=1` and matching Go versions (document limitations)
+- Store themes as TOML with color hex codes, parse with `github.com/BurntSushi/toml`
+
+## Takeaway — TUI Evolution Path
+
+**Phase 2F (Current):** Core stack management—local start/stop, health dashboard, log viewer—delivers MLP usability.
+
+**Phase 2G (Short-term):** Distributed monitoring + K8s backend enable production deployments; AI-assisted config reduces friction for new users.
+
+**Phase 2H+ (Long-term):** Advanced debugging, performance profiling, security hardening make Fluxibri TUI a production-grade operations center—comparable to Kubernetes Dashboard or Grafana, but offline-first and integrated with the RAG workflow.
+
+**Philosophy:** Start simple (local Docker Compose), progressively enhance without breaking existing workflows. Every feature must pass "can I use this over SSH on a remote Raspberry Pi?" test—no bloat, graceful degradation when dependencies unavailable.eakeasy Fusion
 *Iridescent wings whisper of new harmonies.*
 
 - **Predictive energy duet** – feed Honey Badger solar telemetry and tariff forecasts so mode switches pre-empt power dips and swing GPU nodes online only when the flock can spare the watts.
