@@ -846,6 +846,44 @@ if (( run_prepare )); then
   "$qs_dir/prepare.sh" "${args[@]}"
 fi
 
+# GPU detection and automatic setup (after prepare phase)
+if (( run_prepare )) && [[ "${QUICKSTART_SKIP_GPU_SETUP:-0}" != "1" ]]; then
+  flux_log_info "🔍 Detecting GPU hardware..."
+  
+  # Run detection (ignore exit code, capture output)
+  gpu_info=$("$repo_root/scripts/detect_gpu.sh" 2>/dev/null || true)
+  
+  if [[ -n "$gpu_info" ]]; then
+    # Parse GPU info
+    eval "$gpu_info"
+    
+    if [[ "${GPU_VENDOR:-none}" != "none" ]]; then
+      flux_log_info "Detected ${GPU_VENDOR} GPU: ${GPU_MODEL} (driver: ${GPU_DRIVER})"
+      
+      # Get GPU-specific setup script
+      gpu_script=$("$repo_root/scripts/detect_gpu.sh" script 2>/dev/null || true)
+      
+      if [[ -n "$gpu_script" && -x "$gpu_script" ]]; then
+        flux_log_info "Running ${GPU_VENDOR} GPU setup script..."
+        
+        # Run setup script (non-blocking, user can skip if it hangs)
+        if timeout 60 "$gpu_script" 2>&1 | tee -a "${log_file:-/dev/null}"; then
+          flux_log_info "✅ ${GPU_VENDOR} GPU setup completed"
+        else
+          flux_log_warn "GPU setup timed out or failed (non-critical, continuing)"
+        fi
+      else
+        flux_log_info "ℹ️  GPU detected but setup script not yet implemented"
+        flux_log_info "   See docs/technical/guides/GPU_Auto_Detection.md for manual setup"
+      fi
+    else
+      flux_log_info "No GPU detected, using CPU-only mode"
+    fi
+  else
+    flux_log_info "GPU detection unavailable, using CPU-only mode"
+  fi
+fi
+
 run_build=0
 if (( build )); then
   if should_run_phase "$force_build" "build" "${build_sources[@]}"; then

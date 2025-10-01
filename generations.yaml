@@ -1,9 +1,0 @@
-- name: micro
-  src: unsloth/gemma-3n-E2B-it-GGUF
-  path: /fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-- name: small
-  src: TKDKid1000/phi-1_5-GGUF
-  path: /fluxibri-models/phi-1_5/phi-1_5-Q4_K_M.gguf
-- name: big
-  src: gpt2
-  path: /fluxibri-models/gpt2/gpt2.gguf
