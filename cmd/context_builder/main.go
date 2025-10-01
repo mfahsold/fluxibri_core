@@ -185,23 +185,39 @@ func buildWarpStore(cfg config, idx *Index) error {
 	}
 	logger := logging.Logger.Sugar()
 	logger.Infof("warp build enabled – embedding %d segments", len(idx.Docs))
-	emb := embedding.NewFromEnv()
+	// Prefer gRPC embedder when configured; fallback to HTTP service
+	embSel, errSel := embedding.SelectEmbedder()
 	embeds := make([][]float32, len(idx.Docs))
 	var dim int
 	for i, doc := range idx.Docs {
-		vec, err := emb.Encode(doc)
-		if err != nil {
-			return fmt.Errorf("warp embed segment %d: %w", i, err)
+		var f32 []float32
+		if errSel == nil && embSel != nil && embSel.Embed != nil {
+			vec64, err := embSel.Embed(doc)
+			if err != nil {
+				return fmt.Errorf("warp embed segment %d: %w", i, err)
+			}
+			f32 = make([]float32, len(vec64))
+			for j, v := range vec64 {
+				f32[j] = float32(v)
+			}
+		} else {
+			// fallback to HTTP env embedder (legacy path)
+			httpEmb := embedding.NewFromEnv()
+			vec, err := httpEmb.Encode(doc)
+			if err != nil {
+				return fmt.Errorf("warp embed segment %d: %w", i, err)
+			}
+			f32 = vec
 		}
-		if len(vec) == 0 {
+		if len(f32) == 0 {
 			return fmt.Errorf("warp embed segment %d returned empty vector", i)
 		}
 		if dim == 0 {
-			dim = len(vec)
-		} else if len(vec) != dim {
-			return fmt.Errorf("warp embed segment %d dimension mismatch: have %d want %d", i, len(vec), dim)
+			dim = len(f32)
+		} else if len(f32) != dim {
+			return fmt.Errorf("warp embed segment %d dimension mismatch: have %d want %d", i, len(f32), dim)
 		}
-		embeds[i] = vec
+		embeds[i] = f32
 	}
 	opts := warpstore.DefaultBuildOptions(cfg.warpPath)
 	opts.EnableMemvid = cfg.warpMemvid

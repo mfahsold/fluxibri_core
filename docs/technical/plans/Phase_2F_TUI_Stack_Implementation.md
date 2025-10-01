@@ -1,7 +1,7 @@
 ---
 title: "Phase 2F: TUI Stack Management Implementation Plan"
 summary: Detailed implementation plan for integrated stack control in the Fluxibri TUI
-updated: 2025-10-01
+updated: 2025-10-02
 ---
 
 # Phase 2F: TUI Stack Management Implementation Plan
@@ -158,6 +158,31 @@ func (c *Controller) Logs(ctx context.Context, service string, follow bool) (cha
 
 **Tests:**
 - Unit tests for each method
+
+### Chat Integration Concept (Week 2, +6 hours)
+
+**Objective:** Embed an orchestrator-backed chat surface inside the TUI without diverging from the CLI `fluxibri ask` workflow.
+
+**Scope:**
+
+- `cmd/fluxibri/tui_chat.go` *(new)* – Bubble Tea program with three panes (history, streaming output, context sources) and prompt editor with `Ctrl+Enter` submit / `Esc` focus switching.
+- `pkg/chatui/session.go` *(new)* – session cache shared with the CLI (`fluxibri ask --session`), handles persistence in `~/.fluxibri/chat_sessions.json`, trims context when tokens exceed limits.
+- `pkg/chatui/stream.go` *(new)* – wraps `pb.NewOrchestratorClient` streaming, reuses HUD batching rules to avoid redraw thrash, surfaces energy hints.
+- Menu wiring: add “Chat” entry to the TUI main menu (`tui_up.go`) that launches the chat model and returns to menu on exit.
+
+**Interaction Flow:**
+
+1. User selects **Chat** in the TUI.
+2. Chat view loads or creates a session via `pkg/chatui/session` (IDs match CLI sessions).
+3. Submitting a prompt triggers `Session.Ask`, which uses `config.LoadAll()` + `grpcutil.ClientTransportCredentials` to honor TLS/env (Refs AGENTS.md).
+4. Tokens stream into the center pane while sources populate a right-hand list. Web links expose `Ctrl+L` to copy the URL for browser follow-up.
+5. Session state (history, sources, energy metrics) persists on exit so CLI and TUI stay in sync.
+
+**Risks & Mitigations:**
+
+- *Backpressure on redraws*: throttle updates using the existing HUD batching constants (flush every N chars/ms).
+- *TLS/env drift*: direct users to `fluxibri env export` so terminals inherit the same configuration (Refs AGENTS.md).
+- *Session conflicts*: always write through the shared session store, locking by session ID to prevent concurrent writes.
 - Mock backends for isolated testing
 - Error handling scenarios
 

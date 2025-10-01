@@ -1,0 +1,84 @@
+//go:build embed_grpc
+
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package embedding
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+// newGRPCEmbedder dials a gRPC embedding service.
+func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
+	creds, err := embedClientCreds()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(creds))
+	if err != nil {
+		return nil, err
+	}
+	client := embeddingpb.NewEmbeddingClient(conn)
+	embedFn := func(text string) ([]float64, error) {
+		cctx, ccancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer ccancel()
+		resp, err := client.Encode(cctx, &embeddingpb.EmbedRequest{Text: text})
+		if err != nil {
+			return nil, err
+		}
+		out := make([]float64, len(resp.Vector))
+		for i, v := range resp.Vector {
+			out[i] = float64(v)
+		}
+		return out, nil
+	}
+	return &EnvEmbedder{Embed: embedFn, Endpoint: addr, Source: "EMBED_GRPC_ADDR"}, nil
+}
+
+func embedClientCreds() (credentials.TransportCredentials, error) {
+	if isEnabled(os.Getenv("EMBED_INSECURE")) {
+		return insecure.NewCredentials(), nil
+	}
+	ca := strings.TrimSpace(os.Getenv("EMBED_CA_FILE"))
+	cert := strings.TrimSpace(os.Getenv("EMBED_TLS_CERT"))
+	key := strings.TrimSpace(os.Getenv("EMBED_TLS_KEY"))
+
+	if ca == "" && cert == "" && key == "" {
+		return insecure.NewCredentials(), nil
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if ca != "" {
+		pem, err := os.ReadFile(ca)
+		if err != nil {
+			return nil, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("invalid CA bundle")
+		}
+		cfg.RootCAs = pool
+	}
+	if cert != "" && key != "" {
+		c, err := tls.LoadX509KeyPair(cert, key)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Certificates = []tls.Certificate{c}
+	}
+	return credentials.NewTLS(cfg), nil
+}

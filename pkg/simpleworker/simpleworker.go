@@ -238,10 +238,11 @@ func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 }
 
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
-	jobCtx := ctx
+	baseCtx := context.WithoutCancel(ctx)
+	jobCtx := baseCtx
 	var cancel context.CancelFunc
 	if j.Timeout > 0 {
-		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*jobTimeoutUnit)
+		jobCtx, cancel = context.WithTimeout(baseCtx, time.Duration(j.Timeout)*jobTimeoutUnit)
 	} else {
 		// Optional auto-scaling of job timeout based on requested max_tokens
 		// and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
@@ -265,7 +266,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				timeout = d
 			}
 		}
-		jobCtx, cancel = context.WithTimeout(ctx, timeout)
+		jobCtx, cancel = context.WithTimeout(baseCtx, timeout)
 	}
 	defer cancel()
 
@@ -481,9 +482,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				"max_retries": maxRetries,
 				"duration_ms": durationMs,
 			}
-			jobstatus.Publish(ctx, rdb, j.JobID, "RETRYING", retryFields)
+			jobstatus.Publish(baseCtx, rdb, j.JobID, "RETRYING", retryFields)
 			if payload, marshalErr := json.Marshal(retryJob); marshalErr == nil {
-				retryCtx, cancelRetry := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+				retryCtx, cancelRetry := context.WithTimeout(baseCtx, cfgpkg.RedisPubSubTimeout())
 				retryErr := rdb.XAdd(retryCtx, &redis.XAddArgs{Stream: queueName, Values: map[string]any{"data": string(payload)}}).Err()
 				cancelRetry()
 				if retryErr == nil {
@@ -526,9 +527,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			failureFields["max_retries"] = maxRetries
 		}
 		failureFields["dead_letter"] = true
-		jobstatus.Publish(ctx, rdb, j.JobID, "FAILED", failureFields)
+		jobstatus.Publish(baseCtx, rdb, j.JobID, "FAILED", failureFields)
 		errPayload, _ := json.Marshal(map[string]string{"error": err.Error()})
-		resultCtx, cancelResult := context.WithTimeout(ctx, 2*time.Second)
+		resultCtx, cancelResult := context.WithTimeout(baseCtx, 2*time.Second)
 		if pushErr := rdb.RPush(resultCtx, "result:"+j.JobID, string(errPayload)).Err(); pushErr != nil {
 			logging.Logger.Sugar().Errorf("rpush error result: %v", pushErr)
 		}
@@ -546,7 +547,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				"error", marshalErr,
 			)
 		}
-		deadCtx, cancelDead := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+		deadCtx, cancelDead := context.WithTimeout(baseCtx, cfgpkg.RedisPubSubTimeout())
 		if err := rdb.XAdd(deadCtx, &redis.XAddArgs{Stream: cfg.deadStream, Values: deadData}).Err(); err != nil {
 			logging.Logger.Sugar().Errorw("dead-letter enqueue failed",
 				"job_id", j.JobID,
@@ -563,7 +564,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	// use the parent context so the partial result is stored even when the
 	// job times out
-	saveCtx, cancelSave := context.WithTimeout(ctx, 2*time.Second)
+	saveCtx, cancelSave := context.WithTimeout(baseCtx, 2*time.Second)
 	defer cancelSave()
 	if err := rdb.RPush(saveCtx, "result:"+j.JobID, string(res)).Err(); err != nil {
 		logging.Logger.Sugar().Errorf("rpush: %v", err)
@@ -588,7 +589,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	if maxRetries > 0 {
 		completedFields["max_retries"] = maxRetries
 	}
-	jobstatus.Publish(ctx, rdb, j.JobID, "COMPLETED", completedFields)
+	jobstatus.Publish(baseCtx, rdb, j.JobID, "COMPLETED", completedFields)
 }
 
 // Run starts the worker loop with the given options.
