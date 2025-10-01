@@ -566,7 +566,7 @@ if (( delegate )); then
       flux_log_info "Launching Dev Container (devcontainer up)"
       if devcontainer up --workspace-folder "$(qs_repo_root)"; then
         # Always install prerequisites first inside the container to ensure cmake/compilers are present
-        if ! devcontainer exec --workspace-folder "$(qs_repo_root)" bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else go run ./cmd/fluxibri install --yes; fi"; then
+        if ! devcontainer exec --workspace-folder "$(qs_repo_root)" bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else ${go_run_flux_cmd_str} install --yes; fi"; then
           flux_log_warn "CLI install inside Dev Container failed; builds may fail"
         fi
         if (( ${do_launch:-0} )); then
@@ -594,7 +594,7 @@ if (( delegate )); then
       if (( do_launch )); then
         flux_log_info "Installing prerequisites via CLI, then 'make build test', then launching TUI"
         "$bootstrap_dir/install_system_prereqs.sh" || true
-        if ! bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else go run ./cmd/fluxibri install --yes; fi"; then
+        if ! bash -lc "if [ -x ./fluxibri ]; then ./fluxibri install --yes; else ${go_run_flux_cmd_str} install --yes; fi"; then
           flux_log_warn "CLI install failed; proceeding to build"
         fi
         make build test || flux_die "Make build/test failed"
@@ -627,6 +627,11 @@ if [[ "${QUICKSTART_LOG:-1}" == "1" ]]; then
 fi
 
 repo_root="$(qs_repo_root)"
+
+qs_prepare_go_run_flux_cmd
+go_run_flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}")
+go_run_flux_cmd_str=$(printf '%q ' "${QS_GO_RUN_FLUX_CMD[@]}")
+go_run_flux_cmd_str=${go_run_flux_cmd_str% }
 
 flux_load_dotenv "$repo_root/.env"
 flux_load_dotenv "$repo_root/.env.local"

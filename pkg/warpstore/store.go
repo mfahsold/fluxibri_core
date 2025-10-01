@@ -84,6 +84,18 @@ type Store struct {
 	tree *contexttree.HierarchicalContext
 }
 
+// IsLoaded reports whether the store is ready to serve queries.
+// A store is considered loaded when the context tree and Y index are populated.
+func (s *Store) IsLoaded() bool {
+	if s == nil {
+		return false
+	}
+	if s.tree == nil || len(s.indexY) == 0 {
+		return false
+	}
+	return true
+}
+
 // LastTau returns the most recently applied refinement threshold (τ)
 // captured during the last retrieval/refinement pass. This accessor exists
 // so integration layers (e.g., retriever backends) can surface tau in energy

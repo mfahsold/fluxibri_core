@@ -6,6 +6,7 @@ package retriever
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -109,16 +110,18 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
-	if embedFn, endpoint := embedding.EmbedderFromEnv(); embedFn != nil {
-		logging.Logger.Sugar().Infof("memvid embedding via %s", endpoint)
-		store.SetEmbedder(embedFn)
-	} else if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+	if embedder, err := embedding.SelectEnvEmbedder(); err == nil {
+		logging.Logger.Sugar().Infof("memvid embedding via %s (%s)", embedder.Endpoint, embedder.Source)
+		store.SetEmbedder(embedder.Embed)
+	} else if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		svc, err := llmservice.NewFromEnv("")
 		if err == nil {
 			store.SetEmbedder(svc.Embed)
 		} else {
 			logging.Logger.Sugar().Errorf("memvid embedder init: %v", err)
 		}
+	} else if err != nil && !errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
+		logging.Logger.Sugar().Errorf("memvid embedder init: %v", err)
 	}
 	if _, err := os.Stat(vpath); err == nil {
 		if err := store.Load(); err != nil {

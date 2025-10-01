@@ -653,9 +653,12 @@ maybe_download_models() {
   report_model_gaps
 }
 
+qs_prepare_go_run_flux_cmd
+go_run_flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}")
+
 flux_cmd=("./fluxibri")
 if [[ ! -x ./fluxibri ]]; then
-  flux_cmd=(go run ./cmd/fluxibri)
+  flux_cmd=("${go_run_flux_cmd[@]}")
 fi
 
 maybe_download_models
@@ -664,16 +667,16 @@ if (( skip_checks == 0 )); then
   if ! "${flux_cmd[@]}" check --strict -v; then
     status=$?
     if (( status == 139 )) && [[ "${flux_cmd[0]}" == "./fluxibri" ]]; then
-      flux_log_warn "'fluxibri check --strict -v' crashed (signal 11). Falling back to a fresh 'go run ./cmd/fluxibri check --strict -v'."
-      go_bin="$(qs_go_bin)"
-      if ! "$go_bin" run ./cmd/fluxibri check --strict -v; then
+      fallback_cmd="${go_run_flux_cmd[*]}"
+      flux_log_warn "'fluxibri check --strict -v' crashed (signal 11). Falling back to a fresh '${fallback_cmd} check --strict -v'."
+      if ! "${go_run_flux_cmd[@]}" check --strict -v; then
         if (( with_install )); then
           flux_log_info "Attempting to auto-install missing prerequisites via 'fluxibri install --yes' …"
-          if ! "$go_bin" run ./cmd/fluxibri install --yes -v; then
+          if ! "${go_run_flux_cmd[@]}" install --yes -v; then
             flux_log_warn "Automatic install failed. See above for errors and rerun './fluxibri install --yes' manually."
           fi
           # Re-run the strict check to confirm
-          if ! "$go_bin" run ./cmd/fluxibri check --strict -v; then
+          if ! "${go_run_flux_cmd[@]}" check --strict -v; then
             flux_log_warn "Prerequisite check still failing after install. You may need to restart your shell (docker group) or start Docker."
           else
             flux_log_info "Prerequisite check succeeded after install."

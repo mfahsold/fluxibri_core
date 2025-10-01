@@ -1,13 +1,15 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-01
+updated: 2025-10-02
 ---
 
 ## Changelog
 
 ## [Unreleased]
 
+- Changed: Centralized phi-mini embedder selection via `SelectEnvEmbedder`, aligning warp and memvid backends on shared error handling and adding regression tests for model path normalization. (pkg/embedding/phi_mini.go, pkg/retriever/service.go, pkg/retriever/warp_backend.go, pkg/warpstore/store.go, pkg/warpstore/store_test.go, pkg/config/model_paths_test.go) (Refs AGENTS.md)
+- Changed: Quickstart build and go-run fallbacks now reuse dynamic build tag collection so warp-specific code is always compiled, covering doctor delegation, prepare, smoke harness, and build phases. (scripts/bootstrap/quickstart.sh, scripts/quickstart/common.sh, scripts/quickstart/build.sh, scripts/quickstart/prepare.sh, scripts/quickstart/test_smoke.sh) (Refs AGENTS.md)
 - Changed: CLI `fluxibri ask` and `fluxibri cline bridge` now prefer `ORCHESTRATOR_ADDR` and auto‑detect the Dev Up dynamic orchestrator port from `logs/devup_state.json` when set. This avoids connecting to stale listeners on `localhost:9000` and fixes Internal errors when multiple orchestrators were started. (cmd/fluxibri/main.go) (Refs AGENTS.md)
 
 - Fixed: Prevent empty Ask answers by enqueueing a sane default `max_tokens` from the orchestrator when callers don’t specify one. Workers now generate up to `LLM_DEFAULT_MAX_TOKENS` tokens by default instead of backend defaults that could terminate early. (pkg/orchestrator/server.go) (Refs AGENTS.md)

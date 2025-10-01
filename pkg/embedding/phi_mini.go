@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,20 +45,56 @@ func NewFromEnv() *Service {
 	return NewPhiMini(url)
 }
 
-// EmbedderFromEnv returns a phi-mini Embed function when either
+// ErrEnvEmbedderUnavailable indicates that no environment-driven embedding
+// endpoint is configured.
+var ErrEnvEmbedderUnavailable = errors.New("embedding service unavailable; set WARP_EMBED_ENDPOINT or PHI_MINI_ENDPOINT")
+
+// EnvEmbedder represents an embedding provider that originates from
+// environment configuration.
+type EnvEmbedder struct {
+	// Embed performs the embedding request.
+	Embed func(string) ([]float64, error)
+	// Endpoint is the resolved HTTP endpoint.
+	Endpoint string
+	// Source records which environment variable produced the endpoint.
+	Source string
+}
+
+// SelectEnvEmbedder returns an embedding provider when either
 // WARP_EMBED_ENDPOINT or PHI_MINI_ENDPOINT is configured. The first non-empty
-// endpoint wins and the helper returns nil when neither is set so callers can
-// skip embedding gracefully.
-func EmbedderFromEnv() (func(string) ([]float64, error), string) {
+// endpoint wins. When neither variable is set the function returns
+// ErrEnvEmbedderUnavailable so callers can propagate a consistent diagnostic.
+func SelectEnvEmbedder() (*EnvEmbedder, error) {
 	endpoint := strings.TrimSpace(os.Getenv("WARP_EMBED_ENDPOINT"))
+	source := "WARP_EMBED_ENDPOINT"
 	if endpoint == "" {
 		endpoint = strings.TrimSpace(os.Getenv("PHI_MINI_ENDPOINT"))
+		source = "PHI_MINI_ENDPOINT"
 	}
 	if endpoint == "" {
+		return nil, ErrEnvEmbedderUnavailable
+	}
+
+	svc := NewPhiMini(endpoint)
+	return &EnvEmbedder{
+		Embed:    svc.Embed,
+		Endpoint: svc.endpoint,
+		Source:   source,
+	}, nil
+}
+
+// EmbedderFromEnv is retained for compatibility; prefer SelectEnvEmbedder for
+// richer diagnostics. The helper returns a nil function when no endpoint is
+// configured.
+func EmbedderFromEnv() (func(string) ([]float64, error), string) {
+	embedder, err := SelectEnvEmbedder()
+	if err != nil {
 		return nil, ""
 	}
-	svc := NewPhiMini(endpoint)
-	return svc.Embed, svc.endpoint
+	if embedder == nil {
+		return nil, ""
+	}
+	return embedder.Embed, embedder.Endpoint
 }
 
 // Encode returns the embedding vector for text.

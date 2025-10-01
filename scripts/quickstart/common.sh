@@ -65,6 +65,35 @@ qs_go_bin() {
   printf '%s\n' "${GO_BINARY:-go}"
 }
 
+qs_collect_build_tags() {
+  if [[ -n "${QS_BUILD_TAGS_CACHE:-}" ]]; then
+    printf '%s\n' "$QS_BUILD_TAGS_CACHE"
+    return 0
+  fi
+  local go_bin tags
+  go_bin="$(qs_go_bin)"
+  if ! tags=$("$go_bin" run ./cmd/build_tags); then
+    return 1
+  fi
+  QS_BUILD_TAGS_CACHE="$tags"
+  printf '%s\n' "$QS_BUILD_TAGS_CACHE"
+}
+
+qs_prepare_go_run_flux_cmd() {
+  local go_bin
+  go_bin="$(qs_go_bin)"
+  QS_GO_RUN_FLUX_CMD=()
+  QS_GO_RUN_FLUX_CMD+=("$go_bin" "run")
+  if tags="$(qs_collect_build_tags)"; then
+    if [[ -n "$tags" ]]; then
+      QS_GO_RUN_FLUX_CMD+=(-tags "$tags")
+    fi
+  else
+    flux_log_warn "Unable to collect build tags; continuing without dynamic tags"
+  fi
+  QS_GO_RUN_FLUX_CMD+=(./cmd/fluxibri)
+}
+
 qs_up_to_date() {
   local bin="$1"; shift || true
   [[ -x "$bin" ]] || return 1
