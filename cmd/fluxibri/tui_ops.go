@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -429,9 +428,8 @@ func runSelfCheckTUI() error {
 
 // runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
 func runDevUpTUI() error {
-	// On Go 1.25 some terminals/toolchains exhibit instability in ANSI rendering.
-	// Provide an automatic plain fallback unless explicitly disabled.
-	if os.Getenv("FLUXIBRI_TUI_PLAIN") == "1" || strings.HasPrefix(strings.ToLower(runtime.Version()), "go1.25") {
+	// Keep a manual escape hatch for plain logging when needed.
+	if os.Getenv("FLUXIBRI_TUI_PLAIN") == "1" {
 		fmt.Println("Dev Up (plain mode) — press Ctrl+C to stop")
 		exe := os.Args[0]
 		c := exec.Command(exe, "dev-up")

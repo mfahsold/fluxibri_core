@@ -42,18 +42,18 @@ type dashboard struct {
 	docsMu   sync.Mutex
 	lastDocs []*pb.Document
 
-	metricsMu    sync.Mutex
-	lastLatency  time.Duration
-	lastTokens   int
-	lastSession  string
-	warpStats    *warpstore.Stats
-	gpuInfo      gpuInfo
-	lastUpdated  time.Time
+	metricsMu   sync.Mutex
+	lastLatency time.Duration
+	lastTokens  int
+	lastSession string
+	warpStats   *warpstore.Stats
+	gpuInfo     gpuInfo
+	lastUpdated time.Time
 
-	devMu   sync.Mutex
-	devCmd  *exec.Cmd
-	cancel  context.CancelFunc
-	logsWG  sync.WaitGroup
+	devMu  sync.Mutex
+	devCmd *exec.Cmd
+	cancel context.CancelFunc
+	logsWG sync.WaitGroup
 }
 
 type gpuInfo struct {
@@ -160,10 +160,10 @@ func (d *dashboard) handleKey(event *tcell.EventKey) *tcell.EventKey {
 		}()
 		return nil
 	case tcell.KeyCtrlS:
-		go d.startDevUpProcess
+		go d.startDevUpProcess()
 		return nil
 	case tcell.KeyCtrlX:
-		go d.stopDevUpProcess
+		go d.stopDevUpProcess()
 		return nil
 	}
 	return event
@@ -408,7 +408,7 @@ func (d *dashboard) refreshMetricsTable() {
 	warpValue := "(not built)"
 	if d.warpStats != nil {
 		video, segments, index := warpstore.DerivedPaths(d.warpStats.MetaPath)
-		warpValue = fmt.Sprintf("Docs: %d  Mode: %s", d.warpStats.DocumentCount, fallback(d.warpStats.YIndexMode, "linear"))
+		warpValue = fmt.Sprintf("Docs: %d  Mode: %s", d.warpStats.DocumentCount, fallbackString(d.warpStats.YIndexMode, "linear"))
 		d.metricsTable.SetCell(1, 0, tview.NewTableCell("Warp artefacts").SetAttributes(tcell.AttrBold))
 		d.metricsTable.SetCell(1, 1, tview.NewTableCell(strings.Join(filterNonEmpty([]string{
 			fmt.Sprintf("meta=%s", shortenPath(d.warpStats.MetaPath)),
@@ -445,7 +445,7 @@ func (d *dashboard) refreshMetricsTable() {
 	}
 	set(3, "Last latency", latency)
 	set(4, "Last answer tokens", fmt.Sprintf("%d", d.lastTokens))
-	set(5, "Active session", fallback(d.lastSession, "(new each ask)"))
+	set(5, "Active session", fallbackString(d.lastSession, "(new each ask)"))
 	set(6, "Last refresh", time.Now().Format(time.RFC3339))
 }
 
@@ -534,9 +534,8 @@ func (d *dashboard) stopDevUpProcess() {
 	_ = cmd.Process.Signal(os.Interrupt)
 	go func() {
 		d.logsWG.Wait()
-		cmd.Process.Kill()
-	}
-	return
+		_ = cmd.Process.Kill()
+	}()
 }
 
 func (d *dashboard) streamLogs(r io.Reader, label string) {
@@ -554,7 +553,7 @@ func (d *dashboard) streamLogs(r io.Reader, label string) {
 	}
 }
 
-func fallback(value, def string) string {
+func fallbackString(value, def string) string {
 	if strings.TrimSpace(value) == "" {
 		return def
 	}

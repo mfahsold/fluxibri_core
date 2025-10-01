@@ -239,7 +239,10 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `CTX_STORE`         | Retrieval backend preference (tries `warp` → `memvid` → `redissearch`; set `redissearch` to opt out) |
 | `CTX_INDEX_REDIS`   | Push snippets into RediSearch when running `context_builder` (`1` to enable) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
-| `WARP_PATH`         | Location of the Warp metadata file (default `<CTX_PERSIST_PATH without extension>.warp.gob`)       |
+| `WARP_STORE_PATH`   | Location of the Warp metadata file (default `<CTX_PERSIST_PATH>` with `.warp.gob` suffix). Alias: `WARP_PATH`. |
+| `WARP_MEMVID_PATH`  | Path to the MP4 container holding Cb/Cr residuals. Derived automatically from `WARP_STORE_PATH`. |
+| `WARP_SEGMENT_DIR`  | Directory where residual video segments and thumbnails are staged. Auto-derived. |
+| `WARP_Y_INDEX_PATH` | Binary dump of the 1‑D Y index; used for warm restarts and diagnostics. Auto-derived. |
 | `WARP_DISABLE_MEMVID` | Set to `1` to skip Memvid video encoding and keep residuals in-memory (useful in CI) |
 | `WARP_WARM_CACHE`   | Warm-load residuals into RAM during build (`1` to enable)                                   |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
@@ -271,7 +274,7 @@ With `--strict` the command returns an error like `'ffmpeg' not found` so CI job
 system. The import script and Go services read from this location.
 
 If `CTX_STORE` is blank or set to `warp`, the retriever now prefers the Warp-Core
-store. It first attempts to load `WARP_PATH` (default `<CTX_PERSIST_PATH>.warp.gob`).
+store. It first attempts to load `WARP_STORE_PATH` / `WARP_PATH` (default `<CTX_PERSIST_PATH>.warp.gob`). `config.LoadAll()` now auto-populates `WARP_STORE_PATH`, `WARP_MEMVID_PATH`, `WARP_SEGMENT_DIR`, and `WARP_Y_INDEX_PATH` so all tooling shares a consistent view of the store layout.
 When the build was compiled without the `warp_core` tag or the metadata is missing,
 the service automatically falls back to Memvid and, finally, RediSearch.
 
@@ -358,8 +361,9 @@ When `CTX_STORE=warp`, Dev Up prefers a local gRPC embedding service. If none is
 | `EMBED_CA_FILE`    | Path to a CA bundle for verifying the server certificate. Optional; defaults to system roots when unset. |
 | `EMBED_TLS_CERT`   | Client TLS certificate for mutual TLS, when required by the server. Optional. |
 | `EMBED_TLS_KEY`    | Private key matching `EMBED_TLS_CERT`. Optional. |
+| `EMBED_ONNX_MODEL` | Optional override for the ONNX embedding model used by `cmd/embed_server` (defaults to `ONNX_MODEL_PATH`). |
 
-The embedding server (`cmd/embed_server`, behind the `embed_grpc` tag) also accepts `--addr`, `--insecure`, `--ca`, `--cert`, and `--key` flags. In development, `--insecure` is used by default.
+The embedding server (`cmd/embed_server`, behind the `embed_grpc` tag) also accepts `--addr`, `--insecure`, `--ca`, `--cert`, `--key`, and `--model` flags. In development, `--insecure` is used by default. When compiled with the `onnx` tag, `--model` (or `EMBED_ONNX_MODEL` / `ONNX_MODEL_PATH`) selects the ONNX Runtime model used for SnapDragon/ARM64 deployments.
 
 ## Voice worker
 
