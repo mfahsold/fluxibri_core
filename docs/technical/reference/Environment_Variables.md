@@ -101,9 +101,11 @@ HF_HUB_OFFLINE=false              # Offline mode
 CTX_STORE=warp                     # redis, memvid, warp, hybrid
 
 # Store Configuration
-WARP_STORE_PATH=context_builder/warp.gob
+WARP_STORE_PATH=context_builder/warp.gob  # Primary Warp metadata file (auto-derived).
+WARP_MEMVID_PATH=context_builder/warp.mp4 # Residual video container (auto-derived).
+WARP_SEGMENT_DIR=context_builder/warp_segments  # Residual segment directory (auto-derived).
+WARP_Y_INDEX_PATH=context_builder/warp.y.bin    # Serialized Y-index snapshot (auto-derived).
 WARP_MP4_ENABLED=true              # Enable MemVid MP4 storage for residuals
-WARP_MP4_PATH=context_builder/warp.mp4
 
 # Index Configuration
 WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
@@ -146,6 +148,17 @@ MEMVID_INTRA_ONLY=true             # Intra-only frames for random access
 WARP_CACHE_TTL=30m                 # Residual cache TTL
 WARP_CACHE_SIZE_MB=512             # Maximum cache size in MB
 WARP_WARM_CACHE=true               # Warm cache on startup
+
+### Embedding Service
+
+```bash
+EMBED_GRPC_ADDR=127.0.0.1:8125     # Preferred gRPC embedding endpoint
+EMBED_INSECURE=1                   # Disable TLS (development default)
+EMBED_CA_FILE=certs/embed_ca.crt   # CA bundle for TLS verification
+EMBED_TLS_CERT=certs/embed.crt     # Client certificate when mutual TLS is required
+EMBED_TLS_KEY=certs/embed.key      # Client key for mutual TLS
+EMBED_ONNX_MODEL=${ONNX_MODEL_PATH}  # Override ONNX embedding model consumed by cmd/embed_server
+```
 
 # Energy Management
 ENERGY_MODE=balanced               # eco, balanced, performance, custom

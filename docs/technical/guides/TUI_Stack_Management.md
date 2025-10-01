@@ -534,6 +534,16 @@ ls -la scripts/setup_*_*.sh
 - [Dev Testing & Benchmarking](Dev_Testing_Benchmarking.md) - Performance validation
 - [Common Commands](CommonCommands.md) - CLI reference
 
+## Dashboard Overview
+
+The current Dev Up dashboard splits the screen into three regions:
+
+- **Chat panel** (left): streams `fluxibri ask` responses and accepts new prompts via the input line (`Enter` to send).
+- **Context navigator** (right): lists retrieved documents and lets you inspect their metadata/snippets.
+- **System metrics** (bottom): shows Warp-Core artefact paths, GPU detection results, and the last query latency/token count. Use `Ctrl+R` to refresh.
+
+Quick keys: `Ctrl+S` start `dev-up`, `Ctrl+X` stop it, `Ctrl+R` refresh metrics, `Ctrl+C` exit the dashboard.
+
 ## Summary
 
 The TUI provides a unified interface for:

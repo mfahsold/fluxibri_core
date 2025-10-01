@@ -112,71 +112,59 @@ detect_gpu() {
             fi
             case "$ven_id" in
                 0x10de)
-                    vendor="nvidia"; type="discrete"; driver="nvidia"
+                    vendor="nvidia"; type="discrete"; driver=${driver:-"nvidia"}
                     ;;
                 0x1002|0x1022)
-                    vendor="amd"; type="discrete"; driver="amdgpu"
+                    vendor="amd"; type="discrete"; driver=${driver:-"amdgpu"}
                     ;;
                 0x8086)
-                    vendor="intel"; type="integrated"; driver="i915"
+                    vendor="intel"; type="integrated"; driver=${driver:-"i915"}
                     ;;
                 0x13b5)
-                    vendor="arm"; type="integrated"; driver="mali"
+                    vendor="arm"; type="integrated"; driver=${driver:-"mali"}
                     ;;
                 0x5143)
-                    vendor="qualcomm"; type="integrated"; driver="adreno"
-                    ;;
-                *)
-                    continue
+                    vendor="qualcomm"; type="integrated"; driver=${driver:-"adreno"}
                     ;;
             esac
-            if [[ -z "$model" ]]; then
-                if [[ -f "$dev/device" ]]; then
+            if [[ -z "$vendor" && -f "$dev/modalias" ]]; then
+                local alias
+                alias=$(cat "$dev/modalias" 2>/dev/null)
+                case "$alias" in
+                    *qcom,*)
+                        vendor="qualcomm"; type="integrated"; driver=${driver:-"adreno"}; model=${alias##*,}
+                        ;;
+                    *arm,*)
+                        vendor="arm"; type="integrated"; driver=${driver:-"mali"}; model=${alias##*,}
+                        ;;
+                    *intel,*)
+                        vendor="intel"; type="integrated"; driver=${driver:-"i915"}; model=${alias##*,}
+                        ;;
+                esac
+            fi
+            if [[ -n "$vendor" ]]; then
+                if [[ -z "$model" && -f "$dev/device" ]]; then
                     local device_id
                     device_id=$(cat "$dev/device" 2>/dev/null)
                     model="pci:${device_id#0x}"
                 fi
                 if [[ -f "$dev/uevent" ]]; then
-                    local label
-                    label=$(grep '^MODEL=' "$dev/uevent" 2>/dev/null | cut -d= -f2)
-                    if [[ -z "$label" ]]; then
-                        label=$(grep '^PRODUCT_NAME=' "$dev/uevent" 2>/dev/null | cut -d= -f2)
+                    local label_line=""
+                    label_line=$(grep '^MODEL=' "$dev/uevent" 2>/dev/null || true)
+                    if [[ -z "$label_line" ]]; then
+                        label_line=$(grep '^PRODUCT_NAME=' "$dev/uevent" 2>/dev/null || true)
                     fi
-                    if [[ -n "$label" ]]; then
-                        model="$label"
+                    if [[ -n "$label_line" ]]; then
+                        model=${label_line#*=}
                     fi
-                    local drv
-                    drv=$(grep '^DRIVER=' "$dev/uevent" 2>/dev/null | cut -d= -f2)
-                    if [[ -n "$drv" ]]; then
-                        driver="$drv"
+                    local drv_line=""
+                    drv_line=$(grep '^DRIVER=' "$dev/uevent" 2>/dev/null || true)
+                    if [[ -n "$drv_line" ]]; then
+                        driver=${drv_line#*=}
                     fi
                 fi
-                if [[ -f "$dev/modalias" && -z "$vendor" ]]; then
-                    local alias
-                    alias=$(cat "$dev/modalias" 2>/dev/null)
-                    case "$alias" in
-                        *qcom,*)
-                            vendor="qualcomm"
-                            type="integrated"
-                            driver=${driver:-"adreno"}
-                            model=${alias##*,}
-                            ;;
-                        *arm,*)
-                            vendor="arm"
-                            type="integrated"
-                            driver=${driver:-"mali"}
-                            model=${alias##*,}
-                            ;;
-                        *intel,*)
-                            vendor="intel"
-                            type="integrated"
-                            driver=${driver:-"i915"}
-                            model=${alias##*,}
-                            ;;
-                    esac
-                fi
+                break
             fi
-            break
         done
     fi
 
