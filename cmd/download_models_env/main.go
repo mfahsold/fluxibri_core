@@ -114,6 +114,7 @@ func run(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
+	config.NormalizeModelEnv()
 	found := false
 	for _, p := range pairs {
 		if envPath(p.repoVar) == "" {

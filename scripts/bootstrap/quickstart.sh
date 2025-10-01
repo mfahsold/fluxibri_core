@@ -180,40 +180,15 @@ if [[ -z "${delegate}" ]]; then
 fi
 
 normalize_model_env() {
-  local -a touched=()
-  local var
-  local raw
-  local fixed
-  local cleaned
-  local changed
-  local -a candidates=(MODEL_CACHE PHI3_PATH MISTRAL_PATH MICRO_PATH SMALL_MODEL_PATH MICRO_MODEL_PATH BIG_MODEL_PATH ONNX_MODEL_PATH CTX_STORE)
-  for var in "${candidates[@]}"; do
-    raw="${!var:-}"
-    [[ -z "$raw" ]] && continue
-    cleaned="$raw"
-    changed=0
-    if [[ ${#cleaned} -gt 1 && ${cleaned:0:1} == '"' && ${cleaned: -1} == '"' ]]; then
-      cleaned=${cleaned:1:-1}
-    elif [[ ${#cleaned} -gt 1 && ${cleaned:0:1} == "'" && ${cleaned: -1} == "'" ]]; then
-      cleaned=${cleaned:1:-1}
-    fi
-    if [[ "$cleaned" != "$raw" ]]; then
-      export "$var=$cleaned"
-      raw="$cleaned"
-      changed=1
-    fi
-    # Values copied from .env without expansion look like /fluxibri-models/...
-    if [[ "$raw" == /fluxibri-models* ]]; then
-      fixed="$HOME$raw"
-      if [[ -n "$fixed" ]]; then
-        export "$var=$fixed"
-        changed=1
-      fi
-    fi
-    (( changed )) && touched+=("$var")
-  done
-  if (( ${#touched[@]} )); then
-    flux_log_info "Normalized model environment variables: ${touched[*]}"
+  local root="$(qs_repo_root)"
+  local go_bin="$(qs_go_bin)"
+  local exports
+  if ! exports=$(cd "$root" && "$go_bin" run ./cmd/model_env_normalize --export); then
+    flux_log_warn "Model environment normalization failed"
+    return
+  fi
+  if [[ -n "$exports" ]]; then
+    eval "$exports"
   fi
 }
 
