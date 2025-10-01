@@ -169,6 +169,7 @@ type Options struct {
 	BraveEndpoint         string
 	SearxEndpoint         string
 	SearxAPIKey           string
+	SearxFallbacks        []string
 	DefaultTier           string
 	ArchiveTTL            time.Duration
 	ArchiveMaxDocs        int

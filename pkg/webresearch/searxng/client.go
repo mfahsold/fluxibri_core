@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 )
@@ -26,27 +27,97 @@ type HTTPClient interface {
 
 // Client implements webresearch.SearchProvider for SearxNG.
 type Client struct {
-	Endpoint string
-	APIKey   string
-	HTTP     HTTPClient
+	Endpoint  string
+	APIKey    string
+	HTTP      HTTPClient
+	Fallbacks []string
+	// AttemptTimeout bounds each outbound HTTP request when the caller context
+	// does not already define a deadline. Defaults to 5s when unset.
+	AttemptTimeout time.Duration
 }
 
 // Name returns a human readable provider identifier for diagnostics.
 func (c *Client) Name() string { return "searxng" }
 
-// Search queries the configured SearxNG instance.
+// Search queries the configured SearxNG instance and transparently falls back
+// to secondary endpoints when the primary is unreachable.
 func (c *Client) Search(ctx context.Context, query string, opts webresearch.SearchOpts) ([]webresearch.SearchResult, error) {
 	if strings.TrimSpace(query) == "" {
 		return nil, errors.New("searxng: query must not be empty")
 	}
-	if strings.TrimSpace(c.Endpoint) == "" {
-		return nil, errors.New("searxng: missing endpoint")
+	endpoints := c.uniqueEndpoints()
+	if len(endpoints) == 0 {
+		return nil, errors.New("searxng: no endpoints configured")
 	}
-	endpoint, err := urlpkg.Parse(c.Endpoint)
+
+	attemptTimeout := c.AttemptTimeout
+	if attemptTimeout <= 0 {
+		attemptTimeout = 5 * time.Second
+	}
+
+	var lastErr error
+	for idx, endpoint := range endpoints {
+		res, err := c.searchEndpoint(ctx, endpoint, query, opts, attemptTimeout)
+		if err != nil {
+			lastErr = err
+			logFields := []any{"provider", "searxng", "endpoint", endpoint, "attempt", idx + 1}
+			if err != nil {
+				logFields = append(logFields, "error", err.Error())
+			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				logging.Logger.Sugar().Infow("webresearch searx attempt cancelled", logFields...)
+			} else {
+				logging.Logger.Sugar().Warnw("webresearch searx attempt failed", logFields...)
+			}
+			continue
+		}
+		if idx > 0 {
+			logging.Logger.Sugar().Infow("webresearch searx failover succeeded", "provider", "searxng", "endpoint", endpoint, "attempt", idx+1)
+		}
+		// Cache the successful endpoint so subsequent queries reuse it first.
+		c.Endpoint = endpoint
+		return res, nil
+	}
+
+	if lastErr == nil {
+		return nil, errors.New("searxng: all endpoints failed")
+	}
+	logging.Logger.Sugar().Errorw("webresearch searx exhausted endpoints", "provider", "searxng", "error", lastErr.Error(), "attempts", len(endpoints))
+	return nil, fmt.Errorf("searxng: all endpoints failed: %w", lastErr)
+}
+
+func (c *Client) uniqueEndpoints() []string {
+	list := make([]string, 0, 1+len(c.Fallbacks))
+	if s := strings.TrimSpace(c.Endpoint); s != "" {
+		list = append(list, s)
+	}
+	for _, fb := range c.Fallbacks {
+		if s := strings.TrimSpace(fb); s != "" {
+			list = append(list, s)
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(list))
+	uniq := make([]string, 0, len(list))
+	for _, ep := range list {
+		key := strings.ToLower(ep)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		uniq = append(uniq, ep)
+	}
+	return uniq
+}
+
+func (c *Client) searchEndpoint(ctx context.Context, endpoint, query string, opts webresearch.SearchOpts, attemptTimeout time.Duration) ([]webresearch.SearchResult, error) {
+	parsed, err := urlpkg.Parse(endpoint)
 	if err != nil {
 		return nil, fmt.Errorf("searxng: parse endpoint: %w", err)
 	}
-	values := endpoint.Query()
+	values := parsed.Query()
 	values.Set("q", query)
 	values.Set("format", "json")
 	values.Set("safesearch", "1")
@@ -62,9 +133,13 @@ func (c *Client) Search(ctx context.Context, query string, opts webresearch.Sear
 	if opts.Country != "" {
 		values.Set("country", opts.Country)
 	}
-	endpoint.RawQuery = values.Encode()
+	parsed.RawQuery = values.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	reqCtx, cancel := augmentContext(ctx, attemptTimeout)
+	if cancel != nil {
+		defer cancel()
+	}
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("searxng: build request: %w", err)
 	}
@@ -92,6 +167,20 @@ func (c *Client) Search(ctx context.Context, query string, opts webresearch.Sear
 		return nil, fmt.Errorf("searxng: decode response: %w", err)
 	}
 	return payload.toResults(), nil
+}
+
+func augmentContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout <= 0 {
+		return ctx, nil
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		attemptDeadline := time.Now().Add(timeout)
+		if attemptDeadline.After(deadline) {
+			return context.WithDeadline(ctx, deadline)
+		}
+		return context.WithDeadline(ctx, attemptDeadline)
+	}
+	return context.WithTimeout(ctx, timeout)
 }
 
 type response struct {

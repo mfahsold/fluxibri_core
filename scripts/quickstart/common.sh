@@ -147,6 +147,10 @@ qs_llama_artifacts_ready() {
 # Sets QS_PHI_STUB_PID and exports PHI_MINI_ENDPOINT/WARP_EMBED_ENDPOINT on success.
 # Note: Internal system communication should use gRPC; this HTTP stub is limited to local dev.
 qs_maybe_start_phi_stub() {
+  # If a gRPC embedding address is configured, do not start the HTTP stub
+  if [[ -n "${EMBED_GRPC_ADDR:-}" ]]; then
+    return 0
+  fi
   local store="${CTX_STORE:-}"
   store="${store,,}"
   local disable="${PHI_MINI_STUB_DISABLE:-}"

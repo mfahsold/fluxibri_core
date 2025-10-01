@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/ranker"
@@ -537,6 +538,18 @@ func (r *DefaultResearcher) recordFailure(label string, err error) {
 		}
 		metrics.WebResearchProviderHealth.WithLabelValues(label).Set(value)
 	}
+
+	logFields := []any{"provider", label, "consecutive", state.consecutive}
+	if state.lastError != "" {
+		logFields = append(logFields, "error", state.lastError)
+	}
+	if state.consecutive == 1 {
+		logging.Logger.Sugar().Warnw("webresearch provider failure", logFields...)
+	}
+	if state.consecutive == providerFailureThreshold {
+		cooldown := time.Until(state.cooldownUntil).Seconds()
+		logging.Logger.Sugar().Errorw("webresearch provider entering cooldown", append(logFields, "cooldown_seconds", cooldown)...)
+	}
 }
 
 func (r *DefaultResearcher) recordSuccess(label string) {
@@ -547,11 +560,15 @@ func (r *DefaultResearcher) recordSuccess(label string) {
 		state = &providerState{}
 		r.providerState[label] = state
 	}
+	previousFailures := state.consecutive
 	state.consecutive = 0
 	state.cooldownUntil = time.Time{}
 	state.lastSuccess = time.Now()
 	if metrics.WebResearchProviderHealth != nil {
 		metrics.WebResearchProviderHealth.WithLabelValues(label).Set(1)
+	}
+	if previousFailures > 0 {
+		logging.Logger.Sugar().Infow("webresearch provider recovered", "provider", label, "recover_after", previousFailures)
 	}
 }
 

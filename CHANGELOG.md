@@ -8,6 +8,12 @@ updated: 2025-10-02
 
 ## [Unreleased]
 
+- New: gRPC embedding client + selector with HTTP fallback. Added `proto/fluxibri/embedding/embedding.proto` (Encode/BatchEncode float32), generated Go stubs, and a client that prefers gRPC via `EMBED_GRPC_ADDR` falling back to the existing phi‑mini HTTP stub. Unified selector consumed by retriever and context builder. (proto/fluxibri/embedding, pkg/embedding/*.go, cmd/context_builder)
+- New: Embedding server (behind `embed_grpc`) with TLS flags `--addr`, `--insecure`, `--ca`, `--cert`, `--key`. Defaults to phi‑mini HTTP backend or llama‑server when configured. Dev Up auto‑starts `embed_server` for Warp contexts, exports `EMBED_GRPC_ADDR`, and suppresses the HTTP phi‑mini stub when gRPC is active. (cmd/embed_server, cmd/fluxibri/embed_boot.go, cmd/fluxibri/phi_stub.go, cmd/fluxibri/main.go)
+- Changed: Build‑tag auto‑discovery adds `embed_grpc` when `EMBED_GRPC_ADDR` is set so on‑the‑fly builds include the gRPC client without manual flags. (pkg/buildtags/buildtags.go; tests in cmd/fluxibri/main_test.go)
+- Changed: Retriever Warp backend and Context Builder now use the unified selector and correct float32 conversion; Warp retrieval calls `RetrieveTokens`. (pkg/retriever/warp_backend.go, pkg/retriever/service.go, cmd/context_builder)
+- Docs: Documented embedding gRPC environment variables (`EMBED_GRPC_ADDR`, TLS options) and Dev Up behavior. (docs/technical/guides/Environment.md) (Refs AGENTS.md)
+
 - Changed: Centralized phi-mini embedder selection via `SelectEnvEmbedder`, aligning warp and memvid backends on shared error handling and adding regression tests for model path normalization. (pkg/embedding/phi_mini.go, pkg/retriever/service.go, pkg/retriever/warp_backend.go, pkg/warpstore/store.go, pkg/warpstore/store_test.go, pkg/config/model_paths_test.go) (Refs AGENTS.md)
 - Changed: Quickstart build and go-run fallbacks now reuse dynamic build tag collection so warp-specific code is always compiled, covering doctor delegation, prepare, smoke harness, and build phases. (scripts/bootstrap/quickstart.sh, scripts/quickstart/common.sh, scripts/quickstart/build.sh, scripts/quickstart/prepare.sh, scripts/quickstart/test_smoke.sh) (Refs AGENTS.md)
 - New: Added `fluxibri env export` to print merged `.env` settings as shell exports, plus helper utilities and tests so terminals can inherit the validated configuration. (cmd/fluxibri/main.go, cmd/fluxibri/main_test.go) (Refs AGENTS.md)

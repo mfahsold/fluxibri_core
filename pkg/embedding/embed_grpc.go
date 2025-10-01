@@ -51,9 +51,9 @@ func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 }
 
 func embedClientCreds() (credentials.TransportCredentials, error) {
-	if isEnabled(os.Getenv("EMBED_INSECURE")) {
-		return insecure.NewCredentials(), nil
-	}
+    if isEnabled(os.Getenv("EMBED_INSECURE")) {
+        return insecure.NewCredentials(), nil
+    }
 	ca := strings.TrimSpace(os.Getenv("EMBED_CA_FILE"))
 	cert := strings.TrimSpace(os.Getenv("EMBED_TLS_CERT"))
 	key := strings.TrimSpace(os.Getenv("EMBED_TLS_KEY"))
@@ -80,5 +80,15 @@ func embedClientCreds() (credentials.TransportCredentials, error) {
 		}
 		cfg.Certificates = []tls.Certificate{c}
 	}
-	return credentials.NewTLS(cfg), nil
+    return credentials.NewTLS(cfg), nil
+}
+
+// isEnabled interprets common truthy values in environment variables.
+func isEnabled(v string) bool {
+    switch strings.ToLower(strings.TrimSpace(v)) {
+    case "1", "true", "yes", "on":
+        return true
+    default:
+        return false
+    }
 }

@@ -99,9 +99,10 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 				continue
 			}
 			providers = append(providers, &searxng.Client{
-				Endpoint: opts.SearxEndpoint,
-				APIKey:   opts.SearxAPIKey,
-				HTTP:     httpClient,
+				Endpoint:  opts.SearxEndpoint,
+				APIKey:    opts.SearxAPIKey,
+				HTTP:      httpClient,
+				Fallbacks: append([]string{}, opts.SearxFallbacks...),
 			})
 		default:
 			// Unknown providers are ignored.

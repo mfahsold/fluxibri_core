@@ -571,11 +571,18 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 		}
 	}
 	pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: query, TopK: topK, Tier: s.webResearchTier})
-	if err != nil || len(pack.Snippets) == 0 {
+	logQuery := truncateQueryForLog(query)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("webresearch augmentation failed", "query", logQuery, "error", err)
+		return docs, nil
+	}
+	if len(pack.Snippets) == 0 {
+		logging.Logger.Sugar().Infow("webresearch returned no snippets", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
 		return docs, nil
 	}
 	extra := convertWebPackToDocs(pack, len(docs))
 	if len(extra) == 0 {
+		logging.Logger.Sugar().Warnw("webresearch produced empty conversion", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
 		return docs, nil
 	}
 	docs = append(docs, extra...)
@@ -583,6 +590,19 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 		docs = docs[:topK]
 	}
 	return docs, &pack
+}
+
+func truncateQueryForLog(q string) string {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return q
+	}
+	const limit = 120
+	runes := []rune(q)
+	if len(runes) <= limit {
+		return q
+	}
+	return string(runes[:limit]) + "…"
 }
 
 func convertWebPackToDocs(pack webresearch.ContextPack, offset int) []*pb.Document {
@@ -1906,15 +1926,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-    docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, nil)
-    if err != nil {
-        // In dev/local runs we prefer graceful degradation: proceed with empty context
-        // and let the pipeline escalate if needed, instead of failing the whole request.
-        logging.Logger.Sugar().Warnw("retrieval failed; proceeding with empty context", "session_id", req.GetSessionId(), "error", err)
-        docs = nil
-        energyHint = nil
-        webPack = nil
-    }
+	docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, nil)
+	if err != nil {
+		// In dev/local runs we prefer graceful degradation: proceed with empty context
+		// and let the pipeline escalate if needed, instead of failing the whole request.
+		logging.Logger.Sugar().Warnw("retrieval failed; proceeding with empty context", "session_id", req.GetSessionId(), "error", err)
+		docs = nil
+		energyHint = nil
+		webPack = nil
+	}
 	retrievedOriginal := docs
 	var contextPayload map[string]any
 	sessionID := strings.TrimSpace(req.GetSessionId())
@@ -2162,7 +2182,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		PreferBackend: backend,
 		Role:          workerRole,
 		ClientID:      clientID,
-        MaxTokens:     config.DefaultMaxTokens(),
+		MaxTokens:     config.DefaultMaxTokens(),
 	}
 	if temp := variant.Temperature; temp > 0 {
 		j.Temperature = temp
