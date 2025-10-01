@@ -14,11 +14,98 @@ For commercial use cases, UI libraries, and domain-specific integrations, please
 
 ## Architecture Overview
 
-<img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />
+### System Architecture
 
-### Latent Space Computing Integration
+```mermaid
+graph TB
+    User[👤 User/Application] --> API[🌐 API Server<br/>:8100]
+    API --> Orch[🎯 Orchestrator<br/>:9000]
+    
+    Orch --> Ret[📚 Retriever<br/>:9001]
+    Orch --> Web[🔍 Web Research<br/>SearxNG]
+    Orch --> Latent[🧠 Latent Reasoner<br/>Activation Steering]
+    
+    Ret --> Warp[⚡ Warp-Core<br/>GPU Decode]
+    Ret --> Redis[(💾 Redis<br/>Fallback)]
+    
+    Web --> Extract[📄 Content<br/>Extractor]
+    Web --> Search[🔎 SearxNG<br/>Meta-Search]
+    
+    Orch --> Rerank[📊 Reranker<br/>RRF/ONNX/Overlap]
+    Rerank --> Workers[⚙️ Workers<br/>Micro/Small/Big]
+    
+    Workers --> LLM[🤖 LLM Engine<br/>llama.cpp]
+    Latent -.steering.-> LLM
+    
+    style Warp fill:#f9f,stroke:#333,stroke-width:2px
+    style Latent fill:#ff9,stroke:#333,stroke-width:2px
+    style Web fill:#9f9,stroke:#333,stroke-width:2px
+    style Rerank fill:#9ff,stroke:#333,stroke-width:2px
+```
 
-Fluxibri integrates advanced latent space reasoning capabilities with intelligent routing based on query analysis. The `latentpb` build tag enables latent reasoner services that provide mathematical and complex reasoning over gRPC. See [Latent Reasoning Integration Guide](docs/technical/guides/Latent_Reasoning_Integration.md) for detailed documentation on configuring and using the latent reasoning pipeline.
+### Data Flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant API
+    participant Orchestrator
+    participant Retriever
+    participant WebResearch
+    participant Reranker
+    participant LatentReasoner
+    participant Worker
+    
+    User->>API: POST /v1/chat/completions
+    API->>Orchestrator: Ask(query)
+    
+    par Parallel Retrieval
+        Orchestrator->>Retriever: Retrieve(query, k=10)
+        Retriever->>Retriever: Warp-Core Search
+        Retriever-->>Orchestrator: Local documents
+    and Web Search (if triggered)
+        Orchestrator->>WebResearch: Search(query)
+        WebResearch->>WebResearch: SearxNG + Extract
+        WebResearch-->>Orchestrator: Web results
+    end
+    
+    Orchestrator->>Reranker: Rerank(query, docs)
+    Reranker->>Reranker: RRF/ONNX Scoring
+    Reranker-->>Orchestrator: Top-K ranked
+    
+    Orchestrator->>LatentReasoner: Advise(query)
+    LatentReasoner-->>Orchestrator: Steering advice
+    
+    Orchestrator->>Worker: Generate(prompt + steering)
+    Worker->>Worker: Apply steering to layers
+    Worker-->>Orchestrator: Response tokens (stream)
+    Orchestrator-->>API: Stream response
+    API-->>User: SSE events
+```
+
+### Key Features
+
+**Advanced Retrieval**
+- Warp-Core: PCA-compressed embeddings with GPU-decoded MP4 residuals
+- Hybrid search combining local documents and web research
+- Multi-stage reranking (RRF, ONNX cross-encoders, LLM-based)
+
+**Web Research Integration**
+- Privacy-respecting SearxNG metasearch client
+- Intelligent content extraction with readability algorithms
+- Automatic query-triggered web search for current information
+
+**Latent Space Reasoning**
+- Activation steering for enhanced mathematical and logical reasoning
+- Dynamic steering advice based on query complexity
+- C hooks for llama.cpp integration with minimal overhead
+
+**Production-Ready Infrastructure**
+- gRPC-based microservices with health monitoring
+- Redis backbone with result caching
+- Flight recorder tracing and cooperative ops monitoring
+
+See [Latent Reasoning System Guide](docs/technical/guides/Latent_Reasoning_System.md), [Web Research Integration](docs/technical/guides/Web_Research_Integration.md), and [Reranking Integration](docs/technical/guides/Reranking_Integration.md) for detailed documentation.
 
 ## Warp-Core Retrieval
 

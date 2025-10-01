@@ -38,7 +38,7 @@ Large `.git/lfs` directories slow down editors that call `git lfs status`. Move 
 MODEL_CACHE="/mnt/fluxibri-models"
 ```
 
-See [Model_Download.md](Model_Download.md) for details on fetching the weights.
+See [Model_Management.md](Model_Management.md) for details on fetching the weights.
 
 
 ## Monitor progress and cleanup

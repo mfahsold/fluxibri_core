@@ -782,6 +782,172 @@ redis-cli -p "$REDIS_PORT" -a "$REDIS_PASSWORD" PSUBSCRIBE status:<job_id>
 
 Typische Reihenfolge: `QUEUED` → `CLAIMED` → `GENERATING` → `PROGRESS` … → `COMPLETED` (oder `FAILED`). Token‑Deltas werden zusätzlich auf `stream:<job_id>` veröffentlicht. Der CLI-Befehl `fluxibri ask` abonniert diesen Stream inzwischen automatisch, sodass Tokens live auf STDOUT erscheinen; verwenden Sie `--no-progress`, wenn Sie nur das Endergebnis ohne Streaming wünschen.
 
+## Setup Options
+
+Fluxibri can run directly from prebuilt container images or you can build every component yourself. Pick the path that matches your needs.
+
+### Using Prebuilt Images
+
+If your registry already contains the images, you only have to start the services:
+
+```bash
+# Set registry host and tag if they differ from the defaults
+export REGISTRY_HOST=127.0.0.1
+export REGISTRY_PORT=5000
+export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+export TAG=dev
+
+docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+This method skips any local builds and downloads the images from the registry. Ensure the environment variables point to the correct registry.
+
+### Building from Source
+
+When no images exist yet or you want custom modifications, build everything locally. This step only creates the container images. Start the services afterwards.
+
+#### Container Registry Options
+
+**Option 1: Use Local Registry Container**
+
+```bash
+# Start local registry
+REGISTRY_HOST=127.0.0.1
+REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
+
+# If port 5000 is already used, stop the previous registry or use a different port
+# docker stop flux-registry
+# or set REGISTRY_PORT to an unused port
+
+# Configure ko to use the registry
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export KOCACHE=$HOME/.cache/ko
+
+# Build images
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
+ko build ./cmd/orchestrator
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
+```
+
+**Option 2: Build Without Registry (Local Testing)**
+
+For short-lived tests you can skip the registry service entirely. `ko` accepts `ko.local` as a pseudo repository and keeps images inside your Docker daemon:
+
+```bash
+export KO_DOCKER_REPO=ko.local
+ko build --bare \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+The `--bare` flag requires a recent `ko` release; see [Go and ko Setup](Go_Ko_Setup.md) if your binary is outdated.
+
+#### Start Services
+
+After building images, start the services:
+
+```bash
+# First time or after rebuilds
+./fluxibri devstack
+
+# Subsequent runs (without rebuilding)
+./fluxibri up
+```
+
+The `fluxibri devstack` command replaces the former `scripts/dev_stack.sh` helper and keeps the environment consistent.
+
+**Note**: Both flows rely on Redis. Docker Compose already runs the `redis/redis-stack-server` container. Installing `redis-stack-server` via `apt` is optional when you want a stand-alone host service.
+
+## Development Workflow
+
+This section covers the complete development workflow from initial setup to running services.
+
+### Environment Setup
+
+1. **Copy environment template**:
+   ```bash
+   cp .env.example .env
+   # Edit MODEL_CACHE and HF_TOKEN in .env
+   ```
+
+2. **Setup llama.cpp**:
+   ```bash
+   scripts/setup_llama_cpp.sh --arch amd64,arm64
+   ```
+
+3. **Download models**:
+   ```bash
+   ./fluxibri model env --download
+   ```
+
+See [Environment Variables Reference](../reference/Environment_Variables.md) for the full variable table.
+
+### Build Steps Explained
+
+1. **Fetch dependencies** – `scripts/install_go_local.sh` installs Go and builds `llama.cpp`. Run `go mod tidy` and `scripts/setup_llama_cpp.sh --arch amd64,arm64` to prepare the environment. When the `third_party/llama.cpp` directory is missing, `setup_llama_cpp.sh` now fetches the submodule automatically so a fresh clone compiles without extra steps.
+
+2. **Sync submodules** – run `git submodule update --init --recursive third_party/llama.cpp` before any Docker build. CI jobs and custom scripts should call it explicitly; `scripts/quickstart.sh` also updates to the latest upstream commit unless `FETCH_LATEST_LLAMA=0`.
+
+3. **Build the CLI** – `scripts/quickstart.sh` compiles the binary, checks `llama.cpp` with `go run ./cmd/check_llama_env` and then calls `fluxibri devstack --build`. If the environment check fails it prints a hint to run `scripts/setup_llama_cpp.sh --force`. Use `go build -tags llama -o fluxibri ./cmd/fluxibri` only for custom builds or cross-compilation. Afterwards run `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed.
+
+4. **Install hooks and download models** – enable pre-commit, copy `.env` and fetch the sample model via `./fluxibri model env --download`. `fluxibri devstack` first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined it mounts the share with `scripts/mount_model_cache.sh` and only offers to download weights when the paths remain empty.
+
+5. **Build and start the stack** – run `bash scripts/setup_fluxibri.sh` to build the images and launch the services. Pass `--build-only` or `--runtime-only` to skip parts. After boot the CLI performs a one-time `self-check` and logs whether Redis, Retriever and Orchestrator are reachable. When multiple architectures were built `check_prereqs` validates each set of libraries. Subsequent runs can reuse the images with `./fluxibri up`.
+
+6. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the bindings work. Install `ffmpeg` via your package manager or bake it into the base Docker image so video-related tests pass. See [Environment Variables Reference](../reference/Environment_Variables.md) for details.
+
+### Worker Backend Selection
+
+You can override the worker backend explicitly during local runs:
+
+```bash
+./fluxibri up --backend bitnet   # CPU-first draft (requires -tags=bitnet when building)
+./fluxibri up --backend llama    # GPU-first (default)
+```
+
+### Troubleshooting Build Issues
+
+**Undefined Symbols**:
+
+When `go run ./cmd/check_llama_env` prints `undefined symbol` messages, the `llama.cpp` libraries are out of sync with your current toolchain. Rebuild them with:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64,arm64 --force
+source local_env/llama_env.sh
+```
+
+Run `source local_env/llama_env.sh` afterward so the updated paths apply. `PKG_CONFIG_PATH` then points to the build directory for the first architecture.
+
+**CGO/Linker Errors**:
+
+Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are missing. Re-run `scripts/setup_llama_cpp.sh --arch amd64,arm64` and `source local_env/llama_env.sh` if you encounter linker errors. The sourced file sets `PKG_CONFIG_PATH` for the first architecture in the list.
+
+**Missing ko CLI**:
+
+The [`ko` CLI](https://ko.build/install) must be present to build container images. Install it with:
+
+```bash
+go install github.com/google/ko@latest
+# Ensure $(go env GOPATH)/bin is in your PATH
+```
+
+When missing, the command fails with `✗ 'ko' missing`. See [Go and ko Setup](Go_Ko_Setup.md) for a detailed guide.
+
+### Development Best Practices
+
+- **Two terminals**: Use one terminal for the stack (`./fluxibri up`) and another for commands, tests, and logs
+- **Multiplexer sessions**: Consider using `tmux` or `screen` for better management
+- **Non-interactive mode**: For scripts or CI, use `./fluxibri up --non-interactive`
+- **Background processes**: Use `&` or `nohup` when needed, but prefer foreground for development
+
+### Takeaway
+
+Install Go once, build the CLI, fetch the models and then run `make devstack` to start developing. Rebuilding the C libraries resolves most symbol errors.
+
 ## Support
 
 Bei Problemen mit der automatischen Installation:

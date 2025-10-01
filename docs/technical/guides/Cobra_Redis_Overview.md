@@ -1,16 +1,19 @@
 ---
 title: Cobra Redis Overview
-summary: Outline of command folders and how Redis clients are created.
-updated: 2026-09-01
+summary: This guide has been consolidated into the Redis Configuration Guide.
+updated: 2025-10-01
 ---
 
-*A humble hummingbird ushers us in.*
+# Cobra Redis Overview → Redis Configuration Guide
 
-# Command and Redis Overview
+**This document has been merged into the comprehensive [Redis Configuration Guide](Redis_Configuration.md).**
 
-*Tiny wings beat over our code garden, guiding each command to its perch.*
+## Quick Links
 
-Fluxibri splits its services into many binaries under `cmd/`. The root `fluxibri` command exposes helpers like `fluxibri up` while the other directories build standalone services such as the orchestrator, retriever and workers.
+- **Full Redis Guide**: [Redis_Configuration.md](Redis_Configuration.md)
+- **Connection Management**: [Redis_Configuration.md#connection-management](Redis_Configuration.md#connection-management)
+- **Connection Pooling**: [Redis_Configuration.md#connection-pooling](Redis_Configuration.md#connection-pooling)
+- **Performance Tuning**: [Redis_Configuration.md#performance-tuning](Redis_Configuration.md#performance-tuning)
 
 ## Directory map
 

@@ -33,6 +33,9 @@ Thumbs.db
 *.tmp
 *.temp
 *.bak
+*.backup
+*~
+.~lock.*
 
 # -----------------------------------------------------------------------------
 # Build artifacts (C/C++/Go)
@@ -64,6 +67,24 @@ go.work.sum
 *.pprof
 *.prof
 *.out
+
+# Root-level binaries (should be in build/)
+# Exceptions: keep scripts and specific binaries
+/*.test
+/api_server
+/orchestrator
+/retriever
+/worker_*
+/latentreasoner*
+/warp_pca_refit
+/warpbench
+/warpclient
+/check_llama_env
+/check_prereqs
+# Keep important scripts and directories
+!scripts/
+!cmd/
+!pkg/
 
 # -----------------------------------------------------------------------------
 # Node / JavaScript tooling

@@ -1,12 +1,54 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-09-30
+updated: 2025-10-01
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+### Repository Consolidation Phase 2A (2025-10-01)
+
+- **Repository Cleanup**: Executed comprehensive root directory cleanup moving 60+ build artifacts to `build/` directory (Refs AGENTS.md)
+  - Moved all `*.test` binaries (54 test files) from root to `build/` directory
+  - Moved all service binaries (`api_server`, `orchestrator`, `retriever`, `worker_*`, `check_*`, `client_stub`, `latentreasoner*`, `warp*`) to `build/`
+  - Removed 4 documentation backup files (`*.backup`) from `docs/technical/guides/` after consolidation completion
+  - Added `make clean-root` target to automate moving root-level binaries to `build/` directory
+  - Added `make clean-all` target to remove all build artifacts including `third_party` builds
+  - Updated `.PHONY` declarations to include new cleanup targets
+  - Root directory now significantly cleaner with improved repository browsability
+
+### Documentation Updates (2025-10-01)
+
+- **Docs**: Comprehensive documentation update covering web research, reranking, and latent reasoning systems with visual diagrams throughout (Refs AGENTS.md)
+  - Added **Web Research Integration Guide** covering SearxNG client, content extraction, security features, caching, and integration patterns with Mermaid pipeline diagrams (`docs/technical/guides/Web_Research_Integration.md`)
+  - Added **Reranking Integration Guide** documenting overlap, RRF, ONNX cross-encoder, and llama-server reranking methods with performance comparisons, tuning guidelines, and flow diagrams (`docs/technical/guides/Reranking_Integration.md`)
+  - Added **Latent Reasoning System Guide** covering activation steering, C hooks integration, steering vector management, query-adaptive advice generation with reasoning pipeline and steering mechanism diagrams (`docs/technical/guides/Latent_Reasoning_System.md`)
+  - Added **Environment Variable Reference** with 150+ variables organized by subsystem for complete configuration coverage (`docs/technical/reference/Environment_Variables.md`)
+  - Added **Documentation Navigation Map** with visual structure diagram and quick task-based navigation to all major docs (`docs/Documentation_Map.md`)
+  - Added **Documentation Streamlining Plan** identifying duplicates and consolidation strategy (`docs/Documentation_Streamlining_Plan.md`)
+  - **Consolidated Quickstart Guides**: Merged `Dev_Up_Workflow.md` and `Setup_Options.md` into comprehensive `Quickstart_Installation_Guide.md` with new sections for Development Workflow, Setup Options, and Building from Source. Original files now contain redirect stubs pointing to consolidated guide.
+  - **Consolidated Model Documentation**: Created comprehensive `Model_Management.md` consolidating `Model_Download.md`, `Model_Overview.md`, and `Model_Pull_Best_Practices.md`. Includes model selection by tier (Pico/Micro/Mini/Big), download workflows with Mermaid diagram, configuration options, and best practices. Original files now contain redirect stubs.
+  - **Consolidated Redis Documentation**: Created comprehensive `Redis_Configuration.md` consolidating `Cobra_Redis_Overview.md`, `Redis_Streams.md`, and scattered Redis setup instructions. Includes installation, connection pooling, Redis Streams with Mermaid sequence diagram, auto-reclaim pattern, performance tuning, monitoring, and troubleshooting. Original files now contain redirect stubs.
+  - **Repository Cleanup**: Updated `.gitignore` to cover backup files (`*.backup`), root-level test binaries (`/*.test`), and build artifacts. Added patterns for temporary lock files and improved organization of ignored patterns.
+  - **Link Validation**: Fixed 8+ broken internal links across documentation files (Documentation_Map.md, Git_LFS_Tips.md, Fluxibri_Pull.md, System_Requirements.md, CLI_Quickstart.md) to point to consolidated guides.
+  - **Documentation Consolidation Summary**: Created comprehensive summary report (`docs/Documentation_Consolidation_Summary.md`) documenting all consolidation work, metrics, file mappings, and recommendations.
+  - Updated **GitHub Copilot Instructions** with web research, reranking, and latent reasoning notes (`.github/copilot-instructions.md`)
+  - Updated **README.md** with new "Key Features" section, system architecture Mermaid diagram, and data flow sequence diagram
+  - Added **Documentation Update Summary** tracking all changes and next steps (`docs/Documentation_Update_Summary.md`)
+
+### Features Documented
+
+- **Web Research** (`pkg/web/searxng`, `pkg/web/extract`, `pkg/webresearch`): Privacy-respecting metasearch via SearxNG, intelligent HTML content extraction with readability algorithms, automatic query-triggered research, result caching with TTL
+- **Advanced Reranking** (`pkg/rerank`, `pkg/retriever`): RRF (Reciprocal Rank Fusion) for multi-source fusion, ONNX cross-encoder for deep semantic scoring, hybrid two-stage reranking, provider selection via `RERANK_PROVIDER`
+- **Latent Reasoning** (`pkg/orchestrator/latent_reasoner.go`, `internal/llama/hooks/steer.{c,h}`): Activation steering with query-adaptive advice, C hooks for llama.cpp integration, dynamic layer/gain selection, pre-computed steering vector support
+
+### Configuration
+
+- **Web Research Env Vars**: `SEARXNG_BASE_URL`, `SEARXNG_MAX_RESULTS`, `SEARXNG_RATE_LIMIT`, `WEB_RESEARCH_TIER`, `MAX_CONTENT_LENGTH`, `STRIP_SCRIPTS`
+- **Reranking Env Vars**: `RERANK_PROVIDER` (overlap/rrf/onnx/llama-server), `RRF_K`, `ONNX_MODEL_PATH`, `ONNX_BATCH_SIZE`
+- **Latent Reasoning Env Vars**: `USE_LATENT_REASONING`, `LATENT_STEERING_VECTOR`, `LATENT_DEFAULT_GAIN`, `LATENT_HIDDEN_SIZE`, `LATENT_MAX_LAYERS`
 
 - Docs: Logged the Latent Space Thinking goal across the PRD, backlog, and future ideas, detailing latent-vs-text energy targets and planner/QoS workstreams. (`docs/Product_Requirements_Document.md`, `docs/general/backlog.md`, `docs/FutureIdeas.md`) (Refs AGENTS.md)
 

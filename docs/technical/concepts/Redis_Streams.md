@@ -1,16 +1,19 @@
 ---
 title: Redis Streams with go-redis
-summary: Example of reclaiming pending entries using XAutoClaim.
-updated: 2026-12-12
+summary: This guide has been consolidated into the Redis Configuration Guide.
+updated: 2025-10-01
 ---
 
-*Amid the stream's currents, our hummingbird reclaims lost messages.*
+# Redis Streams → Redis Configuration Guide
 
-From the [Tech Stack Overview](TechStack_Overview.md):
+**This document has been merged into the comprehensive [Redis Configuration Guide](../guides/Redis_Configuration.md).**
 
-```
-Go orchestrator queues jobs in Redis Streams and selects workers based on energy mode.
-```
+## Quick Links
+
+- **Full Redis Guide**: [Redis_Configuration.md](../guides/Redis_Configuration.md)
+- **Redis Streams Section**: [Redis_Configuration.md#redis-streams](../guides/Redis_Configuration.md#redis-streams)
+- **Auto-Reclaim Pattern**: [Redis_Configuration.md#auto-reclaim-pattern](../guides/Redis_Configuration.md#auto-reclaim-pattern)
+- **Stream Configuration**: [Redis_Configuration.md#stream-configuration](../guides/Redis_Configuration.md#stream-configuration)
 
 Redis Streams let workers claim tasks with consumer groups. When a worker crashes before acknowledging an entry, the message remains pending. We use `XAutoClaim` to automatically fetch entries idle longer than a threshold so another consumer can retry them.
 

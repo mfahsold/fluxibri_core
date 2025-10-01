@@ -85,6 +85,28 @@ build-only:
 
 precommit:
 	pre-commit run --files $(shell git ls-files)
+
+# -------------------------------
+# Cleanup Targets
+# -------------------------------
+
+# Move root-level build artifacts to build/ directory
+clean-root:
+	@echo "▶ Cleaning root directory build artifacts..."
+	@mkdir -p build/
+	@for file in *.test api_server orchestrator retriever worker_* check_llama_env check_prereqs client_stub latentreasoner latentreasoner_http warp_pca_refit warpbench warpclient; do \
+		if [ -f "$$file" ] && [ -x "$$file" ]; then \
+			echo "  Moving $$file → build/"; \
+			mv "$$file" build/; \
+		fi; \
+	done
+	@echo "✓ Root directory cleaned"
+
+# Clean all build artifacts including third_party builds
+clean-all: clean
+	@echo "▶ Removing all build artifacts..."
+	rm -rf build/
+	@echo "✓ All artifacts removed"
 	
 # -------------------------------
 # Local Test Helpers
@@ -157,7 +179,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
 -lcurl -lm -pthread -lstdc++ -fopenmp -lgomp
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings proto
+.PHONY: deps update-llama clean clean-root clean-all all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings proto
 
 deps:
 	@if [ ! -d third_party/llama.cpp ]; then \

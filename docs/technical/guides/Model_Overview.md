@@ -1,12 +1,19 @@
 ---
 title: Model Overview
-summary: Key attributes of supported models for the orchestrator.
-updated: 2026-11-21
+summary: This guide has been consolidated into the Model Management Guide.
+updated: 2025-10-01
 ---
 
-*A nimble hummingbird picks the best nectar source before taking flight.*
+# Model Overview → Model Management Guide
 
-Fluxibri relies on a handful of open models optimised for local workloads. This table lists the core properties so that orchestrators and workers can select the right tool.
+**This document has been merged into the comprehensive [Model Management Guide](Model_Management.md).**
+
+## Quick Links
+
+- **Full Model Guide**: [Model_Management.md](Model_Management.md)
+- **Model Overview Section**: [Model_Management.md#model-overview](Model_Management.md#model-overview)
+- **Model Selection by Tier**: [Model_Management.md#model-selection-by-tier](Model_Management.md#model-selection-by-tier)
+- **Core Models Table**: [Model_Management.md#core-models](Model_Management.md#core-models)
 
 | Model | Parameters | Context Length | License | Highlights |
 |-------|-----------|---------------|---------|------------|
