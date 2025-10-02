@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-09-30
+updated: 2025-10-02
 ---
 
 Fluxibri – Product Requirements Document (PRD)
