@@ -56,6 +56,9 @@ type Store struct {
 
 	docMetadata []string // Human-readable source names for each document
 
+	pqRefiner *pqRefiner
+	pqCodes   [][]uint8
+
 	cbcrLocal     [][2]float32
 	cbcrQuant     []byte
 	cacheMu       sync.RWMutex
@@ -175,6 +178,18 @@ type CandidateBound struct {
 }
 
 // diskStore mirrors Store with exported fields for gob encoding.
+type pqDiskState struct {
+	Enabled     bool
+	Dims        int
+	M           int
+	K           int
+	SubDims     int
+	UseRotation bool
+	Codebooks   [][][]float32
+	Rotation    [][]float32
+	Codes       [][]uint8
+}
+
 type diskStore struct {
 	Mean             []float64
 	U1               []float64
@@ -207,6 +222,7 @@ type diskStore struct {
 	SegmentHash      string
 	ResidualCodec    string
 	DocMetadata      []string // Human-readable source names
+	PQ               pqDiskState
 }
 
 // BuildOptions configures how a warpstore is created.
@@ -219,6 +235,10 @@ type BuildOptions struct {
 	WarmCache    bool
 	EnableIVF    bool     // Enable IVF index for >10k vectors (100× speedup)
 	DocMetadata  []string // Human-readable source names for each document
+	EnablePQ     bool
+	PQSub        int
+	PQCentroids  int
+	PQUseRotate  bool
 }
 
 // DefaultBuildOptions derives default paths and behaviour from the user-supplied
@@ -248,6 +268,10 @@ func DefaultBuildOptions(path string) BuildOptions {
 		EnableMemvid: envBoolDefault("WARP_MP4_ENABLED", true),
 		WarmCache:    false,
 		EnableIVF:    envBoolDefault("WARP_IVF_ENABLED", true),
+		EnablePQ:     envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(os.Getenv("WARP_REFINER_MODE"))) == "pq"),
+		PQSub:        parseEnvInt("WARP_PQ_M", 8),
+		PQCentroids:  parseEnvInt("WARP_PQ_K", 256),
+		PQUseRotate:  envBoolDefault("WARP_PQ_OPQ", false),
 	}
 }
 
@@ -328,6 +352,17 @@ func maxInt(a, b int) int {
 	return b
 }
 
+func refinerModeFromEnv() string {
+	mode := strings.TrimSpace(strings.ToLower(os.Getenv("WARP_REFINER_MODE")))
+	if mode != "" {
+		return mode
+	}
+	if envBoolDefault("WARP_PQ_ENABLED", false) {
+		return "pq"
+	}
+	return "ycbr"
+}
+
 // Build creates a new warpstore using the default options derived from path.
 func Build(path string, embeds [][]float32) (*Store, error) {
 	return BuildWithOptions(DefaultBuildOptions(path), embeds)
@@ -401,6 +436,47 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		}
 		residuals[i] = float32(math.Sqrt(residual))
 	}
+
+	var (
+		pqCodes    [][]uint8
+		pqSnapshot PQSnapshot
+		pqRef      *pqRefiner
+	)
+
+	if opts.EnablePQ {
+		dims := len(embeds[0])
+		m := opts.PQSub
+		if m <= 0 {
+			m = 8
+		}
+		k := opts.PQCentroids
+		if k <= 0 {
+			k = 256
+		}
+		pq, err := NewOnlinePQ(dims, m, k, opts.PQUseRotate)
+		if err != nil {
+			return nil, err
+		}
+		for _, vec := range embeds {
+			if err := pq.Update(vec); err != nil {
+				return nil, err
+			}
+		}
+		pqCodes = make([][]uint8, len(embeds))
+		for i, vec := range embeds {
+			codes, err := pq.Encode(vec)
+			if err != nil {
+				return nil, err
+			}
+			pqCodes[i] = append([]uint8(nil), codes...)
+		}
+		pqSnapshot = pq.Snapshot()
+		if ref, err := newPQRefinerFromSnapshot(pqSnapshot); err == nil {
+			pqRef = ref
+		} else {
+			return nil, err
+		}
+	}
 	quantised, videoMeta := quantiseResiduals(pairs)
 	frame := layoutNV12Frame(&videoMeta, quantised)
 	indexCfg := selectYIndexConfig(len(indexY))
@@ -419,6 +495,8 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		u3:               u3,
 		indexY:           indexY,
 		residuals:        residuals,
+		pqRefiner:        pqRef,
+		pqCodes:          pqCodes,
 		refineThreshold:  0.35,
 		tree:             contexttree.BuildTree(ids, indexY),
 		cbcrQuant:        quantised,
@@ -440,6 +518,10 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.SetEnergyMode(os.Getenv("ENERGY_MODE"))
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
+	if pqRef != nil {
+		store.pqRefiner = pqRef
+		store.pqCodes = pqCodes
+	}
 
 	// IVF: Train on compressed (Y, Cb, Cr) space for datasets >=10k (100× query speedup)
 	// Note: We train on compressed space since we don't store original embeddings.
@@ -914,6 +996,13 @@ func (s *Store) projectComponents(query []float32) (float32, float32, float32) {
 	return y, cb, cr
 }
 
+func (s *Store) shouldUsePQRefine() bool {
+	if s == nil || s.pqRefiner == nil || len(s.pqCodes) == 0 {
+		return false
+	}
+	return refinerModeFromEnv() == "pq"
+}
+
 func (s *Store) projectComponentsWithResidual(query []float32) (float32, float32, float32, float32) {
 	if s == nil || len(query) == 0 {
 		return 0, 0, 0, 0
@@ -1030,6 +1119,13 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	if s.shouldUsePQRefine() {
+		if res, err := s.refineWithPQ(query, ids, k); err == nil && len(res) > 0 {
+			return res, nil
+		} else if err != nil {
+			logging.Logger.Sugar().Debugw("warpstore refine pq fallback", "error", err)
+		}
+	}
 	if s.cbcrLocal == nil && !s.memvidUsed {
 		if k > len(ids) {
 			k = len(ids)
@@ -1109,6 +1205,64 @@ func (s *Store) Refine(query []float32, ids []int, k int) ([]int, error) {
 		logging.Logger.Sugar().Debugw("warpstore refine residual fallback", "error", batchErr)
 	}
 	return out, nil
+}
+
+func (s *Store) refineWithPQ(query []float32, ids []int, k int) ([]int, error) {
+	if s == nil || s.pqRefiner == nil {
+		return nil, fmt.Errorf("warpstore: pq refinement unavailable")
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	tables, err := s.pqRefiner.distanceTables(query)
+	if err != nil {
+		return nil, err
+	}
+	type pair struct {
+		id   int
+		dist float32
+	}
+	scored := make([]pair, 0, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.pqCodes) {
+			continue
+		}
+		codes := s.pqCodes[id]
+		if len(codes) != s.pqRefiner.m {
+			continue
+		}
+		var dist float32
+		valid := true
+		for i := 0; i < s.pqRefiner.m; i++ {
+			centroid := int(codes[i])
+			if centroid < 0 || centroid >= len(tables[i]) {
+				valid = false
+				break
+			}
+			dist += tables[i][centroid]
+		}
+		if !valid {
+			continue
+		}
+		scored = append(scored, pair{id: id, dist: dist})
+	}
+	if len(scored) == 0 {
+		return nil, fmt.Errorf("warpstore: no pq candidates")
+	}
+	sort.Slice(scored, func(i, j int) bool {
+		if scored[i].dist == scored[j].dist {
+			return scored[i].id < scored[j].id
+		}
+		return scored[i].dist < scored[j].dist
+	})
+	if k > len(scored) {
+		k = len(scored)
+	}
+	result := make([]int, k)
+	for i := 0; i < k; i++ {
+		result[i] = scored[i].id
+	}
+	return result, nil
 }
 
 // RetrieveTokens searches and returns token IDs via the context tree.
@@ -1542,6 +1696,46 @@ func (s *Store) Save() error {
 		ResidualCodec:    s.residualCodec,
 		DocMetadata:      s.docMetadata,
 	}
+	if s.pqRefiner != nil && len(s.pqCodes) == len(s.indexY) && len(s.pqCodes) > 0 {
+		codes := make([][]uint8, len(s.pqCodes))
+		for i := range s.pqCodes {
+			if len(s.pqCodes[i]) == 0 {
+				continue
+			}
+			codes[i] = append([]uint8(nil), s.pqCodes[i]...)
+		}
+		codebooks := make([][][]float32, len(s.pqRefiner.codebooks))
+		for i := range s.pqRefiner.codebooks {
+			if len(s.pqRefiner.codebooks[i]) == 0 {
+				continue
+			}
+			codebooks[i] = make([][]float32, len(s.pqRefiner.codebooks[i]))
+			for j := range s.pqRefiner.codebooks[i] {
+				if len(s.pqRefiner.codebooks[i][j]) == 0 {
+					continue
+				}
+				codebooks[i][j] = append([]float32(nil), s.pqRefiner.codebooks[i][j]...)
+			}
+		}
+		rotation := make([][]float32, len(s.pqRefiner.rotation))
+		for i := range s.pqRefiner.rotation {
+			if len(s.pqRefiner.rotation[i]) == 0 {
+				continue
+			}
+			rotation[i] = append([]float32(nil), s.pqRefiner.rotation[i]...)
+		}
+		ds.PQ = pqDiskState{
+			Enabled:     true,
+			Dims:        s.pqRefiner.dims,
+			M:           s.pqRefiner.m,
+			K:           s.pqRefiner.k,
+			SubDims:     s.pqRefiner.subDims,
+			UseRotation: s.pqRefiner.useRotation,
+			Codebooks:   codebooks,
+			Rotation:    rotation,
+			Codes:       codes,
+		}
+	}
 	if s.cbcrLocal != nil {
 		ds.Cbcr = s.cbcrLocal
 	} else if s.cbcrCache != nil {
@@ -1604,6 +1798,23 @@ func Load(path string) (*Store, error) {
 		yIndexNProbe:     ds.YIndexNProbe,
 		residualCodec:    ds.ResidualCodec,
 		docMetadata:      ds.DocMetadata,
+	}
+	if ds.PQ.Enabled {
+		snapshot := PQSnapshot{
+			Dims:        ds.PQ.Dims,
+			M:           ds.PQ.M,
+			K:           ds.PQ.K,
+			SubDims:     ds.PQ.SubDims,
+			UseRotation: ds.PQ.UseRotation,
+			Codebooks:   ds.PQ.Codebooks,
+			Rotation:    ds.PQ.Rotation,
+		}
+		if ref, err := newPQRefinerFromSnapshot(snapshot); err == nil {
+			s.pqRefiner = ref
+			s.pqCodes = ds.PQ.Codes
+		} else {
+			logging.Logger.Sugar().Warnf("warpstore PQ restore failed: %v", err)
+		}
 	}
 	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)

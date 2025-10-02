@@ -34,11 +34,13 @@
 package tests
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -181,6 +183,18 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	opts := warpstore.DefaultBuildOptions(storePath)
 	opts.EnableMemvid = false // Disable MP4 encoding for benchmarking
 	opts.WarmCache = true     // Enable LRU cache for Cb/Cr
+	opts.EnablePQ = usePQ
+	if usePQ {
+		if opts.PQSub == 0 {
+			opts.PQSub = 8
+		}
+		if opts.PQCentroids == 0 {
+			opts.PQCentroids = 256
+		}
+	} else {
+		opts.PQSub = 0
+		opts.PQCentroids = 0
+	}
 
 	store, err := warpstore.BuildWithOptions(opts, baseVectors)
 	if err != nil {
@@ -228,19 +242,6 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	// Phase 2: Query Performance
 	b.Log("Phase 2: Measuring query performance...")
 
-	// Sample queries (use first 100 for quick benchmark, full 10k for accuracy)
-	numQueries := 100
-	if b.N > 1 {
-		numQueries = len(dataset.Query) // Full dataset for accuracy measurement
-	}
-
-	queryLatencies := make([]time.Duration, numQueries)
-	allRecalls := make([]float64, numQueries)
-
-	b.ResetTimer()
-
-	// Parallel query execution with thermal throttling
-	// Use 50% of cores to prevent overheating (observed 73°C peak causing crashes)
 	numWorkers := runtime.GOMAXPROCS(0) / 2
 	if numWorkers < 1 {
 		numWorkers = 1
@@ -253,95 +254,202 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		groundTruth []int32
 	}
 
-	jobs := make(chan queryJob, numQueries)
-	var wg sync.WaitGroup
+	type modeMetrics struct {
+		mode       string
+		qps        float64
+		p50        float64
+		p95        float64
+		p99        float64
+		mean       float64
+		std        float64
+		recall     float64
+		queryCount int
+	}
 
-	// Start workers
-	for w := 0; w < numWorkers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for job := range jobs {
-				queryStart := time.Now()
+	runMode := func(mode string) (*modeMetrics, error) {
+		prevMode := os.Getenv("WARP_REFINER_MODE")
+		prevPQ := os.Getenv("WARP_PQ_ENABLED")
 
-				var results []int32
-				var queryErr error
+		if mode != "" {
+			if err := os.Setenv("WARP_REFINER_MODE", mode); err != nil {
+				return nil, err
+			}
+		} else if prevMode != "" {
+			os.Unsetenv("WARP_REFINER_MODE")
+		}
 
-				if usePQ || useAVQ || useOptimizations {
-					// Use Warp-Core for optimized search
-					candidateIDs, err := store.Query(job.query, 100)
-					if err != nil {
-						queryErr = err
-					} else {
-						// Convert []int to []int32
-						results = make([]int32, len(candidateIDs))
-						for i, id := range candidateIDs {
-							results[i] = int32(id)
-						}
-					}
-				}
+		if mode == "pq" {
+			_ = os.Setenv("WARP_PQ_ENABLED", "1")
+		} else {
+			_ = os.Setenv("WARP_PQ_ENABLED", "0")
+		}
 
-				// Fallback to brute-force if Warp-Core fails or for baseline
-				if queryErr != nil || (!usePQ && !useAVQ && !useOptimizations) {
-					results = bruteForcekNN(job.query, dataset.Base, 100)
-				}
-
-				queryLatencies[job.idx] = time.Since(queryStart)
-
-				// Measure recall against ground truth
-				allRecalls[job.idx] = metrics.RecallAtK(job.groundTruth, results, 100)
+		defer func() {
+			if prevMode == "" {
+				os.Unsetenv("WARP_REFINER_MODE")
+			} else {
+				_ = os.Setenv("WARP_REFINER_MODE", prevMode)
+			}
+			if prevPQ == "" {
+				os.Unsetenv("WARP_PQ_ENABLED")
+			} else {
+				_ = os.Setenv("WARP_PQ_ENABLED", prevPQ)
 			}
 		}()
-	}
 
-	// Enqueue all queries
-	for i := 0; i < numQueries; i++ {
-		jobs <- queryJob{
-			idx:         i,
-			query:       dataset.Query[i],
-			groundTruth: dataset.GroundTruth[i],
+		numQueries := 100
+		if b.N > 1 {
+			numQueries = len(dataset.Query)
 		}
+
+		queryLatencies := make([]time.Duration, numQueries)
+		allRecalls := make([]float64, numQueries)
+
+		jobs := make(chan queryJob, numQueries)
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		var firstErr error
+
+		start := time.Now()
+
+		for w := 0; w < numWorkers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for job := range jobs {
+					queryStart := time.Now()
+					ids, err := store.Query(job.query, 100)
+					latency := time.Since(queryStart)
+					queryLatencies[job.idx] = latency
+					if err != nil {
+						mu.Lock()
+						if firstErr == nil {
+							firstErr = err
+						}
+						mu.Unlock()
+						continue
+					}
+					results := make([]int32, len(ids))
+					for i, id := range ids {
+						results[i] = int32(id)
+					}
+					allRecalls[job.idx] = metrics.RecallAtK(job.groundTruth, results, 100)
+				}
+			}()
+		}
+
+		for i := 0; i < numQueries; i++ {
+			jobs <- queryJob{
+				idx:         i,
+				query:       dataset.Query[i],
+				groundTruth: dataset.GroundTruth[i],
+			}
+		}
+		close(jobs)
+		wg.Wait()
+
+		if firstErr != nil {
+			return nil, firstErr
+		}
+
+		duration := time.Since(start)
+
+		sortedLatencies := append([]time.Duration(nil), queryLatencies...)
+		sort.Slice(sortedLatencies, func(i, j int) bool { return sortedLatencies[i] < sortedLatencies[j] })
+
+		percentile := func(p float64) float64 {
+			if len(sortedLatencies) == 0 {
+				return 0
+			}
+			idx := int(math.Round(p * float64(len(sortedLatencies)-1)))
+			if idx < 0 {
+				idx = 0
+			}
+			if idx >= len(sortedLatencies) {
+				idx = len(sortedLatencies) - 1
+			}
+			return float64(sortedLatencies[idx].Microseconds())
+		}
+
+		p50 := percentile(0.5)
+		p95 := percentile(0.95)
+		p99 := percentile(0.99)
+
+		var sum, sumSq float64
+		for _, lat := range queryLatencies {
+			us := float64(lat.Microseconds())
+			sum += us
+			sumSq += us * us
+		}
+		mean := 0.0
+		stddev := 0.0
+		if len(queryLatencies) > 0 {
+			mean = sum / float64(len(queryLatencies))
+			variance := (sumSq / float64(len(queryLatencies))) - (mean * mean)
+			if variance < 0 {
+				variance = 0
+			}
+			stddev = math.Sqrt(variance)
+		}
+
+		recall := average(allRecalls)
+
+		qps := 0.0
+		if duration > 0 {
+			qps = float64(numQueries) / duration.Seconds()
+		}
+
+		return &modeMetrics{
+			mode:       mode,
+			qps:        qps,
+			p50:        p50,
+			p95:        p95,
+			p99:        p99,
+			mean:       mean,
+			std:        stddev,
+			recall:     recall,
+			queryCount: numQueries,
+		}, nil
 	}
-	close(jobs)
 
-	// Wait for all workers to finish
-	wg.Wait()
-
-	b.StopTimer()
-
-	// Calculate query statistics
-	sort.Slice(queryLatencies, func(i, j int) bool {
-		return queryLatencies[i] < queryLatencies[j]
-	})
-
-	result.QueryP50US = float64(queryLatencies[len(queryLatencies)/2].Microseconds())
-	result.QueryP95US = float64(queryLatencies[len(queryLatencies)*95/100].Microseconds())
-	result.QueryP99US = float64(queryLatencies[len(queryLatencies)*99/100].Microseconds())
-
-	// Calculate mean and stddev
-	var sum, sumSq float64
-	for _, lat := range queryLatencies {
-		us := float64(lat.Microseconds())
-		sum += us
-		sumSq += us * us
+	modes := []string{"ycbr"}
+	if usePQ {
+		modes = append(modes, "pq")
 	}
-	result.QueryMeanUS = sum / float64(len(queryLatencies))
-	variance := (sumSq / float64(len(queryLatencies))) - (result.QueryMeanUS * result.QueryMeanUS)
-	result.QueryStdDevUS = math.Sqrt(variance)
 
-	result.QPS = 1000000.0 / result.QueryP50US // Convert to QPS
+	modeResults := make(map[string]*modeMetrics)
+	for _, mode := range modes {
+		stats, err := runMode(mode)
+		if err != nil {
+			b.Fatalf("query run failed (%s): %v", mode, err)
+		}
+		modeResults[mode] = stats
+		b.Logf("Mode %s: %d queries, recall@100=%.3f, qps=%.1f (p50: %.0fµs, p95: %.0fµs, p99: %.0fµs)",
+			strings.ToUpper(mode), stats.queryCount, stats.recall, stats.qps, stats.p50, stats.p95, stats.p99)
+		b.ReportMetric(stats.qps, fmt.Sprintf("qps/%s", mode))
+		b.ReportMetric(stats.recall, fmt.Sprintf("recall@100/%s", mode))
+	}
 
-	// Calculate accuracy metrics
-	result.RecallAt100 = average(allRecalls)
-	result.RecallAt10 = result.RecallAt100 // Approximate (should measure separately)
-	result.RecallAt1 = result.RecallAt100  // Approximate
+	selectedMode := "ycbr"
+	if usePQ {
+		selectedMode = "pq"
+	}
+	if stats, ok := modeResults[selectedMode]; ok {
+		result.QPS = stats.qps
+		result.QueryP50US = stats.p50
+		result.QueryP95US = stats.p95
+		result.QueryP99US = stats.p99
+		result.QueryMeanUS = stats.mean
+		result.QueryStdDevUS = stats.std
+		result.RecallAt100 = stats.recall
+		result.RecallAt10 = stats.recall
+		result.RecallAt1 = stats.recall
+		result.Precision = stats.recall
+		result.MAP = stats.recall
+		result.NDCG = stats.recall
+	}
 
-	result.Precision = result.RecallAt100 // For k-NN, precision = recall
-	result.MAP = result.RecallAt100       // Simplified
-	result.NDCG = result.RecallAt100      // Simplified
-
-	// Report results
-	b.Logf("\n=== Benchmark Results: %s ===", algorithm)
+	b.Logf("\n=== Benchmark Results: %s (%s mode) ===", algorithm, strings.ToUpper(selectedMode))
 	b.Logf("Build: %.2fs, %.1f MB, %.1f× compression",
 		result.BuildTimeSeconds, result.IndexSizeMB, result.CompressionRatioCalc)
 	b.Logf("Query: %.0f QPS (p50: %.0fµs, p95: %.0fµs, p99: %.0fµs)",
@@ -350,9 +458,6 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		result.RecallAt1, result.RecallAt10, result.RecallAt100)
 	b.Logf("SIMD: %s (%s)", result.SIMDBackend, result.GOARCH)
 
-	// Store result for comparison
-	b.ReportMetric(result.QPS, "qps")
-	b.ReportMetric(result.RecallAt100, "recall@100")
 	b.ReportMetric(result.IndexSizeMB, "index_mb")
 }
 

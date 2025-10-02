@@ -1487,9 +1487,16 @@ func appendSourcesWithURLs(answer string, docIDs []string, docs []*pb.Document) 
 	if len(docIDs) == 0 {
 		return trimmed
 	}
+
+	// Remove any LLM-generated "Sources:" line with malformed metadata
+	// We'll replace it with properly formatted sources
 	lower := strings.ToLower(trimmed)
-	if strings.Contains(lower, "sources:") {
-		return trimmed
+	if idx := strings.Index(lower, "\nsources:"); idx >= 0 {
+		// Remove everything from "\nSources:" onwards
+		trimmed = strings.TrimSpace(trimmed[:idx])
+	} else if strings.HasPrefix(lower, "sources:") {
+		// Edge case: "Sources:" is at the very beginning
+		trimmed = ""
 	}
 
 	// Extract URLs from web research documents
@@ -2072,7 +2079,9 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 	if needWeb {
-		if pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: preparedQuery, TopK: topK, Tier: s.webResearchTier}); err == nil && len(pack.Snippets) > 0 {
+		// Use original query for web search, not the preprocessed/templated version
+		webQuery := query
+		if pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: webQuery, TopK: topK, Tier: s.webResearchTier}); err == nil && len(pack.Snippets) > 0 {
 			extra := convertWebPackToDocs(pack, len(docs))
 			// Merge and cap at topK to keep prompt size bounded
 			docs = mergeDocuments(docs, extra, topK)
@@ -2323,7 +2332,9 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"session_id", sessionID,
 		"node", node,
 	)
-	finalAnswer, finalDocs, retried, variantLabel := s.enforceVerification(ctx, preparedQuery, plan, variant, workerRole, backend, retrievedOriginal, answer)
+	// Pass docs (with web research) instead of retrievedOriginal (without web research)
+	// so that web sources appear in the final output
+	finalAnswer, finalDocs, retried, variantLabel := s.enforceVerification(ctx, preparedQuery, plan, variant, workerRole, backend, docs, answer)
 	if retried {
 		logging.Logger.Sugar().Infow("rag answer regenerated after self-verify", "job_id", jobID, "session_id", sessionID)
 	}
