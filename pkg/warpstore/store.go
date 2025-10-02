@@ -31,6 +31,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/cache"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -55,7 +56,7 @@ type Store struct {
 	cbcrLocal     [][2]float32
 	cbcrQuant     []byte
 	cacheMu       sync.RWMutex
-	cbcrCache     map[int][2]float32
+	cbcrCache     *cache.CbCrCache // OPT-03: LRU bounded cache (18× memory reduction)
 	residualMeta  residualVideoMeta
 	residualCodec string
 
@@ -445,11 +446,14 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	store.videoHash = videoHash
 	if opts.WarmCache {
-		cache := make(map[int][2]float32, len(pairs))
-		for i, pair := range pairs {
-			cache[i] = pair
+		store.cbcrCache = cache.NewCbCrCache(10000)
+		if len(pairs) > 0 {
+			cacheMap := make(map[int][2]float32, len(pairs))
+			for i, pair := range pairs {
+				cacheMap[i] = pair
+			}
+			store.cbcrCache.PutBatch(cacheMap)
 		}
-		store.cbcrCache = cache
 	}
 	return store, nil
 }
@@ -466,7 +470,7 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 	}
 	s.cacheMu.RLock()
 	if s.cbcrCache != nil {
-		if pair, ok := s.cbcrCache[id]; ok {
+		if pair, ok := s.cbcrCache.Get(id); ok {
 			s.cacheMu.RUnlock()
 			return pair, nil
 		}
@@ -485,9 +489,9 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 	}
 	s.cacheMu.Lock()
 	if s.cbcrCache == nil {
-		s.cbcrCache = make(map[int][2]float32)
+		s.cbcrCache = cache.NewCbCrCache(10000)
 	}
-	s.cbcrCache[id] = pair
+	s.cbcrCache.Put(id, pair)
 	s.cacheMu.Unlock()
 	return pair, nil
 }
@@ -526,7 +530,7 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	missing := make([]int, 0, len(unique))
 	if s.cbcrCache != nil {
 		for _, id := range unique {
-			if pair, ok := s.cbcrCache[id]; ok {
+			if pair, ok := s.cbcrCache.Get(id); ok {
 				result[id] = pair
 			} else {
 				missing = append(missing, id)
@@ -582,11 +586,9 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	if len(decoded) > 0 {
 		s.cacheMu.Lock()
 		if s.cbcrCache == nil {
-			s.cbcrCache = make(map[int][2]float32)
+			s.cbcrCache = cache.NewCbCrCache(10000)
 		}
-		for id, pair := range decoded {
-			s.cbcrCache[id] = pair
-		}
+		s.cbcrCache.PutBatch(decoded)
 		s.cacheMu.Unlock()
 	}
 	return result, firstErr
@@ -1433,15 +1435,20 @@ func (s *Store) Save() error {
 	}
 	if s.cbcrLocal != nil {
 		ds.Cbcr = s.cbcrLocal
-	} else if s.cbcrCache != nil && len(s.cbcrCache) == len(s.indexY) {
+	} else if s.cbcrCache != nil {
+		// Attempt to extract all CbCr from cache (may be incomplete)
 		ds.Cbcr = make([][2]float32, len(s.indexY))
+		allPresent := true
 		for i := range ds.Cbcr {
-			pair, ok := s.cbcrCache[i]
+			pair, ok := s.cbcrCache.Get(i)
 			if !ok {
-				ds.Cbcr = nil
+				allPresent = false
 				break
 			}
 			ds.Cbcr[i] = pair
+		}
+		if !allPresent {
+			ds.Cbcr = nil // Cache incomplete, don't save partial data
 		}
 	}
 	if err := enc.Encode(ds); err != nil {

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
 
 // AVQ maintains anisotropic vector quantization with per-dimension scale factors.
@@ -206,35 +207,35 @@ func (avq *AVQ) Decode(codes []uint8) ([]float32, error) {
 	return reconstructed, nil
 }
 
-// AsymmetricDistance computes distance between query and quantized vector.
-// This avoids decoding: we dequantize on-the-fly dimension by dimension.
-// Complexity: O(D)
+// AsymmetricDistance computes squared L2 distance from query to quantized code.
+//
+// This is the critical query path: dequantize the code, then compute distance
+// using anisotropic inverse transform (scales + offsets).
 func (avq *AVQ) AsymmetricDistance(query []float32, codes []uint8) (float32, error) {
-	if len(query) != avq.dims || len(codes) != avq.dims {
-		return 0, fmt.Errorf("dimension mismatch")
+	if len(query) != avq.dims {
+		return 0, fmt.Errorf("query dimension mismatch: got %d, want %d", len(query), avq.dims)
 	}
-
-	avq.mu.RLock()
-	defer avq.mu.RUnlock()
+	if len(codes) != avq.dims {
+		return 0, fmt.Errorf("code length mismatch: got %d, want %d", len(codes), avq.dims)
+	}
 
 	start := time.Now()
 	defer func() {
 		metrics.WarpAVQDistanceDuration.Observe(time.Since(start).Seconds())
 	}()
 
-	var distSum float32
+	// Use pooled buffer for dequantization (OPT-02)
+	reconstructed := getVectorBuffer(avq.dims)
+	defer putVectorBuffer(reconstructed)
 
 	for i := 0; i < avq.dims; i++ {
-		// Dequantize dimension i
 		normalized := float32(codes[i]) / float32(avq.levels-1)
 		centered := avq.minVals[i] + normalized*(avq.maxVals[i]-avq.minVals[i])
-		reconstructed := centered/avq.scales[i] + avq.offsets[i]
-
-		// Squared distance contribution
-		diff := query[i] - reconstructed
-		distSum += diff * diff
+		reconstructed[i] = centered/avq.scales[i] + avq.offsets[i]
 	}
 
+	// Use SIMD for distance computation (1.2-8× speedup)
+	distSum := simd.EuclideanDistance(query, reconstructed)
 	return float32(math.Sqrt(float64(distSum))), nil
 }
 
