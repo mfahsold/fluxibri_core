@@ -1495,7 +1495,15 @@ func appendSourcesWithURLs(answer string, docIDs []string, docs []*pb.Document) 
 	// Extract URLs from web research documents
 	urlMap := extractWebResearchURLs(docs)
 
-	// Enhanced source display with URLs for web research documents
+	// Build metadata map from all documents
+	metadataMap := make(map[string]string)
+	for _, doc := range docs {
+		if doc != nil && doc.DocId != "" && doc.Metadata != "" {
+			metadataMap[doc.DocId] = doc.Metadata
+		}
+	}
+
+	// Enhanced source display with URLs for web research documents and titles for warp-core docs
 	sourceParts := make([]string, 0, len(docIDs))
 	for _, docID := range docIDs {
 		if strings.HasPrefix(docID, "web:") {
@@ -1507,7 +1515,12 @@ func appendSourcesWithURLs(answer string, docIDs []string, docs []*pb.Document) 
 				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
 			}
 		} else {
-			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+			// For warp-core documents, use metadata (human-readable title) if available
+			if metadata, exists := metadataMap[docID]; exists && metadata != "" {
+				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", metadata))
+			} else {
+				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
+			}
 		}
 	}
 

@@ -1,0 +1,8 @@
+{
+  "_comment": "Optional: Map document filenames to human-readable titles",
+  "_usage": "If a file matches a key here, use the mapped title instead of the filename",
+  
+  "doc_449.pdf": "📚 Plate Tectonics & Earth Sciences",
+  "doc_001.pdf": "🏢 Company Overview",
+  "doc_100.pdf": "📝 Product Specifications"
+}

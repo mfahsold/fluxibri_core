@@ -54,6 +54,8 @@ type Store struct {
 	sortedY   []float32
 	sortedIDs []int
 
+	docMetadata []string // Human-readable source names for each document
+
 	cbcrLocal     [][2]float32
 	cbcrQuant     []byte
 	cacheMu       sync.RWMutex
@@ -204,6 +206,7 @@ type diskStore struct {
 	IndexHash        string
 	SegmentHash      string
 	ResidualCodec    string
+	DocMetadata      []string // Human-readable source names
 }
 
 // BuildOptions configures how a warpstore is created.
@@ -214,7 +217,8 @@ type BuildOptions struct {
 	IndexPath    string
 	EnableMemvid bool
 	WarmCache    bool
-	EnableIVF    bool // Enable IVF index for >10k vectors (100× speedup)
+	EnableIVF    bool     // Enable IVF index for >10k vectors (100× speedup)
+	DocMetadata  []string // Human-readable source names for each document
 }
 
 // DefaultBuildOptions derives default paths and behaviour from the user-supplied
@@ -428,6 +432,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		yIndexMode:       indexCfg.Mode,
 		yIndexNList:      indexCfg.NList,
 		yIndexNProbe:     indexCfg.NProbe,
+		docMetadata:      opts.DocMetadata,
 	}
 	store.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true)
@@ -681,6 +686,15 @@ func (s *Store) Segments(ids []int) []string {
 		logging.Logger.Sugar().Debugw("warpstore segments fetch", "error", err)
 	}
 	return segs
+}
+
+// GetMetadata returns the human-readable source name for the given document ID.
+// Returns empty string if ID is out of bounds or metadata not available.
+func (s *Store) GetMetadata(id int) string {
+	if s == nil || id < 0 || id >= len(s.docMetadata) {
+		return ""
+	}
+	return s.docMetadata[id]
 }
 
 func persistResidualVideo(videoPath string, frame []byte, meta residualVideoMeta) (string, error) {
@@ -1526,6 +1540,7 @@ func (s *Store) Save() error {
 		IndexHash:        indexHash,
 		SegmentHash:      segmentHash,
 		ResidualCodec:    s.residualCodec,
+		DocMetadata:      s.docMetadata,
 	}
 	if s.cbcrLocal != nil {
 		ds.Cbcr = s.cbcrLocal
@@ -1588,6 +1603,7 @@ func Load(path string) (*Store, error) {
 		yIndexNList:      ds.YIndexNList,
 		yIndexNProbe:     ds.YIndexNProbe,
 		residualCodec:    ds.ResidualCodec,
+		docMetadata:      ds.DocMetadata,
 	}
 	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)

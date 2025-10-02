@@ -107,13 +107,38 @@ WARP_SEGMENT_DIR=context_builder/warp_segments  # Residual segment directory (au
 WARP_Y_INDEX_PATH=context_builder/warp.y.bin    # Serialized Y-index snapshot (auto-derived).
 WARP_MP4_ENABLED=true              # Enable MemVid MP4 storage for residuals
 
-# Index Configuration
-WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
-WARP_Y_INDEX_NLIST=3162            # Number of clusters for quantized index (√N)
-WARP_Y_INDEX_NPROBE=32             # Search scope for quantized index
+# PCA Dimensionality (NEW: configurable for recall tuning)
+WARP_PCA_COMPONENTS=8              # Number of PCA components (3=fastest, 8=balanced, 16=best quality)
 
-# Compression Settings
-WARP_PCA_COMPONENTS=3              # Number of PCA components (Y + 2 chrominance)
+# IVF Index Configuration (NEW: for coarse search)
+WARP_IVF_ENABLED=true              # Enable IVF index for >10k vectors (100× speedup)
+WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
+WARP_Y_INDEX_NLIST=3162            # Number of clusters for quantized index (auto: √N)
+WARP_Y_INDEX_NPROBE=32             # Search scope: how many clusters to probe (higher = better recall)
+
+# Multi-Stage Refinement (NEW: PQ + Vector refinement)
+WARP_REFINEMENT_MODE=pq_then_ycbr  # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
+WARP_REFINE_ENABLED=true           # Enable GPU-accelerated refinement (requires CUDA)
+WARP_REFINE_THRESHOLD=0.7          # Tau threshold for triggering refinement
+
+# PQ (Product Quantization) Refinement (NEW: 8-16 bytes per vector)
+WARP_PQ_REFINEMENT=1               # Enable PQ re-ranking (huge recall boost)
+WARP_PQ_SUBSPACES=8                # Number of PQ subspaces (M=8 recommended)
+WARP_PQ_BITS=8                     # Bits per subspace (K=256 codebook = 2^8)
+
+# Vector Refinement (NEW: highest quality, higher memory)
+WARP_REFINEMENT_DIM=32             # Store partial vectors for refinement (0=disabled, 32D recommended)
+WARP_REFINEMENT_MULT=2             # Candidate inflation multiplier for vector refinement
+
+# Adaptive Tau & Energy Management
+WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
+WARP_TAU_ALPHA=0.3                 # Smoothing factor for tau updates (0.0-1.0)
+WARP_TAU_FLOOR=0.12                # Minimum refinement threshold
+WARP_TAU_CEILING=0.8               # Maximum refinement threshold
+WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
+WARP_ADAPT_TAU=true                # Legacy alias for WARP_TAU_ADAPTIVE
+
+# Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
 WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
 WARP_RESIDUAL_QUALITY=18           # MP4 quality (10-51, lower = better compression)
 WARP_RESIDUAL_DOWNSAMPLE=4:2:0     # Chroma subsampling (4:2:0, 4:2:2, 4:4:4)
@@ -123,14 +148,6 @@ CTX_TREE_FANOUT=100                # Tree branching factor (affects √N calcula
 CTX_CACHE_ENABLED=true             # Enable Redis-backed context cache
 CTX_CACHE_TTL=1h                   # Context cache TTL
 CTX_CACHE_REDIS=true               # Use Redis for context cache
-
-# Threshold & Refinement
-WARP_REFINE_THRESHOLD=0.35         # Similarity threshold for refinement
-WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
-WARP_TAU_ALPHA=0.3                 # Smoothing factor for tau updates (0.0-1.0)
-WARP_TAU_FLOOR=0.12                # Minimum refinement threshold
-WARP_TAU_CEILING=0.8               # Maximum refinement threshold
-WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
 
 # GPU Acceleration
 CUDA_ENABLED=true                  # Enable CUDA GPU acceleration

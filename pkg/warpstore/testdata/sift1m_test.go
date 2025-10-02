@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 package testdata
-// Copyright 2025 Fluxibri Contributors
-// SPDX-License-Identifier: Apache-2.0
-
-package testdata
 
 import (
 	"os"

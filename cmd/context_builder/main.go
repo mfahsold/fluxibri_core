@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -72,7 +73,32 @@ func loadConfig() config {
 // Index stores pre-chunked document snippets that the worker can
 // quickly search through without re-reading the files.
 type Index struct {
-	Docs []string `json:"docs"`
+	Docs     []string `json:"docs"`
+	Metadata []string `json:"metadata"` // Human-readable source names for each chunk
+}
+
+// loadTitleMapping reads an optional document_titles.json file from the docs directory.
+// Returns a map of filename -> custom title. If the file doesn't exist, returns empty map.
+func loadTitleMapping(docsDir string) map[string]string {
+	mappingPath := filepath.Join(docsDir, "document_titles.json")
+	data, err := os.ReadFile(mappingPath)
+	if err != nil {
+		return make(map[string]string) // File doesn't exist or can't be read
+	}
+
+	var mapping map[string]string
+	if err := json.Unmarshal(data, &mapping); err != nil {
+		return make(map[string]string)
+	}
+
+	// Filter out comment keys
+	filtered := make(map[string]string)
+	for k, v := range mapping {
+		if !strings.HasPrefix(k, "_") {
+			filtered[k] = v
+		}
+	}
+	return filtered
 }
 
 // buildIndex walks the document directory and splits each file into
@@ -80,28 +106,70 @@ type Index struct {
 // avoids external dependencies.
 func buildIndex(cfg config) (*Index, error) {
 	var docs []string
+	var metadata []string
+
+	// Load optional custom title mapping
+	titleMap := loadTitleMapping(cfg.docsDir)
+
 	err := filepath.WalkDir(cfg.docsDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
+
+		// Skip binary files (videos, images, etc.)
+		ext := strings.ToLower(filepath.Ext(p))
+		if ext == ".mp4" || ext == ".avi" || ext == ".mov" || ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" {
+			return nil
+		}
+
+		// Extract filename early for filtering and metadata
+		filename := filepath.Base(p)
+
+		// Skip the document_titles.json mapping file itself
+		if filename == "document_titles.json" {
+			return nil
+		}
+
 		data, err := os.ReadFile(p)
 		if err != nil {
 			return nil
 		}
+
+		// Extract metadata: check custom title first, then humanize filename
+		var humanName string
+
+		if customTitle, exists := titleMap[filename]; exists {
+			// Use custom title from mapping file
+			humanName = customTitle
+		} else {
+			// Fallback: humanize filename
+			nameWithoutExt := strings.TrimSuffix(filename, filepath.Ext(filename))
+
+			// Remove date prefix (YYYY-MM-DD_ format)
+			datePattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_`)
+			cleanName := datePattern.ReplaceAllString(nameWithoutExt, "")
+
+			// Replace underscores with spaces and apply title case
+			humanName = strings.ReplaceAll(cleanName, "_", " ")
+			humanName = strings.Title(strings.ToLower(humanName))
+		}
+
 		text := string(data)
 		for len(text) > 512 {
 			docs = append(docs, strings.TrimSpace(text[:512]))
+			metadata = append(metadata, humanName)
 			text = text[512:]
 		}
 		if strings.TrimSpace(text) != "" {
 			docs = append(docs, strings.TrimSpace(text))
+			metadata = append(metadata, humanName)
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &Index{Docs: docs}, nil
+	return &Index{Docs: docs, Metadata: metadata}, nil
 }
 
 func (idx *Index) Save(path string) error {
@@ -222,6 +290,7 @@ func buildWarpStore(cfg config, idx *Index) error {
 	opts := warpstore.DefaultBuildOptions(cfg.warpPath)
 	opts.EnableMemvid = cfg.warpMemvid
 	opts.WarmCache = cfg.warpWarm
+	opts.DocMetadata = idx.Metadata
 	start := time.Now()
 	store, err := warpstore.BuildWithOptions(opts, embeds)
 	if err != nil {
