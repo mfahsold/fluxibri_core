@@ -41,6 +41,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
@@ -572,6 +573,27 @@ func RunE() error {
 	} else {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	}
+
+	// Connect to latent reasoner service
+	latentHost := os.Getenv("LATENT_REASONER_HOST")
+	if latentHost == "" {
+		latentHost = "localhost"
+	}
+	latentPort := os.Getenv("LATENT_REASONER_PORT")
+	if latentPort == "" {
+		latentPort = "5001"
+	}
+
+	latentConn, err := grpc.Dial(latentHost+":"+latentPort, grpc.WithTransportCredentials(creds))
+	if err != nil {
+		return fmt.Errorf("failed to connect to latent reasoner: %w", err)
+	}
+	defer latentConn.Close()
+
+	latentClient := pb.NewLatentPanelOpsClient(latentConn)
+
+	// Initialize micro operations with latent client
+	microOps = NewMicroOperations(latentClient)
 
 	opt := simpleworker.Options{
 		Name:         workerName(),

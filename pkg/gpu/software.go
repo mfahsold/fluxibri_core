@@ -179,7 +179,7 @@ func cpuFFT(data []float32, direction FFTDirection) []float32 {
 				left := result[blockStart+blockOffset]
 				right := result[blockStart+blockOffset+blockSize/2]
 
-					rightR := right * wR
+				rightR := right * wR
 
 				result[blockStart+blockOffset] = left + rightR
 				result[blockStart+blockOffset+blockSize/2] = left - rightR

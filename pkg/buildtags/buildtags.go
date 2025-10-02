@@ -13,7 +13,7 @@ import (
 // based on the current environment. The logic mirrors the dynamic selection
 // used at runtime so on-the-fly builds and quickstart stay in sync.
 func Collect() []string {
-    tags := make([]string, 0, 4)
+	tags := make([]string, 0, 4)
 	add := func(tag string) {
 		for _, existing := range tags {
 			if existing == tag {
@@ -36,16 +36,16 @@ func Collect() []string {
 		add("warp_core")
 	}
 
-    if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
-        add("webrtc")
-    }
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
+		add("webrtc")
+	}
 
-    // Prefer building the gRPC embedding client when an address is configured
-    if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
-        add("embed_grpc")
-    }
+	// Prefer building the gRPC embedding client when an address is configured
+	if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
+		add("embed_grpc")
+	}
 
-    return tags
+	return tags
 }
 
 func shouldEnableWarpCore() bool {
