@@ -85,9 +85,11 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 		if len(segments) > 0 {
 			content = segments[0]
 		}
+		metadata := b.store.GetMetadata(id)
 		docs[i] = &pb.Document{
-			DocId:   fmt.Sprintf("warp_%d", id),
-			Content: content,
+			DocId:    fmt.Sprintf("warp_%d", id),
+			Content:  content,
+			Metadata: metadata,
 		}
 	}
 
