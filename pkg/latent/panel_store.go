@@ -27,6 +27,9 @@ import (
 	"container/list"
 	"errors"
 	"fmt"
+	"math"
+	"math/rand"
+	"sort"
 	"sync"
 	"time"
 )
@@ -174,20 +177,8 @@ func (p *LatentPanel) Summarize(k int) [][]float32 {
 		return [][]float32{centroid}
 	}
 
-	// k>1: k-means++ initialization (TODO: full k-means clustering)
-	// For now, return evenly spaced vectors as placeholder
-	result := make([][]float32, k)
-	step := len(p.Vectors) / k
-	for i := 0; i < k; i++ {
-		idx := i * step
-		if idx >= len(p.Vectors) {
-			idx = len(p.Vectors) - 1
-		}
-		result[i] = make([]float32, p.VectorDim)
-		copy(result[i], p.Vectors[idx])
-	}
-
-	return result
+	// k>1: run a lightweight k-means (k<=8, iters<=5) to pick representatives
+	return kmeans(p.Vectors, k, 5)
 }
 
 // Project applies Johnson-Lindenstrauss random projection to reduce dimensionality.
@@ -212,18 +203,8 @@ func (p *LatentPanel) Project(targetDim int) (*LatentPanel, error) {
 	// Update metrics
 	instrumentProject()
 
-	// Generate random projection matrix (cached in production, per-request here for simplicity)
-	// Matrix: [vectorDim × targetDim], sampled from N(0, 1/sqrt(targetDim))
-	// TODO: Cache matrices for common (vectorDim, targetDim) pairs in PanelStore
-	projMatrix := make([][]float32, p.VectorDim)
-	scale := float32(1.0 / float64(targetDim))
-	for i := range projMatrix {
-		projMatrix[i] = make([]float32, targetDim)
-		for j := range projMatrix[i] {
-			// Simplified: use uniform [-1,1] instead of Gaussian (TODO: use proper Gaussian)
-			projMatrix[i][j] = (float32((i+j)%2) - 0.5) * 2 * scale
-		}
-	}
+	// Generate or reuse a projection matrix sampled ~ N(0, 1/sqrt(targetDim))
+	projMatrix := jlProjectionMatrix(p.VectorDim, targetDim)
 
 	// Project all vectors: v_new = v_old @ projMatrix
 	projected := NewLatentPanel(p.SessionID, p.Capacity, targetDim)
@@ -240,6 +221,210 @@ func (p *LatentPanel) Project(targetDim int) (*LatentPanel, error) {
 	}
 
 	return projected, nil
+}
+
+// kmeans performs a very small k-means on vectors and returns k centroids.
+// It uses k-means++ init and a fixed number of iterations for speed.
+func kmeans(vectors [][]float32, k, iters int) [][]float32 {
+	n := len(vectors)
+	d := 0
+	if n > 0 {
+		d = len(vectors[0])
+	}
+	if k <= 0 || n == 0 || d == 0 {
+		return nil
+	}
+	if k >= n {
+		// Return copies
+		out := make([][]float32, n)
+		for i := range vectors {
+			v := make([]float32, d)
+			copy(v, vectors[i])
+			out[i] = v
+		}
+		return out
+	}
+	// k-means++ init
+	centers := make([][]float32, 0, k)
+	used := make(map[int]struct{}, k)
+	rnd := rand.New(rand.NewSource(0xC0C0A))
+	pick := func(idx int) {
+		c := make([]float32, d)
+		copy(c, vectors[idx])
+		centers = append(centers, c)
+		used[idx] = struct{}{}
+	}
+	pick(rnd.Intn(n))
+	for len(centers) < k {
+		// Dist^2 to nearest center
+		dist := make([]float64, n)
+		sum := 0.0
+		for i := 0; i < n; i++ {
+			if _, ok := used[i]; ok {
+				dist[i] = 0
+				continue
+			}
+			min := math.MaxFloat64
+			for _, c := range centers {
+				dd := euclid2(vectors[i], c)
+				if dd < min {
+					min = dd
+				}
+			}
+			dist[i] = min
+			sum += min
+		}
+		if sum == 0 {
+			// All points identical
+			break
+		}
+		r := rnd.Float64() * sum
+		acc := 0.0
+		chosen := -1
+		for i := 0; i < n; i++ {
+			acc += dist[i]
+			if acc >= r {
+				chosen = i
+				break
+			}
+		}
+		if chosen == -1 {
+			chosen = rnd.Intn(n)
+		}
+		if _, ok := used[chosen]; !ok {
+			pick(chosen)
+		}
+	}
+	// Lloyd iterations
+	if iters <= 0 {
+		iters = 5
+	}
+	assign := make([]int, n)
+	for iter := 0; iter < iters; iter++ {
+		// Assign
+		for i := 0; i < n; i++ {
+			best, bestD := 0, math.MaxFloat64
+			for c := 0; c < len(centers); c++ {
+				dd := euclid2(vectors[i], centers[c])
+				if dd < bestD {
+					bestD = dd
+					best = c
+				}
+			}
+			assign[i] = best
+		}
+		// Update
+		sums := make([][]float32, len(centers))
+		counts := make([]int, len(centers))
+		for c := 0; c < len(centers); c++ {
+			sums[c] = make([]float32, d)
+		}
+		for i := 0; i < n; i++ {
+			c := assign[i]
+			for j := 0; j < d; j++ {
+				sums[c][j] += vectors[i][j]
+			}
+			counts[c]++
+		}
+		for c := 0; c < len(centers); c++ {
+			if counts[c] == 0 {
+				continue
+			}
+			inv := float32(1.0 / float64(counts[c]))
+			for j := 0; j < d; j++ {
+				centers[c][j] = sums[c][j] * inv
+			}
+		}
+	}
+	return centers
+}
+
+func euclid2(a, b []float32) float64 {
+	if len(a) != len(b) {
+		return math.MaxFloat64
+	}
+	var s float64
+	for i := 0; i < len(a); i++ {
+		d := float64(a[i] - b[i])
+		s += d * d
+	}
+	return s
+}
+
+var (
+	jlMu     sync.Mutex
+	jlMatrix = make(map[[2]int][][]float32) // key: [sourceDim,targetDim]
+)
+
+// jlProjectionMatrix returns a cached random projection matrix ~ N(0, 1/sqrt(k)).
+func jlProjectionMatrix(sourceDim, targetDim int) [][]float32 {
+	key := [2]int{sourceDim, targetDim}
+	jlMu.Lock()
+	defer jlMu.Unlock()
+	if m, ok := jlMatrix[key]; ok {
+		return m
+	}
+	// Deterministic seed for reproducibility across runs of same dims
+	rnd := rand.New(rand.NewSource(int64(sourceDim*10007 + targetDim*1009)))
+	scale := float32(1.0 / math.Sqrt(float64(targetDim)))
+	m := make([][]float32, sourceDim)
+	for i := 0; i < sourceDim; i++ {
+		row := make([]float32, targetDim)
+		for j := 0; j < targetDim; j++ {
+			// Box-Muller transform for gaussian ~ N(0,1)
+			u1 := rnd.Float64()
+			u2 := rnd.Float64()
+			z := math.Sqrt(-2.0*math.Log(u1)) * math.Cos(2.0*math.Pi*u2)
+			row[j] = float32(z) * scale
+		}
+		m[i] = row
+	}
+	jlMatrix[key] = m
+	return m
+}
+
+// Prune keeps at most n vectors by preferring newer and higher-scoring entries.
+// It modifies the panel in place.
+func (p *LatentPanel) Prune(n int) {
+	if n <= 0 || len(p.Vectors) <= n {
+		return
+	}
+	type item struct {
+		idx   int
+		score float32
+		ts    time.Time
+	}
+	items := make([]item, 0, len(p.Vectors))
+	for i, m := range p.Metadata {
+		s := m.Score
+		if s < 0 {
+			s = 0
+		}
+		items = append(items, item{idx: i, score: s, ts: m.Timestamp})
+	}
+	// sort by score desc, then timestamp desc
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].score == items[j].score {
+			return items[i].ts.After(items[j].ts)
+		}
+		return items[i].score > items[j].score
+	})
+	keep := items
+	if len(items) > n {
+		keep = items[:n]
+	}
+	// rebuild vectors/metadata
+	newV := make([][]float32, 0, len(keep))
+	newM := make([]PanelMeta, 0, len(keep))
+	for _, it := range keep {
+		v := make([]float32, len(p.Vectors[it.idx]))
+		copy(v, p.Vectors[it.idx])
+		newV = append(newV, v)
+		newM = append(newM, p.Metadata[it.idx])
+	}
+	p.Vectors = newV
+	p.Metadata = newM
+	p.Version++
 }
 
 // Export serializes the panel to a flat float32 slice for persistence (e.g., Redis).
@@ -283,11 +468,11 @@ func (p *LatentPanel) Export() []float32 {
 //   - On cache miss: Load from Redis if present (TODO: implement in orchestrator)
 //   - TTL: 24 hours (configurable via PANEL_TTL_HOURS env)
 type PanelStore struct {
-	mu       sync.RWMutex
-	panels   map[string]*list.Element // sessionID → LRU element (*panelEntry)
-	lru      *list.List                // LRU list of *panelEntry
-	maxSize  int                       // Maximum number of panels in memory
-	hitCount int64                     // Cache hits (for metrics)
+	mu        sync.RWMutex
+	panels    map[string]*list.Element // sessionID → LRU element (*panelEntry)
+	lru       *list.List               // LRU list of *panelEntry
+	maxSize   int                      // Maximum number of panels in memory
+	hitCount  int64                    // Cache hits (for metrics)
 	missCount int64                    // Cache misses (for metrics)
 }
 

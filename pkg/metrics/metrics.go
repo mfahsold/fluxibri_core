@@ -265,6 +265,52 @@ var (
 		Help: "Benchmark run results by mode and outcome",
 	}, []string{"mode", "result"})
 
+	// Latent Panel Store metrics (LSC infrastructure)
+	LatentPanelBuildDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_build_duration_seconds",
+		Help:    "Time to build or update a latent panel",
+		Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1},
+	})
+	LatentPanelBuildsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_builds_total",
+		Help: "Total number of panel builds",
+	})
+	LatentPanelEvictionsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_evictions_total",
+		Help: "Number of panels evicted from LRU cache",
+	})
+	LatentPanelSize = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "latent_panel_size_vectors",
+		Help: "Number of vectors in a panel by session",
+	}, []string{"session_id"})
+	LatentPanelMemoryKB = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "latent_panel_memory_kb",
+		Help: "Memory usage of a panel in KB by session",
+	}, []string{"session_id"})
+	LatentPanelCacheHits = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_cache_hits_total",
+		Help: "Number of panel cache hits",
+	})
+	LatentPanelCacheMisses = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_cache_misses_total",
+		Help: "Number of panel cache misses",
+	})
+	LatentPanelSummarizeDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_summarize_duration_seconds",
+		Help:    "Time to compress a panel via clustering",
+		Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5},
+	})
+	LatentPanelProjectDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_project_duration_seconds",
+		Help:    "Time to apply JL projection to a panel",
+		Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1},
+	})
+	LatentPanelKNNDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_knn_duration_seconds",
+		Help:    "Time to perform k-NN search in a panel",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
+	})
+
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "scheduler_tasks_total",
@@ -413,6 +459,16 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			LatentBenchEnergy,
 			LatentBenchTPJ,
 			LatentBenchResult,
+			LatentPanelBuildDuration,
+			LatentPanelBuildsTotal,
+			LatentPanelEvictionsTotal,
+			LatentPanelSize,
+			LatentPanelMemoryKB,
+			LatentPanelCacheHits,
+			LatentPanelCacheMisses,
+			LatentPanelSummarizeDuration,
+			LatentPanelProjectDuration,
+			LatentPanelKNNDuration,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

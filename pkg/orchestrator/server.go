@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/rerank"
 	"github.com/mfahsold/fluxibri_core/pkg/retriever"
@@ -386,9 +387,10 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		}
 	}
 
-	// Calculate confidence thresholds
+	// Calculate confidence thresholds. Default doc threshold is 0 so latent
+	// can be used for reasoning-heavy prompts even with few docs.
 	latentThreshold := getFloatEnv("LATENT_REASONING_THRESHOLD", 0.3)
-	docCountThreshold := getIntEnv("LATENT_REASONING_MIN_DOCS", 3)
+	docCountThreshold := getIntEnv("LATENT_REASONING_MIN_DOCS", 0)
 
 	// Use latent reasoning if:
 	// 1. We have sufficient documents (indicates complex topic)
@@ -404,7 +406,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		} else if reasoningScore >= 3 && mathScore >= 1 {
 			shouldUse = true
 			reason = "high-reasoning-complexity"
-		} else if reasoningScore >= 2 && docCount >= 5 {
+		} else if reasoningScore >= 2 && (docCountThreshold == 0 || docCount >= 5) {
 			shouldUse = true
 			reason = "complex-reasoning-topic"
 		}
@@ -1068,7 +1070,17 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 	if answer == "" {
 		return
 	}
-	docs, _, _, err := s.retrieveDocumentsWithLatent(context.Background(), answer, selfVerifyTopK(), false, nil)
+	// Compute embedding for the answer to power latent-aware verification retrieval
+	var latentEmbeds32 []float32
+	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
+		if vec64, eerr := emb.Embed(answer); eerr == nil && len(vec64) > 0 {
+			latentEmbeds32 = make([]float32, len(vec64))
+			for i, v := range vec64 {
+				latentEmbeds32[i] = float32(v)
+			}
+		}
+	}
+	docs, _, _, err := s.retrieveDocumentsWithLatent(context.Background(), answer, selfVerifyTopK(), false, latentEmbeds32)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
 		s.recordVerificationFeedback(variant, role, 0)
@@ -1156,7 +1168,17 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
 		return trimmed, docs, false, variant.Name
 	}
-	vDocs, _, _, err := s.retrieveDocumentsWithLatent(ctx, trimmed, selfVerifyTopK(), false, nil)
+	// Embed the candidate answer for verification retrieval
+	var latentEmbeds32 []float32
+	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
+		if vec64, eerr := emb.Embed(trimmed); eerr == nil && len(vec64) > 0 {
+			latentEmbeds32 = make([]float32, len(vec64))
+			for i, v := range vec64 {
+				latentEmbeds32[i] = float32(v)
+			}
+		}
+	}
+	vDocs, _, _, err := s.retrieveDocumentsWithLatent(ctx, trimmed, selfVerifyTopK(), false, latentEmbeds32)
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
@@ -1926,7 +1948,23 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-	docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, nil)
+
+	// Optional: compute a query embedding to power latent-aware retrieval gating
+	var latentEmbeds32 []float32
+	if emb, err := embedding.SelectEmbedder(); err == nil && emb != nil && emb.Embed != nil {
+		if vec64, eerr := emb.Embed(preparedQuery); eerr == nil && len(vec64) > 0 {
+			latentEmbeds32 = make([]float32, len(vec64))
+			for i, v := range vec64 {
+				latentEmbeds32[i] = float32(v)
+			}
+		} else if eerr != nil {
+			logging.Logger.Sugar().Debugw("embedding failed; proceeding without latent gating", "error", eerr)
+		}
+	} else if err != nil {
+		logging.Logger.Sugar().Debugw("no embedder available; proceeding without latent gating", "error", err)
+	}
+
+	docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, latentEmbeds32)
 	if err != nil {
 		// In dev/local runs we prefer graceful degradation: proceed with empty context
 		// and let the pipeline escalate if needed, instead of failing the whole request.
@@ -2064,7 +2102,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			SessionId: sessionID,
 			TaskId:    jobID,
 			Text:      preparedQuery,
-			Embeds:    []float32{}, // Could be enhanced with actual embeddings
+			Embeds:    latentEmbeds32,
 			MaxSteps:  10,
 			Mode:      "auto", // Let the latent reasoner decide the best mode
 		}

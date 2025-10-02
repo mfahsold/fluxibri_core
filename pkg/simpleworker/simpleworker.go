@@ -792,6 +792,11 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}
 
 	idCh := make(chan string, 100)
+	// Optional oneshot mode: process exactly one job, then exit.
+	oneShot := strings.TrimSpace(os.Getenv("WORKER_ONESHOT")) == "1" || strings.TrimSpace(os.Getenv("WORKER_EXIT_AFTER_JOB")) == "1"
+	// Optional idle shutdown: exit after being idle for the configured duration.
+	idleExit := cfgpkg.WorkerIdleExit()
+	lastActivity := time.Now()
 	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh, readTimeout, claimInterval, cfg.claimMinIdle)
 	go func() {
 		t := time.NewTicker(claimInterval)
@@ -851,6 +856,21 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		case id, ok := <-idCh:
 			if !ok {
 				idCh = nil
+				continue
+			}
+			// Skip if the entry is no longer pending for this group (already ACKed).
+			if idleExit > 0 && time.Since(lastActivity) > idleExit {
+				logging.Logger.Sugar().Infof("worker idle for %v — exiting", time.Since(lastActivity))
+				WaitClient()
+				_ = metrics.Stop(context.Background())
+				return nil
+			}
+			// Guard against duplicate processing by verifying the ID is still pending.
+			ctxPend, cancelPend := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			pendings, err := rdb.XPendingExt(ctxPend, &redis.XPendingExtArgs{Stream: cfg.queue, Group: group, Start: id, End: id, Count: 1}).Result()
+			cancelPend()
+			if err == nil && len(pendings) == 0 {
+				// Already ACKed elsewhere; skip.
 				continue
 			}
 			ctxMsg, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
@@ -923,6 +943,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				continue
 			}
 			handleJob(ctx, rdb, svc, cfg, j)
+			lastActivity = time.Now()
 			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 			ackMessages(id)
 			logging.Logger.Sugar().Debugw("job ack",
@@ -930,12 +951,24 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 				"queue", cfg.queue,
 			)
 			readBackoff.Reset()
+			if oneShot {
+				logging.Logger.Sugar().Info("oneshot mode: processed one job, exiting")
+				WaitClient()
+				_ = metrics.Stop(context.Background())
+				return nil
+			}
 			continue
 		default:
 		}
 		id := ">"
 		if pending {
 			id = "0"
+		}
+		if idleExit > 0 && time.Since(lastActivity) > idleExit {
+			logging.Logger.Sugar().Infof("worker idle for %v — exiting", time.Since(lastActivity))
+			WaitClient()
+			_ = metrics.Stop(context.Background())
+			return nil
 		}
 		ctxRead, cancel := context.WithTimeout(ctx, readTimeout)
 		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
@@ -1068,6 +1101,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					continue
 				}
 				handleJob(ctx, rdb, svc, cfg, j)
+				lastActivity = time.Now()
 				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 				ackIDs = append(ackIDs, msg.ID)
 			}
@@ -1078,6 +1112,12 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 					"job_ids", ackIDs,
 					"queue", cfg.queue,
 				)
+			}
+			if oneShot {
+				logging.Logger.Sugar().Info("oneshot mode: processed one job, exiting")
+				WaitClient()
+				_ = metrics.Stop(context.Background())
+				return nil
 			}
 		}
 	}
