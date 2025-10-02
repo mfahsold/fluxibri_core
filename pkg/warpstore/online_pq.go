@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
 
 // OnlinePQ maintains product quantization codebooks with incremental updates.
@@ -324,13 +325,61 @@ type OnlinePQStats struct {
 	LastUpdateTime  time.Time
 }
 
+// EstimateCompressionRatio returns the PQ compression ratio (original/compressed).
+// Correct formula accounts for codebook overhead:
+//
+//	Original: N × D × 4 bytes (float32)
+//	Compressed: N × M bytes (PQ codes) + M × K × subDims × 4 bytes (codebooks)
+//
+// For large N, codebook overhead amortizes:
+//
+//	Ratio ≈ (N × D × 4) / (N × M) = D × 4 / M = (D/M) × 4
+//
+// Example: D=128, M=8 → Ratio = 16 × 4 = 64×
+//
+// Real-world systems (with metadata):
+//   - Weaviate: ~24× (128D → 8 bytes PQ + metadata)
+//   - Pinecone: ~33× (768D → 32 bytes PQ + overhead)
+//
+// This returns asymptotic ratio for large N (N >> codebook size).
+func (opq *OnlinePQ) EstimateCompressionRatio() float32 {
+	// Asymptotic compression: (D × 4 bytes) / (M × 1 byte)
+	return float32(opq.dims*4) / float32(opq.m)
+}
+
+// EstimateCompressionRatioWithCodebook returns exact compression including codebook.
+// Use this for small corpora where codebook overhead matters.
+//
+// Formula:
+//
+//	Original: N × D × 4 bytes
+//	Compressed: N × M bytes + M × K × subDims × 4 bytes
+//	Ratio = (N × D × 4) / (N × M + M × K × subDims × 4)
+//
+// Example: N=10k, D=128, M=8, K=256
+//
+//	Original: 10k × 128 × 4 = 5.12 MB
+//	Compressed: 10k × 8 + 8 × 256 × 16 × 4 = 80 KB + 128 KB = 208 KB
+//	Ratio = 5.12 MB / 208 KB = 25.2×
+func (opq *OnlinePQ) EstimateCompressionRatioWithCodebook(corpusSize int) float32 {
+	if corpusSize <= 0 {
+		corpusSize = 1000000 // Default to 1M for estimate
+	}
+
+	originalBytes := float32(corpusSize * opq.dims * 4)
+	compressedBytes := float32(corpusSize*opq.m + opq.m*opq.k*opq.subDims*4)
+
+	if compressedBytes == 0 {
+		return 0
+	}
+
+	return originalBytes / compressedBytes
+}
+
 // Helper functions
 
+// l2DistanceSquared computes squared Euclidean distance using SIMD.
+// Delegates to pkg/warpstore/distance/simd for automatic vectorization.
 func l2DistanceSquared(a, b []float32) float32 {
-	var sum float32
-	for i := range a {
-		diff := a[i] - b[i]
-		sum += diff * diff
-	}
-	return sum
+	return simd.EuclideanDistance(a, b)
 }

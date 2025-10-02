@@ -117,9 +117,9 @@ func (lo *LatentOrchestrator) ProcessQuery(ctx context.Context, sessionID, query
 	buildResp, err := lo.latentClient.BuildPanel(ctx, buildReq)
 	if err != nil {
 		return &LatentResult{
-			Success:  false,
-			Error:    fmt.Sprintf("panel building failed: %v", err),
-			Duration: time.Since(start).Milliseconds(),
+			Success: false,
+			Error:   fmt.Sprintf("panel building failed: %v", err),
+			Latency: time.Since(start).Milliseconds(),
 		}, err
 	}
 
@@ -164,9 +164,9 @@ func (lo *LatentOrchestrator) ProcessQuery(ctx context.Context, sessionID, query
 	result, err := lo.executePlan(ctx, sessionID, plan)
 	if err != nil {
 		return &LatentResult{
-			Success:  false,
-			Error:    fmt.Sprintf("plan execution failed: %v", err),
-			Duration: time.Since(start).Milliseconds(),
+			Success: false,
+			Error:   fmt.Sprintf("plan execution failed: %v", err),
+			Latency: time.Since(start).Milliseconds(),
 		}, err
 	}
 
@@ -175,6 +175,7 @@ func (lo *LatentOrchestrator) ProcessQuery(ctx context.Context, sessionID, query
 	lo.sessionManager.UpdateSession(session)
 
 	duration := time.Since(start).Milliseconds()
+	result.Latency = duration
 
 	logging.Logger.Sugar().Infow("Latent query processing completed",
 		"session_id", sessionID,
