@@ -1,0 +1,3 @@
+The goal is to create 2 merge requests:  From test to test2 The following command correctly creates the merge request in GitLab for test2 (branch test is active): git push -o merge_request
+
+[context-id:c387931bcb92d87b722d45acf6e5a4b32b934ed7]

@@ -2056,12 +2056,25 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 	// Critic-triggered pre-generation web research retry (single augmentation)
 	coverageStop := getFloatEnv("PLANNER_COVERAGE_STOP", 0.75)
+	minResults := selfVerifyMinResults()
 	needWeb := false
+	planCoverage := -1.0
+	if plan != nil {
+		planCoverage = plan.Coverage
+	}
+	logging.Logger.Sugar().Debugw("web research decision",
+		"plan_exists", plan != nil,
+		"coverage", planCoverage,
+		"coverage_stop", coverageStop,
+		"retrieved_count", retrievedCount,
+		"min_results", minResults)
 	if plan != nil && plan.Coverage > 0 && plan.Coverage < coverageStop {
 		needWeb = true
+		logging.Logger.Sugar().Infow("web research triggered by low coverage", "coverage", plan.Coverage, "threshold", coverageStop)
 	}
-	if retrievedCount < selfVerifyMinResults() {
+	if retrievedCount < minResults {
 		needWeb = true
+		logging.Logger.Sugar().Infow("web research triggered by low doc count", "count", retrievedCount, "min", minResults)
 	}
 	if needWeb && s.webResearch != nil {
 		// Only proceed when at least one provider is available
@@ -2081,10 +2094,47 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	if needWeb {
 		// Use original query for web search, not the preprocessed/templated version
 		webQuery := query
+		logging.Logger.Sugar().Infow("executing web research", "query", webQuery, "topK", topK, "tier", s.webResearchTier)
 		if pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: webQuery, TopK: topK, Tier: s.webResearchTier}); err == nil && len(pack.Snippets) > 0 {
+			logging.Logger.Sugar().Infow("web research successful", "snippets", len(pack.Snippets), "provider", pack.Provider)
 			extra := convertWebPackToDocs(pack, len(docs))
+			firstID := "none"
+			extraIDs := []string{}
+			if len(extra) > 0 {
+				firstID = extra[0].DocId
+				for _, d := range extra {
+					extraIDs = append(extraIDs, d.GetDocId())
+				}
+			}
+			logging.Logger.Sugar().Infow("converted web pack to docs", "web_docs", len(extra), "first_id", firstID, "all_ids", extraIDs)
+			// Log docs BEFORE merge
+			logging.Logger.Sugar().Infow("BEFORE merge", "docs_len", len(docs), "has_web", func() bool {
+				for _, d := range docs {
+					if strings.HasPrefix(d.GetDocId(), "web:") {
+						return true
+					}
+				}
+				return false
+			}())
 			// Merge and cap at topK to keep prompt size bounded
-			docs = mergeDocuments(docs, extra, topK)
+			// Increase topK to accommodate web research docs
+			webTopK := topK + len(extra)
+			docs = mergeDocuments(docs, extra, webTopK)
+			// Log docs AFTER merge
+			logging.Logger.Sugar().Infow("AFTER merge", "docs_len", len(docs), "has_web", func() bool {
+				for _, d := range docs {
+					if strings.HasPrefix(d.GetDocId(), "web:") {
+						return true
+					}
+				}
+				return false
+			}(), "doc_ids", func() []string {
+				ids := make([]string, len(docs))
+				for i, d := range docs {
+					ids[i] = d.GetDocId()
+				}
+				return ids
+			}())
 			if contextPayload != nil {
 				contextPayload["web_research_provider"] = strings.TrimSpace(pack.Provider)
 				contextPayload["web_research_docs"] = len(pack.Snippets)
@@ -2334,11 +2384,28 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	)
 	// Pass docs (with web research) instead of retrievedOriginal (without web research)
 	// so that web sources appear in the final output
+	logging.Logger.Sugar().Infow("calling enforceVerification", "docs_count", len(docs), "has_web_docs", func() bool {
+		for _, d := range docs {
+			if strings.HasPrefix(d.GetDocId(), "web:") {
+				return true
+			}
+		}
+		return false
+	}())
 	finalAnswer, finalDocs, retried, variantLabel := s.enforceVerification(ctx, preparedQuery, plan, variant, workerRole, backend, docs, answer)
 	if retried {
 		logging.Logger.Sugar().Infow("rag answer regenerated after self-verify", "job_id", jobID, "session_id", sessionID)
 	}
+	logging.Logger.Sugar().Infow("after enforceVerification", "final_docs_count", len(finalDocs), "has_web_docs", func() bool {
+		for _, d := range finalDocs {
+			if strings.HasPrefix(d.GetDocId(), "web:") {
+				return true
+			}
+		}
+		return false
+	}())
 	docIDs := extractDocIDs(finalDocs)
+	logging.Logger.Sugar().Infow("extracted docIDs", "count", len(docIDs), "ids", docIDs)
 	answerInline := ensureInlineDocIDs(finalAnswer, docIDs)
 	answerForSelfVerify := answerInline
 	answerWithSources := appendSourcesWithURLs(answerInline, docIDs, finalDocs)
