@@ -58,6 +58,17 @@ type OnlinePQ struct {
 	lastUpdateTime  time.Time
 }
 
+// PQSnapshot captures the state of an OnlinePQ codebook for persistence.
+type PQSnapshot struct {
+	Dims        int
+	M           int
+	K           int
+	SubDims     int
+	UseRotation bool
+	Codebooks   [][][]float32
+	Rotation    [][]float32
+}
+
 // NewOnlinePQ creates an online product quantizer.
 // Typical values: m=8, k=256, updateBudget=1 (only update nearest centroid)
 func NewOnlinePQ(dims, m, k int, useRotation bool) (*OnlinePQ, error) {
@@ -294,6 +305,46 @@ func (opq *OnlinePQ) AsymmetricDistance(query []float32, codes []uint8) (float32
 	}
 
 	return float32(math.Sqrt(float64(distSum))), nil
+}
+
+// Snapshot returns a deep copy of the PQ codebooks for persistence.
+func (opq *OnlinePQ) Snapshot() PQSnapshot {
+	opq.mu.RLock()
+	defer opq.mu.RUnlock()
+
+	snap := PQSnapshot{
+		Dims:        opq.dims,
+		M:           opq.m,
+		K:           opq.k,
+		SubDims:     opq.subDims,
+		UseRotation: opq.useRotation,
+	}
+
+	snap.Codebooks = make([][][]float32, opq.m)
+	for i := 0; i < opq.m; i++ {
+		if len(opq.codebooks[i]) == 0 {
+			continue
+		}
+		snap.Codebooks[i] = make([][]float32, opq.k)
+		for j := 0; j < opq.k; j++ {
+			if len(opq.codebooks[i][j]) == 0 {
+				continue
+			}
+			snap.Codebooks[i][j] = append([]float32(nil), opq.codebooks[i][j]...)
+		}
+	}
+
+	if opq.useRotation {
+		snap.Rotation = make([][]float32, len(opq.rotation))
+		for i := range opq.rotation {
+			if len(opq.rotation[i]) == 0 {
+				continue
+			}
+			snap.Rotation[i] = append([]float32(nil), opq.rotation[i]...)
+		}
+	}
+
+	return snap
 }
 
 // Stats returns online PQ statistics
