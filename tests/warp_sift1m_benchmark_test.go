@@ -11,9 +11,15 @@
 //   - ANN-Benchmarks.com compatible output
 //
 // To run benchmarks:
-//   1. Download SIFT1M: bash scripts/download_sift1m.sh
-//   2. Set SIFT1M_PATH: export SIFT1M_PATH=/path/to/sift
-//   3. Run: go test -bench=BenchmarkWarpSIFT1M -benchtime=10s -timeout=30m
+//  1. Download SIFT1M: bash scripts/download_sift1m.sh
+//  2. Set SIFT1M_PATH: export SIFT1M_PATH=/path/to/sift
+//  3. Quick test (100 queries, ~4 min): go test -bench=BenchmarkWarpSIFT1M_Baseline -benchtime=100x -timeout=10m
+//  4. Full benchmark (10k queries, ~70 min): go test -bench=BenchmarkWarpSIFT1M_Baseline -benchtime=1x -timeout=2h
+//
+// Expected runtimes on ARM64 (12 cores, NEON SIMD):
+//   - Baseline (brute-force): ~70 minutes for 10k queries
+//   - PQ Only: ~20 minutes
+//   - Optimized (PQ+AVQ): ~15 minutes
 //
 // Comparison with other systems:
 //   - FAISS IVFFlat: ~350 QPS @ Recall@10=0.90

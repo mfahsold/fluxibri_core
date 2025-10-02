@@ -198,6 +198,10 @@ cmd/**/redis_data/
 pkg/**/local_env/
 scripts/build/
 
+# Benchmark datasets (download via scripts/download_sift1m.sh)
+testdata/sift/
+!testdata/sift/README.md
+
 # Local environment files (never commit secrets)
 .env
 .env.local
