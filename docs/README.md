@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-09-29
+updated: 2025-10-02
 importance: 9
 ---
 
@@ -68,7 +68,45 @@ software schedules heavy tasks when solar energy is abundant.
   target platforms.
 - **Voice-first kiosks** – the Speakeasy bridge adds speech-to-text, translation and friendly TTS loops to support Fluxi Kiosk and future multimodal pilots even when the network sleeps.
 
-### Emerging cooperative features
+### 🚀 Current Major Systems (2025-10-02)
+
+**Warp-Core Retrieval** (`pkg/warpstore`)
+- SIMD-optimized vector store with YCbCr compression and √N tree indexing
+- GPU-accelerated refinement with NV12 MP4 frame storage
+- SIFT1M benchmarking with 23 ANN-Benchmarks compatible metrics
+- 8-16× faster distance computation, 128× memory compression
+
+**Latent Space Computing** (`pkg/latent`)
+- Continuous reasoning in hidden-state space (LSC-01)
+- Vector-based thinking with panel stores and k-NN navigation
+- 50-80% token reduction while maintaining accuracy
+- Johnson-Lindenstrauss projection and clustering
+
+**Voice Services** (`pkg/voice*`)
+- WebRTC-enabled STT/TTS pipeline with Whisper.cpp and Piper TTS
+- Silero VAD for streaming voice activity detection
+- Multi-language support with LibreTranslate integration
+- Real-time audio processing with <1.5s P90 latency
+
+**Web Research** (`pkg/webresearch`)
+- Privacy-respecting metasearch with Brave/SearxNG (WEB-01)
+- Intelligent content extraction with readability algorithms
+- Focus-mode integration for sentence-level ranking
+- Citation metadata and planner tooling
+
+**Honey Badger Orchestrator** (`pkg/orchestrator`)
+- Energy-aware scheduler with latent reasoning and prompt preprocessing
+- Multi-worker coordination (pico/micro/small/big/voice tiers)
+- Power budget management with NVML/Level Zero telemetry
+- Session continuity with Redis-backed conversation memory
+
+**Memvid** (`pkg/memvid`)
+- Hardware-accelerated video encoding for embedding storage
+- NV12 frame encoding with MP4/AV1 container support
+- Delta storage with LSM-style compaction for high-throughput ingestion
+- CUDA/QSV/VAAPI hardware decode support
+
+### Cooperative Features
 
 - **HealthDash telemetry** – scrape the new `health_status` gauge or open the `fluxibri monitor` TUI to track orchestrator, retriever, Honey Badger, and voice services in real time. The `pkg/healthdash` collector is documented in [technical/guides/Monitoring.md](technical/guides/Monitoring.md).
 - **Flight recorder traces** – enable `ENABLE_FLIGHT_RECORDER=1` when starting services and capture on-demand traces with `fluxibri flight dump --out trace.out`. Export them into your observability stack or attach them to cooperative root-cause reports.
@@ -199,6 +237,14 @@ request. Open tasks are listed in that folder.
 - [Fluxibri MVP Extension v0.3](technical/concepts/Fluxibri_MVP_Extension_v0.3.md)
 - [Monitoring](technical/guides/Monitoring.md)
 
+**🚀 Current Major Systems**
+
+- **[Warp-Core Retrieval](technical/concepts/Warp_Core_Short_Overview.md)** - SIMD-optimized vector store with YCbCr compression
+- **[Latent Space Computing](technical/concepts/Latent_Space_Computing.md)** - Vector-based reasoning in hidden-state space
+- **[Latent Panel](technical/concepts/Latent_Panel.md)** - Session-scoped vector memory with LRU caching
+- **[Warp-Core Performance](technical/concepts/Warp_Core_Performance.md)** - Benchmarking and optimization details
+- **[Memvid Vector Store](technical/concepts/MemvidVectorStore.md)** - Hardware-accelerated video encoding for embeddings
+
 
 ### Guides
 See [Guides Overview](technical/guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
@@ -210,6 +256,10 @@ See the compact CLI overview at `technical/guides/CLI_Reference.md` and the full
 - Stack start (TUI): `fluxibri up` (use `--non-interactive` for headless)
 - Backend override: `fluxibri devstack --backend llama|bitnet`
 - Energy mode + Wake-on-LAN helpers
+- **Warp-Core benchmarks**: `go test -tags warp_core ./tests/warp_performance_test.go` or `cmd/warpbench`
+- **SIFT1M dataset**: `scripts/download_sift1m.sh` for ANN benchmarking with real-world data
+- **Voice pipeline**: `fluxibri voice transcribe <file.wav>` or configure WebRTC with `VOICE_WEBRTC_ENABLED=true`
+- **Update backlog**: Mark completed items with `✔` in `docs/general/backlog.md`
 
 The Node Registry guide now links directly to [Hardware Inventory](technical/guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
 The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
