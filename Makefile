@@ -305,9 +305,11 @@ proto:
 	@echo "Generating Go code from .proto files..."
 	protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto
 	protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/embedding/embedding.proto
+	protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latentpanel/panel.proto
 	@echo "Moving generated files to correct location..."
 	@mv ./github.com/mfahsold/fluxibri_core/proto/fluxibri/latent/*.pb.go proto/fluxibri/latent/ 2>/dev/null || true
 	@mv ./github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding/*.pb.go proto/fluxibri/embedding/ 2>/dev/null || true
+	@mv ./github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel/*.pb.go proto/fluxibri/latentpanel/ 2>/dev/null || true
 	@rm -rf ./github.com 2>/dev/null || true
 	@echo "Proto generation complete"
 

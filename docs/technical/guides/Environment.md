@@ -487,6 +487,29 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `SEARXNG_ENDPOINT` | Base URL of the SearxNG fallback instance (e.g. `https://search.example.com`). |
 | `SEARXNG_API_KEY` | Optional SearxNG token when the endpoint enforces per-client authentication. |
 
+### Latent Space Computing (LSC)
+
+Fluxibri's LSC infrastructure implements continuous latent reasoning based on Meta's Coconut paper. See [Latent Space Computing](../concepts/Latent_Space_Computing.md) for architecture details.
+
+| Variable | Description |
+| -------- | ----------- |
+| `REASON_MODE` | Select reasoning mode: `classic` for traditional chain-of-thought, `latent` for LSC pipeline (default `classic`). |
+| `LATENT_STORE_MAX_SESSIONS` | Maximum number of latent panels cached in memory (default `1000`). Each session uses ~35KB. |
+| `JOB_QUEUE_PICO` | Redis stream name for worker_pico jobs (default `jobs.pico`). |
+| `LATENT_PANEL_SIZE` | Target number of vectors per latent panel (default `64`, range `16-128`). |
+| `LATENT_VECTOR_DIM` | Embedding dimensionality for latent panels (default `512`, typical range `256-768`). |
+| `LATENT_ITERATIONS` | Number of pico-level iterations (k-NN hops, clustering) before decoding (default `3`). |
+| `LATENT_KNN_K` | k value for k-nearest neighbor searches within panels (default `5`). |
+| `LATENT_CLUSTER_K` | k value for k-means clustering when summarizing panels (default `8`). |
+| `LATENT_PROJECT_TARGET_DIM` | Target dimensionality for Johnson-Lindenstrauss projection (default `256`). |
+| `LATENT_ENABLE_PERCEIVER` | Enable Perceiver-lite refinement in worker_micro (`1` to enable, default `0`). |
+| `LATENT_PERCEIVER_ARRAY_SIZE` | Fixed latent array size for Perceiver-lite (default `32`). |
+| `LATENT_BENCHMARK_MODE` | Enable A/B benchmarking: `both` runs both classic and latent, `latent_only` or `classic_only` for single mode (default empty = no benchmarking). |
+
+**Memory estimation**: With `LATENT_STORE_MAX_SESSIONS=1000`, `LATENT_PANEL_SIZE=64`, and `LATENT_VECTOR_DIM=512`, expect ~35MB RAM for the panel store. Reduce max sessions or panel size for memory-constrained environments.
+
+**Performance targets**: Worker_pico operations run in ~100μs-1ms on CPU. LSC aims for 50-80% token reduction vs. classic CoT while maintaining accuracy.
+
 ## Monitoring
 
 | Variable                 | Description                                                                      |

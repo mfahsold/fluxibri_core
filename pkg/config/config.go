@@ -58,6 +58,9 @@ func Load() {
 	viper.SetDefault("WEB_RESEARCH_DEFAULT_LANGUAGE", "")
 	viper.SetDefault("WEB_RESEARCH_DEFAULT_COUNTRY", "")
 	viper.SetDefault("WEB_RESEARCH_DEFAULT_TIER", "balanced")
+	// Local search endpoint defaults for dev
+	viper.SetDefault("WEB_RESEARCH_LOCAL", false)
+	viper.SetDefault("SEARCH_ENDPOINT_PORT", 8077)
 	viper.SetDefault("WEB_RESEARCH_ARCHIVE_TTL", "")
 	viper.SetDefault("WEB_RESEARCH_ARCHIVE_MAX_DOCS", 200)
 
@@ -146,6 +149,21 @@ func loadEnvExports(paths ...string) map[string]string {
 		_ = f.Close()
 	}
 	return out
+}
+
+// stripInlineComment trims a value and removes trailing inline comments ("# ...").
+// Useful for .env entries where placeholders are written on the same line.
+func stripInlineComment(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	// Only treat '#' as comment when it is not inside quotes
+	// Our env parser already strips quotes so a simple split is sufficient here.
+	if idx := strings.Index(s, "#"); idx >= 0 {
+		return strings.TrimSpace(s[:idx])
+	}
+	return s
 }
 
 // helper to read a string with a fallback
@@ -411,17 +429,17 @@ func WebResearchOptions() webresearch.Options {
 	if maxSnippets <= 0 {
 		maxSnippets = 6
 	}
-	userAgent := strings.TrimSpace(viper.GetString("WEB_RESEARCH_USER_AGENT"))
+	userAgent := stripInlineComment(viper.GetString("WEB_RESEARCH_USER_AGENT"))
 	if userAgent == "" {
 		userAgent = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
 	}
-	braveAPIKey := strings.TrimSpace(viper.GetString("BRAVE_API_KEY"))
-	braveEndpoint := strings.TrimSpace(viper.GetString("BRAVE_ENDPOINT"))
+	braveAPIKey := stripInlineComment(viper.GetString("BRAVE_API_KEY"))
+	braveEndpoint := stripInlineComment(viper.GetString("BRAVE_ENDPOINT"))
 	if braveEndpoint == "" {
 		braveEndpoint = "https://api.search.brave.com"
 	}
-	searxEndpoint := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT"))
-	searxAPIKey := strings.TrimSpace(viper.GetString("SEARXNG_API_KEY"))
+	searxEndpoint := stripInlineComment(viper.GetString("SEARXNG_ENDPOINT"))
+	searxAPIKey := stripInlineComment(viper.GetString("SEARXNG_API_KEY"))
 	searxFallbacks := parseCSVList(viper.GetString("SEARXNG_FALLBACKS"))
 	defaultTier := strings.TrimSpace(viper.GetString("WEB_RESEARCH_DEFAULT_TIER"))
 	if defaultTier == "" {
@@ -449,8 +467,8 @@ func WebResearchOptions() webresearch.Options {
 		}
 		warpPath = base + "_webresearch.warp.gob"
 	}
-	allowDomains := parseCSVList(viper.GetString("WEB_RESEARCH_DOMAIN_ALLOWLIST"))
-	denyDomains := parseCSVList(viper.GetString("WEB_RESEARCH_DOMAIN_DENYLIST"))
+	allowDomains := parseCSVList(stripInlineComment(viper.GetString("WEB_RESEARCH_DOMAIN_ALLOWLIST")))
+	denyDomains := parseCSVList(stripInlineComment(viper.GetString("WEB_RESEARCH_DOMAIN_DENYLIST")))
 	enablePII := viper.GetBool("WEB_RESEARCH_ENABLE_PII_FILTER")
 	enableModeration := viper.GetBool("WEB_RESEARCH_ENABLE_MODERATION")
 	if warpPath == "" {
@@ -460,11 +478,11 @@ func WebResearchOptions() webresearch.Options {
 		}
 		warpPath = base + "_webresearch.warp.gob"
 	}
-	rerankProvider := strings.TrimSpace(viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"))
+	rerankProvider := stripInlineComment(viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"))
 	if rerankProvider == "" {
 		rerankProvider = "llama-server"
 	}
-	rerankEndpoint := strings.TrimSpace(viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"))
+	rerankEndpoint := stripInlineComment(viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"))
 	if rerankEndpoint == "" {
 		if fallback := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")); fallback != "" {
 			rerankEndpoint = fallback
@@ -474,14 +492,37 @@ func WebResearchOptions() webresearch.Options {
 			rerankEndpoint = "http://localhost:8081"
 		}
 	}
+	// Prefer local search endpoint in development when enabled
+	if viper.GetBool("WEB_RESEARCH_LOCAL") {
+		port := viper.GetInt("SEARCH_ENDPOINT_PORT")
+		if port <= 0 {
+			port = 8077
+		}
+		localURL := fmt.Sprintf("http://127.0.0.1:%d/search", port)
+		if searxEndpoint == "" {
+			searxEndpoint = localURL
+		} else {
+			present := false
+			for _, f := range searxFallbacks {
+				if strings.EqualFold(strings.TrimSpace(f), localURL) {
+					present = true
+					break
+				}
+			}
+			if !present {
+				searxFallbacks = append(searxFallbacks, localURL)
+			}
+		}
+	}
+
 	return webresearch.Options{
 		UserAgent:             userAgent,
 		ProviderPriority:      priority,
 		MaxParallelFetches:    maxFetch,
 		CacheTTL:              cacheTTL,
-		FreshnessDefault:      webResearchFirst("WEB_RESEARCH_FRESHNESS_DEFAULT", "BRAVE_FRESHNESS_DEFAULT", "BRAVE_SEARCH_FRESHNESS"),
-		DefaultLang:           webResearchFirst("WEB_RESEARCH_DEFAULT_LANGUAGE", "WEB_RESEARCH_DEFAULT_LANG", "BRAVE_DEFAULT_LANGUAGE"),
-		DefaultCountry:        webResearchFirst("WEB_RESEARCH_DEFAULT_COUNTRY", "BRAVE_DEFAULT_COUNTRY", "BRAVE_SEARCH_COUNTRY"),
+		FreshnessDefault:      stripInlineComment(webResearchFirst("WEB_RESEARCH_FRESHNESS_DEFAULT", "BRAVE_FRESHNESS_DEFAULT", "BRAVE_SEARCH_FRESHNESS")),
+		DefaultLang:           stripInlineComment(webResearchFirst("WEB_RESEARCH_DEFAULT_LANGUAGE", "WEB_RESEARCH_DEFAULT_LANG", "BRAVE_DEFAULT_LANGUAGE")),
+		DefaultCountry:        stripInlineComment(webResearchFirst("WEB_RESEARCH_DEFAULT_COUNTRY", "BRAVE_DEFAULT_COUNTRY", "BRAVE_SEARCH_COUNTRY")),
 		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
 		MaxSnippetsPerRequest: maxSnippets,
 		BraveAPIKey:           braveAPIKey,
@@ -765,6 +806,16 @@ func WorkerMaxRetries() int {
 		return 0
 	}
 	return n
+}
+
+// WorkerIdleExit returns an optional idle timeout after which a worker
+// should shut down when no jobs have been processed. 0 disables idle exit.
+func WorkerIdleExit() time.Duration {
+	sec := getInt("WORKER_IDLE_EXIT_SEC", 0)
+	if sec <= 0 {
+		return 0
+	}
+	return time.Duration(sec) * time.Second
 }
 
 // JobDeadLetterStream returns the Redis stream used for failed jobs.
