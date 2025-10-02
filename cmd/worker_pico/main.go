@@ -33,6 +33,7 @@ import (
 	"math"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"syscall"
 	"time"
@@ -137,28 +138,46 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 		}, err
 	}
 
-	// Add chunks to panel
+	// Embed retrieved chunk contents in a batch and add them to the panel
 	added := 0
-	for _, chunk := range chunks.GetResults() {
-		// For now, we'll need to get embeddings separately since Document doesn't contain them
-		// This is a limitation we'll need to address in the orchestrator
-		// For now, skip chunks without embeddings
-		logging.Logger.Sugar().Warnf("skipping chunk %s - no embedding in Document struct", chunk.GetDocId())
-		continue
-
-		// TODO: Fix this when Document struct includes embeddings or we get them separately
-		// meta := latent.PanelMeta{
-		//     Source:    "warp_chunk",
-		//     Score:     0.8, // Default score since Document doesn't have score field
-		//     ChunkID:   chunk.GetDocId(),
-		//     Turn:      0,
-		//     Timestamp: time.Now(),
-		// }
-		// if err := panel.Add(chunk.GetEmbedding(), meta); err != nil {
-		//     logging.Logger.Sugar().Warnf("failed to add chunk %s to panel: %v", chunk.GetDocId(), err)
-		//     continue
-		// }
-		// added++
+	res := chunks.GetResults()
+	if len(res) > 0 {
+		texts := make([]string, 0, len(res))
+		ids := make([]string, 0, len(res))
+		for _, d := range res {
+			if c := d.GetContent(); c != "" {
+				texts = append(texts, c)
+				ids = append(ids, d.GetDocId())
+			}
+		}
+		if len(texts) > 0 {
+			embedCtx, cancelE := context.WithTimeout(ctx, 4*time.Second)
+			batch, err := lo.embedClient.BatchEncode(embedCtx, &embeddingpb.BatchEmbedRequest{Texts: texts})
+			cancelE()
+			if err != nil {
+				logging.Logger.Sugar().Warnf("batch embed failed: %v", err)
+			} else {
+				outs := batch.GetOutputs()
+				for i := 0; i < len(outs) && i < len(ids); i++ {
+					vec := outs[i].GetVector()
+					if len(vec) != job.VectorDim {
+						logging.Logger.Sugar().Warnf("chunk embedding dimension mismatch: got %d, expected %d (doc=%s)", len(vec), job.VectorDim, ids[i])
+						continue
+					}
+					meta := latent.PanelMeta{
+						Source:  "warp_chunk",
+						Score:   0.8,
+						Turn:    0,
+						ChunkID: ids[i],
+					}
+					if err := panel.Add(vec, meta); err != nil {
+						logging.Logger.Sugar().Warnf("add chunk %s: %v", ids[i], err)
+						continue
+					}
+					added++
+				}
+			}
+		}
 	}
 
 	// Add question embedding to panel
@@ -238,14 +257,18 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 		})
 		cancel()
 
-		if err != nil {
-			// Fallback to most recent panel vector
-			queryVec = panel.Vectors[len(panel.Vectors)-1]
+		if err == nil {
+			qv := questionResp.GetVector()
+			if len(qv) == panel.VectorDim {
+				queryVec = qv
+			} else {
+				logging.Logger.Sugar().Warnf("question embedding dimension mismatch: got %d, expected %d", len(qv), panel.VectorDim)
+				queryVec = panel.Vectors[len(panel.Vectors)-1]
+			}
 		} else {
-			// For now, we'll need to handle the response structure properly
-			// This is a placeholder until we understand the exact response format
-			queryVec = panel.Vectors[len(panel.Vectors)-1] // Fallback for now
-			_ = questionResp                               // Prevent unused variable error
+			// Fallback to most recent panel vector
+			logging.Logger.Sugar().Warnf("question embedding failed: %v; using last panel vector", err)
+			queryVec = panel.Vectors[len(panel.Vectors)-1]
 		}
 	} else {
 		// Use most recent vector in panel
@@ -264,13 +287,7 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 	}
 
 	// Sort by distance (ascending)
-	for i := 0; i < len(distances)-1; i++ {
-		for j := i + 1; j < len(distances); j++ {
-			if distances[i].dist > distances[j].dist {
-				distances[i], distances[j] = distances[j], distances[i]
-			}
-		}
-	}
+	sort.Slice(distances, func(i, j int) bool { return distances[i].dist < distances[j].dist })
 
 	// Return top-k nearest neighbors (excluding self if query is from panel)
 	k := job.TopK

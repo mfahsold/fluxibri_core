@@ -3054,20 +3054,24 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		}
 	}
 
-    // Prefer gRPC embedding server; when absent, fall back to HTTP stub
-    embedProc, _, err := maybeStartEmbedServer(false)
-    if err != nil {
-        logging.Logger.Sugar().Warnf("[quick-up] embed server start failed: %v", err)
-    }
-    phiStubProc, phiStubPort, err := maybeStartPhiMiniStub(false)
+	// Prefer gRPC embedding server; when absent, fall back to HTTP stub
+	embedProc, _, err := maybeStartEmbedServer(false)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("[quick-up] embed server start failed: %v", err)
+	}
+	phiStubProc, phiStubPort, err := maybeStartPhiMiniStub(false)
 	if err != nil {
 		logging.Logger.Sugar().Warnf("[quick-up] phi-mini stub start failed: %v", err)
 	}
 	stubAdopted := false
-    defer func() {
-        if !stubAdopted && phiStubProc != nil { stopProcess(phiStubProc) }
-        if !stubAdopted && embedProc != nil { stopProcess(embedProc) }
-    }()
+	defer func() {
+		if !stubAdopted && phiStubProc != nil {
+			stopProcess(phiStubProc)
+		}
+		if !stubAdopted && embedProc != nil {
+			stopProcess(embedProc)
+		}
+	}()
 
 	cbuild := execCommand("go", "run", "./cmd/context_builder")
 	// Build a Warp-Core index alongside the JSON snapshot when requested.
@@ -3081,9 +3085,9 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	_ = cbuild.Run()
 	logBootBar("context ready", 5, 6)
 
-    stubAdopted = true
-    runDevUp(debug, phiStubProc, phiStubPort)
-    return nil
+	stubAdopted = true
+	runDevUp(debug, phiStubProc, phiStubPort)
+	return nil
 }
 
 func runInstall(autoYes, verbose bool) (err error) {

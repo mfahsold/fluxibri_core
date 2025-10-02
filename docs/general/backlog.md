@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-09-30
+updated: 2025-10-02
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -198,6 +198,27 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 
 ### Context & Quality
 - [ ] CTX-16 — Cross‑Encoder reranking for Top‑N results (provider plug‑in: llama‑server `/v1/rerank` or local tiny models). Expose latency/energy deltas in metrics.
+
+## Small Tasks: Robustness · Performance · Usability (2025-10-02)
+
+- [ ] ROB-07 — Persist latent panels on eviction and rehydrate on cache miss
+  - Scope: `pkg/latent/panel_store.go` + orchestrator cache-miss path
+  - Description: When LRU evicts a panel, serialize it (flat float32 + metadata via MessagePack) to Redis at key `session:<id>:panel` with TTL. On `GetOrCreate` miss, attempt to hydrate from Redis before creating a fresh panel.
+  - Metrics: increment `latent_panel_cache_misses_total` and a new counter `latent_panel_evicted_persist_total` on successful persist; histogram duration for persist/hydrate.
+  - Exit criteria: Evicted panels are written to Redis; cache misses rehydrate when a snapshot exists; Prometheus metrics are visible; tests cover persist + hydrate happy path and TTL expiry.
+  - Effort: ~2–4 h
+
+- [ ] PERF-21 — Expose DeltaStore compaction count in metrics and benchmarks
+  - Scope: `pkg/memvid/delta_store.go`, `pkg/metrics/metrics.go`, `tests/warp_performance_test.go`
+  - Description: Add `memvid_compactions_total` counter and include `Compactions` in the benchmark output instead of the hardcoded `0` placeholder. Helps track LSM behavior under load and validate thresholds.
+  - Exit criteria: Counter increments on each compaction; benchmark result surfaces non‑zero `CompactionCount` when thresholds are crossed; Monitoring guide lists the new metric.
+  - Effort: ~1–2 h
+
+- [ ] UX-15 — Make TUI preflight results more discoverable
+  - Scope: Documentation only
+  - Description: Document `./fluxibri up --preflight` and `--preflight-only`, call out the log path `logs/tui_preflight_*.log`, and link the rebuild commands that preflight already hints at (`./scripts/quickstart.sh --build-only` / `--prepare-only`). Add a short snippet to Common Commands.
+  - Exit criteria: Docs updated; `make tui-preflight` referenced with log location; README Quickstart and Common Commands both show the preflight flags.
+  - Effort: ~0.5 h
 - [ ] CTX-18 — DRAGIN loop integration for Ask path: use `pkg/deepresearch.Planner` to merge backchannel snippets when `ENABLE_BACKCHANNEL=1`.
 - [ ] CTX-20 — Pyramid context template: clarify background → specifics and include a short rationale/example per snippet in the default `SYSTEM_PROMPT`.
 

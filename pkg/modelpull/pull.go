@@ -33,9 +33,9 @@ func timeoutFromEnv() time.Duration {
 			return time.Duration(secs) * time.Second
 		}
 	}
-    // Default to a generous timeout so large GGUF downloads complete even on
-    // slower mirrors. This can be overridden via HF_HUB_DOWNLOAD_TIMEOUT.
-    return 30 * time.Minute
+	// Default to a generous timeout so large GGUF downloads complete even on
+	// slower mirrors. This can be overridden via HF_HUB_DOWNLOAD_TIMEOUT.
+	return 30 * time.Minute
 }
 
 var httpClient = newHTTPClient()

@@ -311,6 +311,104 @@ var (
 		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
 	})
 
+	// Warp-Core streaming PCA metrics (Oja's algorithm for Y/Cb/Cr decomposition)
+	WarpPCAUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_pca_update_duration_seconds",
+		Help:    "Time for Oja's streaming PCA update step",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
+	})
+	WarpPCAUpdatesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_pca_updates_total",
+		Help: "Total number of streaming PCA updates",
+	})
+	WarpPCADriftAngle = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "warp_pca_drift_angle_radians",
+		Help: "Maximum cosine angle between current and frozen components",
+	})
+	WarpPCADriftEvents = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_pca_drift_events_total",
+		Help: "Number of times PCA components were frozen due to drift",
+	})
+
+	// Frequent Directions sketching metrics
+	WarpFDUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_fd_update_duration_seconds",
+		Help:    "Time for Frequent Directions row insertion",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
+	})
+	WarpFDUpdatesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_fd_updates_total",
+		Help: "Total number of FD updates",
+	})
+	WarpFDSVDDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_fd_svd_duration_seconds",
+		Help:    "Time for FD SVD shrinkage operation",
+		Buckets: []float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0},
+	})
+	WarpFDSVDCallsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_fd_svd_calls_total",
+		Help: "Number of SVD calls in Frequent Directions",
+	})
+	WarpFDShrinkageDelta = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "warp_fd_shrinkage_delta",
+		Help: "Delta value used in last FD shrinkage",
+	})
+	WarpFDSmoothingsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_fd_smoothings_total",
+		Help: "Number of times FD smoothed Oja components",
+	})
+
+	// Online Product Quantization metrics
+	WarpPQEncodeDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_pq_encode_duration_seconds",
+		Help:    "Time to encode vector with Online PQ",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+	WarpPQUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_pq_update_duration_seconds",
+		Help:    "Time to update PQ codebooks",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+	WarpPQUpdatesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_pq_updates_total",
+		Help: "Number of Online PQ codebook updates",
+	})
+	WarpPQRotationUpdatesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_pq_rotation_updates_total",
+		Help: "Number of OPQ rotation matrix updates",
+	})
+	WarpPQADCDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_pq_adc_duration_seconds",
+		Help:    "Time to compute asymmetric distance (ADC)",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+
+	// Anisotropic Vector Quantization metrics
+	WarpAVQEncodeDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_avq_encode_duration_seconds",
+		Help:    "Time to encode vector with AVQ",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+	WarpAVQDecodeDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_avq_decode_duration_seconds",
+		Help:    "Time to decode vector with AVQ",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+	WarpAVQUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_avq_update_duration_seconds",
+		Help:    "Time to update AVQ scale factors",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+	WarpAVQUpdatesTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_avq_updates_total",
+		Help: "Number of AVQ scale factor updates",
+	})
+	WarpAVQDistanceDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_avq_distance_duration_seconds",
+		Help:    "Time to compute AVQ asymmetric distance",
+		Buckets: prometheus.ExponentialBuckets(1e-6, 2, 10),
+	})
+
 	// Scheduler metrics track background task execution.
 	TasksScheduled = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "scheduler_tasks_total",
@@ -469,6 +567,26 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			LatentPanelSummarizeDuration,
 			LatentPanelProjectDuration,
 			LatentPanelKNNDuration,
+			WarpPCAUpdateDuration,
+			WarpPCAUpdatesTotal,
+			WarpPCADriftAngle,
+			WarpPCADriftEvents,
+			WarpFDUpdateDuration,
+			WarpFDUpdatesTotal,
+			WarpFDSVDDuration,
+			WarpFDSVDCallsTotal,
+			WarpFDShrinkageDelta,
+			WarpFDSmoothingsTotal,
+			WarpPQEncodeDuration,
+			WarpPQUpdateDuration,
+			WarpPQUpdatesTotal,
+			WarpPQRotationUpdatesTotal,
+			WarpPQADCDuration,
+			WarpAVQEncodeDuration,
+			WarpAVQDecodeDuration,
+			WarpAVQUpdateDuration,
+			WarpAVQUpdatesTotal,
+			WarpAVQDistanceDuration,
 			TasksScheduled,
 			TaskDuration,
 			RedisPoolSize,

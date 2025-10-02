@@ -11,4 +11,3 @@ package main
 // server implementation lives in main.go behind the embed_grpc build tag.
 
 func main() {}
-

@@ -1,7 +1,7 @@
 ---
 title: Common Commands
 summary: Frequently used commands for building and running Fluxibri.
-updated: 2025-07-20
+updated: 2025-10-02
 ---
 
 # Common Commands
@@ -9,6 +9,42 @@ updated: 2025-07-20
 This short reference lists typical commands you need during development.
 For details on each topic follow the links throughout the documentation.
 `fluxibri devstack --build` and `fluxibri up` automatically verify required tools via `fluxibri check --strict`. If something is missing the output recommends `fluxibri install --yes` (or the shell fallback). The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
+
+## Makefile Quick Help
+
+Run `make help` for a concise list of supported targets and their purpose (build, tests, static checks, TUI helpers). This is the fastest way to discover the most common workflows:
+
+```bash
+make help
+# examples
+make test-quick           # fast tests, no CGO
+make tui-preflight        # preflight checks before TUI
+make build                # deps + check-llama + build
+```
+
+## TUI Preflight & Logs
+
+Run a quick readiness check before launching the TUI:
+
+```bash
+make tui-preflight
+# or
+./fluxibri up --preflight
+./fluxibri up --preflight-only   # run checks without launching
+```
+
+Preflight writes detailed logs to `logs/tui_preflight_*.log`. When checks fail,
+follow the suggested steps:
+
+- Rebuild artefacts: `./scripts/quickstart.sh --build-only`
+- Prepare `.env`: `./scripts/quickstart.sh --prepare-only`
+- Regenerate llama CGO flags: `./scripts/quickstart.sh --build-only`
+
+Tip: Use `--quick` with `up` to skip the menu when you’re iterating locally:
+
+```bash
+./fluxibri up --preflight --quick
+```
 
 ## Build Images
 
@@ -117,4 +153,3 @@ Remove all caches and reset Docker when you want to start from a pristine state:
 The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`
   to `fluxibri cleanup` and then deletes `registry-data/`, `redis_data/` and cached
 layers under `.buildx-cache/`. Models referenced in `.env` remain untouched.
-

@@ -2,6 +2,25 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package orchestrator provides Latent Space Computing (LSC) integration for Fluxibri.
+//
+// This file implements the core orchestration logic for latent reasoning as described
+// in Meta's Coconut paper (arXiv:2412.06769). Instead of verbose token chains,
+// it coordinates reasoning in continuous latent space across multiple services.
+//
+// Key components:
+//   - LatentOrchestrator: Coordinates latent panel operations across services
+//   - LatentSession: Manages per-session latent state and reasoning mode
+//   - LatentPlanner: Implements latent-space planning and decision making
+//   - ReasonMode: Switches between classic CoT and latent reasoning
+//
+// Integration points:
+//   - worker_pico: Panel building and basic latent operations
+//   - worker_micro: Perceiver-lite refinement and short decoding
+//   - Latent Reasoner service: Advanced latent panel operations
+//   - Warp-Core: Compressed vector storage and retrieval
+//
+// Performance: Designed for 50-80% token reduction while maintaining accuracy.
 package orchestrator
 
 import (
@@ -84,7 +103,10 @@ func (r *Reasoner) Advise(queryText string, topK int) (LatentAdvice, error) {
 
 // featurize extracts features from the request context for reasoning decisions
 func (r *Reasoner) featurize(queryText string, topK int) map[string]float32 {
-	features := make(map[string]float32)
+	features := make(map[string]float32, 6)
+
+	// Precompute lowercase once to reduce allocations in feature extractors
+	queryLower := strings.ToLower(queryText)
 
 	// Query length features
 	queryLen := len(queryText)
@@ -92,15 +114,15 @@ func (r *Reasoner) featurize(queryText string, topK int) map[string]float32 {
 	features["query_length_norm"] = float32(queryLen) / 1000.0 // Normalize to ~1000 char scale
 
 	// Complexity indicators
-	complexityScore := r.calculateComplexityScore(queryText)
+	complexityScore := r.calculateComplexityScore(queryLower)
 	features["complexity"] = complexityScore
 
 	// Mathematical indicators
-	mathScore := r.calculateMathScore(queryText)
+	mathScore := r.calculateMathScore(queryLower)
 	features["math_indicators"] = mathScore
 
 	// Reasoning indicators
-	reasoningScore := r.calculateReasoningScore(queryText)
+	reasoningScore := r.calculateReasoningScore(queryLower)
 	features["reasoning_indicators"] = reasoningScore
 
 	// Document count (if available)
@@ -112,20 +134,19 @@ func (r *Reasoner) featurize(queryText string, topK int) map[string]float32 {
 }
 
 // calculateComplexityScore determines query complexity
-func (r *Reasoner) calculateComplexityScore(query string) float32 {
+func (r *Reasoner) calculateComplexityScore(queryLower string) float32 {
 	score := 0.0
 
 	// Length-based complexity
-	if len(query) > 100 {
+	if len(queryLower) > 100 {
 		score += 0.3
 	}
-	if len(query) > 200 {
+	if len(queryLower) > 200 {
 		score += 0.2
 	}
 
 	// Question complexity indicators
 	questionWords := []string{"explain", "analyze", "compare", "evaluate", "why", "how"}
-	queryLower := strings.ToLower(query)
 	for _, word := range questionWords {
 		if strings.Contains(queryLower, word) {
 			score += 0.15
@@ -144,14 +165,13 @@ func (r *Reasoner) calculateComplexityScore(query string) float32 {
 }
 
 // calculateMathScore detects mathematical content
-func (r *Reasoner) calculateMathScore(query string) float32 {
+func (r *Reasoner) calculateMathScore(queryLower string) float32 {
 	mathIndicators := []string{
 		"equation", "formula", "theorem", "proof", "derive", "integrate", "differentiate",
 		"matrix", "vector", "optimization", "compute", "calculate", "solve",
 		"polynomial", "logarithm", "exponential", "complex", "function",
 	}
 
-	queryLower := strings.ToLower(query)
 	score := 0.0
 	for _, indicator := range mathIndicators {
 		if strings.Contains(queryLower, indicator) {
@@ -163,7 +183,7 @@ func (r *Reasoner) calculateMathScore(query string) float32 {
 }
 
 // calculateReasoningScore detects reasoning requirements
-func (r *Reasoner) calculateReasoningScore(query string) float32 {
+func (r *Reasoner) calculateReasoningScore(queryLower string) float32 {
 	reasoningIndicators := []string{
 		"why", "how", "explain", "analyze", "compare", "contrast", "evaluate",
 		"reason", "think", "consider", "approach", "strategy", "method",
@@ -171,7 +191,6 @@ func (r *Reasoner) calculateReasoningScore(query string) float32 {
 		"because", "therefore", "consequently", "however", "although",
 	}
 
-	queryLower := strings.ToLower(query)
 	score := 0.0
 	for _, indicator := range reasoningIndicators {
 		if strings.Contains(queryLower, indicator) {

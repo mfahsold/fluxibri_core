@@ -1,9 +1,10 @@
 # ==============================================================================
 # Fluxibri Makefile
 # ==============================================================================
-# 
-# This Makefile provide		exit 1; \
-	fi
+#
+# This Makefile provides targets for building, testing, and managing the
+# Fluxibri project. It handles CGO compilation with llama.cpp, runs tests
+# with varying complexity, and includes cleanup utilities.
 
 # ==============================================================================
 # Main Targets & Aliases
@@ -23,9 +24,7 @@ all: deps check-llama bindings build-only test-only
         clean clean-root clean-all \
         deps check-llama check-prereqs update-llama \
         tui tui-quick tui-preflight devstack bootstrap doctor \
-        protorgets for building, testing, and managing the
-# Fluxibri project. It handles CGO compilation with llama.cpp, runs tests
-# with varying complexity, and includes cleanup utilities.
+        proto help
 #
 # Quick Reference:
 #   make all           - Full build pipeline (deps + check + bindings + build + test)
@@ -55,7 +54,7 @@ all: deps check-llama bindings build-only test-only
 # -------------------------------
 
 GOPATH := $(shell go env GOPATH)
-	export PATH := $(PATH):$(GOPATH)/bin
+export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
 
 ARCH := $(shell go env GOARCH)
@@ -104,8 +103,8 @@ build: deps check-llama build-only
 
 # Compile all binaries (assumes dependencies already built)
 build-only:
-       CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-       go build -ldflags "-s -w" ./cmd/...
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+		go build -ldflags "-s -w" ./cmd/...
 
 # Compile llama.cpp bindings to static library
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
@@ -312,6 +311,40 @@ proto:
 	@mv ./github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel/*.pb.go proto/fluxibri/latentpanel/ 2>/dev/null || true
 	@rm -rf ./github.com 2>/dev/null || true
 	@echo "Proto generation complete"
+
+# ==============================================================================
+# Help
+# ==============================================================================
+
+# Display common targets and their purpose
+help:
+	@echo "Fluxibri Makefile targets:" && \
+	echo "  all                - Full build: deps + check + bindings + build + test" && \
+	echo "  build              - Build all binaries (runs deps + check-llama)" && \
+	echo "  build-only         - Build binaries only (no deps)" && \
+	echo "  bindings           - Compile llama.cpp static library" && \
+	echo "  test               - Run comprehensive test suite" && \
+	echo "  test-quick         - Fast tests without CGO (lib packages)" && \
+	echo "  test-quick-core    - Fastest tests (core pkgs)" && \
+	echo "  test-quick-cgo     - Tests requiring CGO + llama.cpp" && \
+	echo "  test-only          - Run tests without env/deps checks" && \
+	echo "  test-smoke         - Devstack smoke tests" && \
+	echo "  fmt                - goimports format" && \
+	echo "  vet                - go vet checks" && \
+	echo "  static             - vet + staticcheck (skips CGO-gated when missing)" && \
+	echo "  precommit          - Run pre-commit hooks" && \
+	echo "  clean              - Remove third_party llama builds" && \
+	echo "  clean-root         - Move root binaries to build/" && \
+	echo "  clean-all          - Remove all build artefacts" && \
+	echo "  deps               - Fetch/build third_party deps (llama.cpp)" && \
+	echo "  check-llama        - Verify llama.cpp environment" && \
+	echo "  check-prereqs      - Check system prerequisites" && \
+	echo "  tui                - Launch Fluxibri TUI" && \
+	echo "  tui-quick          - TUI with preflight + quick mode" && \
+	echo "  tui-preflight      - Run TUI preflight checks" && \
+	echo "  devstack           - Start development stack (with build)" && \
+	echo "  doctor/bootstrap   - Environment diagnostics" && \
+	echo "  proto              - Generate protobuf stubs"
 
 # ==============================================================================
 # Internal Targets (llama.cpp compilation)
