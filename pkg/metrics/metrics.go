@@ -278,6 +278,50 @@ var (
 		Help: "Count of refinement strategy selections (hybrid/ycbcr/pq_only)",
 	}, []string{"strategy", "energy_mode"})
 
+	// Warp-Core Three-Stage Refinement (Phase 5: PQ → AVQ → YCbCr cascade)
+	WarpThreeStageRefinePQStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_pq_stage_duration_seconds",
+		Help:    "Duration of Stage 1 (PQ filtering) in three-stage refinement",
+		Buckets: []float64{0.000001, 0.000005, 0.00001, 0.00005, 0.0001, 0.0005, 0.001},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineAVQStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_avq_stage_duration_seconds",
+		Help:    "Duration of Stage 2 (AVQ filtering) in three-stage refinement",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineYCbCrStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_ycbcr_stage_duration_seconds",
+		Help:    "Duration of Stage 3 (YCbCr refinement) in three-stage refinement",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineTotalDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_total_duration_seconds",
+		Help:    "Total duration of three-stage refinement (all stages)",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineCandidatesStage1 = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_candidates_stage1",
+		Help:    "Number of candidates after Stage 1 (PQ → M1×k candidates)",
+		Buckets: []float64{10, 25, 50, 100, 200, 350, 500, 750, 1000, 2000},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineCandidatesStage2 = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_threestage_refine_candidates_stage2",
+		Help:    "Number of candidates after Stage 2 (AVQ → M2×k candidates)",
+		Buckets: []float64{10, 25, 50, 100, 150, 200, 300, 500, 750, 1000},
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineGPUDecodesSaved = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_threestage_refine_gpu_decodes_saved_total",
+		Help: "Number of GPU decodes saved by three-stage filtering vs baseline",
+	}, []string{"energy_mode"})
+	WarpThreeStageRefineRecallAtK = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_threestage_refine_recall_at_k",
+		Help: "Measured recall@k for three-stage refinement vs baseline",
+	}, []string{"k", "energy_mode"})
+	WarpThreeStageRefineStrategySelected = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_threestage_refine_strategy_selected_total",
+		Help: "Count of three-stage strategy selections (three_stage/two_stage/fallback)",
+	}, []string{"strategy", "energy_mode"})
+
 	// Latent reasoning benchmarks (latent vs classic) — used by evaluation harness
 	LatentBenchTokens = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "latent_benchmark_tokens",
@@ -599,6 +643,15 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpHybridRefineGPUDecodesSaved,
 			WarpHybridRefineRecallAtK,
 			WarpHybridRefineStrategySelected,
+			WarpThreeStageRefinePQStageDuration,
+			WarpThreeStageRefineAVQStageDuration,
+			WarpThreeStageRefineYCbCrStageDuration,
+			WarpThreeStageRefineTotalDuration,
+			WarpThreeStageRefineCandidatesStage1,
+			WarpThreeStageRefineCandidatesStage2,
+			WarpThreeStageRefineGPUDecodesSaved,
+			WarpThreeStageRefineRecallAtK,
+			WarpThreeStageRefineStrategySelected,
 			LatentBenchTokens,
 			LatentBenchLatency,
 			LatentBenchEnergy,

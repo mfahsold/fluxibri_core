@@ -112,6 +112,32 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 	return m
 }
 
+// runCommandTUI executes the provided command inside the standard log viewport UI.
+// extraEnv allows callers to inject/override environment variables for the child process.
+func runCommandTUI(title string, command []string, extraEnv map[string]string) error {
+	if len(command) == 0 {
+		return fmt.Errorf("missing command for %s", title)
+	}
+	exe := command[0]
+	args := command[1:]
+	c := exec.Command(exe, args...)
+	if len(extraEnv) > 0 {
+		env := append([]string{}, os.Environ()...)
+		for k, v := range extraEnv {
+			env = append(env, fmt.Sprintf("%s=%s", k, v))
+		}
+		c.Env = env
+	}
+	ptyFile, _ := ptypkg.Start(c)
+	m := newOpModel(title, c, ptyFile)
+	opts := []tea.ProgramOption{}
+	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
+	return err
+}
+
 // periodic flush tick message to batch render updates
 type opsFlushTick struct{}
 
@@ -414,16 +440,7 @@ func (m *opModel) rebuildLogBuilder() {
 
 // runSelfCheckTUI streams the self-check output.
 func runSelfCheckTUI() error {
-	exe := os.Args[0]
-	c := exec.Command(exe, "self-check")
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel("Self-Check (Redis, Retriever, Orchestrator)", c, ptyFile)
-	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
-	return err
+	return runCommandTUI("Self-Check (Redis, Retriever, Orchestrator)", []string{os.Args[0], "self-check"}, nil)
 }
 
 // runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
@@ -476,6 +493,32 @@ func mergeReaders(rs ...io.Reader) *bufio.Reader {
 		_ = pw.Close()
 	}()
 	return bufio.NewReader(pr)
+}
+
+func runNodesListTUI() error {
+	return runCommandTUI("Nodes Registry (controller)", []string{os.Args[0], "nodes", "list"}, nil)
+}
+
+func runInstallStackTUI(role string) error {
+	role = strings.ToLower(strings.TrimSpace(role))
+	title := fmt.Sprintf("Install Stack (%s)", role)
+	args := []string{os.Args[0], "install", "stack", "--role", role}
+	if role == "workers" {
+		if ctrl := strings.TrimSpace(os.Getenv("FLUXIBRI_CONTROLLER")); ctrl != "" {
+			args = append(args, "--controller", ctrl)
+		}
+	}
+	return runCommandTUI(title, args, nil)
+}
+
+func runBootstrapWorkerTUI() error {
+	return runCommandTUI("Bootstrap Worker Node", []string{os.Args[0], "bootstrap-worker"}, nil)
+}
+
+func runWarpIngestTUI() error {
+	env := map[string]string{"WARP_INGEST_REBUILD": "1"}
+	args := []string{"go", "run", "./cmd/warp_ingest", "--rebuild-warp"}
+	return runCommandTUI("Warp Ingest (incremental)", args, env)
 }
 
 // writeKeyToPTY maps Bubble Tea key messages to bytes for the child PTY.

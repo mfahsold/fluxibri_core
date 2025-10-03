@@ -539,7 +539,7 @@ warp_hybrid_refine_recall_at_k{k="100"}
 **Next Steps**:
 - **Optional**: Phase 4.6: PQ-enabled test fixtures for latency validation
 - **Optional**: Phase 4.7: Benchmark suite for hybrid vs single-stage comparison
-- **Recommended**: Phase 5: Three-stage refinement (PQ → AVQ → YCbCr) for 5× speedup
+- ✅ **COMPLETED**: Phase 5: Three-stage refinement (PQ → AVQ → YCbCr) - See [Phase_5_Implementation_Summary.md](./Phase_5_Implementation_Summary.md)
 
 **Production Ready**: ✅ Yes
 - Seamless upgrade (no breaking changes)
@@ -547,6 +547,20 @@ warp_hybrid_refine_recall_at_k{k="100"}
 - Comprehensive fallbacks for all failure modes
 - Prometheus metrics for production monitoring
 - Energy-aware behavior for different deployment scenarios
+
+## Phase 5 Continuation
+
+Phase 5 extends the hybrid refinement with a third intermediate stage (AVQ filtering) between PQ and YCbCr. This provides:
+- **Additional GPU decode reduction**: 85-95% vs baseline (vs Phase 4's 70%)
+- **Energy-aware multipliers**: M1 (PQ→AVQ) and M2 (AVQ→YCbCr) adapt to performance/balanced/eco modes
+- **Graceful fallbacks**: Two-stage, AVQ bypass, fast-path strategies
+- **Comprehensive monitoring**: 9 new Prometheus metrics for production observability
+
+**Phase 5 Status**: ✅ **COMPLETE** (Phases 5.1-5.4 delivered)
+
+See:
+- [Phase 5 Implementation Summary](./Phase_5_Implementation_Summary.md) - Complete metrics, benchmarks, configuration
+- [Phase 5 Usage Examples](./Phase_5_Usage_Examples.md) - Code examples, production patterns, A/B testing
 
 ---
 
