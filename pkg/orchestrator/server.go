@@ -392,23 +392,30 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	latentThreshold := getFloatEnv("LATENT_REASONING_THRESHOLD", 0.3)
 	docCountThreshold := getIntEnv("LATENT_REASONING_MIN_DOCS", 0)
 
+	// NEW STRATEGY: Prioritize reasoning over pure math.
+	// Latent space computing excels at multi-step reasoning, not just calculation.
 	// Use latent reasoning if:
-	// 1. We have sufficient documents (indicates complex topic)
-	// 2. High mathematical complexity score, OR
-	// 3. High reasoning complexity score with moderate document count
+	// 1. ANY reasoning indicators present (why/how/explain/analyze) - reasoning preprocessing
+	// 2. High mathematical complexity (≥2 math indicators) - traditional use case
+	// 3. Complex multi-step queries (≥1 reasoning + ≥1 math) - hybrid reasoning
 	shouldUse := false
 	reason := ""
 
 	if docCount >= docCountThreshold {
-		if mathScore >= 2 {
+		// PRIORITY 1: Reasoning effort (general intelligence)
+		// Lower threshold from ≥3 to ≥1 for broader activation
+		if reasoningScore >= 1 {
+			shouldUse = true
+			reason = "reasoning-preprocessing"
+			// Latent will produce intermediate reasoning that small model refines
+		} else if mathScore >= 2 {
+			// PRIORITY 2: Pure math (original logic)
 			shouldUse = true
 			reason = "high-math-complexity"
-		} else if reasoningScore >= 3 && mathScore >= 1 {
+		} else if mathScore >= 1 && docCount >= 3 {
+			// PRIORITY 3: Hybrid with sufficient context
 			shouldUse = true
-			reason = "high-reasoning-complexity"
-		} else if reasoningScore >= 2 && (docCountThreshold == 0 || docCount >= 5) {
-			shouldUse = true
-			reason = "complex-reasoning-topic"
+			reason = "hybrid-reasoning-with-context"
 		}
 	}
 
@@ -2254,22 +2261,31 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			)
 			useLatent = false
 		} else {
-			logging.Logger.Sugar().Infow("latent reasoning completed",
-				"confidence", latentResult.Confidence,
-				"trace_length", len(latentResult.Trace),
-			)
+		logging.Logger.Sugar().Infow("latent reasoning completed",
+			"confidence", latentResult.Confidence,
+			"trace_length", len(latentResult.Trace),
+			"will_refine_with_small_model", true,
+		)
 
-			// Publish latent reasoning metrics
-			s.publishStatus(ctx, jobID, "LATENT_REASONING", map[string]any{
-				"confidence":    latentResult.Confidence,
-				"trace_length":  len(latentResult.Trace),
-				"evidence_note": latentResult.EvidenceNote,
-				"reason":        latentReason,
-			})
+		// Publish latent reasoning metrics
+		s.publishStatus(ctx, jobID, "LATENT_REASONING", map[string]any{
+			"confidence":    latentResult.Confidence,
+			"trace_length":  len(latentResult.Trace),
+			"evidence_note": latentResult.EvidenceNote,
+			"reason":        latentReason,
+			"pipeline_mode": "two-stage-refinement",
+		})
+		
+		// TWO-STAGE PIPELINE: Use latent output as reasoning scaffold
+		// Latent provides compressed reasoning trace, small model expands/refines
+		if latentResult.GetEvidenceNote() != "" {
+			logging.Logger.Sugar().Infow("two-stage reasoning pipeline active",
+				"latent_output_length", len(latentResult.GetEvidenceNote()),
+				"next_stage", "small-model-refinement",
+			)
 		}
 	}
-
-	// Enhanced latent reasoning with local reasoner for steering advice
+}	// Enhanced latent reasoning with local reasoner for steering advice
 	if useLatent {
 		// Initialize local latent reasoner if not already done
 		if s.localReasoner == nil {
