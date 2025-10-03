@@ -125,7 +125,7 @@ func (h *HybridRefiner) RefineHybridPQ(
 	intermediateSize := h.computeIntermediateSize(len(candidateIDs), k, energyMode)
 
 	// Stage 1: PQ filtering (cheap CPU-only)
-	intermediateCandidates, err := h.refinePQStage(candidateIDs, pqCodes, distanceTables, m, intermediateSize)
+	intermediateCandidates, err := h.RefinePQStage(candidateIDs, pqCodes, distanceTables, m, intermediateSize)
 	if err != nil {
 		// Fallback to direct YCbCr if PQ fails
 		return h.refiner.RefineYCbCr(queryY, queryCb, queryCr, candidateIDs, indexY, cbcrPairs, useCb, useCr, k)
@@ -135,9 +135,10 @@ func (h *HybridRefiner) RefineHybridPQ(
 	return h.refiner.RefineYCbCr(queryY, queryCb, queryCr, intermediateCandidates, indexY, cbcrPairs, useCb, useCr, k)
 }
 
-// refinePQStage performs stage 1: PQ distance filtering.
+// RefinePQStage performs stage 1: PQ distance filtering.
 // Returns top-N candidates by PQ distance (CPU-only, no GPU decodes).
-func (h *HybridRefiner) refinePQStage(
+// Exported for use by ThreeStageRefiner in Phase 5.7.3.
+func (h *HybridRefiner) RefinePQStage(
 	candidateIDs []int,
 	pqCodes [][]uint8,
 	distanceTables [][]float32,
@@ -232,10 +233,20 @@ const (
 
 	// StrategyPQOnly: PQ-only refinement (no GPU, lower recall)
 	StrategyPQOnly
+
+	// StrategyThreeStage: Three-stage PQ → AVQ → YCbCr (Phase 5, max energy savings)
+	StrategyThreeStage
 )
 
 // SelectStrategy chooses the best refinement strategy based on context.
-func SelectStrategy(candidateCount, k int, energyMode string, hasPQ bool) RefineStrategy {
+// Updated in Phase 5.7 to recognize StrategyThreeStage when AVQ data available.
+func SelectStrategy(candidateCount, k int, energyMode string, hasPQ, hasAVQ bool) RefineStrategy {
+	// Phase 5.7: Three-stage refinement (PQ → AVQ → YCbCr) when both PQ and AVQ available
+	if hasPQ && hasAVQ && candidateCount >= 200 {
+		// Three-stage is beneficial for larger candidate sets
+		return StrategyThreeStage
+	}
+
 	// No PQ available → must use YCbCr
 	if !hasPQ {
 		return StrategyYCbCr

@@ -120,15 +120,33 @@ refiner, err := query.NewThreeStageRefiner(opts)
 
 ## Custom Multipliers
 
-### Override Energy Mode Defaults
+### Override Energy Mode Defaults (Phase 5.7.4)
 
+**Via Configuration (Recommended for Production)**:
+```bash
+# Set in .env or environment
+export WARP_THREESTAGE_M1=4.0
+export WARP_THREESTAGE_M2=2.5
+export ENERGY_MODE=balanced
+```
+
+Config automatically validates ranges (1.0-10.0) and applies defaults on invalid values.
+Store initialization reads from centralized `Config` struct via `s.cfg.ThreeStageM1` and `s.cfg.ThreeStageM2`.
+
+**Via Environment Override (Testing/Debugging)**:
+```bash
+# Runtime override (takes precedence over Config defaults)
+WARP_THREESTAGE_M1=4.0 WARP_THREESTAGE_M2=2.5 ./your_app
+```
+
+**Programmatic Override (Unit Tests)**:
 ```go
-opts := &query.ThreeStageRefinerOptions{
+opts := &query.ThreeStageOptions{
     HybridRefiner: hybridRefiner,
     AVQRefiner:    avqRefiner,
     EnergyMode:    "balanced",
-    M1:            4.0,  // Override default 3.5
-    M2:            2.5,  // Override default 2.0
+    M1Multiplier:  4.0,  // Override config default 3.5
+    M2Multiplier:  2.5,  // Override config default 2.0
 }
 
 refiner, err := query.NewThreeStageRefiner(opts)
@@ -137,7 +155,7 @@ if err != nil {
 }
 
 m1, m2 := refiner.GetMultipliers()
-fmt.Printf("Custom multipliers: M1=%0.1f, M2=%0.1f\n", m1, m2)
+fmt.Printf("Custom multipliers: M1=%.1f, M2=%.1f\n", m1, m2)
 // Output: Custom multipliers: M1=4.0, M2=2.5
 ```
 

@@ -129,12 +129,46 @@ func NewThreeStageRefiner(opts ThreeStageOptions) (*ThreeStageRefiner, error) {
 	}, nil
 }
 
+// PQStageData contains PQ-specific data needed for Stage 1 refinement.
+type PQStageData struct {
+	PQCodes        [][]uint8   // Per-vector PQ codes (N × m uint8)
+	DistanceTables [][]float32 // Precomputed distance tables for query (m × 256 float32)
+	M              int         // Number of PQ subspaces
+}
+
+// YCbCrStageData contains YCbCr-specific data needed for Stage 3 refinement.
+type YCbCrStageData struct {
+	QueryY    float32            // Query Y component
+	QueryCb   float32            // Query Cb component
+	QueryCr   float32            // Query Cr component
+	IndexY    []float32          // Y components of all indexed vectors
+	CbCrPairs map[int][2]float32 // Residual CbCr pairs (fetched on-demand)
+	UseCb     bool               // Whether to use Cb component
+	UseCr     bool               // Whether to use Cr component
+}
+
 // RefineThreeStage performs three-stage refinement with PQ → AVQ → YCbCr cascade.
-// This is a simplified signature that works with query vector and candidate IDs.
-// Full integration with store.go will use the complete signature with Y/Cb/Cr components.
-func (t *ThreeStageRefiner) RefineThreeStage(query []float32, candidateIDs []int, k int) ([]int, error) {
+// Phase 5.7.3: Complete signature with actual distance computation in all stages.
+//
+// Parameters:
+// - query: Raw query vector for AVQ distance computation
+// - candidateIDs: Initial candidate set from IVF search
+// - k: Target number of results
+// - pqData: PQ stage data (nil = skip PQ stage, use truncation)
+// - ycbcrData: YCbCr stage data (nil = skip YCbCr stage, use truncation)
+//
+// If pqData is nil, Stage 1 uses simple truncation (placeholder).
+// If ycbcrData is nil, Stage 3 uses simple truncation (placeholder).
+// AVQ stage (Stage 2) always uses actual distance computation via avqRefiner.
+func (t *ThreeStageRefiner) RefineThreeStage(
+	query []float32,
+	candidateIDs []int,
+	k int,
+	pqData *PQStageData,
+	ycbcrData *YCbCrStageData,
+) ([]int, error) {
 	start := time.Now()
-	
+
 	if len(candidateIDs) == 0 {
 		return []int{}, nil
 	}
@@ -167,8 +201,30 @@ func (t *ThreeStageRefiner) RefineThreeStage(query []float32, candidateIDs []int
 	if stage1Count > len(candidateIDs) {
 		stage1Count = len(candidateIDs)
 	}
-	// TODO: Implement PQ distance computation (currently handled by HybridRefiner)
-	stage1Results := candidateIDs[:stage1Count] // Placeholder
+
+	var stage1Results []int
+	var err error
+
+	// Phase 5.7.3: Use HybridRefiner's PQ stage for actual distance computation
+	if pqData != nil && pqData.PQCodes != nil && pqData.DistanceTables != nil {
+		// Actual PQ distance computation via HybridRefiner
+		stage1Results, err = t.hybridRefiner.RefinePQStage(
+			candidateIDs,
+			pqData.PQCodes,
+			pqData.DistanceTables,
+			pqData.M,
+			stage1Count,
+		)
+		if err != nil {
+			// Fallback to truncation on PQ error
+			stage1Results = candidateIDs[:stage1Count]
+			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("pq_fallback", t.energyMode).Inc()
+		}
+	} else {
+		// Placeholder: simple truncation when PQ data not available
+		stage1Results = candidateIDs[:stage1Count]
+	}
+
 	stage1Duration := time.Since(stage1Start).Seconds()
 	metrics.WarpThreeStageRefinePQStageDuration.WithLabelValues(t.energyMode).Observe(stage1Duration)
 	metrics.WarpThreeStageRefineCandidatesStage1.WithLabelValues(t.energyMode).Observe(float64(len(stage1Results)))
@@ -192,11 +248,36 @@ func (t *ThreeStageRefiner) RefineThreeStage(query []float32, candidateIDs []int
 
 	// Stage 3: YCbCr refinement (M2×k → k)
 	stage3Start := time.Now()
-	// TODO: Call HybridRefiner's YCbCr refinement with full signature
 	if k > len(stage2Results) {
 		k = len(stage2Results)
 	}
-	finalResults := stage2Results[:k] // Placeholder
+
+	var finalResults []int
+
+	// Phase 5.7.3: Use HybridRefiner's YCbCr refinement for actual distance computation
+	if ycbcrData != nil && ycbcrData.IndexY != nil && ycbcrData.CbCrPairs != nil {
+		// Actual YCbCr distance computation via Refiner
+		finalResults, err = t.hybridRefiner.refiner.RefineYCbCr(
+			ycbcrData.QueryY,
+			ycbcrData.QueryCb,
+			ycbcrData.QueryCr,
+			stage2Results,
+			ycbcrData.IndexY,
+			ycbcrData.CbCrPairs,
+			ycbcrData.UseCb,
+			ycbcrData.UseCr,
+			k,
+		)
+		if err != nil {
+			// Fallback to truncation on YCbCr error
+			finalResults = stage2Results[:k]
+			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("ycbcr_fallback", t.energyMode).Inc()
+		}
+	} else {
+		// Placeholder: simple truncation when YCbCr data not available
+		finalResults = stage2Results[:k]
+	}
+
 	stage3Duration := time.Since(stage3Start).Seconds()
 	metrics.WarpThreeStageRefineYCbCrStageDuration.WithLabelValues(t.energyMode).Observe(stage3Duration)
 

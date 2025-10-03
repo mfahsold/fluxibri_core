@@ -313,6 +313,10 @@ var (
 		Name: "warp_threestage_refine_gpu_decodes_saved_total",
 		Help: "Number of GPU decodes saved by three-stage filtering vs baseline",
 	}, []string{"energy_mode"})
+	WarpGPUDecodesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_gpu_decodes_total",
+		Help: "Number of actual GPU decodes (memvid decoder calls) across all refinement strategies",
+	}, []string{"strategy"})
 	WarpThreeStageRefineRecallAtK = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "warp_threestage_refine_recall_at_k",
 		Help: "Measured recall@k for three-stage refinement vs baseline",
@@ -650,6 +654,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpThreeStageRefineCandidatesStage1,
 			WarpThreeStageRefineCandidatesStage2,
 			WarpThreeStageRefineGPUDecodesSaved,
+			WarpGPUDecodesTotal,
 			WarpThreeStageRefineRecallAtK,
 			WarpThreeStageRefineStrategySelected,
 			LatentBenchTokens,

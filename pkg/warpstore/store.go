@@ -64,6 +64,12 @@ type Store struct {
 	pqRefiner *pqRefiner
 	pqCodes   [][]uint8
 
+	// Phase 5: AVQ data for three-stage refinement
+	avqCodes [][]uint8    // Per-vector AVQ codes (N × D uint8)
+	avqMean  []float32    // Per-dimension mean (D float32)
+	avqScale []float32    // Per-dimension scale: 1/√variance (D float32)
+	avqMu    sync.RWMutex // Protects avqCodes, avqMean, avqScale from concurrent access
+
 	cbcrLocal     [][2]float32
 	cbcrQuant     []byte
 	cacheMu       sync.RWMutex
@@ -95,13 +101,14 @@ type Store struct {
 	yIndexNProbe int
 
 	// Phase 3: Modular components
-	compressor     *compress.PCACompressor
-	yIndexModule   index.YIndex
-	queryPlanner   *query.Planner
-	queryRefiner   *query.Refiner
-	hybridRefiner  *query.HybridRefiner // Phase 4: Two-stage PQ → YCbCr hybrid refinement
-	adaptiveThresh *query.AdaptiveThreshold
-	serializer     persist.Serializer
+	compressor        *compress.PCACompressor
+	yIndexModule      index.YIndex
+	queryPlanner      *query.Planner
+	queryRefiner      *query.Refiner
+	hybridRefiner     *query.HybridRefiner     // Phase 4: Two-stage PQ → YCbCr hybrid refinement
+	threeStageRefiner *query.ThreeStageRefiner // Phase 5: Three-stage PQ → AVQ → YCbCr refinement
+	adaptiveThresh    *query.AdaptiveThreshold
+	serializer        persist.Serializer
 
 	// OPT-06: Centralized configuration (Phase 1.3)
 	cfg *Config
@@ -425,6 +432,12 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		pqRef      *pqRefiner
 	)
 
+	var (
+		avqCodes [][]uint8
+		avqMean  []float32
+		avqScale []float32
+	)
+
 	if opts.EnablePQ {
 		dims := len(embeds[0])
 		m := opts.PQSub
@@ -490,6 +503,35 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		} else {
 			return nil, err
 		}
+
+		// Phase 5: Generate AVQ codes for three-stage refinement
+		// AVQ uses same dimensionality as original vectors (unlike PQ which compresses)
+		// 256 levels = 8-bit quantization per dimension
+		avq, err := NewAVQ(dims, 256)
+		if err != nil {
+			return nil, fmt.Errorf("warpstore: failed to create AVQ: %w", err)
+		}
+
+		// Train AVQ on all embeddings
+		for _, vec := range embeds {
+			if err := avq.Update(vec); err != nil {
+				return nil, fmt.Errorf("warpstore: AVQ update failed: %w", err)
+			}
+		}
+
+		// Encode all vectors with AVQ
+		avqCodes = make([][]uint8, len(embeds))
+		for i, vec := range embeds {
+			codes, err := avq.Encode(vec)
+			if err != nil {
+				return nil, fmt.Errorf("warpstore: AVQ encode failed for vector %d: %w", i, err)
+			}
+			avqCodes[i] = codes
+		}
+
+		// Extract AVQ statistics for refinement
+		avqMean = avq.Mean()
+		avqScale = avq.Scale()
 	}
 	quantised, videoMeta := quantiseResiduals(pairs)
 	frame := layoutNV12Frame(&videoMeta, quantised)
@@ -514,6 +556,9 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		residuals:       residuals,
 		pqRefiner:       pqRef,
 		pqCodes:         pqCodes,
+		avqCodes:        avqCodes, // Phase 5: AVQ codes
+		avqMean:         avqMean,  // Phase 5: AVQ mean
+		avqScale:        avqScale, // Phase 5: AVQ scale
 		refineThreshold: 0.35,
 		tree:            contexttree.BuildTree(ids, indexY),
 		cbcrQuant:       quantised,
@@ -555,6 +600,14 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	)
 	store.queryRefiner = query.NewRefiner(store.cfg.RefinerMode)
 	store.hybridRefiner = query.NewHybridRefiner() // Phase 4: Initialize hybrid refiner
+
+	// Phase 5: Initialize three-stage refiner if AVQ data is available
+	if len(store.avqCodes) > 0 && len(store.avqMean) > 0 && len(store.avqScale) > 0 {
+		if err := store.initThreeStageRefiner(); err != nil {
+			return nil, fmt.Errorf("warpstore: failed to initialize three-stage refiner: %w", err)
+		}
+	}
+
 	store.adaptiveThresh = query.NewAdaptiveThreshold(
 		store.tauFloor,
 		store.tauScale,
@@ -708,6 +761,7 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 		}
 		return result, nil
 	}
+	// Optimized: Single lock section to check cache and identify missing IDs
 	s.cacheMu.RLock()
 	missing := make([]int, 0, len(unique))
 	if s.cbcrCache != nil {
@@ -721,13 +775,17 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	} else {
 		missing = append(missing, unique...)
 	}
+	hasCache := s.cbcrCache != nil
 	s.cacheMu.RUnlock()
+
 	if len(missing) == 0 {
 		return result, nil
 	}
 	if !s.memvidUsed || s.memvid == nil {
 		return result, errors.New("warpstore: residuals unavailable")
 	}
+
+	// Fetch missing residuals (outside lock)
 	fetch := fetcher
 	if fetch == nil {
 		fetch = func(batch []int) ([]string, error) {
@@ -738,6 +796,8 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	if fetchErr != nil && len(segments) == 0 {
 		return result, fetchErr
 	}
+
+	// Decode segments (outside lock)
 	limit := len(missing)
 	if len(segments) < limit {
 		limit = len(segments)
@@ -761,16 +821,25 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 		}
 		decoded[missing[i]] = pair
 		result[missing[i]] = pair
+		
+		// Track GPU decode (memvid decoder call)
+		// Note: Strategy label added in Phase 5.7.5.1 (context propagation)
+		metrics.WarpGPUDecodesTotal.WithLabelValues("warp").Inc()
 	}
 	if len(segments) < len(missing) && firstErr == nil {
 		firstErr = fmt.Errorf("warpstore: residual batch truncated (%d/%d)", len(segments), len(missing))
 	}
+
+	// Single write lock to update cache with all decoded values
 	if len(decoded) > 0 {
 		s.cacheMu.Lock()
-		if s.cbcrCache == nil {
+		if s.cbcrCache == nil && hasCache {
+			// Race: cache was created between RLock and Lock
 			s.cbcrCache = cache.NewCbCrCache(10000)
 		}
-		s.cbcrCache.PutBatch(decoded)
+		if s.cbcrCache != nil {
+			s.cbcrCache.PutBatch(decoded)
+		}
 		s.cacheMu.Unlock()
 	}
 	return result, firstErr
@@ -1189,9 +1258,15 @@ func (s *Store) Refine(queryVec []float32, ids []int, k int) ([]int, error) {
 		return nil, nil
 	}
 
-	// Phase 4: Dynamic strategy selection based on candidate count, energy mode, and available data
+	// Phase 4/5: Dynamic strategy selection based on candidate count, energy mode, and available data
 	hasPQ := s.pqRefiner != nil && len(s.pqCodes) > 0
-	strategy := query.SelectStrategy(len(ids), k, s.currentEnergyMode(), hasPQ)
+
+	// Phase 5.7: Check AVQ data availability (thread-safe)
+	s.avqMu.RLock()
+	hasAVQ := len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
+	s.avqMu.RUnlock()
+
+	strategy := query.SelectStrategy(len(ids), k, s.currentEnergyMode(), hasPQ, hasAVQ)
 
 	// Record strategy selection metric
 	if metrics.WarpHybridRefineStrategySelected != nil {
@@ -1201,12 +1276,18 @@ func (s *Store) Refine(queryVec []float32, ids []int, k int) ([]int, error) {
 			strategyLabel = "hybrid"
 		case query.StrategyPQOnly:
 			strategyLabel = "pq_only"
+		case query.StrategyThreeStage:
+			strategyLabel = "three_stage"
 		}
 		metrics.WarpHybridRefineStrategySelected.WithLabelValues(strategyLabel, s.currentEnergyModeLabel()).Inc()
 	}
 
 	// Execute selected strategy
 	switch strategy {
+	case query.StrategyThreeStage:
+		// Phase 5.7: Three-stage PQ → AVQ → YCbCr refinement
+		return s.refineWithThreeStage(queryVec, ids, k)
+
 	case query.StrategyHybrid:
 		return s.refineWithHybrid(queryVec, ids, k)
 
@@ -1278,6 +1359,67 @@ func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, e
 		// Fallback to single-stage YCbCr on error
 		logging.Logger.Sugar().Debugw("warpstore refine hybrid fallback", "error", err)
 		return s.refineWithYCbCr(queryVec, ids, k)
+	}
+
+	return result, nil
+}
+
+// refineWithThreeStage performs three-stage PQ → AVQ → YCbCr refinement.
+// Phase 5.7.3: Complete integration with actual distance computation
+// Stage 1: PQ filtering (CPU-only) reduces candidates via distance tables
+// Stage 2: AVQ filtering (CPU-only) further refines via asymmetric distance
+// Stage 3: YCbCr refinement (GPU decodes) on highly filtered set
+func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int) ([]int, error) {
+	if s.threeStageRefiner == nil {
+		// Fallback to hybrid if three-stage refiner not initialized
+		logging.Logger.Sugar().Debugw("warpstore refine three-stage fallback: refiner not initialized")
+		return s.refineWithHybrid(queryVec, ids, k)
+	}
+
+	// Prepare PQ stage data (Stage 1)
+	var pqData *query.PQStageData
+	if s.pqRefiner != nil && len(s.pqCodes) > 0 {
+		// Compute PQ distance tables for this query
+		distTables, err := s.pqRefiner.distanceTables(queryVec)
+		if err == nil && distTables != nil {
+			pqData = &query.PQStageData{
+				PQCodes:        s.pqCodes,
+				DistanceTables: distTables,
+				M:              s.pqRefiner.m,
+			}
+		}
+	}
+
+	// Prepare YCbCr stage data (Stage 3)
+	var ycbcrData *query.YCbCrStageData
+	if len(s.indexY) > 0 {
+		// Project query to Y/Cb/Cr components
+		qY, qCb, qCr := s.projectComponents(queryVec)
+
+		// Fetch CbCr pairs for candidates (on-demand GPU decode)
+		cbcrPairs, err := s.cbcrForIDs(ids)
+		if err != nil {
+			// Non-fatal: Stage 3 will fall back to truncation
+			logging.Logger.Sugar().Debugw("warpstore refine three-stage: failed to fetch CbCr pairs", "error", err)
+		} else {
+			ycbcrData = &query.YCbCrStageData{
+				QueryY:    qY,
+				QueryCb:   qCb,
+				QueryCr:   qCr,
+				IndexY:    s.indexY,
+				CbCrPairs: cbcrPairs,
+				UseCb:     s.u2 != nil && len(s.u2) > 0,
+				UseCr:     s.u3 != nil && len(s.u3) > 0,
+			}
+		}
+	}
+
+	// Delegate to ThreeStageRefiner with prepared data
+	result, err := s.threeStageRefiner.RefineThreeStage(queryVec, ids, k, pqData, ycbcrData)
+	if err != nil {
+		// Fallback to hybrid on error
+		logging.Logger.Sugar().Debugw("warpstore refine three-stage fallback", "error", err)
+		return s.refineWithHybrid(queryVec, ids, k)
 	}
 
 	return result, nil
@@ -2248,4 +2390,79 @@ func decodeResidual(data []byte) ([2]float32, error) {
 	cb := math.Float32frombits(binary.LittleEndian.Uint32(data[0:4]))
 	cr := math.Float32frombits(binary.LittleEndian.Uint32(data[4:8]))
 	return [2]float32{cb, cr}, nil
+}
+
+// initThreeStageRefiner initializes the three-stage refiner with AVQ data.
+// Phase 5.7: Store integration
+func (s *Store) initThreeStageRefiner() error {
+	// Validate AVQ data availability and consistency
+	s.avqMu.RLock()
+	if len(s.avqCodes) == 0 || len(s.avqMean) == 0 || len(s.avqScale) == 0 {
+		s.avqMu.RUnlock()
+		return fmt.Errorf("AVQ data not available (codes=%d, mean=%d, scale=%d)",
+			len(s.avqCodes), len(s.avqMean), len(s.avqScale))
+	}
+
+	// Validate dimensions match
+	expectedDims := len(s.avqMean)
+	if len(s.avqScale) != expectedDims {
+		s.avqMu.RUnlock()
+		return fmt.Errorf("AVQ dimension mismatch: mean=%d, scale=%d", len(s.avqMean), len(s.avqScale))
+	}
+
+	// Validate each code has correct dimensions
+	for i, code := range s.avqCodes {
+		if len(code) != expectedDims {
+			s.avqMu.RUnlock()
+			return fmt.Errorf("AVQ code[%d] dimension mismatch: got %d, expected %d", i, len(code), expectedDims)
+		}
+	}
+
+	// Copy AVQ data for safe access (avoid holding lock during refiner creation)
+	avqCodes := make([][]uint8, len(s.avqCodes))
+	for i := range s.avqCodes {
+		avqCodes[i] = append([]uint8(nil), s.avqCodes[i]...)
+	}
+	avqMean := append([]float32(nil), s.avqMean...)
+	avqScale := append([]float32(nil), s.avqScale...)
+	s.avqMu.RUnlock()
+
+	// Use centralized config for energy mode and multipliers (Phase 5.7.4)
+	energyModeStr := s.cfg.EnergyMode
+
+	// Create AVQ refiner with copied AVQ data
+	avqRefiner, err := query.NewAVQRefiner(avqCodes, avqMean, avqScale)
+	if err != nil {
+		return fmt.Errorf("failed to create AVQ refiner: %w", err)
+	}
+
+	// Create three-stage refiner with config multipliers
+	threeStageOpts := query.ThreeStageOptions{
+		HybridRefiner: s.hybridRefiner,
+		AVQRefiner:    avqRefiner,
+		EnergyMode:    energyModeStr,
+		M1Multiplier:  s.cfg.ThreeStageM1,
+		M2Multiplier:  s.cfg.ThreeStageM2,
+	}
+
+	// Environment variables can still override config (for testing/debugging)
+	if m1Str := os.Getenv("WARP_THREESTAGE_M1"); m1Str != "" {
+		if m1, err := strconv.ParseFloat(m1Str, 64); err == nil && m1 >= 1.0 && m1 <= 10.0 {
+			threeStageOpts.M1Multiplier = m1
+		}
+	}
+	if m2Str := os.Getenv("WARP_THREESTAGE_M2"); m2Str != "" {
+		if m2, err := strconv.ParseFloat(m2Str, 64); err == nil && m2 >= 1.0 && m2 <= 10.0 {
+			threeStageOpts.M2Multiplier = m2
+		}
+	}
+
+	threeStageRefiner, err := query.NewThreeStageRefiner(threeStageOpts)
+	if err != nil {
+		return fmt.Errorf("failed to create three-stage refiner: %w", err)
+	}
+
+	s.threeStageRefiner = threeStageRefiner
+	logging.Logger.Sugar().Infof("Three-stage refiner initialized (energy mode: %s)", energyModeStr)
+	return nil
 }
