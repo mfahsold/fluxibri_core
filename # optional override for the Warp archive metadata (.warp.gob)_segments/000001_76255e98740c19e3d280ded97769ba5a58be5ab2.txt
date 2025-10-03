@@ -1,0 +1,3 @@
+Der Rückschluss oder die Modellbewertung ist der Prozess, bei dem ein bereitgestelltes Modell zum Generieren von Vorhersagen anhand von Produktionsdaten verwendet wird Führen Sie zum Installieren der ONNX-Runtime für Python einen der folgenden Befehle aus: pip install onnxruntime       # CPU build pip install onnxruntime-gpu   # GPU build  Um die ONNX-Runtime in Ihrem Python-Skript aufzurufen, verwenden Sie den folgenden Code: import onnxruntime session = onnxruntime
+
+[context-id:76255e98740c19e3d280ded97769ba5a58be5ab2]

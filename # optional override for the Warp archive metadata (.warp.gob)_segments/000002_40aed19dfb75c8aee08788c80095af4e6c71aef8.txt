@@ -1,0 +1,3 @@
+So kannst Du ein trainiertes Modell beispielsweise in PyTorch  oder TensorFlow entwickeln, es anschließend im ONNX-Format exportieren und dann mit einem anderen Tool – etwa ONNX Runtime, TensorRT oder OpenVINO – für die Inferenz verwenden Durch diese breite Unterstützung und die Offenheit des Standards ermöglicht ONNX eine bessere Wiederverwendbarkeit von Modellen, verkürzt die Zeit bis zur Produktionsreife und steigert insgesamt die Portabilität und Flexibilität von KI-Systemen
+
+[context-id:40aed19dfb75c8aee08788c80095af4e6c71aef8]
