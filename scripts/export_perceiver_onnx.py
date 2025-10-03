@@ -21,18 +21,16 @@ Requirements:
 
 import argparse
 import hashlib
-import os
+import json
 import sys
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 try:
     import torch
     import torch.nn as nn
     from transformers import AutoModel, AutoConfig
-    from huggingface_hub import hf_hub_download
     import onnx
-    import onnxruntime as ort
 except ImportError as e:
     print(f"ERROR: Missing required dependency: {e}", file=sys.stderr)
     print("\nInstall dependencies:", file=sys.stderr)
@@ -123,8 +121,8 @@ class PerceiverWrapper(nn.Module):
         return outputs[0]
 
 
-def download_model(repo_id: str, cache_dir: Optional[str] = None) -> Path:
-    """Download PyTorch model from HuggingFace."""
+def download_model(repo_id: str, cache_dir: Optional[str] = None) -> nn.Module:
+    """Download PyTorch model from HuggingFace and return it."""
     print(f"Downloading model from {repo_id}...")
     try:
         # Try to load with transformers
@@ -219,6 +217,14 @@ def export_decode_model(
     print(f"✅ Exported decode model: {output_path}")
 
 
+def _quantized_path(path: Path) -> Path:
+    """Return the quantized variant of a path, even when no suffix is present."""
+    try:
+        return path.with_suffix('.quant.onnx')
+    except ValueError:
+        return path.with_name(path.name + '.quant.onnx')
+
+
 def quantize_model(model_path: Path) -> Path:
     """
     Quantize ONNX model to INT8 for CPU optimization.
@@ -235,7 +241,7 @@ def quantize_model(model_path: Path) -> Path:
         print("WARNING: onnxruntime quantization not available, skipping", file=sys.stderr)
         return model_path
     
-    quantized_path = model_path.with_suffix('.quant.onnx')
+    quantized_path = _quantized_path(model_path)
     print(f"Quantizing model to INT8: {quantized_path}...")
     
     quantize_dynamic(
@@ -251,19 +257,32 @@ def quantize_model(model_path: Path) -> Path:
 def validate_model(model_path: Path, latent_size: int = 32, vector_dim: int = 256) -> bool:
     """
     Validate exported ONNX model loads and runs.
-    
+
     Args:
         model_path: Path to ONNX model
         latent_size: Size of latent array
         vector_dim: Dimension of latent vectors
-    
+
     Returns:
         True if validation passed
     """
     print(f"Validating ONNX model: {model_path}...")
-    
+
     try:
-        # Load model
+        import onnxruntime as ort
+    except ImportError:
+        print(
+            "❌ Validation requires onnxruntime; install it via 'pip install onnxruntime' or rerun without --validate",
+            file=sys.stderr,
+        )
+        return False
+
+    try:
+        # Load model and run structural checks
+        onnx_model = onnx.load(str(model_path))
+        onnx.checker.check_model(onnx_model)
+
+        # Create runtime session
         session = ort.InferenceSession(str(model_path))
         
         # Check inputs/outputs
@@ -303,29 +322,105 @@ def compute_sha256(file_path: Path) -> str:
     return sha256.hexdigest()
 
 
-def check_cache(output_path: Path, stamp_path: Path) -> bool:
-    """Check if model is already exported and cached."""
-    if not output_path.exists():
-        return False
-    
-    if not stamp_path.exists():
-        return False
-    
-    # Read stamp file (contains SHA256 of exported model)
+def _load_cache_metadata(stamp_path: Path) -> Optional[Dict[str, object]]:
+    """Load cache metadata if present and valid JSON."""
     try:
-        with open(stamp_path, 'r') as f:
-            cached_sha256 = f.read().strip()
-        current_sha256 = compute_sha256(output_path)
-        return cached_sha256 == current_sha256
-    except Exception:
-        return False
+        raw = stamp_path.read_text().strip()
+    except FileNotFoundError:
+        return None
+
+    if not raw:
+        return None
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+
+    if isinstance(data, dict):
+        return data
+    return None
 
 
-def write_cache_stamp(output_path: Path, stamp_path: Path) -> None:
-    """Write cache stamp file."""
-    sha256 = compute_sha256(output_path)
-    with open(stamp_path, 'w') as f:
-        f.write(sha256)
+def _expected_artifact_paths(
+    refine_output: Path,
+    decode_output: Path,
+    quantized: bool,
+) -> Tuple[Path, Path]:
+    """Return the expected artifact paths after export (resolved absolute)."""
+    refine = refine_output
+    decode = decode_output
+    if quantized:
+        refine = _quantized_path(refine)
+        decode = _quantized_path(decode)
+    return refine.resolve(), decode.resolve()
+
+
+def check_cache(
+    stamp_path: Path,
+    repo_id: str,
+    quantized: bool,
+    latent_size: int,
+    vector_dim: int,
+    refine_output: Path,
+    decode_output: Path,
+) -> Optional[Dict[str, object]]:
+    """Check whether cached artifacts match the requested configuration."""
+    metadata = _load_cache_metadata(stamp_path)
+    if not metadata:
+        return None
+
+    required_keys = {
+        'repo',
+        'quantized',
+        'latent_size',
+        'vector_dim',
+        'refine_path',
+        'refine_sha256',
+        'decode_path',
+        'decode_sha256',
+    }
+    if not required_keys.issubset(metadata.keys()):
+        return None
+
+    expected_refine, expected_decode = _expected_artifact_paths(
+        refine_output,
+        decode_output,
+        quantized,
+    )
+
+    if metadata.get('repo') != repo_id:
+        return None
+    if bool(metadata.get('quantized')) != bool(quantized):
+        return None
+    if int(metadata.get('latent_size')) != latent_size:
+        return None
+    if int(metadata.get('vector_dim')) != vector_dim:
+        return None
+
+    refine_path = Path(metadata['refine_path'])
+    decode_path = Path(metadata['decode_path'])
+
+    if refine_path != expected_refine or decode_path != expected_decode:
+        return None
+
+    if not refine_path.exists() or not decode_path.exists():
+        return None
+
+    if compute_sha256(refine_path) != metadata['refine_sha256']:
+        return None
+    if compute_sha256(decode_path) != metadata['decode_sha256']:
+        return None
+
+    return metadata
+
+
+def write_cache_stamp(
+    stamp_path: Path,
+    metadata: Dict[str, object],
+) -> None:
+    """Write cache metadata to disk."""
+    stamp_path.write_text(json.dumps(metadata, indent=2, sort_keys=True))
     print(f"✅ Cache stamp written: {stamp_path}")
 
 
@@ -381,31 +476,55 @@ def main():
     )
     
     args = parser.parse_args()
-    
-    # Setup paths
-    output_path = args.output
-    decode_output = args.decode_output or output_path.with_suffix('.decode.onnx')
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    
-    stamp_path = output_path.parent / CACHE_STAMP
-    
+
+    # Setup paths (resolve to avoid cache mismatches from relative dirs)
+    refine_output = Path(args.output).resolve()
+    decode_output = (
+        Path(args.decode_output).resolve()
+        if args.decode_output
+        else refine_output.with_suffix('.decode.onnx')
+    )
+    refine_output.parent.mkdir(parents=True, exist_ok=True)
+    decode_output.parent.mkdir(parents=True, exist_ok=True)
+
+    stamp_path = refine_output.parent / CACHE_STAMP
+
+    cache_dir = None
+    if args.cache_dir:
+        cache_dir = str(Path(args.cache_dir).expanduser().resolve())
+
     # Check cache
-    if not args.force and check_cache(output_path, stamp_path):
-        print(f"✅ Model already exported and cached: {output_path}")
+    cached = None
+    if not args.force:
+        cached = check_cache(
+            stamp_path=stamp_path,
+            repo_id=args.repo,
+            quantized=args.quantize,
+            latent_size=args.latent_size,
+            vector_dim=args.vector_dim,
+            refine_output=refine_output,
+            decode_output=decode_output,
+        )
+
+    if cached:
+        print("✅ Model already exported and cached:")
+        print(f"   Refine model: {cached['refine_path']}")
+        print(f"   Decode model: {cached['decode_path']}")
+        print(f"   SHA256: {cached['refine_sha256']}")
         print("   Use --force to re-export")
         return 0
-    
+
     # Download model
-    model = download_model(args.repo, cache_dir=args.cache_dir)
+    model = download_model(args.repo, cache_dir=cache_dir)
     
     # Export refine model
     export_refine_model(
         model,
-        output_path,
+        refine_output,
         latent_size=args.latent_size,
         vector_dim=args.vector_dim,
     )
-    
+
     # Export decode model
     export_decode_model(
         model,
@@ -413,31 +532,45 @@ def main():
         latent_size=args.latent_size,
         vector_dim=args.vector_dim,
     )
-    
+
     # Quantize if requested
+    refine_artifact = refine_output
+    decode_artifact = decode_output
     if args.quantize:
-        output_path = quantize_model(output_path)
-        decode_output = quantize_model(decode_output)
-    
+        refine_artifact = quantize_model(refine_output)
+        decode_artifact = quantize_model(decode_output)
+
     # Validate if requested
     if args.validate:
-        if not validate_model(output_path, args.latent_size, args.vector_dim):
+        if not validate_model(refine_artifact, args.latent_size, args.vector_dim):
             return 1
-        if not validate_model(decode_output, args.latent_size, args.vector_dim):
+        if not validate_model(decode_artifact, args.latent_size, args.vector_dim):
             return 1
-    
+
     # Write cache stamp
-    write_cache_stamp(output_path, stamp_path)
-    
+    refine_sha = compute_sha256(refine_artifact)
+    decode_sha = compute_sha256(decode_artifact)
+    cache_metadata = {
+        'repo': args.repo,
+        'quantized': bool(args.quantize),
+        'latent_size': args.latent_size,
+        'vector_dim': args.vector_dim,
+        'refine_path': str(refine_artifact),
+        'refine_sha256': refine_sha,
+        'decode_path': str(decode_artifact),
+        'decode_sha256': decode_sha,
+    }
+    write_cache_stamp(stamp_path, cache_metadata)
+
     # Print SHA256 for .env
-    sha256 = compute_sha256(output_path)
     print(f"\n✅ Export complete!")
-    print(f"   Refine model: {output_path}")
-    print(f"   Decode model: {decode_output}")
-    print(f"   SHA256: {sha256}")
+    print(f"   Refine model: {refine_artifact}")
+    print(f"   Decode model: {decode_artifact}")
+    print(f"   Refine SHA256: {refine_sha}")
+    print(f"   Decode SHA256: {decode_sha}")
     print(f"\nAdd to .env:")
-    print(f"   LATENT_MODEL_SHA256={sha256}")
-    
+    print(f"   LATENT_MODEL_SHA256={refine_sha}")
+
     return 0
 
 

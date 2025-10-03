@@ -1,3 +1,0 @@
-Die technischen Merkmale von ONNXONNX arbeitet mit Bibliotheken und Schnittstellen, die den Import und Export von Modellen erlauben Die wichtigsten Inhalte von Open Neural Network Exchange sind die Definitionen des Graphen, der Operatoren, der Funktionen und der Standard-Datentypen
-
-[context-id:76b85e411a6c23feceba44efd2c410d46f93bcd3]

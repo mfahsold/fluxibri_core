@@ -1,0 +1,3 @@
+To install ONNX Runtime for Python, use one of the following commands: pip install onnxruntime       # CPU build pip install onnxruntime-gpu   # GPU build  To call ONNX Runtime in your Python script, use the following code: import onnxruntime session = onnxruntime Related content  ONNX project website ONNX GitHub repository ONNX Runtime project website ONNX Runtime GitHub repository
+
+[context-id:b3171079c03ca0e5b913ce8ab79bd9eecca78eab]

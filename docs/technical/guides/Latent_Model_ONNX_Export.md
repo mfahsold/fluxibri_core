@@ -44,6 +44,26 @@ python3 scripts/export_perceiver_onnx.py \
     --validate
 ```
 
+The script prints both refine and decode SHA256 hashes on success; copy the refine hash into `LATENT_MODEL_SHA256` inside `.env`.
+
+### Verify Export Artifacts
+
+After the export completes, confirm that the cached metadata and environment values are in sync:
+
+1. List the generated artifacts to ensure both refine and decode models exist (quantized files end in `.quant.onnx`):
+
+   ```bash
+   ls -1 models/latent/perceiver/
+   ```
+
+2. Inspect the cache stamp for the recorded SHA256 values:
+
+   ```bash
+   cat models/latent/perceiver/.export_perceiver.stamp
+   ```
+
+3. Verify that `.env` or `.env.local` contains the `LATENT_MODEL_SHA256` value printed by the export script. When the values differ, rerun the export with `--force` to regenerate the stamp and models before launching `fluxibri` services.
+
 ## Architecture
 
 ### Export Pipeline
@@ -134,18 +154,29 @@ Options:
 
 ## Caching
 
-Export results are cached to avoid redundant exports:
+Export results are cached (with configuration metadata) to avoid redundant exports:
+
+- Stamp file lives at `models/latent/perceiver/.export_perceiver.stamp` and now stores JSON.
+- Metadata captures repository, quantization flag, latent/vector sizes, refine/decode paths, and both SHA256 hashes.
+- Quantized runs reuse `.quant.onnx` artifacts without re-exporting the base models.
+- Changing repo, output paths, quantization, latent/vector sizes, or tampering with either ONNX file invalidates the cache automatically.
+
+Example stamp (truncated):
+
+```json
+{
+  "repo": "deepmind/language-perceiver",
+  "quantized": true,
+  "refine_path": "/abs/path/models/latent/perceiver/model.quant.onnx",
+  "refine_sha256": "…",
+  "decode_path": "/abs/path/models/latent/perceiver/model.decode.quant.onnx",
+  "decode_sha256": "…"
+}
+```
+
+Force a rebuild when needed:
 
 ```bash
-# Cache stamp file (contains SHA256 of exported model)
-models/latent/perceiver/.export_perceiver.stamp
-
-# Check cache status
-if [ -f models/latent/perceiver/.export_perceiver.stamp ]; then
-    echo "Model cached, skipping export"
-fi
-
-# Force re-export
 python3 scripts/export_perceiver_onnx.py --force
 ```
 
