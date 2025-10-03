@@ -1,3 +1,0 @@
-Discord username (optional) No response Describe the bug After merging twice, the 2nd merge in git displays an error that the swap file exists and asks me if I want to overwrite the file git merge test2
-
-[context-id:0ef889f30006ebd38094dec18e01e39f61463379]

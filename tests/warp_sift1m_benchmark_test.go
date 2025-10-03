@@ -242,11 +242,13 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	// Phase 2: Query Performance
 	b.Log("Phase 2: Measuring query performance...")
 
-	numWorkers := runtime.GOMAXPROCS(0) / 2
+	// Use 75% of cores for faster benchmarking (was 50% for thermal safety)
+	// On modern systems with good cooling, 75% is safe
+	numWorkers := (runtime.GOMAXPROCS(0) * 3) / 4
 	if numWorkers < 1 {
 		numWorkers = 1
 	}
-	b.Logf("Using %d workers (50%% of %d cores for thermal safety)", numWorkers, runtime.GOMAXPROCS(0))
+	b.Logf("Using %d workers (75%% of %d cores)", numWorkers, runtime.GOMAXPROCS(0))
 
 	type queryJob struct {
 		idx         int

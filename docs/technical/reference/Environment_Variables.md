@@ -113,8 +113,12 @@ WARP_PCA_COMPONENTS=8              # Number of PCA components (3=fastest, 8=bala
 # IVF Index Configuration (NEW: for coarse search)
 WARP_IVF_ENABLED=true              # Enable IVF index for >10k vectors (100× speedup)
 WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
-WARP_Y_INDEX_NLIST=3162            # Number of clusters for quantized index (auto: √N)
-WARP_Y_INDEX_NPROBE=32             # Search scope: how many clusters to probe (higher = better recall)
+WARP_Y_INDEX_NLIST=4096            # Number of clusters for quantized index (auto: 4×√N for better recall)
+WARP_Y_INDEX_NPROBE=512            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
+
+# Candidate Pool Configuration (NEW: for recall optimization)
+WARP_CANDIDATE_MULTIPLIER=15       # Get N× candidates from IVF for refinement (default: 15, was 5)
+WARP_CANDIDATE_INFLATE=10          # Candidate inflation factor for hierarchical search (default: 10, was 3)
 
 # Multi-Stage Refinement (NEW: PQ + Vector refinement)
 WARP_REFINEMENT_MODE=pq_then_ycbr  # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
