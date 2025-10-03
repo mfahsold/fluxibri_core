@@ -535,6 +535,7 @@ model_pairs=(
   "MICRO_MODEL_REPO:MICRO_MODEL_PATH"
   "BIG_MODEL_REPO:BIG_MODEL_PATH"
   "ONNX_MODEL_REPO:ONNX_MODEL_PATH"
+  "LATENT_MODEL_REPO:LATENT_MODEL_PATH"
 )
 
 append_unique() {
@@ -555,6 +556,7 @@ collect_model_requirements() {
     "MICRO_MODEL_REPO:MICRO_MODEL_PATH"
     "BIG_MODEL_REPO:BIG_MODEL_PATH"
     "ONNX_MODEL_REPO:ONNX_MODEL_PATH"
+    "LATENT_MODEL_REPO:LATENT_MODEL_PATH"
   )
   local entry repo_var path_var repo path expanded
   for entry in "${model_pairs[@]}"; do

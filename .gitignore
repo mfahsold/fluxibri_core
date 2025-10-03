@@ -220,6 +220,7 @@ models/**/*.ggml
 models/**/*.pt
 models/**/*.ckpt
 models/**/*.onnx
+models/latent/
 models/phi-3-mini-4bit/
 models/phi-1_5/
 models/tinyllama/

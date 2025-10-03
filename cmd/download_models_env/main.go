@@ -22,7 +22,12 @@ var noDotenv bool
 var verifyHeader bool
 var doDownload bool
 
-var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
+var alias = map[string]string{
+	"SMALL_MODEL_PATH":  "PHI3_PATH",
+	"MICRO_MODEL_PATH":  "MICRO_PATH",
+	"BIG_MODEL_PATH":    "MISTRAL_PATH",
+	"LATENT_MODEL_PATH": "WORKER_MICRO_LATENT_MODEL",
+}
 
 var pull = modelpull.Pull
 var quiet bool
@@ -37,6 +42,7 @@ var pairs = []pair{
 	{"MICRO_MODEL_REPO", "MICRO_MODEL_PATH"},
 	{"BIG_MODEL_REPO", "BIG_MODEL_PATH"},
 	{"ONNX_MODEL_REPO", "ONNX_MODEL_PATH"},
+	{"LATENT_MODEL_REPO", "LATENT_MODEL_PATH"},
 }
 
 func envPath(key string) string {
@@ -128,7 +134,7 @@ func run(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if !found {
-		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
+		return fmt.Errorf("configure at least one model repository (SMALL_MODEL_REPO, MICRO_MODEL_REPO, BIG_MODEL_REPO, ONNX_MODEL_REPO, or LATENT_MODEL_REPO)")
 	}
 	return nil
 }
