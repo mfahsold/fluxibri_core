@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri TUI Overhaul Implementation Plan"
 summary: Implementation roadmap for the Bubble Tea based TUI refresh
-updated: 2025-10-03
+updated: 2025-10-05
 ---
 
 # Fluxibri TUI Overhaul Implementation Plan
@@ -83,6 +83,7 @@ type opModel struct {
 - Schedule periodic ticks (default 3s plus jitter) that call lightweight health probes and update cached results.
 - Render a compact dashboard showing each service with either `OK` or the most recent error message, plus the timestamp of the last update and a spinner in the header.
 - Only accept `q/esc` to exit; no other input is required.
+- Follow-up (TUI-11): extend the monitor with CPU/RAM/disk gauges, GPU telemetry, and an `R`-key refresh in a low-overhead collector.
 
 ## Logs Viewer
 
@@ -91,6 +92,7 @@ type opModel struct {
 - Provide single-key filters (`o`, `r`, `w`, `a`) to switch sources, updating the viewport content immediately.
 - Refresh content periodically to pick up new log lines while the viewer is open.
 - Include a footer legend listing the filters and quit key.
+- Follow-up (TUI-12): layer log-level filters, ad-hoc search, and buffer growth controls without regressing streaming responsiveness.
 
 ## Settings Editor
 
@@ -119,4 +121,3 @@ type opModel struct {
 - Update `fluxibri up --help` documentation to reference the new menu structure and shortcuts.
 - Record user-facing changes in the changelog and notify ops teams about the new logs viewer and monitor capabilities.
 - Coordinate with docs maintainers to refresh screenshots or animated casts illustrating the overhauled flow.
-
