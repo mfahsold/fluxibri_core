@@ -41,6 +41,25 @@ SMALL_MODEL_PATH="${SMALL_MODEL_PATH:-$MODEL_CACHE/gemma-3n-E2B-it/gemma-3n-E2B-
 LATENT_MODEL_REFINE="${LATENT_MODEL_PATH:-$MODEL_CACHE/latent/perceiver/model_refine.onnx}"
 LATENT_MODEL_DECODE="${LATENT_MODEL_DECODE_PATH:-$MODEL_CACHE/latent/perceiver/model_decode.onnx}"
 
+# Normalize provider selection early so downstream services receive a valid value.
+LATENT_MODEL_PROVIDER="${LATENT_MODEL_PROVIDER:-cpu}"
+case "${LATENT_MODEL_PROVIDER,,}" in
+    ""|cpu)
+        LATENT_MODEL_PROVIDER="cpu"
+        ;;
+    onnx)
+        echo "ℹ️  LATENT_MODEL_PROVIDER=onnx maps to the CPU provider. Update .env to use cpu/cuda/tensorrt."
+        LATENT_MODEL_PROVIDER="cpu"
+        ;;
+    cuda|tensorrt)
+        LATENT_MODEL_PROVIDER="${LATENT_MODEL_PROVIDER,,}"
+        ;;
+    *)
+        echo "⚠️  Unknown LATENT_MODEL_PROVIDER '${LATENT_MODEL_PROVIDER}'. Falling back to cpu."
+        LATENT_MODEL_PROVIDER="cpu"
+        ;;
+esac
+
 # Redis URL with auth
 if [ -n "$REDIS_PASSWORD" ]; then
     REDIS_URL="redis://:${REDIS_PASSWORD}@localhost:${REDIS_PORT}/0"
@@ -104,7 +123,7 @@ sleep 1
 # 2. Start Latent Reasoner
 echo "  ▶ Starting Latent Reasoner on port $LATENT_REASONER_PORT..."
 LATENT_REASONER_PORT="$LATENT_REASONER_PORT" \
-LATENT_MODEL_PROVIDER="${LATENT_MODEL_PROVIDER:-onnx}" \
+LATENT_MODEL_PROVIDER="$LATENT_MODEL_PROVIDER" \
 LATENT_MODEL_PATH="$LATENT_MODEL_REFINE" \
 LATENT_MODEL_DECODE_PATH="$LATENT_MODEL_DECODE" \
 REDIS_URL="$REDIS_URL" \

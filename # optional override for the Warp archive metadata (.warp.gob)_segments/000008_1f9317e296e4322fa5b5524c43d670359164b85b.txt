@@ -1,3 +1,0 @@
-Time needed: 10 min Prerequisites: Curiosity     Machine learning in general¶ Machine learning describes the study or development of models (algorithms or statistical models) used by a computer to perform a task without explicit instructions But using training data of poor quality can also distort this outcome: as the algorithm learns from historical data, by nature, data is the central point of a machine learning model
-
-[context-id:1f9317e296e4322fa5b5524c43d670359164b85b]
