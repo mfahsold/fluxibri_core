@@ -203,6 +203,35 @@ func TestPanelProjectEmpty(t *testing.T) {
 	}
 }
 
+func TestProjectVectors(t *testing.T) {
+	vectors := [][]float32{
+		{1, 2, 3, 4},
+		{4, 3, 2, 1},
+	}
+	projected, err := ProjectVectors(vectors, 2)
+	if err != nil {
+		t.Fatalf("ProjectVectors returned error: %v", err)
+	}
+	if len(projected) != len(vectors) {
+		t.Fatalf("expected %d projected vectors, got %d", len(vectors), len(projected))
+	}
+	for i, vec := range projected {
+		if len(vec) != 2 {
+			t.Fatalf("projected[%d] has dim %d, want 2", i, len(vec))
+		}
+	}
+}
+
+func TestProjectVectorsMismatchedDim(t *testing.T) {
+	vectors := [][]float32{
+		{1, 2, 3},
+		{1, 2},
+	}
+	if _, err := ProjectVectors(vectors, 2); err == nil {
+		t.Fatalf("expected dimension mismatch error")
+	}
+}
+
 // TestPanelExport verifies panel serialization to flat array.
 func TestPanelExport(t *testing.T) {
 	panel := NewLatentPanel("session-123", 10, 3)

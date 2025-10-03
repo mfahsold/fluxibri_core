@@ -359,11 +359,13 @@ curl http://localhost:9090/metrics | grep latent
 - Add `scripts/download_latent_models.sh` that pulls the selected checkpoint into `models/latent/perceiver/` via `hf download`, validate checksums, and ensure the folder is ignored by Git.
 - Extend Quickstart (`./scripts/quickstart.sh`) and container images to invoke the download script when latent reasoning is enabled, and surface `WORKER_MICRO_LATENT_MODEL=models/latent/perceiver/model.onnx` (plus GPU flags) in `.env`, `.env.local`, and Dev Container defaults.
 - Update documentation (`README.md`, environment guides) with the new setup steps so contributors understand how to hydrate the weights.
+- Provide optional include/exclude filters (`LATENT_MODEL_INCLUDE`, `LATENT_MODEL_EXCLUDE`) so teams can skip massive weight files when only ONNX artefacts are required for local prototyping.
 
 ### Phase 3 – Runtime Integration
 - Introduce `pkg/latent/modelrunner.go` to encapsulate ONNX Runtime session creation, execution options, and GPU provider toggles; expose helpers such as `RunRefine` (panel vectors → latent plan) and `RunDecode` (latent plan → short answer text).
 - Replace the placeholder logic in `cmd/worker_micro` with calls into the model runner, projecting panel vectors to the required dimensionality (e.g., Johnson–Lindenstrauss) before inference and capturing both CPU and CUDA execution paths via env flags.
 - Keep `cmd/latentreasoner` largely unchanged but ensure its configuration surfaces the model path so the orchestrator can coordinate the latent flow end to end.
+- Ensure worker micro honours `LATENT_MODEL_LATENT_SIZE` / `LATENT_MODEL_VECTOR_DIM` for both the ONNX runner and the Perceiver-lite fallback, projecting exported panels on-the-fly when dimensions diverge.
 
 ### Phase 4 – Optional Training Pipeline
 - If no satisfactory checkpoint exists, record latent traces (panel vectors, prompts, expected short answers) and train a compact model (mini-perceiver or MLP) with teacher forcing, exporting to ONNX/INT8 once accuracy targets are met.
