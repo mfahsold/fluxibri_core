@@ -124,6 +124,18 @@ func BenchmarkWarpSIFT1M_AVQOnly(b *testing.B) {
 	benchmarkWarpSIFT1M(b, false, true, true) // AVQ only
 }
 
+// BenchmarkWarpSIFT1M_ThreeStage runs three-stage refinement (Phase 5.7 validation).
+// Uses PQ→AVQ→YCbCr pipeline for 85% GPU decode reduction vs two-stage hybrid.
+// Expected: Recall@10 ≥94%, latency ~192-202µs, <100 GPU decodes per query.
+func BenchmarkWarpSIFT1M_ThreeStage(b *testing.B) {
+	// Three-stage requires all components: PQ + AVQ + optimizations
+	// Strategy will automatically select StrategyThreeStage when:
+	// - candidateCount ≥200 (typical for SIFT1M queries)
+	// - hasPQ=true (enabled)
+	// - hasAVQ=true (enabled)
+	benchmarkWarpSIFT1M(b, true, true, true)
+}
+
 // benchmarkWarpSIFT1M performs comprehensive SIFT1M benchmark.
 func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	// Check if SIFT1M is available

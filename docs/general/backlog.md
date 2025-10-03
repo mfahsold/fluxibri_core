@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-10-02
+updated: 2025-10-05
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -35,27 +35,35 @@ This backlog collects ideas that have not yet been prioritized.
 
 ### TUI Components
 
-- 🔜 **TUI-04**: Update `tui_up.go` main menu  
-  *Add 7 new menu items with keyboard shortcuts: Start (1/S), Stop (2/D), Restart (3/R), Monitor (4/M), Logs (5/L), Settings (6/C), Exit (0/X). Wire actions to handlers in main.go.*  
+- ✔ **TUI-04**: Update `tui_up.go` main menu  
+  *Delivered:* Grouped menu with Quick Up, Monitor, Logs, Doctor, Warp Ingest, Multinode, Settings, and Exit using numeric/mnemonic shortcuts; wired through `runUpTUI` loop in `cmd/fluxibri/main.go`.  
   **Exit:** Menu displays new options, shortcuts work, returns to menu after action. ~3 hours.
 
 - 🔜 **TUI-05**: Create stack control wizard (`tui_stack_control.go`)  
   *Bubble Tea model with progress spinner; deployment mode selector (Compose/BareMetal); profile selection; status updates per service; error handling.*  
   **Exit:** Start/stop/restart work correctly, progress indication clear, errors displayed, returns to menu gracefully. ~8 hours.
 
-- 🔜 **TUI-06**: Build health dashboard (`tui_health.go`)  
-  *Real-time service status with uptime; system resources (CPU/RAM/Disk bar graphs); GPU metrics (utilization/memory/temperature); 2s auto-refresh; manual refresh (R key).*  
-  **Exit:** Dashboard displays correctly, auto-refresh works, GPU metrics show when available, quit (Q) returns to menu. ~8 hours.
+- ✔ **TUI-06**: Build health dashboard (`tui_monitor.go`)  
+  *Delivered:* Bubble Tea monitor polls Redis, Retriever, and Orchestrator with jittered refresh, node registry summary, and standard legend (`cmd/fluxibri/tui_monitor.go`).  
+  **Follow-up:** See TUI-11 for resource telemetry and manual refresh controls. ~8 hours.
 
-- 🔜 **TUI-07**: Build log viewer (`tui_logs.go`)  
-  *Service selector dropdown (Tab to cycle); real-time tail with auto-scroll; filter by level (DEBUG/INFO/WARN/ERROR); text search with highlight; scrollable viewport; 10k line buffer.*  
-  **Exit:** Logs stream real-time, filters work, service switching instant, buffer doesn't OOM, shortcuts intuitive. ~5 hours.
+- ✔ **TUI-07**: Build log viewer (`tui_loghub.go`)  
+  *Delivered:* Streaming log hub tails compose/journalctl output with viewport scrolling, service filters (`o/r/w/a`), and persistent transcripts (`cmd/fluxibri/tui_loghub.go`).  
+  **Follow-up:** See TUI-12 for log level filtering and search enhancements. ~5 hours.
 
 ### Integration & Testing
 
-- 🔜 **TUI-08**: Wire stack actions in `main.go`  
-  *Handle actionStartStack/StopStack/RestartStack/MonitorStack/ViewLogs in upCmd.RunE; return to menu after completion; error propagation.*  
+- ✔ **TUI-08**: Wire stack actions in `main.go`  
+  *Delivered:* `fluxibri up` dispatch loop routes menu selections to Quick Up, Monitor, Logs, Doctor, Warp Ingest, Multinode, and Settings handlers, preserving state between runs (`cmd/fluxibri/main.go`).  
   **Exit:** All actions callable from menu, menu returns after completion, errors displayed to user. ~4 hours.
+
+- 🔜 **TUI-11**: Add system telemetry to monitor (`tui_monitor.go`)  
+  *Augment health dashboard with CPU/RAM/disk gauges, GPU utilization/temperature, and manual refresh shortcuts while keeping polling cost <100 ms.*  
+  **Exit:** Monitor shows resource metrics with graceful fallbacks, `R` triggers immediate refresh, GPU stats render when collectors available. ~8 hours.
+
+- 🔜 **TUI-12**: Enhance log viewer ergonomics (`tui_loghub.go`)  
+  *Introduce level filters (DEBUG/INFO/WARN/ERROR), inline search with highlight, and larger ring buffer management without regressing streaming performance.*  
+  **Exit:** Users can filter by level, search within active logs, and maintain smooth scrolling across 10k+ lines. ~6 hours.
 
 - 🔜 **TUI-09**: Write integration tests (`tui_stack_integration_test.go`)  
   *Test start/stop/status/logs workflows with actual Docker Compose; mock health data rendering; mock log filtering. Target >80% controller coverage, >70% TUI coverage.*  
@@ -68,8 +76,8 @@ This backlog collects ideas that have not yet been prioritized.
 ### Milestones
 
 - **M1: Core Infrastructure (Week 1)** — TUI-01, TUI-02, TUI-03 complete, unit tests passing  
-- **M2: TUI Components (Week 2)** — TUI-04, TUI-05, TUI-06, TUI-07 complete, functional demos  
-- **M3: Production Ready (Week 3)** — TUI-08, TUI-09, TUI-10 complete, user testing passed
+- **M2: TUI Components (Week 2)** — TUI-04 ✔, TUI-06 ✔, TUI-07 ✔, TUI-05 pending; functional demos for delivered screens  
+- **M3: Production Ready (Week 3)** — TUI-08 ✔, TUI-09, TUI-10 remaining; user testing after controller stack lands
 
 **Estimated Duration:** 2-3 weeks (40-60 engineer hours)
 

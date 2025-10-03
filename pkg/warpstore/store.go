@@ -821,7 +821,7 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 		}
 		decoded[missing[i]] = pair
 		result[missing[i]] = pair
-		
+
 		// Track GPU decode (memvid decoder call)
 		// Note: Strategy label added in Phase 5.7.5.1 (context propagation)
 		metrics.WarpGPUDecodesTotal.WithLabelValues("warp").Inc()
@@ -2245,6 +2245,16 @@ func (s *Store) MemvidError() error {
 		return errors.New("warpstore: nil store")
 	}
 	return s.memvidError
+}
+
+// HasAVQ returns whether AVQ data is present (required for three-stage refinement).
+func (s *Store) HasAVQ() bool {
+	if s == nil {
+		return false
+	}
+	s.avqMu.RLock()
+	defer s.avqMu.RUnlock()
+	return len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
 }
 
 func writeIndexSnapshot(path string, values []float32) (string, error) {
