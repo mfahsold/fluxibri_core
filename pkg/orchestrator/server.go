@@ -2261,31 +2261,31 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			)
 			useLatent = false
 		} else {
-		logging.Logger.Sugar().Infow("latent reasoning completed",
-			"confidence", latentResult.Confidence,
-			"trace_length", len(latentResult.Trace),
-			"will_refine_with_small_model", true,
-		)
-
-		// Publish latent reasoning metrics
-		s.publishStatus(ctx, jobID, "LATENT_REASONING", map[string]any{
-			"confidence":    latentResult.Confidence,
-			"trace_length":  len(latentResult.Trace),
-			"evidence_note": latentResult.EvidenceNote,
-			"reason":        latentReason,
-			"pipeline_mode": "two-stage-refinement",
-		})
-		
-		// TWO-STAGE PIPELINE: Use latent output as reasoning scaffold
-		// Latent provides compressed reasoning trace, small model expands/refines
-		if latentResult.GetEvidenceNote() != "" {
-			logging.Logger.Sugar().Infow("two-stage reasoning pipeline active",
-				"latent_output_length", len(latentResult.GetEvidenceNote()),
-				"next_stage", "small-model-refinement",
+			logging.Logger.Sugar().Infow("latent reasoning completed",
+				"confidence", latentResult.Confidence,
+				"trace_length", len(latentResult.Trace),
+				"will_refine_with_small_model", true,
 			)
+
+			// Publish latent reasoning metrics
+			s.publishStatus(ctx, jobID, "LATENT_REASONING", map[string]any{
+				"confidence":    latentResult.Confidence,
+				"trace_length":  len(latentResult.Trace),
+				"evidence_note": latentResult.EvidenceNote,
+				"reason":        latentReason,
+				"pipeline_mode": "two-stage-refinement",
+			})
+
+			// TWO-STAGE PIPELINE: Use latent output as reasoning scaffold
+			// Latent provides compressed reasoning trace, small model expands/refines
+			if latentResult.GetEvidenceNote() != "" {
+				logging.Logger.Sugar().Infow("two-stage reasoning pipeline active",
+					"latent_output_length", len(latentResult.GetEvidenceNote()),
+					"next_stage", "small-model-refinement",
+				)
+			}
 		}
-	}
-}	// Enhanced latent reasoning with local reasoner for steering advice
+	} // Enhanced latent reasoning with local reasoner for steering advice
 	if useLatent {
 		// Initialize local latent reasoner if not already done
 		if s.localReasoner == nil {
@@ -2331,22 +2331,50 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 
 	if useLatent && latentResult != nil {
-		// Use latent reasoning result to enhance the prompt
-		enhancedContext := fmt.Sprintf(`[LATENT_REASONING]
+		// TWO-STAGE REASONING PIPELINE:
+		// Stage 1 (Latent): Compressed reasoning in latent space (done)
+		// Stage 2 (Small Model): Refine and expand latent output with full language model
+
+		// Build refinement prompt with latent reasoning as scaffold
+		// Note: Trace is latent vector path (float32[]), not text reasoning steps
+		traceInfo := ""
+		if len(latentResult.Trace) > 0 {
+			traceInfo = fmt.Sprintf("\n[LATENT_TRACE_LENGTH: %d vectors]\n", len(latentResult.Trace))
+		}
+
+		enhancedContext := fmt.Sprintf(`The following is compressed reasoning from latent space computing. Your task is to refine and expand this reasoning into a clear, well-structured answer.
+
+[LATENT_REASONING_OUTPUT]
+%s
+%s
+[CONFIDENCE: %.2f | STRATEGY: two-stage-refinement]
+
+Your refinement instructions:
+1. Preserve the logical flow from latent reasoning
+2. Expand compressed concepts into full explanations
+3. Add supporting details from the context below
+4. Verify reasoning steps and correct any errors
+5. Format as clear, natural language
+
+[RETRIEVED_CONTEXT]
 %s
 
-[CONFIDENCE: %.2f]
-%s
-
-[CONTEXT]
-%s`,
+Now refine the latent reasoning above into a comprehensive answer for: %s`,
 			latentResult.FinalAnswer,
+			traceInfo,
 			latentResult.Confidence,
-			latentResult.EvidenceNote,
 			s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name + "_latent"}),
+			preparedQuery,
 		)
 
 		promptText = enhancedContext
+
+		logging.Logger.Sugar().Infow("two-stage prompt assembled",
+			"latent_output_chars", len(latentResult.FinalAnswer),
+			"trace_vectors", len(latentResult.Trace),
+			"context_docs", len(docs),
+			"total_prompt_chars", len(enhancedContext),
+		)
 	} else {
 		// Use classical RAG approach
 		promptText = s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
