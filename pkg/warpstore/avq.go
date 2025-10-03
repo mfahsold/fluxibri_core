@@ -103,8 +103,11 @@ func (avq *AVQ) Update(x []float32) error {
 	}()
 
 	avq.n++
-	delta := make([]float32, avq.dims)
-	delta2 := make([]float32, avq.dims)
+	// OPT-01: Use pooled buffers to eliminate allocations (Phase 1.1)
+	delta := getVectorBuffer(avq.dims)
+	delta2 := getVectorBuffer(avq.dims)
+	defer putVectorBuffer(delta)
+	defer putVectorBuffer(delta2)
 
 	for i := 0; i < avq.dims; i++ {
 		// Welford's online algorithm

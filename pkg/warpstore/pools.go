@@ -61,3 +61,51 @@ func getVectorBuffer(dims int) []float32 {
 func putVectorBuffer(buf []float32) {
 	vectorPool.Put(buf)
 }
+
+// pqTablePool provides temporary distance tables for PQ asymmetric distance.
+// Each table is [M][K]float32 where M=subquantizers, K=centroids.
+// Typical: M=8, K=256 → 8KB per table.
+var pqTablePool = sync.Pool{
+	New: func() interface{} {
+		// Conservative allocation: support up to M=32, K=256
+		table := make([][]float32, 32)
+		for i := range table {
+			table[i] = make([]float32, 256)
+		}
+		return table
+	},
+}
+
+// getPQTable acquires a distance table from the pool.
+// Returns table with capacity [32][256]. Caller slices to actual [M][K].
+// Must be returned via putPQTable when done.
+func getPQTable(m, k int) [][]float32 {
+	table := pqTablePool.Get().([][]float32)
+	// Ensure dimensions fit (should always be true with max 32×256)
+	if len(table) < m {
+		// Pool table too small, allocate fresh
+		fresh := make([][]float32, m)
+		for i := range fresh {
+			fresh[i] = make([]float32, k)
+		}
+		return fresh
+	}
+	// Slice to required dimensions
+	sliced := table[:m]
+	for i := 0; i < m; i++ {
+		if len(sliced[i]) < k {
+			sliced[i] = make([]float32, k)
+		}
+		sliced[i] = sliced[i][:k]
+	}
+	return sliced
+}
+
+// putPQTable returns a distance table to the pool.
+func putPQTable(table [][]float32) {
+	// Only pool if it's our standard size
+	if len(table) <= 32 {
+		pqTablePool.Put(table)
+	}
+	// Otherwise let GC handle it (oversized allocation)
+}

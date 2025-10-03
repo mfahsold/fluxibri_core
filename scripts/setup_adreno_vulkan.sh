@@ -130,6 +130,8 @@ export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
 export CTX_STORE=warp
 export WARP_STORE_PATH=context_builder/warp.gob
 export CUDA_ENABLED=false
+export VULKAN_ENABLED=true
+export MEMVID_HWACCEL=vulkan
 export GPU_ENABLE_PROFILING=true
 
 # Energy management for mobile GPU
@@ -188,11 +190,11 @@ set +a
 
 # Build with Vulkan support
 echo "Building Fluxibri with Vulkan support..."
-go build -tags "warp_core,gpu_vulkan" ./cmd/fluxibri
+go build -tags "warp_core,gpu_vulkan,memvid_vulkan" ./cmd/fluxibri
 
 # Run GPU detection
 echo "Detecting available GPU backends..."
-go run -tags "warp_core,gpu_vulkan" -c 'package main
+go run -tags "warp_core,gpu_vulkan,memvid_vulkan" -c 'package main
 import (
     "fmt"
     "os"
@@ -212,7 +214,7 @@ func main() {
 
 # Test Warp-Core functionality
 echo "Testing Warp-Core functionality..."
-go test -tags "warp_core,gpu_vulkan" ./pkg/warpstore -run TestBuildAndQuery -v
+go test -tags "warp_core,gpu_vulkan,memvid_vulkan" ./pkg/warpstore -run TestBuildAndQuery -v
 
 echo "✅ Adreno Warp-Core test completed"
 EOF

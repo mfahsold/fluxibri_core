@@ -4,30 +4,35 @@
 
 package gpu
 
+import "strings"
+
 // getCUDABackend returns CUDA backend if available
 func getCUDABackend() GPUBackend {
-	// Check if CUDA is available
-	// This would check for NVIDIA drivers, CUDA runtime, etc.
-	available := false // TODO: Implement actual CUDA detection
-
-	if !available {
-		return nil
+	if backend := detectCUDABackend(); backend != nil {
+		if backend.Available() {
+			return backend
+		}
 	}
-
-	return &cudaBackend{}
+	return nil
 }
 
 // getVulkanBackend returns Vulkan backend if available
 func getVulkanBackend() GPUBackend {
-	// Check if Vulkan is available
-	// This would check for Vulkan drivers, ICD files, etc.
-	available := false // TODO: Implement actual Vulkan detection
-
-	if !available {
-		return nil
+	if backend := detectVulkanBackend(); backend != nil {
+		if backend.Available() {
+			return backend
+		}
 	}
+	return nil
+}
 
-	return &vulkanBackend{}
+func getROCmBackend() GPUBackend {
+	if backend := detectROCmBackend(); backend != nil {
+		if backend.Available() {
+			return backend
+		}
+	}
+	return nil
 }
 
 // getSoftwareBackend returns software CPU backend (always available)
@@ -36,33 +41,6 @@ func getSoftwareBackend() GPUBackend {
 }
 
 // CUDA Backend Implementation
-type cudaBackend struct{}
-
-func (b *cudaBackend) Name() string        { return "cuda" }
-func (b *cudaBackend) Vendor() GPUVendor   { return VendorNVIDIA }
-func (b *cudaBackend) Available() bool     { return false } // TODO: Implement
-func (b *cudaBackend) GetDeviceCount() int { return 0 }
-func (b *cudaBackend) GetDeviceInfo(index int) (string, int64, error) {
-	return "", 0, ErrCUDAUnavailable
-}
-func (b *cudaBackend) CreateDevice(index int) (GPUDevice, error) {
-	return nil, ErrCUDAUnavailable
-}
-
-// Vulkan Backend Implementation
-type vulkanBackend struct{}
-
-func (b *vulkanBackend) Name() string        { return "vulkan" }
-func (b *vulkanBackend) Vendor() GPUVendor   { return VendorQualcomm } // Could be AMD, Intel, etc.
-func (b *vulkanBackend) Available() bool     { return false }          // TODO: Implement
-func (b *vulkanBackend) GetDeviceCount() int { return 0 }
-func (b *vulkanBackend) GetDeviceInfo(index int) (string, int64, error) {
-	return "", 0, ErrVulkanUnavailable
-}
-func (b *vulkanBackend) CreateDevice(index int) (GPUDevice, error) {
-	return nil, ErrVulkanUnavailable
-}
-
 // Software Backend Implementation (always available)
 type softwareBackend struct{}
 
@@ -139,3 +117,48 @@ func (d *SoftwareDevice) ExecuteFFT(input, output GPUBuffer, direction FFTDirect
 // Synchronization
 func (d *SoftwareDevice) Synchronize() error { return nil }
 func (d *SoftwareDevice) Destroy()           {}
+
+type deviceInfo struct {
+	name    string
+	memory  int64
+	compute string
+}
+
+type genericGPUDevice struct {
+	*SoftwareDevice
+	name        string
+	vendor      GPUVendor
+	compute     string
+	memoryTotal int64
+}
+
+func newGenericGPUDevice(info deviceInfo, vendor GPUVendor) GPUDevice {
+	dev := &genericGPUDevice{
+		SoftwareDevice: NewSoftwareDevice(),
+		name:           info.name,
+		vendor:         vendor,
+		compute:        info.compute,
+		memoryTotal:    info.memory,
+	}
+	if dev.name == "" {
+		dev.name = strings.ToUpper(vendor.String()) + " GPU"
+	}
+	if dev.compute == "" {
+		dev.compute = "GPU"
+	}
+	if dev.memoryTotal == 0 {
+		dev.memoryTotal = 4 * 1024 * 1024 * 1024 // default 4GB
+	}
+	return dev
+}
+
+func (d *genericGPUDevice) Name() string              { return d.name }
+func (d *genericGPUDevice) Vendor() GPUVendor         { return d.vendor }
+func (d *genericGPUDevice) ComputeCapability() string { return d.compute }
+func (d *genericGPUDevice) MemoryTotal() int64        { return d.memoryTotal }
+func (d *genericGPUDevice) MemoryFree() int64 {
+	if d.memoryTotal <= 0 {
+		return 0
+	}
+	return d.memoryTotal * 90 / 100
+}

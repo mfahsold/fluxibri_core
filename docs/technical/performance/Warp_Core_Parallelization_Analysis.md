@@ -167,9 +167,25 @@ bash scripts/run_sift1m_progressive.sh
 
 **Total Time**: ~10 minutes (vs 60+ minutes for repeated 1M builds)
 
+## Implemented Parallelization (Phase 2)
+
+### ✅ Parallel PCA Projection (Already Done)
+
+**Location:** `pkg/warpstore/store.go` lines 411-474
+
+**Implementation:** Uses 75% of CPU cores by default for parallel projection.
+
+### ✅ Parallel K-Means Assignment (Phase 2.2 - OPT-09)
+
+**Location:** `pkg/warpstore/ivf/ivf.go` lines 62-112
+
+**Implementation:** Parallelizes the assignment step in Lloyd's algorithm. Each worker processes a chunk of vectors independently.
+
+**Expected Impact:** 2× speedup in IVF training for large datasets.
+
 ## Future Parallelization Options
 
-### Option 1: Parallel PCA Projection
+### Option 1: Parallel PCA Projection (ALREADY IMPLEMENTED ✅)
 
 **Current** (single-threaded):
 ```go

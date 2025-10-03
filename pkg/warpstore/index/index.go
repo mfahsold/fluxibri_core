@@ -1,0 +1,452 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri_Core Authorspackage index
+
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Package index provides Y-index management for Warp-Core vector retrieval.
+// This package encapsulates IVF-based and linear index strategies for
+// efficient 1D Y-component search, serving as the first stage of the
+// two-stage retrieval pipeline.
+package index
+
+import (
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+)
+
+// YIndex is the interface for 1D Y-component indexing strategies.
+// The Y-index enables fast candidate selection based on the dominant
+// principal component, reducing search space before Cb/Cr refinement.
+type YIndex interface {
+	// Search returns the k nearest neighbor IDs based on Y-component distance.
+	Search(target float32, k int) []int
+
+	// Stats returns statistics about the index structure.
+	Stats() IndexStats
+}
+
+// IndexStats captures metrics about index structure and performance.
+type IndexStats struct {
+	Mode        string  // "linear" or "quantised" (IVF)
+	NumVectors  int     // Total vectors indexed
+	NumClusters int     // Number of IVF clusters (0 for linear)
+	NProbe      int     // Number of clusters probed per query (0 for linear)
+	AvgCluster  float64 // Average cluster size (0 for linear)
+	MinCluster  int     // Smallest cluster size (0 for linear)
+	MaxCluster  int     // Largest cluster size (0 for linear)
+}
+
+// linearYIndex implements simple sorted-array search for small datasets.
+// Efficient for N < 10,000 where binary search + linear scan is faster
+// than IVF overhead.
+type linearYIndex struct {
+	sortedY   []float32 // Y-values in ascending order
+	sortedIDs []int     // Corresponding vector IDs
+}
+
+// quantisedYIndex implements IVF-based search for large datasets.
+// Uses k-means clustering (8 iterations) to partition Y-space into
+// NList clusters, then probes NProbe nearest clusters per query.
+type quantisedYIndex struct {
+	centroids []float32       // IVF cluster centroids
+	members   [][]int         // Vector IDs per cluster
+	idToValue map[int]float32 // Reverse lookup: ID → Y-value
+	nprobe    int             // Number of clusters to probe
+}
+
+// Config encapsulates Y-index construction parameters.
+// Use NewConfig() for safe defaults, then override as needed.
+type Config struct {
+	Mode   string // "linear" or "quantised" (auto-select if empty)
+	NList  int    // IVF clusters (default: sqrt(N))
+	NProbe int    // Clusters to probe (default: sqrt(NList))
+}
+
+// NewConfig returns a Config with safe defaults for the given dataset size.
+// Uses centralized IVF parameter computation logic (OPT-07 from Phase 1.4).
+func NewConfig(size int) *Config {
+	if size < 10000 {
+		return &Config{Mode: "linear"}
+	}
+	// Use heuristic from OPT-07: NList ≈ sqrt(N)
+	nlist := int(math.Sqrt(float64(size)))
+	if nlist < 8 {
+		nlist = 8
+	}
+	if nlist > 4096 {
+		nlist = 4096
+	}
+	nprobe := int(math.Ceil(math.Sqrt(float64(nlist))))
+	if nprobe < 1 {
+		nprobe = 1
+	}
+	if nprobe > nlist {
+		nprobe = nlist
+	}
+	return &Config{
+		Mode:   "quantised",
+		NList:  nlist,
+		NProbe: nprobe,
+	}
+}
+
+// Build constructs a Y-index from the given Y-values and vector IDs.
+// Returns an error if inputs are invalid or mismatched.
+func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
+	if len(yValues) == 0 {
+		return nil, core.WrapError(core.ErrNoVectors, "no Y-values provided")
+	}
+	if len(yValues) != len(ids) {
+		return nil, core.WrapError(core.ErrDimensionMismatch,
+			"Y-values and IDs length mismatch")
+	}
+
+	if cfg == nil {
+		cfg = NewConfig(len(yValues))
+	}
+
+	mode := strings.ToLower(cfg.Mode)
+	if mode == "" || mode == "auto" {
+		if len(yValues) < 10000 {
+			mode = "linear"
+		} else {
+			mode = "quantised"
+		}
+	}
+
+	switch mode {
+	case "linear":
+		return buildLinearYIndex(yValues, ids), nil
+	case "quantised", "ivf", "pq", "ivfpq":
+		if cfg.NList <= 1 || len(yValues) < cfg.NList {
+			// Fall back to linear for degenerate cases
+			return buildLinearYIndex(yValues, ids), nil
+		}
+		return buildQuantisedYIndex(yValues, ids, cfg.NList, cfg.NProbe), nil
+	default:
+		return nil, core.WrapError(core.ErrIndexBuild,
+			"unknown index mode: "+cfg.Mode)
+	}
+}
+
+// buildLinearYIndex constructs a sorted-array index for small datasets.
+func buildLinearYIndex(yValues []float32, ids []int) *linearYIndex {
+	// Create paired slice for sorting
+	type pair struct {
+		y  float32
+		id int
+	}
+	pairs := make([]pair, len(yValues))
+	for i := range yValues {
+		pairs[i] = pair{y: yValues[i], id: ids[i]}
+	}
+
+	// Sort by Y-value
+	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].y == pairs[j].y {
+			return pairs[i].id < pairs[j].id // Stable sort
+		}
+		return pairs[i].y < pairs[j].y
+	})
+
+	// Extract sorted arrays
+	sortedY := make([]float32, len(pairs))
+	sortedIDs := make([]int, len(pairs))
+	for i, p := range pairs {
+		sortedY[i] = p.y
+		sortedIDs[i] = p.id
+	}
+
+	return &linearYIndex{
+		sortedY:   sortedY,
+		sortedIDs: sortedIDs,
+	}
+}
+
+// buildQuantisedYIndex constructs an IVF index using k-means clustering.
+func buildQuantisedYIndex(yValues []float32, ids []int, nlist, nprobe int) *quantisedYIndex {
+	if len(yValues) == 0 || nlist <= 1 {
+		return nil
+	}
+	if nlist > len(yValues) {
+		nlist = len(yValues)
+	}
+	if nlist <= 1 {
+		return nil
+	}
+	if nprobe <= 0 {
+		nprobe = int(math.Ceil(math.Sqrt(float64(nlist))))
+		if nprobe <= 0 {
+			nprobe = 1
+		}
+	}
+
+	// Initialize centroids using uniform spacing
+	minVal, maxVal := yValues[0], yValues[0]
+	for _, v := range yValues {
+		if v < minVal {
+			minVal = v
+		}
+		if v > maxVal {
+			maxVal = v
+		}
+	}
+
+	centroids := make([]float64, nlist)
+	step := float64(maxVal-minVal) / float64(nlist)
+	if step == 0 {
+		step = 1
+	}
+	for i := range centroids {
+		centroids[i] = float64(minVal) + step*float64(i) + step/2
+	}
+
+	// k-means: 8 iterations (empirically sufficient for 1D)
+	assignments := make([]int, len(yValues))
+	for iter := 0; iter < 8; iter++ {
+		moved := false
+		// Assignment step
+		for i, v := range yValues {
+			closest := 0
+			best := math.Abs(float64(v) - centroids[0])
+			for c := 1; c < len(centroids); c++ {
+				dist := math.Abs(float64(v) - centroids[c])
+				if dist < best {
+					best = dist
+					closest = c
+				}
+			}
+			if assignments[i] != closest {
+				assignments[i] = closest
+				moved = true
+			}
+		}
+
+		// Update step
+		sums := make([]float64, len(centroids))
+		counts := make([]int, len(centroids))
+		for i, cluster := range assignments {
+			sums[cluster] += float64(yValues[i])
+			counts[cluster]++
+		}
+		for c := range centroids {
+			if counts[c] == 0 {
+				// Empty cluster: reinitialize with a data point
+				centroids[c] = float64(yValues[c%len(yValues)])
+				continue
+			}
+			centroids[c] = sums[c] / float64(counts[c])
+		}
+
+		if !moved {
+			break // Converged
+		}
+	}
+
+	// Build inverted index: cluster → [vector IDs]
+	memberLists := make([][]int, len(centroids))
+	idToValue := make(map[int]float32, len(ids))
+	for i, cluster := range assignments {
+		memberLists[cluster] = append(memberLists[cluster], ids[i])
+		idToValue[ids[i]] = yValues[i]
+	}
+
+	// Convert centroids to float32
+	floatCentroids := make([]float32, len(centroids))
+	for i, c := range centroids {
+		floatCentroids[i] = float32(c)
+	}
+
+	return &quantisedYIndex{
+		centroids: floatCentroids,
+		members:   memberLists,
+		idToValue: idToValue,
+		nprobe:    nprobe,
+	}
+}
+
+// ========================================
+// linearYIndex implementation
+// ========================================
+
+func (l *linearYIndex) Search(target float32, k int) []int {
+	if l == nil || len(l.sortedY) == 0 || k <= 0 {
+		return nil
+	}
+
+	n := len(l.sortedY)
+	if k > n {
+		k = n
+	}
+
+	// Binary search to find insertion point
+	pos := sort.Search(n, func(i int) bool {
+		return l.sortedY[i] >= target
+	})
+
+	// Expand bidirectionally from pos
+	res := make([]int, 0, k)
+	left := pos - 1
+	right := pos
+
+	for len(res) < k {
+		if left < 0 && right >= n {
+			break
+		}
+
+		diffLeft := float32(math.MaxFloat32)
+		if left >= 0 {
+			diffLeft = target - l.sortedY[left]
+			if diffLeft < 0 {
+				diffLeft = -diffLeft
+			}
+		}
+
+		diffRight := float32(math.MaxFloat32)
+		if right < n {
+			diffRight = l.sortedY[right] - target
+			if diffRight < 0 {
+				diffRight = -diffRight
+			}
+		}
+
+		// Pick closer side
+		if diffLeft <= diffRight {
+			if left >= 0 {
+				res = append(res, l.sortedIDs[left])
+				left--
+			} else if right < n {
+				res = append(res, l.sortedIDs[right])
+				right++
+			} else {
+				break
+			}
+		} else {
+			if right < n {
+				res = append(res, l.sortedIDs[right])
+				right++
+			} else if left >= 0 {
+				res = append(res, l.sortedIDs[left])
+				left--
+			} else {
+				break
+			}
+		}
+	}
+
+	return res
+}
+
+func (l *linearYIndex) Stats() IndexStats {
+	if l == nil {
+		return IndexStats{Mode: "linear"}
+	}
+	return IndexStats{
+		Mode:       "linear",
+		NumVectors: len(l.sortedY),
+	}
+}
+
+// ========================================
+// quantisedYIndex implementation
+// ========================================
+
+func (q *quantisedYIndex) Search(target float32, k int) []int {
+	if q == nil {
+		return nil
+	}
+
+	// Find NProbe nearest centroids
+	type centroidDist struct {
+		idx  int
+		dist float32
+	}
+	cds := make([]centroidDist, len(q.centroids))
+	for i, c := range q.centroids {
+		cds[i] = centroidDist{idx: i, dist: float32(math.Abs(float64(c - target)))}
+	}
+	sort.Slice(cds, func(i, j int) bool { return cds[i].dist < cds[j].dist })
+
+	nprobe := q.nprobe
+	if nprobe <= 0 || nprobe > len(cds) {
+		nprobe = len(cds)
+	}
+
+	// Gather candidates from probed clusters
+	type candidate struct {
+		id   int
+		dist float32
+	}
+	candidates := make([]candidate, 0, k*q.nprobe)
+	for i := 0; i < nprobe; i++ {
+		clusterIdx := cds[i].idx
+		for _, id := range q.members[clusterIdx] {
+			val, ok := q.idToValue[id]
+			if !ok {
+				continue
+			}
+			dist := float32(math.Abs(float64(val - target)))
+			candidates = append(candidates, candidate{id: id, dist: dist})
+		}
+	}
+
+	if len(candidates) == 0 {
+		return nil
+	}
+
+	// Sort by distance, then by ID for stability
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].dist == candidates[j].dist {
+			return candidates[i].id < candidates[j].id
+		}
+		return candidates[i].dist < candidates[j].dist
+	})
+
+	// Return top-k IDs
+	if k > len(candidates) {
+		k = len(candidates)
+	}
+	out := make([]int, k)
+	for i := 0; i < k; i++ {
+		out[i] = candidates[i].id
+	}
+	return out
+}
+
+func (q *quantisedYIndex) Stats() IndexStats {
+	if q == nil {
+		return IndexStats{Mode: "quantised"}
+	}
+
+	total := 0
+	minCluster := math.MaxInt32
+	maxCluster := 0
+	for _, members := range q.members {
+		sz := len(members)
+		total += sz
+		if sz < minCluster {
+			minCluster = sz
+		}
+		if sz > maxCluster {
+			maxCluster = sz
+		}
+	}
+
+	avgCluster := 0.0
+	if len(q.members) > 0 {
+		avgCluster = float64(total) / float64(len(q.members))
+	}
+
+	return IndexStats{
+		Mode:        "quantised",
+		NumVectors:  total,
+		NumClusters: len(q.centroids),
+		NProbe:      q.nprobe,
+		AvgCluster:  avgCluster,
+		MinCluster:  minCluster,
+		MaxCluster:  maxCluster,
+	}
+}

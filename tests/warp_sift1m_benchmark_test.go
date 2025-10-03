@@ -6,7 +6,7 @@
 // Replaces synthetic data with real-world SIFT1M corpus for accurate validation:
 //   - 1M base vectors (128D) with cluster structure
 //   - 10k query vectors with 100-NN ground truth
-//   - Measures real Recall@1/10/100 vs hardcoded 0.95
+//   - Measures real Recall@1/10/100, Precision@100, MAP@100, NDCG@100
 //   - Correct compression ratios (24-63× PQ, 4× AVQ)
 //   - ANN-Benchmarks.com compatible output
 //
@@ -264,7 +264,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		p99        float64
 		mean       float64
 		std        float64
-		recall     float64
+		recall     float64 // Recall@100
+		recallAt10 float64 // Recall@10 (ann-benchmarks.com standard)
+		recallAt1  float64 // Recall@1 (ann-benchmarks.com standard)
+		precision  float64 // Precision@100 (same as recall for k-NN)
+		map_score  float64 // Mean Average Precision@100
+		ndcg       float64 // NDCG@100
 		queryCount int
 	}
 
@@ -306,6 +311,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 
 		queryLatencies := make([]time.Duration, numQueries)
 		allRecalls := make([]float64, numQueries)
+		allRecallsAt10 := make([]float64, numQueries)
+		allRecallsAt1 := make([]float64, numQueries)
+		// OPT-06 Phase 1.5: Track additional metrics
+		allPrecisions := make([]float64, numQueries)
+		allMAPs := make([]float64, numQueries)
+		allNDCGs := make([]float64, numQueries)
 
 		jobs := make(chan queryJob, numQueries)
 		var wg sync.WaitGroup
@@ -335,7 +346,14 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 					for i, id := range ids {
 						results[i] = int32(id)
 					}
+					// Calculate Recall@K for different K values (ann-benchmarks.com standard)
 					allRecalls[job.idx] = metrics.RecallAtK(job.groundTruth, results, 100)
+					allRecallsAt10[job.idx] = metrics.RecallAtK(job.groundTruth, results, 10)
+					allRecallsAt1[job.idx] = metrics.RecallAtK(job.groundTruth, results, 1)
+					// OPT-06 Phase 1.5: Calculate additional metrics properly
+					allPrecisions[job.idx] = metrics.PrecisionAtK(job.groundTruth, results, 100)
+					allMAPs[job.idx] = metrics.MeanAveragePrecisionAtK(job.groundTruth, results, 100)
+					allNDCGs[job.idx] = metrics.NDCGAtK(job.groundTruth, results, 100)
 				}
 			}()
 		}
@@ -395,6 +413,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		}
 
 		recall := average(allRecalls)
+		recallAt10 := average(allRecallsAt10)
+		recallAt1 := average(allRecallsAt1)
+		// OPT-06 Phase 1.5: Compute averages for additional metrics
+		precision := average(allPrecisions)
+		mapScore := average(allMAPs)
+		ndcg := average(allNDCGs)
 
 		qps := 0.0
 		if duration > 0 {
@@ -410,6 +434,11 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 			mean:       mean,
 			std:        stddev,
 			recall:     recall,
+			recallAt10: recallAt10,
+			recallAt1:  recallAt1,
+			precision:  precision,
+			map_score:  mapScore,
+			ndcg:       ndcg,
 			queryCount: numQueries,
 		}, nil
 	}
@@ -426,9 +455,11 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 			b.Fatalf("query run failed (%s): %v", mode, err)
 		}
 		modeResults[mode] = stats
-		b.Logf("Mode %s: %d queries, recall@100=%.3f, qps=%.1f (p50: %.0fµs, p95: %.0fµs, p99: %.0fµs)",
-			strings.ToUpper(mode), stats.queryCount, stats.recall, stats.qps, stats.p50, stats.p95, stats.p99)
+		b.Logf("Mode %s: %d queries, recall@1=%.3f recall@10=%.3f recall@100=%.3f, qps=%.1f (p50: %.0fµs, p95: %.0fµs, p99: %.0fµs)",
+			strings.ToUpper(mode), stats.queryCount, stats.recallAt1, stats.recallAt10, stats.recall, stats.qps, stats.p50, stats.p95, stats.p99)
 		b.ReportMetric(stats.qps, fmt.Sprintf("qps/%s", mode))
+		b.ReportMetric(stats.recallAt1, fmt.Sprintf("recall@1/%s", mode))
+		b.ReportMetric(stats.recallAt10, fmt.Sprintf("recall@10/%s", mode))
 		b.ReportMetric(stats.recall, fmt.Sprintf("recall@100/%s", mode))
 	}
 
@@ -444,11 +475,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		result.QueryMeanUS = stats.mean
 		result.QueryStdDevUS = stats.std
 		result.RecallAt100 = stats.recall
-		result.RecallAt10 = stats.recall
-		result.RecallAt1 = stats.recall
-		result.Precision = stats.recall
-		result.MAP = stats.recall
-		result.NDCG = stats.recall
+		result.RecallAt10 = stats.recallAt10 // ann-benchmarks.com standard metric
+		result.RecallAt1 = stats.recallAt1   // ann-benchmarks.com standard metric
+		// OPT-06 Phase 1.5: Use properly computed metrics instead of duplicating recall
+		result.Precision = stats.precision
+		result.MAP = stats.map_score
+		result.NDCG = stats.ndcg
 	}
 
 	b.Logf("\n=== Benchmark Results: %s (%s mode) ===", algorithm, strings.ToUpper(selectedMode))

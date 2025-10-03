@@ -539,9 +539,12 @@ for a in "${ARCHES[@]}"; do
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
   if (( SHARED )); then
     # ggml before ggml-cpu for correct registration resolution
-    ld_flags="-L${BUILD_ROOT}/${a} -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -pthread -lstdc++"
+    # C++ standard library MUST come first for proper symbol resolution
+    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -lpthread"
   else
-    ld_flags="-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+    # Static linking: C++ stdlib first, then our libs, then system libs
+    # Use -Wl,--start-group/-Wl,--end-group to resolve circular dependencies
+    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -Wl,--end-group -lcurl -lm -lpthread"
   fi
   if (( OPENMP )); then
     ld_flags+=" -fopenmp -lgomp"

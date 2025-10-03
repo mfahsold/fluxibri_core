@@ -19,6 +19,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,7 +33,11 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/cache"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/compress"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/ivf"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/persist"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/query"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -88,6 +93,17 @@ type Store struct {
 	yIndexMode   string
 	yIndexNList  int
 	yIndexNProbe int
+
+	// Phase 3: Modular components
+	compressor     *compress.PCACompressor
+	yIndexModule   index.YIndex
+	queryPlanner   *query.Planner
+	queryRefiner   *query.Refiner
+	adaptiveThresh *query.AdaptiveThreshold
+	serializer     persist.Serializer
+
+	// OPT-06: Centralized configuration (Phase 1.3)
+	cfg *Config
 
 	tree *contexttree.HierarchicalContext
 }
@@ -239,6 +255,10 @@ type BuildOptions struct {
 	PQSub        int
 	PQCentroids  int
 	PQUseRotate  bool
+	// NumWorkers specifies the number of parallel workers for build operations.
+	// If 0 or negative, defaults to runtime.NumCPU() * 3 / 4 (75% of cores for thermal safety).
+	// Set to 1 for single-threaded build (useful for debugging).
+	NumWorkers int
 }
 
 // DefaultBuildOptions derives default paths and behaviour from the user-supplied
@@ -272,6 +292,7 @@ func DefaultBuildOptions(path string) BuildOptions {
 		PQSub:        parseEnvInt("WARP_PQ_M", 8),
 		PQCentroids:  parseEnvInt("WARP_PQ_K", 256),
 		PQUseRotate:  envBoolDefault("WARP_PQ_OPQ", false),
+		NumWorkers:   parseEnvInt("WARP_BUILD_WORKERS", 0), // 0 = auto-detect
 	}
 }
 
@@ -281,28 +302,21 @@ type yIndexConfig struct {
 	NProbe int
 }
 
-func selectYIndexConfig(size int) yIndexConfig {
+// selectYIndexConfig computes IVF parameters using centralized config logic (OPT-07).
+// Replaced inline calculation with ComputeIVFParams for consistency.
+func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_Y_INDEX_MODE")))
-	cfg := yIndexConfig{Mode: "linear"}
+	result := yIndexConfig{Mode: "linear"}
 	if (mode == "quantised" || mode == "pq" || mode == "ivfpq") && size > 1 {
-		// For better recall: use more clusters (default 4× sqrt(N) instead of sqrt(N))
-		defaultNList := int(math.Ceil(4.0 * math.Sqrt(float64(size))))
-		nlist := parseEnvInt("WARP_Y_INDEX_NLIST", defaultNList)
-		if nlist < 2 {
-			nlist = 2
+		// OPT-07: Use centralized IVF parameter computation (Phase 1.4)
+		params := ComputeIVFParams(size, cfg)
+		result = yIndexConfig{
+			Mode:   "quantised",
+			NList:  params.NList,
+			NProbe: params.NProbe,
 		}
-		if nlist > size {
-			nlist = size
-		}
-		// For better recall: probe more clusters (default 1/8 of clusters, was 1/8)
-		defaultNProbe := maxInt(32, nlist/8)
-		nprobe := parseEnvInt("WARP_Y_INDEX_NPROBE", defaultNProbe)
-		if nprobe < 1 {
-			nprobe = 1
-		}
-		cfg = yIndexConfig{Mode: "quantised", NList: nlist, NProbe: nprobe}
 	}
-	return cfg
+	return result
 }
 
 func parseEnvInt(key string, def int) int {
@@ -405,41 +419,72 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	indexY := make([]float32, len(embeds))
 	pairs := make([][2]float32, len(embeds))
 	residuals := make([]float32, len(embeds))
-	for i, e := range embeds {
-		var y, cb, cr float64
-		var energy float64
-		for j, v := range e {
-			val := float64(v) - mean[j]
-			energy += val * val
-			if j < len(u1) {
-				y += val * u1[j]
-			}
-			if len(u2) > 0 && j < len(u2) {
-				cb += val * u2[j]
-			}
-			if len(u3) > 0 && j < len(u3) {
-				cr += val * u3[j]
-			}
+
+	// Parallel PCA projection: determine number of workers
+	numWorkers := opts.NumWorkers
+	if numWorkers <= 0 {
+		numWorkers = (runtime.NumCPU() * 3) / 4 // 75% of cores
+		if numWorkers < 1 {
+			numWorkers = 1
 		}
-		indexY[i] = float32(y)
-		pairs[i] = [2]float32{float32(cb), float32(cr)}
-		captured := y * y
-		if len(u2) > 0 {
-			captured += cb * cb
-		}
-		if len(u3) > 0 {
-			captured += cr * cr
-		}
-		residual := energy - captured
-		if residual < 0 {
-			if residual > -1e-9 {
-				residual = 0
-			} else {
-				residual = 0
-			}
-		}
-		residuals[i] = float32(math.Sqrt(residual))
 	}
+
+	// Process vectors in parallel chunks
+	var wg sync.WaitGroup
+	chunkSize := (len(embeds) + numWorkers - 1) / numWorkers
+
+	for w := 0; w < numWorkers; w++ {
+		start := w * chunkSize
+		end := start + chunkSize
+		if end > len(embeds) {
+			end = len(embeds)
+		}
+		if start >= len(embeds) {
+			break
+		}
+
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for i := start; i < end; i++ {
+				e := embeds[i]
+				var y, cb, cr float64
+				var energy float64
+				for j, v := range e {
+					val := float64(v) - mean[j]
+					energy += val * val
+					if j < len(u1) {
+						y += val * u1[j]
+					}
+					if len(u2) > 0 && j < len(u2) {
+						cb += val * u2[j]
+					}
+					if len(u3) > 0 && j < len(u3) {
+						cr += val * u3[j]
+					}
+				}
+				indexY[i] = float32(y)
+				pairs[i] = [2]float32{float32(cb), float32(cr)}
+				captured := y * y
+				if len(u2) > 0 {
+					captured += cb * cb
+				}
+				if len(u3) > 0 {
+					captured += cr * cr
+				}
+				residual := energy - captured
+				if residual < 0 {
+					if residual > -1e-9 {
+						residual = 0
+					} else {
+						residual = 0
+					}
+				}
+				residuals[i] = float32(math.Sqrt(residual))
+			}
+		}(start, end)
+	}
+	wg.Wait()
 
 	var (
 		pqCodes    [][]uint8
@@ -467,12 +512,44 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 			}
 		}
 		pqCodes = make([][]uint8, len(embeds))
-		for i, vec := range embeds {
-			codes, err := pq.Encode(vec)
-			if err != nil {
-				return nil, err
+
+		// Parallel PQ encoding
+		var pqWg sync.WaitGroup
+		var pqMu sync.Mutex
+		var pqEncodeErr error
+		pqChunkSize := (len(embeds) + numWorkers - 1) / numWorkers
+
+		for w := 0; w < numWorkers; w++ {
+			start := w * pqChunkSize
+			end := start + pqChunkSize
+			if end > len(embeds) {
+				end = len(embeds)
 			}
-			pqCodes[i] = append([]uint8(nil), codes...)
+			if start >= len(embeds) {
+				break
+			}
+
+			pqWg.Add(1)
+			go func(start, end int) {
+				defer pqWg.Done()
+				for i := start; i < end; i++ {
+					codes, err := pq.Encode(embeds[i])
+					if err != nil {
+						pqMu.Lock()
+						if pqEncodeErr == nil {
+							pqEncodeErr = err
+						}
+						pqMu.Unlock()
+						return
+					}
+					pqCodes[i] = append([]uint8(nil), codes...)
+				}
+			}(start, end)
+		}
+		pqWg.Wait()
+
+		if pqEncodeErr != nil {
+			return nil, pqEncodeErr
 		}
 		pqSnapshot = pq.Snapshot()
 		if ref, err := newPQRefinerFromSnapshot(pqSnapshot); err == nil {
@@ -483,42 +560,51 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	quantised, videoMeta := quantiseResiduals(pairs)
 	frame := layoutNV12Frame(&videoMeta, quantised)
-	indexCfg := selectYIndexConfig(len(indexY))
+
+	// OPT-06: Load config early for IVF parameter computation
+	storeCfg := LoadConfig()
+	indexCfg := selectYIndexConfig(len(indexY), storeCfg)
 	ids := make([]int, len(embeds))
 	for i := range ids {
 		ids[i] = i
 	}
 	store := &Store{
-		metaPath:         opts.MetaPath,
-		videoPath:        opts.VideoPath,
-		segmentDir:       opts.SegmentDir,
-		indexPath:        opts.IndexPath,
-		mean:             mean,
-		u1:               u1,
-		u2:               u2,
-		u3:               u3,
-		indexY:           indexY,
-		residuals:        residuals,
-		pqRefiner:        pqRef,
-		pqCodes:          pqCodes,
-		refineThreshold:  0.35,
-		tree:             contexttree.BuildTree(ids, indexY),
-		cbcrQuant:        quantised,
-		residualMeta:     videoMeta,
-		residualCodec:    residualEncoderHint,
-		candidateInflate: parseEnvInt("WARP_CANDIDATE_INFLATE", 10),
-		tauAdaptive:      true,
-		tauFloor:         0.12,
-		tauScale:         1.5,
-		lastTau:          0.35,
-		yIndexMode:       indexCfg.Mode,
-		yIndexNList:      indexCfg.NList,
-		yIndexNProbe:     indexCfg.NProbe,
-		docMetadata:      opts.DocMetadata,
+		metaPath:        opts.MetaPath,
+		videoPath:       opts.VideoPath,
+		segmentDir:      opts.SegmentDir,
+		indexPath:       opts.IndexPath,
+		mean:            mean,
+		u1:              u1,
+		u2:              u2,
+		u3:              u3,
+		indexY:          indexY,
+		residuals:       residuals,
+		pqRefiner:       pqRef,
+		pqCodes:         pqCodes,
+		refineThreshold: 0.35,
+		tree:            contexttree.BuildTree(ids, indexY),
+		cbcrQuant:       quantised,
+		residualMeta:    videoMeta,
+		residualCodec:   residualEncoderHint,
+		yIndexMode:      indexCfg.Mode,
+		yIndexNList:     indexCfg.NList,
+		yIndexNProbe:    indexCfg.NProbe,
+		docMetadata:     opts.DocMetadata,
 	}
+
+	// OPT-06: Apply centralized configuration (Phase 1.3)
+	store.cfg = storeCfg
+	store.candidateInflate = storeCfg.CandidateMultiplier
+	store.tauFloor = float32(storeCfg.TauFloor)
+	store.tauScale = float32(storeCfg.TauScale)
+	store.lastTau = 0.35
 	store.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
-	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true)
-	store.gpuEnabled = envBoolDefault("CUDA_ENABLED", opts.EnableMemvid)
+	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true) // Keep legacy env var for now
+	gpuEnabled := envBoolDefault("CUDA_ENABLED", opts.EnableMemvid) || envBoolDefault("VULKAN_ENABLED", false)
+	if accel := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
+		gpuEnabled = true
+	}
+	store.gpuEnabled = gpuEnabled
 	store.SetEnergyMode(os.Getenv("ENERGY_MODE"))
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
@@ -530,16 +616,12 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	// IVF: Train on compressed (Y, Cb, Cr) space for datasets >=10k (100× query speedup)
 	// Note: We train on compressed space since we don't store original embeddings.
 	// This trades off some recall for massive compression + speed.
-	if opts.EnableIVF && len(embeds) >= 10000 {
+	// OPT-07: Use centralized IVF parameter computation (Phase 1.4)
+	if opts.EnableIVF && ShouldUseIVF(len(embeds)) {
 		logging.Logger.Sugar().Infof("Training IVF index on %d compressed vectors (Y,Cb,Cr)...", len(embeds))
-		nLists := int(math.Sqrt(float64(len(embeds))))
-		if nLists < 100 {
-			nLists = 100
-		}
-		if nLists > 1000 {
-			nLists = 1000
-		}
-		nProbe := maxInt(1, nLists/10) // 10% of clusters
+		params := ComputeIVFParams(len(embeds), storeCfg)
+		nLists := params.NList
+		nProbe := params.NProbe
 
 		// Build training vectors in compressed space (Y, Cb, Cr)
 		compressedDim := 3
@@ -1091,8 +1173,9 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 			compressedQuery[2] = crq
 		}
 
-		// Get more candidates for better recall (default 15× instead of 5×)
-		candidateMultiplier := parseEnvInt("WARP_CANDIDATE_MULTIPLIER", 15)
+		// Get more candidates for better recall
+		// OPT-06: Use centralized config instead of inline env read (Phase 1.3)
+		candidateMultiplier := s.cfg.CandidateMultiplier
 		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
@@ -1823,7 +1906,11 @@ func Load(path string) (*Store, error) {
 	}
 	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)
-	s.gpuEnabled = envBoolDefault("CUDA_ENABLED", ds.UseMemvid)
+	gpuEnabled := envBoolDefault("CUDA_ENABLED", ds.UseMemvid) || envBoolDefault("VULKAN_ENABLED", false)
+	if accel := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
+		gpuEnabled = true
+	}
+	s.gpuEnabled = gpuEnabled
 	s.SetEnergyMode(os.Getenv("ENERGY_MODE"))
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
