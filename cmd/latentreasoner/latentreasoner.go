@@ -36,6 +36,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	"google.golang.org/grpc"
@@ -78,7 +79,7 @@ func (l *latentReasoner) BuildPanel(ctx context.Context, req *pb.BuildPanelReque
 	}
 
 	// Update metrics
-	size, maxSize, hitRate := l.panelStore.Stats()
+	_, _, hitRate := l.panelStore.Stats()
 
 	logging.Logger.Sugar().Infof("BuildPanel: session=%s added=%d panel_size=%d/%d hit_rate=%.2f latency=%v",
 		req.SessionId, added, len(panel.Vectors), req.PanelSize, hitRate, time.Since(start))
@@ -99,9 +100,7 @@ func (l *latentReasoner) Summarize(ctx context.Context, req *pb.SummarizeRequest
 	// Get panel for session
 	panel, err := l.panelStore.Get(req.SessionId)
 	if err != nil {
-		return &pb.SummarizeReply{
-			Error: fmt.Sprintf("panel not found: %v", err),
-		}, err
+		return &pb.SummarizeReply{}, fmt.Errorf("panel not found: %w", err)
 	}
 
 	// Perform summarization

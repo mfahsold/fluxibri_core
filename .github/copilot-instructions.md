@@ -1,7 +1,7 @@
 ---
 title: "Copilot & AI Agent Instructions"
 summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-10-01
+updated: 2025-10-03
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
@@ -28,9 +28,9 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.
 - TLS in dev: pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`).
 - Third‑party code: never modify `third_party/`; patch upstream instead.
-- **Web Research**: Configure `SEARXNG_BASE_URL` for SearxNG instance (default: https://searx.work). Set `WEB_RESEARCH_TIER` in orchestrator.
-- **Reranking**: Use `RERANK_PROVIDER` env var: `overlap` (default), `rrf` (Reciprocal Rank Fusion), `onnx` (cross-encoder), or `llama-server`.
-- **Latent Reasoning**: Enable with `USE_LATENT_REASONING=true`. Steering vectors loaded from `/models/cot_steering_vector.bin` when available.
+- **Web Research**: Configure `SEARXNG_ENDPOINT` (default: https://searx.be/search) or `BRAVE_API_KEY`. Set `WEB_RESEARCH_ENABLED=1` and `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng` for fallback chain. Archive backends: `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp`.
+- **Reranking**: Use `RERANK_PROVIDER` env var: `overlap` (lightweight token overlap), `rrf` (Reciprocal Rank Fusion), `onnx` (cross-encoder), or `llama-server` (default, uses llama.cpp rerank endpoint). Enable with `RERANK_ENABLE=1`. Configure model: `RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2`.
+- **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).
 
 ### Project conventions
 - Markdown front matter is mandatory: `title`, `summary`, `updated` (YYYY-MM-DD). The `check-front-matter` pre‑commit hook enforces this.

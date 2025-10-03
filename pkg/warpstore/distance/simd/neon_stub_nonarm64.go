@@ -1,13 +1,11 @@
-//go:build !arm64 || noasm
+//go:build !arm64
 
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 package simd
 
-// Stub implementations for ARM NEON functions on non-arm64 platforms.
-// These should never be called due to init() logic, but are required for compilation.
-
+// Fall back to generic implementations on non-ARM64 platforms.
 func euclideanNEON(a, b []float32) float32 {
 	return euclideanGeneric(a, b)
 }
