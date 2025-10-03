@@ -24,6 +24,8 @@ const (
 	actionMonitor
 	actionLogs
 	actionDoctor
+	actionWarpIngest
+	actionMultiNode
 	actionConfigure
 	actionExit
 )
@@ -74,8 +76,10 @@ func newUpModel() upModel {
 		upItem{"Monitor", "Live service health (Redis, Retriever, Orchestrator)", "Ops", []string{"2", "m"}, actionMonitor},
 		upItem{"Logs", "View aggregated service logs with filters", "Ops", []string{"3", "l"}, actionLogs},
 		upItem{"Doctor", "Interactive system checks & auto-fixes", "Ops", []string{"4", "d"}, actionDoctor},
+		upItem{"Warp Ingest", "Incremental Warp rebuild for new context docs", "Ops", []string{"5", "w"}, actionWarpIngest},
+		upItem{"Multinode Ops", "Controller/worker tooling (install, nodes, bootstrap)", "Ops", []string{"6", "n"}, actionMultiNode},
 		// Settings
-		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"2", "c"}, actionConfigure},
+		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"7", "c"}, actionConfigure},
 		// Exit
 		upItem{"Exit", "Leave the hummingbird’s nest", "Exit", []string{"0", "x"}, actionExit},
 	}

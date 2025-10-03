@@ -5092,6 +5092,16 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 							return err
 						}
 						continue
+					case actionWarpIngest:
+						if err := runWarpIngestTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionMultiNode:
+						if err := runMultiNodeOpsTUI(); err != nil {
+							return err
+						}
+						continue
 					case actionConfigure:
 						if err := runConfigTUI(); err != nil {
 							return err
