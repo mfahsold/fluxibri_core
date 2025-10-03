@@ -1,7 +1,7 @@
 ---
 title: "Metadata & Multi-Stage Refinement Quick Start"
 summary: How to activate and test the new Warp-Core features
-updated: 2025-10-02
+updated: 2025-10-05
 ---
 
 # Metadata & Multi-Stage Refinement Quick Start
@@ -184,8 +184,11 @@ export WARP_PQ_REFINEMENT=1
 
 **Solution**:
 ```bash
+./scripts/reset_warp_core.sh --dry-run
 ./scripts/reset_warp_core.sh --rebuild --verbose
 ```
+
+Run the dry run first to see which cache files will be removed before you trigger a rebuild.
 
 ### Issue: Low recall (< 50%)
 

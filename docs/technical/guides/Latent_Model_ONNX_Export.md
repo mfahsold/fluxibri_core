@@ -1,7 +1,7 @@
 ---
 title: "Latent Model ONNX Export"
 summary: PyTorch→ONNX export pipeline for production latent reasoning
-updated: 2025-10-03
+updated: 2025-10-05
 ---
 
 # Latent Model ONNX Export
@@ -63,6 +63,18 @@ After the export completes, confirm that the cached metadata and environment val
    ```
 
 3. Verify that `.env` or `.env.local` contains the `LATENT_MODEL_SHA256` value printed by the export script. When the values differ, rerun the export with `--force` to regenerate the stamp and models before launching `fluxibri` services.
+
+## Preflight Checklist
+
+Avoid the most common export failures with this quick preflight before kicking off the pipeline:
+
+- **Authenticate once**: `huggingface-cli whoami` should succeed so the exporter can download DeepMind weights without prompting mid-run.
+- **Confirm Python tooling**: `python3 -c "import torch, onnx, onnxruntime"` catches missing packages early. Install via `pip install -r scripts/requirements-export.txt` when it fails.
+- **Check disk space**: Ensure at least 3GB free under `${MODEL_CACHE}` (temporary PyTorch checkpoints + dual ONNX artifacts) via `df -h models/latent/perceiver`.
+- **Validate config**: `grep '^LATENT_MODEL_' .env .env.local` should show `LATENT_MODEL_EXPORT_ENABLED=1` and matching paths in case `MODEL_CACHE` lives outside the repository.
+- **Set provider intentionally**: pick the ONNX Runtime backend ahead of time (`LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`) so the worker does not fall back to CPU by accident on GPU hosts.
+
+Running these checks aligns the environment with Quickstart assumptions and saves a full export cycle when dependencies are missing.
 
 ## Architecture
 
@@ -127,6 +139,7 @@ LATENT_DECODE_MODEL_PATH=  # Optional separate decode model
 
 # ONNX Runtime configuration
 LATENT_MODEL_PROVIDER=cpu  # cpu|cuda|tensorrt
+LATENT_ONNXRUNTIME_PATH=   # Optional: override search paths (colon-separated)
 LATENT_MODEL_THREADS=0     # 0 = auto
 LATENT_MODEL_LATENT_SIZE=32
 LATENT_MODEL_VECTOR_DIM=256
@@ -283,6 +296,9 @@ nvidia-smi
 
 # Try different provider
 LATENT_MODEL_PROVIDER=cuda ./fluxibri up
+
+# Override the shared library path when the runtime lives outside the repo
+LATENT_ONNXRUNTIME_PATH="/opt/onnx/lib/libonnxruntime.so"
 ```
 
 ## Integration with Quickstart

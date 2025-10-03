@@ -1,0 +1,3 @@
+The degrees of the complexity of these processes can vary and may involve several stages of sophisticated human-machine interactions and decision making, which would naturally invite the use of machine learning algorithms into optimizing and automating these processes including but not limited to radiation physics quality assurance, contouring and treatment planning, image-guided radiotherapy, respiratory motion management, treatment response modeling, and outcomes prediction Murphy  Rights and permissions Copyright information© 2015 Springer International Publishing Switzerland About this chapterCite this chapterEl Naqa, I
+
+[context-id:16482bad168b12852c0bc52347dac59515c35c09]

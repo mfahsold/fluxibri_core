@@ -9,6 +9,7 @@ package latent
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 
@@ -22,32 +23,68 @@ var (
 
 func ensureOrt() error {
 	ortOnce.Do(func() {
-		// Try standard library paths for onnxruntime.so
-		// Prefer Python venv version (1.23) over system version (1.21)
-		libraryPaths := []string{
-			"/home/matthias/fluxibri_core/.venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0", // Python venv (absolute)
-			".venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",                              // Python venv (relative)
-			"libonnxruntime.so", // System default
-			"/lib/aarch64-linux-gnu/libonnxruntime.so",
-			"/usr/lib/aarch64-linux-gnu/libonnxruntime.so",
-			"/lib/x86_64-linux-gnu/libonnxruntime.so",
-			"/usr/lib/x86_64-linux-gnu/libonnxruntime.so",
-			"/usr/local/lib/libonnxruntime.so",
-		}
-
-		// Try each path until one works
-		for _, path := range libraryPaths {
+		candidatePaths := collectOnnxruntimePaths()
+		seen := make(map[string]struct{}, len(candidatePaths))
+		var errors []string
+		for _, rawPath := range candidatePaths {
+			path := strings.TrimSpace(rawPath)
+			if path == "" {
+				continue
+			}
+			if _, ok := seen[path]; ok {
+				continue
+			}
+			seen[path] = struct{}{}
 			ort.SetSharedLibraryPath(path)
 			if err := ort.InitializeEnvironment(); err == nil {
-				return // Success!
+				ortInitErr = nil
+				return
+			} else {
+				errors = append(errors, fmt.Sprintf("%s: %v", path, err))
 			}
 		}
-
-		// Fall back to default and capture error
-		ort.SetSharedLibraryPath("libonnxruntime.so")
-		ortInitErr = ort.InitializeEnvironment()
+		if len(errors) > 0 {
+			ortInitErr = fmt.Errorf("initialize onnxruntime with %d path candidates failed: %s", len(errors), strings.Join(errors, "; "))
+		} else {
+			ortInitErr = fmt.Errorf("initialize onnxruntime: no shared library paths provided")
+		}
 	})
 	return ortInitErr
+}
+
+func collectOnnxruntimePaths() []string {
+	// Allow manual override via environment variables. Honor the first non-empty entry
+	// in priority order and support colon-delimited lists for multi-path overrides.
+	envKeys := []string{
+		"LATENT_ONNXRUNTIME_PATH",
+		"ONNXRUNTIME_SHARED_LIBRARY",
+		"ORT_SHARED_LIBRARY_PATH",
+	}
+	var paths []string
+	for _, key := range envKeys {
+		if val := strings.TrimSpace(os.Getenv(key)); val != "" {
+			for _, segment := range strings.Split(val, string(os.PathListSeparator)) {
+				segment = strings.TrimSpace(segment)
+				if segment != "" {
+					paths = append(paths, segment)
+				}
+			}
+			break
+		}
+	}
+
+	// Default search order prefers the export venv (quantized runtime) before system libs.
+	paths = append(paths,
+		"/home/matthias/fluxibri_core/.venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",
+		".venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",
+		"libonnxruntime.so",
+		"/lib/aarch64-linux-gnu/libonnxruntime.so",
+		"/usr/lib/aarch64-linux-gnu/libonnxruntime.so",
+		"/lib/x86_64-linux-gnu/libonnxruntime.so",
+		"/usr/lib/x86_64-linux-gnu/libonnxruntime.so",
+		"/usr/local/lib/libonnxruntime.so",
+	)
+	return paths
 }
 
 type onnxModelRunner struct {

@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-02
+updated: 2025-10-04
 ---
 _A humble hummingbird ushers us in._
 
@@ -90,6 +90,19 @@ test settings.
 - `WORKER_TARGET_TPS` — hint for timeout autoscaling (tokens/second). Default: 15.
 - `STREAM_FLUSH_INTERVAL_MS` / `STREAM_FLUSH_CHARS` — tune streaming flush cadence.
 - OpenMP defaults — the worker exports `OMP_NUM_THREADS`, plus `OMP_PROC_BIND=close` and `OMP_PLACES=cores` to reduce thread migration on SMP/NUMA.
+
+### Reranker configuration
+
+*A focused glide lets the hummingbird choose the right bloom first.* The reranking stage shortlists search hits before the orchestrator spends tokens explaining them.
+
+- `RERANK_ENABLE=1` — turn on reranking; default is `0` so workers skip the extra scoring pass.
+- `RERANK_PROVIDER=overlap|rrf|onnx|llama-server` — choose the implementation: the lightweight token-overlap heuristic, Reciprocal Rank Fusion, an ONNX cross-encoder, or an external llama.cpp rerank endpoint.
+- `RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2` — required when `RERANK_PROVIDER=onnx`; the exporter downloads the specified Hugging Face cross-encoder.
+- `RERANK_WORKER_URL=http://localhost:8085` — target URL for the llama.cpp rerank microservice; ignored by other providers.
+- `RERANK_CONCURRENCY` — optional limit to parallel rerank requests when the provider runs out-of-process (defaults to number of logical cores).
+- `RERANK_SCORE_THRESHOLD` — discard low-confidence documents early; 0.0 keeps every candidate.
+
+Pair reranking with `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng` and `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp` when you want richer context without overloading public engines.
 
 ### Chat memory
 

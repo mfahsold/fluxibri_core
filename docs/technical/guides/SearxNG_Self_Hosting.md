@@ -1,7 +1,7 @@
 ---
 title: "SearxNG Self-Hosting Guide"
 summary: Complete guide to deploy your own SearxNG instance for Fluxibri
-updated: 2025-10-02
+updated: 2025-10-04
 ---
 
 # SearxNG Self-Hosting for Fluxibri
@@ -206,6 +206,21 @@ xdg-open http://localhost:8888
 # Test API
 curl "http://localhost:8888/search?q=test&format=json" | jq .
 ```
+
+### 6a. Automated Health Check (Optional but Recommended)
+
+```bash
+# Confirm both containers are healthy
+docker compose ps --format "table {{.Name}}\t{{.Status}}" | grep -E "searxng|redis"
+
+# Hit the JSON endpoint and fail fast on HTTP errors
+curl -fsS "http://localhost:8888/search?q=ping&format=json" >/dev/null
+
+# Validate Redis connectivity from inside the SearxNG container
+docker exec fluxibri-searxng redis-cli -h redis PING
+```
+
+Add this block to your post-up script or CI probe so regressions surface before Fluxibri starts sending live traffic.
 
 ### 7. Configure Fluxibri
 

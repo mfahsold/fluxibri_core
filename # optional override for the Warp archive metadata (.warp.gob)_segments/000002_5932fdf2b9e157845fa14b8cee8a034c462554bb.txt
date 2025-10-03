@@ -1,0 +1,3 @@
+Read report: Artificial Intelligence and the Future of WorkHow machine learning works: promises and challengesWhile machine learning is fueling technology that can help workers or open new possibilities for businesses, there are several things business leaders should know about machine learning and its limits Bias and unintended outcomesMachines are trained by humans, and human biases can be incorporated into algorithms — if biased information, or data that reflects existing inequities, is fed to a machine learning program, the program will learn to replicate it and perpetuate forms of discrimination
+
+[context-id:5932fdf2b9e157845fa14b8cee8a034c462554bb]

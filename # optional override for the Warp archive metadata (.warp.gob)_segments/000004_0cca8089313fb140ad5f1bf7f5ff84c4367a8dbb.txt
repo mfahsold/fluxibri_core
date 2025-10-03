@@ -1,3 +1,0 @@
-That’s where ONNX Runtime comes in You train your model in any framework, convert it to ONNX, and then ONNX Runtime takes care of running it efficiently across various hardware (CPU, GPU, even specialized accelerators)
-
-[context-id:0cca8089313fb140ad5f1bf7f5ff84c4367a8dbb]

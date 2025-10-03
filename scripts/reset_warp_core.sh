@@ -18,6 +18,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CTX_DIR="${REPO_ROOT}/context_builder"
 REBUILD=0
 VERBOSE=0
+DRY_RUN=0
 
 # Usage information
 usage() {
@@ -29,6 +30,7 @@ Delete all Warp-Core artifacts to force a fresh rebuild.
 OPTIONS:
     -r, --rebuild       Rebuild context after cleanup
     -v, --verbose       Show verbose output
+    -n, --dry-run       Show what would be deleted without removing files
     -h, --help          Show this help message
 
 EXAMPLES:
@@ -53,6 +55,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -v|--verbose)
             VERBOSE=1
+            shift
+            ;;
+        -n|--dry-run)
+            DRY_RUN=1
             shift
             ;;
         -h|--help)
@@ -111,6 +117,8 @@ declare -a artifacts=(
 
 total_size=0
 total_files=0
+human_size=""
+declare -a found_files=()
 
 for pattern in "${artifacts[@]}"; do
     while IFS= read -r -d '' file; do
@@ -118,6 +126,7 @@ for pattern in "${artifacts[@]}"; do
             size=$(du -sb "$file" 2>/dev/null | cut -f1 || echo 0)
             total_size=$((total_size + size))
             total_files=$((total_files + 1))
+            found_files+=("$file")
             verbose "Found: $(basename "$file") ($(numfmt --to=iec-i --suffix=B "$size" 2>/dev/null || echo "${size}B"))"
         fi
     done < <(find "$CTX_DIR" -maxdepth 1 -name "$pattern" -print0 2>/dev/null || true)
@@ -136,14 +145,26 @@ fi
 info "Deleting artifacts..."
 
 deleted=0
-for pattern in "${artifacts[@]}"; do
-    while IFS= read -r -d '' file; do
-        if [[ -f "$file" ]] || [[ -d "$file" ]]; then
-            verbose "Deleting: $(basename "$file")"
-            rm -rf "$file"
-            deleted=$((deleted + 1))
-        fi
-    done < <(find "$CTX_DIR" -maxdepth 1 -name "$pattern" -print0 2>/dev/null || true)
+if [[ $DRY_RUN -eq 1 ]]; then
+    for file in "${found_files[@]}"; do
+        verbose "Would delete: $(basename "$file")"
+    done
+    if [[ $total_files -gt 0 ]]; then
+        success "Dry run complete - would delete ${total_files} artifacts totaling ${human_size}"
+    else
+        success "Dry run complete - no artifacts to delete"
+    fi
+    echo
+    info "Skipping verification and rebuild because dry run mode is enabled"
+    exit 0
+fi
+
+for file in "${found_files[@]}"; do
+    if [[ -f "$file" ]] || [[ -d "$file" ]]; then
+        verbose "Deleting: $(basename "$file")"
+        rm -rf "$file"
+        deleted=$((deleted + 1))
+    fi
 done
 
 if [[ $deleted -gt 0 ]]; then
