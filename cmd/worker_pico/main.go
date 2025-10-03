@@ -248,7 +248,10 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 	}
 
 	// Use the most recent vector as query (or question if provided)
-	var queryVec []float32
+	var (
+		queryVec         []float32
+		usingPanelVector bool
+	)
 	if job.Question != "" {
 		// Embed question for k-NN query
 		questionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -264,15 +267,18 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 			} else {
 				logging.Logger.Sugar().Warnf("question embedding dimension mismatch: got %d, expected %d", len(qv), panel.VectorDim)
 				queryVec = panel.Vectors[len(panel.Vectors)-1]
+				usingPanelVector = true
 			}
 		} else {
 			// Fallback to most recent panel vector
 			logging.Logger.Sugar().Warnf("question embedding failed: %v; using last panel vector", err)
 			queryVec = panel.Vectors[len(panel.Vectors)-1]
+			usingPanelVector = true
 		}
 	} else {
 		// Use most recent vector in panel
 		queryVec = panel.Vectors[len(panel.Vectors)-1]
+		usingPanelVector = true
 	}
 
 	// Perform k-NN within the panel (brute force for small panels)
@@ -290,21 +296,48 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 	sort.Slice(distances, func(i, j int) bool { return distances[i].dist < distances[j].dist })
 
 	// Return top-k nearest neighbors (excluding self if query is from panel)
+	maxNeighbors := len(distances)
+	selfIndex := -1
+	if usingPanelVector {
+		selfIndex = len(panel.Vectors) - 1
+		if maxNeighbors > 0 {
+			maxNeighbors--
+		}
+	}
+
 	k := job.TopK
-	if k > len(distances) {
-		k = len(distances)
+	if k <= 0 {
+		if maxNeighbors > 0 {
+			if maxNeighbors < 5 {
+				k = maxNeighbors
+			} else {
+				k = 5
+			}
+		} else {
+			k = 0
+		}
+	}
+	if k > maxNeighbors {
+		k = maxNeighbors
 	}
 
 	neighbors := make([]map[string]interface{}, 0, k)
-	for i := 0; i < k; i++ {
-		idx := distances[i].index
-		neighbors = append(neighbors, map[string]interface{}{
-			"index":    idx,
-			"distance": distances[i].dist,
-			"source":   panel.Metadata[idx].Source,
-			"score":    panel.Metadata[idx].Score,
-			"chunk_id": panel.Metadata[idx].ChunkID,
-		})
+	if k > 0 {
+		for _, candidate := range distances {
+			if candidate.index == selfIndex {
+				continue
+			}
+			neighbors = append(neighbors, map[string]interface{}{
+				"index":    candidate.index,
+				"distance": candidate.dist,
+				"source":   panel.Metadata[candidate.index].Source,
+				"score":    panel.Metadata[candidate.index].Score,
+				"chunk_id": panel.Metadata[candidate.index].ChunkID,
+			})
+			if len(neighbors) == k {
+				break
+			}
+		}
 	}
 
 	return &PicoResult{

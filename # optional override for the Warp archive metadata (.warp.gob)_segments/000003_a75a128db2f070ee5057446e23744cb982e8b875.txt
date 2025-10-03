@@ -1,3 +1,0 @@
-So erstellen Sie beispielsweise eine Ableitungssitzung:                   C#                  C++                  Python     // Create inference session using compiled model using InferenceSession session = new(compiledModelPath, sessionOptions);       Es wird empfohlen, die ONNX-Runtime-Dokumente zu lesen, um weitere Informationen zur Verwendung der ONNX-Runtime-APIs in Windows ML zu erhalten Siehe auch                 Verwenden von ONNX-APIs in Windows ML                ONNX-Runtime-Versionen, die in Windows ML ausgeliefert wurden                Initialisieren von Ausführungsanbietern                Auswählen von Ausführungsanbietern                Verteilen Ihrer App, die Windows ML verwendet
-
-[context-id:a75a128db2f070ee5057446e23744cb982e8b875]
