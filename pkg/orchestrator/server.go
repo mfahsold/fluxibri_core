@@ -426,7 +426,22 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		}
 	}
 
-	logging.Logger.Sugar().Debugw("latent reasoning decision",
+	// Collect matched keywords for better observability
+	mathMatched := []string{}
+	for _, indicator := range mathIndicators {
+		if strings.Contains(queryLower, indicator) {
+			mathMatched = append(mathMatched, indicator)
+		}
+	}
+	reasoningMatched := []string{}
+	for _, indicator := range reasoningIndicators {
+		if strings.Contains(queryLower, indicator) {
+			reasoningMatched = append(reasoningMatched, indicator)
+		}
+	}
+
+	// Changed from Debugw to Infow for critical visibility
+	logging.Logger.Sugar().Infow("latent reasoning decision",
 		"query", query,
 		"doc_count", docCount,
 		"math_score", mathScore,
@@ -434,6 +449,8 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		"should_use", shouldUse,
 		"reason", reason,
 		"threshold", latentThreshold,
+		"math_indicators_matched", mathMatched,
+		"reasoning_indicators_matched", reasoningMatched,
 	)
 
 	return shouldUse, reason
@@ -445,12 +462,23 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 		topK = ctxTopK()
 	}
 	storedDocs := s.loadStoredWebDocs(ctx, query, topK)
+	retrieveStart := time.Now()
 	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	cancel()
+	retrieveDuration := time.Since(retrieveStart)
 	if err != nil {
+		logging.Logger.Sugar().Warnw("warp retrieval failed",
+			"duration_ms", retrieveDuration.Milliseconds(),
+			"error", err,
+		)
 		return storedDocs, nil, nil, err
 	}
+	logging.Logger.Sugar().Infow("warp retrieval completed",
+		"duration_ms", retrieveDuration.Milliseconds(),
+		"docs_found", len(resp.GetResults()),
+		"query_length", len(query),
+	)
 	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
 		s.verifyState.observeRetrieval(energy)
 	}
@@ -458,6 +486,12 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 	energy := resp.GetEnergy()
 
 	// Enhance retrieval with latent space evidence gating if latent embeddings are available
+	logging.Logger.Sugar().Infow("latent embeddings status",
+		"embeddings_available", len(latentEmbeds) > 0,
+		"embedding_dims", len(latentEmbeds),
+		"docs_available", len(docs),
+		"will_apply_evidence_gating", len(latentEmbeds) > 0 && len(docs) > 0,
+	)
 	if len(latentEmbeds) > 0 && len(docs) > 0 {
 		docs = s.applyLatentEvidenceGating(ctx, query, docs, latentEmbeds, topK)
 	}
@@ -1100,10 +1134,11 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 		return docs
 	}
 
-	logging.Logger.Sugar().Debugw("applying latent evidence gating",
-		"query", query,
-		"doc_count", len(docs),
-		"latent_embed_dim", len(latentEmbeds),
+	logging.Logger.Sugar().Infow("evidence gating started",
+		"input_docs", len(docs),
+		"topK", topK,
+		"embed_dims", len(latentEmbeds),
+		"query_length", len(query),
 	)
 
 	// For now, implement a simple similarity-based gating
@@ -1139,14 +1174,26 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 		}
 
 		// Include document if it has significant mathematical or reasoning content
-		if mathScore >= 1 || reasoningScore >= 2 {
+		passed := mathScore >= 1 || reasoningScore >= 2
+		if passed {
 			gatedDocs = append(gatedDocs, doc)
 		}
+
+		// Log individual document scoring at DEBUG level
+		logging.Logger.Sugar().Debugw("doc scored",
+			"doc_id", doc.GetDocId(),
+			"math_score", mathScore,
+			"reasoning_score", reasoningScore,
+			"passed_gate", passed,
+		)
 	}
 
 	if len(gatedDocs) == 0 {
 		// If no documents pass the gate, return original docs to avoid empty results
-		logging.Logger.Sugar().Warn("latent evidence gating filtered all documents, using original set")
+		logging.Logger.Sugar().Warnw("latent evidence gating filtered all documents, using original set",
+			"input_docs", len(docs),
+			"filtered_out", len(docs),
+		)
 		return docs
 	}
 
@@ -1155,9 +1202,11 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 		gatedDocs = gatedDocs[:topK]
 	}
 
-	logging.Logger.Sugar().Debugw("latent evidence gating completed",
+	logging.Logger.Sugar().Infow("evidence gating completed",
 		"original_docs", len(docs),
 		"gated_docs", len(gatedDocs),
+		"filtered_out", len(docs)-len(gatedDocs),
+		"using_fallback", false,
 	)
 
 	return gatedDocs
@@ -1946,6 +1995,7 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	requestStart := time.Now()
 	query := strings.TrimSpace(req.GetQueryText())
 	if query == "" {
 		return nil, status.Error(codes.InvalidArgument, "query_text is required")
@@ -1963,11 +2013,25 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 	workerRole := strings.TrimSpace(variant.RoleHint)
+	roleSelectionReason := "variant-hint"
 	if workerRole == "" {
 		workerRole = tuningRole
+		roleSelectionReason = "tuning-role-fallback"
 	}
+	logging.Logger.Sugar().Infow("worker role selected",
+		"role", workerRole,
+		"reason", roleSelectionReason,
+		"variant", variant.Name,
+		"tuning_role", tuningRole,
+	)
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
+	logging.Logger.Sugar().Infow("query preprocessing",
+		"original", query,
+		"prepared", preparedQuery,
+		"role", "chat",
+		"modified", query != preparedQuery,
+	)
 
 	// Optional: compute a query embedding to power latent-aware retrieval gating
 	var latentEmbeds32 []float32
@@ -2423,6 +2487,32 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			go s.selfVerify(sessionID, answerForSelfVerify, variantLabel, tuningRole)
 		}
 	}
+
+	// Comprehensive request summary for observability
+	totalDuration := time.Since(requestStart)
+	warpDocCount := 0
+	webDocCount := 0
+	for _, d := range finalDocs {
+		if strings.HasPrefix(d.GetDocId(), "web:") || strings.HasPrefix(d.GetDocId(), "http") {
+			webDocCount++
+		} else {
+			warpDocCount++
+		}
+	}
+	logging.Logger.Sugar().Infow("orchestrator request summary",
+		"job_id", jobID,
+		"session_id", sessionID,
+		"total_duration_ms", totalDuration.Milliseconds(),
+		"query_length", len(query),
+		"docs_warp", warpDocCount,
+		"docs_web", webDocCount,
+		"docs_total", len(finalDocs),
+		"answer_length", len(finalAnswer),
+		"verification_retried", retried,
+		"worker_role", workerRole,
+		"variant", variantLabel,
+	)
+
 	return &pb.QueryResponse{AnswerText: answerWithSources, RetrievedDocs: retrieved, SessionId: sessionID}, nil
 }
 
