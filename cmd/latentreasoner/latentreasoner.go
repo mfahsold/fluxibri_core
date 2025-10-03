@@ -39,6 +39,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	"google.golang.org/grpc"
 )
 
@@ -441,7 +442,18 @@ func main() {
 	}
 
 	server := grpc.NewServer()
+	
+	// Register LatentPanelOps service (panel management)
 	pb.RegisterLatentPanelOpsServer(server, serverInstance)
+	
+	// Register LatentReasoner service (reasoning operations)
+	reasonerService, err := newLatentReasonerService(panelStore)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("Failed to initialize LatentReasoner service: %v (continuing with LatentPanelOps only)", err)
+	} else {
+		latentpb.RegisterLatentReasonerServer(server, reasonerService)
+		logging.Logger.Sugar().Info("LatentReasoner service registered: Reason() RPC available for two-stage pipeline")
+	}
 
 	logging.Logger.Sugar().Infof("Latent Reasoner server starting on %s (gRPC)", port)
 	logging.Logger.Sugar().Infof("Panel store initialized with max_sessions=%d", maxSessions)

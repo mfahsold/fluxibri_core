@@ -22,6 +22,7 @@ Requirements:
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -31,6 +32,7 @@ try:
     import torch.nn as nn
     from transformers import AutoModel, AutoConfig
     import onnx
+    from huggingface_hub.utils import HfHubHTTPError
 except ImportError as e:
     print(f"ERROR: Missing required dependency: {e}", file=sys.stderr)
     print("\nInstall dependencies:", file=sys.stderr)
@@ -130,9 +132,43 @@ def download_model(repo_id: str, cache_dir: Optional[str] = None) -> nn.Module:
         model = AutoModel.from_pretrained(repo_id, cache_dir=cache_dir)
         print(f"✅ Loaded model: {config.model_type}")
         return model
-    except Exception as e:
-        print(f"ERROR: Failed to download model: {e}", file=sys.stderr)
-        sys.exit(1)
+    except Exception as error:  # noqa: BLE001 - translated into actionable guidance below.
+        _report_download_error(error)
+
+
+def _report_download_error(error: Exception) -> None:
+    """Print actionable guidance for common HuggingFace download failures."""
+    message = str(error)
+    print(f"ERROR: Failed to download model: {message}", file=sys.stderr)
+
+    status_code: Optional[int] = None
+    response = getattr(error, "response", None)
+    if response is not None:
+        status_code = getattr(response, "status_code", None)
+
+    hints = []
+
+    # 401 Unauthorized usually means missing/expired auth
+    if status_code == 401 or "401" in message or "Unauthorized" in message:
+        hints.append("Received 401 Unauthorized from Hugging Face. Verify your credentials.")
+        if not (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")):
+            hints.append("No HF_TOKEN/HUGGINGFACE_TOKEN environment variables detected.")
+        hints.append("Run 'huggingface-cli whoami' and re-authenticate if it fails.")
+
+    # 403 Forbidden often indicates missing repo access or token scope
+    if status_code == 403 or "403" in message or "Forbidden" in message:
+        hints.append("Access denied. Ensure the token has read access to the repository.")
+
+    if isinstance(error, HfHubHTTPError) and not hints:
+        hints.append("See https://huggingface.co/docs/hub/security-tokens for token setup help.")
+
+    if not hints:
+        hints.append("Use '--cache-dir' to point at an existing download cache or rerun with --force.")
+
+    for hint in hints:
+        print(f"  - {hint}", file=sys.stderr)
+
+    sys.exit(1)
 
 
 def export_refine_model(

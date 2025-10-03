@@ -1,3 +1,0 @@
-Training the model: The next step is to train a machine learning model – an algorithm or mathematical representation that learns to make predictions or decisions from input data There are three main types of machine learning models:  Supervised learning  Used to predict outcomes or classify data, supervised machine learning is based on labelled training datasets
-
-[context-id:5dba888976c4e324dda74dc051e7905708ef5fdb]

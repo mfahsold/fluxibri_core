@@ -23,6 +23,18 @@ echo "Installing export dependencies..."
 pip install --upgrade pip
 pip install -r "$SCRIPT_DIR/requirements-export.txt"
 
+# Provide quick feedback when authentication is missing.
+if [[ -z "${HF_TOKEN:-}" && -z "${HUGGINGFACE_TOKEN:-}" ]]; then
+    echo "WARNING: HF_TOKEN/HUGGINGFACE_TOKEN environment variables are not set."
+    echo "         Export your token (export HF_TOKEN=hf_xxx) before running the exporter."
+fi
+
+if command -v huggingface-cli >/dev/null 2>&1; then
+    if ! huggingface-cli whoami >/dev/null 2>&1; then
+        echo "WARNING: 'huggingface-cli whoami' failed. Run 'huggingface-cli login' to authenticate before exporting."
+    fi
+fi
+
 echo ""
 echo "✅ Setup complete!"
 echo ""

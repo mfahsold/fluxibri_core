@@ -100,7 +100,9 @@ func loadModelRunnerInternal(opts RunnerOptions) (ModelRunner, error) {
 	if opts.RefineModelPath == "" {
 		return nil, ErrModelNotConfigured
 	}
-	applyRunnerDefaults(&opts)
+	if err := applyRunnerDefaults(&opts); err != nil {
+		return nil, fmt.Errorf("normalize runner options: %w", err)
+	}
 
 	refineSession, err := newOnnxSession(opts.RefineModelPath, []string{opts.PanelInputName}, []string{opts.LatentOutputName}, opts)
 	if err != nil {
@@ -130,7 +132,7 @@ func loadModelRunnerInternal(opts RunnerOptions) (ModelRunner, error) {
 	}, nil
 }
 
-func applyRunnerDefaults(opts *RunnerOptions) {
+func applyRunnerDefaults(opts *RunnerOptions) error {
 	if opts.PanelInputName == "" {
 		opts.PanelInputName = "panel"
 	}
@@ -150,6 +152,12 @@ func applyRunnerDefaults(opts *RunnerOptions) {
 		opts.VectorDim = 256
 	}
 	opts.Provider = strings.ToLower(strings.TrimSpace(opts.Provider))
+	normalized, err := normalizeProvider(opts.Provider)
+	if err != nil {
+		return err
+	}
+	opts.Provider = normalized
+	return nil
 }
 
 func newOnnxSession(modelPath string, inputNames, outputNames []string, opts RunnerOptions) (*ort.DynamicAdvancedSession, error) {
@@ -164,6 +172,8 @@ func newOnnxSession(modelPath string, inputNames, outputNames []string, opts Run
 	}
 
 	switch opts.Provider {
+	case "cpu":
+		// Default execution provider (CPU) requires no extra configuration.
 	case "cuda":
 		cudaOpts, err := ort.NewCUDAProviderOptions()
 		if err != nil {
@@ -182,9 +192,24 @@ func newOnnxSession(modelPath string, inputNames, outputNames []string, opts Run
 		if err := sessOpts.AppendExecutionProviderTensorRT(trtOpts); err != nil {
 			return nil, fmt.Errorf("append tensorrt provider: %w", err)
 		}
+	default:
+		return nil, fmt.Errorf("unsupported onnx provider %q (expected cpu, cuda, tensorrt)", opts.Provider)
 	}
 
 	return ort.NewDynamicAdvancedSession(modelPath, inputNames, outputNames, sessOpts)
+}
+
+func normalizeProvider(provider string) (string, error) {
+	switch provider {
+	case "", "cpu":
+		return "cpu", nil
+	case "onnx":
+		return "cpu", nil
+	case "cuda", "tensorrt":
+		return provider, nil
+	default:
+		return "", fmt.Errorf("unsupported onnx provider %q (expected cpu, cuda, tensorrt)", provider)
+	}
 }
 
 func (o *onnxModelRunner) Close() error {

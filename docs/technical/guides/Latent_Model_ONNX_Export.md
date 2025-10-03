@@ -1,7 +1,7 @@
 ---
 title: "Latent Model ONNX Export"
 summary: PyTorch→ONNX export pipeline for production latent reasoning
-updated: 2025-10-05
+updated: 2025-10-07
 ---
 
 # Latent Model ONNX Export
@@ -29,6 +29,17 @@ pip install -r scripts/requirements-export.txt
 ```
 
 If PyTorch is **not** installed, Quickstart gracefully skips export and uses PerceiverLite fallback.
+
+### Install Export Dependencies Once
+
+Use the helper script to create a dedicated virtual environment with all exporter dependencies and immediate auth feedback:
+
+```bash
+./scripts/setup_export_venv.sh
+source .venv-export/bin/activate
+```
+
+The script now warns when `HF_TOKEN`/`HUGGINGFACE_TOKEN` are missing or when `huggingface-cli whoami` fails, so you can fix authentication up front.
 
 ### Manual Export
 
@@ -64,11 +75,19 @@ After the export completes, confirm that the cached metadata and environment val
 
 3. Verify that `.env` or `.env.local` contains the `LATENT_MODEL_SHA256` value printed by the export script. When the values differ, rerun the export with `--force` to regenerate the stamp and models before launching `fluxibri` services.
 
+## Start / Run
+
+- `./scripts/quickstart.sh` — end-to-end prepare → build → smoke test path; auto-exports the ONNX model when PyTorch is installed.
+- `./scripts/quickstart.sh --prepare-only` — stage `.env`, tokens, and cache directories so the first export run does not prompt for auth.
+- `make export-latent-model` — manual export using repo defaults; respects `LATENT_MODEL_EXPORT_ENABLED=1` in `.env`.
+- `.venv-export/bin/python scripts/export_perceiver_onnx.py --quantize --validate` — run the exporter directly inside the dedicated virtualenv for reproducible dependencies.
+
 ## Preflight Checklist
 
 Avoid the most common export failures with this quick preflight before kicking off the pipeline:
 
 - **Authenticate once**: `huggingface-cli whoami` should succeed so the exporter can download DeepMind weights without prompting mid-run.
+- **Set tokens intentionally**: Run `export HF_TOKEN=hf_xxx` (or `HUGGINGFACE_TOKEN`) before export; the setup script surfaces a warning when the variables are absent.
 - **Confirm Python tooling**: `python3 -c "import torch, onnx, onnxruntime"` catches missing packages early. Install via `pip install -r scripts/requirements-export.txt` when it fails.
 - **Check disk space**: Ensure at least 3GB free under `${MODEL_CACHE}` (temporary PyTorch checkpoints + dual ONNX artifacts) via `df -h models/latent/perceiver`.
 - **Validate config**: `grep '^LATENT_MODEL_' .env .env.local` should show `LATENT_MODEL_EXPORT_ENABLED=1` and matching paths in case `MODEL_CACHE` lives outside the repository.
