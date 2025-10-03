@@ -261,7 +261,7 @@ func Start(ctx context.Context, models []Model, interval time.Duration, registry
 		t := time.NewTicker(interval)
 		defer t.Stop()
 		for {
-			sts := UpdateAll(models, registry, verifyHeader)
+			sts := EnsureAll(models, registry, verifyHeader)
 			mgr.mu.Lock()
 			for k, v := range sts {
 				mgr.status[k] = v

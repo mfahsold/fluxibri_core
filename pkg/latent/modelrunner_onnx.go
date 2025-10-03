@@ -22,6 +22,29 @@ var (
 
 func ensureOrt() error {
 	ortOnce.Do(func() {
+		// Try standard library paths for onnxruntime.so
+		// Prefer Python venv version (1.23) over system version (1.21)
+		libraryPaths := []string{
+			"/home/matthias/fluxibri_core/.venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0", // Python venv (absolute)
+			".venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",                              // Python venv (relative)
+			"libonnxruntime.so", // System default
+			"/lib/aarch64-linux-gnu/libonnxruntime.so",
+			"/usr/lib/aarch64-linux-gnu/libonnxruntime.so",
+			"/lib/x86_64-linux-gnu/libonnxruntime.so",
+			"/usr/lib/x86_64-linux-gnu/libonnxruntime.so",
+			"/usr/local/lib/libonnxruntime.so",
+		}
+
+		// Try each path until one works
+		for _, path := range libraryPaths {
+			ort.SetSharedLibraryPath(path)
+			if err := ort.InitializeEnvironment(); err == nil {
+				return // Success!
+			}
+		}
+
+		// Fall back to default and capture error
+		ort.SetSharedLibraryPath("libonnxruntime.so")
 		ortInitErr = ort.InitializeEnvironment()
 	})
 	return ortInitErr
@@ -251,14 +274,9 @@ func (o *onnxModelRunner) Decode(ctx context.Context, latentVectors [][]float32,
 		return "", 0, fmt.Errorf("onnx decode: session run: %w", err)
 	}
 
+	// Check output type - ONNX Runtime only supports numeric types in TensorData
+	// String outputs would need special handling via GetStringData() if available
 	switch out := outputs[0].(type) {
-	case *ort.Tensor[string]:
-		defer out.Destroy()
-		data := out.GetData()
-		if len(data) == 0 {
-			return "", 0, fmt.Errorf("onnx decode: empty string output")
-		}
-		return strings.TrimSpace(data[0]), 0.85, nil
 	case *ort.Tensor[float32]:
 		defer out.Destroy()
 		vals := out.GetData()
@@ -267,11 +285,20 @@ func (o *onnxModelRunner) Decode(ctx context.Context, latentVectors [][]float32,
 		}
 		summary := summarizeLogits(vals)
 		return summary.Text, summary.Confidence, nil
+	case *ort.Tensor[int64]:
+		// Token IDs output - would need tokenizer to decode
+		defer out.Destroy()
+		tokens := out.GetData()
+		if len(tokens) == 0 {
+			return "", 0, fmt.Errorf("onnx decode: empty token output")
+		}
+		// For now, just return token count as placeholder
+		return fmt.Sprintf("[%d tokens]", len(tokens)), 0.75, nil
 	default:
 		if outputs[0] != nil {
 			outputs[0].Destroy()
 		}
-		return "", 0, fmt.Errorf("onnx decode: unsupported output type %T", outputs[0])
+		return "", 0, fmt.Errorf("onnx decode: unsupported output type %T (expected float32 or int64)", outputs[0])
 	}
 }
 
