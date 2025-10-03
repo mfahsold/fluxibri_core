@@ -1,0 +1,28 @@
+=== RUN   TestWarpRecallImprovement
+    warp_recall_test.go:38: Generating 10000 vectors with 384 dimensions
+    warp_recall_test.go:71: Building Warp-Core index...
+    warp_recall_test.go:84: Index built. Running 100 queries...
+    warp_recall_test.go:151: Query 0: Recall@100 = 1.0000, Latency = 131.668µs, Hits = 100/100
+    warp_recall_test.go:151: Query 1: Recall@100 = 1.0000, Latency = 130.365µs, Hits = 100/100
+    warp_recall_test.go:151: Query 2: Recall@100 = 1.0000, Latency = 163.283µs, Hits = 100/100
+    warp_recall_test.go:151: Query 3: Recall@100 = 1.0000, Latency = 123.543µs, Hits = 100/100
+    warp_recall_test.go:151: Query 4: Recall@100 = 1.0000, Latency = 149.22µs, Hits = 100/100
+    warp_recall_test.go:151: Query 20: Recall@100 = 0.9300, Latency = 130.678µs, Hits = 93/100
+    warp_recall_test.go:151: Query 40: Recall@100 = 0.8500, Latency = 120.47µs, Hits = 85/100
+    warp_recall_test.go:151: Query 60: Recall@100 = 0.7400, Latency = 123.386µs, Hits = 74/100
+    warp_recall_test.go:151: Query 80: Recall@100 = 1.0000, Latency = 151.095µs, Hits = 100/100
+    warp_recall_test.go:169: 
+        === Recall@100 Results ===
+    warp_recall_test.go:170: Average Recall: 0.9801
+    warp_recall_test.go:171: Recall p50: 1.0000
+    warp_recall_test.go:172: Recall p95: 1.0000
+    warp_recall_test.go:173: Recall min: 0.6100
+    warp_recall_test.go:174: Recall max: 1.0000
+    warp_recall_test.go:175: 
+        === Performance ===
+    warp_recall_test.go:176: Average Latency: 134.382µs
+    warp_recall_test.go:177: QPS: 7441.5
+    warp_recall_test.go:188: SUCCESS: Recall@100 = 0.9801 exceeds target 0.80
+--- PASS: TestWarpRecallImprovement (2.28s)
+PASS
+ok  	github.com/mfahsold/fluxibri_core/tests	2.320s

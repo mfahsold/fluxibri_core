@@ -42,6 +42,7 @@ func DetectOptimalGPUBackend() GPUBackend {
 	// Priority order: CUDA → Vulkan → Software
 	backends := []GPUBackend{
 		getCUDABackend(),
+		getROCmBackend(),
 		getVulkanBackend(),
 		getSoftwareBackend(),
 	}
@@ -69,6 +70,8 @@ func getSpecificBackend(name string) GPUBackend {
 	switch strings.ToLower(name) {
 	case "cuda":
 		return getCUDABackend()
+	case "rocm":
+		return getROCmBackend()
 	case "vulkan":
 		return getVulkanBackend()
 	case "software":

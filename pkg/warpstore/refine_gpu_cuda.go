@@ -2,13 +2,15 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build memvid_cuda
+//go:build memvid_cuda || memvid_vulkan
 
 package warpstore
 
 import (
 	"fmt"
+	"os"
 	"sort"
+	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
@@ -16,6 +18,10 @@ import (
 
 type cudaSegments interface {
 	SegmentsCUDA([]int) ([]string, error)
+}
+
+type vulkanSegments interface {
+	SegmentsVulkan([]int) ([]string, error)
 }
 
 // RefineGPU re-ranks candidates using CUDA-backed residual decode. It falls
@@ -40,9 +46,35 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
-	cudaStore, ok := s.memvid.(cudaSegments)
-	if !ok {
-		metrics.WarpGPURefineFallbacks.WithLabelValues("cuda_store_missing").Inc()
+	accelerator := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL")))
+	preferred := strings.ToLower(strings.TrimSpace(os.Getenv("GPU_BACKEND")))
+	useVulkanFirst := accelerator == "vulkan" || preferred == "vulkan"
+
+	var (
+		backendLabel string
+		fetcher      func([]int) ([]string, error)
+	)
+
+	if useVulkanFirst {
+		if vulkanStore, ok := s.memvid.(vulkanSegments); ok {
+			backendLabel = "vulkan"
+			fetcher = vulkanStore.SegmentsVulkan
+		} else if cudaStore, ok := s.memvid.(cudaSegments); ok {
+			backendLabel = "cuda"
+			fetcher = cudaStore.SegmentsCUDA
+		}
+	} else {
+		if cudaStore, ok := s.memvid.(cudaSegments); ok {
+			backendLabel = "cuda"
+			fetcher = cudaStore.SegmentsCUDA
+		} else if vulkanStore, ok := s.memvid.(vulkanSegments); ok {
+			backendLabel = "vulkan"
+			fetcher = vulkanStore.SegmentsVulkan
+		}
+	}
+
+	if fetcher == nil {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("gpu_store_missing").Inc()
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
@@ -54,20 +86,16 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, err
 	}
 
-	fetcher := func(batch []int) ([]string, error) {
-		return cudaStore.SegmentsCUDA(batch)
-	}
-
 	cbcrPairs, fetchErr := s.cbcrForIDsWithFetcher(ids, fetcher)
 	if len(cbcrPairs) == 0 {
 		if fetchErr != nil {
-			logging.Logger.Sugar().Warnw("warpstore gpu refine fallback", "error", fetchErr)
+			logging.Logger.Sugar().Warnw("warpstore gpu refine fallback", "backend", backendLabel, "error", fetchErr)
 			metrics.WarpGPURefineFallbacks.WithLabelValues("residual_fetch_error").Inc()
 		}
 		out, fallbackErr := s.Refine(query, ids, k)
 		if fallbackErr != nil {
 			if fetchErr != nil {
-				fallbackErr = fmt.Errorf("gpu refine fallback failed: %w (gpu error: %v)", fallbackErr, fetchErr)
+				fallbackErr = fmt.Errorf("gpu refine fallback failed (%s): %w (gpu error: %v)", backendLabel, fallbackErr, fetchErr)
 			}
 			return out, false, fallbackErr
 		}
@@ -108,7 +136,7 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		out, fallbackErr := s.Refine(query, ids, k)
 		if fallbackErr != nil {
 			if fetchErr != nil {
-				fallbackErr = fmt.Errorf("gpu refine fallback failed: %w (gpu error: %v)", fallbackErr, fetchErr)
+				fallbackErr = fmt.Errorf("gpu refine fallback failed (%s): %w (gpu error: %v)", backendLabel, fallbackErr, fetchErr)
 			}
 			return out, false, fallbackErr
 		}

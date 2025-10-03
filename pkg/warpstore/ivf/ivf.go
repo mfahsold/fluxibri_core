@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"runtime"
 	"sync"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
@@ -56,22 +57,54 @@ func (ivf *IVFIndex) Train(trainVectors [][]float32, maxIters int) error {
 		return fmt.Errorf("ivf: k-means++ init failed: %w", err)
 	}
 
-	// Lloyd's algorithm
+	// Lloyd's algorithm with parallel assignment (Phase 2.2)
 	assignments := make([]int, len(trainVectors))
 	changed := true
 	iter := 0
 
+	// Determine number of workers (75% of cores for thermal safety)
+	numWorkers := (runtime.NumCPU() * 3) / 4
+	if numWorkers < 1 {
+		numWorkers = 1
+	}
+
 	for changed && iter < maxIters {
 		changed = false
 
-		// Assignment step: assign each vector to nearest centroid
-		for i, vec := range trainVectors {
-			nearest := ivf.findNearestCentroid(vec)
-			if assignments[i] != nearest {
-				assignments[i] = nearest
-				changed = true
+		// Assignment step: parallel assignment to nearest centroid (Phase 2.2)
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		chunkSize := (len(trainVectors) + numWorkers - 1) / numWorkers
+
+		for w := 0; w < numWorkers; w++ {
+			start := w * chunkSize
+			end := start + chunkSize
+			if end > len(trainVectors) {
+				end = len(trainVectors)
 			}
+			if start >= len(trainVectors) {
+				break
+			}
+
+			wg.Add(1)
+			go func(start, end int) {
+				defer wg.Done()
+				localChanged := false
+				for i := start; i < end; i++ {
+					nearest := ivf.findNearestCentroid(trainVectors[i])
+					if assignments[i] != nearest {
+						assignments[i] = nearest
+						localChanged = true
+					}
+				}
+				if localChanged {
+					mu.Lock()
+					changed = true
+					mu.Unlock()
+				}
+			}(start, end)
 		}
+		wg.Wait()
 
 		// Update step: recompute centroids
 		ivf.updateCentroids(trainVectors, assignments)
