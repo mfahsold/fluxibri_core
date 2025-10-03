@@ -21,6 +21,9 @@ type upAction int
 const (
 	actionNone upAction = iota
 	actionStartStack
+	actionMonitor
+	actionLogs
+	actionDoctor
 	actionConfigure
 	actionExit
 )
@@ -67,7 +70,10 @@ func newUpModel() upModel {
 	items := []list.Item{
 		// Start
 		upItem{"Start AI Stack", "Start core services (gRPC), optional WebRTC voice, and API bridge", "Start", []string{"1", "s"}, actionStartStack},
-		// Monitor
+		// Monitor / Logs / Doctor
+		upItem{"Monitor", "Live service health (Redis, Retriever, Orchestrator)", "Ops", []string{"2", "m"}, actionMonitor},
+		upItem{"Logs", "View aggregated service logs with filters", "Ops", []string{"3", "l"}, actionLogs},
+		upItem{"Doctor", "Interactive system checks & auto-fixes", "Ops", []string{"4", "d"}, actionDoctor},
 		// Settings
 		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"2", "c"}, actionConfigure},
 		// Exit

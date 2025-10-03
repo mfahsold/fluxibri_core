@@ -11,11 +11,11 @@ set +a
 
 # Build with Vulkan support
 echo "Building Fluxibri with Vulkan support..."
-go build -tags "warp_core,gpu_vulkan" ./cmd/fluxibri
+go build -tags "warp_core,gpu_vulkan,memvid_vulkan" ./cmd/fluxibri
 
 # Run GPU detection
 echo "Detecting available GPU backends..."
-go run -tags "warp_core,gpu_vulkan" -c 'package main
+go run -tags "warp_core,gpu_vulkan,memvid_vulkan" -c 'package main
 import (
     "fmt"
     "os"
@@ -35,6 +35,6 @@ func main() {
 
 # Test Warp-Core functionality
 echo "Testing Warp-Core functionality..."
-go test -tags "warp_core,gpu_vulkan" ./pkg/warpstore -run TestBuildAndQuery -v
+go test -tags "warp_core,gpu_vulkan,memvid_vulkan" ./pkg/warpstore -run TestBuildAndQuery -v
 
 echo "✅ Adreno Warp-Core test completed"

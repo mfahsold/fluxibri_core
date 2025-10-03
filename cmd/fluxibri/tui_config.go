@@ -70,6 +70,12 @@ func newCfgModel() cfgModel {
 		mk("RETRIEVER_HOST_PORT", "Retriever host port (if exposed)", "9001"),
 		mk("REDIS_PASSWORD", "Redis password (optional)", ""),
 		mk("CTX_STORE", "Retrieval store", "redissearch"),
+		// Latent Reasoning (Model Runner) — optional
+		mk("WORKER_MICRO_LATENT_MODEL", "Latent model (ONNX) path", "models/latent/perceiver/model.onnx"),
+		mk("LATENT_MODEL_DECODE_MODEL_PATH", "Latent decode model path (optional)", ""),
+		mk("LATENT_MODEL_PROVIDER", "Latent model provider", "cpu"),
+		mk("LATENT_MODEL_LATENT_SIZE", "Latent array size", "32"),
+		mk("LATENT_MODEL_VECTOR_DIM", "Latent vector dimension", "256"),
 	}
 	// Add dropdown selections for some fields
 	for i := range fields {
@@ -80,6 +86,8 @@ func newCfgModel() cfgModel {
 			fields[i].choices = []string{"redissearch", "memvid"}
 		case "FLUXIBRI_BACKEND":
 			fields[i].choices = []string{"llama.cpp", "llama-server", "onnx", "vllm"}
+		case "LATENT_MODEL_PROVIDER":
+			fields[i].choices = []string{"cpu", "cuda", "tensorrt"}
 		}
 		if len(fields[i].choices) > 0 {
 			cur := strings.ToLower(strings.TrimSpace(fields[i].ti.Value()))
@@ -436,6 +444,43 @@ func (m *cfgModel) hintFor(key, val string) (string, bool) {
 		// If missing, that's OK (installer will create). Warn only.
 		if _, err := os.Stat(os.ExpandEnv(v)); os.IsNotExist(err) {
 			return "Directory will be created by installer if missing", false
+		}
+	case "WORKER_MICRO_LATENT_MODEL":
+		if v == "" {
+			return "Optional: path to ONNX latent model (Perceiver IO)", false
+		}
+		// Warn if file missing; not a hard error (user may download after saving)
+		if _, err := os.Stat(os.ExpandEnv(v)); os.IsNotExist(err) {
+			return "File not found yet — run scripts/download_latent_models.sh or adjust path", false
+		}
+	case "LATENT_MODEL_DECODE_MODEL_PATH":
+		if v == "" {
+			return "Leave empty to use refine model only (no separate decode)", false
+		}
+		if _, err := os.Stat(os.ExpandEnv(v)); os.IsNotExist(err) {
+			return "Decode model not found — check path or leave empty", false
+		}
+	case "LATENT_MODEL_PROVIDER":
+		if v == "" {
+			return "Provider: cpu|cuda|tensorrt", false
+		}
+		vv := strings.ToLower(v)
+		if vv != "cpu" && vv != "cuda" && vv != "tensorrt" {
+			return "Invalid provider. Allowed: cpu, cuda, tensorrt.", true
+		}
+	case "LATENT_MODEL_LATENT_SIZE":
+		if v == "" {
+			return "Default 32 if empty", false
+		}
+		if n, err := strconv.Atoi(v); err != nil || n <= 0 || n > 2048 {
+			return "Latent size must be a positive integer (<= 2048)", true
+		}
+	case "LATENT_MODEL_VECTOR_DIM":
+		if v == "" {
+			return "Default 256 if empty", false
+		}
+		if n, err := strconv.Atoi(v); err != nil || n <= 0 || n > 4096 {
+			return "Vector dim must be a positive integer (<= 4096)", true
 		}
 	}
 	return "", false
