@@ -82,7 +82,7 @@ var pipeCopyBufPool = sync.Pool{
 	},
 }
 
-func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
+func newOpModel(title string, cmd *exec.Cmd, reader *bufio.Reader, ptyFile *os.File) *opModel {
 	vp := viewport.New(100, 20)
 	// Faster wheel scrolling for logs
 	vp.MouseWheelDelta = 5
@@ -96,7 +96,7 @@ func newOpModel(title string, cmd *exec.Cmd, ptyFile *os.File) opModel {
 	if err != nil && logPath != "" {
 		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", logPath, err)
 	}
-	m := opModel{title: title, cmd: cmd, outR: bufio.NewReader(ptyFile), ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath, lines: make([]string, 0, 512)}
+	m := &opModel{title: title, cmd: cmd, outR: reader, ptyF: ptyFile, vp: vp, spin: sp, running: true, mouseOn: true, maxLines: 5000, logFile: lf, logPath: logPath, lines: make([]string, 0, 512)}
 	// Batch viewport renders to reduce SetContent churn on fast streams
 	m.renderEvery = time.Duration(envInt("FLUXIBRI_TUI_RENDER_MS", 120)) * time.Millisecond
 	if lf != nil {
@@ -128,8 +128,34 @@ func runCommandTUI(title string, command []string, extraEnv map[string]string) e
 		}
 		c.Env = env
 	}
-	ptyFile, _ := ptypkg.Start(c)
-	m := newOpModel(title, c, ptyFile)
+	var (
+		reader  *bufio.Reader
+		ptyFile *os.File
+	)
+	if pf, err := ptypkg.Start(c); err == nil && pf != nil {
+		ptyFile = pf
+		reader = bufio.NewReader(pf)
+	} else {
+		if pf != nil {
+			_ = pf.Close()
+		}
+		stdout, err1 := c.StdoutPipe()
+		if err1 != nil {
+			return err1
+		}
+		stderr, err2 := c.StderrPipe()
+		if err2 != nil {
+			return err2
+		}
+		if err := c.Start(); err != nil {
+			return err
+		}
+		reader = mergeReaders(stdout, stderr)
+	}
+	if reader == nil {
+		return fmt.Errorf("no log reader available for %s", title)
+	}
+	m := newOpModel(title, c, reader, ptyFile)
 	opts := []tea.ProgramOption{}
 	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
@@ -148,7 +174,7 @@ func scheduleOpsFlush(d time.Duration) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return opsFlushTick{} })
 }
 
-func (m opModel) Init() tea.Cmd {
+func (m *opModel) Init() tea.Cmd {
 	cmds := []tea.Cmd{m.spin.Tick, readNext(m.outR), waitForExit(m.cmd), scheduleOpsFlush(m.renderEvery)}
 	if m.ptyF != nil {
 		cmds = append(cmds, noOutputAfter(3*time.Second))
@@ -156,7 +182,7 @@ func (m opModel) Init() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		if msg.String() == "q" || msg.String() == "ctrl+c" || msg.String() == "esc" {
@@ -293,7 +319,7 @@ func (m opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m opModel) View() string {
+func (m *opModel) View() string {
 	header := m.title
 	if m.running {
 		header = m.spin.View() + " " + header

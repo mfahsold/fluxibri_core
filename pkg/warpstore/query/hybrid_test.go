@@ -145,9 +145,9 @@ func TestRefinePQStage(t *testing.T) {
 
 	// Refine to top 5
 	N := 5
-	topN, err := h.refinePQStage(candidateIDs, pqCodes, distanceTables, m, N)
+	topN, err := h.RefinePQStage(candidateIDs, pqCodes, distanceTables, m, N)
 	if err != nil {
-		t.Fatalf("refinePQStage failed: %v", err)
+		t.Fatalf("RefinePQStage failed: %v", err)
 	}
 
 	if len(topN) != N {
@@ -355,7 +355,7 @@ func TestSelectStrategy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.energyMode, tt.hasPQ)
+			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.energyMode, tt.hasPQ, false) // hasAVQ=false for these tests
 			if strategy != tt.expected {
 				t.Errorf("expected strategy %v, got %v", tt.expected, strategy)
 			}

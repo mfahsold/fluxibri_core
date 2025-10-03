@@ -5049,6 +5049,9 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	var upPlatforms string
 	upCmd := &cobra.Command{Use: "up", Short: "Launch the Fluxibri TUI for managing the dev stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			roleState := strings.TrimSpace(upRole)
+			controllerState := strings.TrimSpace(upController)
+			platformsState := strings.TrimSpace(upPlatforms)
 			if upPreflightOnly {
 				upPreflight = true
 			}
@@ -5061,60 +5064,60 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 				}
 			}
 			if upQuick {
-				// Legacy quick path disabled in new stack flow; fall back to Start AI Stack
-				runDevUp(false, nil, 0)
-				return nil
+				_, _, _, err := runQuickUpAction(true, upVerbose, roleState, controllerState, platformsState)
+				return err
 			}
-			if !upNonInteractive {
-				for {
-					choice, err := runUpTUI()
-					if err != nil {
+			if upNonInteractive {
+				_, _, _, err := runQuickUpAction(true, upVerbose, roleState, controllerState, platformsState)
+				return err
+			}
+			for {
+				choice, err := runUpTUI()
+				if err != nil {
+					return err
+				}
+				switch choice {
+				case actionStartStack:
+					nRole, nCtl, nPlats, qErr := runQuickUpAction(false, upVerbose, roleState, controllerState, platformsState)
+					if qErr != nil {
+						return qErr
+					}
+					roleState, controllerState, platformsState = nRole, nCtl, nPlats
+					continue
+				case actionMonitor:
+					if err := runMonitorTUI(); err != nil {
 						return err
 					}
-					switch choice {
-					case actionStartStack:
-						if err := runDevUpTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionMonitor:
-						if err := runMonitorTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionLogs:
-						if err := runLogsViewerTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionDoctor:
-						if err := runDoctorInteractiveTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionWarpIngest:
-						if err := runWarpIngestTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionMultiNode:
-						if err := runMultiNodeOpsTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionConfigure:
-						if err := runConfigTUI(); err != nil {
-							return err
-						}
-						continue
-					case actionExit, actionNone:
-						return nil
+					continue
+				case actionLogs:
+					if err := runLogsViewerTUI(); err != nil {
+						return err
 					}
+					continue
+				case actionDoctor:
+					if err := runDoctorInteractiveTUI(); err != nil {
+						return err
+					}
+					continue
+				case actionWarpIngest:
+					if err := runWarpIngestTUI(); err != nil {
+						return err
+					}
+					continue
+				case actionMultiNode:
+					if err := runMultiNodeOpsTUI(); err != nil {
+						return err
+					}
+					continue
+				case actionConfigure:
+					if err := runConfigTUI(); err != nil {
+						return err
+					}
+					continue
+				case actionExit, actionNone:
+					return nil
 				}
 			}
-			// Non-interactive: start AI stack (bare-metal)
-			runDevUp(false, nil, 0)
-			return nil
 		},
 	}
 	upCmd.Flags().BoolVarP(&upVerbose, "verbose", "v", false, "verbose output")

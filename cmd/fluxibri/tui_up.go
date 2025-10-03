@@ -71,7 +71,7 @@ type upModel struct {
 func newUpModel() upModel {
 	items := []list.Item{
 		// Start
-		upItem{"Start AI Stack", "Start core services (gRPC), optional WebRTC voice, and API bridge", "Start", []string{"1", "s"}, actionStartStack},
+		upItem{"Quick Up", "Doctor -> Check/Install -> Start stack -> Self-check", "Start", []string{"1", "s"}, actionStartStack},
 		// Monitor / Logs / Doctor
 		upItem{"Monitor", "Live service health (Redis, Retriever, Orchestrator)", "Ops", []string{"2", "m"}, actionMonitor},
 		upItem{"Logs", "View aggregated service logs with filters", "Ops", []string{"3", "l"}, actionLogs},

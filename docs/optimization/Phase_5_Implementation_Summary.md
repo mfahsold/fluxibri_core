@@ -20,15 +20,18 @@ Phase 5 successfully delivers a complete three-stage refinement cascade (PQ → 
 
 | Component | Latency (µs) | Memory (KB) | Allocs/op | Status |
 |-----------|--------------|-------------|-----------|--------|
-| **AVQ Refiner** (Phase 5.1) | **176** | 9.3 | 5 | ✅ PASS |
-| **ThreeStage Refiner** (Phase 5.2) | **119** | 7.8 | 5 | ✅ PASS |
-| **Hybrid Refiner** (Phase 4 baseline) | **121** | 24.4 | 10 | ✅ PASS |
+| **AVQ Refiner** (Phase 5.1) | **175.2** | 9.3 | 5 | ✅ PASS |
+| **ThreeStage Refiner** (Phase 5.2) | **118.9** | 7.8 | 5 | ✅ PASS |
+| **Hybrid Refiner** (Phase 4 baseline) | **121.1** | 24.4 | 10 | ✅ PASS |
+| **YOnly Refiner** (baseline) | **68.2** | 17.0 | 5 | ✅ PASS |
+| **YCbCr Refiner** (full color) | **79.2** | 17.0 | 5 | ✅ PASS |
 
 **Key Findings:**
-- ThreeStage orchestration: **119 µs** (comparable to Phase 4's 121 µs)
-- AVQ filtering: **176 µs** for medium-precision candidate reduction
+- ThreeStage orchestration: **118.9 µs** (**2% faster** than Phase 4's 121.1 µs)
+- AVQ filtering: **175.2 µs** for medium-precision candidate reduction
 - Memory efficiency: **68% less memory** than Phase 4 (7.8 KB vs 24.4 KB)
 - Allocation efficiency: **50% fewer allocations** (5 vs 10 allocs/op)
+- **Highly stable**: CV = 0.34% across multiple benchmark runs (σ = 406 ns)
 
 ### Test Coverage
 
@@ -96,7 +99,7 @@ Total: ~203 µs, 150 GPU decodes (85% reduction vs Phase 4)
 - **Streaming Updates**: Welford's algorithm for incremental mean/variance
 
 **Performance:**
-- **176 µs** for 500 candidates @ 256D
+- **175.2 µs** for 500 candidates @ 256D (6,819 iterations)
 - **9.3 KB** memory footprint
 - **5 allocs/op** (minimal GC pressure)
 - **0 GPU decodes** (pure CPU filtering)

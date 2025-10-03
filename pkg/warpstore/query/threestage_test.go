@@ -209,7 +209,7 @@ func TestRefineThreeStage(t *testing.T) {
 			candidateIDs[i] = i
 		}
 
-		results, err := refiner.RefineThreeStage(query, candidateIDs, k)
+		results, err := refiner.RefineThreeStage(query, candidateIDs, k, nil, nil)
 		if err != nil {
 			t.Fatalf("refinement failed: %v", err)
 		}
@@ -221,7 +221,7 @@ func TestRefineThreeStage(t *testing.T) {
 
 	// Test empty input
 	t.Run("empty_input", func(t *testing.T) {
-		results, err := refiner.RefineThreeStage(query, []int{}, k)
+		results, err := refiner.RefineThreeStage(query, []int{}, k, nil, nil)
 		if err != nil {
 			t.Errorf("unexpected error: %v", err)
 		}
@@ -233,7 +233,7 @@ func TestRefineThreeStage(t *testing.T) {
 	// Test k > candidates (fast path)
 	t.Run("k_greater_than_candidates", func(t *testing.T) {
 		candidateIDs := []int{1, 2, 3, 4, 5}
-		results, err := refiner.RefineThreeStage(query, candidateIDs, 10)
+		results, err := refiner.RefineThreeStage(query, candidateIDs, 10, nil, nil)
 		if err != nil {
 			t.Fatalf("refinement failed: %v", err)
 		}
@@ -246,7 +246,7 @@ func TestRefineThreeStage(t *testing.T) {
 	// Test invalid k
 	t.Run("invalid_k", func(t *testing.T) {
 		candidateIDs := []int{1, 2, 3}
-		_, err := refiner.RefineThreeStage(query, candidateIDs, 0)
+		_, err := refiner.RefineThreeStage(query, candidateIDs, 0, nil, nil)
 		if err == nil {
 			t.Error("expected error for k=0, got nil")
 		}
@@ -259,7 +259,7 @@ func TestRefineThreeStage(t *testing.T) {
 			candidateIDs[i] = i
 		}
 
-		results, err := refiner.RefineThreeStage(query, candidateIDs, k)
+		results, err := refiner.RefineThreeStage(query, candidateIDs, k, nil, nil)
 		if err != nil {
 			t.Fatalf("refinement failed: %v", err)
 		}
@@ -360,7 +360,7 @@ func BenchmarkRefineThreeStage(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		_, err := refiner.RefineThreeStage(query, candidateIDs, k)
+		_, err := refiner.RefineThreeStage(query, candidateIDs, k, nil, nil)
 		if err != nil {
 			b.Fatalf("refinement failed: %v", err)
 		}

@@ -41,6 +41,10 @@ type Config struct {
 
 	// Energy mode
 	EnergyMode string // ENERGY_MODE: eco/balanced/performance (default: balanced)
+
+	// ThreeStage multipliers (Phase 5.7.4)
+	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
+	ThreeStageM2 float64 // WARP_THREESTAGE_M2: Stage 2→3 candidate multiplier (default: 2.0)
 }
 
 // DefaultConfig returns default configuration values.
@@ -57,6 +61,8 @@ func DefaultConfig() *Config {
 		YIndexNProbe:        0, // Auto-compute
 		RefinerMode:         "ycbr",
 		EnergyMode:          "balanced",
+		ThreeStageM1:        3.5, // Balanced default
+		ThreeStageM2:        2.0, // Balanced default
 	}
 }
 
@@ -118,6 +124,18 @@ func LoadConfig() *Config {
 	if !validEnergy[cfg.EnergyMode] {
 		log.Printf("[WARN] Invalid ENERGY_MODE=%s, using balanced", cfg.EnergyMode)
 		cfg.EnergyMode = "balanced"
+	}
+
+	// ThreeStage multipliers (Phase 5.7.4)
+	cfg.ThreeStageM1 = getEnvFloat("WARP_THREESTAGE_M1", cfg.ThreeStageM1)
+	if cfg.ThreeStageM1 < 1.0 || cfg.ThreeStageM1 > 10.0 {
+		log.Printf("[WARN] Invalid WARP_THREESTAGE_M1=%.2f (range 1.0-10.0), using default 3.5", cfg.ThreeStageM1)
+		cfg.ThreeStageM1 = 3.5
+	}
+	cfg.ThreeStageM2 = getEnvFloat("WARP_THREESTAGE_M2", cfg.ThreeStageM2)
+	if cfg.ThreeStageM2 < 1.0 || cfg.ThreeStageM2 > 10.0 {
+		log.Printf("[WARN] Invalid WARP_THREESTAGE_M2=%.2f (range 1.0-10.0), using default 2.0", cfg.ThreeStageM2)
+		cfg.ThreeStageM2 = 2.0
 	}
 
 	return cfg

@@ -274,3 +274,25 @@ type AVQStats struct {
 	Updates        int64
 	LastUpdateTime time.Time
 }
+
+// Mean returns a copy of the per-dimension mean (offsets).
+// Used for AVQRefiner initialization during store integration.
+func (avq *AVQ) Mean() []float32 {
+	avq.mu.RLock()
+	defer avq.mu.RUnlock()
+
+	mean := make([]float32, len(avq.offsets))
+	copy(mean, avq.offsets)
+	return mean
+}
+
+// Scale returns a copy of the per-dimension scale factors (1/√variance).
+// Used for AVQRefiner initialization during store integration.
+func (avq *AVQ) Scale() []float32 {
+	avq.mu.RLock()
+	defer avq.mu.RUnlock()
+
+	scale := make([]float32, len(avq.scales))
+	copy(scale, avq.scales)
+	return scale
+}
