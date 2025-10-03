@@ -1,0 +1,320 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//go:build onnx && cgo
+
+package latent
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	ort "github.com/yalue/onnxruntime_go"
+)
+
+var (
+	ortOnce    sync.Once
+	ortInitErr error
+)
+
+func ensureOrt() error {
+	ortOnce.Do(func() {
+		ortInitErr = ort.InitializeEnvironment()
+	})
+	return ortInitErr
+}
+
+type onnxModelRunner struct {
+	refineSession *ort.DynamicAdvancedSession
+	decodeSession *ort.DynamicAdvancedSession
+	opts          RunnerOptions
+}
+
+func loadModelRunnerInternal(opts RunnerOptions) (ModelRunner, error) {
+	if err := ensureOrt(); err != nil {
+		return nil, fmt.Errorf("initialize onnxruntime: %w", err)
+	}
+	if opts.RefineModelPath == "" {
+		return nil, ErrModelNotConfigured
+	}
+	applyRunnerDefaults(&opts)
+
+	refineSession, err := newOnnxSession(opts.RefineModelPath, []string{opts.PanelInputName}, []string{opts.LatentOutputName}, opts)
+	if err != nil {
+		return nil, fmt.Errorf("load refine session: %w", err)
+	}
+
+	var decodeSession *ort.DynamicAdvancedSession
+	decodeInputs := []string{}
+	if opts.DecodeLatentInputName != "" {
+		decodeInputs = append(decodeInputs, opts.DecodeLatentInputName)
+	}
+	if opts.DecodeQuestionInputName != "" {
+		decodeInputs = append(decodeInputs, opts.DecodeQuestionInputName)
+	}
+	if opts.DecodeModelPath != "" {
+		decodeSession, err = newOnnxSession(opts.DecodeModelPath, decodeInputs, []string{opts.DecodeOutputName}, opts)
+		if err != nil {
+			refineSession.Destroy()
+			return nil, fmt.Errorf("load decode session: %w", err)
+		}
+	}
+
+	return &onnxModelRunner{
+		refineSession: refineSession,
+		decodeSession: decodeSession,
+		opts:          opts,
+	}, nil
+}
+
+func applyRunnerDefaults(opts *RunnerOptions) {
+	if opts.PanelInputName == "" {
+		opts.PanelInputName = "panel"
+	}
+	if opts.LatentOutputName == "" {
+		opts.LatentOutputName = "latent"
+	}
+	if opts.DecodeLatentInputName == "" {
+		opts.DecodeLatentInputName = "latent"
+	}
+	if opts.DecodeOutputName == "" {
+		opts.DecodeOutputName = "short_answer"
+	}
+	if opts.LatentSize <= 0 {
+		opts.LatentSize = 32
+	}
+	if opts.VectorDim <= 0 {
+		opts.VectorDim = 256
+	}
+	opts.Provider = strings.ToLower(strings.TrimSpace(opts.Provider))
+}
+
+func newOnnxSession(modelPath string, inputNames, outputNames []string, opts RunnerOptions) (*ort.DynamicAdvancedSession, error) {
+	sessOpts, err := ort.NewSessionOptions()
+	if err != nil {
+		return nil, err
+	}
+	defer sessOpts.Destroy()
+	if opts.Threads > 0 {
+		_ = sessOpts.SetIntraOpNumThreads(opts.Threads)
+		_ = sessOpts.SetInterOpNumThreads(opts.Threads)
+	}
+
+	switch opts.Provider {
+	case "cuda":
+		cudaOpts, err := ort.NewCUDAProviderOptions()
+		if err != nil {
+			return nil, fmt.Errorf("init cuda provider: %w", err)
+		}
+		defer cudaOpts.Destroy()
+		if err := sessOpts.AppendExecutionProviderCUDA(cudaOpts); err != nil {
+			return nil, fmt.Errorf("append cuda provider: %w", err)
+		}
+	case "tensorrt":
+		trtOpts, err := ort.NewTensorRTProviderOptions()
+		if err != nil {
+			return nil, fmt.Errorf("init tensorrt provider: %w", err)
+		}
+		defer trtOpts.Destroy()
+		if err := sessOpts.AppendExecutionProviderTensorRT(trtOpts); err != nil {
+			return nil, fmt.Errorf("append tensorrt provider: %w", err)
+		}
+	}
+
+	return ort.NewDynamicAdvancedSession(modelPath, inputNames, outputNames, sessOpts)
+}
+
+func (o *onnxModelRunner) Close() error {
+	var err error
+	if o.decodeSession != nil {
+		err = o.decodeSession.Destroy()
+		o.decodeSession = nil
+	}
+	if o.refineSession != nil {
+		if destroyErr := o.refineSession.Destroy(); destroyErr != nil && err == nil {
+			err = destroyErr
+		}
+		o.refineSession = nil
+	}
+	return err
+}
+
+func (o *onnxModelRunner) Refine(ctx context.Context, panel [][]float32) ([][]float32, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(panel) == 0 {
+		return nil, fmt.Errorf("onnx refine: empty panel")
+	}
+	vectorDim := len(panel[0])
+	if vectorDim == 0 {
+		return nil, fmt.Errorf("onnx refine: zero-length vectors")
+	}
+	flattened := make([]float32, 0, len(panel)*vectorDim)
+	for i, row := range panel {
+		if len(row) != vectorDim {
+			return nil, fmt.Errorf("onnx refine: vector %d dimension mismatch: got %d want %d", i, len(row), vectorDim)
+		}
+		flattened = append(flattened, row...)
+	}
+
+	shape := ort.NewShape(1, int64(len(panel)), int64(vectorDim))
+	inputTensor, err := ort.NewTensor[float32](shape, flattened)
+	if err != nil {
+		return nil, fmt.Errorf("onnx refine: create input tensor: %w", err)
+	}
+	defer inputTensor.Destroy()
+
+	inputs := []ort.Value{inputTensor}
+	outputs := []ort.Value{nil}
+	if err := o.refineSession.Run(inputs, outputs); err != nil {
+		return nil, fmt.Errorf("onnx refine: session run: %w", err)
+	}
+
+	outTensor, ok := outputs[0].(*ort.Tensor[float32])
+	if !ok {
+		if outputs[0] != nil {
+			outputs[0].Destroy()
+		}
+		return nil, fmt.Errorf("onnx refine: unexpected output type %T", outputs[0])
+	}
+	defer outTensor.Destroy()
+
+	outData := outTensor.GetData()
+	if len(outData) == 0 {
+		return nil, fmt.Errorf("onnx refine: empty output tensor")
+	}
+	latentSize := o.opts.LatentSize
+	vectorDim = o.opts.VectorDim
+	if len(outData)%vectorDim != 0 {
+		vectorDim = len(panel[0])
+	}
+	latentSize = len(outData) / vectorDim
+	refined := make([][]float32, latentSize)
+	for i := 0; i < latentSize; i++ {
+		start := i * vectorDim
+		end := start + vectorDim
+		if end > len(outData) {
+			break
+		}
+		row := make([]float32, vectorDim)
+		copy(row, outData[start:end])
+		refined[i] = row
+	}
+	return refined, nil
+}
+
+func (o *onnxModelRunner) Decode(ctx context.Context, latentVectors [][]float32, question string) (string, float32, error) {
+	if err := ctx.Err(); err != nil {
+		return "", 0, err
+	}
+	if o.decodeSession == nil {
+		return "", 0, ErrDecodeUnavailable
+	}
+	if len(latentVectors) == 0 {
+		return "", 0, fmt.Errorf("onnx decode: empty latent vectors")
+	}
+	vectorDim := len(latentVectors[0])
+	flattened := make([]float32, 0, len(latentVectors)*vectorDim)
+	for i, row := range latentVectors {
+		if len(row) != vectorDim {
+			return "", 0, fmt.Errorf("onnx decode: latent vector %d dimension mismatch: got %d want %d", i, len(row), vectorDim)
+		}
+		flattened = append(flattened, row...)
+	}
+
+	latentShape := ort.NewShape(1, int64(len(latentVectors)), int64(vectorDim))
+	latentTensor, err := ort.NewTensor[float32](latentShape, flattened)
+	if err != nil {
+		return "", 0, fmt.Errorf("onnx decode: latent tensor: %w", err)
+	}
+	defer latentTensor.Destroy()
+
+	inputs := []ort.Value{}
+	if o.opts.DecodeLatentInputName != "" {
+		inputs = append(inputs, latentTensor)
+	}
+	if o.opts.DecodeQuestionInputName != "" {
+		questionTensor, err := encodeQuestionTensor(question)
+		if err != nil {
+			return "", 0, fmt.Errorf("onnx decode: encode question: %w", err)
+		}
+		defer questionTensor.Destroy()
+		inputs = append(inputs, questionTensor)
+	}
+
+	outputs := []ort.Value{nil}
+	if err := o.decodeSession.Run(inputs, outputs); err != nil {
+		return "", 0, fmt.Errorf("onnx decode: session run: %w", err)
+	}
+
+	switch out := outputs[0].(type) {
+	case *ort.Tensor[string]:
+		defer out.Destroy()
+		data := out.GetData()
+		if len(data) == 0 {
+			return "", 0, fmt.Errorf("onnx decode: empty string output")
+		}
+		return strings.TrimSpace(data[0]), 0.85, nil
+	case *ort.Tensor[float32]:
+		defer out.Destroy()
+		vals := out.GetData()
+		if len(vals) == 0 {
+			return "", 0, fmt.Errorf("onnx decode: empty float output")
+		}
+		summary := summarizeLogits(vals)
+		return summary.Text, summary.Confidence, nil
+	default:
+		if outputs[0] != nil {
+			outputs[0].Destroy()
+		}
+		return "", 0, fmt.Errorf("onnx decode: unsupported output type %T", outputs[0])
+	}
+}
+
+type decodeSummary struct {
+	Text       string
+	Confidence float32
+}
+
+func summarizeLogits(vals []float32) decodeSummary {
+	var max float32
+	var sum float32
+	for _, v := range vals {
+		if v > max {
+			max = v
+		}
+		sum += v
+	}
+	avg := sum / float32(len(vals))
+	conf := max
+	if max != 0 {
+		conf = avg / max
+	}
+	if conf < 0 {
+		conf = 0
+	}
+	if conf > 1 {
+		conf = 1
+	}
+	return decodeSummary{
+		Text:       fmt.Sprintf("Latent decode logits summary: avg=%.3f max=%.3f (dim=%d)", avg, max, len(vals)),
+		Confidence: conf,
+	}
+}
+
+func encodeQuestionTensor(question string) (*ort.Tensor[int64], error) {
+	if question == "" {
+		return ort.NewTensor[int64](ort.NewShape(1, 1), []int64{0})
+	}
+	runes := []rune(question)
+	tokens := make([]int64, len(runes))
+	for i, r := range runes {
+		tokens[i] = int64(r)
+	}
+	shape := ort.NewShape(1, int64(len(tokens)))
+	return ort.NewTensor[int64](shape, tokens)
+}

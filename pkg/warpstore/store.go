@@ -392,99 +392,31 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	if len(embeds) == 0 {
 		return nil, errors.New("warpstore: no embeddings provided")
 	}
-	comps, err := pcaComponents(embeds, 3)
-	if err != nil {
-		return nil, err
-	}
-	mean := make([]float64, len(embeds[0]))
-	for _, e := range embeds {
-		if len(e) != len(mean) {
-			return nil, errors.New("warpstore: inconsistent embedding dimension")
-		}
-		for j, v := range e {
-			mean[j] += float64(v)
-		}
-	}
-	for j := range mean {
-		mean[j] /= float64(len(embeds))
-	}
-	u1 := comps[0]
-	var u2, u3 []float64
-	if len(comps) > 1 {
-		u2 = comps[1]
-	}
-	if len(comps) > 2 {
-		u3 = comps[2]
-	}
-	indexY := make([]float32, len(embeds))
-	pairs := make([][2]float32, len(embeds))
-	residuals := make([]float32, len(embeds))
 
-	// Parallel PCA projection: determine number of workers
+	// Phase 3: Use modular PCA compressor
+	compressor := compress.NewPCACompressor(3, opts.NumWorkers)
+	compressed, err := compressor.Compress(embeds)
+	if err != nil {
+		return nil, fmt.Errorf("warpstore: compression failed: %w", err)
+	}
+
+	// Extract components
+	mean := compressed.Mean
+	u1 := compressed.U1
+	u2 := compressed.U2
+	u3 := compressed.U3
+	indexY := compressed.IndexY
+	residuals := compressed.Residuals
+	pairs := compressed.Pairs // Cb/Cr pairs
+
+	// Calculate numWorkers for PQ encoding later
 	numWorkers := opts.NumWorkers
 	if numWorkers <= 0 {
-		numWorkers = (runtime.NumCPU() * 3) / 4 // 75% of cores
+		numWorkers = (runtime.NumCPU() * 3) / 4
 		if numWorkers < 1 {
 			numWorkers = 1
 		}
 	}
-
-	// Process vectors in parallel chunks
-	var wg sync.WaitGroup
-	chunkSize := (len(embeds) + numWorkers - 1) / numWorkers
-
-	for w := 0; w < numWorkers; w++ {
-		start := w * chunkSize
-		end := start + chunkSize
-		if end > len(embeds) {
-			end = len(embeds)
-		}
-		if start >= len(embeds) {
-			break
-		}
-
-		wg.Add(1)
-		go func(start, end int) {
-			defer wg.Done()
-			for i := start; i < end; i++ {
-				e := embeds[i]
-				var y, cb, cr float64
-				var energy float64
-				for j, v := range e {
-					val := float64(v) - mean[j]
-					energy += val * val
-					if j < len(u1) {
-						y += val * u1[j]
-					}
-					if len(u2) > 0 && j < len(u2) {
-						cb += val * u2[j]
-					}
-					if len(u3) > 0 && j < len(u3) {
-						cr += val * u3[j]
-					}
-				}
-				indexY[i] = float32(y)
-				pairs[i] = [2]float32{float32(cb), float32(cr)}
-				captured := y * y
-				if len(u2) > 0 {
-					captured += cb * cb
-				}
-				if len(u3) > 0 {
-					captured += cr * cr
-				}
-				residual := energy - captured
-				if residual < 0 {
-					if residual > -1e-9 {
-						residual = 0
-					} else {
-						residual = 0
-					}
-				}
-				residuals[i] = float32(math.Sqrt(residual))
-			}
-		}(start, end)
-	}
-	wg.Wait()
 
 	var (
 		pqCodes    [][]uint8
@@ -612,6 +544,21 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		store.pqRefiner = pqRef
 		store.pqCodes = pqCodes
 	}
+
+	// Phase 3: Initialize query modules
+	store.compressor = compressor
+	store.queryPlanner = query.NewPlanner(
+		store.ivfIndex != nil,         // useIVF
+		store.cfg.CandidateMultiplier, // candidateMultiplier
+		store.cfg.RefinerMode,         // refineMode
+	)
+	store.queryRefiner = query.NewRefiner(store.cfg.RefinerMode)
+	store.adaptiveThresh = query.NewAdaptiveThreshold(
+		store.tauFloor,
+		store.tauScale,
+		store.tauAlpha,
+	)
+	store.adaptiveThresh.SetEnergyMode(store.currentEnergyMode())
 
 	// IVF: Train on compressed (Y, Cb, Cr) space for datasets >=10k (100× query speedup)
 	// Note: We train on compressed space since we don't store original embeddings.
@@ -1009,15 +956,42 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	s.yIndexMode = cfg.Mode
 	s.yIndexNList = cfg.NList
 	s.yIndexNProbe = cfg.NProbe
-	if cfg.Mode != "quantised" || cfg.NList <= 1 || len(s.indexY) == 0 {
+
+	// Phase 3: Use modular index.Build()
+	if len(s.indexY) == 0 {
 		s.yIndex = nil
+		s.yIndexModule = nil
 		return
 	}
+
 	ids := make([]int, len(s.indexY))
 	for i := range ids {
 		ids[i] = i
 	}
-	s.yIndex = buildQuantisedYIndex(s.indexY, ids, cfg.NList, cfg.NProbe)
+
+	idxCfg := &index.Config{
+		Mode:   cfg.Mode,
+		NList:  cfg.NList,
+		NProbe: cfg.NProbe,
+	}
+
+	yIdx, err := index.Build(s.indexY, ids, idxCfg)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("Y-index build failed: %v, using legacy", err)
+		// Fallback to legacy for backward compatibility
+		if cfg.Mode == "quantised" && cfg.NList > 1 {
+			s.yIndex = buildQuantisedYIndex(s.indexY, ids, cfg.NList, cfg.NProbe)
+		} else {
+			s.yIndex = nil
+		}
+		s.yIndexModule = nil
+		return
+	}
+
+	// Success: use modular index
+	s.yIndexModule = yIdx
+	// Keep legacy yIndex nil when using modular version
+	s.yIndex = nil
 }
 
 func (s *Store) nearestByY(target float32, k int) []int {
@@ -1481,79 +1455,53 @@ func (s *Store) adjustTau(distances []float32, queryResidual float32) float32 {
 		s.candMu.Unlock()
 		return s.refineThreshold
 	}
-	n := float64(len(distances))
-	var sum, sumsq, maxVal float64
-	for _, d := range distances {
-		val := float64(d)
-		sum += val
-		sumsq += val * val
-		if val > maxVal {
-			maxVal = val
-		}
+
+	// Phase 3: Use modular AdaptiveThreshold
+	// Initialize if not present (for backward compatibility with tests)
+	if s.adaptiveThresh == nil {
+		s.adaptiveThresh = query.NewAdaptiveThreshold(
+			s.tauFloor,
+			s.tauScale,
+			s.tauAlpha,
+		)
+		s.adaptiveThresh.SetEnergyMode(s.currentEnergyMode())
 	}
-	mean := sum / n
-	variance := sumsq/n - mean*mean
-	if variance < 0 {
-		variance = 0
-	}
-	std := math.Sqrt(variance + 1e-9)
-	base := mean + float64(queryResidual)
-	dynamic := base + float64(s.tauScale)*std
-	upper := maxVal + float64(queryResidual) + std
-	if upper > 0 && dynamic > upper {
-		dynamic = upper
-	}
-	energyMode := s.currentEnergyMode()
-	switch energyMode {
-	case "performance":
-		dynamic *= 0.88
-	case "eco", "battery", "low", "powersave":
-		dynamic *= 1.12
-	}
-	if dynamic < float64(s.tauFloor) {
-		dynamic = float64(s.tauFloor)
-	}
-	alpha := float64(s.tauAlpha)
-	if alpha <= 0 || alpha > 1 {
-		alpha = 0.3
-	}
+
+	// Update energy mode
+	s.adaptiveThresh.SetEnergyMode(s.currentEnergyMode())
+
+	// Compute new tau
+	newTauF := s.adaptiveThresh.Update(distances, queryResidual)
+
+	// Update state and metrics
 	s.candMu.Lock()
-	prev := float64(s.refineThreshold)
-	if prev <= 0 {
-		prev = float64(s.tauFloor)
-	}
-	newTau := (1-alpha)*prev + alpha*dynamic
-	deltaLimit := math.Max(prev*0.35, 0.02)
-	diff := newTau - prev
-	if diff > deltaLimit {
-		newTau = prev + deltaLimit
-	} else if diff < -deltaLimit {
-		newTau = prev - deltaLimit
-	}
-	if newTau < float64(s.tauFloor) {
-		newTau = float64(s.tauFloor)
-	}
+	prev := s.refineThreshold
+	s.refineThreshold = newTauF
+	s.lastTau = newTauF
+	s.lastYDistances = append([]float32(nil), distances...)
+	s.candMu.Unlock()
+
+	// Emit metrics
 	direction := "steady"
-	if math.Abs(newTau-prev) > 0.003 {
-		if newTau < prev {
+	if math.Abs(float64(newTauF-prev)) > 0.003 {
+		if newTauF < prev {
 			direction = "tighten"
 		} else {
 			direction = "relax"
 		}
 	}
-	newTauF := float32(newTau)
-	s.refineThreshold = newTauF
-	s.lastTau = newTauF
-	s.lastYDistances = append([]float32(nil), distances...)
-	s.candMu.Unlock()
-	label := energyMode
-	if label == "" {
-		label = "unknown"
+	energyMode := s.currentEnergyMode()
+	if energyMode == "" {
+		energyMode = "unknown"
 	}
 	if direction != "steady" {
-		metrics.WarpTauAdjust.WithLabelValues(label, direction).Inc()
+		metrics.WarpTauAdjust.WithLabelValues(energyMode, direction).Inc()
 	}
+
 	return newTauF
+
+	// This code path should not be reached as we initialize adaptiveThresh above
+	// Keeping this comment for clarity - the legacy code has been replaced
 }
 
 func (s *Store) appendFallbackCandidate(c contexttree.Candidate, queryResidual float32) {

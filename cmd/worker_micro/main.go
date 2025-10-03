@@ -30,14 +30,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"math"
-	"math/rand"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
@@ -87,147 +87,14 @@ type MicroResult struct {
 	Timestamp   time.Time   `json:"timestamp"`
 }
 
-// PerceiverLite implements a fixed-size latent array for bounded computation
-// Based on Perceiver IO: decouples input size from computation cost via latent bottleneck
-type PerceiverLite struct {
-	latentSize  int         // Fixed latent array size (32)
-	vectorDim   int         // Input vector dimension (256)
-	latentArray [][]float32 // [latentSize][vectorDim] - fixed computation bottleneck
-	initialized bool
-}
-
-// NewPerceiverLite creates a new Perceiver-lite instance
-func NewPerceiverLite(latentSize, vectorDim int) *PerceiverLite {
-	if latentSize <= 0 {
-		latentSize = 32 // Default from Perceiver IO
-	}
-	if vectorDim <= 0 {
-		vectorDim = 256 // Default for latent computing
-	}
-
-	return &PerceiverLite{
-		latentSize:  latentSize,
-		vectorDim:   vectorDim,
-		latentArray: make([][]float32, latentSize),
-		initialized: false,
-	}
-}
-
-// Initialize sets up the latent array with random initialization
-func (p *PerceiverLite) Initialize() {
-	if p.initialized {
-		return
-	}
-
-	// Initialize latent array with small random values ~ N(0, 0.1)
-	for i := 0; i < p.latentSize; i++ {
-		p.latentArray[i] = make([]float32, p.vectorDim)
-		for j := 0; j < p.vectorDim; j++ {
-			// Small random initialization
-			p.latentArray[i][j] = float32(rand.Float64()*0.2 - 0.1)
-		}
-	}
-	p.initialized = true
-}
-
-// Refine processes input vectors through the latent array bottleneck
-// Implements Perceiver-style cross-attention: inputs → latent array → outputs
-func (p *PerceiverLite) Refine(inputVectors [][]float32) ([][]float32, error) {
-	if !p.initialized {
-		p.Initialize()
-	}
-
-	if len(inputVectors) == 0 {
-		return nil, fmt.Errorf("empty input vectors")
-	}
-
-	// Ensure all input vectors have correct dimension
-	for i, vec := range inputVectors {
-		if len(vec) != p.vectorDim {
-			return nil, fmt.Errorf("input vector %d dimension mismatch: got %d, expected %d",
-				i, len(vec), p.vectorDim)
-		}
-	}
-
-	// Simple Perceiver-lite: mean pooling of inputs + attention with latent array
-	// In practice, this would use proper attention mechanisms
-
-	// Step 1: Compute input summary (mean pooling)
-	inputSummary := make([]float32, p.vectorDim)
-	for _, vec := range inputVectors {
-		for j, val := range vec {
-			inputSummary[j] += val
-		}
-	}
-	scale := float32(1.0 / float64(len(inputVectors)))
-	for j := range inputSummary {
-		inputSummary[j] *= scale
-	}
-
-	// Step 2: Cross-attention between latent array and input summary
-	refined := make([][]float32, p.latentSize)
-	for i := 0; i < p.latentSize; i++ {
-		refined[i] = make([]float32, p.vectorDim)
-
-		// Simple attention: weighted combination of latent vector and input summary
-		attentionWeight := float32(0.7) // Favor latent array (70% latent, 30% input)
-
-		for j := 0; j < p.vectorDim; j++ {
-			refined[i][j] = attentionWeight*p.latentArray[i][j] +
-				(1.0-attentionWeight)*inputSummary[j]
-		}
-	}
-
-	return refined, nil
-}
-
-// Decode generates a short answer from refined latent vectors
-func (p *PerceiverLite) Decode(refined [][]float32, question string) (string, float32) {
-	if len(refined) == 0 {
-		return "Unable to generate answer from empty latent state.", 0.0
-	}
-
-	// Simple decoding: analyze latent state statistics for confidence
-	// In practice, this would use a small ONNX model for generation
-
-	var totalMagnitude float32
-	var maxMagnitude float32
-	var dimensions int
-
-	for _, vec := range refined {
-		for _, val := range vec {
-			magnitude := float32(math.Abs(float64(val)))
-			totalMagnitude += magnitude
-			if magnitude > maxMagnitude {
-				maxMagnitude = magnitude
-			}
-			dimensions++
-		}
-	}
-
-	avgMagnitude := totalMagnitude / float32(dimensions)
-	confidence := float32(math.Min(float64(avgMagnitude/maxMagnitude), 1.0))
-
-	// Generate short answer based on latent state characteristics
-	if confidence > 0.7 {
-		return fmt.Sprintf("High-confidence latent solution: optimized approach converges to ε=%.3f with %d latent dimensions.",
-			avgMagnitude, len(refined)), confidence
-	} else if confidence > 0.4 {
-		return fmt.Sprintf("Medium-confidence solution: latent analysis suggests %d-dimensional optimization with convergence radius %.3f.",
-			len(refined), avgMagnitude), confidence
-	} else {
-		return "Low-confidence solution: latent state requires further refinement.", confidence
-	}
-}
-
 // LatentDynamics implements simple planning rollouts in latent space
 type LatentDynamics struct {
-	perceiver *PerceiverLite
+	perceiver *latent.PerceiverLite
 	steps     int // Number of rollout steps
 }
 
 // NewLatentDynamics creates a new latent dynamics module
-func NewLatentDynamics(perceiver *PerceiverLite, rolloutSteps int) *LatentDynamics {
+func NewLatentDynamics(perceiver *latent.PerceiverLite, rolloutSteps int) *LatentDynamics {
 	if rolloutSteps <= 0 {
 		rolloutSteps = 3 // Default short rollout
 	}
@@ -316,22 +183,74 @@ func copyState(state [][]float32) [][]float32 {
 	return copied
 }
 
+func loadModelRunnerFromEnv(perceiver *latent.PerceiverLite) (latent.ModelRunner, error) {
+	modelPath := os.Getenv("WORKER_MICRO_LATENT_MODEL")
+	if modelPath == "" {
+		modelPath = os.Getenv("LATENT_MODEL_PATH")
+	}
+	decodePath := os.Getenv("WORKER_MICRO_LATENT_DECODE_MODEL")
+	if decodePath == "" {
+		decodePath = os.Getenv("LATENT_DECODE_MODEL_PATH")
+	}
+	if modelPath == "" {
+		return nil, latent.ErrModelNotConfigured
+	}
+
+	opts := latent.RunnerOptions{
+		RefineModelPath:         modelPath,
+		DecodeModelPath:         decodePath,
+		LatentSize:              perceiver.LatentSize(),
+		VectorDim:               perceiver.VectorDim(),
+		PanelInputName:          os.Getenv("LATENT_MODEL_PANEL_INPUT"),
+		LatentOutputName:        os.Getenv("LATENT_MODEL_LATENT_OUTPUT"),
+		DecodeLatentInputName:   os.Getenv("LATENT_MODEL_DECODE_INPUT"),
+		DecodeQuestionInputName: os.Getenv("LATENT_MODEL_DECODE_QUESTION"),
+		DecodeOutputName:        os.Getenv("LATENT_MODEL_DECODE_OUTPUT"),
+		Provider:                os.Getenv("LATENT_MODEL_PROVIDER"),
+	}
+	if v := os.Getenv("LATENT_MODEL_THREADS"); v != "" {
+		if threads, err := strconv.Atoi(v); err == nil && threads > 0 {
+			opts.Threads = threads
+		}
+	}
+	if v := os.Getenv("LATENT_MODEL_LATENT_SIZE"); v != "" {
+		if latentSize, err := strconv.Atoi(v); err == nil && latentSize > 0 {
+			opts.LatentSize = latentSize
+		}
+	}
+	if v := os.Getenv("LATENT_MODEL_VECTOR_DIM"); v != "" {
+		if dim, err := strconv.Atoi(v); err == nil && dim > 0 {
+			opts.VectorDim = dim
+		}
+	}
+
+	runner, err := latent.LoadModelRunner(opts)
+	if err != nil {
+		return nil, err
+	}
+	return runner, nil
+}
+
 // MicroOperations handles all Perceiver-lite latent operations
 type MicroOperations struct {
-	perceiver    *PerceiverLite
+	fallback     *latent.PerceiverLite
 	dynamics     *LatentDynamics
 	latentClient pb.LatentPanelOpsClient
+	runner       latent.ModelRunner
 }
 
 // NewMicroOperations creates a new micro operations handler
-func NewMicroOperations(latentClient pb.LatentPanelOpsClient) *MicroOperations {
-	perceiver := NewPerceiverLite(32, 256) // Fixed size for bounded computation
+func NewMicroOperations(latentClient pb.LatentPanelOpsClient, perceiver *latent.PerceiverLite, runner latent.ModelRunner) *MicroOperations {
+	if perceiver == nil {
+		perceiver = latent.NewPerceiverLite(32, 256) // default bounded configuration
+	}
 	dynamics := NewLatentDynamics(perceiver, 3)
 
 	return &MicroOperations{
-		perceiver:    perceiver,
+		fallback:     perceiver,
 		dynamics:     dynamics,
 		latentClient: latentClient,
+		runner:       runner,
 	}
 }
 
@@ -339,12 +258,7 @@ func NewMicroOperations(latentClient pb.LatentPanelOpsClient) *MicroOperations {
 func (mo *MicroOperations) PerceiverRefine(ctx context.Context, job MicroJob) (*MicroResult, error) {
 	start := time.Now()
 
-	// Get latent panel from latent reasoner service
-	exportReq := &pb.ExportRequest{
-		SessionId:       job.SessionID,
-		IncludeMetadata: true,
-	}
-
+	exportReq := &pb.ExportRequest{SessionId: job.SessionID, IncludeMetadata: true}
 	exportResp, err := mo.latentClient.Export(ctx, exportReq)
 	if err != nil {
 		return &MicroResult{
@@ -354,24 +268,46 @@ func (mo *MicroOperations) PerceiverRefine(ctx context.Context, job MicroJob) (*
 		}, err
 	}
 
-	// Convert panel vectors for Perceiver-lite processing
 	inputVectors := make([][]float32, len(exportResp.Vectors))
 	for i, vec := range exportResp.Vectors {
 		inputVectors[i] = vec.Values
 	}
 
-	// Process through Perceiver-lite
-	refined, err := mo.perceiver.Refine(inputVectors)
-	if err != nil {
-		return &MicroResult{
-			Success:  false,
-			Error:    fmt.Sprintf("perceiver refinement failed: %v", err),
-			Duration: time.Since(start).Nanoseconds(),
-		}, err
+	var (
+		refined    [][]float32
+		provider   = "fallback"
+		confidence = float32(0.8)
+	)
+
+	if mo.runner != nil {
+		inferenceStart := time.Now()
+		if result, runErr := mo.runner.Refine(ctx, inputVectors); runErr != nil {
+			logging.Logger.Sugar().Warnf("PerceiverRefine runner failed: %v; falling back to heuristic", runErr)
+			latent.RecordReasoningFallback("refine")
+		} else if len(result) > 0 {
+			refined = result
+			provider = "onnx"
+			confidence = 0.92
+			latent.RecordReasoningSuccess("refine", time.Since(inferenceStart))
+		}
 	}
 
-	logging.Logger.Sugar().Infof("PerceiverRefine: session=%s input=%d refined=%d latency=%v",
-		job.SessionID, len(inputVectors), len(refined), time.Since(start))
+	if len(refined) == 0 {
+		refined, err = mo.fallback.Refine(inputVectors)
+		if err != nil {
+			return &MicroResult{
+				Success:  false,
+				Error:    fmt.Sprintf("perceiver refinement failed: %v", err),
+				Duration: time.Since(start).Nanoseconds(),
+			}, err
+		}
+		if mo.runner != nil {
+			latent.RecordReasoningFallback("refine")
+		}
+	}
+
+	logging.Logger.Sugar().Infof("PerceiverRefine: session=%s provider=%s input=%d refined=%d latency=%v",
+		job.SessionID, provider, len(inputVectors), len(refined), time.Since(start))
 
 	return &MicroResult{
 		JobID:     job.JobID,
@@ -381,10 +317,11 @@ func (mo *MicroOperations) PerceiverRefine(ctx context.Context, job MicroJob) (*
 		Result: map[string]interface{}{
 			"input_vectors":   len(inputVectors),
 			"refined_vectors": len(refined),
-			"latent_array":    mo.perceiver.latentSize,
+			"latent_array":    mo.fallback.LatentSize(),
+			"provider":        provider,
 		},
 		Duration:   time.Since(start).Nanoseconds(),
-		Confidence: 0.8, // High confidence for Perceiver-lite
+		Confidence: confidence,
 		Timestamp:  time.Now(),
 	}, nil
 }
@@ -414,11 +351,42 @@ func (mo *MicroOperations) LatentDecode(ctx context.Context, job MicroJob) (*Mic
 		refinedVectors[i] = vec.Values
 	}
 
-	// Generate short answer via Perceiver-lite decode
-	shortAnswer, confidence := mo.perceiver.Decode(refinedVectors, job.Question)
+	provider := "fallback"
+	shortAnswer := ""
+	confidence := float32(0)
 
-	logging.Logger.Sugar().Infof("LatentDecode: session=%s confidence=%.2f answer_length=%d latency=%v",
-		job.SessionID, confidence, len(shortAnswer), time.Since(start))
+	if mo.runner != nil {
+		inferenceStart := time.Now()
+		if answer, conf, runErr := mo.runner.Decode(ctx, refinedVectors, job.Question); runErr == nil && answer != "" {
+			shortAnswer = answer
+			if conf <= 0 {
+				confidence = 0.88
+			} else {
+				confidence = conf
+			}
+			provider = "onnx"
+			latent.RecordReasoningSuccess("decode", time.Since(inferenceStart))
+			latent.RecordConfidence(float64(confidence))
+		} else {
+			if errors.Is(runErr, latent.ErrDecodeUnavailable) {
+				logging.Logger.Sugar().Info("Latent decode unavailable in configured runner; using fallback decoder")
+			} else if runErr != nil {
+				logging.Logger.Sugar().Warnf("LatentDecode runner failed: %v; using fallback", runErr)
+				latent.RecordReasoningFallback("decode")
+			}
+		}
+	}
+
+	if shortAnswer == "" {
+		shortAnswer, confidence = mo.fallback.Decode(refinedVectors, job.Question)
+		latent.RecordConfidence(float64(confidence))
+		if mo.runner != nil {
+			latent.RecordReasoningFallback("decode")
+		}
+	}
+
+	logging.Logger.Sugar().Infof("LatentDecode: session=%s provider=%s confidence=%.2f answer_length=%d latency=%v",
+		job.SessionID, provider, confidence, len(shortAnswer), time.Since(start))
 
 	return &MicroResult{
 		JobID:       job.JobID,
@@ -429,6 +397,7 @@ func (mo *MicroOperations) LatentDecode(ctx context.Context, job MicroJob) (*Mic
 		Result: map[string]interface{}{
 			"answer_length": len(shortAnswer),
 			"confidence":    confidence,
+			"provider":      provider,
 		},
 		Duration:   time.Since(start).Nanoseconds(),
 		Confidence: confidence,
@@ -592,8 +561,24 @@ func RunE() error {
 
 	latentClient := pb.NewLatentPanelOpsClient(latentConn)
 
+	perceiver := latent.NewPerceiverLite(32, 256)
+	runner, runnerErr := loadModelRunnerFromEnv(perceiver)
+	if runnerErr != nil {
+		switch {
+		case errors.Is(runnerErr, latent.ErrModelNotConfigured):
+			logging.Logger.Sugar().Info("No latent model configured; defaulting to Perceiver-lite fallback")
+		case errors.Is(runnerErr, latent.ErrModelNotAvailable):
+			logging.Logger.Sugar().Info("Binary built without ONNX support; defaulting to Perceiver-lite fallback")
+		default:
+			logging.Logger.Sugar().Warnf("Failed to load latent model runner: %v", runnerErr)
+		}
+		runner = nil
+	} else if runner != nil {
+		defer runner.Close()
+	}
+
 	// Initialize micro operations with latent client
-	microOps = NewMicroOperations(latentClient)
+	microOps = NewMicroOperations(latentClient, perceiver, runner)
 
 	opt := simpleworker.Options{
 		Name:         workerName(),

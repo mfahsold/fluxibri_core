@@ -1,7 +1,7 @@
 ---
 title: "Latent Space Computing (LSC)"
 summary: Implementation guide for continuous latent reasoning across pico→micro→big workers and the latent reasoner.
-updated: 2025-10-02
+updated: 2025-10-03
 ---
 
 # Latent Space Computing (LSC) - Complete Implementation Guide
@@ -348,6 +348,35 @@ curl http://localhost:9090/metrics | grep latent
 # Check session statistics
 # Access via orchestrator debug endpoints
 ```
+
+## Implementation Plan
+
+### Phase 1 – Model Selection
+- Standardise on the public Perceiver IO checkpoint (`deepmind/language-perceiver`) as the interim latent reasoning model; prefer ONNX exports for portability and optional GGUF conversion if llama.cpp integration becomes desirable.
+- Track alternative options (Meta Coconut, in-house mini-perceiver, autoencoder) and document evaluation criteria so replacements can be swapped in without refactoring the pipeline.
+
+### Phase 2 – Model Distribution and Configuration
+- Add `scripts/download_latent_models.sh` that pulls the selected checkpoint into `models/latent/perceiver/` via `hf download`, validate checksums, and ensure the folder is ignored by Git.
+- Extend Quickstart (`./scripts/quickstart.sh`) and container images to invoke the download script when latent reasoning is enabled, and surface `WORKER_MICRO_LATENT_MODEL=models/latent/perceiver/model.onnx` (plus GPU flags) in `.env`, `.env.local`, and Dev Container defaults.
+- Update documentation (`README.md`, environment guides) with the new setup steps so contributors understand how to hydrate the weights.
+
+### Phase 3 – Runtime Integration
+- Introduce `pkg/latent/modelrunner.go` to encapsulate ONNX Runtime session creation, execution options, and GPU provider toggles; expose helpers such as `RunRefine` (panel vectors → latent plan) and `RunDecode` (latent plan → short answer text).
+- Replace the placeholder logic in `cmd/worker_micro` with calls into the model runner, projecting panel vectors to the required dimensionality (e.g., Johnson–Lindenstrauss) before inference and capturing both CPU and CUDA execution paths via env flags.
+- Keep `cmd/latentreasoner` largely unchanged but ensure its configuration surfaces the model path so the orchestrator can coordinate the latent flow end to end.
+
+### Phase 4 – Optional Training Pipeline
+- If no satisfactory checkpoint exists, record latent traces (panel vectors, prompts, expected short answers) and train a compact model (mini-perceiver or MLP) with teacher forcing, exporting to ONNX/INT8 once accuracy targets are met.
+- Calibrate any confidence scores post-training so the orchestrator can decide when to fallback to classical CoT without manual thresholds.
+
+### Phase 5 – Testing and Observability
+- Add `tests/latent_integration_test.go` to spin up an embedded latentreasoner plus micro worker, assert that `PerceiverRefine` and `LatentDecode` return non-empty answers, and cover error paths such as missing panels or dimension mismatches.
+- Extend Prometheus instrumentation in `pkg/latent/metrics.go` for latency histograms, invocation counters, and confidence tracking; wire measurements into the worker and orchestrator code paths.
+- Benchmark representative workloads (e.g., GSM8k) to confirm the 100–500 ms latency target and document regression thresholds for CI alerts.
+
+### Phase 6 – Documentation and Rollout
+- Refresh `docs/technical/concepts/Latent_Space_Computing.md` (this page) and related guides with model specs (latent size, embed dim, expected output tokens) and environment knobs so Ops can audit deployments quickly.
+- Note the interim model strategy and swap procedure, plan the handover to future Coconut-style checkpoints, and log changes in `CHANGELOG.md` (mentioning `AGENTS.md`) to keep the release notes aligned with the canonical guidelines.
 
 ## Future Enhancements
 

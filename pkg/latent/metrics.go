@@ -1,6 +1,8 @@
 package latent
 
 import (
+	"time"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
@@ -66,6 +68,39 @@ var (
 			Buckets: prometheus.ExponentialBuckets(0.00001, 2, 10), // 10us to 5ms
 		},
 	)
+
+	latentReasoningTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "fluxibri_latent_reasoning_total",
+			Help: "Latent reasoning operations executed by the micro worker",
+		},
+		[]string{"operation"},
+	)
+
+	latentReasoningFallbackTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "fluxibri_latent_reasoning_fallback_total",
+			Help: "Latent reasoning operations that fell back to the heuristic runner",
+		},
+		[]string{"operation"},
+	)
+
+	latentInferenceLatencySeconds = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "fluxibri_latent_inference_latency_seconds",
+			Help:    "Latency of latent model inference",
+			Buckets: prometheus.ExponentialBuckets(0.0005, 2, 12), // 0.5ms → ~2s
+		},
+		[]string{"operation"},
+	)
+
+	latentConfidenceScore = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "fluxibri_latent_confidence_score",
+			Help:    "Confidence scores reported by latent decoding",
+			Buckets: []float64{0.0, 0.25, 0.5, 0.75, 0.9, 0.95, 1.0},
+		},
+	)
 )
 
 // instrumentAdd increments the "add" operation counter and updates panel size metric.
@@ -99,4 +134,20 @@ func instrumentCacheStats(size int, hitRate float64) {
 // instrumentEviction increments the eviction counter.
 func instrumentEviction() {
 	latentCacheEvictionsTotal.Inc()
+}
+
+// RecordReasoningSuccess tracks a latent reasoning invocation and its latency.
+func RecordReasoningSuccess(operation string, duration time.Duration) {
+	latentReasoningTotal.WithLabelValues(operation).Inc()
+	latentInferenceLatencySeconds.WithLabelValues(operation).Observe(duration.Seconds())
+}
+
+// RecordReasoningFallback increments the fallback counter for the operation.
+func RecordReasoningFallback(operation string) {
+	latentReasoningFallbackTotal.WithLabelValues(operation).Inc()
+}
+
+// RecordConfidence logs the decode confidence histogram.
+func RecordConfidence(confidence float64) {
+	latentConfidenceScore.Observe(confidence)
 }

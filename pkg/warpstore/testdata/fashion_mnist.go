@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 package testdata
-// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
-// SPDX-License-Identifier: AGPL-3.0-or-later
-
-package testdata
 
 import (
 	"compress/gzip"
@@ -28,9 +24,10 @@ type FashionMNISTDataset struct {
 // LoadFashionMNIST loads Fashion-MNIST dataset from IDX files.
 //
 // Expected directory structure:
-//   fashion_mnist_path/
-//     train-images-idx3-ubyte.gz  # 60k training images (28×28 = 784D)
-//     t10k-images-idx3-ubyte.gz   # 10k test images
+//
+//	fashion_mnist_path/
+//	  train-images-idx3-ubyte.gz  # 60k training images (28×28 = 784D)
+//	  t10k-images-idx3-ubyte.gz   # 10k test images
 //
 // File format: IDX (same as MNIST)
 //   - Magic number: 0x00000803 (images)
@@ -38,8 +35,9 @@ type FashionMNISTDataset struct {
 //   - Data: uint8 pixels [0-255]
 //
 // To download:
-//   wget https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion/train-images-idx3-ubyte.gz
-//   wget https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion/t10k-images-idx3-ubyte.gz
+//
+//	wget https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion/train-images-idx3-ubyte.gz
+//	wget https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion/t10k-images-idx3-ubyte.gz
 //
 // Vectors are normalized to [0,1] float32 range.
 func LoadFashionMNIST(basePath string) (*FashionMNISTDataset, error) {

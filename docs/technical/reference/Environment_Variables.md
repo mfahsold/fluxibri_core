@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-01
+updated: 2025-10-03
 ---
 
 # Environment Variable Reference
@@ -330,6 +330,29 @@ LATENT_MAX_LAYER=31               # Last steering layer
 # Model Dimensions (must match your model)
 LATENT_HIDDEN_SIZE=4096           # 7B: 4096, 13B: 5120, 70B: 8192
 LATENT_MAX_LAYERS=32              # 7B: 32, 13B: 40, 70B: 80
+```
+
+### Latent Model Runner (worker_micro)
+
+```bash
+# Hugging Face repository and download target
+LATENT_MODEL_REPO=deepmind/language-perceiver
+LATENT_MODEL_PATH=${MODEL_CACHE}/latent/perceiver/model.onnx
+WORKER_MICRO_LATENT_MODEL=${LATENT_MODEL_PATH}
+LATENT_DECODE_MODEL_PATH=
+
+# Runtime configuration
+LATENT_MODEL_PROVIDER=cpu          # cpu|cuda|tensorrt (requires matching build)
+LATENT_MODEL_THREADS=0             # override intra-op threads (0 = runtime default)
+LATENT_MODEL_LATENT_SIZE=32        # expected latent array length from the model
+LATENT_MODEL_VECTOR_DIM=256        # input vector dimension expected by the model
+
+# Tensor names (override when your ONNX graph differs from defaults)
+LATENT_MODEL_PANEL_INPUT=panel
+LATENT_MODEL_LATENT_OUTPUT=latent
+LATENT_MODEL_DECODE_INPUT=latent
+LATENT_MODEL_DECODE_OUTPUT=short_answer
+LATENT_MODEL_DECODE_QUESTION=      # optional question tensor name
 ```
 
 ### Debug & Monitoring
