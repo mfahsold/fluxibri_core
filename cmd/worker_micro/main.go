@@ -183,7 +183,23 @@ func copyState(state [][]float32) [][]float32 {
 	return copied
 }
 
-func loadModelRunnerFromEnv(perceiver *latent.PerceiverLite) (latent.ModelRunner, error) {
+func latentConfigFromEnv(defaultLatentSize, defaultVectorDim int) (int, int) {
+	latentSize := defaultLatentSize
+	vectorDim := defaultVectorDim
+	if v := os.Getenv("LATENT_MODEL_LATENT_SIZE"); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+			latentSize = parsed
+		}
+	}
+	if v := os.Getenv("LATENT_MODEL_VECTOR_DIM"); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+			vectorDim = parsed
+		}
+	}
+	return latentSize, vectorDim
+}
+
+func loadModelRunnerFromEnv(latentSize, vectorDim int) (latent.ModelRunner, latent.RunnerOptions, error) {
 	modelPath := os.Getenv("WORKER_MICRO_LATENT_MODEL")
 	if modelPath == "" {
 		modelPath = os.Getenv("LATENT_MODEL_PATH")
@@ -192,15 +208,12 @@ func loadModelRunnerFromEnv(perceiver *latent.PerceiverLite) (latent.ModelRunner
 	if decodePath == "" {
 		decodePath = os.Getenv("LATENT_DECODE_MODEL_PATH")
 	}
-	if modelPath == "" {
-		return nil, latent.ErrModelNotConfigured
-	}
 
 	opts := latent.RunnerOptions{
 		RefineModelPath:         modelPath,
 		DecodeModelPath:         decodePath,
-		LatentSize:              perceiver.LatentSize(),
-		VectorDim:               perceiver.VectorDim(),
+		LatentSize:              latentSize,
+		VectorDim:               vectorDim,
 		PanelInputName:          os.Getenv("LATENT_MODEL_PANEL_INPUT"),
 		LatentOutputName:        os.Getenv("LATENT_MODEL_LATENT_OUTPUT"),
 		DecodeLatentInputName:   os.Getenv("LATENT_MODEL_DECODE_INPUT"),
@@ -213,22 +226,16 @@ func loadModelRunnerFromEnv(perceiver *latent.PerceiverLite) (latent.ModelRunner
 			opts.Threads = threads
 		}
 	}
-	if v := os.Getenv("LATENT_MODEL_LATENT_SIZE"); v != "" {
-		if latentSize, err := strconv.Atoi(v); err == nil && latentSize > 0 {
-			opts.LatentSize = latentSize
-		}
-	}
-	if v := os.Getenv("LATENT_MODEL_VECTOR_DIM"); v != "" {
-		if dim, err := strconv.Atoi(v); err == nil && dim > 0 {
-			opts.VectorDim = dim
-		}
+
+	if opts.RefineModelPath == "" {
+		return nil, opts, latent.ErrModelNotConfigured
 	}
 
 	runner, err := latent.LoadModelRunner(opts)
 	if err != nil {
-		return nil, err
+		return nil, opts, err
 	}
-	return runner, nil
+	return runner, opts, nil
 }
 
 // MicroOperations handles all Perceiver-lite latent operations
@@ -237,20 +244,25 @@ type MicroOperations struct {
 	dynamics     *LatentDynamics
 	latentClient pb.LatentPanelOpsClient
 	runner       latent.ModelRunner
+	vectorDim    int
 }
 
 // NewMicroOperations creates a new micro operations handler
-func NewMicroOperations(latentClient pb.LatentPanelOpsClient, perceiver *latent.PerceiverLite, runner latent.ModelRunner) *MicroOperations {
+func NewMicroOperations(latentClient pb.LatentPanelOpsClient, perceiver *latent.PerceiverLite, runner latent.ModelRunner, vectorDim int) *MicroOperations {
 	if perceiver == nil {
 		perceiver = latent.NewPerceiverLite(32, 256) // default bounded configuration
 	}
 	dynamics := NewLatentDynamics(perceiver, 3)
+	if vectorDim <= 0 {
+		vectorDim = perceiver.VectorDim()
+	}
 
 	return &MicroOperations{
 		fallback:     perceiver,
 		dynamics:     dynamics,
 		latentClient: latentClient,
 		runner:       runner,
+		vectorDim:    vectorDim,
 	}
 }
 
@@ -271,6 +283,20 @@ func (mo *MicroOperations) PerceiverRefine(ctx context.Context, job MicroJob) (*
 	inputVectors := make([][]float32, len(exportResp.Vectors))
 	for i, vec := range exportResp.Vectors {
 		inputVectors[i] = vec.Values
+	}
+
+	if len(inputVectors) > 0 && mo.vectorDim > 0 {
+		if len(inputVectors[0]) != mo.vectorDim {
+			projected, projErr := latent.ProjectVectors(inputVectors, mo.vectorDim)
+			if projErr != nil {
+				return &MicroResult{
+					Success:  false,
+					Error:    fmt.Sprintf("projection failed: %v", projErr),
+					Duration: time.Since(start).Nanoseconds(),
+				}, projErr
+			}
+			inputVectors = projected
+		}
 	}
 
 	var (
@@ -349,6 +375,20 @@ func (mo *MicroOperations) LatentDecode(ctx context.Context, job MicroJob) (*Mic
 	refinedVectors := make([][]float32, len(exportResp.Vectors))
 	for i, vec := range exportResp.Vectors {
 		refinedVectors[i] = vec.Values
+	}
+
+	if len(refinedVectors) > 0 && mo.vectorDim > 0 {
+		if len(refinedVectors[0]) != mo.vectorDim {
+			projected, projErr := latent.ProjectVectors(refinedVectors, mo.vectorDim)
+			if projErr != nil {
+				return &MicroResult{
+					Success:  false,
+					Error:    fmt.Sprintf("projection failed: %v", projErr),
+					Duration: time.Since(start).Nanoseconds(),
+				}, projErr
+			}
+			refinedVectors = projected
+		}
 	}
 
 	provider := "fallback"
@@ -560,9 +600,9 @@ func RunE() error {
 	defer latentConn.Close()
 
 	latentClient := pb.NewLatentPanelOpsClient(latentConn)
-
-	perceiver := latent.NewPerceiverLite(32, 256)
-	runner, runnerErr := loadModelRunnerFromEnv(perceiver)
+	latentSize, vectorDim := latentConfigFromEnv(32, 256)
+	perceiver := latent.NewPerceiverLite(latentSize, vectorDim)
+	runner, runnerOpts, runnerErr := loadModelRunnerFromEnv(latentSize, vectorDim)
 	if runnerErr != nil {
 		switch {
 		case errors.Is(runnerErr, latent.ErrModelNotConfigured):
@@ -575,10 +615,15 @@ func RunE() error {
 		runner = nil
 	} else if runner != nil {
 		defer runner.Close()
+		vectorDim = runnerOpts.VectorDim
+		latentSize = runnerOpts.LatentSize
+	}
+	if perceiver.VectorDim() != vectorDim || perceiver.LatentSize() != latentSize {
+		perceiver = latent.NewPerceiverLite(latentSize, vectorDim)
 	}
 
 	// Initialize micro operations with latent client
-	microOps = NewMicroOperations(latentClient, perceiver, runner)
+	microOps = NewMicroOperations(latentClient, perceiver, runner, vectorDim)
 
 	opt := simpleworker.Options{
 		Name:         workerName(),

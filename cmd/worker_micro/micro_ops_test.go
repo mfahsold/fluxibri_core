@@ -78,7 +78,7 @@ func TestMicroOperationsUsesRunner(t *testing.T) {
 		decodeAnswer: "runner answer",
 		decodeConf:   0.91,
 	}
-	mo := NewMicroOperations(client, perceiver, runner)
+	mo := NewMicroOperations(client, perceiver, runner, perceiver.VectorDim())
 
 	res, err := mo.PerceiverRefine(context.Background(), MicroJob{SessionID: "s", Operation: "perceiver_refine"})
 	if err != nil {
@@ -118,7 +118,7 @@ func TestMicroOperationsFallbackOnRunnerFailure(t *testing.T) {
 		decodeErr:  errors.New("decode panic"),
 		decodeConf: 0,
 	}
-	mo := NewMicroOperations(client, perceiver, runner)
+	mo := NewMicroOperations(client, perceiver, runner, perceiver.VectorDim())
 
 	res, err := mo.PerceiverRefine(context.Background(), MicroJob{SessionID: "s", Operation: "perceiver_refine"})
 	if err != nil {

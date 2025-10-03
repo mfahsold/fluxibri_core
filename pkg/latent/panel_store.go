@@ -223,6 +223,47 @@ func (p *LatentPanel) Project(targetDim int) (*LatentPanel, error) {
 	return projected, nil
 }
 
+// ProjectVectors applies a Johnson-Lindenstrauss random projection to a slice of
+// vectors without requiring a LatentPanel instance. The returned slice contains
+// freshly allocated vectors with the requested dimensionality.
+func ProjectVectors(vectors [][]float32, targetDim int) ([][]float32, error) {
+	if len(vectors) == 0 {
+		return nil, ErrEmptyPanel
+	}
+	sourceDim := len(vectors[0])
+	if targetDim < 1 || targetDim > sourceDim {
+		return nil, fmt.Errorf("invalid target dimension: %d (must be 1-%d)", targetDim, sourceDim)
+	}
+	for i, v := range vectors {
+		if len(v) != sourceDim {
+			return nil, fmt.Errorf("%w: vector %d has dimension %d (expected %d)", ErrDimensionMatch, i, len(v), sourceDim)
+		}
+	}
+	if targetDim == sourceDim {
+		out := make([][]float32, len(vectors))
+		for i, v := range vectors {
+			row := make([]float32, sourceDim)
+			copy(row, v)
+			out[i] = row
+		}
+		return out, nil
+	}
+
+	instrumentProject()
+	projMatrix := jlProjectionMatrix(sourceDim, targetDim)
+	projected := make([][]float32, len(vectors))
+	for i, v := range vectors {
+		row := make([]float32, targetDim)
+		for j := 0; j < targetDim; j++ {
+			for k, val := range v {
+				row[j] += val * projMatrix[k][j]
+			}
+		}
+		projected[i] = row
+	}
+	return projected, nil
+}
+
 // kmeans performs a very small k-means on vectors and returns k centroids.
 // It uses k-means++ init and a fixed number of iterations for speed.
 func kmeans(vectors [][]float32, k, iters int) [][]float32 {

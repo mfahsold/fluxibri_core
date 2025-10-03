@@ -239,6 +239,45 @@ var (
 		Help: "Count of adaptive tau adjustments grouped by energy mode and direction",
 	}, []string{"energy_mode", "direction"})
 
+	// Phase 4: Hybrid refinement metrics (two-stage PQ → YCbCr)
+	WarpHybridRefinePQStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_hybrid_refine_pq_stage_duration_seconds",
+		Help:    "Latency of stage 1 PQ filtering by energy mode",
+		Buckets: []float64{0.000001, 0.000005, 0.00001, 0.00005, 0.0001, 0.0005, 0.001}, // 1µs to 1ms
+	}, []string{"energy_mode"})
+	WarpHybridRefineYCbCrStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_hybrid_refine_ycbcr_stage_duration_seconds",
+		Help:    "Latency of stage 2 YCbCr refinement by energy mode",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01}, // 10µs to 10ms
+	}, []string{"energy_mode"})
+	WarpHybridRefineTotalDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_hybrid_refine_total_duration_seconds",
+		Help:    "End-to-end latency of hybrid refinement by energy mode",
+		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01}, // 10µs to 10ms
+	}, []string{"energy_mode"})
+	WarpHybridRefineCandidatesInput = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_hybrid_refine_candidates_input",
+		Help:    "Number of input candidates to hybrid refinement",
+		Buckets: []float64{10, 50, 100, 200, 500, 1000, 2000, 5000},
+	}, []string{"energy_mode"})
+	WarpHybridRefineCandidatesIntermediate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "warp_hybrid_refine_candidates_intermediate",
+		Help:    "Number of candidates after stage 1 PQ filtering (N = k × multiplier)",
+		Buckets: []float64{10, 50, 100, 200, 500, 1000, 2000},
+	}, []string{"energy_mode"})
+	WarpHybridRefineGPUDecodesSaved = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_hybrid_refine_gpu_decodes_saved_total",
+		Help: "Number of GPU decodes saved by PQ filtering (inputCandidates - intermediateCandidates)",
+	}, []string{"energy_mode"})
+	WarpHybridRefineRecallAtK = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_hybrid_refine_recall_at_k",
+		Help: "Measured recall@k for hybrid refinement vs baseline",
+	}, []string{"k", "energy_mode"})
+	WarpHybridRefineStrategySelected = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_hybrid_refine_strategy_selected_total",
+		Help: "Count of refinement strategy selections (hybrid/ycbcr/pq_only)",
+	}, []string{"strategy", "energy_mode"})
+
 	// Latent reasoning benchmarks (latent vs classic) — used by evaluation harness
 	LatentBenchTokens = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "latent_benchmark_tokens",
@@ -552,6 +591,14 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpGPURefineDuration,
 			WarpGPURefineFallbacks,
 			WarpTauAdjust,
+			WarpHybridRefinePQStageDuration,
+			WarpHybridRefineYCbCrStageDuration,
+			WarpHybridRefineTotalDuration,
+			WarpHybridRefineCandidatesInput,
+			WarpHybridRefineCandidatesIntermediate,
+			WarpHybridRefineGPUDecodesSaved,
+			WarpHybridRefineRecallAtK,
+			WarpHybridRefineStrategySelected,
 			LatentBenchTokens,
 			LatentBenchLatency,
 			LatentBenchEnergy,
