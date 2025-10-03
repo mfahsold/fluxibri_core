@@ -24,6 +24,7 @@ all: deps check-llama bindings build-only test-only
         clean clean-root clean-all \
         deps check-llama check-prereqs update-llama \
         tui tui-quick tui-preflight devstack bootstrap doctor \
+        export-latent-model \
         proto help
 #
 # Quick Reference:
@@ -255,10 +256,6 @@ check-llama:
 check-prereqs:
 	bash scripts/check_prereqs.sh
 
-# Deprecated: use deps instead
-update-llama:
-	echo "update-llama target removed" >&2
-
 # ==============================================================================
 # Development Workflow
 # ==============================================================================
@@ -294,6 +291,28 @@ bootstrap:
 # Alias for bootstrap
 doctor:
 	./scripts/doctor.sh
+
+# ==============================================================================
+# Model Management
+# ==============================================================================
+
+# Export Perceiver model from PyTorch to ONNX for latent reasoning
+export-latent-model:
+	@echo "Exporting Perceiver model to ONNX..."
+	@if [ ! -x scripts/export_perceiver_onnx.py ]; then \
+		echo "ERROR: Export script not found or not executable: scripts/export_perceiver_onnx.py"; \
+		exit 1; \
+	fi
+	@if ! command -v python3 >/dev/null 2>&1; then \
+		echo "ERROR: python3 not found. Install Python 3 to continue."; \
+		exit 1; \
+	fi
+	@if ! python3 -c "import torch" 2>/dev/null; then \
+		echo "ERROR: PyTorch not installed."; \
+		echo "Install dependencies: pip install torch transformers onnx onnxruntime huggingface-hub"; \
+		exit 1; \
+	fi
+	python3 scripts/export_perceiver_onnx.py --quantize --validate
 
 # ==============================================================================
 # Code Generation

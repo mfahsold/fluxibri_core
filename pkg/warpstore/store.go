@@ -163,6 +163,62 @@ func (s *Store) currentEnergyModeLabel() string {
 	return mode
 }
 
+// PQEnabled reports whether the store has Product Quantization codes available
+// for refinement. Legacy integration tests still depend on this accessor even
+// though the internal representation moved to pqRefiner+pqCodes.
+func (s *Store) PQEnabled() bool {
+	if s == nil {
+		return false
+	}
+	return s.pqRefiner != nil && len(s.pqCodes) > 0
+}
+
+// RefinementMode exposes the current refinement strategy in a coarse string
+// form so older tests and telemetry hooks keep working during the Phase 5
+// roll-out. Returned values match historical behaviour: "three_stage",
+// "hybrid", "pq", or "ycbcr".
+func (s *Store) RefinementMode() string {
+	if s == nil {
+		return ""
+	}
+	switch {
+	case s.threeStageRefiner != nil:
+		return "three_stage"
+	case s.hybridRefiner != nil && s.pqRefiner != nil:
+		return "hybrid"
+	case s.pqRefiner != nil:
+		return "pq"
+	default:
+		return "ycbcr"
+	}
+}
+
+// PQStats returns lightweight statistics about the active PQ configuration.
+// The values are derived directly from the in-memory refiner and therefore do
+// not require the original OnlinePQ builder to be present.
+func (s *Store) PQStats() OnlinePQStats {
+	if s == nil || s.pqRefiner == nil {
+		return OnlinePQStats{}
+	}
+	stats := OnlinePQStats{
+		Dims:        s.pqRefiner.dims,
+		M:           s.pqRefiner.m,
+		K:           s.pqRefiner.k,
+		UseRotation: s.pqRefiner.useRotation,
+	}
+	// CodebookUpdates acts as a proxy for populated codebooks so callers can
+	// distinguish between empty snapshots and fully-initialised PQ state.
+	var populated int64
+	for i := range s.pqRefiner.codebooks {
+		if len(s.pqRefiner.codebooks[i]) > 0 {
+			populated++
+		}
+	}
+	stats.CodebookUpdates = populated
+	stats.UpdatesTotal = populated
+	return stats
+}
+
 func (s *Store) shouldUseGPU() bool {
 	if s == nil {
 		return false

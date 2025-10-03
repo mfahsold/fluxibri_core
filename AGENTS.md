@@ -1,7 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
-summary: Canonical rules for automated contributors (tests, docs, changelog)
-updated: 2025-09-28
+summary: Canonical rules for a- **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).tomated contributors (tests, docs, changelog)
+updated: 2025-10-03
 ---
 
 ## Repo Agent Guidelines
@@ -55,6 +55,15 @@ This document is the single source of truth for AI/LLM agents contributing to Fl
 ## Takeaway
 
 Document your changes, run tests and pre‑commit, and keep the changelog and backlog in sync. When in doubt, prefer small, scoped PRs with clear notes.
+
+## Integration Specifics
+
+- **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
+- **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
+- **Third-party code**: Never modify `third_party/`; propose upstream patches instead.
+- **Web Research**: Configure `SEARXNG_ENDPOINT` for SearxNG instance (default: https://searx.be/search) or `BRAVE_API_KEY` for Brave Search. Set `WEB_RESEARCH_ENABLED=1` and `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng` for fallback chain. Archive backends: `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp`.
+- **Reranking**: Use `RERANK_PROVIDER` env var: `overlap` (lightweight token overlap), `rrf` (Reciprocal Rank Fusion), `onnx` (cross-encoder), or `llama-server` (default, uses llama.cpp rerank endpoint). Enable with `RERANK_ENABLE=1`. Configure model: `RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2`.
+- **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1`. Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`.
 
 ## Start / Run (developer quick reference)
 

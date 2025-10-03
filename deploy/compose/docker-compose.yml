@@ -186,6 +186,21 @@ services:
       - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
 
+  latentreasoner:
+    profiles: ["controller", "single"]
+    image: ${REGISTRY:-localhost:5000}/fluxibri-latentreasoner:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go/latentreasoner.Dockerfile
+    container_name: latentreasoner
+    env_file:
+      - ../../.env
+    environment:
+      - LATENT_REASONER_PORT=${LATENT_REASONER_PORT:-9105}
+      - LATENT_REASONER_ADDR=0.0.0.0:9105
+    ports:
+      - "${LATENT_REASONER_PORT:-9105}:9105"
+
   go_worker_big:
     profiles: ["go"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-go-worker_big:${TAG:-latest}

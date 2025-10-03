@@ -216,6 +216,79 @@ download_missing_models_cli() {
   return $had_error
 }
 
+# Export PyTorch Perceiver model to ONNX for latent reasoning
+export_latent_model_onnx() {
+  local latent_path="${LATENT_MODEL_PATH:-}"
+  local latent_repo="${LATENT_MODEL_REPO:-deepmind/language-perceiver}"
+  local export_enabled="${LATENT_MODEL_EXPORT_ENABLED:-1}"
+  
+  # Skip if export disabled
+  if [[ "$export_enabled" != "1" ]]; then
+    return 0
+  fi
+  
+  # Skip if no latent model configured
+  if [[ -z "$latent_path" ]]; then
+    return 0
+  fi
+  
+  local expanded="${latent_path/#\~/$HOME}"
+  expanded="${expanded%/}"
+  
+  # Skip if ONNX model already exists
+  if [[ -s "$expanded" ]]; then
+    flux_log_debug "ONNX latent model exists: $expanded"
+    return 0
+  fi
+  
+  # Check if export script exists
+  local export_script="$repo_root/scripts/export_perceiver_onnx.py"
+  if [[ ! -x "$export_script" ]]; then
+    flux_log_warn "PyTorch→ONNX export script not found: $export_script"
+    flux_log_info "Using PerceiverLite CPU fallback (no ONNX model required)"
+    return 0
+  fi
+  
+  # Check if Python3 and PyTorch available
+  if ! command -v python3 >/dev/null 2>&1; then
+    flux_log_debug "python3 not found; skipping ONNX export (using PerceiverLite fallback)"
+    return 0
+  fi
+  
+  # Quick check for PyTorch availability
+  if ! python3 -c "import torch" 2>/dev/null; then
+    flux_log_debug "PyTorch not available; skipping ONNX export (using PerceiverLite fallback)"
+    flux_log_info "Install PyTorch to enable ONNX export: pip install torch transformers onnx onnxruntime huggingface-hub"
+    return 0
+  fi
+  
+  # Run export
+  flux_log_info "Exporting Perceiver model to ONNX (first-time setup, may take 2-3 minutes)..."
+  local latent_size="${LATENT_MODEL_LATENT_SIZE:-32}"
+  local vector_dim="${LATENT_MODEL_VECTOR_DIM:-256}"
+  
+  if "$export_script" \
+      --repo "$latent_repo" \
+      --output "$expanded" \
+      --latent-size "$latent_size" \
+      --vector-dim "$vector_dim" \
+      --quantize \
+      --validate; then
+    flux_log_info "✅ ONNX latent model exported: $expanded"
+    
+    # Extract SHA256 from export output and update .env.local
+    if [[ -f "$expanded" ]]; then
+      local sha256
+      sha256=$(sha256sum "$expanded" | awk '{print $1}')
+      ensure_env_local_var LATENT_MODEL_SHA256 "$sha256"
+      flux_log_info "SHA256 written to .env.local: $sha256"
+    fi
+  else
+    flux_log_warn "ONNX export failed; system will use PerceiverLite CPU fallback"
+    flux_log_info "Check dependencies: pip install torch transformers onnx onnxruntime huggingface-hub"
+  fi
+}
+
 ensure_models_with_fluxibri() {
   if (( model_repo_defined == 0 )); then
     return 0
@@ -645,6 +718,9 @@ maybe_download_models() {
     collect_model_requirements
     flux_log_warn "huggingface-cli reported download errors; inspect logs above."
   fi
+  
+  # Export latent model to ONNX if PyTorch available (after model downloads)
+  export_latent_model_onnx || true
 
   if (( ${#model_missing_paths[@]} )); then
     flux_log_warn "Some model files are still missing after download attempts; verify configuration or download manually with 'huggingface-cli download'."

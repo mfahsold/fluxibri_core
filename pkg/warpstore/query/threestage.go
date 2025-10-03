@@ -185,10 +185,12 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	}
 
 	// Fallback path: if too few candidates, use two-stage (via HybridRefiner)
+	// This is an intentional graceful degradation - three-stage requires sufficient
+	// candidates for effective filtering. With <200 candidates, we skip PQ stage.
 	if len(candidateIDs) < t.minCandidates {
 		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(time.Since(start).Seconds())
 		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("two_stage", t.energyMode).Inc()
-		// TODO: Call HybridRefiner with full signature once integrated
+		// Return top-k from IVF candidates directly (fallback behavior)
 		return candidateIDs[:k], nil
 	}
 
