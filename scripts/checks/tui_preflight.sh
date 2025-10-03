@@ -17,9 +17,18 @@ if [[ $# -gt 0 ]]; then
   case "$1" in
     -h|--help)
       cat <<'EOF'
-Usage: scripts/checks/tui_preflight.sh
+Usage: scripts/checks/tui_preflight.sh [--help]
 
 Verifies that required build artefacts exist before launching the Fluxibri TUI.
+Does not build indices by default.
+
+Environment:
+  PREFLIGHT_WARP_MODE=skip|auto|full   Control Warp-Core warmup (default: skip)
+    - skip: verify only (fast)
+    - auto: rebuild only when demo docs changed (hash stamp)
+    - full: rebuild context + Warp-Core (previous behaviour)
+  PREFLIGHT_WARP_INGEST=1              Also run incremental Warp ingest (rebuild) after auto context update
+
 Run './scripts/quickstart.sh --build-only' to (re)build artefacts when checks fail.
 EOF
       exit 0
@@ -77,11 +86,18 @@ fi
 
 flux_log_info "All prerequisites present. Launch './fluxibri up' to start the stack."
 
-# Optional: Warm a Warp-Core index so the first TUI run is snappy when CTX_STORE=warp
+#############################################
+# Optional Warp-Core warmup (configurable)
+#############################################
 store="${CTX_STORE:-}"
 store="${store,,}"
 if [[ "$store" == "warp" ]]; then
+  # Mode selection: skip (default), auto (only when docs change), full
+  PREFLIGHT_WARP_MODE="${PREFLIGHT_WARP_MODE:-${QUICKSTART_PREFLIGHT_WARP_MODE:-skip}}"
+  # Documents directory and stamp file
   doc_dir="${CTX_DOC_DIR:-context_builder/documents}"
+  stamp_file="$doc_dir/.docset.sha256"
+
   # Seed minimal docs if the directory is empty of .txt files
   if [[ ! -d "$doc_dir" ]] || ! find "$doc_dir" -maxdepth 1 -type f -name '*.txt' -print -quit | grep -q .; then
     flux_log_info "Seeding minimal context documents in $doc_dir"
@@ -90,34 +106,97 @@ if [[ "$store" == "warp" ]]; then
     printf '%s\n' "Keep your hummingbird's wings warm." >"$doc_dir/Usage_Tips.txt"
     printf '%s\n' "Fluxibri thrives on efficient energy." >"$doc_dir/Energy_Manifest.txt"
   fi
-  # Prefer gRPC embedding when configured. Otherwise, check HTTP endpoint reachability.
-  if [[ -n "${EMBED_GRPC_ADDR:-}" ]]; then
-    flux_log_info "Attempting Warp-Core warmup with gRPC embedding (${EMBED_GRPC_ADDR})"
-    if ! flux_run_step "Building Warp-Core index (preflight warmup, gRPC)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 EMBED_GRPC_ADDR="${EMBED_GRPC_ADDR}" go run -tags embed_grpc ./cmd/context_builder; then
-      flux_log_warn "Warp-Core warmup via gRPC failed; building context index without embedding"
-      flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+
+  # Helper: compute combined SHA256 over all .txt files (stable order)
+  compute_docset_hash() {
+    local dir="$1"
+    if [[ ! -d "$dir" ]]; then
+      printf 'EMPTY'
+      return 0
     fi
-  elif [[ -n "${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}" ]]; then
-    embed_ep="${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}"
-    embed_ok=0
-    if curl -fsS --max-time 2 "$embed_ep/healthz" >/dev/null 2>&1 || \
-       curl -fsS --max-time 2 "$embed_ep/health" >/dev/null 2>&1; then
-      embed_ok=1
-    else
-      payload='{"text":"ping"}'
-      if curl -fsS --max-time 2 -H 'Content-Type: application/json' \
-        -d "$payload" "$embed_ep/embed" >/dev/null 2>&1; then
-        embed_ok=1
+    # shellcheck disable=SC2010
+    # Use find + sort + sha256sum; tolerate no files
+    local tmp
+    tmp=$(mktemp)
+    find "$dir" -maxdepth 1 -type f -name '*.txt' -print0 | sort -z | xargs -0 -r sha256sum >"$tmp"
+    if [[ ! -s "$tmp" ]]; then
+      rm -f "$tmp"; printf 'EMPTY'; return 0
+    fi
+    local hash
+    hash=$(sha256sum "${tmp}" | awk '{print $1}')
+    rm -f "$tmp"
+    printf '%s' "$hash"
+  }
+
+  case "${PREFLIGHT_WARP_MODE}" in
+    skip|"")
+      flux_log_info "Skipping Warp-Core warmup (PREFLIGHT_WARP_MODE=skip)."
+      ;;
+    auto)
+      current_hash="$(compute_docset_hash "$doc_dir")"
+      previous_hash=""
+      if [[ -f "$stamp_file" ]]; then
+        previous_hash="$(cat "$stamp_file" 2>/dev/null || true)"
       fi
-    fi
-    if (( embed_ok )); then
-      flux_run_step "Building Warp-Core index (preflight warmup)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 go run ./cmd/context_builder || flux_log_warn "Warp-Core warmup failed; TUI will attempt on startup"
-    else
-      flux_log_warn "Warp embed endpoint unreachable ($embed_ep); warming index without embedding"
-      flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
-    fi
-  else
-    flux_log_info "No WARP_EMBED_ENDPOINT set; warming context index without embedding"
-    flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
-  fi
+      if [[ -n "$previous_hash" && "$previous_hash" == "$current_hash" ]]; then
+        flux_log_info "Doc set unchanged; skipping context update (auto)."
+      else
+        flux_log_info "Doc set changed; performing incremental context update (no Warp build)."
+        if flux_run_step "Updating context index (incremental)" env CTX_ONESHOT=1 CTX_INCREMENTAL=1 go run ./cmd/context_builder; then
+          # Optional: incremental Warp ingest (rebuild) behind flag
+          if [[ "${PREFLIGHT_WARP_INGEST:-}" == "1" ]]; then
+            flux_log_info "Running incremental Warp ingest (optional)"
+            flux_run_step "Rebuilding Warp store (incremental ingest)" env WARP_INGEST_REBUILD=1 go run ./cmd/warp_ingest --docs "$doc_dir" || flux_log_warn "Warp ingest failed; you can retry via 'go run ./cmd/warp_ingest --rebuild-warp'"
+          fi
+          # Update stamp on success of context update
+          current_hash="${current_hash:-$(compute_docset_hash "$doc_dir")}" 
+          if [[ -n "$current_hash" ]]; then
+            printf '%s' "$current_hash" >"$stamp_file" || true
+          fi
+        else
+          flux_log_warn "Context incremental update failed; skipping optional warp ingest"
+        fi
+      fi
+      ;;
+    full)
+      # Prefer gRPC embedding when configured. Otherwise, check HTTP endpoint reachability.
+      if [[ -n "${EMBED_GRPC_ADDR:-}" ]]; then
+        flux_log_info "Attempting Warp-Core warmup with gRPC embedding (${EMBED_GRPC_ADDR})"
+        if ! flux_run_step "Building Warp-Core index (preflight warmup, gRPC)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 EMBED_GRPC_ADDR="${EMBED_GRPC_ADDR}" go run -tags embed_grpc ./cmd/context_builder; then
+          flux_log_warn "Warp-Core warmup via gRPC failed; building context index without embedding"
+          flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+        fi
+      elif [[ -n "${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}" ]]; then
+        embed_ep="${WARP_EMBED_ENDPOINT:-${PHI_MINI_ENDPOINT:-}}"
+        embed_ok=0
+        if curl -fsS --max-time 2 "$embed_ep/healthz" >/dev/null 2>&1 || \
+           curl -fsS --max-time 2 "$embed_ep/health" >/dev/null 2>&1; then
+          embed_ok=1
+        else
+          payload='{"text":"ping"}'
+          if curl -fsS --max-time 2 -H 'Content-Type: application/json' \
+            -d "$payload" "$embed_ep/embed" >/dev/null 2>&1; then
+            embed_ok=1
+          fi
+        fi
+        if (( embed_ok )); then
+          flux_run_step "Building Warp-Core index (preflight warmup)" env CTX_ONESHOT=1 CTX_BUILD_WARP=1 go run ./cmd/context_builder || flux_log_warn "Warp-Core warmup failed; TUI will attempt on startup"
+        else
+          flux_log_warn "Warp embed endpoint unreachable ($embed_ep); warming index without embedding"
+          flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+        fi
+      else
+        flux_log_info "No WARP_EMBED_ENDPOINT set; warming context index without embedding"
+        flux_run_step "Building context index (no embed)" env CTX_ONESHOT=1 go run ./cmd/context_builder || flux_log_warn "Context warmup failed; TUI will attempt on startup"
+      fi
+      # Update stamp on success (exists when index build succeeded at least once)
+      current_hash="${current_hash:-$(compute_docset_hash "$doc_dir")}"
+      if [[ -n "$current_hash" ]]; then
+        printf '%s' "$current_hash" >"$stamp_file" || true
+      fi
+      ;;
+    *)
+      flux_log_warn "Unknown PREFLIGHT_WARP_MODE='${PREFLIGHT_WARP_MODE}'. Skipping warmup."
+      ;;
+  esac
 fi

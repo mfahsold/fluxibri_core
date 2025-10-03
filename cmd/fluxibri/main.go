@@ -5077,6 +5077,21 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 							return err
 						}
 						continue
+					case actionMonitor:
+						if err := runMonitorTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionLogs:
+						if err := runLogsViewerTUI(); err != nil {
+							return err
+						}
+						continue
+					case actionDoctor:
+						if err := runDoctorInteractiveTUI(); err != nil {
+							return err
+						}
+						continue
 					case actionConfigure:
 						if err := runConfigTUI(); err != nil {
 							return err

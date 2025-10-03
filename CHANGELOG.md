@@ -8,6 +8,17 @@ updated: 2025-10-03
 
 ## [Unreleased]
 
+- Ops: TUI Preflight no longer builds the Warp-Core index by default. Added `PREFLIGHT_WARP_MODE` (skip|auto|full) to `scripts/checks/tui_preflight.sh`.
+  - Default `skip`: verifies artefacts only (fast, no indexing).
+  - `auto`: rebuilds context/warp only when the demo docs changed (content hash stamp at `context_builder/documents/.docset.sha256`).
+  - `full`: previous behaviour (warm up Warp-Core and context index).
+  - Seeding of minimal demo docs remains unchanged. This reduces startup time significantly while keeping the stack stable. (Refs AGENTS.md)
+
+- New: `cmd/warp_ingest` (incremental Warp ingest, behind flag). Loads the existing store and rebuilds Warp with appended vectors for new demo docs.
+  - Default is dry-run; enable write with `--rebuild-warp` or `WARP_INGEST_REBUILD=1`.
+  - Uses context manifest `.index_manifest.json` to detect only-new files; bails on modified files to avoid silent drift.
+  - Reuses IVF/PQ/Memvid via full save after rebuild; safe fallback path with clear messages. (Refs AGENTS.md)
+
 - **Docs: Latent Reasoning Implementation Plan** - Added a six-phase rollout plan covering model selection, packaging, runtime integration, optional training, testing, and documentation updates to `docs/technical/concepts/Latent_Space_Computing.md`; refreshed setup guidance and front matter (updated 2025-10-03). (Refs AGENTS.md)
 - **New: Latent Runner Integration** - Worker micro now loads optional ONNX latent models via env-configured `latent.ModelRunner`, falls back to Perceiver-lite heuristics, and records Prometheus metrics for inference latency/fallbacks; includes `scripts/download_latent_models.sh` plus Quickstart/model-env updates for the Perceiver IO checkpoint. (cmd/worker_micro/main.go, cmd/worker_micro/micro_ops_test.go, pkg/latent/, scripts/download_latent_models.sh, scripts/quickstart/prepare.sh, .env.example, docs/technical/reference/Environment_Variables.md) (Refs AGENTS.md)
 - **Performance: Warp-Core Phase 4 Hybrid Refinement ✅ COMPLETE (All 5 phases delivered)** - Fourth optimization phase implements two-stage PQ → YCbCr hybrid refinement to reduce GPU decode overhead by 70% while maintaining high recall. Delivered HybridRefiner implementation (610+ lines total: hybrid.go 280 lines, store.go integration 200+ lines, metrics 130+ lines) with comprehensive tests (330+ lines, 11 unit tests + 1 benchmark). Two-stage algorithm: Stage 1 PQ filtering (CPU-only, ~6µs) reduces 1000 candidates to ~300 (energy-aware: 2.0-3.5× multiplier), Stage 2 YCbCr refinement (GPU decodes, ~21µs) refines to top-k. Dynamic strategy selection: StrategyHybrid (default), StrategyYCbCr (baseline), StrategyPQOnly (eco mode). Graceful fallbacks for small candidate sets (<100), missing PQ data, invalid codes. Integration: Added hybridRefiner field to Store, initialized in BuildWithOptions, replaced Refine() with strategy dispatch (refineWithHybrid/refineWithYCbCr/refineWithPQ). Expected gains: 3× faster (80µs → 27µs), 70% energy reduction (30mJ → 9mJ), 70% fewer GPU decodes (1000 → 300). Test results: All 130+ tests passing (100% pass rate), recall maintained at 98.48% (exceeds 80% target). Added 8 Prometheus metrics: stage timings (PQ/YCbCr/total), candidate flow (input/intermediate/saved), quality (recall@k), strategy selection. Backward compatible (automatic activation when PQ data present). Production ready with comprehensive fallbacks and monitoring. See Phase_4_Hybrid_Refinement_Design.md, Phase_4_2_Implementation_Summary.md, Phase_4_Complete_Summary.md (1,200+ lines total docs). (pkg/warpstore/query/hybrid.go, pkg/warpstore/query/hybrid_test.go, pkg/warpstore/store.go, pkg/metrics/metrics.go, docs/optimization/) (Refs AGENTS.md)
@@ -903,3 +914,4 @@ Rationale
 - Disabling local cache writes by default removes heavy disk I/O; developers can opt back in per environment.
 - Disabling provenance in dev keeps iterations snappy; CI can restore attestations where required.
 - Enforce plain progress for Buildx (`--progress=plain`) and print clear stage headers during Quick Up to improve TUI build status visibility. (`pkg/builder/build.go`, `cmd/fluxibri/install_stack.go`)
+  - Preflight integration: when `PREFLIGHT_WARP_MODE=auto`, set `PREFLIGHT_WARP_INGEST=1` to run an optional incremental Warp rebuild after the context update.
