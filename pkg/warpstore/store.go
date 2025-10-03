@@ -285,14 +285,18 @@ func selectYIndexConfig(size int) yIndexConfig {
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_Y_INDEX_MODE")))
 	cfg := yIndexConfig{Mode: "linear"}
 	if (mode == "quantised" || mode == "pq" || mode == "ivfpq") && size > 1 {
-		nlist := parseEnvInt("WARP_Y_INDEX_NLIST", int(math.Ceil(math.Sqrt(float64(size)))))
+		// For better recall: use more clusters (default 4× sqrt(N) instead of sqrt(N))
+		defaultNList := int(math.Ceil(4.0 * math.Sqrt(float64(size))))
+		nlist := parseEnvInt("WARP_Y_INDEX_NLIST", defaultNList)
 		if nlist < 2 {
 			nlist = 2
 		}
 		if nlist > size {
 			nlist = size
 		}
-		nprobe := parseEnvInt("WARP_Y_INDEX_NPROBE", maxInt(1, nlist/8))
+		// For better recall: probe more clusters (default 1/8 of clusters, was 1/8)
+		defaultNProbe := maxInt(32, nlist/8)
+		nprobe := parseEnvInt("WARP_Y_INDEX_NPROBE", defaultNProbe)
 		if nprobe < 1 {
 			nprobe = 1
 		}
@@ -502,7 +506,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		cbcrQuant:        quantised,
 		residualMeta:     videoMeta,
 		residualCodec:    residualEncoderHint,
-		candidateInflate: 3,
+		candidateInflate: parseEnvInt("WARP_CANDIDATE_INFLATE", 10),
 		tauAdaptive:      true,
 		tauFloor:         0.12,
 		tauScale:         1.5,
@@ -1087,7 +1091,8 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 			compressedQuery[2] = crq
 		}
 
-		candidateMultiplier := 5 // Get 5× candidates for refinement
+		// Get more candidates for better recall (default 15× instead of 5×)
+		candidateMultiplier := parseEnvInt("WARP_CANDIDATE_MULTIPLIER", 15)
 		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
@@ -1830,7 +1835,7 @@ func Load(path string) (*Store, error) {
 		s.residuals = nil
 	}
 	if ds.CandidateInflate == 0 {
-		s.candidateInflate = 3
+		s.candidateInflate = parseEnvInt("WARP_CANDIDATE_INFLATE", 10)
 	}
 	if ds.TauScale == 0 {
 		s.tauScale = 1.5
