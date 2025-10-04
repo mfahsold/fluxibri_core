@@ -155,6 +155,27 @@ func (s *Store) currentEnergyMode() string {
 	return strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
 }
 
+func adjustCandidateMultiplier(base int, energyMode string) int {
+	if base <= 1 {
+		return 1
+	}
+	mode := strings.ToLower(strings.TrimSpace(energyMode))
+	step := base / 5
+	if step == 0 {
+		step = 1
+	}
+	switch mode {
+	case "performance":
+		base += step
+	case "eco":
+		base -= step
+	}
+	if base < 1 {
+		return 1
+	}
+	return base
+}
+
 func (s *Store) currentEnergyModeLabel() string {
 	mode := s.currentEnergyMode()
 	if mode == "" {
@@ -1274,9 +1295,10 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 			compressedQuery[2] = crq
 		}
 
-		// Get more candidates for better recall
-		// OPT-06: Use centralized config instead of inline env read (Phase 1.3)
-		candidateMultiplier := s.cfg.CandidateMultiplier
+		// Get more candidates for better recall. Adjust fan-out based on energy mode
+		// so eco mode avoids redundant refinement work while performance mode widens
+		// the pool for higher recall.
+		candidateMultiplier := adjustCandidateMultiplier(s.cfg.CandidateMultiplier, s.currentEnergyMode())
 		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
@@ -2259,14 +2281,20 @@ func (s *Store) attachContextCacheFromEnv() {
 	}
 }
 
-// Decode reconstructs the embedding at id.
-func (s *Store) Decode(id int) []float32 {
+// decodeVector reconstructs the embedding at id.
+func (s *Store) decodeVector(id int) ([]float32, error) {
+	if s == nil {
+		return nil, ErrNilStore
+	}
 	if id < 0 || id >= len(s.indexY) {
-		return nil
+		return nil, fmt.Errorf("%w: %d", ErrVectorOutOfRange, id)
+	}
+	if len(s.mean) == 0 {
+		return nil, ErrVectorUnavailable
 	}
 	pair, err := s.getCbCr(id)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("%w: %v", ErrVectorUnavailable, err)
 	}
 	y := float64(s.indexY[id])
 	cb := float64(pair[0])
@@ -2285,7 +2313,22 @@ func (s *Store) Decode(id int) []float32 {
 		}
 		out[j] = float32(val)
 	}
-	return out
+	return out, nil
+}
+
+// GetVector reconstructs the approximate embedding for docID.
+// The returned slice is owned by the caller and can be modified freely.
+func (s *Store) GetVector(id int) ([]float32, error) {
+	return s.decodeVector(id)
+}
+
+// Decode reconstructs the embedding at id for legacy callers.
+func (s *Store) Decode(id int) []float32 {
+	vec, err := s.decodeVector(id)
+	if err != nil {
+		return nil
+	}
+	return vec
 }
 
 // MemvidEnabled reports whether the store successfully persisted residuals in

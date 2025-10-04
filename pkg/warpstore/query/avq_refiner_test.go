@@ -153,7 +153,7 @@ func TestAsymmetricDistance(t *testing.T) {
 		dist := refiner.asymmetricDistance(query, 0)
 
 		if math.Abs(float64(dist)) > 1e-5 {
-			t.Errorf("expected zero distance, got %.6f", dist)
+			t.Errorf("expected zero squared distance, got %.6f", dist)
 		}
 	})
 
@@ -174,9 +174,9 @@ func TestAsymmetricDistance(t *testing.T) {
 		query := []float32{14.0, 16.0}
 		dist := refiner.asymmetricDistance(query, 0)
 
-		expected := 5.0
-		if math.Abs(float64(dist-float32(expected))) > 1e-5 {
-			t.Errorf("expected distance %.2f, got %.6f", expected, dist)
+		expected := float32(25.0)
+		if math.Abs(float64(dist-expected)) > 1e-5 {
+			t.Errorf("expected squared distance %.2f, got %.6f", expected, dist)
 		}
 	})
 }

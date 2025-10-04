@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Optimization – Implementation Quick Reference"
 summary: Cheat sheet for developers implementing optimization phases
-updated: 2025-10-03
+updated: 2025-10-09
 ---
 
 # Warp-Core Optimization – Implementation Quick Reference
@@ -106,7 +106,7 @@ import (
 )
 
 type Config struct {
-    CandidateMultiplier int
+    CandidateMultiplier int // Base IVF fan-out; runtime scales it with the active energy mode
     TauFloor            float64
     TauScale            float64
     CbCrCacheSize       int

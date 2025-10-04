@@ -117,7 +117,7 @@ WARP_Y_INDEX_NLIST=4096            # Number of clusters for quantized index (aut
 WARP_Y_INDEX_NPROBE=512            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
 
 # Candidate Pool Configuration (NEW: for recall optimization)
-WARP_CANDIDATE_MULTIPLIER=15       # Get N× candidates from IVF for refinement (default: 15, was 5)
+WARP_CANDIDATE_MULTIPLIER=5        # Base IVF fan-out (performance mode +20%, eco mode -20%)
 WARP_CANDIDATE_INFLATE=10          # Candidate inflation factor for hierarchical search (default: 10, was 3)
 
 # Multi-Stage Refinement (NEW: PQ + Vector refinement)
