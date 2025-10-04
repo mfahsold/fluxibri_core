@@ -396,19 +396,63 @@ func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskI
 	return s.LatentReasoner.Reason(latentCtx, latentReq)
 }
 
-// synthesizeParallelResults combines results from parallel execution
+// synthesizeParallelResults combines results from parallel execution using Neural Synthesis
 func (s *Server) synthesizeParallelResults(result *ParallelOrchestrationResult, originalQuery string) string {
+	// Extract web snippets if available
+	var webSnippets []string
+	if result.WebContext != nil {
+		for _, snippet := range result.WebContext.Snippets {
+			webSnippets = append(webSnippets, snippet.Text)
+		}
+	}
+
+	// Use Neural Synthesizer for intelligent knowledge fusion
+	synthesizer := NewNeuralSynthesizer()
+	synthesisResult, err := synthesizer.SynthesizeKnowledge(
+		originalQuery,
+		result.LatentResults,
+		result.WarpDocs,
+		webSnippets,
+	)
+
+	if err != nil {
+		logging.Logger.Sugar().Warnw("Neural synthesis failed, falling back to simple concatenation", "error", err)
+		// Fallback to simple synthesis
+		return s.simpleSynthesis(result, originalQuery)
+	}
+
+	// Add performance metadata footer
+	footer := fmt.Sprintf("\n\n---\n\n**Performance Metrics:**\n"+
+		"- Total processing time: %dms\n"+
+		"- Parallel tasks executed: %d (success: %d, failed: %d)\n"+
+		"- Quality score: %.2f/1.0\n"+
+		"- Synthesis strategy: %s\n",
+		result.TotalDuration.Milliseconds(),
+		result.TasksExecuted,
+		result.TasksSucceeded,
+		result.TasksFailed,
+		synthesisResult.QualityScore,
+		synthesisResult.FusionStrategy,
+	)
+
+	return synthesisResult.Answer + footer
+}
+
+// simpleSynthesis provides fallback when neural synthesis fails
+func (s *Server) simpleSynthesis(result *ParallelOrchestrationResult, originalQuery string) string {
 	var synthesis strings.Builder
 
-	synthesis.WriteString("# Knowledge Synthesis from Parallel Reasoning\n\n")
+	synthesis.WriteString(fmt.Sprintf("# %s\n\n", originalQuery))
 
 	// Combine latent reasoning results
 	if len(result.LatentResults) > 0 {
-		synthesis.WriteString("## Multi-Angle Latent Analysis\n\n")
+		synthesis.WriteString("## Analysis from Multiple Perspectives\n\n")
 		for i, latent := range result.LatentResults {
-			synthesis.WriteString(fmt.Sprintf("### Aspect %d (Confidence: %.0f%%)\n", i+1, latent.Confidence*100))
-			synthesis.WriteString(latent.FinalAnswer)
-			synthesis.WriteString("\n\n")
+			if latent.Confidence >= 0.5 { // Only include reasonable confidence
+				synthesis.WriteString(fmt.Sprintf("### Perspective %d (Confidence: %.0f%%)\n", i+1, latent.Confidence*100))
+				synthesis.WriteString(latent.FinalAnswer)
+				synthesis.WriteString("\n\n")
+			}
 		}
 	}
 

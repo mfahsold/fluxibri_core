@@ -359,15 +359,20 @@ func (o *onnxModelRunner) Refine(ctx context.Context, panel [][]float32) ([][]fl
 	}
 	latentSize = len(outData) / vectorDim
 	refined := make([][]float32, latentSize)
+	written := latentSize
 	for i := 0; i < latentSize; i++ {
 		start := i * vectorDim
 		end := start + vectorDim
 		if end > len(outData) {
+			written = i
 			break
 		}
 		row := make([]float32, vectorDim)
 		copy(row, outData[start:end])
 		refined[i] = row
+	}
+	if written != latentSize {
+		refined = refined[:written]
 	}
 	return refined, nil
 }

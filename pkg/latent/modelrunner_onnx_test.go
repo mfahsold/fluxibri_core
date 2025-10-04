@@ -3,6 +3,7 @@
 package latent
 
 import (
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -50,5 +51,27 @@ func TestCollectOnnxruntimePathsIncludesCrossPlatformDefaults(t *testing.T) {
 	}
 	if !sawDLL {
 		t.Fatalf("expected Windows DLL candidates, got %v", paths)
+	}
+}
+
+func TestSummarizeLogitsProducesBoundedConfidence(t *testing.T) {
+	vals := []float32{0.5, 1.0, 2.0}
+	summary := summarizeLogits(vals)
+	if summary.Text != "Latent decode logits summary: avg=1.167 max=2.000 (dim=3)" {
+		t.Fatalf("unexpected summary text: %q", summary.Text)
+	}
+	if diff := math.Abs(float64(summary.Confidence) - 0.5833333); diff > 1e-6 {
+		t.Fatalf("unexpected confidence: got %f want ~0.5833333", summary.Confidence)
+	}
+}
+
+func TestSummarizeLogitsHandlesNonPositiveMax(t *testing.T) {
+	vals := []float32{-1.0, -2.0, -3.0}
+	summary := summarizeLogits(vals)
+	if summary.Confidence != 0 {
+		t.Fatalf("expected zero confidence, got %f", summary.Confidence)
+	}
+	if !strings.Contains(summary.Text, "dim=3") {
+		t.Fatalf("expected vector dimension in summary text, got %q", summary.Text)
 	}
 }

@@ -6,7 +6,6 @@ package query
 
 import (
 	"fmt"
-	"math"
 	"sort"
 )
 
@@ -98,7 +97,7 @@ func (a *AVQRefiner) RefineAVQ(query []float32, candidateIDs []int, k int) ([]in
 	// Compute AVQ distances for all candidates
 	type pair struct {
 		id   int
-		dist float32
+		dist float32 // squared distance
 	}
 	scored := make([]pair, 0, len(candidateIDs))
 
@@ -139,7 +138,7 @@ func (a *AVQRefiner) RefineAVQ(query []float32, candidateIDs []int, k int) ([]in
 // asymmetricDistance computes Euclidean distance between query (float32) and
 // dequantized candidate (uint8 → float32).
 //
-// Formula: dist = √Σ(query[d] - dequantized[d])²
+// Formula: dist² = Σ(query[d] - dequantized[d])² (squared Euclidean distance)
 // Dequantization: dequantized[d] = scale[d] × uint8[d] + mean[d]
 //
 // Cost: O(D) - one pass through dimensions
@@ -156,7 +155,7 @@ func (a *AVQRefiner) asymmetricDistance(query []float32, candidateID int) float3
 		sum += float64(diff * diff)
 	}
 
-	return float32(math.Sqrt(sum))
+	return float32(sum)
 }
 
 // Dequantize converts uint8 AVQ codes back to float32 vector.

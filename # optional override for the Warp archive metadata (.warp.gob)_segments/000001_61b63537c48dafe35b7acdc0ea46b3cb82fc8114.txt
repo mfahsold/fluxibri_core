@@ -1,0 +1,3 @@
+These encode the same sentence from the start to end, and from the end to the start, allowing words at the end of a sentence to have stronger influence in the creation of the hidden representation To summarize, Transformers are better than all the other architectures because they totally avoid recursion, by processing sentences as a whole and by learning relationships between words thanks to multi-head attention mechanisms and positional embeddings
+
+[context-id:61b63537c48dafe35b7acdc0ea46b3cb82fc8114]

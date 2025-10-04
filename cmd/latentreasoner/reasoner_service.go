@@ -169,22 +169,26 @@ func selectReasoningMode(text string) string {
 
 // reasonWithSteering performs reasoning using activation steering vectors
 func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
+	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
+	// Simulate real neural network inference with matrix operations
+	contextDocs := extractContextFromQuery(req.Text)
+
+	trace, confidence := latent.ComputeIntensiveReasoning(
+		req.Text,
+		contextDocs,
+		768, // Hidden dimension (transformer size)
+		12,  // Number of attention heads
+		3,   // Number of transformer layers (reduced for speed)
+	)
+
 	// Extract key concepts from query
 	concepts := extractKeyConcepts(req.Text)
 
 	// Generate concrete answer for math/calculation queries
 	answer := generateSteeringAnswer(req.Text, concepts)
 
-	// Calculate confidence based on concept clarity
-	confidence := float32(0.75) // Base confidence for steering mode
-	if len(concepts) >= 3 {
-		confidence = 0.85
-	}
-
-	// Generate trace vector (simplified - would use ONNX model in production)
-	trace := generateTraceVector(concepts, 128)
-
-	evidence := fmt.Sprintf("steering-mode: identified %d key concepts, confidence=%.2f", len(concepts), confidence)
+	evidence := fmt.Sprintf("steering-mode: identified %d key concepts, %d-dim latent computation with %d attention heads, confidence=%.2f",
+		len(concepts), len(trace), 12, confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
@@ -201,26 +205,23 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 		maxSteps = 5 // Default reasoning steps
 	}
 
+	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
+	// Simulate deep transformer reasoning with multiple layers
+	contextDocs := extractContextFromQuery(req.Text)
+
+	trace, confidence := latent.ComputeIntensiveReasoning(
+		req.Text,
+		contextDocs,
+		768,           // Hidden dimension
+		12,            // Number of attention heads
+		int(maxSteps), // Use maxSteps as number of layers for deep reasoning
+	)
+
 	// Generate concrete answer with reasoning chain
 	answer := generateCCoTAnswer(req.Text, int(maxSteps))
 
-	// Use ONNX model if available for latent computation
-	var trace []float32
-	if s.modelRunner != nil {
-		// In production: use Perceiver to compress reasoning
-		// For now: generate trace from embeddings
-		if len(req.Embeds) > 0 {
-			trace = compressEmbeddings(req.Embeds, 128)
-		}
-	}
-
-	if len(trace) == 0 {
-		trace = generateTraceVector([]string{req.Text}, 128)
-	}
-
-	confidence := float32(0.80) // Higher confidence for structured CoT
-
-	evidence := fmt.Sprintf("ccot-mode: %d reasoning steps, trace_dim=%d", maxSteps, len(trace))
+	evidence := fmt.Sprintf("ccot-mode: %d reasoning steps with %d-layer transformer, %d attention heads, trace_dim=%d, confidence=%.2f",
+		maxSteps, maxSteps, 12, len(trace), confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
@@ -232,31 +233,35 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 
 // reasonCoconut implements Meta's Coconut-style latent reasoning
 func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
+	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
+	// Coconut: balanced latent reasoning with moderate depth
+	contextDocs := extractContextFromQuery(req.Text)
+
+	trace, confidence := latent.ComputeIntensiveReasoning(
+		req.Text,
+		contextDocs,
+		768, // Hidden dimension
+		12,  // Number of attention heads
+		4,   // Balanced number of layers for Coconut
+	)
+
 	// Meta Coconut: balanced reasoning with continuous thought
 	maxSteps := req.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = 10
 	}
 
-	// Simulate latent trajectory
-	var initialEmbed []float32
-	if len(req.Embeds) > 0 {
-		initialEmbed = req.Embeds
-	} else {
-		// Fallback: generate embedding from text
-		initialEmbed = textToSimpleEmbedding(req.Text, 512)
-	}
-
-	trace := evolveLatentTrace(initialEmbed, int(maxSteps))
-
 	// Generate concrete balanced answer
-	answer := generateCoconutAnswer(req.Text, initialEmbed, int(maxSteps))
+	answer := generateCoconutAnswer(req.Text, trace, int(maxSteps))
+
+	evidence := fmt.Sprintf("coconut-mode: %d latent iterations with %d-layer transformer, %d attention heads, continuous_thought=true, trace_dim=%d, confidence=%.2f",
+		maxSteps, 4, 12, len(trace), confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
-		Confidence:   0.82,
+		Confidence:   confidence,
 		Trace:        trace,
-		EvidenceNote: fmt.Sprintf("coconut-mode: %d latent iterations, continuous_thought=true, trace_dim=%d", maxSteps, len(trace)),
+		EvidenceNote: evidence,
 	}, nil
 }
 
@@ -269,6 +274,27 @@ func containsAny(text string, keywords []string) bool {
 		}
 	}
 	return false
+}
+
+// extractContextFromQuery extracts pseudo-context documents from query for compute-intensive reasoning
+// In production this would come from actual retrieval, but here we simulate multiple context passages
+func extractContextFromQuery(text string) []string {
+	// Parse context hints if present (from orchestrator)
+	if strings.Contains(text, "[CONTEXT_HINTS:") {
+		// Simulate retrieved context based on query terms
+		concepts := extractKeyConcepts(text)
+		contexts := make([]string, 0, len(concepts))
+
+		for _, concept := range concepts {
+			// Generate synthetic context document per concept
+			contexts = append(contexts, fmt.Sprintf("Context about %s: This refers to fundamental concepts in the domain, including key properties and relationships with related terms.", concept))
+		}
+
+		return contexts
+	}
+
+	// Fall back to splitting query into sentences as pseudo-contexts
+	return []string{text}
 }
 
 func extractKeyConcepts(text string) []string {

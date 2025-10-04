@@ -1,7 +1,7 @@
 ---
 title: "Latent Model ONNX Export"
 summary: PyTorch→ONNX export pipeline for production latent reasoning
-updated: 2025-10-08
+updated: 2025-10-09
 ---
 
 # Latent Model ONNX Export
@@ -81,6 +81,7 @@ After the export completes, confirm that the cached metadata and environment val
 - `./scripts/quickstart.sh --prepare-only` — stage `.env`, tokens, and cache directories so the first export run does not prompt for auth.
 - `make export-latent-model` — manual export using repo defaults; respects `LATENT_MODEL_EXPORT_ENABLED=1` in `.env`.
 - `.venv-export/bin/python scripts/export_perceiver_onnx.py --quantize --validate` — run the exporter directly inside the dedicated virtualenv for reproducible dependencies.
+- `go test -tags "onnx cgo" ./pkg/latent/...` — run the ONNX-specific unit tests (covers runtime path discovery and logits summarization) after changing Go code in `pkg/latent`.
 
 ## Preflight Checklist
 

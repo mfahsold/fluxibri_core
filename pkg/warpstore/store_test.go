@@ -5,6 +5,7 @@
 package warpstore
 
 import (
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -34,6 +35,37 @@ func TestBuildAndQuery(t *testing.T) {
 	vec := store.Decode(1)
 	if len(vec) != len(embeds[0]) {
 		t.Fatalf("decode returned wrong dimension: %v", vec)
+	}
+}
+
+func TestGetVector(t *testing.T) {
+	var s *Store
+	if _, err := s.GetVector(0); !errors.Is(err, ErrNilStore) {
+		t.Fatalf("expected ErrNilStore, got %v", err)
+	}
+
+	embeds := [][]float32{{1, 1}, {2, 2}, {3, 3}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	vec, err := store.GetVector(1)
+	if err != nil {
+		t.Fatalf("GetVector err: %v", err)
+	}
+	if len(vec) != len(embeds[1]) {
+		t.Fatalf("unexpected dimension: got %d want %d", len(vec), len(embeds[1]))
+	}
+	for j, want := range embeds[1] {
+		if diff := math.Abs(float64(vec[j] - want)); diff > 1e-4 {
+			t.Fatalf("component %d diff %.6f exceeds 1e-4 (vec=%v)", j, diff, vec)
+		}
+	}
+	if _, err := store.GetVector(len(embeds)); !errors.Is(err, ErrVectorOutOfRange) {
+		t.Fatalf("expected ErrVectorOutOfRange, got %v", err)
 	}
 }
 
@@ -264,6 +296,30 @@ func TestQueryErrorCases(t *testing.T) {
 	store.metaPath = ""
 	if err := store.Save(); err == nil {
 		t.Fatalf("expected save error")
+	}
+}
+
+func TestAdjustCandidateMultiplier(t *testing.T) {
+	tests := []struct {
+		name     string
+		base     int
+		mode     string
+		expected int
+	}{
+		{"balanced_keeps_base", 5, "balanced", 5},
+		{"performance_increases", 5, "performance", 6},
+		{"eco_decreases", 5, "eco", 4},
+		{"unknown_mode_no_change", 7, "turbo", 7},
+		{"min_clamped", 1, "eco", 1},
+		{"step_floor", 6, "eco", 5},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := adjustCandidateMultiplier(tc.base, tc.mode); got != tc.expected {
+				t.Fatalf("adjustCandidateMultiplier(%d, %q) = %d, want %d", tc.base, tc.mode, got, tc.expected)
+			}
+		})
 	}
 }
 
