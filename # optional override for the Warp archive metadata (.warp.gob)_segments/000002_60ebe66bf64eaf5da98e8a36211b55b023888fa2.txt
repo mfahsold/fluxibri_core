@@ -1,3 +1,0 @@
-Select one: O f' (x) = 3x -2 O f' (x) = 3x+2 O f' (x) =6x-2 O f(x) = 6x+2AnswerCreated with AI1 year agoTo find the derivative of the function ( f(x) = 3x^2 + 2x - 5 ) with respect to ( x ), we can use the power rule for derivatives So, applying the power rule to each term of the function: The derivative of ( 3x^2 ) is ( 3*2x^{2-1} = 6x ) The derivative of ( 2x ) is ( 2*1x^{1-1} = 2 ) The derivative of ( -5 ) (a constant) is 0  Therefore, the derivative of the function ( f(x) = 3x^2 + 2x - 5 ) with respect to ( x ) is: [ f'(x) = 6x + 2 ]So, the correct answer is: O ( f' (x) = 6x + 2 )AI answers may contain errors
-
-[context-id:60ebe66bf64eaf5da98e8a36211b55b023888fa2]

@@ -1,0 +1,3 @@
+Should we therefore abandon transformers in favor of a more efficient and better performing architecture We observe that while for short paragraphs, both the Pythia Transformer and Mamba achieve comparable performance, the performance of Mamba degrades with the paragraph length, while the transformer-based model maintains a similar accuracy even for longer texts
+
+[context-id:00c5fe5a1385a6cd5e581d2f799d493058df82cb]

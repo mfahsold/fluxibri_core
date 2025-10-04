@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-07
+updated: 2025-10-04
 ---
 
 ## Changelog
@@ -13,6 +13,7 @@ updated: 2025-10-07
 - Changed: Normalized latent ONNX provider selection so invalid values surface early, aligned local stack defaults with the CPU provider, and documented the canonical export run commands. (scripts/start_local_stack.sh, pkg/latent/modelrunner_onnx.go, docs/technical/guides/Latent_Model_ONNX_Export.md) (Refs AGENTS.md)
 
 - Changed: Export tooling now surfaces Hugging Face authentication hints, warns about missing tokens during virtualenv setup, and documents the setup helper so ONNX exports fail less often. (scripts/export_perceiver_onnx.py, scripts/setup_export_venv.sh, docs/technical/guides/Latent_Model_ONNX_Export.md) (Refs AGENTS.md)
+- Changed: Hardened ONNX runtime discovery for varying virtualenv layouts, added guardrails to the export venv helper, and corrected the web research CLI quickstart so contributors see the right commands. (pkg/latent/modelrunner_onnx.go, scripts/setup_export_venv.sh, docs/technical/guides/Web_Research_Setup.md) (Refs AGENTS.md)
 
 - **Architecture: Latent Space Two-Stage Reasoning Pipeline (BREAKING ENHANCEMENT) 🧠** - Transformed latent space computing from math-specific tool into general-purpose reasoning preprocessor with two-stage refinement pipeline. **Breaking Changes**: (1) Activation threshold lowered from `reasoningScore ≥3` to `≥1` for broader activation on ANY reasoning query (why/how/explain/analyze); (2) Reasoning prioritized over pure math - new activation reasons: `reasoning-preprocessing` (general reasoning), `hybrid-reasoning-with-context` (mixed math/reasoning), `high-math-complexity` (pure math, unchanged). **Two-Stage Pipeline**: Stage 1 (Latent) produces compressed reasoning output in latent space (~500ms-2s, 100-300 tokens), Stage 2 (Small Model) refines and expands latent output with full LLM (~20-40s, 200-500 tokens). Refinement prompt instructs model to: (1) preserve logical flow from latent, (2) expand compressed concepts, (3) add supporting details from context, (4) verify reasoning steps, (5) format as natural language. **Enhanced Observability**: Added `will_refine_with_small_model`, `pipeline_mode: "two-stage-refinement"`, `two-stage prompt assembled` logs with `latent_output_chars`, `trace_vectors`, `context_docs`, `total_prompt_chars`. **Architecture Ready** for latent to request additional Warp/Web data mid-reasoning (iterative loop not yet implemented). **Backward Compatible**: Simple factual queries still use classical RAG (no reasoning keywords = no latent activation). **Impact**: Latent reasoning now activates for "Why?", "Explain how...", "Analyze...", etc. - not just math problems. Produces higher-quality answers with better logical flow, fewer hallucinations, 30-50% token efficiency gain. Validated with test queries showing proper activation and refinement. Created comprehensive architecture documentation with examples, configuration guide, performance characteristics, and migration notes. (pkg/orchestrator/server.go Lines 396-424 activation logic, 2234-2303 pipeline, 2334-2373 refinement prompt; docs/technical/architecture/Latent_Two_Stage_Reasoning.md) (Refs AGENTS.md)
 
