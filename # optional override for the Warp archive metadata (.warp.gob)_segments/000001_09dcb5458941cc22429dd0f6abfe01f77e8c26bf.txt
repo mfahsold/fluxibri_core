@@ -1,0 +1,3 @@
+2017)    In the structure above, the transformers encode the data vector sequence into the word embedding with positional encoding in place while using the decoding to transform data into the original form Capable of processing longer input, which offers a better understanding of the context  There are still some disadvantages to the transformers model:   High computational processing and demand
+
+[context-id:09dcb5458941cc22429dd0f6abfe01f77e8c26bf]

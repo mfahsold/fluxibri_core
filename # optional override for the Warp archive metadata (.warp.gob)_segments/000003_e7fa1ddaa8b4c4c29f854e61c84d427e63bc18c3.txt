@@ -1,3 +1,0 @@
-" button is clicked, the Derivative Calculator sends the mathematical function and the settings (differentiation variable and order) to the server, where it is analyzed again For each calculated derivative, the LaTeX representations of the resulting mathematical expressions are tagged in the HTML code so that highlighting is possible
-
-[context-id:e7fa1ddaa8b4c4c29f854e61c84d427e63bc18c3]
