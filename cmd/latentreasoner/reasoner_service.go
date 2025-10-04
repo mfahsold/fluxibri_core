@@ -63,19 +63,34 @@ func newLatentReasonerService(panelStore *latent.PanelStore) (*latentReasonerSer
 func (s *latentReasonerService) Reason(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
 	start := time.Now()
 
-	logging.Logger.Sugar().Infow("latent reasoning started",
+	// ========== LATENT REASONER: RECEIVED REQUEST ==========
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	logging.Logger.Sugar().Infow("🧠 LATENT REASONER: Request Received",
 		"session_id", req.SessionId,
 		"task_id", req.TaskId,
-		"mode", req.Mode,
+		"query", req.Text,
+		"query_length", len(req.Text),
+		"requested_mode", req.Mode,
 		"max_steps", req.MaxSteps,
-		"text_length", len(req.Text),
-		"embeds_count", len(req.Embeds),
+		"embeds_provided", len(req.Embeds) > 0,
+		"embed_dims", len(req.Embeds),
 	)
 
 	// Determine reasoning mode
 	mode := req.Mode
 	if mode == "" || mode == "auto" {
 		mode = selectReasoningMode(req.Text)
+		logging.Logger.Sugar().Infow("🎯 Auto Mode Selection: "+mode,
+			"reason", "query_keyword_analysis",
+			"query_preview", func() string {
+				if len(req.Text) > 80 {
+					return req.Text[:80] + "..."
+				}
+				return req.Text
+			}(),
+		)
+	} else {
+		logging.Logger.Sugar().Infow("🎯 Explicit Mode: " + mode)
 	}
 
 	var result *latentpb.LatentReply
@@ -102,14 +117,34 @@ func (s *latentReasonerService) Reason(ctx context.Context, req *latentpb.Latent
 		return nil, err
 	}
 
-	logging.Logger.Sugar().Infow("latent reasoning completed",
+	// ========== LATENT REASONER: RESULT READY ==========
+	logging.Logger.Sugar().Infow("✅ LATENT REASONER: Processing Complete",
 		"session_id", req.SessionId,
-		"mode", mode,
+		"mode_used", mode,
 		"confidence", result.Confidence,
-		"answer_length", len(result.FinalAnswer),
-		"trace_length", len(result.Trace),
-		"duration_ms", time.Since(start).Milliseconds(),
+		"confidence_label", func() string {
+			if result.Confidence >= 0.85 {
+				return "HIGH"
+			}
+			if result.Confidence >= 0.7 {
+				return "MODERATE"
+			}
+			return "LOW"
+		}(),
+		"answer_preview", func() string {
+			preview := result.FinalAnswer
+			if len(preview) > 200 {
+				preview = preview[:200] + "..."
+			}
+			return preview
+		}(),
+		"answer_full_length", len(result.FinalAnswer),
+		"trace_vectors", len(result.Trace),
+		"evidence_note", result.EvidenceNote,
+		"latency_ms", time.Since(start).Milliseconds(),
+		"latency_us", time.Since(start).Microseconds(),
 	)
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 
 	return result, nil
 }
