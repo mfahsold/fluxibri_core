@@ -14,7 +14,8 @@ COPY pkg ./pkg
 COPY proto ./proto
 RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_big ./cmd/worker_big
 
-FROM gcr.io/distroless/base-debian12
+FROM debian:12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/worker_big /usr/local/bin/worker_big
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/

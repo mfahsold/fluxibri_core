@@ -15,11 +15,18 @@ import (
 // readLogsNonBlocking scans available lines from r and sends them to ch.
 // It intentionally does not block waiting for a final newline so progress
 // output that updates in-place can still be captured.
-func readLogsNonBlocking(r io.Reader, ch chan string) {
+//
+// The scanner buffer is raised to 512 KiB so verbose build steps do not
+// overflow, and any terminal scan error is returned so callers can surface
+// truncated log hints.
+func readLogsNonBlocking(r io.Reader, ch chan string) error {
 	scanner := bufio.NewScanner(r)
+	buf := make([]byte, 64*1024)
+	scanner.Buffer(buf, 512*1024)
 	for scanner.Scan() {
 		ch <- scanner.Text()
 	}
+	return scanner.Err()
 }
 
 // reference to avoid "unused" warning while keeping the helper available

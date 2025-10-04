@@ -112,6 +112,68 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	// Propagate chosen llama port from logic below (set later)
 
+	// Load .env file manually since we're calling docker compose directly
+	if envData, err := os.ReadFile(".env"); err == nil {
+		for _, line := range strings.Split(string(envData), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if idx := strings.Index(line, "="); idx > 0 {
+				key := strings.TrimSpace(line[:idx])
+				val := strings.TrimSpace(line[idx+1:])
+				// Remove quotes if present
+				val = strings.Trim(val, `"'`)
+				if key != "" && os.Getenv(key) == "" {
+					os.Setenv(key, val)
+				}
+			}
+		}
+	}
+
+	// Propagate critical env vars from .env to runtime env
+	criticalVars := []string{
+		"REDIS_PASSWORD",
+		"REDIS_URL",
+		"REDIS_HOST",
+		"REDIS_PORT",
+		"ORCHESTRATOR_ADDR",
+		"RETRIEVER_ADDR",
+		"LATENT_REASONER_ADDR",
+		"LLAMA_SERVER_ENDPOINT",
+		"HF_TOKEN",
+		"HUGGINGFACE_TOKEN",
+		"EXPOSE_RETRIEVER",
+		"RETRIEVER_HOST_PORT",
+		"LOG_LEVEL",
+		"FLUXIBRI_DEBUG",
+		"VERBOSE",
+		"GRPC_LOGGING",
+		"WEB_RESEARCH_ENABLED",
+		"RERANK_PROVIDER",
+		"RERANK_ENABLE",
+		"CTX_TOP_K",
+		"WARP_REFINEMENT_MODE",
+	}
+	for _, key := range criticalVars {
+		// Try process env first, then fall back to viper (which reads .env)
+		val := os.Getenv(key)
+		if val == "" {
+			val = viper.GetString(key)
+		}
+		if val != "" {
+			runtimeEnv[key] = val
+		}
+	}
+
+	// Override service addresses for container networking (DNS names instead of localhost)
+	runtimeEnv["REDIS_URL"] = "redis://redis:6379/0"
+	runtimeEnv["REDIS_HOST"] = "redis"
+	runtimeEnv["ORCHESTRATOR_ADDR"] = "orchestrator:9000"
+	runtimeEnv["RETRIEVER_ADDR"] = "retriever:9001"
+	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
+	runtimeEnv["LLAMA_SERVER_ENDPOINT"] = "http://llama_server:8080"
+
 	// Write env file
 	envFile := filepath.Join("deploy", "compose", ".env.runtime")
 	var b strings.Builder
@@ -175,6 +237,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Force container-friendly endpoints so compose services use in-cluster DNS instead of host overrides
 	env = append(env, "REDIS_URL=redis://redis:6379/0", "REDIS_HOST=redis", "REDIS_RS_HOST=redis")
 	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:8080")
+	env = append(env, "ORCHESTRATOR_ADDR=orchestrator:9000")
+	env = append(env, "RETRIEVER_ADDR=retriever:9001")
+	env = append(env, "LATENT_REASONER_ADDR=latentreasoner:9105")
 	if skipBuild {
 		env = append(env, "COMPOSE_BAKE=0", "COMPOSE_DOCKER_CLI_BUILD=0")
 	} else {

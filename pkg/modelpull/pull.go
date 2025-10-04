@@ -187,7 +187,7 @@ func Download(url, dest string, progress func(written, total int64)) error {
 		}
 		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 			if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && start > 0 {
-				resp.Body.Close()
+				_ = resp.Body.Close()
 				return nil
 			}
 			errDetail := buildHTTPError(url, resp)
@@ -195,17 +195,18 @@ func Download(url, dest string, progress func(written, total int64)) error {
 				return errDetail
 			}
 			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+			_ = resp.Body.Close()
 			continue
 		}
-		defer resp.Body.Close()
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return err
 		}
 		// If server ignored Range and responded with 200 OK, start from scratch
 		if start > 0 && resp.StatusCode == http.StatusOK {
 			start = 0
 		}
+		attemptStart := start
 		flags := os.O_CREATE | os.O_WRONLY
 		if start > 0 {
 			flags |= os.O_APPEND
@@ -214,10 +215,9 @@ func Download(url, dest string, progress func(written, total int64)) error {
 		}
 		f, err := os.OpenFile(dest, flags, 0o644)
 		if err != nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return err
 		}
-		defer f.Close()
 		bufPtr := copyBufPool.Get().(*[]byte)
 		buf := *bufPtr
 		var reader io.Reader = resp.Body
@@ -230,10 +230,48 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			progress(0, total)
 			reader = io.TeeReader(resp.Body, pw)
 		}
-		_, err = io.CopyBuffer(f, reader, buf)
+		written, copyErr := io.CopyBuffer(f, reader, buf)
 		*bufPtr = buf
 		copyBufPool.Put(bufPtr)
-		return err
+		closeErr := f.Close()
+		if closeErr != nil {
+			if copyErr == nil {
+				copyErr = closeErr
+			} else {
+				copyErr = fmt.Errorf("%w; close %s: %v", copyErr, dest, closeErr)
+			}
+		}
+		_ = resp.Body.Close()
+		expected := resp.ContentLength
+		if copyErr != nil {
+			if attemptStart == 0 {
+				_ = os.Remove(dest)
+			} else if err := os.Truncate(dest, attemptStart); err != nil {
+				return fmt.Errorf("truncate %s: %w", dest, err)
+			}
+			start = attemptStart
+			if attempt == maxDownloadAttempts {
+				return fmt.Errorf("download %s: %w", url, copyErr)
+			}
+			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+			continue
+		}
+		if expected >= 0 && written != expected {
+			if attemptStart == 0 {
+				_ = os.Remove(dest)
+			} else if err := os.Truncate(dest, attemptStart); err != nil {
+				return fmt.Errorf("truncate %s: %w", dest, err)
+			}
+			start = attemptStart
+			errShort := fmt.Errorf("short read: expected %d bytes, got %d", expected, written)
+			if attempt == maxDownloadAttempts {
+				return fmt.Errorf("download %s: %w", url, errShort)
+			}
+			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+			continue
+		}
+		start = attemptStart + written
+		return nil
 	}
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
 }

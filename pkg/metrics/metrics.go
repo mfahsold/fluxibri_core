@@ -211,6 +211,10 @@ var (
 		Help:    "Wall-clock time spent per memvid operation when monitoring is enabled",
 		Buckets: []float64{1e-3, 5e-3, 1e-2, 5e-2, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30},
 	}, []string{"operation", "status"})
+	MemvidCompactionsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "memvid_compactions_total",
+		Help: "Count of memvid delta store compactions",
+	})
 
 	WarpDecodeDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "warp_decode_seconds",
@@ -381,6 +385,24 @@ var (
 	LatentPanelCacheMisses = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "latent_panel_cache_misses_total",
 		Help: "Number of panel cache misses",
+	})
+	LatentPanelPersistDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_persist_duration_seconds",
+		Help:    "Time spent persisting a latent panel to external storage",
+		Buckets: []float64{0.0005, 0.001, 0.005, 0.01, 0.05, 0.1},
+	})
+	LatentPanelPersistTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_evicted_persist_total",
+		Help: "Number of evicted panels successfully persisted",
+	})
+	LatentPanelHydrateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "latent_panel_hydrate_duration_seconds",
+		Help:    "Time spent hydrating a latent panel from external storage",
+		Buckets: []float64{0.0005, 0.001, 0.005, 0.01, 0.05, 0.1},
+	})
+	LatentPanelHydrateTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "latent_panel_hydrate_total",
+		Help: "Number of panels restored from external storage",
 	})
 	LatentPanelSummarizeDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
 		Name:    "latent_panel_summarize_duration_seconds",
@@ -633,6 +655,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			LLMSpecAcceptance,
 			MemvidOperationEnergy,
 			MemvidOperationDuration,
+			MemvidCompactionsTotal,
 			WarpDecodeDuration,
 			WarpRefineCandidates,
 			WarpEnergyJoules,
@@ -669,6 +692,10 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			LatentPanelMemoryKB,
 			LatentPanelCacheHits,
 			LatentPanelCacheMisses,
+			LatentPanelPersistDuration,
+			LatentPanelPersistTotal,
+			LatentPanelHydrateDuration,
+			LatentPanelHydrateTotal,
 			LatentPanelSummarizeDuration,
 			LatentPanelProjectDuration,
 			LatentPanelKNNDuration,

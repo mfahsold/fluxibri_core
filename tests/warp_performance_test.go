@@ -190,6 +190,8 @@ func runInsertBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 	// Index size (on-disk)
 	indexSize := corpusMemory + pcaMemory // Simplified
 
+	storeStats := deltaStore.Stats()
+
 	return &BenchmarkResult{
 		InsertThroughput: throughput,
 		InsertP50Latency: p50,
@@ -200,7 +202,7 @@ func runInsertBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 		IndexSizeMB:      indexSize,
 		CompressionRatio: compressionRatio,
 		DriftEvents:      driftEvents,
-		CompactionCount:  0, // TODO: expose from deltaStore
+		CompactionCount:  storeStats.Compactions,
 	}, nil
 }
 

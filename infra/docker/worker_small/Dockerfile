@@ -26,6 +26,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /usr/lib/libfaiss* /usr/lib/

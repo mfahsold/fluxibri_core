@@ -1,10 +1,21 @@
 ---
 title: Backlog Archive
 summary: Completed backlog items moved from the main list.
-updated: 2026-10-12
+updated: 2025-10-04
 ---
 
 Older backlog entries are preserved here to keep the main backlog lean.
+
+### Backlog cleanup 2025-10-04
+- ✔ CLI status command story (`fluxibri status <job_id>`) archived after shipping the ticker flow.
+- ✔ Documentation sync items DOC-13 and DOC-14 (Quickstart and SmokeTests updates) now live in the docs set.
+- ✔ Latent panel persistence (ROB-07) moved out of the backlog after Redis hydration landed.
+- ✔ Voice/TUI performance fixes (PERF-12…PERF-15, PERF-14 partial-delta copy) tracked historically here.
+- ✔ Context/Prompt polish (CTX-24, PROMPT-10) folded into the main planning materials.
+- ✔ Warp-Core GPU milestone bullets (GPU abstraction, Vulkan backend, activation, compression, adaptive thresholds, retriever integration, documentation, environment config, Adreno-specific setup, detection, and monitoring) archived as the initiative completed.
+- ✔ Vulkan/Adreno detection checklist (ICD scanning, GPU info, setup automation, environment defaults, unified interface, auto-detection, fallback, monitoring) captured for reference.
+- ✔ Misc licensing and onboarding polish (LICENSE clarity, README refresh, Quickstart 5-minute demo path, Config TUI defaults) relocated to keep the backlog focused on open work.
+- ✔ Long-tail research epics (distributed cluster phases CLSTR-01…06, inference acceleration INF-10…13, prompt architecture PROMPT-07…12, scheduling/model optimisation SCHED-01/02 and MODEL-05…07, queue/throughput/test expansions) moved here until priorities shift.
 
 ### Legacy llama.cpp setup (archived 2026-10-08)
 The old guide instructed contributors to run `scripts/setup_llama_cpp.sh` manually:

@@ -1,6 +1,31 @@
 ---
 title: "Repo Agent Guidelines"
-summary: Canonical rules for a- **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).tomated contributors (tests, docs, changelog)
+summary: Canonical rules for a- **Latent Reasoning**: Enable with `LATE### TUI Usage Modes
+
+- **Interactive (default)**: `./fluxibri up`
+  - Opens full-screen TUI menu with 8 options
+  - Requires a TTY (real terminal, not pipes or background)
+  - Navigate: arrow keys or j/k, Select: Enter, Quit: q/Esc
+  - **This is the primary enduser interface**
+
+- **Quick mode**: `./fluxibri up --quick`
+  - Bypasses menu, runs "Quick Up" action immediately
+  - Still checks images, starts stack, shows output
+  - Good for automation but still needs TTY
+
+- **Non-interactive**: `./fluxibri up --non-interactive`  
+  - Headless operation, no TUI required
+  - For background processes, scripts, CI/CD
+  - Same as `--quick` but works without TTY
+
+- **Preflight**: `./fluxibri up --preflight` or `--preflight-only`
+  - Validates CLI binary, llama libraries, .env files
+  - Logs to `logs/tui_preflight_*.log`
+  - Use before reporting build issues
+
+- **Common workflow**: Two terminals
+  - Terminal A: `./fluxibri up` (keeps TUI open)
+  - Terminal B: `./fluxibri ask "test"`, check logs, etc.REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).tomated contributors (tests, docs, changelog)
 updated: 2025-10-03
 ---
 
@@ -67,11 +92,37 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 
 ## Start / Run (developer quick reference)
 
-Add a short, authoritative start/run section so agents and contributors know the canonical commands and environment expectations.
+### 🎯 Canonical Enduser Workflow (ALWAYS USE THIS FOR TESTING)
 
-- Dev quickstart (local):
+**Test all changes exactly as the enduser would:**
+
+```bash
+# 1. Build everything (CLI + all Docker images)
+./scripts/quickstart.sh --force-build --prebuild-all
+
+# 2. Launch interactive TUI
+./fluxibri up
+
+# 3. Select "Quick Up" from menu (or use --quick flag)
+# The TUI will:
+#   - Check for missing Docker images
+#   - Start the stack via docker compose
+#   - Show status and logs
+
+# 4. Test inference
+./fluxibri ask "hello world"
+```
+
+**Important**: 
+- **Never use manual `docker compose` commands** - the TUI manages orchestration
+- **Never use manual `go build` for testing** - quickstart.sh is the only supported build path
+- The TUI requires a real terminal (TTY) - use `--quick` or `--non-interactive` for scripts
+
+### Detailed Build Options
+
+- **Preferred method**: Always use `./scripts/quickstart.sh` for builds. This is the canonical, tested build path that handles all dependencies correctly.
   - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=llama.cpp`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
-  - Build artefacts: `./scripts/quickstart.sh --build-only` kompiliert CLI, Worker und Tools automatisch. Wiederholungen greifen auf Cache-Stamps zurück; `--prebuild-all` erzwingt einen vollständigen Rebuild.
+  - Build artefacts: `./scripts/quickstart.sh --build-only` kompiliert CLI, Worker und Tools automatisch. Wiederholungen greifen auf Cache-Stamps zurück; `--prebuild-all --force-build` erzwingt einen vollständigen Rebuild (empfohlen bei Linker-Fehlern).
   - Full pipeline: `./scripts/quickstart.sh` (oder pass `--delegate` an Dev Containers/Makefile) läuft prepare ➝ build ➝ smoke tests ohne zusätzliche Flags. Nutze `--no-install` für read-only Checks oder `--skip-tests` für Docs-only Edits.
   - Cross-compiling: Quickstart builds stack images for the host architecture. Set `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` (or pass `--platform` to `fluxibri install stack`) when you need multi-arch artefacts. Llama builds pin the ARM baseline to `armv8-a`; override with `LLAMA_ARM_BASELINE=armv8.2-a+dotprod` to enable additional instructions.
   - LTO safety: ARM builds run without LTO to avoid upstream `llama_batch_free` crashes. Re-enable only if you have a patched llama.cpp by exporting `LLAMA_LTO=1` (and keep an eye on stability).

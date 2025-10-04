@@ -578,12 +578,11 @@ func RunE() error {
 		}
 		creds = credentials.NewTLS(tlsConf)
 	} else if *insecure {
-		creds = credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})
+		// Leave creds nil to use insecure.NewCredentials() in simpleworker
+		creds = nil
 	} else {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
-	}
-
-	// Connect to latent reasoner service
+	} // Connect to latent reasoner service
 	latentHost := os.Getenv("LATENT_REASONER_HOST")
 	if latentHost == "" {
 		latentHost = "localhost"

@@ -190,16 +190,18 @@ func (ds *DeltaStore) compact() {
 	ds.compacting = true
 	ds.mu.Unlock()
 
+	start := time.Now()
+
 	defer func() {
+		duration := time.Since(start)
 		ds.mu.Lock()
 		ds.compacting = false
 		ds.lastCompaction = time.Now()
 		ds.compactions++
-		metrics.MemvidOperationDuration.WithLabelValues("compact", "ok").Observe(time.Since(ds.lastCompaction).Seconds())
+		metrics.MemvidCompactionsTotal.Inc()
 		ds.mu.Unlock()
+		metrics.MemvidOperationDuration.WithLabelValues("compact", "ok").Observe(duration.Seconds())
 	}()
-
-	start := time.Now()
 
 	// Read all delta fragments
 	ds.mu.RLock()
@@ -247,7 +249,6 @@ func (ds *DeltaStore) compact() {
 	ds.deltaCount = 0
 	ds.mu.Unlock()
 
-	metrics.MemvidOperationDuration.WithLabelValues("compact", "ok").Observe(time.Since(start).Seconds())
 }
 
 // Query retrieves an embedding by checking delta tier first (recent), then base.

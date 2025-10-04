@@ -189,9 +189,9 @@ func (m *upModel) selectIndex(idx int) tea.Cmd {
 
 // runUpTUI shows the Bubble Tea picker and returns the selected action.
 func runUpTUI() (upAction, error) {
-	// If not a TTY, skip UI
+	// If not a TTY, show clear error message instead of silent exit
 	if !term.IsTerminal(int(os.Stdout.Fd())) || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
-		return actionNone, nil
+		return actionNone, fmt.Errorf("interactive TUI requires a terminal (TTY). Use --quick or --non-interactive for headless mode")
 	}
 	// Optional Bubble Tea debug log
 	if os.Getenv("DEBUG") != "" || os.Getenv("FLUXIBRI_TUI_DEBUG") != "" {

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,8 @@ func TestRunTUIPreflightRunsCommands(t *testing.T) {
 	if err := os.WriteFile(fakeExe, []byte{}, 0o755); err != nil {
 		t.Fatalf("write fake exe: %v", err)
 	}
-	archDir := filepath.Join("third_party", "llama.cpp", "build", "amd64")
+	// Use runtime.GOARCH to match the actual architecture the test is running on
+	archDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
 	if err := os.MkdirAll(archDir, 0o755); err != nil {
 		t.Fatalf("mk llama dir: %v", err)
 	}

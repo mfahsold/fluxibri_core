@@ -43,25 +43,26 @@ type procExit struct {
 }
 
 type opModel struct {
-	title      string
-	cmd        *exec.Cmd
-	outR       *bufio.Reader
-	ptyF       *os.File
-	vp         viewport.Model
-	spin       spinner.Model
-	running    bool
-	err        error
-	content    string
-	lines      []string
-	logBuilder strings.Builder
-	lineCount  int
-	maxLines   int
-	mouseOn    bool
-	inputOn    bool
-	logFile    *os.File
-	logPath    string
-	lastLog    time.Time
-	fellBack   bool
+	title          string
+	cmd            *exec.Cmd
+	outR           *bufio.Reader
+	ptyF           *os.File
+	vp             viewport.Model
+	spin           spinner.Model
+	running        bool
+	err            error
+	content        string
+	lines          []string
+	logBuilder     strings.Builder
+	lineCount      int
+	maxLines       int
+	mouseOn        bool
+	inputOn        bool
+	logFile        *os.File
+	logPath        string
+	lastLog        time.Time
+	fellBack       bool
+	noOutputWarned bool
 	// aggregated rendering
 	pending     bool
 	lastFlush   time.Time
@@ -219,6 +220,7 @@ func (m *opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			_, _ = m.logFile.WriteString(line + "\n")
 		}
 		m.lastLog = time.Now()
+		m.noOutputWarned = false
 		if wasBottom {
 			m.vp.GotoBottom()
 		}
@@ -248,10 +250,15 @@ func (m *opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case noOutputTimeout:
+		if !m.running {
+			return m, nil
+		}
+		idle := m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second
 		// Fallback to pipes if PTY produced no logs for a few seconds.
-		if m.ptyF != nil && !m.fellBack && (m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second) {
+		if idle && m.ptyF != nil && !m.fellBack {
 			// Inform the user in the viewport
 			m.appendLogLine("!! No logs received via PTY — falling back to pipes …")
+			m.pending = true
 			// Kill current child and close PTY
 			if m.cmd != nil && processAlive(m.cmd) {
 				_ = m.cmd.Process.Kill()
@@ -279,21 +286,59 @@ func (m *opModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					c.SysProcAttr = &attrCopy
 				}
 			}
+			reportFallbackErr := func(stage string, err error) (tea.Model, tea.Cmd) {
+				if err == nil {
+					return m, nil
+				}
+				msg := fmt.Sprintf("!! Pipe fallback failed (%s): %v", stage, err)
+				m.appendLogLine(msg)
+				m.pending = true
+				if m.logFile != nil {
+					fmt.Fprintln(m.logFile, msg)
+					workspace.WriteJSONEvent(m.logFile, map[string]any{
+						"type":  "pipe_fallback_error",
+						"stage": stage,
+						"error": err.Error(),
+						"ts":    time.Now().Format(time.RFC3339Nano),
+					})
+				}
+				m.err = fmt.Errorf("pipe fallback (%s): %w", stage, err)
+				m.running = false
+				return m, nil
+			}
 			stdout, err1 := c.StdoutPipe()
 			if err1 != nil {
-				return m, nil
+				return reportFallbackErr("stdout pipe", err1)
 			}
 			stderr, err2 := c.StderrPipe()
 			if err2 != nil {
-				return m, nil
+				return reportFallbackErr("stderr pipe", err2)
 			}
 			if err := c.Start(); err != nil {
-				return m, nil
+				return reportFallbackErr("start", err)
 			}
 			m.cmd = c
 			m.outR = mergeReaders(stdout, stderr)
+			m.noOutputWarned = false
 			// Continue streaming and waiting for exit
-			return m, tea.Batch(readNext(m.outR), waitForExit(m.cmd))
+			return m, tea.Batch(readNext(m.outR), waitForExit(m.cmd), noOutputAfter(3*time.Second))
+		}
+		if idle && (m.fellBack || m.ptyF == nil) && !m.noOutputWarned {
+			warn := "!! No logs from pipe fallback in 3s — job still running. Press q to abort if stalled."
+			m.appendLogLine(warn)
+			m.pending = true
+			if m.logFile != nil {
+				fmt.Fprintln(m.logFile, warn)
+				workspace.WriteJSONEvent(m.logFile, map[string]any{
+					"type":  "pipe_silence_warning",
+					"error": "no_output",
+					"ts":    time.Now().Format(time.RFC3339Nano),
+				})
+			}
+			m.noOutputWarned = true
+		}
+		if m.running {
+			return m, noOutputAfter(3 * time.Second)
 		}
 		return m, nil
 	case procExit:

@@ -27,6 +27,8 @@ type Worker struct {
 	WarmCache  bool
 }
 
+const redisCallTimeout = 2 * time.Second
+
 var (
 	incActiveJobsScript = redis.NewScript(`
 local key = KEYS[1]
@@ -73,11 +75,17 @@ func Register(ctx context.Context, rdb *redis.Client, id string, w Worker, ttl t
 		"backends":   backs,
 		"warmCache":  strconv.FormatBool(w.WarmCache),
 	}
-	if err := rdb.HSet(ctx, key(id), fields).Err(); err != nil {
+	hsetCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
+	if err := rdb.HSet(hsetCtx, key(id), fields).Err(); err != nil {
+		cancel()
 		return err
 	}
+	cancel()
 	if ttl > 0 {
-		return rdb.Expire(ctx, key(id), ttl).Err()
+		expCtx, expCancel := context.WithTimeout(ctx, redisCallTimeout)
+		err := rdb.Expire(expCtx, key(id), ttl).Err()
+		expCancel()
+		return err
 	}
 	return nil
 }
@@ -87,25 +95,29 @@ func Heartbeat(ctx context.Context, rdb *redis.Client, id string, ttl time.Durat
 	if ttl <= 0 {
 		return nil
 	}
-	return rdb.Expire(ctx, key(id), ttl).Err()
+	callCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
+	defer cancel()
+	return rdb.Expire(callCtx, key(id), ttl).Err()
 }
 
 // SetStatus updates the worker status and TTL.
 func SetStatus(ctx context.Context, rdb *redis.Client, id, status string, ttl time.Duration) error {
+	callCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
+	defer cancel()
 	pipe := rdb.Pipeline()
-	pipe.HSet(ctx, key(id), "status", status)
-	pipe.HSet(ctx, key(id), "lastUpdate", time.Now().Unix())
+	pipe.HSet(callCtx, key(id), "status", status)
+	pipe.HSet(callCtx, key(id), "lastUpdate", time.Now().Unix())
 	if ttl > 0 {
-		pipe.Expire(ctx, key(id), ttl)
+		pipe.Expire(callCtx, key(id), ttl)
 	}
-	_, err := pipe.Exec(ctx)
+	_, err := pipe.Exec(callCtx)
 	return err
 }
 
 // Info retrieves the worker fields.
 func Info(ctx context.Context, rdb *redis.Client, id string) (Worker, error) {
 	// Bound the call so stalled Redis does not hang callers
-	c, cancel := context.WithTimeout(ctx, 2*time.Second)
+	c, cancel := context.WithTimeout(ctx, redisCallTimeout)
 	defer cancel()
 	vals, err := rdb.HGetAll(c, key(id)).Result()
 	if err != nil {
@@ -133,12 +145,16 @@ func Info(ctx context.Context, rdb *redis.Client, id string) (Worker, error) {
 }
 
 func IncActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
-	_, err := incActiveJobsScript.Run(ctx, rdb, []string{key(id)}, time.Now().Unix()).Result()
+	callCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
+	defer cancel()
+	_, err := incActiveJobsScript.Run(callCtx, rdb, []string{key(id)}, time.Now().Unix()).Result()
 	return err
 }
 
 func DecActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
-	_, err := decActiveJobsScript.Run(ctx, rdb, []string{key(id)}, time.Now().Unix()).Result()
+	callCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
+	defer cancel()
+	_, err := decActiveJobsScript.Run(callCtx, rdb, []string{key(id)}, time.Now().Unix()).Result()
 	return err
 }
 
@@ -150,7 +166,7 @@ func ActiveJobCounts(ctx context.Context, rdb *redis.Client, ids []string) (map[
 	if len(ids) == 0 {
 		return map[string]int{}, nil
 	}
-	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	lookupCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
 	defer cancel()
 	pipe := rdb.Pipeline()
 	cmds := make(map[string]*redis.StringCmd, len(ids))

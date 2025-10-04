@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+set -euo pipefail
+
+# Generate .env.runtime for Docker Compose with container-friendly values
+# This ensures workers can connect to orchestrator:9000 instead of localhost:9000
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ENV_FILE="$ROOT_DIR/.env"
+RUNTIME_ENV_FILE="$ROOT_DIR/deploy/compose/.env.runtime"
+
+echo "🔧 Generating .env.runtime for container networking..."
+
+# Load .env file
+if [ ! -f "$ENV_FILE" ]; then
+    echo "❌ .env file not found at $ENV_FILE"
+    exit 1
+fi
+
+# Start with basic values
+cat > "$RUNTIME_ENV_FILE" << 'EOF'
+# Auto-generated runtime environment for Docker Compose
+# DO NOT EDIT - This file is regenerated on every stack start
+
+# Container networking overrides (use service DNS names)
+REDIS_URL=redis://redis:6379/0
+REDIS_HOST=redis
+REDIS_RS_HOST=redis
+ORCHESTRATOR_ADDR=orchestrator:9000
+RETRIEVER_ADDR=retriever:9001
+LATENT_REASONER_ADDR=latentreasoner:9105
+LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+
+EOF
+
+# Critical vars to propagate from .env
+CRITICAL_VARS=(
+    "REDIS_PASSWORD"
+    "REDIS_PORT"
+    "HF_TOKEN"
+    "HUGGINGFACE_TOKEN"
+    "EXPOSE_RETRIEVER"
+    "RETRIEVER_HOST_PORT"
+    "LOG_LEVEL"
+    "FLUXIBRI_DEBUG"
+    "VERBOSE"
+    "GRPC_LOGGING"
+    "WEB_RESEARCH_ENABLED"
+    "WEB_RESEARCH_PROVIDER_PRIORITY"
+    "WEB_RESEARCH_ENABLE_PII_FILTER"
+    "WEB_RESEARCH_ENABLE_MODERATION"
+    "RERANK_PROVIDER"
+    "RERANK_ENABLE"
+    "CTX_TOP_K"
+    "WARP_REFINEMENT_MODE"
+    "WARP_Y_INDEX_NPROBE"
+    "WARP_REFINEMENT_DIM"
+    "WARP_PQ_SUBSPACES"
+    "SELF_VERIFY_SYNC_RETRY"
+    "PLANNER_COVERAGE_STOP"
+    "MODEL_CACHE"
+    "LLAMA_SERVER_MODEL"
+)
+
+# Source .env and append critical vars
+set -a
+source "$ENV_FILE"
+set +a
+
+echo "# Critical environment variables from .env" >> "$RUNTIME_ENV_FILE"
+for var in "${CRITICAL_VARS[@]}"; do
+    if [ -n "${!var:-}" ]; then
+        echo "$var=${!var}" >> "$RUNTIME_ENV_FILE"
+    fi
+done
+
+echo "✅ Generated $RUNTIME_ENV_FILE ($(wc -l < "$RUNTIME_ENV_FILE") lines)"
+echo ""
+echo "Key values:"
+grep -E "^(REDIS_PASSWORD|ORCHESTRATOR_ADDR|WEB_RESEARCH_ENABLED|RERANK_PROVIDER)" "$RUNTIME_ENV_FILE" || true
