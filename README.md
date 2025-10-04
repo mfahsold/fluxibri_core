@@ -245,10 +245,12 @@ Fluxibri now ships guardrails for running cooperatively managed clusters instead
 - Easiest interactive path (Go vorhanden):
   - `go run ./cmd/fluxibri up`
 - Ein-Kommando-Start inklusive Preflight und Quick Up:
+  - `make tui-preflight` schreibt Ergebnisse nach `logs/tui_preflight_*.log`
   - `go run ./cmd/fluxibri up --preflight --quick`
   - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
 
 Nutze `--preflight-only`, wenn du nur die Vorbereitung fahren möchtest, oder `--quick`, um das Menü zu überspringen und direkt den Quick-Up-Flug zu starten.
+Fehlschläge verlinken direkt auf `./scripts/quickstart.sh --prepare-only` bzw. `--build-only`, damit du fehlende Artefakte schnell nachziehen kannst.
 
 Standard ist jetzt eine schlanke Delegation: `scripts/quickstart.sh` führt zuerst `scripts/doctor.sh` aus und nutzt anschließend Dev‑Container (falls vorhanden) oder Makefile‑Tasks. Fehlen grundlegende Tools, fällt Quickstart auf die integrierte Pipeline mit automatischer Installation zurück (inkl. Go‑Toolchain, C/C++‑Buildtools, Redis, ffmpeg, libcurl, Git/LFS). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet; andernfalls startet Quickstart optional einen Container und setzt `REDIS_PORT` in `.env.local`.
 

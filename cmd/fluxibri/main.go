@@ -107,9 +107,10 @@ type composePSRow struct {
 }
 
 var (
-	composePSMu    sync.Mutex
-	composePSRows  []composePSRow
-	composePSValid bool
+	composePSMu            sync.Mutex
+	composePSRows          []composePSRow
+	composePSValid         bool
+	composeMissingHintOnce sync.Once
 )
 
 type statusEvent struct {
@@ -1090,10 +1091,37 @@ func detectOrchestratorPortFromCompose() (int, bool) {
 	return detectComposePort("orchestrator", 9000)
 }
 
+func composeMissingHint() {
+	composeMissingHintOnce.Do(func() {
+		fmt.Fprintln(os.Stderr, "docker compose is not available. Install Docker Compose or run ./scripts/quickstart.sh to manage the stack.")
+	})
+}
+
+func isComposeUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, exec.ErrNotFound) {
+		return true
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		msg := strings.ToLower(string(exitErr.Stderr))
+		if strings.Contains(msg, "'compose' is not a docker command") || strings.Contains(msg, "unknown command \"compose\"") {
+			return true
+		}
+	}
+	return false
+}
+
 // composeHasService checks if a compose service exists (regardless of ports).
 func composeHasService(name string) (bool, error) {
 	rows, err := composePSListing()
 	if err != nil {
+		if isComposeUnavailable(err) {
+			composeMissingHint()
+			return false, nil
+		}
 		return false, err
 	}
 	for _, r := range rows {
@@ -1113,11 +1141,21 @@ func composeExposeRetriever(hostPort string) error {
 	if err := os.WriteFile(override, []byte(content), 0o644); err != nil {
 		return err
 	}
+	var stderr bytes.Buffer
 	c := exec.Command("docker", "compose", "-f", base, "-f", override, "up", "-d", "retriever")
-	c.Stdout, c.Stderr = os.Stdout, os.Stderr
+	c.Stdout = os.Stdout
+	c.Stderr = io.MultiWriter(os.Stderr, &stderr)
 	err := c.Run()
 	invalidateComposePSCache()
-	return err
+	if err != nil {
+		// Remove the override so the next attempt does not inherit partial state.
+		_ = os.Remove(override)
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return fmt.Errorf("docker compose expose retriever: %w: %s", err, msg)
+		}
+		return fmt.Errorf("docker compose expose retriever: %w", err)
+	}
+	return nil
 }
 
 func killWithNetstat(port int) error {
@@ -2902,12 +2940,16 @@ func activeRegistry() string {
 }
 
 func stackImagePresent(image string) bool {
-	cmd := exec.Command("docker", "manifest", "inspect", image)
+	// Use 'docker inspect' instead of 'manifest inspect' for local registry images
+	cmd := exec.Command("docker", "inspect", image)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
-	if err := cmd.Run(); err != nil {
+	err := cmd.Run()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "  ✗ Image not found: %s\n", image)
 		return false
 	}
+	fmt.Fprintf(os.Stderr, "  ✓ Image present: %s\n", image)
 	return true
 }
 
@@ -2922,7 +2964,9 @@ func missingStackImages(registry, tag string) []string {
 		"fluxibri-energy_manager",
 		"fluxibri-api_server",
 		"fluxibri-retriever",
+		"fluxibri-latentreasoner",
 	}
+	fmt.Fprintf(os.Stderr, "Checking stack images for tag %s in registry %s:\n", tag, registry)
 	missing := []string{}
 	for _, name := range images {
 		image := fmt.Sprintf("%s/%s:%s", registry, name, tag)
@@ -5523,7 +5567,7 @@ func removeDockerContainer(name string) error {
 }
 
 func activeStateEntries(st devUpState) []string {
-    st = mergePIDFiles(st)
+	st = mergePIDFiles(st)
 	order := []string{"api_server", "voice_service", "worker_small", "worker_micro", "worker_big", "orchestrator", "retriever", "phi_stub"}
 	seen := map[string]struct{}{}
 	entries := make([]string, 0, len(order)+1)

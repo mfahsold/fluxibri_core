@@ -59,7 +59,7 @@ services:
 
   worker_small:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-1cef70ee}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -74,7 +74,8 @@ services:
         condition: service_started
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
-      - ORCHESTRATOR_ADDR=orchestrator:9000
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
@@ -82,11 +83,11 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
-    command: ["--insecure"]
+      - ../../certs:/app/certs:ro
 
   worker_micro:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-1cef70ee}
     container_name: worker_micro
     depends_on:
       redis:
@@ -95,11 +96,13 @@ services:
         condition: service_started
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
-      - ORCHESTRATOR_ADDR=orchestrator:9000
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+      - ../../certs:/app/certs:ro
     command: ["--insecure"]
 
   orchestrator:
@@ -130,6 +133,7 @@ services:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+      - ../../certs:/app/certs:ro
 
   api_server:
     profiles: ["controller", "single"]
@@ -150,7 +154,7 @@ services:
 
   worker_big:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-1cef70ee}
     build:
       context: ../..
       dockerfile: infra/docker/go/worker_big.Dockerfile
@@ -164,7 +168,8 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_HOST=${REDIS_HOST:-redis}
-      - ORCHESTRATOR_ADDR=orchestrator:9000
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
@@ -176,6 +181,7 @@ services:
         condition: service_started
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+      - ../../certs:/app/certs:ro
     command: ["--insecure"]
 
   retriever:

@@ -6,13 +6,13 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"io"
-	"crypto/sha256"
-	"encoding/hex"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -76,110 +76,110 @@ func loadConfig() config {
 // Index stores pre-chunked document snippets that the worker can
 // quickly search through without re-reading the files.
 type Index struct {
-    Docs     []string `json:"docs"`
-    Metadata []string `json:"metadata"` // Human-readable source names for each chunk
+	Docs     []string `json:"docs"`
+	Metadata []string `json:"metadata"` // Human-readable source names for each chunk
 }
 
 // manifestEntry tracks a processed source file for incremental updates.
 type manifestEntry struct {
-    Name    string `json:"name"`
-    Size    int64  `json:"size"`
-    ModUnix int64  `json:"mod_unix"`
-    Hash    string `json:"hash"`
+	Name    string `json:"name"`
+	Size    int64  `json:"size"`
+	ModUnix int64  `json:"mod_unix"`
+	Hash    string `json:"hash"`
 }
 
 // manifest is stored in CTX_DOC_DIR/.index_manifest.json
 type manifest struct {
-    Files map[string]manifestEntry `json:"files"`
+	Files map[string]manifestEntry `json:"files"`
 }
 
 func manifestPath(docsDir string) string {
-    return filepath.Join(docsDir, ".index_manifest.json")
+	return filepath.Join(docsDir, ".index_manifest.json")
 }
 
 func loadManifest(docsDir string) (*manifest, error) {
-    p := manifestPath(docsDir)
-    b, err := os.ReadFile(p)
-    if err != nil {
-        if errors.Is(err, os.ErrNotExist) {
-            return &manifest{Files: make(map[string]manifestEntry)}, nil
-        }
-        return nil, err
-    }
-    var m manifest
-    if err := json.Unmarshal(b, &m); err != nil {
-        // Corrupt manifest — start fresh
-        return &manifest{Files: make(map[string]manifestEntry)}, nil
-    }
-    if m.Files == nil {
-        m.Files = make(map[string]manifestEntry)
-    }
-    return &m, nil
+	p := manifestPath(docsDir)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return &manifest{Files: make(map[string]manifestEntry)}, nil
+		}
+		return nil, err
+	}
+	var m manifest
+	if err := json.Unmarshal(b, &m); err != nil {
+		// Corrupt manifest — start fresh
+		return &manifest{Files: make(map[string]manifestEntry)}, nil
+	}
+	if m.Files == nil {
+		m.Files = make(map[string]manifestEntry)
+	}
+	return &m, nil
 }
 
 func saveManifest(docsDir string, m *manifest) error {
-    if m == nil {
-        return nil
-    }
-    p := manifestPath(docsDir)
-    b, err := json.MarshalIndent(m, "", "  ")
-    if err != nil {
-        return err
-    }
-    return os.WriteFile(p, b, 0o644)
+	if m == nil {
+		return nil
+	}
+	p := manifestPath(docsDir)
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(p, b, 0o644)
 }
 
 func fileHash(p string) (string, int64, int64, error) {
-    st, err := os.Stat(p)
-    if err != nil {
-        return "", 0, 0, err
-    }
-    f, err := os.Open(p)
-    if err != nil {
-        return "", 0, 0, err
-    }
-    defer f.Close()
-    h := sha256.New()
-    if _, err := io.Copy(h, f); err != nil {
-        return "", 0, 0, err
-    }
-    return hex.EncodeToString(h.Sum(nil)), st.Size(), st.ModTime().Unix(), nil
+	st, err := os.Stat(p)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", 0, 0, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), st.Size(), st.ModTime().Unix(), nil
 }
 
 // scanNewDocFiles returns a list of absolute file paths for new files (not in manifest).
 // If a known file has changed, it returns changed=true so callers can fall back to full rebuild.
 func scanNewDocFiles(docsDir string, m *manifest) (paths []string, changed bool, err error) {
-    err = filepath.WalkDir(docsDir, func(p string, d fs.DirEntry, walkErr error) error {
-        if walkErr != nil || d.IsDir() {
-            return nil
-        }
-        // Skip binary and non-text assets like in buildIndex
-        ext := strings.ToLower(filepath.Ext(p))
-        switch ext {
-        case ".mp4", ".avi", ".mov", ".jpg", ".jpeg", ".png", ".gif":
-            return nil
-        }
-        if filepath.Base(p) == "document_titles.json" || filepath.Base(p) == ".index_manifest.json" {
-            return nil
-        }
-        // Compute hash and compare with manifest entry
-        h, sz, mod, err := fileHash(p)
-        if err != nil {
-            return nil
-        }
-        rel, _ := filepath.Rel(docsDir, p)
-        prev, ok := m.Files[rel]
-        if !ok {
-            paths = append(paths, p)
-            return nil
-        }
-        if prev.Hash != h || prev.Size != sz || prev.ModUnix != mod {
-            // Existing file changed — mark for full rebuild
-            changed = true
-        }
-        return nil
-    })
-    return
+	err = filepath.WalkDir(docsDir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() {
+			return nil
+		}
+		// Skip binary and non-text assets like in buildIndex
+		ext := strings.ToLower(filepath.Ext(p))
+		switch ext {
+		case ".mp4", ".avi", ".mov", ".jpg", ".jpeg", ".png", ".gif":
+			return nil
+		}
+		if filepath.Base(p) == "document_titles.json" || filepath.Base(p) == ".index_manifest.json" {
+			return nil
+		}
+		// Compute hash and compare with manifest entry
+		h, sz, mod, err := fileHash(p)
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(docsDir, p)
+		prev, ok := m.Files[rel]
+		if !ok {
+			paths = append(paths, p)
+			return nil
+		}
+		if prev.Hash != h || prev.Size != sz || prev.ModUnix != mod {
+			// Existing file changed — mark for full rebuild
+			changed = true
+		}
+		return nil
+	})
+	return
 }
 
 // loadTitleMapping reads an optional document_titles.json file from the docs directory.
@@ -281,62 +281,62 @@ func buildIndex(cfg config) (*Index, error) {
 // If any previously indexed file changed, it returns (nil, true, nil) to signal the caller
 // to perform a full rebuild instead.
 func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, error) {
-    if existing == nil {
-        existing = &Index{}
-    }
-    m, err := loadManifest(cfg.docsDir)
-    if err != nil {
-        return nil, false, err
-    }
-    newPaths, changed, err := scanNewDocFiles(cfg.docsDir, m)
-    if err != nil {
-        return nil, false, err
-    }
-    if changed {
-        return nil, true, nil
-    }
-    if len(newPaths) == 0 {
-        return existing, false, nil
-    }
-    titleMap := loadTitleMapping(cfg.docsDir)
-    docs := existing.Docs
-    metadata := existing.Metadata
-    for _, p := range newPaths {
-        data, err := os.ReadFile(p)
-        if err != nil {
-            continue
-        }
-        filename := filepath.Base(p)
-        var humanName string
-        if customTitle, ok := titleMap[filename]; ok {
-            humanName = customTitle
-        } else {
-            nameWithoutExt := strings.TrimSuffix(filename, filepath.Ext(filename))
-            datePattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_`)
-            cleanName := datePattern.ReplaceAllString(nameWithoutExt, "")
-            humanName = strings.ReplaceAll(cleanName, "_", " ")
-            humanName = strings.Title(strings.ToLower(humanName))
-        }
-        text := string(data)
-        for len(text) > 512 {
-            docs = append(docs, strings.TrimSpace(text[:512]))
-            metadata = append(metadata, humanName)
-            text = text[512:]
-        }
-        if strings.TrimSpace(text) != "" {
-            docs = append(docs, strings.TrimSpace(text))
-            metadata = append(metadata, humanName)
-        }
-        // Update manifest entry for this file
-        h, sz, mod, _ := fileHash(p)
-        rel, _ := filepath.Rel(cfg.docsDir, p)
-        m.Files[rel] = manifestEntry{Name: rel, Size: sz, ModUnix: mod, Hash: h}
-    }
-    updated := &Index{Docs: docs, Metadata: metadata}
-    if err := saveManifest(cfg.docsDir, m); err != nil {
-        return nil, false, err
-    }
-    return updated, false, nil
+	if existing == nil {
+		existing = &Index{}
+	}
+	m, err := loadManifest(cfg.docsDir)
+	if err != nil {
+		return nil, false, err
+	}
+	newPaths, changed, err := scanNewDocFiles(cfg.docsDir, m)
+	if err != nil {
+		return nil, false, err
+	}
+	if changed {
+		return nil, true, nil
+	}
+	if len(newPaths) == 0 {
+		return existing, false, nil
+	}
+	titleMap := loadTitleMapping(cfg.docsDir)
+	docs := existing.Docs
+	metadata := existing.Metadata
+	for _, p := range newPaths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		filename := filepath.Base(p)
+		var humanName string
+		if customTitle, ok := titleMap[filename]; ok {
+			humanName = customTitle
+		} else {
+			nameWithoutExt := strings.TrimSuffix(filename, filepath.Ext(filename))
+			datePattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_`)
+			cleanName := datePattern.ReplaceAllString(nameWithoutExt, "")
+			humanName = strings.ReplaceAll(cleanName, "_", " ")
+			humanName = strings.Title(strings.ToLower(humanName))
+		}
+		text := string(data)
+		for len(text) > 512 {
+			docs = append(docs, strings.TrimSpace(text[:512]))
+			metadata = append(metadata, humanName)
+			text = text[512:]
+		}
+		if strings.TrimSpace(text) != "" {
+			docs = append(docs, strings.TrimSpace(text))
+			metadata = append(metadata, humanName)
+		}
+		// Update manifest entry for this file
+		h, sz, mod, _ := fileHash(p)
+		rel, _ := filepath.Rel(cfg.docsDir, p)
+		m.Files[rel] = manifestEntry{Name: rel, Size: sz, ModUnix: mod, Hash: h}
+	}
+	updated := &Index{Docs: docs, Metadata: metadata}
+	if err := saveManifest(cfg.docsDir, m); err != nil {
+		return nil, false, err
+	}
+	return updated, false, nil
 }
 
 func (idx *Index) Save(path string) error {
@@ -552,39 +552,39 @@ func RunE() error {
 	if *warpFlag {
 		cfg.buildWarp = true
 	}
-    // Optional incremental mode: append only new documents when CTX_INCREMENTAL=1
-    var idx *Index
-    var err error
-    if os.Getenv("CTX_INCREMENTAL") == "1" {
-        // Try loading existing index
-        existing := &Index{}
-        if _, statErr := os.Stat(cfg.indexPath); statErr == nil {
-            _ = existing.Load(cfg.indexPath)
-        } else {
-            existing = nil
-        }
-        if updated, changed, incErr := buildIndexIncremental(cfg, existing); incErr == nil && !changed && updated != nil {
-            idx = updated
-        } else if changed {
-            // Fallback to full rebuild if any known file changed
-            idx, err = buildIndex(cfg)
-            if err != nil {
-                return fmt.Errorf("build index (full): %w", err)
-            }
-        } else if incErr != nil {
-            // Incremental failed — log and fall back to full
-            idx, err = buildIndex(cfg)
-            if err != nil {
-                return fmt.Errorf("build index (fallback full): %w", err)
-            }
-        }
-    }
-    if idx == nil {
-        idx, err = buildIndex(cfg)
-        if err != nil {
-            return fmt.Errorf("build index: %w", err)
-        }
-    }
+	// Optional incremental mode: append only new documents when CTX_INCREMENTAL=1
+	var idx *Index
+	var err error
+	if os.Getenv("CTX_INCREMENTAL") == "1" {
+		// Try loading existing index
+		existing := &Index{}
+		if _, statErr := os.Stat(cfg.indexPath); statErr == nil {
+			_ = existing.Load(cfg.indexPath)
+		} else {
+			existing = nil
+		}
+		if updated, changed, incErr := buildIndexIncremental(cfg, existing); incErr == nil && !changed && updated != nil {
+			idx = updated
+		} else if changed {
+			// Fallback to full rebuild if any known file changed
+			idx, err = buildIndex(cfg)
+			if err != nil {
+				return fmt.Errorf("build index (full): %w", err)
+			}
+		} else if incErr != nil {
+			// Incremental failed — log and fall back to full
+			idx, err = buildIndex(cfg)
+			if err != nil {
+				return fmt.Errorf("build index (fallback full): %w", err)
+			}
+		}
+	}
+	if idx == nil {
+		idx, err = buildIndex(cfg)
+		if err != nil {
+			return fmt.Errorf("build index: %w", err)
+		}
+	}
 	if err := idx.Save(cfg.indexPath); err != nil {
 		return fmt.Errorf("save index: %w", err)
 	}

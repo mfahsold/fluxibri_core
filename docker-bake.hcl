@@ -44,6 +44,7 @@ group "default" {
     "orchestrator",
     "api_server",
     "retriever",
+    "latentreasoner",
     "worker_small",
     "worker_micro",
     "worker_big",
@@ -229,6 +230,22 @@ target "retriever" {
   dockerfile = "infra/docker/go/retriever.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-retriever:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
+}
+
+target "latentreasoner" {
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/latentreasoner"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-latentreasoner:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/latentreasoner,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-latentreasoner:${CACHE_TAG},mode=min"] : []
+  )
+  dockerfile = "infra/docker/go/latentreasoner.Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-latentreasoner:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
   provenance = PROVENANCE == "true"
 }

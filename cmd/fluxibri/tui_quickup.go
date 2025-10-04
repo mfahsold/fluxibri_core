@@ -346,8 +346,9 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Move to self-check step
 			m.idx = 3
 			m.steps[3].status = stepRunning
-			m.appendLine(">> Starting: Self-Check")
-			return m, tea.Batch(m.spin.Tick, m.startSelfCheck())
+			m.appendLine(">> Starting: Self-Check (waiting for services to be ready...)")
+			// Wait for Redis to be fully ready before running self-check
+			return m, tea.Batch(m.spin.Tick, m.waitForRedisAndSelfCheck())
 		case 3:
 			// Self-Check finished
 			if msg.err != nil {
@@ -1128,6 +1129,37 @@ func (m *quickUpModel) startSelfCheckWith(usePTY bool) tea.Cmd {
 		}
 		r := mergeReaders(stdout, stderr)
 		return childStartedMsg{cmd: c, reader: r, ptyF: nil}
+	}
+}
+
+// waitForRedisAndSelfCheck waits for Redis to be ready before running self-check
+func (m *quickUpModel) waitForRedisAndSelfCheck() tea.Cmd {
+	return func() tea.Msg {
+		// Wait for Redis to be ready (max 30 seconds)
+		redisAddr := "localhost:6379"
+		if addr := os.Getenv("REDIS_ADDR"); addr != "" {
+			redisAddr = addr
+		}
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			client := redis.NewClient(&redis.Options{
+				Addr: redisAddr,
+			})
+			if err := client.Ping(ctx).Err(); err == nil {
+				client.Close()
+				cancel()
+				// Redis is ready, wait a bit more for orchestrator and retriever
+				time.Sleep(3 * time.Second)
+				// Now run self-check
+				return m.startSelfCheckWith(m.preferPTY)()
+			}
+			client.Close()
+			cancel()
+			time.Sleep(500 * time.Millisecond)
+		}
+		// Timeout waiting for Redis, but still try self-check
+		return m.startSelfCheckWith(m.preferPTY)()
 	}
 }
 

@@ -122,7 +122,10 @@ func UpdateAll(models []Model, registry string, verifyHeader bool) map[string]St
 		digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh, nil)
 		st := Status{Path: m.Path, LastUpdate: time.Now()}
 		if err == nil {
-			if err := os.Rename(tmp, m.Path); err == nil {
+			if err := os.MkdirAll(filepath.Dir(m.Path), 0o755); err != nil {
+				st.Error = err.Error()
+				_ = os.Remove(tmp)
+			} else if err := os.Rename(tmp, m.Path); err == nil {
 				st.Digest = digest
 				logging.Logger.Sugar().Infof("model updated %s", m.Path)
 			} else {

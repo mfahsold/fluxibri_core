@@ -1,7 +1,7 @@
 ---
 title: "Latent Panel Architecture"
 summary: Session-scoped vector memory for continuous latent reasoning (Coconut LSC)
-updated: 2025-10-02
+updated: 2025-10-04
 ---
 
 # Latent Panel Architecture
@@ -85,7 +85,7 @@ type PanelStore struct {
 
 **LRU Eviction Policy**:
 1. On cache miss: Create new panel, push to front
-2. If at capacity: Evict oldest panel from back (TODO: serialize to Redis first)
+2. If at capacity: Evict oldest panel from back (persist to Redis before removal)
 3. On cache hit: Move panel to front (MRU)
 
 ## Operations
@@ -211,17 +211,17 @@ panel := LatentPanel.Import(data)
 2. Check map: if found, move to front (MRU), increment hitCount
 3. If not found:
    a. Increment missCount
-   b. Create new panel
-   c. If at maxSize: Evict oldest (back of LRU list)
-   d. Insert new panel at front
+   b. Attempt to hydrate from Redis; create new panel when no snapshot exists
+   c. If at maxSize: Evict oldest (back of LRU list, persisting snapshot first)
+   d. Insert hydrated/new panel at front
 4. Release lock
 5. Return panel
 ```
 
 **LRU Eviction**:
 - Evicts least recently used panel when cache full
-- **TODO**: Serialize evicted panel to Redis before removal
-- Records metric: `fluxibri_latent_cache_evictions_total`
+- Persists the evicted panel to Redis (MessagePack) before removal so future cache misses can hydrate it back
+- Records metrics: `fluxibri_latent_cache_evictions_total`, `latent_panel_evicted_persist_total`
 
 **Example**:
 ```go

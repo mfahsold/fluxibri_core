@@ -25,13 +25,21 @@ package latent
 
 import (
 	"container/list"
+	"context"
 	"errors"
 	"fmt"
 	"math"
 	"math/rand"
 	"sort"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/vmihailenco/msgpack/v5"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 // Common errors returned by panel operations.
@@ -506,7 +514,7 @@ func (p *LatentPanel) Export() []float32 {
 //
 // Integration with Redis:
 //   - On eviction: Serialize panel to MessagePack, store under key "session:<id>:panel"
-//   - On cache miss: Load from Redis if present (TODO: implement in orchestrator)
+//   - On cache miss: Load from Redis if present
 //   - TTL: 24 hours (configurable via PANEL_TTL_HOURS env)
 type PanelStore struct {
 	mu        sync.RWMutex
@@ -515,6 +523,19 @@ type PanelStore struct {
 	maxSize   int                      // Maximum number of panels in memory
 	hitCount  int64                    // Cache hits (for metrics)
 	missCount int64                    // Cache misses (for metrics)
+	persist   redisPersistence
+	clock     func() time.Time
+}
+
+type redisPersistence struct {
+	client    *redis.Client
+	ttl       time.Duration
+	timeout   time.Duration
+	keyPrefix string
+}
+
+func (r redisPersistence) enabled() bool {
+	return r.client != nil && r.ttl > 0
 }
 
 // panelEntry wraps a LatentPanel for LRU list storage.
@@ -526,16 +547,205 @@ type panelEntry struct {
 // NewPanelStore creates a new panel store with the specified capacity.
 // Typical maxSize: 1000 sessions (~35 MB RAM).
 // Panics if maxSize < 1.
-func NewPanelStore(maxSize int) *PanelStore {
+func NewPanelStore(maxSize int, opts ...PanelStoreOption) *PanelStore {
 	if maxSize < 1 {
 		panic(fmt.Sprintf("invalid panel store maxSize: %d (must be >=1)", maxSize))
 	}
 
-	return &PanelStore{
+	store := &PanelStore{
 		panels:  make(map[string]*list.Element, maxSize),
 		lru:     list.New(),
 		maxSize: maxSize,
+		clock:   time.Now,
+		persist: redisPersistence{ttl: 24 * time.Hour, timeout: 500 * time.Millisecond, keyPrefix: "session"},
 	}
+
+	for _, opt := range opts {
+		if opt != nil {
+			opt(store)
+		}
+	}
+
+	return store
+}
+
+// PanelStoreOption configures optional behaviour for the panel store.
+type PanelStoreOption func(*PanelStore)
+
+// WithRedisPersistence enables Redis-backed persistence for evicted panels.
+// When ttl <= 0 a 24-hour default is used. Writes use a 500ms timeout by default.
+func WithRedisPersistence(client *redis.Client, ttl time.Duration) PanelStoreOption {
+	return func(store *PanelStore) {
+		if client == nil {
+			return
+		}
+		store.persist.client = client
+		if ttl <= 0 {
+			store.persist.ttl = 24 * time.Hour
+		} else {
+			store.persist.ttl = ttl
+		}
+	}
+}
+
+// WithPersistenceTimeout overrides the default Redis write timeout.
+func WithPersistenceTimeout(timeout time.Duration) PanelStoreOption {
+	return func(store *PanelStore) {
+		if timeout > 0 {
+			store.persist.timeout = timeout
+		}
+	}
+}
+
+// WithPersistenceKeyPrefix customises the Redis key prefix (default: "session").
+func WithPersistenceKeyPrefix(prefix string) PanelStoreOption {
+	return func(store *PanelStore) {
+		trimmed := strings.TrimSpace(prefix)
+		if trimmed != "" {
+			store.persist.keyPrefix = trimmed
+		}
+	}
+}
+
+// WithClock overrides the time source used for timestamps (useful for tests).
+func WithClock(clock func() time.Time) PanelStoreOption {
+	return func(store *PanelStore) {
+		if clock != nil {
+			store.clock = clock
+		}
+	}
+}
+
+func (s *PanelStore) evictLRULocked() {
+	oldest := s.lru.Back()
+	if oldest == nil {
+		return
+	}
+
+	oldEntry := oldest.Value.(*panelEntry)
+	delete(s.panels, oldEntry.sessionID)
+	s.lru.Remove(oldest)
+	instrumentEviction()
+	metrics.LatentPanelEvictionsTotal.Inc()
+
+	if s.persist.enabled() {
+		s.persistPanelLocked(oldEntry.panel)
+	}
+
+	latentPanelSize.DeleteLabelValues(oldEntry.sessionID)
+}
+
+func (s *PanelStore) persistKey(sessionID string) string {
+	return fmt.Sprintf("%s:%s:panel", s.persist.keyPrefix, sessionID)
+}
+
+func (s *PanelStore) persistPanelLocked(panel *LatentPanel) {
+	if panel == nil || !s.persist.enabled() {
+		return
+	}
+
+	snapshot := newPanelSnapshot(panel)
+	encoded, err := msgpack.Marshal(snapshot)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("latent: failed to encode panel %s for persistence: %v", panel.SessionID, err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.persist.timeout)
+	defer cancel()
+
+	start := s.clock()
+	if err := s.persist.client.Set(ctx, s.persistKey(panel.SessionID), encoded, s.persist.ttl).Err(); err != nil {
+		logging.Logger.Sugar().Warnf("latent: failed to persist panel %s: %v", panel.SessionID, err)
+		return
+	}
+
+	metrics.LatentPanelPersistDuration.Observe(time.Since(start).Seconds())
+	metrics.LatentPanelPersistTotal.Inc()
+}
+
+func (s *PanelStore) hydratePanelLocked(sessionID string, fallbackCapacity, fallbackDim int) (*LatentPanel, bool) {
+	if !s.persist.enabled() {
+		return nil, false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.persist.timeout)
+	defer cancel()
+
+	start := s.clock()
+	data, err := s.persist.client.Get(ctx, s.persistKey(sessionID)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, false
+	}
+	if err != nil {
+		logging.Logger.Sugar().Warnf("latent: failed to hydrate panel %s: %v", sessionID, err)
+		return nil, false
+	}
+
+	var snapshot panelSnapshot
+	if err := msgpack.Unmarshal(data, &snapshot); err != nil {
+		logging.Logger.Sugar().Warnf("latent: failed to decode panel %s: %v", sessionID, err)
+		return nil, false
+	}
+
+	panel := snapshot.toPanel(sessionID, fallbackCapacity, fallbackDim, s.clock)
+	metrics.LatentPanelHydrateDuration.Observe(time.Since(start).Seconds())
+	return panel, true
+}
+
+type panelSnapshot struct {
+	SessionID string      `msgpack:"session_id"`
+	Capacity  int         `msgpack:"capacity"`
+	VectorDim int         `msgpack:"vector_dim"`
+	Vectors   [][]float32 `msgpack:"vectors"`
+	Metadata  []PanelMeta `msgpack:"metadata"`
+	Created   time.Time   `msgpack:"created"`
+	Updated   time.Time   `msgpack:"updated"`
+	Version   int         `msgpack:"version"`
+}
+
+func newPanelSnapshot(panel *LatentPanel) panelSnapshot {
+	return panelSnapshot{
+		SessionID: panel.SessionID,
+		Capacity:  panel.Capacity,
+		VectorDim: panel.VectorDim,
+		Vectors:   panel.Vectors,
+		Metadata:  panel.Metadata,
+		Created:   panel.Created,
+		Updated:   panel.Updated,
+		Version:   panel.Version,
+	}
+}
+
+func (ps panelSnapshot) toPanel(sessionID string, fallbackCapacity, fallbackDim int, clock func() time.Time) *LatentPanel {
+	capacity := fallbackCapacity
+	if ps.Capacity > 0 {
+		capacity = ps.Capacity
+	}
+	vectorDim := fallbackDim
+	if ps.VectorDim > 0 {
+		vectorDim = ps.VectorDim
+	}
+
+	panel := &LatentPanel{
+		SessionID: sessionID,
+		Vectors:   ps.Vectors,
+		Metadata:  ps.Metadata,
+		Capacity:  capacity,
+		VectorDim: vectorDim,
+		Created:   ps.Created,
+		Updated:   ps.Updated,
+		Version:   ps.Version,
+	}
+
+	if panel.Created.IsZero() {
+		panel.Created = clock()
+	}
+	if panel.Updated.IsZero() {
+		panel.Updated = panel.Created
+	}
+
+	return panel
 }
 
 // GetOrCreate retrieves an existing panel or creates a new one if absent.
@@ -551,29 +761,36 @@ func (s *PanelStore) GetOrCreate(sessionID string, capacity, vectorDim int) *Lat
 	if elem, ok := s.panels[sessionID]; ok {
 		s.lru.MoveToFront(elem)
 		s.hitCount++
+		metrics.LatentPanelCacheHits.Inc()
 		return elem.Value.(*panelEntry).panel
 	}
 
 	// Cache miss: Create new panel
 	s.missCount++
-	panel := NewLatentPanel(sessionID, capacity, vectorDim)
+	metrics.LatentPanelCacheMisses.Inc()
+
+	panel, hydrated := s.hydratePanelLocked(sessionID, capacity, vectorDim)
+	if panel == nil {
+		panel = NewLatentPanel(sessionID, capacity, vectorDim)
+		panel.Created = s.clock()
+		panel.Updated = panel.Created
+	}
+	latentPanelSize.WithLabelValues(sessionID).Set(float64(len(panel.Vectors)))
+
 	entry := &panelEntry{sessionID: sessionID, panel: panel}
 
 	// Evict LRU if at capacity
 	if s.lru.Len() >= s.maxSize {
-		oldest := s.lru.Back()
-		if oldest != nil {
-			oldEntry := oldest.Value.(*panelEntry)
-			delete(s.panels, oldEntry.sessionID)
-			s.lru.Remove(oldest)
-			instrumentEviction()
-			// TODO: Serialize oldEntry.panel to Redis before eviction
-		}
+		s.evictLRULocked()
 	}
 
 	// Insert new panel
 	elem := s.lru.PushFront(entry)
 	s.panels[sessionID] = elem
+
+	if hydrated {
+		metrics.LatentPanelHydrateTotal.Inc()
+	}
 
 	return panel
 }
@@ -590,11 +807,13 @@ func (s *PanelStore) Get(sessionID string) (*LatentPanel, error) {
 	elem, ok := s.panels[sessionID]
 	if !ok {
 		s.missCount++
+		metrics.LatentPanelCacheMisses.Inc()
 		return nil, ErrPanelNotFound
 	}
 
 	s.lru.MoveToFront(elem)
 	s.hitCount++
+	metrics.LatentPanelCacheHits.Inc()
 	return elem.Value.(*panelEntry).panel, nil
 }
 
@@ -613,6 +832,7 @@ func (s *PanelStore) Update(sessionID string, panel *LatentPanel) error {
 	}
 
 	elem.Value.(*panelEntry).panel = panel
+	latentPanelSize.WithLabelValues(sessionID).Set(float64(len(panel.Vectors)))
 	return nil
 }
 

@@ -16,13 +16,28 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - **NEW**: Advanced reranking: RRF (Reciprocal Rank Fusion) in `pkg/retriever`, ONNX cross-encoder in `pkg/rerank`.
 - **NEW**: Latent reasoning system with activation steering hooks in `internal/llama/hooks/` and policy in `pkg/orchestrator/latent_reasoner.go`.
 
-### Core workflows
-- Setup (one-shot): `bash scripts/quickstart.sh` (installs tools, builds `llama.cpp`, runs tests, can start dev stack).
+### Core workflows (ENDUSER PATH)
+
+**ALWAYS test like the enduser does:**
+1. **Build**: `./scripts/quickstart.sh --force-build --prebuild-all`
+2. **Launch**: `./fluxibri up` (interactive TUI with menu)
+3. **Select "Quick Up"** from TUI menu to start stack
+4. **Test**: Use TUI Monitor/Logs or `./fluxibri ask "test"`
+
+**Other workflows:**
+- **Preferred build method**: Always use `./scripts/quickstart.sh` for builds. This is the canonical, tested build path.
+- Setup (one-shot): `bash scripts/quickstart.sh` (installs tools, builds `llama.cpp`, runs tests).
+- Full rebuild (on linker errors): `./scripts/quickstart.sh --force-build --prebuild-all` (rebuilds llama libraries and all artefacts)
 - Build llama backend: `scripts/setup_llama_cpp.sh` → sources `local_env/llama_env.sh` with CGO/pkg-config flags.
-- Build Go (local): `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri`
+- Build Go (local): `CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri` (only after quickstart build, NOT for testing)
 - Tests: fast `make test-quick`; full CGO+llama `make test`; smoke `make smoke`. Always run `make precommit` before commits.
-- Start dev stack: `./fluxibri up` (TUI) or `docker compose -f deploy/compose/docker-compose.yml up -d`.
+- Start dev stack: **NEVER use `docker compose` directly** - always use `./fluxibri up` (interactive TUI)
 - Environment: configure `.env` (models, ports, Redis). Many scripts honor `.env.local` for machine overrides.
+
+**TUI modes:**
+- Interactive (default): `./fluxibri up` - shows menu, requires terminal
+- Quick: `./fluxibri up --quick` - starts stack immediately
+- Non-interactive: `./fluxibri up --non-interactive` - headless for automation
 
 ### Integration specifics
 - Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.

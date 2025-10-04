@@ -5,6 +5,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 )
 
 // TestNewLatentPanel verifies panel creation with valid parameters.
@@ -385,6 +388,38 @@ func TestPanelStoreConcurrency(t *testing.T) {
 		if len(panel.Vectors) != expectedLen {
 			t.Errorf("panel session-%d has %d vectors, want %d", i, len(panel.Vectors), expectedLen)
 		}
+	}
+}
+
+func TestPanelStoreRedisPersistence(t *testing.T) {
+	mini := miniredis.RunT(t)
+	defer mini.Close()
+
+	client := redis.NewClient(&redis.Options{Addr: mini.Addr()})
+	store := NewPanelStore(1, WithRedisPersistence(client, time.Hour))
+
+	panel := store.GetOrCreate("session-persist", 4, 3)
+	vec := []float32{1, 2, 3}
+	if err := panel.Add(vec, PanelMeta{Source: "test"}); err != nil {
+		t.Fatalf("Add returned error: %v", err)
+	}
+	if err := store.Update("session-persist", panel); err != nil {
+		t.Fatalf("Update failed: %v", err)
+	}
+
+	store.GetOrCreate("session-other", 4, 3)
+
+	key := "session:session-persist:panel"
+	if !mini.Exists(key) {
+		t.Fatalf("expected persisted key %s to exist", key)
+	}
+
+	rehydrated := store.GetOrCreate("session-persist", 4, 3)
+	if len(rehydrated.Vectors) != 1 {
+		t.Fatalf("rehydrated panel vector count = %d, want 1", len(rehydrated.Vectors))
+	}
+	if got := rehydrated.Metadata[0].Source; got != "test" {
+		t.Fatalf("rehydrated metadata source = %q, want 'test'", got)
 	}
 }
 

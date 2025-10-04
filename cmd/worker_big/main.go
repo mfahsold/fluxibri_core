@@ -706,7 +706,8 @@ func RunE() error {
 		}
 		creds = credentials.NewTLS(tlsConf)
 	} else if *insecure {
-		creds = credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})
+		// Leave creds nil to use insecure.NewCredentials() in simpleworker
+		creds = nil
 	} else {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	}

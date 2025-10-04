@@ -1,7 +1,7 @@
 ---
 title: Monitoring
 summary: Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.
-updated: 2025-07-19
+updated: 2025-10-04
 ---
 
 # Monitoring
@@ -62,6 +62,16 @@ rule_files:
 ```
 
 Reload Prometheus after saving the change to activate the `UnexpectedEnergyUsageRise` alert.
+
+## Memvid metrics
+
+Memvid delta compactions now emit `memvid_compactions_total`. Track this counter alongside the existing `memvid_operation_duration_seconds{operation="compact"}` histogram to spot stores that churn too often. Production dashboards plot the counter as a rate per hour so unexpected spikes flag aggressive fragment rotation or failing compactions.
+
+Latent panel persistence also exposes fresh signals:
+
+- `latent_panel_evicted_persist_total` counts successfully persisted panel snapshots.
+- `latent_panel_persist_duration_seconds` / `latent_panel_hydrate_duration_seconds` track Redis round-trip time for persisting/hydrating panels.
+- `latent_panel_hydrate_total` shows how often cold cache misses restored a session from Redis.
 
 ## Structured logging
 

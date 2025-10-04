@@ -1,7 +1,7 @@
 ---
 title: Common Commands
 summary: Frequently used commands for building and running Fluxibri.
-updated: 2025-10-02
+updated: 2025-10-04
 ---
 
 # Common Commands
@@ -39,6 +39,8 @@ follow the suggested steps:
 - Rebuild artefacts: `./scripts/quickstart.sh --build-only`
 - Prepare `.env`: `./scripts/quickstart.sh --prepare-only`
 - Regenerate llama CGO flags: `./scripts/quickstart.sh --build-only`
+
+The TUI surfaces these commands directly in its error output so you can copy the suggested rebuild or prepare step without hunting for the right script.
 
 Tip: Use `--quick` with `up` to skip the menu when you’re iterating locally:
 
