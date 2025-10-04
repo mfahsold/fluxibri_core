@@ -67,6 +67,8 @@ go.work.sum
 *.pprof
 *.prof
 *.out
+cpu.prof
+mem.prof
 
 # Root-level binaries (should be in build/)
 # Exceptions: keep scripts and specific binaries
@@ -81,6 +83,10 @@ go.work.sum
 /warpclient
 /check_llama_env
 /check_prereqs
+/embed_server
+/search_endpoint
+/test_latent_panel
+/test_latent_reasoning
 # Keep important scripts and directories
 !scripts/
 !cmd/
@@ -151,6 +157,10 @@ wasm_exec.js
 logs/
 **/test-logs*/
 manual_validation_*.log
+benchmark_results_*/
+benchmark_run_*.log
+sift1m_*.log
+*.benchmark.log
 coverage.out
 coverage.txt
 coverage.xml
@@ -159,8 +169,7 @@ coverage.xml
 .gocache/
 **/go-build/
 devstack_error.log
-warpbench
-warpclient
+nohup.out
 
 # -----------------------------------------------------------------------------
 # Runtime data, caches & local overrides
@@ -207,8 +216,12 @@ testdata/sift/
 .env.local
 
 # Produced binaries (keep out of Git)
-retriever
-worker_small
+/retriever
+/worker_small
+/worker_big
+
+# Segment files from benchmarks/tests
+_segments/
 
 # -----------------------------------------------------------------------------
 # Model weights and large artefacts
@@ -228,6 +241,16 @@ models/tinyllama/
 !models/**/*.md
 **/llama.pc
 
+# Compose models directory (should use MODEL_CACHE env var to map external dir)
+deploy/compose/models/**/*.gguf
+deploy/compose/models/**/*.safetensors
+deploy/compose/models/**/*.bin
+deploy/compose/models/gemma-*/
+deploy/compose/models/phi*/
+deploy/compose/models/llama*/
+!deploy/compose/models/.gitkeep
+!deploy/compose/models/README.md
+
 # -----------------------------------------------------------------------------
 # Generated module paths from codegen
 # -----------------------------------------------------------------------------
@@ -237,9 +260,12 @@ proto/github.com/
 # -----------------------------------------------------------------------------
 # Third-party vendored sources
 # -----------------------------------------------------------------------------
-third_party/llama.cpp/*
-!third_party/llama.cpp/
-!third_party/llama.cpp/.gitignore
+# llama.cpp is a Git submodule - ignore build artifacts and modifications
+third_party/llama.cpp/build/
+third_party/llama.cpp/models/
+third_party/llama.cpp/.cache/
+third_party/llama.cpp/CMakeCache.txt
+third_party/llama.cpp/compile_commands.json
 third_party/llama.cpp.backup.*
 third_party/llama.cpp.tar.gz
 
@@ -250,3 +276,15 @@ docs/business/.~lock.nda_deutsch.odt#
 pkg/warpstore/test_warp.gob
 ~/.cache/ko/bin/
 ~/.cache/ko/img/
+
+# Protobuf generated files (optional if committed)
+# proto/**/*.pb.go
+# proto/**/*_grpc.pb.go
+
+# Downloaded external tools
+protoc.zip
+go*.linux-*.tar.gz
+
+# Test segments and temporary test data
+_segments/
+COUNT
