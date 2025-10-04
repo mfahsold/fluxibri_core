@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"golang.org/x/term"
@@ -41,10 +42,9 @@ func runTUIPreflight() error {
 	_, _ = fmt.Fprintln(multi, "✔ CLI binary present")
 
 	// Check llama libs
-	arch := os.Getenv("GOARCH")
-	if arch == "" {
-		arch = "amd64" // default
-	}
+	// Use runtime.GOARCH (matches binary architecture) instead of os.Getenv("GOARCH") (empty env var)
+	// This ensures we check the correct path (build/arm64 on ARM, build/amd64 on x86) regardless of environment
+	arch := runtime.GOARCH
 	libdir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
 	for _, lib := range libs {

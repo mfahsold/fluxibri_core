@@ -11,12 +11,15 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // latentReasonerService implements the LatentReasoner gRPC service
@@ -24,11 +27,13 @@ import (
 type latentReasonerService struct {
 	latentpb.UnimplementedLatentReasonerServer
 	panelStore  *latent.PanelStore
-	modelRunner latent.ModelRunner // ONNX Perceiver model for latent computation (interface)
+	modelRunner latent.ModelRunner             // ONNX Perceiver model for latent computation (interface)
+	retriever   orchestratorpb.RetrieverClient // Warp-Core retriever client for RAG context (optional)
 }
 
 // newLatentReasonerService creates a new LatentReasoner service instance
-func newLatentReasonerService(panelStore *latent.PanelStore) (*latentReasonerService, error) {
+// retrieverClient is optional - if nil, service falls back to template-based answers
+func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orchestratorpb.RetrieverClient) (*latentReasonerService, error) {
 	// Initialize ONNX model runner for Perceiver (optional)
 	var modelRunner latent.ModelRunner
 
@@ -55,6 +60,7 @@ func newLatentReasonerService(panelStore *latent.PanelStore) (*latentReasonerSer
 	return &latentReasonerService{
 		panelStore:  panelStore,
 		modelRunner: modelRunner,
+		retriever:   retrieverClient,
 	}, nil
 }
 
@@ -167,14 +173,248 @@ func selectReasoningMode(text string) string {
 	return "coconut"
 }
 
+func stripContextMarkers(text string) string {
+	cleaned := strings.TrimSpace(text)
+	cleaned = removeBlock(cleaned, "[CONTEXT_SNIPPETS]", "[END_CONTEXT]")
+	if idx := strings.Index(cleaned, "[CONTEXT_HINTS"); idx != -1 {
+		cleaned = strings.TrimSpace(cleaned[:idx])
+	}
+	return cleaned
+}
+
+func removeBlock(text, startMarker, endMarker string) string {
+	idx := strings.Index(text, startMarker)
+	if idx == -1 {
+		return text
+	}
+	prefix := strings.TrimSpace(text[:idx])
+	body := text[idx+len(startMarker):]
+	if endIdx := strings.Index(body, endMarker); endIdx != -1 {
+		suffix := strings.TrimSpace(body[endIdx+len(endMarker):])
+		if suffix != "" {
+			return strings.TrimSpace(prefix + " " + suffix)
+		}
+		return prefix
+	}
+	return prefix
+}
+
+func parseExplicitContext(text string) ([]string, bool) {
+	marker := "[CONTEXT_SNIPPETS]"
+	idx := strings.Index(text, marker)
+	if idx == -1 {
+		return nil, false
+	}
+	body := text[idx+len(marker):]
+	if endIdx := strings.Index(body, "[END_CONTEXT]"); endIdx != -1 {
+		body = body[:endIdx]
+	}
+	lines := strings.Split(body, "\n")
+	contexts := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "-") {
+			trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))
+		}
+		if trimmed == "" || strings.HasPrefix(trimmed, "[") {
+			continue
+		}
+		contexts = append(contexts, trimmed)
+	}
+	if len(contexts) == 0 {
+		return nil, false
+	}
+	return contexts, true
+}
+
+// retrieveContext fetches relevant documents from Warp-Core retriever
+// Returns: context snippets, average retrieval score, error
+func (s *latentReasonerService) retrieveContext(ctx context.Context, query string, topK int) ([]string, float64, error) {
+	if s.retriever == nil {
+		// Graceful degradation: no retriever available
+		logging.Logger.Sugar().Debug("No retriever client available, skipping RAG context")
+		return nil, 0.0, nil
+	}
+
+	if topK <= 0 {
+		topK = 5 // Default to 5 context documents
+	}
+
+	// Call Warp-Core retriever via gRPC
+	resp, err := s.retriever.Retrieve(ctx, &orchestratorpb.RetrievalRequest{
+		QueryText: query,
+		TopK:      int32(topK),
+	})
+
+	if err != nil {
+		// Non-fatal: log warning and continue without context
+		logging.Logger.Sugar().Warnf("Retrieval failed: %v (continuing without RAG context)", err)
+		return nil, 0.0, nil
+	}
+
+	if len(resp.Results) == 0 {
+		logging.Logger.Sugar().Debug("Retriever returned 0 results")
+		return nil, 0.0, nil
+	}
+
+	// Convert Document protos to context strings
+	contexts := make([]string, 0, len(resp.Results))
+	var totalScore float64
+
+	for _, doc := range resp.Results {
+		if doc == nil || strings.TrimSpace(doc.Content) == "" {
+			continue
+		}
+
+		// Extract content and metadata
+		contexts = append(contexts, doc.Content)
+
+		// Parse score from metadata if available (format: "score: 0.85")
+		if strings.Contains(doc.Metadata, "score:") {
+			parts := strings.Split(doc.Metadata, "score:")
+			if len(parts) > 1 {
+				scoreStr := strings.TrimSpace(strings.Fields(parts[1])[0])
+				if score, err := strconv.ParseFloat(scoreStr, 64); err == nil {
+					totalScore += score
+				}
+			}
+		} else {
+			// Default score if not provided
+			totalScore += 0.7
+		}
+	}
+
+	avgScore := 0.0
+	if len(contexts) > 0 {
+		avgScore = totalScore / float64(len(contexts))
+	}
+
+	logging.Logger.Sugar().Infow("Retrieved RAG context",
+		"query_preview", summarizeQuery(query, 60),
+		"num_docs", len(contexts),
+		"avg_score", avgScore,
+		"top_doc_preview", func() string {
+			if len(contexts) > 0 {
+				return summarizeSnippet(contexts[0], 80)
+			}
+			return "(none)"
+		}(),
+	)
+
+	return contexts, avgScore, nil
+}
+
+// computeConfidence calculates confidence score based on retrieval quality and latent computation
+func (s *latentReasonerService) computeConfidence(numDocs int, retrievalScore float64, trace []float32, hasExplicitContext bool) float64 {
+	baseConfidence := 0.5
+
+	// Context quantity and quality scoring
+	if hasExplicitContext {
+		// Explicit context provided by orchestrator (high trust)
+		baseConfidence = 0.80
+	} else if numDocs >= 7 {
+		// High-quality retrieval: 7+ relevant documents
+		baseConfidence = 0.85
+	} else if numDocs >= 4 {
+		// Moderate retrieval: 4-6 documents
+		baseConfidence = 0.75
+	} else if numDocs >= 1 {
+		// Low-moderate retrieval: 1-3 documents
+		baseConfidence = 0.60
+	} else {
+		// No context: fallback to template (low confidence)
+		baseConfidence = 0.52
+	}
+
+	// Retrieval quality adjustment
+	if retrievalScore > 0 {
+		// Boost confidence by up to +10% based on retrieval scores
+		qualityBoost := math.Min(0.10, retrievalScore*0.12)
+		baseConfidence += qualityBoost
+	}
+
+	// Latent trace quality assessment
+	if len(trace) > 0 {
+		traceQuality := assessTraceQuality(trace)
+		// Blend: 70% retrieval quality + 30% latent trace quality
+		baseConfidence = baseConfidence*0.7 + traceQuality*0.3
+	}
+
+	// Clamp to realistic range [0.45, 0.95]
+	if baseConfidence < 0.45 {
+		baseConfidence = 0.45
+	} else if baseConfidence > 0.95 {
+		baseConfidence = 0.95
+	}
+
+	return baseConfidence
+}
+
+// assessTraceQuality evaluates latent trace vector quality
+func assessTraceQuality(trace []float32) float64 {
+	if len(trace) == 0 {
+		return 0.5
+	}
+
+	// Simple heuristic: variance and non-zero ratio
+	var sum, sumSq float64
+	nonZero := 0
+
+	for _, v := range trace {
+		sum += float64(v)
+		sumSq += float64(v) * float64(v)
+		if v != 0 {
+			nonZero++
+		}
+	}
+
+	mean := sum / float64(len(trace))
+	variance := (sumSq / float64(len(trace))) - (mean * mean)
+	nonZeroRatio := float64(nonZero) / float64(len(trace))
+
+	// Good trace: high variance (rich information), high non-zero ratio
+	quality := 0.5 + (variance * 0.2) + (nonZeroRatio * 0.3)
+
+	if quality > 0.9 {
+		quality = 0.9
+	} else if quality < 0.5 {
+		quality = 0.5
+	}
+
+	return quality
+}
+
 // reasonWithSteering performs reasoning using activation steering vectors
 func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Simulate real neural network inference with matrix operations
-	contextDocs := extractContextFromQuery(req.Text)
+	cleanQuery := stripContextMarkers(req.Text)
+	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
-	trace, confidence := latent.ComputeIntensiveReasoning(
-		req.Text,
+	// Fetch Warp-Core context if no explicit context provided
+	var contextDocs []string
+	var retrievalScore float64
+	if hasExplicit {
+		contextDocs = explicitContextDocs
+		logging.Logger.Sugar().Infow("Using explicit context", "num_docs", len(contextDocs))
+	} else {
+		// Retrieve from Warp-Core
+		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 5)
+		if err == nil && len(retrieved) > 0 {
+			contextDocs = retrieved
+			retrievalScore = score
+			logging.Logger.Sugar().Infow("Retrieved Warp-Core context", "num_docs", len(contextDocs), "avg_score", score)
+		} else {
+			// Fallback to legacy extraction
+			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	trace, _ := latent.ComputeIntensiveReasoning(
+		cleanQuery,
 		contextDocs,
 		768, // Hidden dimension (transformer size)
 		12,  // Number of attention heads
@@ -182,17 +422,20 @@ func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *lat
 	)
 
 	// Extract key concepts from query
-	concepts := extractKeyConcepts(req.Text)
+	concepts := extractKeyConcepts(cleanQuery)
 
-	// Generate concrete answer for math/calculation queries
-	answer := generateSteeringAnswer(req.Text, concepts)
+	fallback := generateSteeringAnswer(cleanQuery, concepts)
+	answer := composeRAGAnswer(cleanQuery, contextDocs, "steer", fallback, concepts)
 
-	evidence := fmt.Sprintf("steering-mode: identified %d key concepts, %d-dim latent computation with %d attention heads, confidence=%.2f",
-		len(concepts), len(trace), 12, confidence)
+	// Calculate confidence based on retrieval quality
+	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
+
+	evidence := fmt.Sprintf("steer-mode: identified %d key concepts, %d context snippets, %d-dim latent computation with %d attention heads, retrieval_score=%.2f, confidence=%.2f",
+		len(concepts), len(contextDocs), len(trace), 12, retrievalScore, confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
-		Confidence:   confidence,
+		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
 	}, nil
@@ -207,25 +450,45 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Simulate deep transformer reasoning with multiple layers
-	contextDocs := extractContextFromQuery(req.Text)
+	cleanQuery := stripContextMarkers(req.Text)
+	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
-	trace, confidence := latent.ComputeIntensiveReasoning(
-		req.Text,
+	// Fetch Warp-Core context if no explicit context provided
+	var contextDocs []string
+	var retrievalScore float64
+	if hasExplicit {
+		contextDocs = explicitContextDocs
+	} else {
+		// Retrieve from Warp-Core (more docs for complex reasoning)
+		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 7)
+		if err == nil && len(retrieved) > 0 {
+			contextDocs = retrieved
+			retrievalScore = score
+		} else {
+			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	trace, _ := latent.ComputeIntensiveReasoning(
+		cleanQuery,
 		contextDocs,
 		768,           // Hidden dimension
 		12,            // Number of attention heads
 		int(maxSteps), // Use maxSteps as number of layers for deep reasoning
 	)
 
-	// Generate concrete answer with reasoning chain
-	answer := generateCCoTAnswer(req.Text, int(maxSteps))
+	fallback := generateCCoTAnswer(cleanQuery, int(maxSteps))
+	answer := composeRAGAnswer(cleanQuery, contextDocs, "ccot", fallback, extractKeyConcepts(cleanQuery))
 
-	evidence := fmt.Sprintf("ccot-mode: %d reasoning steps with %d-layer transformer, %d attention heads, trace_dim=%d, confidence=%.2f",
-		maxSteps, maxSteps, 12, len(trace), confidence)
+	// Calculate confidence based on retrieval quality
+	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
+
+	evidence := fmt.Sprintf("ccot-mode: %d reasoning steps, %d context snippets, %d-layer transformer, %d attention heads, trace_dim=%d, retrieval_score=%.2f, confidence=%.2f",
+		maxSteps, len(contextDocs), maxSteps, 12, len(trace), retrievalScore, confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
-		Confidence:   confidence,
+		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
 	}, nil
@@ -235,10 +498,27 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Coconut: balanced latent reasoning with moderate depth
-	contextDocs := extractContextFromQuery(req.Text)
+	cleanQuery := stripContextMarkers(req.Text)
+	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
-	trace, confidence := latent.ComputeIntensiveReasoning(
-		req.Text,
+	// Fetch Warp-Core context if no explicit context provided
+	var contextDocs []string
+	var retrievalScore float64
+	if hasExplicit {
+		contextDocs = explicitContextDocs
+	} else {
+		// Retrieve from Warp-Core (balanced: 5-6 docs)
+		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 6)
+		if err == nil && len(retrieved) > 0 {
+			contextDocs = retrieved
+			retrievalScore = score
+		} else {
+			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	trace, _ := latent.ComputeIntensiveReasoning(
+		cleanQuery,
 		contextDocs,
 		768, // Hidden dimension
 		12,  // Number of attention heads
@@ -251,15 +531,18 @@ func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb
 		maxSteps = 10
 	}
 
-	// Generate concrete balanced answer
-	answer := generateCoconutAnswer(req.Text, trace, int(maxSteps))
+	fallback := generateCoconutAnswer(cleanQuery, trace, int(maxSteps))
+	answer := composeRAGAnswer(cleanQuery, contextDocs, "coconut", fallback, extractKeyConcepts(cleanQuery))
 
-	evidence := fmt.Sprintf("coconut-mode: %d latent iterations with %d-layer transformer, %d attention heads, continuous_thought=true, trace_dim=%d, confidence=%.2f",
-		maxSteps, 4, 12, len(trace), confidence)
+	// Calculate confidence based on retrieval quality
+	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
+
+	evidence := fmt.Sprintf("coconut-mode: %d latent iterations, %d context snippets, %d-layer transformer, %d attention heads, continuous_thought=true, trace_dim=%d, retrieval_score=%.2f, confidence=%.2f",
+		maxSteps, len(contextDocs), 4, 12, len(trace), retrievalScore, confidence)
 
 	return &latentpb.LatentReply{
 		FinalAnswer:  answer,
-		Confidence:   confidence,
+		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
 	}, nil
@@ -279,22 +562,25 @@ func containsAny(text string, keywords []string) bool {
 // extractContextFromQuery extracts pseudo-context documents from query for compute-intensive reasoning
 // In production this would come from actual retrieval, but here we simulate multiple context passages
 func extractContextFromQuery(text string) []string {
-	// Parse context hints if present (from orchestrator)
-	if strings.Contains(text, "[CONTEXT_HINTS:") {
-		// Simulate retrieved context based on query terms
-		concepts := extractKeyConcepts(text)
-		contexts := make([]string, 0, len(concepts))
-
-		for _, concept := range concepts {
-			// Generate synthetic context document per concept
-			contexts = append(contexts, fmt.Sprintf("Context about %s: This refers to fundamental concepts in the domain, including key properties and relationships with related terms.", concept))
-		}
-
+	if contexts, ok := parseExplicitContext(text); ok {
 		return contexts
 	}
 
-	// Fall back to splitting query into sentences as pseudo-contexts
-	return []string{text}
+	// Legacy hint handling
+	if strings.Contains(text, "[CONTEXT_HINTS:") {
+		concepts := extractKeyConcepts(text)
+		contexts := make([]string, 0, len(concepts))
+		for _, concept := range concepts {
+			contexts = append(contexts, fmt.Sprintf("Context about %s: This refers to fundamental concepts in the domain, including key properties and relationships with related terms.", concept))
+		}
+		return contexts
+	}
+
+	trimmed := strings.TrimSpace(stripContextMarkers(text))
+	if trimmed == "" {
+		return nil
+	}
+	return []string{trimmed}
 }
 
 func extractKeyConcepts(text string) []string {
@@ -757,6 +1043,163 @@ func extractComparisonSubjects(query string) string {
 	}
 
 	return "the subjects"
+}
+
+func composeRAGAnswer(query string, contexts []string, mode string, fallback string, focus []string) string {
+	if len(contexts) == 0 {
+		return fallback
+	}
+
+	trimmedQuery := strings.TrimSpace(query)
+	if trimmedQuery == "" {
+		trimmedQuery = summarizeQuery(query, 80)
+	}
+
+	maxContexts := 5
+	limited := contexts
+	if len(limited) > maxContexts {
+		limited = contexts[:maxContexts]
+	}
+
+	highlights := make([]string, 0, len(limited))
+	for _, ctx := range limited {
+		highlights = append(highlights, summarizeSnippet(ctx, 220))
+	}
+
+	conceptFocus := mergeConceptLists(focus, aggregateConcepts(limited, 5))
+
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf("**Question**: %s\n\n", trimmedQuery))
+	b.WriteString("**Context Highlights**:\n")
+	for i, highlight := range highlights {
+		b.WriteString(fmt.Sprintf("%d. %s\n", i+1, highlight))
+	}
+	b.WriteByte('\n')
+	b.WriteString("**Synthesis**:\n")
+	b.WriteString(buildSynthesis(trimmedQuery, limited, conceptFocus))
+	b.WriteByte('\n')
+
+	if len(conceptFocus) > 0 {
+		maxFocus := conceptFocus
+		if len(maxFocus) > 5 {
+			maxFocus = maxFocus[:5]
+		}
+		b.WriteString(fmt.Sprintf("\n**Key Themes:** %s\n", strings.Join(maxFocus, ", ")))
+	}
+
+	b.WriteString(fmt.Sprintf("\n_Latent reasoning mode: %s_\n", mode))
+	if len(contexts) > len(limited) {
+		b.WriteString(fmt.Sprintf("_Note_: showing top %d of %d retrieved snippets.\n", len(limited), len(contexts)))
+	}
+
+	return b.String()
+}
+
+func summarizeSnippet(snippet string, maxLen int) string {
+	clean := strings.TrimSpace(strings.ReplaceAll(snippet, "\n", " "))
+	if clean == "" {
+		return "(empty context snippet)"
+	}
+	sentences := strings.FieldsFunc(clean, func(r rune) bool {
+		switch r {
+		case '.', '!', '?':
+			return true
+		default:
+			return false
+		}
+	})
+	for _, s := range sentences {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		return truncateWithEllipsis(s, maxLen)
+	}
+	return truncateWithEllipsis(clean, maxLen)
+}
+
+func truncateWithEllipsis(text string, maxLen int) string {
+	if len(text) <= maxLen {
+		return text
+	}
+	if maxLen <= 3 {
+		return text[:maxLen]
+	}
+	return strings.TrimSpace(text[:maxLen-3]) + "..."
+}
+
+func aggregateConcepts(snippets []string, limit int) []string {
+	type kv struct {
+		term  string
+		count int
+	}
+	counts := make(map[string]int)
+	for _, snippet := range snippets {
+		for _, concept := range extractKeyConcepts(snippet) {
+			counts[concept]++
+		}
+	}
+	arr := make([]kv, 0, len(counts))
+	for term, count := range counts {
+		arr = append(arr, kv{term: term, count: count})
+	}
+	sort.Slice(arr, func(i, j int) bool {
+		if arr[i].count == arr[j].count {
+			return arr[i].term < arr[j].term
+		}
+		return arr[i].count > arr[j].count
+	})
+	result := make([]string, 0, limit)
+	for _, item := range arr {
+		result = append(result, item.term)
+		if len(result) >= limit {
+			break
+		}
+	}
+	return result
+}
+
+func mergeConceptLists(primary []string, secondary []string) []string {
+	seen := make(map[string]bool)
+	result := make([]string, 0, len(primary)+len(secondary))
+	add := func(term string) {
+		trimmed := strings.TrimSpace(term)
+		if trimmed == "" {
+			return
+		}
+		norm := strings.ToLower(trimmed)
+		if seen[norm] {
+			return
+		}
+		seen[norm] = true
+		result = append(result, trimmed)
+	}
+	for _, term := range primary {
+		add(term)
+	}
+	for _, term := range secondary {
+		add(term)
+	}
+	return result
+}
+
+func buildSynthesis(query string, contexts []string, concepts []string) string {
+	if len(contexts) == 0 {
+		return "No supporting context provided."
+	}
+	trimmedQuery := strings.TrimSpace(query)
+	if trimmedQuery == "" {
+		trimmedQuery = "the topic"
+	}
+	combinedSummary := summarizeSnippet(strings.Join(contexts, " "), 220)
+	if len(concepts) > 0 {
+		maxConcepts := concepts
+		if len(maxConcepts) > 3 {
+			maxConcepts = maxConcepts[:3]
+		}
+		return fmt.Sprintf("Sources [1-%d] address %s, converging on the themes %s. Summary: %s.", len(contexts), trimmedQuery, strings.Join(maxConcepts, ", "), combinedSummary)
+	}
+	return fmt.Sprintf("Sources [1-%d] address %s. Summary: %s.", len(contexts), trimmedQuery, combinedSummary)
 }
 
 // generateCoconutAnswer creates balanced concrete answers (Coconut-style)

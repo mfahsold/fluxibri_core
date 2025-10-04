@@ -161,6 +161,37 @@ func LlamaFlags() (string, string, error) {
 			ld = strings.TrimSpace(ld + " -lgomp")
 		}
 	}
+	// CRITICAL FIX: Ensure correct library link order and -lstdc++ at the END
+	// Static linking requires dependencies AFTER the objects that use them
+	// Correct order: -lllama -lggml-cpu -lggml -lggml-base (most dependent first)
+	// llama.cpp's unicode.cpp requires C++ stdlib symbols at the very end
+
+	// Fix pkg-config's incorrect library order
+	// pkg-config returns: -lggml -lggml-base -lllama (WRONG)
+	// Correct order should be: -lllama -lggml-cpu -lggml -lggml-base
+	// IMPORTANT: Replace longest strings first to avoid partial matches
+	ld = strings.ReplaceAll(ld, "-lggml-base", "")
+	ld = strings.ReplaceAll(ld, "-lggml-cpu", "")
+	ld = strings.ReplaceAll(ld, "-lggml", "")
+	ld = strings.ReplaceAll(ld, "-lllama", "")
+	ld = strings.ReplaceAll(ld, "-lstdc++", "")
+	ld = strings.Join(strings.Fields(ld), " ") // normalize whitespace
+
+	// Add libraries in correct order
+	ld = strings.TrimSpace(ld + " -lllama -lggml-cpu -lggml -lggml-base")
+
+	// Add system libraries if not already present
+	if !strings.Contains(ld, "-lcurl") {
+		ld = strings.TrimSpace(ld + " -lcurl")
+	}
+	if !strings.Contains(ld, " -lm") {
+		ld = strings.TrimSpace(ld + " -lm")
+	}
+	if !strings.Contains(ld, "-lpthread") {
+		ld = strings.TrimSpace(ld + " -lpthread")
+	}
+	// -lstdc++ MUST be last for C++ symbol resolution
+	ld = strings.TrimSpace(ld + " -lstdc++")
 	return cf, ld, nil
 }
 

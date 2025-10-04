@@ -919,8 +919,42 @@ func orchestratorAddrFromDevUpState() string {
 }
 
 type proc struct {
-	cmd  *exec.Cmd
-	done chan error
+	cmd     *exec.Cmd
+	name    string
+	pidFile string
+	done    chan error
+}
+
+func pidDir() string {
+	dir := filepath.Join("logs", "pids")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
+}
+
+func pidFilePath(name string) string {
+	if name == "" {
+		return ""
+	}
+	filename := strings.ReplaceAll(name, string(os.PathSeparator), "_")
+	return filepath.Join(pidDir(), fmt.Sprintf("%s.pid", filename))
+}
+
+func writePIDFile(name string, pid int) (string, error) {
+	if name == "" || pid <= 0 {
+		return "", fmt.Errorf("invalid pid file request")
+	}
+	path := pidFilePath(name)
+	if err := os.WriteFile(path, []byte(strconv.Itoa(pid)), 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func removePIDFile(path string) {
+	if path == "" {
+		return
+	}
+	_ = os.Remove(path)
 }
 
 func startProcess(cmd *exec.Cmd) (*proc, error) {
@@ -935,8 +969,12 @@ func startProcess(cmd *exec.Cmd) (*proc, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
 	}
-	p := &proc{cmd: cmd, done: make(chan error, 1)}
-	go func() { p.done <- cmd.Wait() }()
+	p := &proc{cmd: cmd, name: filepath.Base(cmd.Path), done: make(chan error, 1)}
+	go func() {
+		err := cmd.Wait()
+		removePIDFile(p.pidFile)
+		p.done <- err
+	}()
 	return p, nil
 }
 
@@ -966,8 +1004,20 @@ func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
 		}
 		return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
 	}
-	p := &proc{cmd: cmd, done: make(chan error, 1)}
-	go func() { p.done <- cmd.Wait() }()
+	p := &proc{cmd: cmd, name: name, done: make(chan error, 1)}
+	if pidFile, err := writePIDFile(name, cmd.Process.Pid); err != nil {
+		logging.Logger.Sugar().Warnf("failed to write pid file for %s: %v", name, err)
+	} else {
+		p.pidFile = pidFile
+	}
+	go func() {
+		err := cmd.Wait()
+		if f != nil {
+			_ = f.Close()
+		}
+		removePIDFile(p.pidFile)
+		p.done <- err
+	}()
 	return p, nil
 }
 
@@ -5387,15 +5437,62 @@ func killPIDGracefully(name string, pid int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if !pidAlive(pid) {
+			removePIDFile(pidFilePath(name))
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	_ = p.Kill()
 	if !pidAlive(pid) {
+		removePIDFile(pidFilePath(name))
 		return nil
 	}
 	return fmt.Errorf("%s (pid=%d) did not exit", name, pid)
+}
+
+func pidFileEntries() map[string]int {
+	entries := make(map[string]int)
+	dirEntries, err := os.ReadDir(pidDir())
+	if err != nil {
+		return entries
+	}
+	for _, entry := range dirEntries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".pid") {
+			continue
+		}
+		path := filepath.Join(pidDir(), name)
+		b, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+		if err != nil || pid <= 0 {
+			continue
+		}
+		service := strings.TrimSuffix(name, ".pid")
+		entries[service] = pid
+	}
+	return entries
+}
+
+func mergePIDFiles(st devUpState) devUpState {
+	if st.PIDs == nil {
+		st.PIDs = make(map[string]int)
+	}
+	for name, pid := range pidFileEntries() {
+		if pid <= 0 {
+			continue
+		}
+		if existing, ok := st.PIDs[name]; ok && pidAlive(existing) {
+			continue
+		}
+		st.PIDs[name] = pid
+	}
+	return st
 }
 
 func dockerContainerStatus(name string) (string, error) {
@@ -5426,6 +5523,7 @@ func removeDockerContainer(name string) error {
 }
 
 func activeStateEntries(st devUpState) []string {
+    st = mergePIDFiles(st)
 	order := []string{"api_server", "voice_service", "worker_small", "worker_micro", "worker_big", "orchestrator", "retriever", "phi_stub"}
 	seen := map[string]struct{}{}
 	entries := make([]string, 0, len(order)+1)
@@ -5456,6 +5554,7 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 	if out == nil {
 		out = io.Discard
 	}
+	st = mergePIDFiles(st)
 	var errs []string
 	order := []string{"api_server", "voice_service", "worker_small", "worker_micro", "worker_big", "orchestrator", "retriever", "phi_stub"}
 	for _, name := range order {

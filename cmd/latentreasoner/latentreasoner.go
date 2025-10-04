@@ -26,21 +26,27 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math"
 	"math/rand"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/reflection"
 )
 
 // latentReasoner implements the latent reasoning server with panel-based operations
@@ -426,6 +432,39 @@ func main() {
 	}
 	panelStore := latent.NewPanelStore(maxSessions)
 
+	// Initialize retriever gRPC client (optional for RAG)
+	var retrieverClient orchestratorpb.RetrieverClient
+	var retrieverConn *grpc.ClientConn
+	retrieverEndpoint := os.Getenv("RETRIEVER_ENDPOINT")
+	if retrieverEndpoint == "" {
+		retrieverEndpoint = "localhost:5004" // Default retriever port
+	}
+
+	retrieverInsecure := os.Getenv("RETRIEVER_INSECURE") == "1" || os.Getenv("RETRIEVER_INSECURE") == "true"
+
+	if retrieverEndpoint != "" && retrieverEndpoint != "disabled" {
+		var dialOpts []grpc.DialOption
+		if retrieverInsecure {
+			dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			logging.Logger.Sugar().Infof("Connecting to retriever at %s (insecure)", retrieverEndpoint)
+		} else {
+			// TODO: Add TLS certificate loading if needed
+			dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			logging.Logger.Sugar().Warnf("Connecting to retriever at %s (insecure - TLS not yet implemented)", retrieverEndpoint)
+		}
+
+		conn, err := grpc.Dial(retrieverEndpoint, dialOpts...)
+		if err != nil {
+			logging.Logger.Sugar().Warnf("Failed to connect to retriever: %v (continuing without RAG)", err)
+		} else {
+			retrieverConn = conn
+			retrieverClient = orchestratorpb.NewRetrieverClient(conn)
+			logging.Logger.Sugar().Infof("✅ Retriever client connected: RAG-based answers enabled")
+		}
+	} else {
+		logging.Logger.Sugar().Info("No RETRIEVER_ENDPOINT configured, using template-based answers (set RETRIEVER_ENDPOINT to enable RAG)")
+	}
+
 	// Create server instance with panel store
 	serverInstance := &latentReasoner{
 		panelStore: panelStore,
@@ -447,19 +486,80 @@ func main() {
 	pb.RegisterLatentPanelOpsServer(server, serverInstance)
 
 	// Register LatentReasoner service (reasoning operations)
-	reasonerService, err := newLatentReasonerService(panelStore)
+	reasonerService, err := newLatentReasonerService(panelStore, retrieverClient)
 	if err != nil {
 		logging.Logger.Sugar().Warnf("Failed to initialize LatentReasoner service: %v (continuing with LatentPanelOps only)", err)
 	} else {
 		latentpb.RegisterLatentReasonerServer(server, reasonerService)
-		logging.Logger.Sugar().Info("LatentReasoner service registered: Reason() RPC available for two-stage pipeline")
+		if retrieverClient != nil {
+			logging.Logger.Sugar().Info("✅ LatentReasoner service registered: Reason() RPC with RAG-based answers (Warp-Core integration)")
+		} else {
+			logging.Logger.Sugar().Info("LatentReasoner service registered: Reason() RPC with template-based answers (no retriever)")
+		}
 	}
 
 	logging.Logger.Sugar().Infof("Latent Reasoner server starting on %s (gRPC)", port)
 	logging.Logger.Sugar().Infof("Panel store initialized with max_sessions=%d", maxSessions)
 	logging.Logger.Sugar().Info("LatentPanelOps service ready: BuildPanel, Summarize, Project, KNN, Cluster, Export")
 
-	if err := server.Serve(listener); err != nil {
-		logging.Logger.Sugar().Fatalf("Failed to serve: %v", err)
+	// Register reflection for grpcurl/debugging
+	reflection.Register(server)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case <-ctx.Done():
+		logging.Logger.Sugar().Info("🛑 Shutdown signal received, stopping gracefully…")
+
+		grace := 10 * time.Second
+		if v := os.Getenv("LATENT_REASONER_GRACEFUL_STOP_SEC"); v != "" {
+			if sec, convErr := strconv.Atoi(v); convErr == nil && sec > 0 {
+				grace = time.Duration(sec) * time.Second
+			}
+		}
+
+		done := make(chan struct{})
+		go func() {
+			logging.Logger.Sugar().Infof("Initiating graceful stop (timeout: %v)…", grace)
+			server.GracefulStop()
+			close(done)
+		}()
+
+		select {
+		case <-done:
+			logging.Logger.Sugar().Info("✅ Graceful shutdown complete")
+		case <-time.After(grace):
+			logging.Logger.Sugar().Warnf("⚠️  Graceful shutdown timeout (%v), forcing stop", grace)
+			server.Stop()
+		}
+
+		if retrieverConn != nil {
+			if err := retrieverConn.Close(); err != nil {
+				logging.Logger.Sugar().Warnf("Retriever connection close error: %v", err)
+			} else {
+				logging.Logger.Sugar().Info("Retriever connection closed")
+			}
+		}
+
+		if err, ok := <-errCh; ok && err != nil {
+			logging.Logger.Sugar().Warnf("Server returned error during shutdown: %v", err)
+		}
+
+		logging.Logger.Sugar().Info("Latent Reasoner shutdown complete")
+
+	case err, ok := <-errCh:
+		if !ok {
+			return
+		}
+		logging.Logger.Sugar().Fatalf("Server error: %v", err)
 	}
 }

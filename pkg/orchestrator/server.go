@@ -2354,8 +2354,27 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		// Enhance query with context hints for latent reasoner
 		contextualQuery := preparedQuery
 		if len(contextSnippets) > 0 {
-			contextualQuery = fmt.Sprintf("%s\n\n[CONTEXT_HINTS: %d retrieved documents available]",
-				preparedQuery, len(contextSnippets))
+			var builder strings.Builder
+			builder.Grow(len(preparedQuery) + len(contextSnippets)*128)
+			builder.WriteString(preparedQuery)
+			builder.WriteString("\n\n[CONTEXT_SNIPPETS]\n")
+			addedSnippets := 0
+			for _, snippet := range contextSnippets {
+				trimmed := strings.TrimSpace(snippet)
+				if trimmed == "" {
+					continue
+				}
+				builder.WriteString("- ")
+				builder.WriteString(trimmed)
+				builder.WriteByte('\n')
+				addedSnippets++
+			}
+			if addedSnippets > 0 {
+				builder.WriteString("[END_CONTEXT]\n")
+				contextualQuery = builder.String()
+			} else {
+				contextualQuery = preparedQuery
+			}
 		}
 
 		logging.Logger.Sugar().Infow("📤 Sending to Latent Reasoner",

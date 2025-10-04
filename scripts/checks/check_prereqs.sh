@@ -16,7 +16,7 @@ if [ -f "$env_file" ]; then
 fi
 
 # parse optional --arch flag and verbosity
-ARCH=$(go env GOARCH)
+ARCH=$(flux_detect_arch)
 VERBOSE=1
 while [[ $# -gt 0 ]]; do
         case $1 in

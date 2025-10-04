@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Quickstart quick-tests phase: run the fast Go test suite.
+# Quickstart quick-tests phase: run the fast Go tes    arch=\"$(flux_detect_arch)\" suite.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

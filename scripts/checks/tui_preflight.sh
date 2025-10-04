@@ -51,11 +51,13 @@ if [[ ! -x ./fluxibri ]]; then
 fi
 
 # Check llama libs
-arch="$(go env GOARCH)"
+arch="$(flux_detect_arch)"
 libdir="third_party/llama.cpp/build/$arch"
 for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
-  if [[ ! -f "$libdir/$lib" ]]; then
-    flux_die "Llama library $lib not found in $libdir. Run './scripts/quickstart.sh --build-only' to rebuild llama.cpp."
+  # Use -e to check existence (follows symlinks on all platforms)
+  # Also use readlink -f to resolve symlinks and verify target exists
+  if [[ ! -e "$libdir/$lib" ]] || ! readlink -f "$libdir/$lib" >/dev/null 2>&1; then
+    flux_die "Llama library $lib not found or broken symlink in $libdir. Run './scripts/quickstart.sh --build-only' to rebuild llama.cpp."
   fi
 done
 
