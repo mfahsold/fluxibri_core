@@ -2066,15 +2066,74 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		logging.Logger.Sugar().Debugw("no embedder available; proceeding without latent gating", "error", err)
 	}
 
-	docs, energyHint, webPack, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, latentEmbeds32)
-	if err != nil {
-		// In dev/local runs we prefer graceful degradation: proceed with empty context
-		// and let the pipeline escalate if needed, instead of failing the whole request.
-		logging.Logger.Sugar().Warnw("retrieval failed; proceeding with empty context", "session_id", req.GetSessionId(), "error", err)
-		docs = nil
-		energyHint = nil
-		webPack = nil
+	// ========== CHECK FOR PARALLEL ORCHESTRATION ==========
+	// Analyze query complexity - if it needs multi-angle reasoning, activate parallel mode
+	parallelResult, parallelErr := s.executeParallelOrchestration(ctx, preparedQuery, jobID, topK, latentEmbeds32)
+
+	var docs []*pb.Document
+	var energyHint *pb.EnergyHint
+	var webPack *webresearch.ContextPack
+	var err error
+
+	if parallelErr == nil && parallelResult != nil {
+		// Use parallel orchestration results
+		logging.Logger.Sugar().Infow("✅ Using Parallel Orchestration Results",
+			"warp_docs", len(parallelResult.WarpDocs),
+			"web_snippets", func() int {
+				if parallelResult.WebContext != nil {
+					return len(parallelResult.WebContext.Snippets)
+				}
+				return 0
+			}(),
+			"latent_results", len(parallelResult.LatentResults),
+			"parallel_duration_ms", parallelResult.TotalDuration.Milliseconds(),
+		)
+
+		docs = parallelResult.WarpDocs
+		webPack = parallelResult.WebContext
+
+		// If we have multiple latent results, synthesize them immediately
+		if len(parallelResult.LatentResults) > 0 {
+			synthesized := s.synthesizeParallelResults(parallelResult, preparedQuery)
+
+			logging.Logger.Sugar().Infow("🎯 PARALLEL SYNTHESIS COMPLETE",
+				"synthesized_length", len(synthesized),
+				"source_results", len(parallelResult.LatentResults),
+				"total_latency_ms", time.Since(requestStart).Milliseconds(),
+			)
+
+			// Build session ID if not provided
+			responseSessionID := strings.TrimSpace(req.GetSessionId())
+			if responseSessionID == "" {
+				responseSessionID = uuid.NewString()
+			}
+
+			// Return synthesized answer immediately (parallel orchestration replaces full pipeline)
+			return &pb.QueryResponse{
+				AnswerText:    synthesized,
+				SessionId:     responseSessionID,
+				RetrievedDocs: docs,
+			}, nil
+		}
+	} else {
+		// Fall back to standard serial pipeline
+		if parallelErr != nil {
+			logging.Logger.Sugar().Infow("⚠️ Query not complex enough for parallel orchestration, using standard pipeline",
+				"reason", parallelErr.Error(),
+			)
+		}
+
+		docs, energyHint, webPack, err = s.retrieveDocumentsWithLatent(ctx, preparedQuery, topK, true, latentEmbeds32)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("retrieval failed; proceeding with empty context", "session_id", req.GetSessionId(), "error", err)
+			docs = nil
+			energyHint = nil
+			webPack = nil
+		}
 	}
+
+	// Continue with standard pipeline (serial mode or parallel without latent synthesis)
+	_ = energyHint // Keep for future use
 	retrievedOriginal := docs
 	var contextPayload map[string]any
 	sessionID := strings.TrimSpace(req.GetSessionId())
@@ -2317,12 +2376,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 
 		latentCtx, latentCancel := context.WithTimeout(ctx, 30*time.Second)
-		latentResult, err = s.LatentReasoner.Reason(latentCtx, latentReq)
+		var latentErr error
+		latentResult, latentErr = s.LatentReasoner.Reason(latentCtx, latentReq)
 		latentCancel()
 
-		if err != nil {
+		if latentErr != nil {
 			logging.Logger.Sugar().Warnw("latent reasoning failed, falling back to classical RAG",
-				"error", err,
+				"error", latentErr,
 				"query", preparedQuery,
 			)
 			useLatent = false

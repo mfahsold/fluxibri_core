@@ -1,7 +1,7 @@
 ---
 title: "Latent Model ONNX Export"
 summary: PyTorch→ONNX export pipeline for production latent reasoning
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 # Latent Model ONNX Export
@@ -166,6 +166,24 @@ LATENT_MODEL_VECTOR_DIM=256
 # SHA256 verification (auto-populated by export)
 LATENT_MODEL_SHA256=
 ```
+
+### Runtime Library Locations
+
+Fluxibri now scans common install prefixes for the ONNX Runtime shared library on
+Linux (`.so`), macOS (`.dylib`), and Windows (`.dll`). The loader searches, in
+order:
+
+- Custom overrides from `LATENT_ONNXRUNTIME_PATH`, `ONNXRUNTIME_SHARED_LIBRARY`,
+  or `ORT_SHARED_LIBRARY_PATH` (colon-separated).
+- The export virtualenv (`.venv-export`) and the active `VIRTUAL_ENV`, covering
+  both Unix `lib/python*/site-packages/onnxruntime/capi` and Windows
+  `Lib/site-packages/onnxruntime/capi` layouts.
+- Fallbacks such as `/usr/lib/libonnxruntime.so`, `/opt/homebrew/lib/libonnxruntime.dylib`,
+  and a colocated `onnxruntime.dll` next to the binary on Windows.
+
+Set `LATENT_ONNXRUNTIME_PATH` when your installation lives elsewhere (for
+example, a Homebrew prefix under Rosetta) to avoid guessing delays during the
+first load.
 
 ### Export Options
 

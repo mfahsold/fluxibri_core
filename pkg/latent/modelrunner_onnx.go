@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -86,24 +87,56 @@ func collectOnnxruntimePaths() []string {
 		}
 		paths = appendGlobbed(paths,
 			filepath.Join(root, ".venv-export", "lib", "python*", "site-packages", "onnxruntime", "capi", "libonnxruntime.so*"),
+			filepath.Join(root, ".venv-export", "Lib", "site-packages", "onnxruntime", "capi", "onnxruntime.dll"),
 		)
 	}
 
 	if venv := strings.TrimSpace(os.Getenv("VIRTUAL_ENV")); venv != "" {
 		paths = appendGlobbed(paths,
 			filepath.Join(venv, "lib", "python*", "site-packages", "onnxruntime", "capi", "libonnxruntime.so*"),
+			filepath.Join(venv, "Lib", "site-packages", "onnxruntime", "capi", "onnxruntime.dll"),
 		)
 	}
 
 	// Default search order prefers the export venv (quantized runtime) before system libs.
-	paths = append(paths,
+	defaultLibs := []string{
 		"libonnxruntime.so",
 		"/lib/aarch64-linux-gnu/libonnxruntime.so",
 		"/usr/lib/aarch64-linux-gnu/libonnxruntime.so",
 		"/lib/x86_64-linux-gnu/libonnxruntime.so",
 		"/usr/lib/x86_64-linux-gnu/libonnxruntime.so",
 		"/usr/local/lib/libonnxruntime.so",
+	}
+
+	// macOS deployments install ONNX Runtime as a dylib via brew or venv wheels.
+	defaultLibs = append(defaultLibs,
+		"libonnxruntime.dylib",
+		"/usr/local/lib/libonnxruntime.dylib",
+		"/usr/lib/libonnxruntime.dylib",
+		"/opt/homebrew/lib/libonnxruntime.dylib",
 	)
+
+	// Windows wheels expose the DLL inside the site-packages capi directory and
+	// allow colocating the DLL next to the binary.
+	defaultLibs = append(defaultLibs,
+		"onnxruntime.dll",
+		filepath.Join(detectExecutableDir(), "onnxruntime.dll"),
+	)
+
+	if runtime.GOOS == "windows" {
+		if programFiles := strings.TrimSpace(os.Getenv("ProgramFiles")); programFiles != "" {
+			defaultLibs = append(defaultLibs,
+				filepath.Join(programFiles, "onnxruntime", "onnxruntime.dll"),
+			)
+		}
+		if programFilesX86 := strings.TrimSpace(os.Getenv("ProgramFiles(x86)")); programFilesX86 != "" {
+			defaultLibs = append(defaultLibs,
+				filepath.Join(programFilesX86, "onnxruntime", "onnxruntime.dll"),
+			)
+		}
+	}
+
+	paths = append(paths, defaultLibs...)
 	return paths
 }
 
@@ -284,12 +317,13 @@ func (o *onnxModelRunner) Refine(ctx context.Context, panel [][]float32) ([][]fl
 	if vectorDim == 0 {
 		return nil, fmt.Errorf("onnx refine: zero-length vectors")
 	}
-	flattened := make([]float32, 0, len(panel)*vectorDim)
+	flattened := make([]float32, len(panel)*vectorDim)
 	for i, row := range panel {
 		if len(row) != vectorDim {
 			return nil, fmt.Errorf("onnx refine: vector %d dimension mismatch: got %d want %d", i, len(row), vectorDim)
 		}
-		flattened = append(flattened, row...)
+		start := i * vectorDim
+		copy(flattened[start:start+vectorDim], row)
 	}
 
 	shape := ort.NewShape(1, int64(len(panel)), int64(vectorDim))
@@ -349,12 +383,13 @@ func (o *onnxModelRunner) Decode(ctx context.Context, latentVectors [][]float32,
 		return "", 0, fmt.Errorf("onnx decode: empty latent vectors")
 	}
 	vectorDim := len(latentVectors[0])
-	flattened := make([]float32, 0, len(latentVectors)*vectorDim)
+	flattened := make([]float32, len(latentVectors)*vectorDim)
 	for i, row := range latentVectors {
 		if len(row) != vectorDim {
 			return "", 0, fmt.Errorf("onnx decode: latent vector %d dimension mismatch: got %d want %d", i, len(row), vectorDim)
 		}
-		flattened = append(flattened, row...)
+		start := i * vectorDim
+		copy(flattened[start:start+vectorDim], row)
 	}
 
 	latentShape := ort.NewShape(1, int64(len(latentVectors)), int64(vectorDim))
