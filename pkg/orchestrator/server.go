@@ -2038,7 +2038,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	)
 	jobID := uuid.NewString()
 	preparedQuery, plan := s.preprocessPrompt(ctx, query, "chat")
-	
+
 	// ========== PIPELINE STEP 1: USER REQUEST ==========
 	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	logging.Logger.Sugar().Infow("🚀 STEP 1/5: USER QUERY RECEIVED",
@@ -2245,18 +2245,22 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	var latentResult *latentpb.LatentReply
 
 	if useLatent && s.LatentReasoner != nil {
-		logging.Logger.Sugar().Infow("using latent reasoning with context-aware pipeline",
+		// ========== PIPELINE STEP 3: LATENT SPACE COMPUTING PREPARATION ==========
+		logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+		logging.Logger.Sugar().Infow("🧠 STEP 3/5: PREPARING LATENT SPACE COMPUTING",
+			"activation_reason", latentReason,
 			"query", preparedQuery,
-			"reason", latentReason,
-			"doc_count", retrievedCount,
-			"warp_docs", len(docs),
-			"web_docs", func() int {
+			"warp_docs_available", len(docs),
+			"web_docs_available", func() int {
 				if webPack != nil {
 					return len(webPack.Snippets)
 				}
 				return 0
 			}(),
+			"total_context_docs", retrievedCount,
 		)
+
+		logging.Logger.Sugar().Infow("📦 Building Context Package for Latent Reasoner")
 
 		// Build context-enriched query for latent reasoning
 		// Include snippets from retrieved documents and web research
@@ -2295,7 +2299,14 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				preparedQuery, len(contextSnippets))
 		}
 
-		// Perform context-aware latent reasoning
+		logging.Logger.Sugar().Infow("📤 Sending to Latent Reasoner",
+			"contextual_query", contextualQuery,
+			"context_snippets_count", len(contextSnippets),
+			"embedding_dims", len(latentEmbeds32),
+			"max_steps", 10,
+			"mode", "auto",
+		)
+		logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━") // Perform context-aware latent reasoning
 		latentReq := &latentpb.LatentRequest{
 			SessionId: sessionID,
 			TaskId:    jobID,
@@ -2351,15 +2362,34 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				}(),
 			})
 
+			// ========== PIPELINE STEP 4: LATENT OUTPUT & ROUTING DECISION ==========
+			logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+			logging.Logger.Sugar().Infow("🎯 STEP 4/5: LATENT SPACE COMPUTING COMPLETED",
+				"confidence", latentResult.Confidence,
+				"trace_vectors", len(latentResult.Trace),
+				"evidence_note", latentResult.EvidenceNote,
+				"answer_preview", func() string {
+					preview := latentResult.FinalAnswer
+					if len(preview) > 200 {
+						preview = preview[:200] + "..."
+					}
+					return preview
+				}(),
+				"answer_full_length", len(latentResult.FinalAnswer),
+			)
+
 			// ADAPTIVE ROUTING DECISION:
 			// High confidence (≥0.85): Use latent answer directly, skip expensive LLM refinement
 			// Low confidence (<0.85): Use two-stage pipeline for quality improvement
 			if skipRefinement {
-				logging.Logger.Sugar().Infow("HIGH CONFIDENCE: Using direct latent answer (skipping LLM refinement)",
+				logging.Logger.Sugar().Infow("✅ ADAPTIVE ROUTING: HIGH CONFIDENCE → DIRECT LATENT ANSWER",
 					"confidence", latentResult.Confidence,
+					"confidence_threshold", highConfidenceThreshold,
+					"skip_llm_refinement", true,
 					"estimated_time_saved", "40-60 seconds",
 					"answer_length", len(latentResult.FinalAnswer),
 				)
+				logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 
 				// Return latent answer directly without LLM refinement
 				// Set promptText to trigger fast path below
@@ -2371,10 +2401,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 					"time_saved_estimate_seconds": 50,
 				})
 			} else {
-				logging.Logger.Sugar().Infow("MODERATE CONFIDENCE: Using two-stage refinement",
+				logging.Logger.Sugar().Infow("⚠️  ADAPTIVE ROUTING: MODERATE CONFIDENCE → TWO-STAGE REFINEMENT",
 					"confidence", latentResult.Confidence,
+					"confidence_threshold", highConfidenceThreshold,
 					"next_stage", "small-model-refinement",
+					"latent_output_will_be_refined", true,
 				)
+				logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 
 				s.publishStatus(ctx, jobID, "ADAPTIVE_ROUTING", map[string]any{
 					"decision":   "two_stage_refinement",
