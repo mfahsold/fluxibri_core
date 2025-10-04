@@ -1,0 +1,94 @@
+---
+title: "ARM64 Quick Start Card"
+summary: One-page reference for running Fluxibri on ARM64 systems
+updated: 2025-10-04
+---
+
+# 🚀 Fluxibri ARM64 Quick Start
+
+## Prerequisites Verified ✅
+```bash
+# Check architecture
+uname -m  # Should show: aarch64
+
+# Verify llama-server built
+ls -lh third_party/llama.cpp/build/arm64/bin/llama-server
+# Should exist: 3.9MB binary
+```
+
+## Start Services (3 Steps)
+
+### 1. Start llama-server
+```bash
+cd third_party/llama.cpp/build/arm64
+
+# Start in background
+nohup ./bin/llama-server \
+  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  --host 0.0.0.0 \
+  --port 8081 \
+  --ctx-size 4096 \
+  > /tmp/llama-server.log 2>&1 &
+
+# Verify health
+curl http://localhost:8081/health
+# Expected: {"status":"ok"}
+```
+
+### 2. Start Docker Stack
+```bash
+cd ~/fluxibri_core
+docker compose -f deploy/compose/docker-compose.yml --profile single up -d
+```
+
+### 3. Run Fluxibri TUI
+```bash
+./fluxibri up
+```
+
+## Stop Services
+```bash
+# Stop Docker stack
+docker compose -f deploy/compose/docker-compose.yml down
+
+# Stop llama-server
+pkill llama-server
+```
+
+## Health Checks
+```bash
+# llama-server
+curl http://localhost:8081/health
+
+# Redis
+redis-cli -p 6379 ping
+
+# Docker containers
+docker ps
+
+# Fluxibri self-check
+REDIS_PORT=6379 ./fluxibri self-check
+```
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| "exec format error" | Use local llama-server (not Docker) |
+| Port 8081 busy | Change port in .env: `LLAMA_SERVER_ENDPOINT=http://localhost:8082` |
+| Redis connection refused | Set: `REDIS_PORT=6379` in .env |
+| Build fails with C++ linker errors | Verify: `echo $CGO_LDFLAGS` ends with `-lstdc++` |
+
+## Documentation
+- Full guide: `docs/technical/guides/ARM64_LlamaServer_Setup.md`
+- Test results: `docs/technical/testing/ARM64_Setup_Test_Results_2025-10-04.md`
+- TUI fixes: `docs/technical/fixes/TUI_and_Linker_Fixes_2025-10-04.md`
+
+## Performance
+- llama-server CPU: ~26% idle, 60-80% during inference
+- llama-server Memory: ~3GB for Q4_K_M model
+- Stack startup: ~19 seconds
+- All services running on native ARM64 (no emulation)
+
+---
+✅ **Validated on:** ThinkPad T14s Gen 6 (ARM64), Ubuntu 24.04, 2025-10-04

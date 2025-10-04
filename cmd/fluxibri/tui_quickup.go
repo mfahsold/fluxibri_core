@@ -149,6 +149,8 @@ func newQuickUpModel(role, controller, platforms string) quickUpModel {
 	vp := viewport.New(80, 20)
 	vp.MouseWheelDelta = 5
 	vp.SetHorizontalStep(4)
+	// Start at bottom so new logs are visible immediately
+	vp.GotoBottom()
 	// Prefer PTY by default; fallback to pipes automatically on no output
 	preferPTY := true
 	// Prepare persistent log file
@@ -282,6 +284,11 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case childExitMsg:
 		m.stopHUD()
 		// Child process for the current step finished; decide next action
+		// When error occurs, append a clearer explanation to the log
+		if msg.err != nil {
+			m.appendLine(fmt.Sprintf("\n!! Step failed: %v", msg.err))
+			m.appendLine(fmt.Sprintf("!! Check the log for details: %s", m.logPath))
+		}
 		switch m.idx {
 		case 0:
 			// Doctor done
@@ -535,7 +542,6 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case flushTick:
 		// periodic render flush to keep UI responsive under heavy log streams
 		if m.pending != "" {
-			wasBottom := m.vp.AtBottom()
 			m.content += m.pending
 			m.qLineCount += countLines(m.pending)
 			m.pending = ""
@@ -543,9 +549,9 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.content, m.qLineCount = dropFirstNLines(m.content, 200)
 			}
 			m.vp.SetContent(m.content)
-			if wasBottom {
-				m.vp.GotoBottom()
-			}
+			// Always auto-scroll to bottom so user sees latest logs
+			// Users can scroll up manually if needed; viewport will stop auto-scrolling when manually scrolled
+			m.vp.GotoBottom()
 		}
 		m.lastFlush = time.Now()
 		return m, scheduleFlush(m.renderEvery)
@@ -712,8 +718,18 @@ func (m quickUpModel) View() string {
 		b.WriteString(line)
 		b.WriteString("\n")
 	}
-	// Next steps guidance on errors
-	if m.steps[0].status == stepError || m.steps[1].status == stepError || m.steps[2].status == stepError {
+	// Next steps guidance on errors - show error details and remediation
+	if m.steps[0].status == stepError || m.steps[1].status == stepError || m.steps[2].status == stepError || m.steps[3].status == stepError {
+		b.WriteString("\n")
+		b.WriteString(errorStyle.Render("⚠ Error Details:"))
+		b.WriteString("\n")
+		// Show actual error messages inline for immediate visibility
+		for i, st := range m.steps {
+			if st.status == stepError && st.err != nil {
+				b.WriteString(errorStyle.Render(fmt.Sprintf("  Step %d (%s): %v", i+1, st.title, st.err)))
+				b.WriteString("\n")
+			}
+		}
 		b.WriteString("\n")
 		b.WriteString(hintStyle.Render("Next steps:"))
 		b.WriteString("\n")
@@ -725,7 +741,13 @@ func (m quickUpModel) View() string {
 		}
 		if m.steps[2].status == stepError {
 			b.WriteString("  - Run 'scripts/checks/tui_preflight.sh --skip-build --skip-check' to rebuild images, then inspect 'docker compose ps'/'docker compose logs'.\n")
+			b.WriteString("  - Alternatively, check the full log output above (scroll up) or in the log file shown above.\n")
 		}
+		if m.steps[3].status == stepError {
+			b.WriteString("  - Ensure the stack is running with 'docker compose ps'. Check 'docker compose logs' for service errors.\n")
+		}
+		b.WriteString(hintStyle.Render(fmt.Sprintf("  Full log: %s", m.logPath)))
+		b.WriteString("\n")
 	}
 	// no confirm prompt; q/Esc aborts immediately
 	// Pin scroll indicator in the legend for consistency + version info

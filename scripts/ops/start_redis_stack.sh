@@ -65,7 +65,7 @@ REDIS_CONF_PATH="$(flux_redis_resolve_conf "$candidate")"
 health_cmd="redis-cli ping"
 # Pick desired port: argument > env REDIS_PORT > default
 port="${1:-${REDIS_PORT:-6379}}"
-if [ -n "$REDIS_PASSWORD" ]; then
+if [ -n "${REDIS_PASSWORD:-}" ]; then
   health_cmd="redis-cli -a \"$REDIS_PASSWORD\" ping"
 fi
 # redis.conf in this repo binds only to 127.0.0.1. We additionally strip
@@ -75,7 +75,7 @@ fi
 if nc -z 127.0.0.1 "$port" 2>/dev/null; then
   # If an existing Redis answers, skip starting a duplicate container
   if command -v redis-cli >/dev/null; then
-    if [[ -n "$REDIS_PASSWORD" ]]; then
+    if [[ -n "${REDIS_PASSWORD:-}" ]]; then
       pong=$(redis-cli -h 127.0.0.1 -p "$port" -a "$REDIS_PASSWORD" ping 2>/dev/null || true)
     else
       pong=$(redis-cli -h 127.0.0.1 -p "$port" ping 2>/dev/null || true)
@@ -103,17 +103,23 @@ if nc -z 127.0.0.1 "$port" 2>/dev/null; then
   fi
 fi
 
+# Pass REDIS_PASSWORD only if set (avoid unbound variable error)
+env_args=()
+if [[ -n "${REDIS_PASSWORD:-}" ]]; then
+  env_args+=(-e "REDIS_PASSWORD=$REDIS_PASSWORD")
+fi
+
+# Build redis-server command with optional password
+redis_cmd="redis-stack-server --bind 0.0.0.0 --port 6379 --save '' --appendonly no"
+if [[ -n "${REDIS_PASSWORD:-}" ]]; then
+  redis_cmd="$redis_cmd --requirepass '$REDIS_PASSWORD'"
+fi
+
 docker run -d --name "$name" "${platform_args[@]}" \
   -p "$port":6379 \
-  -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   -v redis_data:/data \
-  -e REDIS_PASSWORD \
+  "${env_args[@]}" \
   --health-cmd="$health_cmd" \
   --health-interval=10s --health-retries=10 --health-start-period=30s \
   redis/redis-stack-server:latest \
-  sh -c 'grep -v "^bind 127\.0\.0\.1" /redis.conf | grep -v "^bind ::1" > /tmp/redis.conf && \
-    echo "bind 0.0.0.0" >> /tmp/redis.conf && \
-    if [ -n "$REDIS_PASSWORD" ]; then
-      echo "requirepass $REDIS_PASSWORD" >> /tmp/redis.conf
-    fi && \
-    redis-stack-server /tmp/redis.conf'
+  sh -c "$redis_cmd"

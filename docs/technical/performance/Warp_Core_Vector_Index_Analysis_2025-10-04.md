@@ -394,6 +394,8 @@ func (lr *LatentReasoner) BuildPanel(docs []Document) {
 
 **Optimierung**: Warp-Core hat die Embeddings bereits! Die neue Methode `Store.GetVector` (`pkg/warpstore/store.go`) liefert sie jetzt direkt und `worker_pico` (Latent Panel Builder) nutzt sie, sobald ein lokaler Warp-Store verfügbar ist.
 
+**Latent Reasoner nutzt echte Kontexte**: Der Orchestrator hängt die Top-Snippets (`[CONTEXT_SNIPPETS]`) direkt an die Latent-Anfrage (`pkg/orchestrator/server.go`). Der Latent Reasoner (`cmd/latentreasoner/reasoner_service.go`) erstellt daraus RAG-basierte Antworten mit Kontext-Hervorhebungen statt generischer Templates.
+
 ```go
 // Store-Erweiterung: Vektoren direkt liefern
 func (s *Store) GetVector(docID int) ([]float32, error) {

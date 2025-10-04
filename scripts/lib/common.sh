@@ -57,6 +57,42 @@ flux_require_sudo() {
   fi
 }
 
+# flux_detect_arch: Canonical architecture detection for Fluxibri
+# Returns: arm64, amd64, or arm (normalized Go GOARCH values)
+# Rationale: Go uses GOARCH for build tags, so we prefer go env GOARCH.
+#            Fallback to uname -m for non-Go contexts, normalized to Go values.
+#            This ensures consistent paths (build/arm64, build/amd64) across all scripts.
+flux_detect_arch() {
+  local arch=""
+  
+  # Prefer Go's GOARCH (matches build tags and Go's internal arch names)
+  if command -v go >/dev/null 2>&1; then
+    arch="$(go env GOARCH 2>/dev/null || true)"
+  fi
+  
+  # Fallback to uname -m and normalize to Go GOARCH values
+  if [[ -z "$arch" ]]; then
+    case "$(uname -m)" in
+      x86_64|amd64)
+        arch="amd64"
+        ;;
+      aarch64|arm64)
+        arch="arm64"
+        ;;
+      armv7l|armhf)
+        arch="arm"
+        ;;
+      *)
+        # Unknown architecture - return uname value as-is and warn
+        arch="$(uname -m)"
+        flux_log_warn "Unknown architecture: $arch (expected amd64, arm64, or arm)"
+        ;;
+    esac
+  fi
+  
+  printf '%s' "$arch"
+}
+
 flux_script_dir() {
   local depth="${1:-0}"
   local src="${BASH_SOURCE[$depth]}"

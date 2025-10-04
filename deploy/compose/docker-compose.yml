@@ -20,30 +20,32 @@ services:
       if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
       redis-stack-server /tmp/redis.conf"
 
-  llama_server:
-    profiles: ["controller", "single"]
-    # Set LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server for the CPU build.
-    # `fluxibri devstack` now performs the same check and switches to this image
-    # when `nvidia-smi` is missing and the variable remains unset.
-    image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
-    volumes:
-      - ${MODEL_CACHE:-./models}:/models
-    environment:
-      - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
-      - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
-      - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
-      - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
-    # Default model falls back to a tiny Gemma variant if LLAMA_SERVER_MODEL is not set
-    command: -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf} --host 0.0.0.0 --port 8080
-    # Host port is configurable to avoid clashes on busy systems
-    # Set LLAMA_SERVER_HOST_PORT in the environment or .env
-    ports:
-      - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+  # llama_server:
+  #   profiles: ["controller", "single"]
+  #   # NOTE: Official llama.cpp Docker images don't support ARM64 architecture.
+  #   # For ARM64 systems: Run llama-server locally (see docs/technical/guides/ARM64_LlamaServer_Setup.md)
+  #   # Build locally: cd third_party/llama.cpp/build/arm64 && ./bin/llama-server -m ~/fluxibri-models/...
+  #   # Or use AMD64 image with QEMU emulation (slow): ghcr.io/ggml-org/llama.cpp:server
+  #   # x86_64 with NVIDIA GPU: ghcr.io/ggml-org/llama.cpp:server-cuda
+  #   image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+  #   volumes:
+  #     - ${MODEL_CACHE:-./models}:/models
+  #   environment:
+  #     - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
+  #     - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
+  #     - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
+  #     - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
+  #   # Default model falls back to a tiny Gemma variant if LLAMA_SERVER_MODEL is not set
+  #   command: -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf} --host 0.0.0.0 --port 8080
+  #   # Host port is configurable to avoid clashes on busy systems
+  #   # Set LLAMA_SERVER_HOST_PORT in the environment or .env
+  #   ports:
+  #     - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
 
   model-server:
     profiles: ["demo"]
@@ -68,10 +70,11 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      orchestrator:
+        condition: service_started
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - ORCHESTRATOR_ADDR=orchestrator:9000
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
@@ -88,10 +91,11 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      orchestrator:
+        condition: service_started
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - ORCHESTRATOR_ADDR=orchestrator:9000
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
     volumes:
@@ -112,6 +116,8 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_HOST=${REDIS_HOST:-redis}
+      - RETRIEVER_ADDR=retriever:9001
+      - LATENT_REASONER_ADDR=latentreasoner:9105
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
@@ -119,8 +125,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      # llama_server: Removed - using external llama-server (localhost:8081)
     ports:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     volumes:
@@ -148,10 +153,9 @@ services:
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
-      dockerfile: infra/docker/worker_big/Dockerfile
+      dockerfile: infra/docker/go/worker_big.Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: worker_big
     env_file:
       - ../../.env
@@ -160,14 +164,16 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_HOST=${REDIS_HOST:-redis}
+      - ORCHESTRATOR_ADDR=orchestrator:9000
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      orchestrator:
+        condition: service_started
     volumes:
       - ${MODEL_CACHE:-./models}:/models
     command: ["--insecure"]
@@ -179,8 +185,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      # llama_server: Removed - using external llama-server (localhost:8081)
     environment:
       - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
       - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
@@ -213,8 +218,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      # llama_server: Removed - using external llama-server (localhost:8081)
 
   go_context_builder:
     profiles: ["go"]
@@ -228,8 +232,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      # llama_server: Removed - using external llama-server (localhost:8081)
 
   go_energy_manager:
     profiles: ["go"]
@@ -243,8 +246,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      llama_server:
-        condition: service_healthy
+      # llama_server: Removed - using external llama-server (localhost:8081)
 
   # ============================================================================
   # Observability Stack (profiles: monitoring, logging)

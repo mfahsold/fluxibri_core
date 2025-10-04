@@ -105,7 +105,7 @@ build: deps check-llama build-only
 # Compile all binaries (assumes dependencies already built)
 build-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go build -ldflags "-s -w" ./cmd/...
+		go build -p=$$(nproc) -ldflags "-s -w" ./cmd/...
 
 # Compile llama.cpp bindings to static library
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
@@ -124,19 +124,19 @@ test-quick:
 	EXTRA="$(strip $(QUICK_TEST_EXTRA_PACKAGES))"; \
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA
+		go test -p=$$(nproc) -parallel=$$(nproc) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA
 
 # Test CGO-gated packages (requires llama.cpp)
 test-quick-cgo:
 	echo "▶ go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)"; \
 	CGO_ENABLED=1 NO_DOTENV=1 \
-		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
+		go test -p=$$(nproc) -parallel=$$(nproc) -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
 
 # Test core packages only (fastest feedback loop)
 test-quick-core:
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
+		go test -p=$$(nproc) -parallel=$$(nproc) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
 
 # Run tests without dependency checks (assumes environment ready)
 test-only:
@@ -147,7 +147,7 @@ test-only:
 # Smoke tests for devstack integration
 test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go test -count=1 -tags smoke ./tests -run Smoke
+		go test -p=$$(nproc) -parallel=$$(nproc) -count=1 -tags smoke ./tests -run Smoke
 
 # Verify BitNet native build (optional, skips if not available)
 test-bitnet:

@@ -196,7 +196,9 @@ if (( skip_cli == 0 )); then
     else
       flux_log_warn "Unable to collect build tags; building fluxibri without dynamic tags"
     fi
-    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 "$go_bin" build "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+    # Use parallel builds: -p=$(nproc) enables parallel package compilation
+    ncpu=$(nproc 2>/dev/null || echo "4")
+    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 GOMAXPROCS="$ncpu" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi

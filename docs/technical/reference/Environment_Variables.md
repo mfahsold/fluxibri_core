@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-03
+updated: 2025-10-04
 ---
 
 # Environment Variable Reference
@@ -393,6 +393,21 @@ RETRIEVER_HOST=0.0.0.0
 # Backends
 CTX_STORE=warp                    # redis, warp, hybrid
 FALLBACK_TO_REDIS=true           # Fall back if Warp fails
+```
+
+### Latent Reasoner
+
+```bash
+# gRPC Server
+LATENT_REASONER_PORT=5001
+LATENT_STORE_MAX_SESSIONS=1000         # Maximum latent panel sessions cached in memory
+
+# Retriever integration (optional)
+RETRIEVER_ENDPOINT=localhost:5004      # Warp-Core retriever target; set to "disabled" to skip
+RETRIEVER_INSECURE=true                # Accept insecure gRPC when running locally (true|1)
+
+# Graceful shutdown
+LATENT_REASONER_GRACEFUL_STOP_SEC=10   # Seconds to wait before forcing stop after SIGINT/SIGTERM
 ```
 
 ### Workers
