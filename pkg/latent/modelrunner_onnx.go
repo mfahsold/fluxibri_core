@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -73,10 +74,29 @@ func collectOnnxruntimePaths() []string {
 		}
 	}
 
+	repoRootCandidates := []string{
+		strings.TrimSpace(os.Getenv("FLUXIBRI_ROOT")),
+		strings.TrimSpace(os.Getenv("REPO_ROOT")),
+		detectExecutableDir(),
+	}
+
+	for _, root := range repoRootCandidates {
+		if root == "" {
+			continue
+		}
+		paths = appendGlobbed(paths,
+			filepath.Join(root, ".venv-export", "lib", "python*", "site-packages", "onnxruntime", "capi", "libonnxruntime.so*"),
+		)
+	}
+
+	if venv := strings.TrimSpace(os.Getenv("VIRTUAL_ENV")); venv != "" {
+		paths = appendGlobbed(paths,
+			filepath.Join(venv, "lib", "python*", "site-packages", "onnxruntime", "capi", "libonnxruntime.so*"),
+		)
+	}
+
 	// Default search order prefers the export venv (quantized runtime) before system libs.
 	paths = append(paths,
-		"/home/matthias/fluxibri_core/.venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",
-		".venv-export/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.23.0",
 		"libonnxruntime.so",
 		"/lib/aarch64-linux-gnu/libonnxruntime.so",
 		"/usr/lib/aarch64-linux-gnu/libonnxruntime.so",
@@ -85,6 +105,32 @@ func collectOnnxruntimePaths() []string {
 		"/usr/local/lib/libonnxruntime.so",
 	)
 	return paths
+}
+
+func appendGlobbed(paths []string, patterns ...string) []string {
+	for _, pattern := range patterns {
+		if pattern == "" {
+			continue
+		}
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			continue
+		}
+		paths = append(paths, matches...)
+	}
+	return paths
+}
+
+func detectExecutableDir() string {
+	exePath, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	resolved, err := filepath.EvalSymlinks(exePath)
+	if err == nil && resolved != "" {
+		exePath = resolved
+	}
+	return filepath.Dir(exePath)
 }
 
 type onnxModelRunner struct {

@@ -5,6 +5,23 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 VENV_DIR="$REPO_ROOT/.venv-export"
+REQUIREMENTS_FILE="$REPO_ROOT/scripts/requirements-export.txt"
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "ERROR: python3 is not installed or not on PATH." >&2
+    echo "       Install Python 3.10+ before running this script." >&2
+    exit 1
+fi
+
+if ! python3 -m venv --help >/dev/null 2>&1; then
+    echo "ERROR: python3-venv module is missing. Install it via your package manager (e.g. 'sudo apt install python3-venv')." >&2
+    exit 1
+fi
+
+if [[ ! -f "$REQUIREMENTS_FILE" ]]; then
+    echo "ERROR: Expected requirements file at $REQUIREMENTS_FILE but it was not found." >&2
+    exit 1
+fi
 
 echo "Creating virtual environment for ONNX export..."
 
@@ -18,6 +35,11 @@ fi
 
 # Activate and install dependencies
 source "$VENV_DIR/bin/activate"
+
+if ! command -v pip >/dev/null 2>&1; then
+    echo "ERROR: pip is unavailable inside $VENV_DIR. Install the Python ensurepip module (e.g. 'sudo apt install python3-venv python3-pip')." >&2
+    exit 1
+fi
 
 echo "Installing export dependencies..."
 pip install --upgrade pip

@@ -38,8 +38,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	"google.golang.org/grpc"
 )
 
@@ -442,10 +442,10 @@ func main() {
 	}
 
 	server := grpc.NewServer()
-	
+
 	// Register LatentPanelOps service (panel management)
 	pb.RegisterLatentPanelOpsServer(server, serverInstance)
-	
+
 	// Register LatentReasoner service (reasoning operations)
 	reasonerService, err := newLatentReasonerService(panelStore)
 	if err != nil {

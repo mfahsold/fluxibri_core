@@ -1,0 +1,3 @@
+Transformers Transformers (Attention is all you need) were introduced in the context of machine translation with the purpose to avoid recursion in order to allow parallel computation (to reduce training time) and also to reduce drops in performance due to long dependencies The first point is the main reason why transformer do not suffer from long dependency issues
+
+[context-id:aac30a9470fc95fa9fa716864f4f67f414f6b21f]

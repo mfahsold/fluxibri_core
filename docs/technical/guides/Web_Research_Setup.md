@@ -1,7 +1,7 @@
 ---
 title: "Web Research Configuration"
 summary: How to configure and troubleshoot web research in Fluxibri
-updated: 2025-10-02
+updated: 2025-10-04
 ---
 
 # Web Research Configuration
@@ -71,6 +71,12 @@ SEARXNG_ENDPOINT=https://your-instance/search
 BRAVE_API_KEY=your_api_key_here
 ```
 
+## Start / Run
+
+- `./fluxibri tools web-research --dry-run --query "status update"` — preview the assembled configuration without contacting any provider; use this after editing `.env` to confirm priorities and tokens.
+- `./fluxibri tools web-research --query "fluxibri roadmap" --tier fresh` — run a live query (requires `WEB_RESEARCH_ENABLED=1`); exits with an error if tokens or endpoints are misconfigured.
+- `./fluxibri tools web-research --dry-run --json --query "diagnostics"` — emit the dry-run payload as JSON, ideal for embedding into debugging tickets or sharing reproducible configs.
+
 ## Discovery Settings
 
 ```bash
@@ -91,7 +97,7 @@ grep -E "WEB_RESEARCH|SEARXNG" .env .env.local
 ### Test Web Research
 
 ```bash
-./fluxibri webresearch "test query" --dry-run
+./fluxibri tools web-research --dry-run --query "test query"
 ```
 
 ### Stack Logs
