@@ -1,7 +1,6 @@
 worker_big:
-    cores: 2
-    has_gpu: true
-    memory_gb: 14
+    cores: 12
+    memory_gb: 29
 worker_small:
     cores: 2
     has_gpu: true

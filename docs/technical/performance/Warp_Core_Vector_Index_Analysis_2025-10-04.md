@@ -392,7 +392,7 @@ func (lr *LatentReasoner) BuildPanel(docs []Document) {
 
 **Problem**: LSC-Panel-Aufbau (`BuildPanel`) befüllt das Sitzungs-Panel mit eingebetteten Dokumentinhalten. Aktuell: Nach Warp-Core-Suche werden Texte vom LLM-Embedder in Vektoren umgerechnet.
 
-**Optimierung**: Warp-Core hat die Embeddings bereits! Die neue Methode `Store.GetVector` (`pkg/warpstore/store.go`) liefert sie jetzt direkt.
+**Optimierung**: Warp-Core hat die Embeddings bereits! Die neue Methode `Store.GetVector` (`pkg/warpstore/store.go`) liefert sie jetzt direkt und `worker_pico` (Latent Panel Builder) nutzt sie, sobald ein lokaler Warp-Store verfügbar ist.
 
 ```go
 // Store-Erweiterung: Vektoren direkt liefern

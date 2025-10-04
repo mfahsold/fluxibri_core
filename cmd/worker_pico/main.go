@@ -35,6 +35,7 @@ import (
 	"os/signal"
 	"sort"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,6 +43,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -96,15 +98,26 @@ type LatentOperations struct {
 	panelStore  *latent.PanelStore
 	warpClient  pb.RetrieverClient
 	embedClient embeddingpb.EmbeddingClient
+	warpStore   *warpstore.Store
 }
 
 // NewLatentOperations creates a new latent operations handler.
 func NewLatentOperations(panelStore *latent.PanelStore, warpClient pb.RetrieverClient, embedClient embeddingpb.EmbeddingClient) *LatentOperations {
-	return &LatentOperations{
+	ops := &LatentOperations{
 		panelStore:  panelStore,
 		warpClient:  warpClient,
 		embedClient: embedClient,
 	}
+	store, err := loadWarpStore()
+	if err != nil {
+		if !errors.Is(err, errWarpStoreDisabled) {
+			logging.Logger.Sugar().Warnf("warp-store reuse disabled: %v", err)
+		}
+		return ops
+	}
+	logging.Logger.Sugar().Infow("warp-store vector reuse enabled", "vectors", len(store.Decode(0)))
+	ops.warpStore = store
+	return ops
 }
 
 // BuildPanel populates a latent panel with Warp chunks and question embedding.
@@ -144,10 +157,27 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 	if len(res) > 0 {
 		texts := make([]string, 0, len(res))
 		ids := make([]string, 0, len(res))
+		var warpVectors int
 		for _, d := range res {
+			docID := strings.TrimSpace(d.GetDocId())
+			if vec, ok := lo.tryWarpVector(docID, job.VectorDim); ok {
+				meta := latent.PanelMeta{
+					Source:  "warp_chunk",
+					Score:   0.8,
+					Turn:    0,
+					ChunkID: docID,
+				}
+				if err := panel.Add(vec, meta); err != nil {
+					logging.Logger.Sugar().Warnf("add warp vector %s: %v", docID, err)
+				} else {
+					added++
+					warpVectors++
+				}
+				continue
+			}
 			if c := d.GetContent(); c != "" {
 				texts = append(texts, c)
-				ids = append(ids, d.GetDocId())
+				ids = append(ids, docID)
 			}
 		}
 		if len(texts) > 0 {
@@ -177,6 +207,12 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 					added++
 				}
 			}
+		}
+		if warpVectors > 0 {
+			logging.Logger.Sugar().Debugw("added warp vectors to panel",
+				"count", warpVectors,
+				"session", job.SessionID,
+			)
 		}
 	}
 
@@ -208,20 +244,88 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 		}
 	}
 
+	result := map[string]interface{}{
+		"chunks_added": added,
+		"panel_size":   len(panel.Vectors),
+	}
+	if lo.warpStore != nil {
+		result["warp_store"] = "enabled"
+	}
+
 	return &PicoResult{
 		JobID:     job.JobID,
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
-			"chunks_added": added,
-			"panel_size":   len(panel.Vectors),
-		},
+		Result:    result,
 		Duration:  time.Since(start).Nanoseconds(),
 		PanelSize: len(panel.Vectors),
 		VectorDim: job.VectorDim,
 		Timestamp: time.Now(),
 	}, nil
+}
+
+var errWarpStoreDisabled = errors.New("warp store path not configured")
+
+func loadWarpStore() (*warpstore.Store, error) {
+	path := strings.TrimSpace(os.Getenv("LATENT_WARP_STORE_PATH"))
+	if path == "" {
+		path = strings.TrimSpace(os.Getenv("WARP_STORE_PATH"))
+	}
+	if path == "" {
+		path = config.WarpMetadataPath()
+	}
+	if path == "" {
+		return nil, errWarpStoreDisabled
+	}
+	store, err := warpstore.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	if store == nil || !store.IsLoaded() {
+		return nil, fmt.Errorf("warp-store not ready: %w", warpstore.ErrNilStore)
+	}
+	return store, nil
+}
+
+func parseWarpDocID(docID string) (int, error) {
+	trimmed := strings.TrimSpace(docID)
+	if trimmed == "" {
+		return 0, fmt.Errorf("empty doc id")
+	}
+	if !strings.HasPrefix(trimmed, "warp_") {
+		return 0, fmt.Errorf("not a warp doc id: %s", docID)
+	}
+	value := strings.TrimPrefix(trimmed, "warp_")
+	id, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, fmt.Errorf("invalid warp doc id %q: %w", docID, err)
+	}
+	if id < 0 {
+		return 0, fmt.Errorf("invalid warp doc id %q: negative", docID)
+	}
+	return id, nil
+}
+
+func (lo *LatentOperations) tryWarpVector(docID string, expectDim int) ([]float32, bool) {
+	if lo == nil || lo.warpStore == nil || !strings.HasPrefix(docID, "warp_") {
+		return nil, false
+	}
+	id, err := parseWarpDocID(docID)
+	if err != nil {
+		logging.Logger.Sugar().Debugf("parse warp doc id %s: %v", docID, err)
+		return nil, false
+	}
+	vec, err := lo.warpStore.GetVector(id)
+	if err != nil {
+		logging.Logger.Sugar().Debugf("warp vector fetch %s: %v", docID, err)
+		return nil, false
+	}
+	if len(vec) != expectDim {
+		logging.Logger.Sugar().Warnf("warp vector dimension mismatch: got %d, expected %d (doc=%s)", len(vec), expectDim, docID)
+		return nil, false
+	}
+	return vec, true
 }
 
 // KNNHop performs k-nearest neighbor navigation in latent space.

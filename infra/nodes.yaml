@@ -11,8 +11,9 @@ raspberrypi5:
     ip: 192.168.2.22
     mac: ""
 worker_big:
-    ip: 127.0.0.3
-    mac: 04:7B:CB:C4:C2:2C
+    ip: 192.168.2.113
+    mac: 58:CD:C9:72:57:B5
+    tier: big
 worker_small:
     ip: 127.0.0.2
     mac: 54:E1:AD:0C:06:BE
