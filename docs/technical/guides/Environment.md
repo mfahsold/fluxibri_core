@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-04
+updated: 2025-10-05
 ---
 _A humble hummingbird ushers us in._
 
@@ -80,6 +80,21 @@ test settings.
 - Python worker (optional for dev):
   - `python -m pip install grpcio grpcio-tools torch`
   - `python -m grpc_tools.protoc -I proto --python_out=workers/latent_steer --grpc_python_out=workers/latent_steer proto/fluxibri/latent/latent.proto`
+
+### Latent reasoning runtime
+
+*A careful hover keeps decoder inputs aligned.*
+
+- `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt` — selects the ONNX Runtime backend used by the latent runner.
+- `LATENT_MODEL_THREADS` — optional override for intra-op threads (defaults to provider runtime).
+- `LATENT_MODEL_LATENT_SIZE` — expected latent array length (defaults to `32`).
+- `LATENT_MODEL_VECTOR_DIM` — panel/vector dimension expected by the ONNX graph (defaults to `256`).
+- `LATENT_MODEL_PANEL_INPUT` — ONNX tensor name for the incoming panel vectors (default `panel`).
+- `LATENT_MODEL_LATENT_OUTPUT` — ONNX tensor name that emits refined latents (default `latent`).
+- `LATENT_MODEL_DECODE_INPUT` — tensor name fed into the decoder stage (default `latent`).
+- `LATENT_MODEL_DECODE_OUTPUT` — tensor name carrying the short answer (default `short_answer`).
+- `LATENT_MODEL_DECODE_QUESTION` — optional tensor name for question conditioning; leave empty when the model does not expose it.
+- `LATENT_DECODE_MODEL_PATH` — path to an optional decoder ONNX file; leave unset to reuse the refine model for both stages.
 
 ### Performance & Timeouts
 

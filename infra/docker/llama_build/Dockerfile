@@ -47,5 +47,10 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         -DGGML_CCACHE=ON; \
     cmake --build "${build_root}" --config Release; \
     mkdir -p /src/build; \
-    find "${build_root}" -maxdepth 1 -name "libllama*.a" -exec cp {} /src/build/ \;; \
-    find "${build_root}" -maxdepth 1 -name "libggml*.a" -exec cp {} /src/build/ \;
+    for lib in libllama libggml libggml-base libggml-cpu; do \
+        src_path=$(find "${build_root}" -name "${lib}.a" -print | head -n1); \
+        if [ -z "${src_path}" ]; then \
+            echo "missing ${lib}.a" >&2; exit 1; \
+        fi; \
+        cp "${src_path}" "/src/build/${lib}.a"; \
+    done

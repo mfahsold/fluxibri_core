@@ -208,6 +208,26 @@ func loadModelRunnerFromEnv(latentSize, vectorDim int) (latent.ModelRunner, late
 	if decodePath == "" {
 		decodePath = os.Getenv("LATENT_DECODE_MODEL_PATH")
 	}
+	fallbackVar := ""
+	if decodePath == "" {
+		if v := os.Getenv("LATENT_MODEL_DECODE_MODEL_PATH"); v != "" {
+			decodePath = v
+			fallbackVar = "LATENT_MODEL_DECODE_MODEL_PATH"
+		}
+	}
+	if decodePath == "" {
+		if v := os.Getenv("LATENT_MODEL_DECODE_PATH"); v != "" {
+			decodePath = v
+			fallbackVar = "LATENT_MODEL_DECODE_PATH"
+		}
+	}
+	if fallbackVar != "" {
+		logging.Logger.Sugar().Warnw(
+			"deprecated latent decode env in use",
+			"env", fallbackVar,
+			"preferred_env", "LATENT_DECODE_MODEL_PATH",
+		)
+	}
 
 	opts := latent.RunnerOptions{
 		RefineModelPath:         modelPath,

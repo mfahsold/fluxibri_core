@@ -69,14 +69,14 @@ func NewThreeStageRefiner(opts ThreeStageOptions) (*ThreeStageRefiner, error) {
 	}
 
 	// Default energy mode
-	energyMode := opts.EnergyMode
+	energyMode := normalizeEnergyMode(opts.EnergyMode)
 	if energyMode == "" {
 		energyMode = "balanced"
 	}
 
 	// Validate energy mode
 	if energyMode != "performance" && energyMode != "balanced" && energyMode != "eco" {
-		return nil, fmt.Errorf("invalid energy mode: %s (must be performance, balanced, or eco)", energyMode)
+		return nil, fmt.Errorf("invalid energy mode: %s (must be performance, balanced, or eco)", opts.EnergyMode)
 	}
 
 	// Default multipliers based on energy mode
@@ -356,17 +356,22 @@ func (t *ThreeStageRefiner) GetMultipliers() (m1, m2 float64) {
 // SetEnergyMode updates the energy mode and recalculates multipliers.
 // Returns an error if the mode is invalid.
 func (t *ThreeStageRefiner) SetEnergyMode(mode string) error {
-	switch mode {
+	normalized := normalizeEnergyMode(mode)
+	if normalized == "" {
+		normalized = "balanced"
+	}
+
+	switch normalized {
 	case "performance":
-		t.energyMode = mode
+		t.energyMode = normalized
 		t.m1Multiplier = 5.0
 		t.m2Multiplier = 1.5
 	case "balanced":
-		t.energyMode = mode
+		t.energyMode = normalized
 		t.m1Multiplier = 3.5
 		t.m2Multiplier = 2.0
 	case "eco":
-		t.energyMode = mode
+		t.energyMode = normalized
 		t.m1Multiplier = 2.5
 		t.m2Multiplier = 3.0
 	default:

@@ -9,7 +9,6 @@
 package query
 
 import (
-	"fmt"
 	"math"
 	"sort"
 
@@ -202,66 +201,14 @@ func (r *Refiner) RefinePQ(
 	if k <= 0 {
 		return nil, core.WrapError(core.ErrInvalidK, "k must be positive")
 	}
-	if len(distanceTables) != m {
-		return nil, fmt.Errorf("distance tables length mismatch: got %d, want %d", len(distanceTables), m)
-	}
-
-	type pair struct {
-		id   int
-		dist float32
-	}
-
-	scored := make([]pair, 0, len(candidateIDs))
-	for _, id := range candidateIDs {
-		if id < 0 || id >= len(pqCodes) {
-			continue
+	ranked, err := rankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, k)
+	if err != nil {
+		if err.Error() == "no valid PQ candidates" {
+			return nil, core.WrapError(core.ErrNoCandidates, err.Error())
 		}
-
-		codes := pqCodes[id]
-		if len(codes) != m {
-			continue
-		}
-
-		// Compute PQ distance: sum of table lookups
-		var dist float32
-		valid := true
-		for i := 0; i < m; i++ {
-			centroid := int(codes[i])
-			if centroid < 0 || centroid >= len(distanceTables[i]) {
-				valid = false
-				break
-			}
-			dist += distanceTables[i][centroid]
-		}
-
-		if !valid {
-			continue
-		}
-
-		scored = append(scored, pair{id: id, dist: dist})
+		return nil, err
 	}
-
-	if len(scored) == 0 {
-		return nil, core.WrapError(core.ErrNoCandidates, "no valid PQ candidates")
-	}
-
-	// Sort by distance
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].dist == scored[j].dist {
-			return scored[i].id < scored[j].id
-		}
-		return scored[i].dist < scored[j].dist
-	})
-
-	// Return top-k
-	if k > len(scored) {
-		k = len(scored)
-	}
-	result := make([]int, k)
-	for i := 0; i < k; i++ {
-		result[i] = scored[i].id
-	}
-	return result, nil
+	return ranked, nil
 }
 
 // AdaptiveThreshold computes a dynamic refinement threshold (τ) based on
@@ -294,7 +241,7 @@ func NewAdaptiveThreshold(floor, scale, alpha float32) *AdaptiveThreshold {
 
 // SetEnergyMode adjusts the energy scaling factor based on power profile.
 func (a *AdaptiveThreshold) SetEnergyMode(mode string) {
-	switch mode {
+	switch normalizeEnergyMode(mode) {
 	case "performance":
 		a.energyFactor = 0.88 // Tighter threshold (more refinement)
 	case "eco", "battery", "low", "powersave":
