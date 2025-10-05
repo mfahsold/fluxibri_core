@@ -148,7 +148,9 @@ func fileHash(p string) (string, int64, int64, error) {
 
 // scanNewDocFiles returns a list of absolute file paths for new files (not in manifest).
 // If a known file has changed, it returns changed=true so callers can fall back to full rebuild.
-func scanNewDocFiles(docsDir string, m *manifest) (paths []string, changed bool, err error) {
+// Entries present in the ignore map are skipped (used for generated artefacts like the
+// persisted index or Warp metadata when they live under the docs directory).
+func scanNewDocFiles(docsDir string, m *manifest, ignore map[string]struct{}) (paths []string, changed bool, err error) {
 	err = filepath.WalkDir(docsDir, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() {
 			return nil
@@ -162,12 +164,20 @@ func scanNewDocFiles(docsDir string, m *manifest) (paths []string, changed bool,
 		if filepath.Base(p) == "document_titles.json" || filepath.Base(p) == ".index_manifest.json" {
 			return nil
 		}
+		rel, _ := filepath.Rel(docsDir, p)
+		relSlash := filepath.ToSlash(rel)
+		if ignore != nil {
+			for skip := range ignore {
+				if relSlash == skip || strings.HasPrefix(relSlash, skip+"/") {
+					return nil
+				}
+			}
+		}
 		// Compute hash and compare with manifest entry
 		h, sz, mod, err := fileHash(p)
 		if err != nil {
 			return nil
 		}
-		rel, _ := filepath.Rel(docsDir, p)
 		prev, ok := m.Files[rel]
 		if !ok {
 			paths = append(paths, p)
@@ -280,23 +290,44 @@ func buildIndex(cfg config) (*Index, error) {
 // buildIndexIncremental appends chunks for newly discovered files to an existing index.
 // If any previously indexed file changed, it returns (nil, true, nil) to signal the caller
 // to perform a full rebuild instead.
-func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, error) {
+func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, bool, error) {
 	if existing == nil {
 		existing = &Index{}
 	}
 	m, err := loadManifest(cfg.docsDir)
 	if err != nil {
-		return nil, false, err
+		return nil, false, false, err
 	}
-	newPaths, changed, err := scanNewDocFiles(cfg.docsDir, m)
+	ignore := make(map[string]struct{})
+	addIgnorePath := func(p string) {
+		if p == "" {
+			return
+		}
+		if rel, err := filepath.Rel(cfg.docsDir, p); err == nil && !strings.HasPrefix(rel, "..") {
+			ignore[filepath.ToSlash(rel)] = struct{}{}
+		}
+	}
+	addIgnorePath(cfg.indexPath)
+	if cfg.warpPath != "" {
+		opts := warpstore.DefaultBuildOptions(cfg.warpPath)
+		addIgnorePath(opts.MetaPath)
+		addIgnorePath(opts.MetaPath + ".bak")
+		addIgnorePath(opts.VideoPath)
+		addIgnorePath(opts.VideoPath + ".sha256")
+		addIgnorePath(opts.VideoPath + ".bak")
+		addIgnorePath(opts.IndexPath)
+		addIgnorePath(opts.IndexPath + ".sha256")
+		addIgnorePath(opts.SegmentDir)
+	}
+	newPaths, changed, err := scanNewDocFiles(cfg.docsDir, m, ignore)
 	if err != nil {
-		return nil, false, err
+		return nil, false, false, err
 	}
 	if changed {
-		return nil, true, nil
+		return nil, true, false, nil
 	}
 	if len(newPaths) == 0 {
-		return existing, false, nil
+		return existing, false, false, nil
 	}
 	titleMap := loadTitleMapping(cfg.docsDir)
 	docs := existing.Docs
@@ -334,9 +365,9 @@ func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, error) {
 	}
 	updated := &Index{Docs: docs, Metadata: metadata}
 	if err := saveManifest(cfg.docsDir, m); err != nil {
-		return nil, false, err
+		return nil, false, false, err
 	}
-	return updated, false, nil
+	return updated, false, true, nil
 }
 
 func (idx *Index) Save(path string) error {
@@ -543,6 +574,10 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
+	if lock := strings.TrimSpace(os.Getenv("CTX_INGEST_LOCK")); lock != "" {
+		defer func() { _ = os.Remove(lock) }()
+	}
+
 	flag.Parse()
 
 	cfg := loadConfig()
@@ -555,24 +590,36 @@ func RunE() error {
 	// Optional incremental mode: append only new documents when CTX_INCREMENTAL=1
 	var idx *Index
 	var err error
+	skipIngest := false
 	if os.Getenv("CTX_INCREMENTAL") == "1" {
 		// Try loading existing index
 		existing := &Index{}
+		existingLoaded := false
 		if _, statErr := os.Stat(cfg.indexPath); statErr == nil {
-			_ = existing.Load(cfg.indexPath)
+			if loadErr := existing.Load(cfg.indexPath); loadErr == nil {
+				existingLoaded = true
+			} else {
+				existing = nil
+			}
 		} else {
 			existing = nil
 		}
-		if updated, changed, incErr := buildIndexIncremental(cfg, existing); incErr == nil && !changed && updated != nil {
-			idx = updated
-		} else if changed {
-			// Fallback to full rebuild if any known file changed
-			idx, err = buildIndex(cfg)
-			if err != nil {
-				return fmt.Errorf("build index (full): %w", err)
+		if updated, changed, appended, incErr := buildIndexIncremental(cfg, existing); incErr == nil {
+			switch {
+			case changed:
+				idx, err = buildIndex(cfg)
+				if err != nil {
+					return fmt.Errorf("build index (full): %w", err)
+				}
+			case appended:
+				idx = updated
+			default:
+				idx = updated
+				if existingLoaded {
+					skipIngest = true
+				}
 			}
 		} else if incErr != nil {
-			// Incremental failed — log and fall back to full
 			idx, err = buildIndex(cfg)
 			if err != nil {
 				return fmt.Errorf("build index (fallback full): %w", err)
@@ -584,6 +631,10 @@ func RunE() error {
 		if err != nil {
 			return fmt.Errorf("build index: %w", err)
 		}
+	}
+	if skipIngest {
+		logging.Logger.Sugar().Info("Context unchanged; skipping ingest")
+		return nil
 	}
 	if err := idx.Save(cfg.indexPath); err != nil {
 		return fmt.Errorf("save index: %w", err)

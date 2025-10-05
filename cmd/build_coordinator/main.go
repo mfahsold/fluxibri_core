@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,12 +59,13 @@ func (s *server) submit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if req.Builder == "" {
+	if strings.TrimSpace(req.Builder) == "" {
 		req.Builder = "llmbuilder"
 	}
-	if req.Platform == "" {
-		req.Platform = "linux/amd64"
+	if strings.TrimSpace(req.Platform) == "" {
+		req.Platform = builderpkg.HostPlatform()
 	}
+	req.Platform = builderpkg.NormalizePlatforms(req.Platform)
 	reg := true
 	if req.Registry != nil {
 		reg = *req.Registry

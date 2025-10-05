@@ -23,17 +23,22 @@ import (
 var ExecCommand = exec.Command
 var dialTimeout = net.DialTimeout
 var loadConfig = config.LoadAll
+var registryPollSleep = time.Second
 
 func waitForRegistry(host, port string, timeout time.Duration) error {
 	addr := net.JoinHostPort(host, port)
 	deadline := time.Now().Add(timeout)
+	poll := registryPollSleep
+	if poll <= 0 {
+		poll = 100 * time.Millisecond
+	}
 	for time.Now().Before(deadline) {
 		conn, err := dialTimeout("tcp", addr, 2*time.Second)
 		if err == nil {
 			conn.Close()
 			return nil
 		}
-		time.Sleep(1 * time.Second)
+		time.Sleep(poll)
 	}
 	return fmt.Errorf("registry %s not reachable after %s", addr, timeout)
 }
@@ -150,9 +155,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	if builder == "" {
 		builder = defaultBuilder
 	}
-	if platform == "" {
-		platform = "linux/amd64"
-	}
+	platform = NormalizePlatforms(platform)
 
 	{
 		c := ExecCommand("git", "submodule", "update", "--init", "third_party/llama.cpp")

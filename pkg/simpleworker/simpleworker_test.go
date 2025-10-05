@@ -807,14 +807,19 @@ func TestAutoClaimFallback(t *testing.T) {
 	defer cancel()
 	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond, 0)
 
-	time.Sleep(700 * time.Millisecond)
-
-	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c" {
-		t.Fatalf("unexpected pending %#v", pend)
+	deadline := time.Now().Add(200 * time.Millisecond)
+	for {
+		pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
+		if err != nil {
+			t.Fatalf("xpending: %v", err)
+		}
+		if len(pend) == 1 && pend[0].ID == id && pend[0].Consumer == "c" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("unexpected pending %#v", pend)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

@@ -787,7 +787,7 @@ func composePSListing() ([]composePSRow, error) {
 	composePSMu.Unlock()
 
 	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", base, "ps", "--format", "json")
 	out, err := cmd.Output()
@@ -2509,7 +2509,7 @@ func runSelfCheck() error {
 		_ = rc.Close()
 	}()
 	h := healthpb.NewHealthClient(rc)
-	hc, cancelH := context.WithTimeout(context.Background(), 2*time.Second)
+	hc, cancelH := context.WithTimeout(context.Background(), 5*time.Second)
 	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
 	cancelH()
 	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
@@ -2541,7 +2541,7 @@ func runSelfCheck() error {
 		_ = oc.Close()
 	}()
 	cl := pb.NewLLMServiceClient(oc)
-	pc, cancelP := context.WithTimeout(context.Background(), 2*time.Second)
+	pc, cancelP := context.WithTimeout(context.Background(), 5*time.Second)
 	_, err = cl.Ping(pc, &pb.PingRequest{})
 	cancelP()
 	if err != nil {
@@ -2628,6 +2628,7 @@ func ensureAskDefaults() {
 // runQuickUp performs the legacy 'up' steps headlessly:
 // strict check -> auto-install if needed -> start stack with pre-built images (docker).
 func runQuickUp(upVerbose bool, role, controller string, platforms string) error {
+	platforms = normalizeStackPlatforms(platforms)
 	if err := runCheck(true, upVerbose); err != nil {
 		if ierr := runInstall(true, upVerbose); ierr != nil {
 			return fmt.Errorf("install failed: %w (check: %v)", ierr, err)
@@ -2887,6 +2888,7 @@ func fileExists(p string) bool {
 }
 
 func ensureStackImages(upVerbose bool, role, controller, platforms string) error {
+	platforms = normalizeStackPlatforms(platforms)
 	githash := strings.TrimSpace(string(mustCmdOutput(exec.Command("git", "rev-parse", "--short", "HEAD"))))
 	if githash == "" {
 		githash = "latest"
@@ -3167,17 +3169,20 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		}
 	}()
 
-	cbuild := execCommand("go", "run", "./cmd/context_builder")
-	// Build a Warp-Core index alongside the JSON snapshot when requested.
-	cbEnv := append(os.Environ(), "CTX_ONESHOT=1")
+	asyncEnv := []string{"CTX_ONESHOT=1", "CTX_INCREMENTAL=1"}
 	if strings.EqualFold(config.CTXStore(), "warp") {
-		cbEnv = append(cbEnv, "CTX_BUILD_WARP=1")
+		asyncEnv = append(asyncEnv, "CTX_BUILD_WARP=1")
 	}
-	cbuild.Env = cbEnv
-	cbuild.Stdout = os.Stdout
-	cbuild.Stderr = os.Stderr
-	_ = cbuild.Run()
-	logBootBar("context ready", 5, 6)
+	logPath, err := startContextBuilderAsync(asyncEnv)
+	switch {
+	case err == nil:
+		fmt.Fprintf(os.Stdout, "[quick-up] Context ingest running in background (logs: %s)\n", logPath)
+	case errors.Is(err, errContextIngestRunning):
+		fmt.Fprintln(os.Stdout, "[quick-up] Context ingest already running; skipping new run")
+	default:
+		fmt.Fprintf(os.Stderr, "[quick-up] Context ingest start failed: %v\n", err)
+	}
+	logBootBar("context ingest queued", 5, 6)
 
 	stubAdopted = true
 	runDevUp(debug, phiStubProc, phiStubPort)
@@ -5221,7 +5226,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	upCmd.Flags().BoolVar(&upPreflightOnly, "preflight-only", false, "run TUI preflight and exit")
 	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
 	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
-	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")
+	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (host platform is always included)")
 	rootCmd.AddCommand(upCmd)
 
 	// API bridge commands

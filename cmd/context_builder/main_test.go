@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
@@ -187,5 +189,97 @@ func TestRunEWarpBuild(t *testing.T) {
 	}
 	if len(ids) != 1 || ids[0] != 0 {
 		t.Fatalf("unexpected warp ids: %v", ids)
+	}
+}
+
+func TestRunEIncrementalSkipsWhenUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	idxPath := filepath.Join(dir, "idx.json")
+	warpPath := filepath.Join(dir, "warp.gob")
+	docPath := filepath.Join(dir, "doc.txt")
+	if err := os.WriteFile(docPath, []byte("incremental warp test"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+	var embedCalls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&embedCalls, 1)
+		defer r.Body.Close()
+		_ = json.NewEncoder(w).Encode(map[string][]float32{"vector": {1, 2}})
+	}))
+	defer srv.Close()
+
+	for run := 0; run < 2; run++ {
+		if run == 1 {
+			atomic.StoreInt32(&embedCalls, 0)
+			if _, err := os.Stat(idxPath); err != nil {
+				t.Fatalf("index missing before incremental run: %v", err)
+			}
+			if _, err := os.Stat(manifestPath(dir)); err != nil {
+				t.Fatalf("manifest missing before incremental run: %v", err)
+			}
+			existing := &Index{}
+			if err := existing.Load(idxPath); err != nil {
+				t.Fatalf("load existing index: %v", err)
+			}
+			m, err := loadManifest(dir)
+			if err != nil {
+				t.Fatalf("load manifest: %v", err)
+			}
+			ignore := map[string]struct{}{}
+			addIgnore := func(p string) {
+				if p == "" {
+					return
+				}
+				if rel, relErr := filepath.Rel(dir, p); relErr == nil && !strings.HasPrefix(rel, "..") {
+					ignore[filepath.ToSlash(rel)] = struct{}{}
+				}
+			}
+			addIgnore(idxPath)
+			opts := warpstore.DefaultBuildOptions(warpPath)
+			addIgnore(opts.MetaPath)
+			addIgnore(opts.MetaPath + ".bak")
+			addIgnore(opts.VideoPath)
+			addIgnore(opts.VideoPath + ".sha256")
+			addIgnore(opts.VideoPath + ".bak")
+			addIgnore(opts.IndexPath)
+			addIgnore(opts.IndexPath + ".sha256")
+			addIgnore(opts.SegmentDir)
+			newPaths, changed, err := scanNewDocFiles(dir, m, ignore)
+			if err != nil {
+				t.Fatalf("scan docs: %v", err)
+			}
+			t.Logf("incremental probe: new=%d changed=%v", len(newPaths), changed)
+			for _, p := range newPaths {
+				rel, _ := filepath.Rel(dir, p)
+				t.Logf("new path: %s", rel)
+			}
+		}
+		t.Setenv("NO_DOTENV", "1")
+		t.Setenv("CTX_DOC_DIR", dir)
+		t.Setenv("CTX_PERSIST_PATH", idxPath)
+		t.Setenv("CTX_ONESHOT", "1")
+		t.Setenv("CTX_BUILD_WARP", "1")
+		t.Setenv("CTX_INCREMENTAL", "1")
+		t.Setenv("WARP_PATH", warpPath)
+		t.Setenv("WARP_DISABLE_MEMVID", "1")
+		t.Setenv("PHI_MINI_ENDPOINT", srv.URL)
+
+		if err := RunE(); err != nil {
+			t.Fatalf("RunE (run %d): %v", run+1, err)
+		}
+		if run == 0 {
+			if atomic.LoadInt32(&embedCalls) == 0 {
+				t.Fatalf("expected embeddings on initial run")
+			}
+			info, err := os.Stat(warpPath)
+			if err != nil {
+				t.Fatalf("warp not created: %v", err)
+			}
+			_ = info // ensure file exists for second run comparison if needed
+		} else {
+			if atomic.LoadInt32(&embedCalls) != 0 {
+				t.Fatalf("expected no embeddings on incremental run")
+			}
+		}
 	}
 }

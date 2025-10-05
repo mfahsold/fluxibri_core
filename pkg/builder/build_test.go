@@ -46,12 +46,18 @@ func TestWaitForRegistryTimeout(t *testing.T) {
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
 		return nil, errors.New("fail")
 	}
-	defer func() { dialTimeout = oldDial }()
+	oldSleep := registryPollSleep
+	registryPollSleep = 5 * time.Millisecond
+	defer func() {
+		dialTimeout = oldDial
+		registryPollSleep = oldSleep
+	}()
 	start := time.Now()
-	if err := waitForRegistry("127.0.0.1", "1", 2*time.Second); err == nil {
+	deadline := 30 * time.Millisecond
+	if err := waitForRegistry("127.0.0.1", "1", deadline); err == nil {
 		t.Fatal("expected error")
 	}
-	if time.Since(start) < 2*time.Second {
+	if time.Since(start) < deadline {
 		t.Fatalf("waitForRegistry returned too soon: %v", time.Since(start))
 	}
 }
@@ -61,7 +67,13 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	oldCmd := ExecCommand
 	oldDial := dialTimeout
 	oldLoad := loadConfig
-	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial; loadConfig = oldLoad }()
+	oldSleep := registryPollSleep
+	defer func() {
+		ExecCommand = oldCmd
+		dialTimeout = oldDial
+		loadConfig = oldLoad
+		registryPollSleep = oldSleep
+	}()
 
 	var called []string
 	composeCalled := false
@@ -81,6 +93,7 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
 		return nil, errors.New("fail")
 	}
+	registryPollSleep = 5 * time.Millisecond
 	loadConfig = func() error { return nil }
 	cleanup := chdirRepoRoot(t)
 	t.Cleanup(cleanup)
