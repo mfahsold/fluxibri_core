@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-05
+updated: 2025-10-13
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- **Docs: Warp-Core Analysis reflects Phase 5 helpers 📝** - Updated the Warp-Core analysis and optimization quick reference to document `adjustCandidateMultiplier` fan-out behaviour and the current `pqTablePool` signature so operational guides match the latest implementation. (docs/technical/performance/Warp_Core_Vector_Index_Analysis_2025-10-04.md, docs/technical/performance/Optimization_Quick_Reference.md) (Refs AGENTS.md)
 
 - **Fix: Default Stack Builds Match Host Platform ⚙️** - Normalized platform inputs across builder, CLI, and Quick Up flows so the host architecture is always included before images are built or pulled, preventing missing-tag failures on ARM/Apple Silicon hosts during TUI startup. (pkg/builder/platforms.go, pkg/builder/build.go, pkg/builder/platforms_test.go, cmd/fluxibri/platforms.go, cmd/fluxibri/install_stack.go, cmd/fluxibri/main.go, cmd/fluxibri/build.go, cmd/fluxibri/tui_preflight.go, cmd/fluxibri/tui_quickup_wizard.go, cmd/build_coordinator/main.go) (Refs AGENTS.md)
 - **Fix: Faster Builder + Worker Tests ⚡️** - Added tunable poll intervals so `waitForRegistry` no longer hard-sleeps for whole seconds and tightened TTLs/pending checks in memorystore and simpleworker tests, cutting per-package runtime from seconds to milliseconds. (pkg/builder/build.go, pkg/builder/build_test.go, pkg/memorystore/store_test.go, pkg/simpleworker/simpleworker_test.go) (Refs AGENTS.md)

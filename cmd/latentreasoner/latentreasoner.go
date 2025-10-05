@@ -39,6 +39,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
@@ -448,21 +449,37 @@ func main() {
 			dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 			logging.Logger.Sugar().Infof("Connecting to retriever at %s (insecure)", retrieverEndpoint)
 		} else {
-			// TODO: Add TLS certificate loading if needed
-			dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
-			logging.Logger.Sugar().Warnf("Connecting to retriever at %s (insecure - TLS not yet implemented)", retrieverEndpoint)
+			creds, credErr := grpcutil.ClientTransportCredentials(retrieverEndpoint)
+			if credErr != nil {
+				logging.Logger.Sugar().Errorf("Failed to construct TLS credentials for retriever: %v (set RETRIEVER_INSECURE=1 to bypass)", credErr)
+			} else {
+				dialOpts = append(dialOpts, grpc.WithTransportCredentials(creds))
+				logging.Logger.Sugar().Infof("Connecting to retriever at %s using TLS", retrieverEndpoint)
+			}
 		}
 
-		conn, err := grpc.Dial(retrieverEndpoint, dialOpts...)
-		if err != nil {
-			logging.Logger.Sugar().Warnf("Failed to connect to retriever: %v (continuing without RAG)", err)
+		if len(dialOpts) == 0 {
+			logging.Logger.Sugar().Warn("Retriever connection skipped: no transport credentials configured")
 		} else {
-			retrieverConn = conn
-			retrieverClient = orchestratorpb.NewRetrieverClient(conn)
-			logging.Logger.Sugar().Infof("✅ Retriever client connected: RAG-based answers enabled")
+			conn, err := grpc.Dial(retrieverEndpoint, dialOpts...)
+			if err != nil {
+				logging.Logger.Sugar().Warnf("Failed to connect to retriever: %v (continuing without RAG)", err)
+			} else {
+				retrieverConn = conn
+				retrieverClient = orchestratorpb.NewRetrieverClient(conn)
+				if retrieverInsecure {
+					logging.Logger.Sugar().Infof("✅ Retriever client connected: RAG-based answers enabled (plaintext mode)")
+				} else {
+					logging.Logger.Sugar().Info("✅ Retriever client connected: RAG-based answers enabled with TLS")
+				}
+			}
 		}
 	} else {
 		logging.Logger.Sugar().Info("No RETRIEVER_ENDPOINT configured, using template-based answers (set RETRIEVER_ENDPOINT to enable RAG)")
+	}
+
+	if retrieverConn != nil {
+		defer retrieverConn.Close()
 	}
 
 	// Create server instance with panel store

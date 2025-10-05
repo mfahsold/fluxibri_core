@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Optimization – Implementation Quick Reference"
 summary: Cheat sheet for developers implementing optimization phases
-updated: 2025-10-09
+updated: 2025-10-13
 ---
 
 # Warp-Core Optimization – Implementation Quick Reference
@@ -45,50 +45,64 @@ func (avq *AnisotropicVQ) Update(x []float32) error {
 }
 ```
 
-**Existing Pool:** `pkg/warp/pools.go` bereits vorhanden, `MaxDims=4096`
+**Existing Pool:** `pkg/warpstore/pools.go` bereits vorhanden, `MaxDims=4096`
 
 **Expected:** 20-30% weniger GC-Druck während Build
 
 ---
 
-### 2. PQ Distance Table Pooling (1-2 Tage)
+### 2. PQ Distance Table Pooling (Implementiert)
 
-**Problem:** `tables[i][j]` bei jeder Query neu alloziert
+**Status:** In Phase 5 abgeschlossen (`pkg/warpstore/pools.go`)
 
-**File:** `pkg/warp/online_pq.go`
-
-**New Pool:**
+**Aktuelle Implementierung:**
 ```go
-// Add to pkg/warp/pools.go
-var pqTablePool = &sync.Pool{
+var pqTablePool = sync.Pool{
     New: func() interface{} {
-        tables := make([][]float32, M)
-        for i := range tables {
-            tables[i] = make([]float32, K)
+        table := make([][]float32, 32)
+        for i := range table {
+            table[i] = make([]float32, 256)
         }
-        return tables
+        return table
     },
 }
 
-func getPQTable() [][]float32 {
-    return pqTablePool.Get().([][]float32)
+func getPQTable(m, k int) [][]float32 {
+    table := pqTablePool.Get().([][]float32)
+    if len(table) < m {
+        fresh := make([][]float32, m)
+        for i := range fresh {
+            fresh[i] = make([]float32, k)
+        }
+        return fresh
+    }
+    sliced := table[:m]
+    for i := 0; i < m; i++ {
+        if len(sliced[i]) < k {
+            sliced[i] = make([]float32, k)
+        }
+        sliced[i] = sliced[i][:k]
+    }
+    return sliced
 }
 
-func putPQTable(t [][]float32) {
-    pqTablePool.Put(t)
+func putPQTable(table [][]float32) {
+    if len(table) <= 32 {
+        pqTablePool.Put(table)
+    }
 }
 ```
 
-**Usage in AsymmetricDistance:**
+**Verwendung:**
 ```go
 func (pq *OnlinePQ) AsymmetricDistance(query []float32, code []uint8) float32 {
-    tables := getPQTable()
+    tables := getPQTable(pq.M, pq.K)
     defer putPQTable(tables)
-    // ... compute distances
+    // ... compute distances mit tables[m][k]
 }
 ```
 
-**Expected:** 10-15% schnelleres PQ-Refinement
+**Auswirkung:** 10-15 % schnelleres PQ-Refinement, wenn die Distanztabellen aus dem Pool wiederverwendet werden.
 
 ---
 
