@@ -370,10 +370,11 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 	}
 	opts := llmservice.GenerateOptions{
-		Threads:     cfg.threads,
-		MaxTokens:   j.MaxTokens,
-		Temperature: j.Temperature,
-		Role:        j.Role,
+		Threads:       cfg.threads,
+		MaxTokens:     j.MaxTokens,
+		Temperature:   j.Temperature,
+		Role:          j.Role,
+		StopSequences: cfg.stopSeqs,
 	}
 	err := l.Generate(j.Prompt, opts, func(tok string) bool {
 		if jobCtx.Err() != nil {

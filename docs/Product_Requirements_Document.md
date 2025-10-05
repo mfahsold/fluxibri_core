@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-10-02
+updated: 2025-10-05
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -37,8 +37,9 @@ GitHub
 Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the LLM consumes only the most relevant slices. A cross-encoder reranker (`RERANK_ENABLE=1`) sharpens the shortlist when energy budgets allow, while refinement keeps energy-aware fallbacks to Y-only mode when budgets tighten.
 - **Web research augmentation** – A lightweight Brave Search + SearxNG pipeline feeds fresh web context into Warp-Core. The MVP ships sentence-level focus packs, robots-aware fetching, citation metadata, and planner tooling so agents can request `web.research` context without manual glue code. This keeps Fluxibri competitive on newsier prompts while staying vendor-agnostic.
 
-- **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware.
+- **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware. Next milestone: an optional “voice autopilot” loop that forwards STT results to the orchestrator and streams TTS replies automatically for kiosk demos.
 - **CLI, TUI & IDE integrations** – Primary interfaces are the command-line tool, Bubble Tea TUI, and the VS Code Cline extension. A thin web UI is prototyped through FluxiDesk for documentation previews and live status.
+- **Compact edge stack** – Offer a single-node “compact” profile (Pi/Jetson friendly) that keeps Redis + orchestrator in one launch path (`fluxibri up --profile compact`). Documentation should highlight audio wiring, demo peripherals, and troubleshooting for investor showcases.
 - **LoRA surfacing** – Surface domain-specific LoRA adapters through CLI/API hooks so operators can list, select, and audit adapters per request while Honey Badger logs associated energy heuristics. MVP nodes can therefore rotate personas without restarts.
 - **Prompt orchestration** – Planner → retriever → generator pre-processing injects task-specific exemplars, format guards, and token budgets; Honey Badger picks few-shot, chain-of-thought, or concise styles per use case. The new prompt pre-processor (`PROMPT_PREPROCESSOR=1`) summarises tool plans and retrieval hints alongside user prompts so downstream workers share the same intent envelope.
 - **Latent Space Thinking** – Establish latent reasoning as a first-class goal. Fluxibri will pilot activation-steered and HRM-style workers that think inside hidden-state space while Honey Badger measures token/Joule savings versus verbose chain-of-thought. Warp-Core embeddings become direct inputs for these workers so the planner can hand off Sudoku, planning, or analytics workloads without re-tokenising evidence. Inspired by HRM, Coconut/CCoT, and RLVR-style verifiers, the pilots keep inference latent and surface only final answers plus confidence traces. Exit criteria: a `LatentReasoner` worker tier with gRPC parity, QoS policies that ingest latent self-evaluation scores, and benchmark deltas that show equal or better accuracy with ≥20% fewer generated tokens and ≥10% energy savings versus text CoT baselines.
@@ -456,6 +457,7 @@ GitHub
 Benchmark tests: Special tests tagged as benchmark that measure metrics like Recall@10, P90 latency, and Tokens/Joule under controlled conditions
 GitHub
 .
+Edge hardware profiling: Maintain reproducible runs on Raspberry Pi 4 and Jetson-class boards (Whisper latency, Warp-Core recall, tokens-per-joule), publishing results in `docs/technical/testing/` so ENERGY_MODE heuristics stay grounded in field data.
 Continuous Evaluation: By MVP v0.3, dataset loader scripts and an automated evaluation pipeline will be in place
 GitHub
 . The goal is to run benchmarks weekly and track trends. Any regression in core metrics (accuracy or efficiency dropping below targets) will block releases until fixed
@@ -550,13 +552,14 @@ Release Management: We adopt semantic versioning starting from v0.x. “Nightly�
 From a DevOps standpoint, Fluxibri aims to be cloud-native in design (containerized, CI-tested) even though it’s running on the edge. This ensures reliability and ease of maintenance for users deploying it on their own hardware.
 13. Legal & Governance
 Fluxibri touches on licensing (open source and model licenses) and is exploring a unique organizational model:
-Licensing (Software & Models): The core Fluxibri code will be released under Apache 2.0 (an OSI-approved open license with a patent use grant)
+Licensing (Software & Models): The core Fluxibri code ships under AGPL 3.0-or-later, protecting community freedoms while allowing a dual-license path for proprietary integrations when needed
 GitHub
-. This encourages community adoption and contribution. However, certain modules or plugins that integrate with commercial services (e.g. a future energy-market integration) might be dual-licensed or kept proprietary to support the project’s sustainability
+. This encourages community adoption and contribution yet keeps commercial sustainability options open (e.g., future energy-market plugins may require separate terms)
 GitHub
 . All default models included are either under open licenses (Apache/MIT) or permissive research licenses (like the Llama community license)
 GitHub
 . We will not bundle any model that forbids local use. Commercial model integrations, if any, will be opt-in downloads requiring the user to agree to those terms.
+Compliance guidance: Publish an open-source compliance & enterprise FAQ that explains how to contribute upstream, when to seek commercial licenses, and how downstream projects can satisfy disclosure obligations without surprises.
 Branding & Documentation: A trademark check has confirmed no conflicts for the name “Fluxibri” in relevant jurisdictions
 GitHub
 . Our branding follows a retro-modern aesthetic, using hummingbird motifs and visualizations of data/energy flow

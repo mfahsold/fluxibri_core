@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-10-04
+updated: 2025-10-05
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -33,6 +33,15 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [ ] **DOC-01** (P1) — Sync `.env` variables with `docs/technical/guides/Environment.md` or auto-generate table. Exit: `make precommit` passes without skipping `check-env-docs`.
 - [ ] **TEST-02** (P0) — Inject mock clients into `tui_monitor` so unit tests cover Redis PING + orchestrator Ping flows without live infra.
 - [ ] **QUEUE-03** (P1) — Supervisory reclaim loop using `XPENDING`/`XINFO CONSUMERS`, Prometheus gauges for stalled jobs.
+
+### 5. MVP Demo Readiness
+- [ ] **MVP-01** (P0) — Add an optional voice-to-voice autopilot path (STT → orchestrator request → TTS reply) behind a flag. Exit: kiosk demo can run hands-free with fallback metrics logged.
+- [ ] **MVP-02** (P1) — Ship a single-device “compact stack” profile (one binary or curated compose) that trims external dependencies for demos. Exit: Quickstart offers `--profile compact` and docs cover Pi/Jetson setup.
+- [ ] **MVP-03** (P1) — Audit experimental toggles (latent reasoning, energy auctions, NVML paths) and default them off with docs call-outs. Exit: `fluxibri up` banner lists gated features and doc footnotes link to roadmap.
+- [ ] **MVP-04** (P0) — Expand scheduler + Warp-Core regression tests (load balancing, recall accuracy) to cover edge cases called out in repo analysis. Exit: new tests in `pkg/orchestrator`/`pkg/warpstore` fail without fixes.
+- [ ] **MVP-05** (P1) — Capture edge-hardware performance baselines (Pi 4, Jetson) for Whisper, Warp-Core, LLM micro-tier. Exit: benchmarks recorded in `docs/technical/testing/` with energy and latency tables.
+- [ ] **MVP-06** (P1) — Publish a “Fluxibri on Raspberry Pi” deployment walkthrough with wiring, audio peripherals, and troubleshooting. Exit: guide linked from Quickstart and passes `check-front-matter`.
+- [ ] **MVP-07** (P1) — Author an AGPL compliance primer + enterprise FAQ clarifying open-core vs. commercial modules. Exit: new doc referenced from README licensing section.
 
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.

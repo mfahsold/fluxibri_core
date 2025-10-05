@@ -25,10 +25,11 @@ var client = &http.Client{Timeout: 30 * time.Second}
 // GenerateOptions tunes how backends produce text. All fields are optional;
 // zero values keep the backend defaults.
 type GenerateOptions struct {
-	Threads     int
-	MaxTokens   int
-	Temperature float32
-	Role        string
+	Threads       int
+	MaxTokens     int
+	Temperature   float32
+	Role          string
+	StopSequences []string // Token sequences that should stop generation
 }
 
 // Service defines the interface for all LLM backends.
