@@ -1,7 +1,7 @@
 ---
 title: "Latent Space Computing (LSC)"
 summary: Implementation guide for continuous latent reasoning across pico→micro→big workers and the latent reasoner.
-updated: 2025-10-03
+updated: 2025-10-14
 ---
 
 # Latent Space Computing (LSC) - Complete Implementation Guide
@@ -42,6 +42,13 @@ updated: 2025-10-03
 │  └─────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+### Warp-Core Alignment
+
+- **Knowledge first stop** – The retriever honours the Warp-Core → memvid → redissearch chain. Prometheus counters `retriever_backend_success_total` and `retriever_backend_fallback_total` make alignment visible during roll-outs.
+- **Panel seeding** – `BuildPanel` requests start with Top-K Warp-Core hits so latent panels inherit the same compressed embeddings powering the Y-channel search before any Redis caching kicks in.
+- **Budget-aware refinement** – Honey Badger only unlocks chroma refinement (Cb/Cr decode) when the session’s energy budget allows it, keeping the √N memory budget intact while still granting high-fidelity vectors when needed.
+- **Health signals** – Zero-hit or fallback spikes trigger ingest audits instead of masking the issue as a reasoning failure, keeping the Warp-Core corpus healthy for LSC workers.
 
 ## Key Features
 

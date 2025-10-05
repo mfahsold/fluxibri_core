@@ -43,7 +43,7 @@ type Backend interface {
 // Service exposes a retrieval backend via gRPC.
 type Service struct {
 	pb.UnimplementedRetrieverServer
-	backend Backend
+	backends []Backend
 }
 
 var (
@@ -159,13 +159,29 @@ func (b *memvidBackend) Name() string { return "memvid" }
 
 // NewService picks a backend based on CTX_STORE.
 func NewService() *Service {
-	b := selectBackend()
-	if b == nil {
-		logging.Logger.Sugar().Error("retriever backend selection returned nil; forcing redis fallback")
-		b = newRedisBackend()
+	backends := selectBackends()
+	if len(backends) == 0 {
+		logging.Logger.Sugar().Error("retriever backend selection returned no candidates; forcing redis fallback")
+		if fallback := newRedisBackend(); fallback != nil {
+			backends = []Backend{fallback}
+		}
 	}
-	logging.Logger.Sugar().Infof("retriever backend selected: %s", b.Name())
-	return &Service{backend: b}
+	names := make([]string, 0, len(backends))
+	for _, backend := range backends {
+		if backend == nil {
+			continue
+		}
+		names = append(names, backend.Name())
+	}
+	if len(names) == 0 {
+		logging.Logger.Sugar().Warn("retriever backend list empty after filtering; defaulting to redissearch")
+		if fallback := newRedisBackend(); fallback != nil {
+			backends = []Backend{fallback}
+			names = []string{fallback.Name()}
+		}
+	}
+	logging.Logger.Sugar().Infof("retriever backend chain: %s", strings.Join(names, " -> "))
+	return &Service{backends: backends}
 }
 
 // Retrieve queries the RediSearch index and returns matching documents.
@@ -181,24 +197,52 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 			topK = 5
 		}
 	}
-	backendName := s.backend.Name()
-	start := time.Now()
-	res, err := s.backend.Search(req.GetQueryText(), topK)
-	metrics.RetrieverLatencySeconds.WithLabelValues(backendName).Observe(time.Since(start).Seconds())
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+	if len(s.backends) == 0 {
+		logging.Logger.Sugar().Error("retriever service has no backends configured")
+		return nil, status.Error(codes.Internal, "retriever backend unavailable")
 	}
-	if res == nil {
-		metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
-		return &pb.RetrievalResponse{}, nil
+	var lastErr error
+	for idx, backend := range s.backends {
+		if backend == nil {
+			continue
+		}
+		backendName := backend.Name()
+		start := time.Now()
+		res, err := backend.Search(req.GetQueryText(), topK)
+		metrics.RetrieverLatencySeconds.WithLabelValues(backendName).Observe(time.Since(start).Seconds())
+		if err != nil {
+			nextName := nextBackendName(s.backends, idx)
+			logging.Logger.Sugar().Warnf("retriever backend %s search failed: %v", backendName, err)
+			if nextName != "" {
+				metrics.RetrieverFallbacks.WithLabelValues(backendName, nextName, "error").Inc()
+			}
+			lastErr = err
+			continue
+		}
+		if res == nil || len(res.Documents) == 0 {
+			nextName := nextBackendName(s.backends, idx)
+			if nextName != "" {
+				logging.Logger.Sugar().Infow("retriever fallback", "from", backendName, "to", nextName, "reason", "zero_results")
+				metrics.RetrieverFallbacks.WithLabelValues(backendName, nextName, "zero_results").Inc()
+				continue
+			}
+			metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
+			if res != nil && res.Energy != nil {
+				return &pb.RetrievalResponse{Energy: res.Energy}, nil
+			}
+			return &pb.RetrievalResponse{}, nil
+		}
+		metrics.RetrieverSuccesses.WithLabelValues(backendName).Inc()
+		return &pb.RetrievalResponse{Results: res.Documents, Energy: res.Energy}, nil
 	}
-	if len(res.Documents) == 0 {
-		metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
+	if lastErr != nil {
+		return nil, status.Error(codes.Internal, lastErr.Error())
 	}
-	return &pb.RetrievalResponse{Results: res.Documents, Energy: res.Energy}, nil
+	logging.Logger.Sugar().Infow("retriever exhausted backends without results")
+	return &pb.RetrievalResponse{}, nil
 }
 
-func selectBackend() Backend {
+func selectBackends() []Backend {
 	pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
 	var candidates []func() Backend
 
@@ -221,18 +265,43 @@ func selectBackend() Backend {
 		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
 	}
 
+	var backends []Backend
 	for _, factory := range candidates {
 		if factory == nil {
 			continue
 		}
-		if backend := factory(); backend != nil {
-			return backend
+		backend := factory()
+		if backend == nil {
+			continue
+		}
+		name := backend.Name()
+		skip := false
+		for _, existing := range backends {
+			if existing != nil && existing.Name() == name {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		backends = append(backends, backend)
+	}
+
+	if len(backends) == 0 {
+		if backend := redisBackendFactory(); backend != nil {
+			backends = append(backends, backend)
 		}
 	}
 
-	// Final fallback to Redis
-	if backend := redisBackendFactory(); backend != nil {
-		return backend
+	return backends
+}
+
+func nextBackendName(backends []Backend, idx int) string {
+	for j := idx + 1; j < len(backends); j++ {
+		if backends[j] != nil {
+			return backends[j].Name()
+		}
 	}
-	return newRedisBackend()
+	return ""
 }

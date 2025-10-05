@@ -54,7 +54,7 @@ func newTestService(reply interface{}, err error) (*Service, *mockConn) {
 	pool := &redis.Pool{Dial: func() (redis.Conn, error) { return mc, nil }}
 	client := redisearch.NewClientFromPool(pool, "idx")
 	backend := &redisBackend{client: client}
-	return &Service{backend: backend}, mc
+	return &Service{backends: []Backend{backend}}, mc
 }
 
 func TestRetrieveDefaultTopK(t *testing.T) {
@@ -83,6 +83,7 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 			[]byte("title"), []byte("doc"),
 		},
 	}
+	metrics.RetrieverSuccesses.Reset()
 	svc, _ := newTestService(reply, nil)
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
 	if err != nil {
@@ -101,6 +102,9 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	}
 	if meta["text"] != "hello" || meta["title"] != "doc" {
 		t.Fatalf("unexpected metadata %v", meta)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
+		t.Fatalf("expected success metric == 1, got %v", got)
 	}
 }
 
@@ -144,11 +148,24 @@ func TestRetrieveSearchError(t *testing.T) {
 	}
 }
 
-type stubBackend struct{ name string }
+type stubBackend struct {
+	name      string
+	result    *SearchResult
+	err       error
+	callCount int
+}
 
 func (s *stubBackend) Search(string, int) (*SearchResult, error) {
+	s.callCount++
+	if s.err != nil {
+		return nil, s.err
+	}
+	if s.result != nil {
+		return s.result, nil
+	}
 	return &SearchResult{Documents: nil}, nil
 }
+
 func (s *stubBackend) Name() string { return s.name }
 
 func TestNewServicePrefersWarpByDefault(t *testing.T) {
@@ -176,11 +193,17 @@ func TestNewServicePrefersWarpByDefault(t *testing.T) {
 		redisBackendFactory, qdrantBackendFactory = origRedis, origQdrant
 	})
 	svc := NewService()
-	if got := svc.backend.Name(); got != "memvid" {
-		t.Fatalf("expected memvid backend, got %s", got)
+	if len(svc.backends) == 0 {
+		t.Fatal("expected at least one backend")
+	}
+	if got := svc.backends[0].Name(); got != "memvid" {
+		t.Fatalf("expected memvid backend first, got %s", got)
 	}
 	if len(called) < 2 || called[0] != "warp" || called[1] != "memvid" {
 		t.Fatalf("unexpected call order %v", called)
+	}
+	if len(svc.backends) < 2 || svc.backends[1].Name() != "redissearch" {
+		t.Fatalf("expected redissearch fallback, got %#v", svc.backends)
 	}
 }
 
@@ -204,7 +227,10 @@ func TestNewServiceHonoursWarpPreference(t *testing.T) {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
 	svc := NewService()
-	if got := svc.backend.Name(); got != "warp" {
+	if len(svc.backends) == 0 {
+		t.Fatal("expected at least one backend")
+	}
+	if got := svc.backends[0].Name(); got != "warp" {
 		t.Fatalf("expected warp backend, got %s", got)
 	}
 	if len(called) == 0 || called[0] != "warp" {
@@ -232,7 +258,10 @@ func TestNewServiceRespectsRedisPreference(t *testing.T) {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
 	svc := NewService()
-	if got := svc.backend.Name(); got != "redissearch" {
+	if len(svc.backends) == 0 {
+		t.Fatal("expected at least one backend")
+	}
+	if got := svc.backends[0].Name(); got != "redissearch" {
 		t.Fatalf("expected redis backend, got %s", got)
 	}
 	if len(called) != 1 || called[0] != "redis" {
@@ -250,10 +279,65 @@ func TestNewServiceFallsBackWhenFactoriesFail(t *testing.T) {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
 	svc := NewService()
-	if svc.backend == nil {
+	if len(svc.backends) == 0 {
 		t.Fatal("expected fallback backend, got nil")
 	}
-	if got := svc.backend.Name(); got != "redissearch" {
+	if got := svc.backends[0].Name(); got != "redissearch" {
 		t.Fatalf("expected redissearch fallback, got %s", got)
+	}
+}
+
+func TestRetrieveFallsBackToNextBackendOnZeroHits(t *testing.T) {
+	metrics.RetrieverZeroHits.Reset()
+	metrics.RetrieverFallbacks.Reset()
+	metrics.RetrieverSuccesses.Reset()
+	first := &stubBackend{name: "warp"}
+	second := &stubBackend{name: "redissearch", result: &SearchResult{
+		Documents: []*pb.Document{{DocId: "1", Content: "hi"}},
+	}}
+	svc := &Service{backends: []Backend{first, second}}
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.GetResults()) != 1 {
+		t.Fatalf("expected fallback result, got %#v", resp.GetResults())
+	}
+	if first.callCount != 1 || second.callCount != 1 {
+		t.Fatalf("unexpected call counts warp=%d redis=%d", first.callCount, second.callCount)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch")); got != 0 {
+		t.Fatalf("expected zero-hit metric untouched for fallback success, got %v", got)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "zero_results")); got != 1 {
+		t.Fatalf("expected fallback metric to record zero-results hop, got %v", got)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
+		t.Fatalf("expected success metric for redissearch, got %v", got)
+	}
+}
+
+func TestRetrieveFallsBackOnError(t *testing.T) {
+	metrics.RetrieverZeroHits.Reset()
+	metrics.RetrieverFallbacks.Reset()
+	metrics.RetrieverSuccesses.Reset()
+	first := &stubBackend{name: "warp", err: errors.New("boom")}
+	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "1"}}}}
+	svc := &Service{backends: []Backend{first, second}}
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.GetResults()) != 1 {
+		t.Fatalf("expected fallback result, got %#v", resp.GetResults())
+	}
+	if first.callCount != 1 || second.callCount != 1 {
+		t.Fatalf("unexpected call counts warp=%d redis=%d", first.callCount, second.callCount)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "error")); got != 1 {
+		t.Fatalf("expected fallback metric to record error hop, got %v", got)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
+		t.Fatalf("expected success metric for redissearch, got %v", got)
 	}
 }

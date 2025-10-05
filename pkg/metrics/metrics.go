@@ -196,6 +196,21 @@ var (
 		Buckets: []float64{0.0025, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2},
 	}, []string{"backend"})
 
+	RetrieverFallbacks = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "retriever_backend_fallback_total",
+		Help: "Count of retriever backend fallbacks grouped by transition and reason",
+	}, []string{"from_backend", "to_backend", "reason"})
+
+	RetrieverSuccesses = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "retriever_backend_success_total",
+		Help: "Count of retrieval requests fulfilled by each backend",
+	}, []string{"backend"})
+
+	RetrieverTranslations = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "retriever_translation_fallback_total",
+		Help: "Number of retrieval attempts that required language translation fallback",
+	})
+
 	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "llm_generation_tokens_per_second",
 		Help:    "Observed tokens per second reported by the backend",
@@ -662,6 +677,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WebResearchArchiveDocs,
 			RetrieverZeroHits,
 			RetrieverLatencySeconds,
+			RetrieverFallbacks,
+			RetrieverSuccesses,
+			RetrieverTranslations,
 			WebResearchGuardrailBlocks,
 			LLMTokenRate,
 			LLMGenerationLatency,

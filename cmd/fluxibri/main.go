@@ -5143,6 +5143,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	var upQuick bool
 	var upPreflight bool
 	var upPreflightOnly bool
+	var upBuild bool
 	var upRole string
 	var upController string
 	var upPlatforms string
@@ -5153,6 +5154,15 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			platformsState := strings.TrimSpace(upPlatforms)
 			if upPreflightOnly {
 				upPreflight = true
+			}
+			// Build images first if requested
+			if upBuild {
+				if upVerbose {
+					fmt.Println("[up] Building stack images...")
+				}
+				if err := ensureStackImages(upVerbose, roleState, controllerState, platformsState); err != nil {
+					return fmt.Errorf("build failed: %w", err)
+				}
 			}
 			if upPreflight {
 				if err := runTUIPreflight(); err != nil {
@@ -5224,6 +5234,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	upCmd.Flags().BoolVar(&upQuick, "quick", false, "run Quick Up directly without showing the menu")
 	upCmd.Flags().BoolVar(&upPreflight, "preflight", false, "run TUI preflight before launching the menu")
 	upCmd.Flags().BoolVar(&upPreflightOnly, "preflight-only", false, "run TUI preflight and exit")
+	upCmd.Flags().BoolVar(&upBuild, "build", false, "build Docker images before starting the stack")
 	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
 	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
 	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (host platform is always included)")

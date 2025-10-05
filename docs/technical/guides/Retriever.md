@@ -64,4 +64,4 @@ Vector search development will resume once Redis and memvid prove stable.
 
 ## Metrics
 
-Prometheus exposes `retriever_zero_results_total{backend}` whenever a request returns no documents and `retriever_latency_seconds{backend}` for end-to-end lookup latency. Watch both to catch recall regressions and slow backends during grading runs.
+Prometheus exposes `retriever_zero_results_total{backend}` whenever a request returns no documents, `retriever_latency_seconds{backend}` for end-to-end lookup latency, and `retriever_translation_fallback_total` counting language translation retries. Watch these to catch recall regressions, slow backends, or overuse of the translation fallback (consider multilingual embeddings when the counter grows).

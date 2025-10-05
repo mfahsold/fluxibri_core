@@ -17,6 +17,28 @@ import (
 	"golang.org/x/term"
 )
 
+// copyEnvExample copies .env.example to .env with defaults for first-run setup.
+// Implements KISS principle by reducing manual steps during initial setup.
+func copyEnvExample() error {
+	src, err := os.Open(".env.example")
+	if err != nil {
+		return fmt.Errorf("failed to open .env.example: %w", err)
+	}
+	defer src.Close()
+
+	dst, err := os.Create(".env")
+	if err != nil {
+		return fmt.Errorf("failed to create .env: %w", err)
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, src); err != nil {
+		return fmt.Errorf("failed to copy .env.example to .env: %w", err)
+	}
+
+	return nil
+}
+
 // runTUIPreflight mirrors scripts/checks/tui_preflight.sh so developers can stay
 // inside the Go CLI when preparing to launch the TUI. It verifies required artefacts
 // without performing builds. Output is tee'd to stdout and a timestamped log file under logs/.
@@ -61,11 +83,16 @@ func runTUIPreflight() error {
 	}
 	_, _ = fmt.Fprintln(multi, "✔ Llama environment file present")
 
-	// Check .env
+	// Check .env - auto-create from .env.example if missing (KISS principle)
 	if _, err := os.Stat(".env"); os.IsNotExist(err) {
-		return fmt.Errorf(".env file not found. Run './scripts/quickstart.sh --prepare-only' to copy defaults")
+		_, _ = fmt.Fprintln(multi, "⚠ .env file not found, creating from .env.example...")
+		if err := copyEnvExample(); err != nil {
+			return fmt.Errorf(".env file not found and auto-creation failed: %w. Run './scripts/quickstart.sh --prepare-only' manually", err)
+		}
+		_, _ = fmt.Fprintln(multi, "✔ Created .env from .env.example")
+	} else {
+		_, _ = fmt.Fprintln(multi, "✔ Environment file present")
 	}
-	_, _ = fmt.Fprintln(multi, "✔ Environment file present")
 
 	elapsed := time.Since(start).Round(100 * time.Millisecond)
 	_, _ = fmt.Fprintf(multi, "Preflight complete in %s. Launch './fluxibri up' to start the stack.\n", elapsed)

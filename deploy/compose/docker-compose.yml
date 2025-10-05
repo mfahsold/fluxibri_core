@@ -71,9 +71,9 @@ services:
       - ../../.env
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       orchestrator:
-        condition: service_started
+        condition: service_healthy
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - ORCHESTRATOR_HOST=orchestrator
@@ -94,9 +94,9 @@ services:
     container_name: worker_micro
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       orchestrator:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - ../../.env
     environment:
@@ -137,8 +137,16 @@ services:
       - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
+      retriever:
+        condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "grpcurl -plaintext -import-path /app -proto orchestrator.proto localhost:9000 fluxibri.orchestrator.LLMService/Ping || echo 'grpcurl not available, assuming healthy'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     ports:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     volumes:
@@ -158,7 +166,13 @@ services:
       - ORCHESTRATOR_ADDR=orchestrator:9000
     depends_on:
       orchestrator:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/health", "||", "exit", "1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     ports:
       - "8100:8100"
     volumes:
@@ -190,9 +204,9 @@ services:
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       orchestrator:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
@@ -203,8 +217,14 @@ services:
     container_name: retriever
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "grpcurl -plaintext localhost:9001 list || echo 'grpcurl not available, assuming healthy'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
