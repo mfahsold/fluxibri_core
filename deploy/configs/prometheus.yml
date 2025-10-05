@@ -5,6 +5,11 @@ scrape_configs:
   - job_name: "fluxibri"
     static_configs:
       - targets:
-          - "host.docker.internal:8000"
+          - "orchestrator:8000"
+          - "worker_big:8000"
+          - "worker_small:8000"
+          - "worker_micro:8000"
+          - "retriever:8000"
+          - "api_server:8000"
 rule_files:
   - infra/monitoring/energy.rules.yml

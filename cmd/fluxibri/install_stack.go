@@ -233,6 +233,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	if exposeRetriever {
 		args = append(args, "-f", override)
 	}
+	// Enable monitoring and logging profiles by default for observability
+	args = append(args, "--profile", "monitoring", "--profile", "logging")
 	upArgs := append(append([]string(nil), args...), "up", "-d")
 	// Always pull latest images from registry and recreate containers to ensure we use newest builds
 	upArgs = append(upArgs, "--pull", "always", "--force-recreate")

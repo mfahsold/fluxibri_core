@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"golang.org/x/term"
 )
 
@@ -137,7 +138,8 @@ func (m upModel) View() string {
 	if m.quitting {
 		return ""
 	}
-	return renderScreen(m.list.Title, m.list.View(), defaultLegend("menu")...)
+	body := experimentalFeatureBanner() + m.list.View()
+	return renderScreen(m.list.Title, body, defaultLegend("menu")...)
 }
 
 func (m *upModel) handleShortcut(keyStr string) tea.Cmd {
@@ -185,6 +187,47 @@ func (m *upModel) selectIndex(idx int) tea.Cmd {
 		return tea.Quit
 	}
 	return nil
+}
+
+func experimentalFeatureBanner() string {
+	disabled := []string{}
+	if !config.LatentReasonerEnabled() {
+		disabled = append(disabled, "Latent Reasoner off — set LATENT_REASONER_ENABLED=1 (docs/technical/concepts/Latent_Space_Computing.md)")
+	}
+	if !isAuctionEnabled() {
+		disabled = append(disabled, "Honey Badger energy auctions off — set SCHEDULER_STRATEGY=auction (docs/Product_Requirements_Document.md)")
+	}
+	if !isEnergyTelemetryEnabled() {
+		disabled = append(disabled, "NVML telemetry off — set MEMVID_ENERGY_MONITOR=1 and MEMVID_ENERGY_SOURCE=nvml (docs/technical/concepts/Warp_Core_Energy_Integration.md)")
+	}
+	if len(disabled) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Experimental features gated:\n")
+	for _, line := range disabled {
+		b.WriteString(" • ")
+		b.WriteString(line)
+		b.WriteString("\n")
+	}
+	return hintStyle.Render(b.String()) + "\n"
+}
+
+func isAuctionEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(os.Getenv("SCHEDULER_STRATEGY"))) == "auction"
+}
+
+func isEnergyTelemetryEnabled() bool {
+	return isEnvEnabled(os.Getenv("MEMVID_ENERGY_MONITOR"))
+}
+
+func isEnvEnabled(val string) bool {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "1", "true", "yes", "on", "auto":
+		return true
+	default:
+		return false
+	}
 }
 
 // runUpTUI shows the Bubble Tea picker and returns the selected action.
