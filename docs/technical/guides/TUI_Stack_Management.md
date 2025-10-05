@@ -1,7 +1,7 @@
 ---
 title: "TUI Stack Management"
 summary: Integrated stack control directly in the Fluxibri TUI for one-stop management
-updated: 2025-10-01
+updated: 2025-10-05
 ---
 
 # TUI Stack Management
@@ -48,6 +48,16 @@ cd fluxibri_core
 # Non-interactive stack start
 ./fluxibri up --non-interactive
 ```
+
+### Experimental features
+
+`fluxibri up` starts with several roadmap features gated by environment variables. When they are disabled the TUI shows a reminder banner. Enable them explicitly when you are ready to test:
+
+- **Latent Reasoner** – `LATENT_REASONER_ENABLED=1` (see [Latent Space Computing](../concepts/Latent_Space_Computing.md)).
+- **Energy auctions** – `SCHEDULER_STRATEGY=auction` (refer to the energy roadmap in [Product_Requirements_Document.md](../../Product_Requirements_Document.md)).
+- **NVML energy telemetry** – `MEMVID_ENERGY_MONITOR=1` with `MEMVID_ENERGY_SOURCE=nvml` (details in [Warp_Core_Energy_Integration.md](../concepts/Warp_Core_Energy_Integration.md)).
+
+Leave these unset for stable demo flows; toggle them on when you want to exercise the experimental paths.
 
 ## TUI Main Menu
 
