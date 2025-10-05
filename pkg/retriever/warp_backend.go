@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -18,6 +17,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 )
 
 // warpBackend wraps the Warp-Core store for retrieval.
@@ -26,7 +26,7 @@ type warpBackend struct {
 }
 
 func newWarpBackend() Backend {
-	path := strings.TrimSpace(os.Getenv("WARP_STORE_PATH"))
+	path := strings.TrimSpace(viper.GetString("WARP_STORE_PATH"))
 	if path == "" {
 		// Prefer the canonical WARP_PATH/derived location used by Dev Up
 		path = config.WarpMetadataPath()

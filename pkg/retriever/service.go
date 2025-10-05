@@ -349,9 +349,6 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 
 func selectBackends() []Backend {
 	pref := strings.TrimSpace(strings.ToLower(viper.GetString("CTX_STORE")))
-	if pref == "" {
-		pref = strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
-	}
 	var candidates []func() Backend
 
 	// Respect explicit backend preference first

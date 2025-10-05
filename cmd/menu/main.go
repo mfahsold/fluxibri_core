@@ -8,11 +8,11 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	llm_service "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/rivo/tview"
+	"github.com/spf13/viper"
 )
 
 var llamaLoad = llm_service.Load
@@ -41,10 +41,10 @@ func RunE() error {
 	app := tview.NewApplication()
 	list := tview.NewList().
 		AddItem("Load small model", "SMALL_MODEL_PATH", 's', func() {
-			loadModel(os.Getenv("SMALL_MODEL_PATH"))
+			loadModel(viper.GetString("SMALL_MODEL_PATH"))
 		}).
 		AddItem("Load big model", "BIG_MODEL_PATH", 'b', func() {
-			loadModel(os.Getenv("BIG_MODEL_PATH"))
+			loadModel(viper.GetString("BIG_MODEL_PATH"))
 		}).
 		AddItem("Quit", "", 'q', func() {
 			app.Stop()

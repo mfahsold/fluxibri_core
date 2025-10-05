@@ -82,7 +82,7 @@ func (r *redisClientWrapper) Close() error { return r.client.Close() }
 func defaultRedisFactory(addr string) (redisPinger, error) {
 	return &redisClientWrapper{client: redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    5,
 		PoolTimeout: config.RedisPoolTimeout(),
 	})}, nil
@@ -239,7 +239,7 @@ func (m *monitorModel) checkOnce() {
 	}
 
 	// Orchestrator ping
-	orch := os.Getenv("ORCHESTRATOR_ADDR")
+	orch := viper.GetString("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		host := viper.GetString("ORCHESTRATOR_HOST")
 		if host == "" {

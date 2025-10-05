@@ -67,6 +67,10 @@ func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
 }
 
 // NewWhisperMiniFromEnv creates a WhisperMini using environment variables.
+func NewWhisperMiniFromEnv() (Transcriber, error) {
+	return newWhisperMiniTranscriber()
+}
+
 func newWhisperMiniTranscriber() (Transcriber, error) {
 	cfg := WhisperMiniConfig{
 		BinPath:   viper.GetString("WHISPER_BIN"),

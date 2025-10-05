@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -352,6 +353,24 @@ func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
 	return out
 }
 
+var viperEnvOnce sync.Once
+
+func ensureViperEnv() {
+	viperEnvOnce.Do(func() {
+		replacer := strings.NewReplacer(".", "_")
+		viper.SetEnvKeyReplacer(replacer)
+		viper.AutomaticEnv()
+	})
+}
+
+func configString(key string) string {
+	ensureViperEnv()
+	if val, ok := os.LookupEnv(key); ok {
+		return strings.TrimSpace(val)
+	}
+	return strings.TrimSpace(viper.GetString(key))
+}
+
 func sanitizeText(s string) string {
 	s = strings.ReplaceAll(s, "{", "")
 	s = strings.ReplaceAll(s, "}", "")
@@ -359,10 +378,7 @@ func sanitizeText(s string) string {
 }
 
 func getIntEnv(key string, def int) int {
-	v := strings.TrimSpace(viper.GetString(key))
-	if v == "" {
-		v = strings.TrimSpace(os.Getenv(key))
-	}
+	v := configString(key)
 	if v == "" {
 		return def
 	}
@@ -1049,15 +1065,9 @@ func selfVerifyMinResults() int {
 }
 
 func focusModeEnabled() bool {
-	val := strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE_SENTENCES")))
+	val := strings.TrimSpace(strings.ToLower(configString("FOCUS_MODE_SENTENCES")))
 	if val == "" {
-		val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE_SENTENCES")))
-	}
-	if val == "" {
-		val = strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE")))
-		if val == "" {
-			val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE")))
-		}
+		val = strings.TrimSpace(strings.ToLower(configString("FOCUS_MODE")))
 	}
 	switch val {
 	case "1", "true", "t", "on", "sentences", "focus", "enabled":

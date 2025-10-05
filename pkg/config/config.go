@@ -645,8 +645,6 @@ func RedisOptions() (*redis.Options, error) {
 		if opts.Password == "" {
 			if pw := RedisPassword(); pw != "" {
 				opts.Password = pw
-			} else if pw := os.Getenv("REDIS_PASSWORD"); pw != "" {
-				opts.Password = pw
 			}
 		}
 		if poolSize > 0 {
@@ -666,8 +664,6 @@ func RedisOptions() (*redis.Options, error) {
 	}
 	if opts.Password == "" {
 		if pw := RedisPassword(); pw != "" {
-			opts.Password = pw
-		} else if pw := os.Getenv("REDIS_PASSWORD"); pw != "" {
 			opts.Password = pw
 		}
 	}

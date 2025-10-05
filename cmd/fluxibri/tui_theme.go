@@ -5,12 +5,14 @@
 package main
 
 import (
-	"github.com/charmbracelet/bubbles/viewport"
-	"github.com/charmbracelet/lipgloss"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
+
+	"github.com/charmbracelet/bubbles/viewport"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/spf13/viper"
 )
 
 // Unified styles for all Bubble Tea screens
@@ -131,7 +133,7 @@ func renderViewportWithScrollbar(vp viewport.Model) string {
 // provides a conservative fallback on terminals/toolchains where complex ANSI
 // wrapping is problematic.
 func renderViewportAuto(vp viewport.Model) string {
-	if strings.TrimSpace(os.Getenv("FLUXIBRI_TUI_NO_SCROLLBAR")) == "1" {
+	if strings.TrimSpace(viper.GetString("FLUXIBRI_TUI_NO_SCROLLBAR")) == "1" {
 		return vp.View()
 	}
 	return renderViewportWithScrollbar(vp)
@@ -146,7 +148,7 @@ var (
 func versionString() string {
 	verOnce.Do(func() {
 		// Prefer explicit env (can be set by build pipeline)
-		if v := os.Getenv("FLUXIBRI_VERSION"); v != "" {
+		if v := viper.GetString("FLUXIBRI_VERSION"); v != "" {
 			verStr = v
 			return
 		}

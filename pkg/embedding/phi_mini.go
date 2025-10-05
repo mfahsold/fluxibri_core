@@ -12,9 +12,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 // Service calls a phi-mini embedding endpoint.
@@ -38,7 +39,7 @@ func NewPhiMini(url string) *Service {
 // variable. The default is http://localhost:8123 when the variable
 // is empty.
 func NewFromEnv() *Service {
-	url := os.Getenv("PHI_MINI_ENDPOINT")
+	url := viper.GetString("PHI_MINI_ENDPOINT")
 	if url == "" {
 		url = DefaultEndpoint
 	}
@@ -65,10 +66,10 @@ type EnvEmbedder struct {
 // endpoint wins. When neither variable is set the function returns
 // ErrEnvEmbedderUnavailable so callers can propagate a consistent diagnostic.
 func SelectEnvEmbedder() (*EnvEmbedder, error) {
-	endpoint := strings.TrimSpace(os.Getenv("WARP_EMBED_ENDPOINT"))
+	endpoint := strings.TrimSpace(viper.GetString("WARP_EMBED_ENDPOINT"))
 	source := "WARP_EMBED_ENDPOINT"
 	if endpoint == "" {
-		endpoint = strings.TrimSpace(os.Getenv("PHI_MINI_ENDPOINT"))
+		endpoint = strings.TrimSpace(viper.GetString("PHI_MINI_ENDPOINT"))
 		source = "PHI_MINI_ENDPOINT"
 	}
 	if endpoint == "" {

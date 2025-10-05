@@ -242,10 +242,7 @@ func parseTau(detail string) float64 {
 }
 
 func getFloatEnv(key string, def float64) float64 {
-	v := strings.TrimSpace(viper.GetString(key))
-	if v == "" {
-		v = strings.TrimSpace(os.Getenv(key))
-	}
+	v := configString(key)
 	if v == "" {
 		return def
 	}

@@ -16,6 +16,7 @@ import (
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 // runDoctor performs environment diagnostics and optional automatic fixes.
@@ -126,11 +127,11 @@ func runDoctor(fix bool, verbose bool) error {
 
 	// 7) Optional: bring up local registry if port is free (helps first build)
 	fmt.Println("▶ Step 7/8: Ensure local registry (if port free)")
-	host := os.Getenv("REGISTRY_HOST")
+	host := viper.GetString("REGISTRY_HOST")
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	port := os.Getenv("REGISTRY_PORT")
+	port := viper.GetString("REGISTRY_PORT")
 	if port == "" {
 		port = "5000"
 	}

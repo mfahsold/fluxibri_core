@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/researcher"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/robots"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
+	"github.com/spf13/viper"
 )
 
 // Service coordinates the configured providers and fetch pipeline.
@@ -58,9 +58,9 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 	case "llama-server", "llamaserver":
 		endpoint := strings.TrimSpace(opts.RerankEndpoint)
 		if endpoint == "" {
-			endpoint = strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
+			endpoint = strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT"))
 			if endpoint == "" {
-				endpoint = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT"))
+				endpoint = strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT"))
 			}
 		}
 		rerank = ranker.LlamaServerReranker{Endpoint: endpoint, Client: httpClient}

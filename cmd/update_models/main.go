@@ -11,6 +11,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/spf13/viper"
 )
 
 func RunE() error {
@@ -26,8 +27,8 @@ func RunE() error {
 	if len(models) == 0 {
 		return fmt.Errorf("no models configured")
 	}
-	verify := os.Getenv("VERIFY_MODEL_HEADER") == "1"
-	status := modelupdate.UpdateAll(models, os.Getenv("MODEL_REGISTRY"), verify)
+	verify := viper.GetString("VERIFY_MODEL_HEADER") == "1"
+	status := modelupdate.UpdateAll(models, viper.GetString("MODEL_REGISTRY"), verify)
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(status)

@@ -6,14 +6,14 @@ package backchannel
 
 import (
 	"context"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"go.uber.org/zap"
-	"os"
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
+	"go.uber.org/zap"
 )
 
 // Client maintains a streaming connection to the BackchannelService and
@@ -97,7 +97,7 @@ func SendRequest(ctx context.Context, rdb *redis.Client, jobID, query string, to
 	if err != nil {
 		return err
 	}
-	chName := os.Getenv("BACKCHANNEL_CHANNEL")
+	chName := viper.GetString("BACKCHANNEL_CHANNEL")
 	if chName == "" {
 		chName = "backchannel.requests"
 	}

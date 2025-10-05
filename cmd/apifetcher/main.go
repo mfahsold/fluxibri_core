@@ -16,6 +16,7 @@ import (
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
@@ -59,17 +60,17 @@ func RunE() error {
 
 	var svc *apifetcher.Service
 	if *cacheTTL > 0 {
-		host := os.Getenv("REDIS_HOST")
+		host := viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
-		port := os.Getenv("REDIS_PORT")
+		port := viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        host + ":" + port,
-			Password:    os.Getenv("REDIS_PASSWORD"),
+			Password:    viper.GetString("REDIS_PASSWORD"),
 			PoolSize:    config.RedisPoolSize(),
 			PoolTimeout: config.RedisPoolTimeout(),
 		})

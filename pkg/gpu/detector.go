@@ -5,11 +5,11 @@
 package gpu
 
 import (
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 )
 
 // GPUBackend represents a GPU backend implementation
@@ -27,8 +27,8 @@ func DetectOptimalGPUBackend() GPUBackend {
 	logger := logging.Logger.Sugar()
 
 	// Check for explicit backend preference
-	preferred := strings.ToLower(strings.TrimSpace(os.Getenv("GPU_BACKEND")))
-	forceOnly := strings.ToLower(strings.TrimSpace(os.Getenv("GPU_BACKEND_ONLY")))
+	preferred := strings.ToLower(strings.TrimSpace(viper.GetString("GPU_BACKEND")))
+	forceOnly := strings.ToLower(strings.TrimSpace(viper.GetString("GPU_BACKEND_ONLY")))
 
 	// If only one backend is forced, try only that one
 	if forceOnly != "" && forceOnly != "auto" {
@@ -115,7 +115,7 @@ func reorderBackends(backends []GPUBackend, preferred string) []GPUBackend {
 func GetDeviceByPreference(backend GPUBackend) (GPUDevice, error) {
 	// Get preferred device index
 	deviceIndex := 0
-	if idx := os.Getenv("GPU_DEVICE"); idx != "" {
+	if idx := viper.GetString("GPU_DEVICE"); idx != "" {
 		if i, err := strconv.Atoi(idx); err == nil && i >= 0 {
 			deviceIndex = i
 		}

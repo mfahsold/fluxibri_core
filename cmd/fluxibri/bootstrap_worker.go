@@ -15,6 +15,7 @@ import (
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tlsCA string) error {
@@ -26,11 +27,11 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 		return c.Run()
 	}
 
-	buildUser := os.Getenv("BUILD_USER")
+	buildUser := viper.GetString("BUILD_USER")
 	if buildUser == "" {
 		buildUser = "build"
 	}
-	repoURL := os.Getenv("REPO_URL")
+	repoURL := viper.GetString("REPO_URL")
 	if repoURL == "" {
 		repoURL = "https://github.com/mfahsold/fluxibri_core.git"
 	}
