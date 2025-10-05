@@ -4,7 +4,10 @@
 
 package query
 
-import "github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+import (
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
+)
 
 // HybridRefiner implements two-stage PQ → YCbCr refinement for improved performance.
 // Stage 1: Fast PQ filtering (CPU-only) reduces candidate set
@@ -14,6 +17,7 @@ import "github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
 type HybridRefiner struct {
 	refiner                *Refiner
 	intermediateMultiplier float64 // N = k × multiplier (default: 3.0)
+	customMultiplier       bool    // true when caller overrides default multiplier
 	minCandidatesForHybrid int     // Skip hybrid if candidates < this (default: 100)
 }
 
@@ -34,6 +38,7 @@ func (h *HybridRefiner) SetIntermediateMultiplier(multiplier float64) {
 		multiplier = 1.0
 	}
 	h.intermediateMultiplier = multiplier
+	h.customMultiplier = true
 }
 
 // SetMinCandidatesForHybrid sets the threshold below which hybrid refinement is skipped.
@@ -47,17 +52,15 @@ func (h *HybridRefiner) SetMinCandidatesForHybrid(min int) {
 
 // computeIntermediateSize calculates how many candidates to pass to stage 2.
 // Adapts based on energy mode for better efficiency.
-func (h *HybridRefiner) computeIntermediateSize(candidateCount, k int, energyMode string) int {
-	multiplier := h.intermediateMultiplier
 
-	// Adjust multiplier based on energy mode
-	switch mode := normalizeEnergyMode(energyMode); mode {
-	case "performance":
-		multiplier = 3.5 // More candidates for best recall
-	case "eco", "battery", "low", "powersave":
-		multiplier = 2.0 // Fewer GPU decodes
-	case "balanced", "", "default":
-		multiplier = 3.0 // Default
+func (h *HybridRefiner) computeIntermediateSize(candidateCount, k int, profile energy.Profile) int {
+	multiplier := h.intermediateMultiplier
+	if multiplier <= 0 {
+		multiplier = 3.0
+	}
+
+	if !h.customMultiplier {
+		multiplier = profile.HybridMultiplier(multiplier)
 	}
 
 	// Calculate intermediate size
@@ -89,7 +92,7 @@ func (h *HybridRefiner) computeIntermediateSize(candidateCount, k int, energyMod
 //   - m: Number of PQ subspaces
 //   - useCb, useCr: Whether to use Cb/Cr components
 //   - k: Final result size
-//   - energyMode: Current energy mode (affects intermediate size)
+//   - profile: Energy profile controlling intermediate size and PQ-only switch
 //
 // Returns top-k refined IDs or error.
 func (h *HybridRefiner) RefineHybridPQ(
@@ -102,7 +105,7 @@ func (h *HybridRefiner) RefineHybridPQ(
 	m int,
 	useCb, useCr bool,
 	k int,
-	energyMode string,
+	profile energy.Profile,
 ) ([]int, error) {
 	if len(candidateIDs) == 0 {
 		return nil, core.WrapError(core.ErrNoCandidates, "no candidates for hybrid refinement")
@@ -117,7 +120,7 @@ func (h *HybridRefiner) RefineHybridPQ(
 	}
 
 	// Compute intermediate size
-	intermediateSize := h.computeIntermediateSize(len(candidateIDs), k, energyMode)
+	intermediateSize := h.computeIntermediateSize(len(candidateIDs), k, profile)
 
 	// Stage 1: PQ filtering (cheap CPU-only)
 	intermediateCandidates, err := h.RefinePQStage(candidateIDs, pqCodes, distanceTables, m, intermediateSize)
@@ -175,7 +178,7 @@ const (
 
 // SelectStrategy chooses the best refinement strategy based on context.
 // Updated in Phase 5.7 to recognize StrategyThreeStage when AVQ data available.
-func SelectStrategy(candidateCount, k int, energyMode string, hasPQ, hasAVQ bool) RefineStrategy {
+func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ bool) RefineStrategy {
 	// Phase 5.7: Three-stage refinement (PQ → AVQ → YCbCr) when both PQ and AVQ available
 	if hasPQ && hasAVQ && candidateCount >= 200 {
 		// Three-stage is beneficial for larger candidate sets
@@ -192,18 +195,10 @@ func SelectStrategy(candidateCount, k int, energyMode string, hasPQ, hasAVQ bool
 		return StrategyYCbCr
 	}
 
-	// Eco mode with many candidates → try PQ-only (skip GPU entirely)
-	switch energyMode {
-	case "eco", "battery", "low", "powersave":
-		if candidateCount > 1000 {
-			return StrategyPQOnly // Aggressively save energy
-		}
-		return StrategyHybrid // Still use hybrid for moderate sets
-
-	case "performance":
-		return StrategyHybrid // Always use hybrid for best speed
-
-	default: // balanced
-		return StrategyHybrid // Default: balanced hybrid
+	if profile.ShouldUsePQOnly(candidateCount) {
+		return StrategyPQOnly
 	}
+
+	// Default to hybrid for all remaining profiles; performance keeps GPU active
+	return StrategyHybrid
 }

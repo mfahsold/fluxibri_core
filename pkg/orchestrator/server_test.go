@@ -27,6 +27,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -274,7 +275,7 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 		QueueSmall:  "jobs.small",
 		Registry:    reg,
 	}
-	srv.Mode.Store("eco")
+	srv.Mode.Store(energy.ParseProfile("eco"))
 
 	done := make(chan struct{})
 	go func() {
@@ -320,7 +321,7 @@ func TestCurrentModeEnv(t *testing.T) {
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
 	srv := &Server{}
-	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
 	if m := srv.CurrentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
 	}
@@ -342,7 +343,7 @@ func TestAskCreatesSession(t *testing.T) {
 		QueueSmall:  "jobs.small",
 		Registry:    reg,
 	}
-	srv.Mode.Store("eco")
+	srv.Mode.Store(energy.ParseProfile("eco"))
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -382,7 +383,7 @@ func TestSelectWorker(t *testing.T) {
 	srv := &Server{Registry: reg, RDB: rdb}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
-	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
 	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
@@ -584,7 +585,7 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 		t.Fatalf("setenv: %v", err)
 	}
 	defer func() { _ = os.Unsetenv("ENERGY_MODE") }()
-	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
 	if node := srv.SelectWorker("", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small fallback, got %s", node)
 	}

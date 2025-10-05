@@ -13,6 +13,7 @@ import (
 	"sort"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // Planner encapsulates query planning decisions (IVF vs. linear, refinement strategy).
@@ -240,14 +241,20 @@ func NewAdaptiveThreshold(floor, scale, alpha float32) *AdaptiveThreshold {
 }
 
 // SetEnergyMode adjusts the energy scaling factor based on power profile.
+
 func (a *AdaptiveThreshold) SetEnergyMode(mode string) {
-	switch normalizeEnergyMode(mode) {
-	case "performance":
-		a.energyFactor = 0.88 // Tighter threshold (more refinement)
-	case "eco", "battery", "low", "powersave":
-		a.energyFactor = 1.12 // Looser threshold (less refinement)
+	a.SetMode(normalizeEnergyMode(mode))
+}
+
+// SetMode applies a typed energy mode directly.
+func (a *AdaptiveThreshold) SetMode(mode energy.Mode) {
+	switch mode {
+	case energy.Performance:
+		a.energyFactor = 0.88
+	case energy.Eco:
+		a.energyFactor = 1.12
 	default:
-		a.energyFactor = 1.0 // Balanced
+		a.energyFactor = 1.0
 	}
 }
 

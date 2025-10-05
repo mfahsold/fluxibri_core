@@ -7,6 +7,8 @@ package query
 import (
 	"math"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 func TestNewHybridRefiner(t *testing.T) {
@@ -48,64 +50,55 @@ func TestComputeIntermediateSize(t *testing.T) {
 		name           string
 		candidateCount int
 		k              int
-		energyMode     string
-		expectedMin    int
-		expectedMax    int
+		profile        energy.Profile
+		expected       int
 	}{
 		{
 			name:           "Performance mode",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "performance",
-			expectedMin:    300, // k × 3.0
-			expectedMax:    400, // k × 4.0
+			profile:        energy.NewProfile(energy.Performance),
+			expected:       350,
 		},
 		{
 			name:           "Eco mode",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "eco",
-			expectedMin:    150, // k × 1.5
-			expectedMax:    250, // k × 2.5
+			profile:        energy.NewProfile(energy.Eco),
+			expected:       200,
 		},
 		{
 			name:           "Balanced mode",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "balanced",
-			expectedMin:    250, // k × 2.5
-			expectedMax:    350, // k × 3.5
+			profile:        energy.NewProfile(energy.Balanced),
+			expected:       300,
 		},
 		{
 			name:           "Small candidate set (k > candidates)",
 			candidateCount: 50,
 			k:              100,
-			energyMode:     "balanced",
-			expectedMin:    50, // Capped at candidateCount (even though k=100)
-			expectedMax:    50,
+			profile:        energy.NewProfile(energy.Balanced),
+			expected:       50,
 		},
 		{
 			name:           "Tiny k",
 			candidateCount: 1000,
 			k:              5,
-			energyMode:     "balanced",
-			expectedMin:    5,  // At least k
-			expectedMax:    20, // k × 4
+			profile:        energy.NewProfile(energy.Balanced),
+			expected:       15,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			size := h.computeIntermediateSize(tt.candidateCount, tt.k, tt.energyMode)
-			if size < tt.expectedMin || size > tt.expectedMax {
-				t.Errorf("intermediate size %d out of range [%d, %d]",
-					size, tt.expectedMin, tt.expectedMax)
+			size := h.computeIntermediateSize(tt.candidateCount, tt.k, tt.profile)
+			if size != tt.expected {
+				t.Errorf("intermediate size %d, expected %d", size, tt.expected)
 			}
-			// Must be at least k (unless candidates < k, then capped at candidates)
-			if size < tt.k && size < tt.candidateCount {
-				t.Errorf("intermediate size %d < k=%d (but should be capped at candidateCount=%d)", size, tt.k, tt.candidateCount)
+			if size < tt.k && tt.candidateCount >= tt.k {
+				t.Errorf("intermediate size %d < k=%d", size, tt.k)
 			}
-			// Must be at most candidateCount
 			if size > tt.candidateCount {
 				t.Errorf("intermediate size %d > candidateCount=%d", size, tt.candidateCount)
 			}
@@ -196,7 +189,7 @@ func TestRefineHybridPQ_SmallCandidateSet(t *testing.T) {
 		4,          // m
 		true, true, // useCb, useCr
 		3, // k
-		"balanced",
+		energy.NewProfile(energy.Balanced),
 	)
 
 	if err != nil {
@@ -269,7 +262,7 @@ func TestRefineHybridPQ_LargeCandidateSet(t *testing.T) {
 		m,
 		true, true, // useCb, useCr
 		queryK,
-		"balanced",
+		energy.NewProfile(energy.Balanced),
 	)
 
 	if err != nil {
@@ -299,7 +292,7 @@ func TestSelectStrategy(t *testing.T) {
 		name           string
 		candidateCount int
 		k              int
-		energyMode     string
+		profile        energy.Profile
 		hasPQ          bool
 		expected       RefineStrategy
 	}{
@@ -307,7 +300,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "No PQ",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "balanced",
+			profile:        energy.NewProfile(energy.Balanced),
 			hasPQ:          false,
 			expected:       StrategyYCbCr,
 		},
@@ -315,7 +308,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "Too few candidates",
 			candidateCount: 50,
 			k:              10,
-			energyMode:     "balanced",
+			profile:        energy.NewProfile(energy.Balanced),
 			hasPQ:          true,
 			expected:       StrategyYCbCr,
 		},
@@ -323,7 +316,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "Performance mode",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "performance",
+			profile:        energy.NewProfile(energy.Performance),
 			hasPQ:          true,
 			expected:       StrategyHybrid,
 		},
@@ -331,7 +324,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "Eco mode, many candidates",
 			candidateCount: 2000,
 			k:              100,
-			energyMode:     "eco",
+			profile:        energy.NewProfile(energy.Eco),
 			hasPQ:          true,
 			expected:       StrategyPQOnly,
 		},
@@ -339,7 +332,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "Eco mode, moderate candidates",
 			candidateCount: 500,
 			k:              100,
-			energyMode:     "eco",
+			profile:        energy.NewProfile(energy.Eco),
 			hasPQ:          true,
 			expected:       StrategyHybrid,
 		},
@@ -347,7 +340,7 @@ func TestSelectStrategy(t *testing.T) {
 			name:           "Balanced mode",
 			candidateCount: 1000,
 			k:              100,
-			energyMode:     "balanced",
+			profile:        energy.NewProfile(energy.Balanced),
 			hasPQ:          true,
 			expected:       StrategyHybrid,
 		},
@@ -355,7 +348,7 @@ func TestSelectStrategy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.energyMode, tt.hasPQ, false) // hasAVQ=false for these tests
+			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.profile, tt.hasPQ, false) // hasAVQ=false for these tests
 			if strategy != tt.expected {
 				t.Errorf("expected strategy %v, got %v", tt.expected, strategy)
 			}
@@ -376,7 +369,7 @@ func TestRefineHybridPQ_EmptyCandidates(t *testing.T) {
 		0,
 		false, false,
 		10,
-		"balanced",
+		energy.NewProfile(energy.Balanced),
 	)
 
 	if err == nil {
@@ -397,7 +390,7 @@ func TestRefineHybridPQ_InvalidK(t *testing.T) {
 		0,
 		false, false,
 		0, // invalid k
-		"balanced",
+		energy.NewProfile(energy.Balanced),
 	)
 
 	if err == nil {
@@ -453,7 +446,7 @@ func BenchmarkRefineHybridPQ(b *testing.B) {
 			m,
 			true, true,
 			100,
-			"balanced",
+			energy.NewProfile(energy.Balanced),
 		)
 	}
 }

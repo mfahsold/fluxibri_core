@@ -235,6 +235,17 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	// Enable monitoring and logging profiles by default for observability
 	args = append(args, "--profile", "monitoring", "--profile", "logging")
+
+	// Determine the main profile based on role (must be set explicitly when using --profile flags)
+	roleNorm := strings.ToLower(strings.TrimSpace(role))
+	mainProfile := "single" // default for empty/single role
+	if roleNorm == "controller" {
+		mainProfile = "controller"
+	} else if roleNorm == "workers" || roleNorm == "worker" {
+		mainProfile = "workers"
+	}
+	args = append(args, "--profile", mainProfile)
+
 	upArgs := append(append([]string(nil), args...), "up", "-d")
 	// Always pull latest images from registry and recreate containers to ensure we use newest builds
 	upArgs = append(upArgs, "--pull", "always", "--force-recreate")
@@ -334,12 +345,13 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	// Select role-specific profiles for distributed mode
+	// Note: --profile flags are already set above (lines 234-243), so COMPOSE_PROFILES is not needed
 	r := strings.ToLower(strings.TrimSpace(role))
 	switch r {
 	case "controller":
-		env = append(env, "COMPOSE_PROFILES=controller")
+		// Profile already set via --profile flag
 	case "workers", "worker":
-		env = append(env, "COMPOSE_PROFILES=workers")
+		// Profile already set via --profile flag
 		// Workers need to point to the controller's Redis/Llama endpoints
 		host := controller
 		if host == "" {
@@ -362,9 +374,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 			c.Args = append(c.Args, "--scale", "worker_big=0")
 		}
 	case "single", "":
-		env = append(env, "COMPOSE_PROFILES=single")
+		// Profile already set via --profile flag
 	default:
-		env = append(env, "COMPOSE_PROFILES=single")
+		// Profile already set via --profile flag (defaults to single)
 	}
 	// Bring the stack down before starting to avoid container name conflicts.
 	if downCmd := execCommand("docker", downArgs...); downCmd != nil {
@@ -819,6 +831,10 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild, logger.Stdout(), logger.Stderr()); err != nil {
 				return err
 			}
+			// Add a short delay to allow docker-compose to finish its output stream
+			// before the main process prints the success message and exits.
+			time.Sleep(3 * time.Second)
+
 			// Wait for orchestrator on host:9000
 			if err := waitTCP(fmt.Sprintf("localhost:%d", config.OrchestratorPortInt()), 90*time.Second); err != nil {
 				return err

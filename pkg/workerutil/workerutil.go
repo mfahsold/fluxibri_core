@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/mem"
@@ -53,33 +54,8 @@ func WorkerThreadCount(envVar string) (threads int, explicit bool) {
 // CapThreadsByEnergyMode enforces eco/balanced ENERGY_MODE caps when the user
 // did not request an explicit WORKER_THREADS count.
 func CapThreadsByEnergyMode(threads int, explicit bool) int {
-	if explicit {
-		if threads < 1 {
-			return 1
-		}
-		return threads
-	}
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
-	if mode == "" {
-		return threads
-	}
-	max := runtime.NumCPU()
-	switch mode {
-	case "eco":
-		max = runtime.NumCPU() / 2
-	case "balanced":
-		max = (runtime.NumCPU() * 3) / 4
-	}
-	if max < 1 {
-		max = 1
-	}
-	if threads > max {
-		threads = max
-	}
-	if threads < 1 {
-		threads = 1
-	}
-	return threads
+	profile := energy.FromEnv()
+	return profile.CapThreads(threads, runtime.NumCPU(), explicit)
 }
 
 // ApplyThreadHints propagates the resolved thread count to Go and native

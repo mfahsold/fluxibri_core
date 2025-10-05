@@ -40,6 +40,7 @@ import (
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 
 	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 
@@ -164,17 +165,15 @@ func loadConfig(opt Options) config {
 		}
 	}
 	threads, explicitThreads := workerutil.WorkerThreadCount("WORKER_THREADS")
-	if !explicitThreads {
-		mode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
-		if mode == "eco" || mode == "balanced" {
-			max := runtime.NumCPU()
-			if threads < max {
-				logging.Logger.Sugar().Infow("energy mode capped worker threads",
-					"mode", mode,
-					"threads", threads,
-					"cpus", max,
-				)
-			}
+	profile := energy.FromEnv()
+	if !explicitThreads && profile.Mode != energy.Performance {
+		cpus := runtime.NumCPU()
+		if threads < cpus {
+			logging.Logger.Sugar().Infow("energy mode capped worker threads",
+				"mode", profile.String(),
+				"threads", threads,
+				"cpus", cpus,
+			)
 		}
 	}
 	consumer := os.Getenv("CONSUMER_NAME")

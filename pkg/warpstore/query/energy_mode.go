@@ -4,10 +4,13 @@
 
 package query
 
-import "strings"
+import "github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
-// normalizeEnergyMode trims whitespace and lowercases energy-mode labels so that
-// downstream switches can rely on a canonical value.
-func normalizeEnergyMode(mode string) string {
-	return strings.ToLower(strings.TrimSpace(mode))
+// normalizeEnergyMode maps user-provided strings onto the canonical energy.Mode
+// enum, defaulting to Balanced when the value is missing or invalid.
+func normalizeEnergyMode(mode string) energy.Mode {
+	if parsed := energy.Parse(mode); parsed != energy.Unknown {
+		return parsed
+	}
+	return energy.Balanced
 }

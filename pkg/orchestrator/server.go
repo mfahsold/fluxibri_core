@@ -23,6 +23,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/rerank"
 	"github.com/mfahsold/fluxibri_core/pkg/retriever"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
 	"sort"
 
@@ -293,7 +294,9 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	if m == "" {
 		m = "eco"
 	}
-	s.Mode.Store(m)
+	profile := energy.ParseProfile(m)
+	energy.SetCurrent(profile)
+	s.Mode.Store(profile)
 	s.poolCancel = metrics.ExportRedisPoolStats("orchestrator", rdb)
 	return s, nil
 }
@@ -1990,19 +1993,39 @@ func (s *Server) awaitJobResult(ctx context.Context, jobID string) (jobResult, e
 
 // CurrentMode returns the configured energy mode.
 func (s *Server) CurrentMode() string {
-	if v, ok := s.Mode.Load().(string); ok && v != "" {
-		return v
+	return s.currentProfile().String()
+}
+
+func (s *Server) currentProfile() energy.Profile {
+	if s == nil {
+		return energy.ParseProfile("")
 	}
-	return "eco"
+	if v := s.Mode.Load(); v != nil {
+		switch val := v.(type) {
+		case energy.Profile:
+			if val.Mode != energy.Unknown {
+				return val
+			}
+		case string:
+			profile := energy.ParseProfile(val)
+			energy.SetCurrent(profile)
+			s.Mode.Store(profile)
+			return profile
+		}
+	}
+	profile := energy.FromEnv()
+	energy.SetCurrent(profile)
+	s.Mode.Store(profile)
+	return profile
 }
 
 // SelectWorker chooses the target node for a job.
 func (s *Server) SelectWorker(role, backend string) string {
-	mode := s.CurrentMode()
-	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode, role, backend)
+	profile := s.currentProfile()
+	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), profile, role, backend)
 	if err != nil {
 		logging.Logger.Sugar().Warnf("scheduler fallback: %v", err)
-		if mode == "performance" {
+		if profile.Mode == energy.Performance {
 			return "worker_big"
 		}
 		return "worker_small"
@@ -3047,11 +3070,12 @@ func (s *Server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb
 }
 
 func (s *Server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
-	mode := req.GetMode()
+	mode := strings.TrimSpace(req.GetMode())
 	if mode == "" {
 		return nil, status.Error(codes.InvalidArgument, "mode required")
 	}
-	s.Mode.Store(mode)
-	os.Setenv("ENERGY_MODE", mode)
+	profile := energy.ParseProfile(mode)
+	energy.SetCurrent(profile)
+	s.Mode.Store(profile)
 	return &pb.SetEnergyModeReply{Ok: true}, nil
 }

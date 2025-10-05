@@ -14,6 +14,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
@@ -214,11 +215,12 @@ func (v *verificationState) applyTauLocked(value float64, label string) {
 }
 
 func currentEnergyMode() string {
-	mode := strings.TrimSpace(strings.ToLower(os.Getenv("ENERGY_MODE")))
-	if mode == "" {
+	profile := energy.ParseProfile(os.Getenv("ENERGY_MODE"))
+	label := profile.String()
+	if label == "" {
 		return "unknown"
 	}
-	return mode
+	return label
 }
 
 func parseTau(detail string) float64 {
