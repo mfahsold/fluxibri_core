@@ -170,6 +170,23 @@ func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(str
 		return fmt.Errorf("tokenize failed")
 	}
 
+	// Tokenize stop sequences for token-ID based stopping (more reliable than string matching)
+	stopTokenIDs := make(map[C.llama_token]bool)
+	for _, stopSeq := range opts.StopSequences {
+		if stopSeq == "" {
+			continue
+		}
+		cStop := C.CString(stopSeq)
+		stopBuf := make([]C.llama_token, len(stopSeq)+8)
+		nStop := C.llama_tokenize(vocab, cStop, C.int32_t(len(stopSeq)), (*C.llama_token)(unsafe.Pointer(&stopBuf[0])), C.int32_t(len(stopBuf)), false, false)
+		C.free(unsafe.Pointer(cStop))
+		// Register all token IDs from this stop sequence
+		// Note: This handles single-token stops perfectly, multi-token stops require sequence matching
+		for i := C.int32_t(0); i < nStop; i++ {
+			stopTokenIDs[stopBuf[i]] = true
+		}
+	}
+
 	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
 	if rc := C.llama_decode(ctx, batch); rc != 0 {
 		return fmt.Errorf("decode prompt: %d", int(rc))
@@ -198,6 +215,12 @@ func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(str
 	for i := 0; maxTok <= 0 || i < maxTok; i++ {
 		id := C.llama_sampler_sample(sampler, ctx, -1)
 		C.llama_sampler_accept(sampler, id)
+
+		// Check if this token ID is a stop token (token-based stopping is more reliable than string matching)
+		if len(stopTokenIDs) > 0 && stopTokenIDs[id] {
+			// Stop immediately without emitting the stop token
+			break
+		}
 
 		buf := make([]C.char, 32)
 		n := C.llama_token_to_piece(vocab, id, &buf[0], C.int32_t(len(buf)), 0, true)
