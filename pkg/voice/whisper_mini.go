@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 )
 
 // WhisperMiniConfig configures the whisper-mini transcriber.
@@ -67,19 +67,12 @@ func NewWhisperMini(cfg WhisperMiniConfig) (*WhisperMini, error) {
 }
 
 // NewWhisperMiniFromEnv creates a WhisperMini using environment variables.
-func NewWhisperMiniFromEnv() (*WhisperMini, error) {
-	threads, explicit := workerutil.WorkerThreadCount("WHISPER_THREADS")
-	if !explicit {
-		if alt, altExplicit := workerutil.WorkerThreadCount("WORKER_THREADS"); altExplicit {
-			threads = alt
-		}
-	}
+func newWhisperMiniTranscriber() (Transcriber, error) {
 	cfg := WhisperMiniConfig{
-		BinPath:   os.Getenv("WHISPER_BIN"),
-		ModelPath: os.Getenv("WHISPER_MODEL_PATH"),
-		Threads:   threads,
+		BinPath:   viper.GetString("WHISPER_BIN"),
+		ModelPath: viper.GetString("WHISPER_MODEL_PATH"),
 	}
-	if v := os.Getenv("WHISPER_ARGS"); v != "" {
+	if v := viper.GetString("WHISPER_ARGS"); v != "" {
 		cfg.ExtraArgs = strings.Fields(v)
 	}
 	return NewWhisperMini(cfg)

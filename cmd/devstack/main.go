@@ -17,6 +17,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 var (
@@ -53,7 +54,7 @@ func sourceEnv(path string) error {
 func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
-	if dir := os.Getenv("FLUXIBRI_DIR"); dir != "" {
+	if dir := viper.GetString("FLUXIBRI_DIR"); dir != "" {
 		fluxi = dir
 	}
 	if _, err := os.Stat(fluxi); err != nil {
@@ -67,7 +68,7 @@ func run(cmd *cobra.Command, args []string) error {
 		goBin, _ := exec.LookPath(config.GoBinary())
 		loadDir := base
 		module := "./cmd/loadenv"
-		if d := os.Getenv("FLUXIBRI_LOADENV_DIR"); d != "" {
+		if d := viper.GetString("FLUXIBRI_LOADENV_DIR"); d != "" {
 			if abs, err := filepath.Abs(d); err == nil {
 				loadDir = abs
 			} else {
@@ -114,7 +115,7 @@ func run(cmd *cobra.Command, args []string) error {
 	c.Stdin = os.Stdin
 	c.Env = append(os.Environ(), extraEnv...)
 
-	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
+	if viper.GetString("RUN_SMOKE_TESTS") == "1" {
 		if err := c.Start(); err != nil {
 			return err
 		}

@@ -22,6 +22,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	ptypkg "github.com/creack/pty"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
@@ -689,7 +690,7 @@ func (m quickUpModel) View() string {
 	if m.idx == 2 && m.steps[2].status == stepRunning {
 		if m.lastLog.IsZero() || time.Since(m.lastLog) > 3*time.Second {
 			b.WriteString(hintStyle.Render("Waiting for stack logs … (ensure Docker is running and images are built via preflight)"))
-			if strings.ToLower(os.Getenv("TERM_PROGRAM")) == "vscode" && m.ptyF != nil {
+			if strings.ToLower(viper.GetString("TERM_PROGRAM")) == "vscode" && m.ptyF != nil {
 				b.WriteString(" ")
 				b.WriteString(hintStyle.Render("(VS Code terminal detected; will fall back to pipes)"))
 			}
@@ -959,7 +960,7 @@ func extractJobID(line string) string {
 
 // runQuickUpTUI runs the Quick Up flow inside a Bubble Tea UI.
 func runQuickUpTUI(role, controller, platforms string) error {
-	if os.Getenv("FLUXIBRI_TUI_DEBUG") != "" {
+	if viper.GetString("FLUXIBRI_TUI_DEBUG") != "" {
 		_ = os.MkdirAll("logs", 0o755)
 		if f, err := tea.LogToFile("logs/quickup_tui_debug.log", "debug"); err == nil {
 			defer f.Close()
@@ -967,7 +968,7 @@ func runQuickUpTUI(role, controller, platforms string) error {
 	}
 	opts := []tea.ProgramOption{}
 	// Use alt screen and mouse by default; avoid both in VS Code terminal
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+	if strings.ToLower(viper.GetString("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	}
 	m := newQuickUpModel(role, controller, platforms)
@@ -1137,7 +1138,7 @@ func (m *quickUpModel) waitForRedisAndSelfCheck() tea.Cmd {
 	return func() tea.Msg {
 		// Wait for Redis to be ready (max 30 seconds)
 		redisAddr := "localhost:6379"
-		if addr := os.Getenv("REDIS_ADDR"); addr != "" {
+		if addr := viper.GetString("REDIS_ADDR"); addr != "" {
 			redisAddr = addr
 		}
 		deadline := time.Now().Add(30 * time.Second)

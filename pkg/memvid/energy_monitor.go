@@ -17,6 +17,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/spf13/viper"
 )
 
 type energySampler func() (uint64, error)
@@ -71,7 +72,7 @@ func monitorToggle() (bool, string) {
 }
 
 func parseToggle(key string) (bool, bool) {
-	raw := strings.TrimSpace(os.Getenv(key))
+	raw := strings.TrimSpace(viper.GetString(key))
 	if raw == "" {
 		return false, false
 	}
@@ -88,7 +89,7 @@ func parseToggle(key string) (bool, bool) {
 
 // buildRaplSampler returns an energy counter sampler based on Intel RAPL.
 func buildRaplSampler() (energySampler, string, uint64, error) {
-	path := strings.TrimSpace(os.Getenv("MEMVID_ENERGY_FILE"))
+	path := strings.TrimSpace(viper.GetString("MEMVID_ENERGY_FILE"))
 	if path == "" {
 		paths, err := detectEnergyFiles()
 		if err != nil {
@@ -141,7 +142,7 @@ func ensureReadable(path string) error {
 }
 
 func detectWrap(path string) uint64 {
-	if override := strings.TrimSpace(os.Getenv("MEMVID_ENERGY_WRAP_UJ")); override != "" {
+	if override := strings.TrimSpace(viper.GetString("MEMVID_ENERGY_WRAP_UJ")); override != "" {
 		if v, err := strconv.ParseUint(override, 10, 64); err == nil && v > 0 {
 			return v
 		}
@@ -161,7 +162,7 @@ func detectWrap(path string) uint64 {
 // buildEnergySampler selects the energy source based on MEMVID_ENERGY_SOURCE.
 // Supported values: rapl|nvml|levelzero|auto (default: auto -> rapl, then nvml, then levelzero).
 func buildEnergySampler() (energySampler, string, uint64, error) {
-	src := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_ENERGY_SOURCE")))
+	src := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_ENERGY_SOURCE")))
 	if src == "" || src == "auto" {
 		// Prefer RAPL (present today); fall back to NVML, then Level Zero.
 		if s, path, wrap, err := buildRaplSampler(); err == nil {

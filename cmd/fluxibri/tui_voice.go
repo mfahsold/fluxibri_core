@@ -137,9 +137,8 @@ func fallback(values ...string) string {
 func runVoiceStatusTUI(refresh time.Duration) error {
 	m := newVoiceStatusModel(refresh)
 	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
-		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	}
+	if strings.ToLower(viper.GetString("TERM_PROGRAM")) != "vscode" {
+		opts = append(opts, tea.WithAltScreen())
 	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }

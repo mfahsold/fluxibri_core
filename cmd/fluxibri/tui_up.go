@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/spf13/viper"
 	"golang.org/x/term"
 )
 
@@ -237,11 +238,11 @@ func experimentalFeatureBanner() string {
 }
 
 func isAuctionEnabled() bool {
-	return strings.ToLower(strings.TrimSpace(os.Getenv("SCHEDULER_STRATEGY"))) == "auction"
+	return strings.ToLower(strings.TrimSpace(viper.GetString("SCHEDULER_STRATEGY"))) == "auction"
 }
 
 func isEnergyTelemetryEnabled() bool {
-	return isEnvEnabled(os.Getenv("MEMVID_ENERGY_MONITOR"))
+	return isEnvEnabled(viper.GetString("MEMVID_ENERGY_MONITOR"))
 }
 
 func isEnvEnabled(val string) bool {
@@ -256,11 +257,11 @@ func isEnvEnabled(val string) bool {
 // runUpTUI shows the Bubble Tea picker and returns the selected action.
 func runUpTUI() (upAction, error) {
 	// If not a TTY, show clear error message instead of silent exit
-	if !term.IsTerminal(int(os.Stdout.Fd())) || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
+	if !term.IsTerminal(int(os.Stdout.Fd())) || viper.GetString("FLUXIBRI_NONINTERACTIVE") == "1" {
 		return actionNone, fmt.Errorf("interactive TUI requires a terminal (TTY). Use --quick or --non-interactive for headless mode")
 	}
 	// Optional Bubble Tea debug log
-	if os.Getenv("DEBUG") != "" || os.Getenv("FLUXIBRI_TUI_DEBUG") != "" {
+	if viper.GetString("DEBUG") != "" || viper.GetString("FLUXIBRI_TUI_DEBUG") != "" {
 		_ = os.MkdirAll("logs", 0o755)
 		if f, err := tea.LogToFile("logs/fluxi_tui_debug.log", "debug"); err == nil {
 			defer f.Close()
@@ -268,7 +269,7 @@ func runUpTUI() (upAction, error) {
 	}
 	// Use alt screen and mouse by default; avoid both in VS Code terminal
 	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+	if strings.ToLower(viper.GetString("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	}
 	p := tea.NewProgram(newUpModel(), opts...)

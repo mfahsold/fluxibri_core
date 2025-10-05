@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"io"
 	"net/http"
 	"os"
@@ -19,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"

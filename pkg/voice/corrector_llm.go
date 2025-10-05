@@ -7,12 +7,12 @@ package voice
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/spf13/viper"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 
 // newCorrectorFromEnv selects the transcript corrector based on environment variables.
 func newCorrectorFromEnv() (Corrector, error) {
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv(correctorModeEnv)))
+	mode := strings.ToLower(strings.TrimSpace(viper.GetString(correctorModeEnv)))
 	if mode == "" {
 		mode = correctorNone
 	}
@@ -52,13 +52,13 @@ type llmCorrector struct {
 var _ Corrector = (*llmCorrector)(nil)
 
 func newLLMCorrectorFromEnv() (Corrector, error) {
-	prompt := strings.TrimSpace(os.Getenv(correctorPromptEnv))
+	prompt := strings.TrimSpace(viper.GetString(correctorPromptEnv))
 	if prompt == "" {
 		prompt = defaultCorrectorPrompt
 	}
 
 	maxTokens := 64
-	if v := strings.TrimSpace(os.Getenv(correctorMaxTokensEnv)); v != "" {
+	if v := strings.TrimSpace(viper.GetString(correctorMaxTokensEnv)); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			maxTokens = n
 		} else {
@@ -66,7 +66,7 @@ func newLLMCorrectorFromEnv() (Corrector, error) {
 		}
 	}
 
-	modelPath := strings.TrimSpace(os.Getenv(correctorModelPathEnv))
+	modelPath := strings.TrimSpace(viper.GetString(correctorModelPathEnv))
 	svc, err := llm_service.NewFromEnv(modelPath)
 	if err != nil {
 		return nil, fmt.Errorf("voice: init llm corrector: %w", err)

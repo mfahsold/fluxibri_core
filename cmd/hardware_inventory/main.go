@@ -15,6 +15,7 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
+	"github.com/spf13/viper"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -38,16 +39,16 @@ type info struct {
 }
 
 func redisClientFromEnv() *redis.Client {
-	host := os.Getenv("REDIS_HOST")
+	host := viper.GetString("REDIS_HOST")
 	if host == "" {
 		return nil
 	}
-	port := os.Getenv("REDIS_PORT")
+	port := viper.GetString("REDIS_PORT")
 	if port == "" {
 		port = "6379"
 	}
 	db := 0
-	if v := os.Getenv("REDIS_DB"); v != "" {
+	if v := viper.GetString("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
 		}
@@ -55,7 +56,7 @@ func redisClientFromEnv() *redis.Client {
 	return redis.NewClient(&redis.Options{
 		Addr:        host + ":" + port,
 		DB:          db,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
