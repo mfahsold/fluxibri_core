@@ -59,7 +59,7 @@ services:
 
   worker_small:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-1cef70ee}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -83,13 +83,14 @@ services:
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
 
   worker_micro:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-1cef70ee}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
     container_name: worker_micro
     depends_on:
       redis:
@@ -105,6 +106,7 @@ services:
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - NODE_IP=127.0.0.4
+      - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
@@ -164,7 +166,7 @@ services:
 
   worker_big:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-1cef70ee}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/go/worker_big.Dockerfile
@@ -185,6 +187,7 @@ services:
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - NODE_IP=127.0.0.3
+      - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
     depends_on:
       redis:
         condition: service_started
@@ -203,6 +206,8 @@ services:
         condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
     environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
       - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}

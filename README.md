@@ -1,14 +1,14 @@
 ---
 title: Fluxibri Core
 summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-10-02
+updated: 2025-10-05
 ---
 
 # Fluxibri Core
 
 Fluxibri Core is the open-source (AGPL-3.0-or-later) foundation of the Fluxibri platform. It provides the essential services for orchestrating language models, managing data, and enabling real-time voice interaction. This repository contains the gRPC/Protobuf definitions, orchestrator, STT/TTS services, WebRTC ingest, and reference server implementations.
 
-As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the "How to Comply" guide in our documentation.
+As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the [AGPL Compliance Primer](docs/compliance/AGPL_Compliance_Primer.md).
 
 For commercial use cases, UI libraries, and domain-specific integrations, please see the `fluxi-integrations` repository, which is available under a separate commercial license.
 

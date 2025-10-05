@@ -10,12 +10,16 @@ import (
 	"testing"
 
 	json "github.com/goccy/go-json"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/gomodule/redigo/redis"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
@@ -97,6 +101,34 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	}
 	if meta["text"] != "hello" || meta["title"] != "doc" {
 		t.Fatalf("unexpected metadata %v", meta)
+	}
+}
+
+func TestRetrieveZeroResultsIncrementsMetric(t *testing.T) {
+	metrics.RetrieverZeroHits.Reset()
+	metrics.RetrieverLatencySeconds.Reset()
+	svc, _ := newTestService([]interface{}{int64(0)}, nil)
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 2})
+	if err != nil {
+		t.Fatalf("Retrieve error: %v", err)
+	}
+	if resp == nil {
+		t.Fatalf("expected response, got nil")
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch")); got != 1 {
+		t.Fatalf("expected zero-hit counter == 1, got %v", got)
+	}
+	metric := &dto.Metric{}
+	obs := metrics.RetrieverLatencySeconds.WithLabelValues("redissearch")
+	hist, ok := obs.(prometheus.Metric)
+	if !ok {
+		t.Fatalf("latency observer does not implement prometheus.Metric")
+	}
+	if err := hist.Write(metric); err != nil {
+		t.Fatalf("write histogram: %v", err)
+	}
+	if count := metric.GetHistogram().GetSampleCount(); count != 1 {
+		t.Fatalf("expected latency sample count 1, got %d", count)
 	}
 }
 

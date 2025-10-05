@@ -35,6 +35,7 @@ GitHub
 GitHub
 .
 Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the LLM consumes only the most relevant slices. A cross-encoder reranker (`RERANK_ENABLE=1`) sharpens the shortlist when energy budgets allow, while refinement keeps energy-aware fallbacks to Y-only mode when budgets tighten.
+- **Fail-safe retrieval chain** – Queries try Warp-Core first, then Memvid, then RediSearch keyword indices so results never come back empty while Warp-Core matures. Vector ANN becomes the default in Q4 once recall/regression gates pass; lexical and Parquet backups remain available for verification.
 - **Web research augmentation** – A lightweight Brave Search + SearxNG pipeline feeds fresh web context into Warp-Core. The MVP ships sentence-level focus packs, robots-aware fetching, citation metadata, and planner tooling so agents can request `web.research` context without manual glue code. This keeps Fluxibri competitive on newsier prompts while staying vendor-agnostic.
 
 - **Voice-first experience** – Speakeasy-powered STT/TTS pipes now ship in-tree (`pkg/voice`, `pkg/voicesvc`, `pkg/voiceworker`). CLI and kiosk flows must remain usable offline, with WebRTC and local decode fallback tested on low-power hardware. Next milestone: an optional “voice autopilot” loop that forwards STT results to the orchestrator and streams TTS replies automatically for kiosk demos.
@@ -264,6 +265,12 @@ GitHub
 Compaction: Over time, some vectors may become stale or deleted. A weekly compaction job reclaims space by removing unused video frames and rebalancing the √N index tree
 GitHub
 . This keeps query performance optimal and storage bloat in check.
+Incremental ingest: Retriever start-up first validates the primary index checksum, then loads only deltas (added/changed documents) so `fluxibri up` remains fast. Deleted files are pruned, and a clean snapshot is written once the delta merge succeeds so rollback is instantaneous if corruption is detected.
+Guarded fallback: If checksum verification fails or decoding errors surface, the orchestrator automatically switches to the Parquet/RediSearch backup while a background rebuild runs, guaranteeing users still receive answers.
+
+Query optimisation & multilingual coverage: Short-term we keep the translator fallback for non-English queries, but the roadmap replaces it with lightweight language detection plus multilingual embeddings. The retriever experiments with HyDE-style hypothetical documents, synonym expansion, and role-specific prompt rewrites so semantic recall improves before reranking. These augmentations run behind feature flags until recall@k targets are met.
+
+Observability: Retrieval exposes zero-hit counters, backend latency histograms, and recall estimators so dashboards can track Warp-Core, Memvid, and RediSearch in real time. Regression tests enforce minimum recall thresholds before releases promote Warp-Core to primary.
 Quality Tiers & Modes: Warp-Core supports multiple retrieval “fidelity” modes, which the system can switch between:
 Y-Only Mode (Standard): By default, only the Y channel is used for retrieval. This mode is extremely efficient and, as long as the recall loss stays ≤2%, provides high-quality results
 GitHub
@@ -463,6 +470,7 @@ GitHub
 . The goal is to run benchmarks weekly and track trends. Any regression in core metrics (accuracy or efficiency dropping below targets) will block releases until fixed
 GitHub
 . This ensures that as we add features like Warp-Core, we maintain or improve the key KPIs over time.
+Retrieval benchmarks target BEIR/MS MARCO/NQ with recall@k ≥ 0.85, MRR tracking, and nightly regression sweeps. Generative quality pulls from HotpotQA and curated chat transcripts with exact-match, ROUGE/BERTScore, and spot audits for hallucinations. Seeds stay fixed so comparisons remain reproducible, and releases gate on both accuracy and P90 latency/Tokens·Joule budgets.
 Agent scenario harness: alongside the QA suite, engineering operates a mirrored WebArena/VisualWebArena environment (offline data snapshot) to score real web/tool tasks. Required metrics: success rate, average/median step count, p95 end-to-end latency, hallucination rate (critic vs. evidence), and citation coverage. Baseline collection happens before enabling the critic loop; regressions greater than 5% in success rate or 20% in latency trigger an immediate investigation gate before release.
 10. Security & Privacy
 Security is paramount for a local AI platform, and privacy is a key selling point of Fluxibri. The system is designed to minimize data exposure and follow best practices:
@@ -479,6 +487,7 @@ GitHub
 . We define a lifecycle for secrets: how they are generated, rotated, and revoked. Backups of secret stores (if any) are encrypted and tested periodically for recoverability
 GitHub
 .
+Secure defaults: Local `fluxibri up` runs generate strong Redis credentials automatically, bind services to localhost, and discourage manual `docker compose` usage. Production guides walk through enabling TLS/mTLS for every gRPC hop, storing certificates via environment variables, and deploying over VPN (WireGuard/Tailscale) when nodes span networks.
 Mutual TLS & Auth: Internal services (like the Redis message broker) require authentication. For example, Redis 6+ will be run with TLS and a client certificate trust requirement
 GitHub
 . Only Fluxibri processes with the correct client cert can connect. Likewise, any inter-node gRPC uses mutual TLS with certificates – separate ones for dev vs prod environments

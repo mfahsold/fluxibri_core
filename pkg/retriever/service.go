@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	json "github.com/goccy/go-json"
 
@@ -23,6 +24,7 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
@@ -179,12 +181,19 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 			topK = 5
 		}
 	}
+	backendName := s.backend.Name()
+	start := time.Now()
 	res, err := s.backend.Search(req.GetQueryText(), topK)
+	metrics.RetrieverLatencySeconds.WithLabelValues(backendName).Observe(time.Since(start).Seconds())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if res == nil {
+		metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
 		return &pb.RetrievalResponse{}, nil
+	}
+	if len(res.Documents) == 0 {
+		metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
 	}
 	return &pb.RetrievalResponse{Results: res.Documents, Energy: res.Energy}, nil
 }

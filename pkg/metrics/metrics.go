@@ -185,6 +185,17 @@ var (
 		Help: "Number of documents stored in the web research archive",
 	})
 
+	RetrieverZeroHits = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "retriever_zero_results_total",
+		Help: "Count of retrieval requests that returned zero documents",
+	}, []string{"backend"})
+
+	RetrieverLatencySeconds = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "retriever_latency_seconds",
+		Help:    "Latency of retrieval requests grouped by backend",
+		Buckets: []float64{0.0025, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2},
+	}, []string{"backend"})
+
 	LLMTokenRate = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "llm_generation_tokens_per_second",
 		Help:    "Observed tokens per second reported by the backend",
@@ -649,6 +660,8 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WebResearchProviderQuota,
 			WebResearchCacheHits,
 			WebResearchArchiveDocs,
+			RetrieverZeroHits,
+			RetrieverLatencySeconds,
 			WebResearchGuardrailBlocks,
 			LLMTokenRate,
 			LLMGenerationLatency,

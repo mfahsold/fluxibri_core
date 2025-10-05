@@ -31,7 +31,7 @@ type monitorModel struct {
 	interval time.Duration
 
 	// cached clients
-	redisClient   *redis.Client
+	redisClient   redisPinger
 	redisAddr     string
 	retrConn      *grpc.ClientConn
 	retrHealth    healthpb.HealthClient
@@ -40,6 +40,10 @@ type monitorModel struct {
 	orchClient    pb.LLMServiceClient
 	orchAddrCache string
 	orchNodes     pb.NodeRegistryClient
+
+	redisFactory redisFactoryFunc
+	retrFactory  retrFactoryFunc
+	orchFactory  orchFactoryFunc
 
 	// results
 	redisOK   bool
@@ -60,10 +64,56 @@ var monitorDialOpts = grpcutil.DefaultDialOptions(nil, grpc.WithKeepaliveParams(
 
 type tickMsg struct{}
 
+type redisPinger interface {
+	Ping(ctx context.Context) error
+	Close() error
+}
+
+type redisFactoryFunc func(addr string) (redisPinger, error)
+type retrFactoryFunc func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error)
+type orchFactoryFunc func(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error)
+
+type redisClientWrapper struct{ client *redis.Client }
+
+func (r *redisClientWrapper) Ping(ctx context.Context) error { return r.client.Ping(ctx).Err() }
+
+func (r *redisClientWrapper) Close() error { return r.client.Close() }
+
+func defaultRedisFactory(addr string) (redisPinger, error) {
+	return &redisClientWrapper{client: redis.NewClient(&redis.Options{
+		Addr:        addr,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    5,
+		PoolTimeout: config.RedisPoolTimeout(),
+	})}, nil
+}
+
+func defaultRetrieverFactory(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error) {
+	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if err != nil {
+		return nil, nil, err
+	}
+	return healthpb.NewHealthClient(conn), conn, nil
+}
+
+func defaultOrchestratorFactory(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return pb.NewLLMServiceClient(conn), pb.NewNodeRegistryClient(conn), conn, nil
+}
+
 func newMonitorModel() *monitorModel {
 	sp := spinner.New()
 	sp.Spinner = spinner.MiniDot
-	return &monitorModel{spin: sp, interval: 3 * time.Second}
+	return &monitorModel{
+		spin:         sp,
+		interval:     3 * time.Second,
+		redisFactory: defaultRedisFactory,
+		retrFactory:  defaultRetrieverFactory,
+		orchFactory:  defaultOrchestratorFactory,
+	}
 }
 
 func (m *monitorModel) Init() tea.Cmd {
@@ -156,7 +206,7 @@ func (m *monitorModel) checkOnce() {
 	if rdb == nil {
 		m.redisOK = false
 		m.redisErr = "redis client unavailable"
-	} else if err := rdb.Ping(ctx).Err(); err != nil {
+	} else if err := rdb.Ping(ctx); err != nil {
 		m.redisOK = false
 		m.redisErr = err.Error()
 		m.resetRedisClient()
@@ -247,7 +297,7 @@ func (m *monitorModel) checkOnce() {
 	}
 }
 
-func (m *monitorModel) ensureRedisClient() *redis.Client {
+func (m *monitorModel) ensureRedisClient() redisPinger {
 	addr := config.RedisAddr()
 	if m.redisClient != nil && m.redisAddr == addr {
 		return m.redisClient
@@ -256,12 +306,15 @@ func (m *monitorModel) ensureRedisClient() *redis.Client {
 		_ = m.redisClient.Close()
 	}
 	m.redisAddr = addr
-	m.redisClient = redis.NewClient(&redis.Options{
-		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
-		PoolSize:    5,
-		PoolTimeout: config.RedisPoolTimeout(),
-	})
+	if m.redisFactory == nil {
+		m.redisFactory = defaultRedisFactory
+	}
+	client, err := m.redisFactory(addr)
+	if err != nil {
+		m.redisClient = nil
+		return nil
+	}
+	m.redisClient = client
 	return m.redisClient
 }
 
@@ -283,13 +336,16 @@ func (m *monitorModel) ensureRetrieverClient(addr string) (healthpb.HealthClient
 	m.resetRetrieverClient()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if m.retrFactory == nil {
+		m.retrFactory = defaultRetrieverFactory
+	}
+	client, conn, err := m.retrFactory(ctx, addr)
 	if err != nil {
 		return nil, err
 	}
 	m.retrConn = conn
 	m.retrAddrCache = addr
-	m.retrHealth = healthpb.NewHealthClient(conn)
+	m.retrHealth = client
 	return m.retrHealth, nil
 }
 
@@ -312,13 +368,19 @@ func (m *monitorModel) ensureOrchestratorClient(addr string) (pb.LLMServiceClien
 	m.resetOrchestratorClient()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
+	if m.orchFactory == nil {
+		m.orchFactory = defaultOrchestratorFactory
+	}
+	client, nodes, conn, err := m.orchFactory(ctx, addr)
 	if err != nil {
 		return nil, err
 	}
 	m.orchConn = conn
 	m.orchAddrCache = addr
-	m.orchClient = pb.NewLLMServiceClient(conn)
+	m.orchClient = client
+	if nodes != nil {
+		m.orchNodes = nodes
+	}
 	return m.orchClient, nil
 }
 
