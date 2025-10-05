@@ -1,2 +1,0 @@
-Keep your hummingbird's wings warm: run context_builder once and store your models locally.
-These tips help you keep Fluxibri responsive.

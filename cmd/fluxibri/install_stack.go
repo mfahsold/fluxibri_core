@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	urlpkg "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,6 +40,18 @@ func waitTCP(addr string, timeout time.Duration) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 	return fmt.Errorf("%s not reachable after %s", addr, timeout)
+}
+
+func buildRedisURL(host string, port int, password string) string {
+	u := &urlpkg.URL{
+		Scheme: "redis",
+		Host:   fmt.Sprintf("%s:%d", host, port),
+		Path:   "/0",
+	}
+	if password != "" {
+		u.User = urlpkg.UserPassword("", password)
+	}
+	return u.String()
 }
 
 func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool, stdout, stderr io.Writer) error {
@@ -167,12 +180,24 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 
 	// Override service addresses for container networking (DNS names instead of localhost)
-	runtimeEnv["REDIS_URL"] = "redis://redis:6379/0"
+	// Compose services connect to Redis inside the network; embed password when set
+	redisPassword := runtimeEnv["REDIS_PASSWORD"]
+	if redisPassword == "" {
+		redisPassword = os.Getenv("REDIS_PASSWORD")
+		if redisPassword == "" {
+			redisPassword = viper.GetString("REDIS_PASSWORD")
+		}
+	}
+	runtimeEnv["REDIS_URL"] = buildRedisURL("redis", 6379, redisPassword)
 	runtimeEnv["REDIS_HOST"] = "redis"
 	runtimeEnv["ORCHESTRATOR_ADDR"] = "orchestrator:9000"
 	runtimeEnv["RETRIEVER_ADDR"] = "retriever:9001"
 	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
 	runtimeEnv["LLAMA_SERVER_ENDPOINT"] = "http://llama_server:8080"
+
+	if strings.TrimSpace(runtimeEnv["GRPC_CERT_FILE"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) == "" {
+		runtimeEnv["WORKER_INSECURE"] = "1"
+	}
 
 	// Write env file
 	envFile := filepath.Join("deploy", "compose", ".env.runtime")
@@ -235,7 +260,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
 	env = append(env, "MODEL_CACHE=")
 	// Force container-friendly endpoints so compose services use in-cluster DNS instead of host overrides
-	env = append(env, "REDIS_URL=redis://redis:6379/0", "REDIS_HOST=redis", "REDIS_RS_HOST=redis")
+	env = append(env, "REDIS_URL="+buildRedisURL("redis", 6379, redisPassword), "REDIS_HOST=redis", "REDIS_RS_HOST=redis")
+	if runtimeEnv["WORKER_INSECURE"] == "1" {
+		env = append(env, "WORKER_INSECURE=1")
+	}
 	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:8080")
 	env = append(env, "ORCHESTRATOR_ADDR=orchestrator:9000")
 	env = append(env, "RETRIEVER_ADDR=retriever:9001")
@@ -315,7 +343,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 		if host != "" {
 			if os.Getenv("REDIS_URL") == "" {
-				env = append(env, "REDIS_URL=redis://"+host+":6379/0")
+				env = append(env, "REDIS_URL="+buildRedisURL(host, 6379, redisPassword))
 			}
 			if os.Getenv("LLAMA_SERVER_ENDPOINT") == "" {
 				env = append(env, "LLAMA_SERVER_ENDPOINT=http://"+host+":8080")
@@ -583,6 +611,7 @@ func rolloutWait(kindName string, timeout time.Duration, stdout, stderr io.Write
 }
 
 func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool, role, controller, platforms string) (err error) {
+	platforms = normalizeStackPlatforms(platforms)
 	logger, logErr := workspace.NewOperationLoggerWithTime("cli", "install_stack", time.Now())
 	if logErr != nil {
 		fmt.Fprintf(os.Stderr, "⚠️  install stack log disabled: %v\n", logErr)
@@ -590,16 +619,17 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	logger.WriteHeader("fluxibri install stack", versionString())
 	defer func() {
 		logger.LogJSON(map[string]any{
-			"type":    "cli_install_stack_exit",
-			"ts":      time.Now().Format(time.RFC3339Nano),
-			"ok":      err == nil,
-			"error":   errorString(err),
-			"mode":    mode,
-			"role":    role,
-			"build":   doBuild,
-			"push":    doPush,
-			"compose": doCompose,
-			"k3s":     doK3s,
+			"type":      "cli_install_stack_exit",
+			"ts":        time.Now().Format(time.RFC3339Nano),
+			"ok":        err == nil,
+			"error":     errorString(err),
+			"mode":      mode,
+			"role":      role,
+			"build":     doBuild,
+			"push":      doPush,
+			"compose":   doCompose,
+			"k3s":       doK3s,
+			"platforms": platforms,
 		})
 		_ = logger.Close()
 	}()
@@ -684,9 +714,6 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}
 			// Ensure llama library exists locally (best-effort)
 			_ = buildLlamaIfMissing(verbose)
-			if platforms == "" {
-				platforms = "linux/amd64"
-			}
 			if err := withBuilderWriters(logger.Stdout(), logger.Stderr(), func() error {
 				return builderpkg.Build("llmbuilder", platforms, true, verbose)
 			}); err != nil {
@@ -709,12 +736,17 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if verbose {
 				logger.Println("[up] Seeding retrieval index into Redis …")
 			}
-			seed := execCommand("go", "run", "./cmd/context_builder", "-redis")
-			seed.Env = os.Environ()
-			// Keep these short to avoid delaying startup if docs push is slow
-			seed.Stdout = logger.Stdout()
-			seed.Stderr = logger.Stderr()
-			_ = seed.Run()
+			seedEnv := []string{"CTX_ONESHOT=1", "CTX_INCREMENTAL=1"}
+			if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(os.Getenv("CTX_STORE"), "warp") {
+				seedEnv = append(seedEnv, "CTX_BUILD_WARP=1")
+			}
+			if logPath, err := startContextBuilderAsync(seedEnv, "-redis"); err == nil {
+				logger.Printf("[up] Context ingest running in background (logs: %s)\n", logPath)
+			} else if errors.Is(err, errContextIngestRunning) {
+				logger.Println("[up] Context ingest already in progress; skipping")
+			} else {
+				logger.Printf("[up] Context ingest start failed: %v\n", err)
+			}
 
 			// Basic API smoke test
 			if verbose {
@@ -792,6 +824,7 @@ func newInstallStackCmd() *cobra.Command {
 		Use:   "stack",
 		Short: "Consolidated build + runtime installer (docker|k3s)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			platforms = normalizeStackPlatforms(platforms)
 			return runInstallStack(mode, build, push, compose, k3s, verbose, role, controller, platforms)
 		},
 	}
@@ -803,6 +836,6 @@ func newInstallStackCmd() *cobra.Command {
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 	cmd.Flags().StringVar(&role, "role", "single", "node role: single|controller|workers")
 	cmd.Flags().StringVar(&controller, "controller", "", "controller host or Tailscale IP (workers role)")
-	cmd.Flags().StringVar(&platforms, "platform", "linux/amd64", "build platforms, comma-separated (e.g., linux/amd64,linux/arm64)")
+	cmd.Flags().StringVar(&platforms, "platform", hostStackPlatform(), "build platforms, comma-separated (host platform is always included)")
 	return cmd
 }

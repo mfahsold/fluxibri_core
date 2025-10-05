@@ -227,10 +227,11 @@ func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string,
 		return defRole, defCtl, defPlats, m.energy, err
 	}
 	if out, ok := res.(qwizModel); ok {
+		plats := normalizeStackPlatforms(out.platforms)
 		if out.step != qwizConfirm {
-			return defRole, defCtl, defPlats, m.energy, nil
+			return defRole, defCtl, plats, m.energy, nil
 		}
-		return out.role, out.controller, out.platforms, out.energy, nil
+		return out.role, out.controller, plats, out.energy, nil
 	}
 	return defRole, defCtl, defPlats, m.energy, nil
 }

@@ -26,6 +26,7 @@ func runBuild(builderName, platform string, registry bool, verbose bool) (err er
 		fmt.Fprintf(os.Stderr, "⚠️  build log disabled: %v\n", logErr)
 	}
 	logger.WriteHeader("fluxibri build", versionString())
+	platform = normalizeStackPlatforms(platform)
 	logger.LogJSON(map[string]any{
 		"type":     "cli_build_start",
 		"ts":       logger.StartedAt().Format(time.RFC3339Nano),
@@ -76,7 +77,7 @@ func buildCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&builderName, "builder", "llmbuilder", "buildx builder name")
-	cmd.Flags().StringVarP(&platform, "platform", "p", "linux/amd64", "target platform")
+	cmd.Flags().StringVarP(&platform, "platform", "p", hostStackPlatform(), "target platform (host platform is always included)")
 	cmd.Flags().BoolVar(&noRegistry, "no-registry", false, "skip starting local registry")
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 
@@ -91,9 +92,7 @@ func buildCmd() *cobra.Command {
 				Builder, Platform string
 				Registry, Verbose bool
 			}
-			if schedPlatform == "" {
-				schedPlatform = "linux/amd64"
-			}
+			schedPlatform = normalizeStackPlatforms(schedPlatform)
 			body, _ := json.Marshal(req{Builder: builderName, Platform: schedPlatform, Registry: schedRegistry, Verbose: schedVerbose})
 			if coordAddr == "" {
 				coordAddr = "http://localhost:8088"
@@ -120,7 +119,7 @@ func buildCmd() *cobra.Command {
 		}}
 	schedule.Flags().StringVar(&coordAddr, "addr", os.Getenv("BUILD_COORDINATOR_ADDR"), "coordinator address (http)")
 	schedule.Flags().StringVarP(&builderName, "builder", "b", "llmbuilder", "builder name on coordinator")
-	schedule.Flags().StringVarP(&schedPlatform, "platform", "p", "linux/amd64", "comma-separated platforms")
+	schedule.Flags().StringVarP(&schedPlatform, "platform", "p", hostStackPlatform(), "comma-separated platforms (host platform is always included)")
 	schedule.Flags().BoolVar(&schedRegistry, "registry", true, "use registry for build")
 	schedule.Flags().BoolVarP(&schedVerbose, "verbose", "v", false, "verbose output on coordinator")
 	cmd.AddCommand(schedule)

@@ -67,6 +67,8 @@ services:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
         - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: worker_small
+    env_file:
+      - ../../.env
     depends_on:
       redis:
         condition: service_started
@@ -94,6 +96,8 @@ services:
         condition: service_started
       orchestrator:
         condition: service_started
+    env_file:
+      - ../../.env
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - ORCHESTRATOR_HOST=orchestrator
@@ -103,7 +107,6 @@ services:
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
-    command: ["--insecure"]
 
   orchestrator:
     profiles: ["controller", "single"]
@@ -114,6 +117,10 @@ services:
     container_name: orchestrator
     env_file:
       - ../../.env
+    command:
+      - "--tls-cert=/app/certs/orchestrator.crt"
+      - "--tls-key=/app/certs/orchestrator.key"
+      - "--client-ca=/app/certs/ca.crt"
     environment:
       - PYTHONUNBUFFERED=1
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
@@ -151,6 +158,8 @@ services:
         condition: service_started
     ports:
       - "8100:8100"
+    volumes:
+      - ../../certs:/app/certs:ro
 
   worker_big:
     profiles: ["workers", "single"]
@@ -182,7 +191,6 @@ services:
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
-    command: ["--insecure"]
 
   retriever:
     profiles: ["controller", "single"]

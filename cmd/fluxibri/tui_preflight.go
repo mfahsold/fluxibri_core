@@ -86,6 +86,7 @@ func runQuickUpAction(nonInteractive bool, verbose bool, role, controller, platf
 	if platforms == "" {
 		platforms = os.Getenv("FLUXIBRI_PLATFORMS")
 	}
+	platforms = normalizeStackPlatforms(platforms)
 
 	if nonInteractive || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return role, controller, platforms, runQuickUp(verbose, role, controller, platforms)
@@ -95,6 +96,7 @@ func runQuickUpAction(nonInteractive bool, verbose bool, role, controller, platf
 		role, controller, platforms = r, c, p
 		applyEnergyMode(em)
 	}
+	platforms = normalizeStackPlatforms(platforms)
 	if err := runQuickUpTUI(role, controller, platforms); err != nil {
 		return role, controller, platforms, err
 	}

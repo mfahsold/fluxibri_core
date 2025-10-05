@@ -1,12 +1,16 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-04
+updated: 2025-10-05
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- **Fix: Default Stack Builds Match Host Platform ⚙️** - Normalized platform inputs across builder, CLI, and Quick Up flows so the host architecture is always included before images are built or pulled, preventing missing-tag failures on ARM/Apple Silicon hosts during TUI startup. (pkg/builder/platforms.go, pkg/builder/build.go, pkg/builder/platforms_test.go, cmd/fluxibri/platforms.go, cmd/fluxibri/install_stack.go, cmd/fluxibri/main.go, cmd/fluxibri/build.go, cmd/fluxibri/tui_preflight.go, cmd/fluxibri/tui_quickup_wizard.go, cmd/build_coordinator/main.go) (Refs AGENTS.md)
+- **Fix: Faster Builder + Worker Tests ⚡️** - Added tunable poll intervals so `waitForRegistry` no longer hard-sleeps for whole seconds and tightened TTLs/pending checks in memorystore and simpleworker tests, cutting per-package runtime from seconds to milliseconds. (pkg/builder/build.go, pkg/builder/build_test.go, pkg/memorystore/store_test.go, pkg/simpleworker/simpleworker_test.go) (Refs AGENTS.md)
+- **Fix: Quick Up Respects Incremental Context Builds 🚀** - Wired Quick Up and install-stack seeding to run the context builder with `CTX_INCREMENTAL=1`, skip Warp/RAG ingest when no documents changed, and accept longer startup pings so the self-check doesn’t flap while background ingest is running. Local stacks now generate Redis URLs with embedded passwords and mark workers insecure when TLS is absent, so small/micro workers stay connected out-of-the-box. (cmd/context_builder/main.go, cmd/context_builder/main_test.go, cmd/fluxibri/context_builder_async.go, cmd/fluxibri/main.go, cmd/fluxibri/install_stack.go) (Refs AGENTS.md)
 
 - **Fix: Robust Backlog ROB-23/24/25 Improvements ✅** - Added 2 s per-call deadlines across worker registry helpers to prevent Redis stalls, enforced Content-Length verification with retry/truncate semantics in the GGUF downloader, and downgraded missing Docker Compose binaries to a one-time hint instead of surfacing raw exec errors. Backlog entries ROB-23, ROB-24, and ROB-25 are now marked complete. (pkg/workerregistry/workerregistry.go, pkg/modelpull/pull.go, cmd/fluxibri/main.go, docs/general/backlog.md) (Refs AGENTS.md)
 
