@@ -1,7 +1,7 @@
 ---
 title: Retriever Service
 summary: Provide context over gRPC using RediSearch, Memvid or Warp.
-updated: 2025-09-30
+updated: 2025-10-05
 ---
 
 *A humble hummingbird ushers us in.*
@@ -61,3 +61,7 @@ Work to add a `qdrant` backend is paused, so the stub simply returns `nil`. See 
 Vector search development will resume once Redis and memvid prove stable.
 
 **Takeaway:** phrase questions like the source text until vector search arrives.
+
+## Metrics
+
+Prometheus exposes `retriever_zero_results_total{backend}` whenever a request returns no documents and `retriever_latency_seconds{backend}` for end-to-end lookup latency. Watch both to catch recall regressions and slow backends during grading runs.

@@ -234,6 +234,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		args = append(args, "-f", override)
 	}
 	upArgs := append(append([]string(nil), args...), "up", "-d")
+	// Always pull latest images from registry and recreate containers to ensure we use newest builds
+	upArgs = append(upArgs, "--pull", "always", "--force-recreate")
 	if skipBuild {
 		upArgs = append(upArgs, "--no-build")
 	}
@@ -614,6 +616,84 @@ func rolloutWait(kindName string, timeout time.Duration, stdout, stderr io.Write
 	return c.Run()
 }
 
+// tagImagesAsLatest tags all built service images with :latest alias
+// so docker-compose defaults always use the newest build.
+// Since buildx bake pushes directly to the registry, we need to:
+// 1. Pull the image with the git-hash tag from registry
+// 2. Tag it locally as :latest
+// 3. Push the :latest tag back to registry
+func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
+	tag := os.Getenv("TAG")
+	if tag == "" || tag == "latest" {
+		// Already using latest or no tag set
+		return nil
+	}
+
+	registry := os.Getenv("REGISTRY")
+	if registry == "" {
+		registry = "localhost:5000"
+	}
+
+	services := []string{
+		"fluxibri-orchestrator",
+		"fluxibri-api_server",
+		"fluxibri-retriever",
+		"fluxibri-worker_small",
+		"fluxibri-worker_micro",
+		"fluxibri-worker_big",
+		"fluxibri-context_builder",
+		"fluxibri-energy_manager",
+		"fluxibri-latentreasoner",
+	}
+
+	for _, svc := range services {
+		srcImage := fmt.Sprintf("%s/%s:%s", registry, svc, tag)
+		dstImage := fmt.Sprintf("%s/%s:latest", registry, svc)
+
+		// Step 1: Pull the git-hash tagged image from registry
+		if verbose {
+			logger.Printf("[up] Pulling %s:%s from registry\n", svc, tag)
+		}
+		pullCmd := execCommand("docker", "pull", srcImage)
+		pullCmd.Stdout = io.Discard
+		pullCmd.Stderr = io.Discard
+		if err := pullCmd.Run(); err != nil {
+			// Image might not exist (e.g., optional services not built), skip
+			if verbose {
+				logger.Printf("[up] Skipping %s (not in registry): %v\n", svc, err)
+			}
+			continue
+		}
+
+		// Step 2: Tag locally as :latest
+		if verbose {
+			logger.Printf("[up] Tagging %s as :latest\n", svc)
+		}
+		tagCmd := execCommand("docker", "tag", srcImage, dstImage)
+		if err := tagCmd.Run(); err != nil {
+			logger.Printf("[up] Warning: Failed to tag %s as latest: %v\n", svc, err)
+			continue
+		}
+
+		// Step 3: Push :latest tag back to registry
+		if verbose {
+			logger.Printf("[up] Pushing %s:latest to registry\n", svc)
+		}
+		pushCmd := execCommand("docker", "push", dstImage)
+		pushCmd.Stdout = io.Discard
+		pushCmd.Stderr = io.Discard
+		if err := pushCmd.Run(); err != nil {
+			logger.Printf("[up] Warning: Failed to push %s:latest: %v\n", svc, err)
+			continue
+		}
+	}
+
+	if verbose {
+		logger.Println("[up] All images tagged and pushed as :latest")
+	}
+	return nil
+}
+
 func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose bool, role, controller, platforms string) (err error) {
 	platforms = normalizeStackPlatforms(platforms)
 	logger, logErr := workspace.NewOperationLoggerWithTime("cli", "install_stack", time.Now())
@@ -722,6 +802,11 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				return builderpkg.Build("llmbuilder", platforms, true, verbose)
 			}); err != nil {
 				return err
+			}
+			// Tag all built images as :latest so docker-compose defaults work
+			if err := tagImagesAsLatest(verbose, logger); err != nil {
+				logger.Printf("[up] Warning: Failed to tag images as :latest: %v\n", err)
+				// Don't fail the whole operation, just warn
 			}
 		}
 		if doCompose {

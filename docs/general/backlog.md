@@ -31,7 +31,7 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 ### 4. Documentation & QA
 - [ ] **DOC-12** (P0) — Regenerate `docs_index.json` during `devstack` (via `go run ./cmd/gen_doc_index`) and store embedded copy under `pkg/docsdata/`. Exit: make/tui workflows keep docs index current.
 - [ ] **DOC-01** (P1) — Sync `.env` variables with `docs/technical/guides/Environment.md` or auto-generate table. Exit: `make precommit` passes without skipping `check-env-docs`.
-- [ ] **TEST-02** (P0) — Inject mock clients into `tui_monitor` so unit tests cover Redis PING + orchestrator Ping flows without live infra.
+- [x] **TEST-02** (P0) — Inject mock clients into `tui_monitor` so unit tests cover Redis PING + orchestrator Ping flows without live infra.
 - [ ] **QUEUE-03** (P1) — Supervisory reclaim loop using `XPENDING`/`XINFO CONSUMERS`, Prometheus gauges for stalled jobs.
 
 ### 5. MVP Demo Readiness
@@ -41,7 +41,14 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [ ] **MVP-04** (P0) — Expand scheduler + Warp-Core regression tests (load balancing, recall accuracy) to cover edge cases called out in repo analysis. Exit: new tests in `pkg/orchestrator`/`pkg/warpstore` fail without fixes.
 - [ ] **MVP-05** (P1) — Capture edge-hardware performance baselines (Pi 4, Jetson) for Whisper, Warp-Core, LLM micro-tier. Exit: benchmarks recorded in `docs/technical/testing/` with energy and latency tables.
 - [ ] **MVP-06** (P1) — Publish a “Fluxibri on Raspberry Pi” deployment walkthrough with wiring, audio peripherals, and troubleshooting. Exit: guide linked from Quickstart and passes `check-front-matter`.
-- [ ] **MVP-07** (P1) — Author an AGPL compliance primer + enterprise FAQ clarifying open-core vs. commercial modules. Exit: new doc referenced from README licensing section.
+- [x] **MVP-07** (P1) — Author an AGPL compliance primer + enterprise FAQ clarifying open-core vs. commercial modules. Exit: new doc referenced from README licensing section.
+
+### 6. Retrieval & Warp-Core Hardening
+- [ ] **WARP-01** (P0) — Turn on Warp-Core ANN scoring as the default path, keep memvid/RediSearch fallbacks, and add regression tests that verify recall against the baseline corpus.
+- [ ] **WARP-02** (P0) — Finish GPU/Chroma refinement with Honey Badger gating (energy + confidence thresholds) and document the adaptive Y-only vs. Y+CbCr policy.
+- [ ] **WARP-03** (P1) — Land incremental ingest with checksum validation, auto-restore from index snapshots, and scheduled compaction for Memvid.
+- [ ] **WARP-04** (P1) — Prototype query augmentation (HyDE, synonym expansion, language detection) so the retriever reduces reliance on external translation and improves multilingual recall.
+- [x] **WARP-05** (P1) — Extend retrieval observability: emit zero-hit counters, recall estimators, and latency buckets per backend to feed the new regression dashboards.
 
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.
