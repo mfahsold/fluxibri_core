@@ -248,6 +248,9 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	if err := rdb.Del(context.Background(), "jobs.small").Err(); err != nil {
+		t.Fatalf("flush jobs.small: %v", err)
+	}
 	defer func() { _ = rdb.Close() }()
 
 	tdir := t.TempDir()
@@ -414,6 +417,9 @@ func TestGenerateForwardsOptions(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	if err := rdb.Del(context.Background(), "jobs.small").Err(); err != nil {
+		t.Fatalf("flush jobs.small: %v", err)
+	}
 	defer func() { _ = rdb.Close() }()
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))

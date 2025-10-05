@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/spf13/viper"
 	"golang.org/x/term"
 )
 
@@ -105,17 +106,17 @@ func runTUIPreflight() error {
 // role/controller/platform values so callers can persist them across loops.
 func runQuickUpAction(nonInteractive bool, verbose bool, role, controller, platforms string) (string, string, string, error) {
 	if role == "" {
-		role = os.Getenv("FLUXIBRI_ROLE")
+		role = viper.GetString("FLUXIBRI_ROLE")
 	}
 	if controller == "" {
-		controller = os.Getenv("FLUXIBRI_CONTROLLER")
+		controller = viper.GetString("FLUXIBRI_CONTROLLER")
 	}
 	if platforms == "" {
-		platforms = os.Getenv("FLUXIBRI_PLATFORMS")
+		platforms = viper.GetString("FLUXIBRI_PLATFORMS")
 	}
 	platforms = normalizeStackPlatforms(platforms)
 
-	if nonInteractive || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" || !term.IsTerminal(int(os.Stdout.Fd())) {
+	if nonInteractive || viper.GetString("FLUXIBRI_NONINTERACTIVE") == "1" || !term.IsTerminal(int(os.Stdout.Fd())) {
 		// For non-interactive mode (--quick, --non-interactive), always enable verbose output
 		// so users can see progress in the console
 		return role, controller, platforms, runQuickUp(true, nonInteractive, role, controller, platforms)

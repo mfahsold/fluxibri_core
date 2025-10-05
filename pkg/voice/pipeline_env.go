@@ -6,9 +6,10 @@ package voice
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 const (
@@ -39,7 +40,7 @@ func NewPipelineFromEnv() (*Pipeline, error) {
 		return nil, err
 	}
 	var sampleRate int
-	if v := os.Getenv("VOICE_SAMPLE_RATE"); v != "" {
+	if v := viper.GetString("VOICE_SAMPLE_RATE"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			sampleRate = n
 		} else {
@@ -47,7 +48,7 @@ func NewPipelineFromEnv() (*Pipeline, error) {
 		}
 	}
 	var channels int
-	if v := os.Getenv("VOICE_CHANNELS"); v != "" {
+	if v := viper.GetString("VOICE_CHANNELS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			channels = n
 		} else {
@@ -57,15 +58,16 @@ func NewPipelineFromEnv() (*Pipeline, error) {
 	cfg := PipelineConfig{
 		Transcriber:      transcriber,
 		Corrector:        corrector,
-		FFmpegPath:       os.Getenv("FFMPEG_BIN"),
+		FFmpegPath:       viper.GetString("FFMPEG_BIN"),
 		TargetSampleRate: sampleRate,
 		TargetChannels:   channels,
 	}
 	return NewPipeline(cfg)
 }
 
+// newTranscriberFromEnv selects the transcriber backend based on VOICE_STT_BACKEND.
 func newTranscriberFromEnv() (Transcriber, error) {
-	backend := strings.ToLower(strings.TrimSpace(os.Getenv(transcriberBackendEnv)))
+	backend := strings.ToLower(strings.TrimSpace(viper.GetString(transcriberBackendEnv)))
 	if backend == "" {
 		backend = backendWhisper
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -51,12 +52,12 @@ func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 }
 
 func embedClientCreds() (credentials.TransportCredentials, error) {
-	if isEnabled(os.Getenv("EMBED_INSECURE")) {
+	if isEnabled(viper.GetString("EMBED_INSECURE")) {
 		return insecure.NewCredentials(), nil
 	}
-	ca := strings.TrimSpace(os.Getenv("EMBED_CA_FILE"))
-	cert := strings.TrimSpace(os.Getenv("EMBED_TLS_CERT"))
-	key := strings.TrimSpace(os.Getenv("EMBED_TLS_KEY"))
+	ca := strings.TrimSpace(viper.GetString("EMBED_CA_FILE"))
+	cert := strings.TrimSpace(viper.GetString("EMBED_TLS_CERT"))
+	key := strings.TrimSpace(viper.GetString("EMBED_TLS_KEY"))
 
 	if ca == "" && cert == "" && key == "" {
 		return insecure.NewCredentials(), nil

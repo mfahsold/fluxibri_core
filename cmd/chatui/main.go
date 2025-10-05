@@ -18,6 +18,7 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/spf13/viper"
 )
 
 // Simple Bubble Tea chat that talks to Fluxibri's OpenAI-compatible API endpoint
@@ -47,11 +48,7 @@ func newModel() chatModel {
 	vp.KeyMap.PageUp.SetEnabled(false)
 	vp.KeyMap.PageDown.SetEnabled(false)
 
-	api := os.Getenv("OPENAI_API_BASE")
-	if api == "" {
-		api = "http://127.0.0.1:8100/v1"
-	}
-	m := chatModel{vp: vp, input: in, apiURL: strings.TrimRight(api, "/")}
+	m := chatModel{vp: vp, input: in}
 	m.append(heading("Fluxibri Chat TUI\n\n"))
 	return m
 }
@@ -154,7 +151,7 @@ func (m chatModel) beginStreamCmd(user string) tea.Cmd {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		// Optional: some clients require a key; server ignores it
-		if k := os.Getenv("OPENAI_API_KEY"); k != "" {
+		if k := viper.GetString("OPENAI_API_KEY"); k != "" {
 			req.Header.Set("Authorization", "Bearer "+k)
 		}
 		client := &http.Client{Timeout: 0}
@@ -230,7 +227,7 @@ func ioReadAllLimit(r io.Reader, n int64) ([]byte, error) {
 
 func main() {
 	// Allow debugging of the TUI if requested
-	if os.Getenv("FLUXIBRI_TUI_DEBUG") == "1" || os.Getenv("DEBUG") != "" {
+	if viper.GetString("FLUXIBRI_TUI_DEBUG") == "1" || viper.GetString("DEBUG") != "" {
 		_ = os.MkdirAll("logs", 0o755)
 		if f, err := tea.LogToFile("logs/chatui_debug.log", "debug"); err == nil {
 			defer f.Close()
@@ -238,7 +235,7 @@ func main() {
 	}
 	m := newModel()
 	opts := []tea.ProgramOption{}
-	if os.Getenv("FLUXIBRI_TUI_NO_ALTSCREEN") != "1" {
+	if viper.GetString("FLUXIBRI_TUI_NO_ALTSCREEN") != "1" {
 		opts = append(opts, tea.WithAltScreen())
 	}
 	if _, err := tea.NewProgram(m, opts...).Run(); err != nil {

@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 // CTXPersistPath returns the JSON snapshot path for the context builder index.
 // Defaults to context_builder/index.json when CTX_PERSIST_PATH is unset.
 func CTXPersistPath() string {
-	if v := strings.TrimSpace(os.Getenv("CTX_PERSIST_PATH")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("CTX_PERSIST_PATH")); v != "" {
 		return v
 	}
 	return getString("CTX_PERSIST_PATH", filepath.Join("context_builder", "index.json"))
@@ -25,13 +27,13 @@ func CTXPersistPath() string {
 // .warp.gob. When CTX_PERSIST_PATH lacks an extension, the metadata is placed
 // under context_builder/documents/warp.gob for backwards compatibility.
 func WarpMetadataPath() string {
-	if v := strings.TrimSpace(os.Getenv("WARP_STORE_PATH")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("WARP_STORE_PATH")); v != "" {
 		return v
 	}
 	if v := strings.TrimSpace(getString("WARP_STORE_PATH", "")); v != "" {
 		return v
 	}
-	if v := strings.TrimSpace(os.Getenv("WARP_PATH")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("WARP_PATH")); v != "" {
 		return v
 	}
 	if v := strings.TrimSpace(getString("WARP_PATH", "")); v != "" {
@@ -48,7 +50,7 @@ func WarpMetadataPath() string {
 // EnsureWarpEnv exports commonly used Warp-Core paths so downstream binaries
 // and scripts have a consistent view without recomputing them.
 func EnsureWarpEnv() {
-	meta := strings.TrimSpace(os.Getenv("WARP_STORE_PATH"))
+	meta := strings.TrimSpace(viper.GetString("WARP_STORE_PATH"))
 	if meta == "" {
 		meta = WarpMetadataPath()
 		if meta != "" {
@@ -70,7 +72,7 @@ func EnsureWarpEnv() {
 		"WARP_Y_INDEX_PATH": base + ".warp.y.bin",
 	}
 	for key, value := range candidates {
-		if strings.TrimSpace(os.Getenv(key)) == "" {
+		if strings.TrimSpace(viper.GetString(key)) == "" {
 			_ = os.Setenv(key, value)
 		}
 	}

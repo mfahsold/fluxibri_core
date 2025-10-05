@@ -17,36 +17,18 @@ import (
 
 // StartFromEnv configures OpenTelemetry tracing using environment variables.
 // The returned shutdown function terminates the tracer provider.
-func StartFromEnv() (func(context.Context) error, error) {
-	opts := []otlptracehttp.Option{}
-	if ep := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"); ep != "" {
-		opts = append(opts, otlptracehttp.WithEndpoint(ep))
-	}
-	if os.Getenv("OTEL_EXPORTER_OTLP_INSECURE") != "" {
-		opts = append(opts, otlptracehttp.WithInsecure())
-	}
-
-	exp, err := otlptracehttp.New(context.Background(), opts...)
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := resource.Merge(
-		resource.Default(),
-		resource.NewWithAttributes(
-			semconv.SchemaURL,
-			semconv.ServiceName(os.Getenv("OTEL_SERVICE_NAME")),
-		),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	tp := trace.NewTracerProvider(
-		trace.WithBatcher(exp),
-		trace.WithResource(res),
-	)
-	otel.SetTracerProvider(tp)
-
-	return tp.Shutdown, nil
-}
+func InitTracing(serviceName string) (func(context.Context) error, error) {
+	if ep := viper.GetString("OTEL_EXPORTER_OTLP_ENDPOINT"); ep != "" {
+		opts := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(ep)}
+		if viper.GetString("OTEL_EXPORTER_OTLP_INSECURE") != "" {
+			opts = append(opts, otlptracegrpc.WithInsecure())
+		} else {
+			opts = append(opts, otlptracegrpc.WithTLSCredentials(insecure.NewCredentials()))
+		}
+		exporter, err := otlptracegrpc.New(context.Background(), opts...)
+		if err != nil {
+			return nil, fmt.Errorf("otel: failed to create trace exporter: %w", err)
+		}
+		res, err := resource.New(context.Background(),
+			resource.WithAttributes(
+				semconv.ServiceName(viper.GetString("OTEL_SERVICE_NAME")),

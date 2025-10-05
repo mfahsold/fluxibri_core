@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/spf13/viper"
 	"golang.org/x/term"
 )
 
@@ -120,7 +121,7 @@ func runCheck(strict, verbose bool) error {
 		}
 	}
 	checkModel("SMALL_MODEL_PATH")
-	if os.Getenv("BIG_MODEL_PATH") != "" {
+	if viper.GetString("BIG_MODEL_PATH") != "" {
 		checkModel("BIG_MODEL_PATH")
 	}
 
@@ -151,7 +152,7 @@ func runCheck(strict, verbose bool) error {
 	if missing {
 		fmt.Fprintln(os.Stderr, "⚠️  prerequisites missing")
 		// Avoid interactive prompts when FLUXIBRI_NONINTERACTIVE=1 is set (e.g., quick tests/CI).
-		if term.IsTerminal(int(os.Stdin.Fd())) && os.Getenv("FLUXIBRI_NONINTERACTIVE") == "" {
+		if term.IsTerminal(int(os.Stdin.Fd())) && viper.GetString("FLUXIBRI_NONINTERACTIVE") == "" {
 			if askYes("Run 'fluxibri install --yes' now? [y/N] ") {
 				args := []string{os.Args[0], "install", "--yes"}
 				if verbose {
