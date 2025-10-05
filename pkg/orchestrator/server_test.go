@@ -447,12 +447,20 @@ func TestGenerateForwardsOptions(t *testing.T) {
 		for time.Now().Before(deadline) {
 			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
 			if err == nil && len(entries) > 0 {
-				val, _ := entries[0].Values["data"].(string)
+				var payload string
+				switch raw := entries[0].Values["data"].(type) {
+				case string:
+					payload = raw
+				case []byte:
+					payload = string(raw)
+				default:
+					payload = ""
+				}
 				var q queuedJob
-				if json.Unmarshal([]byte(val), &q) == nil {
+				if payload != "" && json.Unmarshal([]byte(payload), &q) == nil {
 					jobCh <- q
-					payload, _ := json.Marshal(map[string]string{"output": "ok"})
-					rdb.RPush(context.Background(), "result:"+q.JobID, string(payload))
+					respPayload, _ := json.Marshal(map[string]string{"output": "ok"})
+					rdb.RPush(context.Background(), "result:"+q.JobID, string(respPayload))
 				}
 				return
 			}
@@ -522,12 +530,20 @@ func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
 		for time.Now().Before(deadline) {
 			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
 			if err == nil && len(entries) > 0 {
-				val, _ := entries[0].Values["data"].(string)
+				var payload string
+				switch raw := entries[0].Values["data"].(type) {
+				case string:
+					payload = raw
+				case []byte:
+					payload = string(raw)
+				default:
+					payload = ""
+				}
 				var q queuedJob
-				if json.Unmarshal([]byte(val), &q) == nil {
+				if payload != "" && json.Unmarshal([]byte(payload), &q) == nil {
 					jobCh <- q
-					payload, _ := json.Marshal(map[string]string{"output": "short"})
-					rdb.RPush(context.Background(), "result:"+q.JobID, string(payload))
+					respPayload, _ := json.Marshal(map[string]string{"output": "short"})
+					rdb.RPush(context.Background(), "result:"+q.JobID, string(respPayload))
 				}
 				return
 			}
@@ -733,5 +749,36 @@ func TestNewServerCredsEnv(t *testing.T) {
 	srv.Close()
 	if err := reg.Close(); err != nil {
 		t.Fatalf("registry close: %v", err)
+	}
+}
+func TestRecordFallbackTelemetry(t *testing.T) {
+	dst := make(map[string]any)
+	hint := &pb.EnergyHint{
+		FallbackUsed: true,
+		Fallbacks: []*pb.FallbackTrace{
+			{From: "warp-core", To: "memvid", Reason: "zero_results"},
+			{From: "memvid", To: "redissearch", Reason: "health"},
+		},
+	}
+	recordFallbackTelemetry(dst, hint)
+	if v, ok := dst["warp_fallback_used"].(bool); !ok || !v {
+		t.Fatalf("expected warp_fallback_used true, got %#v", dst["warp_fallback_used"])
+	}
+	chain, ok := dst["warp_fallback_chain"].(string)
+	if !ok || !strings.Contains(chain, "warp-core→memvid") || !strings.Contains(chain, "memvid→redissearch") {
+		t.Fatalf("unexpected chain %q", chain)
+	}
+	reasons, ok := dst["warp_fallback_reasons"].(string)
+	if !ok || !strings.Contains(reasons, "zero_results") || !strings.Contains(reasons, "health") {
+		t.Fatalf("unexpected reasons %q", reasons)
+	}
+}
+
+func TestRecordFallbackTelemetryIgnoresEmpty(t *testing.T) {
+	recordFallbackTelemetry(nil, nil)
+	dst := make(map[string]any)
+	recordFallbackTelemetry(dst, &pb.EnergyHint{})
+	if _, ok := dst["warp_fallback_used"]; ok {
+		t.Fatalf("expected no fallback keys for inactive hint")
 	}
 }

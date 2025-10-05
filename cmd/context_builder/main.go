@@ -29,6 +29,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 var (
@@ -57,11 +58,11 @@ type config struct {
 func loadConfig() config {
 	dir := cfgpkg.CTXDocDir()
 	path := cfgpkg.CTXPersistPath()
-	redis := os.Getenv("CTX_INDEX_REDIS") == "1"
+	redis := viper.GetString("CTX_INDEX_REDIS") == "1"
 	wpath := cfgpkg.WarpMetadataPath()
-	buildWarp := os.Getenv("CTX_BUILD_WARP") == "1"
-	memvid := os.Getenv("WARP_DISABLE_MEMVID") != "1"
-	warm := os.Getenv("WARP_WARM_CACHE") == "1"
+	buildWarp := viper.GetString("CTX_BUILD_WARP") == "1"
+	memvid := viper.GetString("WARP_DISABLE_MEMVID") != "1"
+	warm := viper.GetString("WARP_WARM_CACHE") == "1"
 	return config{
 		docsDir:    dir,
 		indexPath:  path,
@@ -407,28 +408,28 @@ func (idx *Index) Search(q string, k int) []string {
 
 func pushToRedis(idx *Index) error {
 	ctx := context.Background()
-	host := os.Getenv("REDIS_RS_HOST")
+	host := viper.GetString("REDIS_RS_HOST")
 	if host == "" {
-		host = os.Getenv("REDIS_HOST")
+		host = viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
 	}
-	port := os.Getenv("REDIS_RS_PORT")
+	port := viper.GetString("REDIS_RS_PORT")
 	if port == "" {
-		port = os.Getenv("REDIS_PORT")
+		port = viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 	}
-	index := os.Getenv("RS_INDEX_NAME")
+	index := viper.GetString("RS_INDEX_NAME")
 	if index == "" {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    cfgpkg.RedisPoolSize(),
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
@@ -574,7 +575,7 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
-	if lock := strings.TrimSpace(os.Getenv("CTX_INGEST_LOCK")); lock != "" {
+	if lock := strings.TrimSpace(viper.GetString("CTX_INGEST_LOCK")); lock != "" {
 		defer func() { _ = os.Remove(lock) }()
 	}
 
@@ -591,7 +592,7 @@ func RunE() error {
 	var idx *Index
 	var err error
 	skipIngest := false
-	if os.Getenv("CTX_INCREMENTAL") == "1" {
+	if viper.GetString("CTX_INCREMENTAL") == "1" {
 		// Try loading existing index
 		existing := &Index{}
 		existingLoaded := false
@@ -657,7 +658,7 @@ func RunE() error {
 			return err
 		}
 	}
-	if os.Getenv("CTX_ONESHOT") != "1" {
+	if viper.GetString("CTX_ONESHOT") != "1" {
 		for {
 			time.Sleep(time.Hour)
 		}

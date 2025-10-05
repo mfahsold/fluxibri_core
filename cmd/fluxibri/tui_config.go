@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/joho/godotenv"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/spf13/viper"
 )
 
 type cfgField struct {
@@ -49,7 +50,7 @@ func newCfgModel() cfgModel {
 		ti.Placeholder = placeholder
 		ti.CharLimit = 256
 		ti.Prompt = "> "
-		if v := os.Getenv(key); v != "" {
+		if v := viper.GetString(key); v != "" {
 			ti.SetValue(v)
 		}
 		if key == "REDIS_PASSWORD" {
@@ -102,9 +103,9 @@ func newCfgModel() cfgModel {
 		}
 	}
 	toggles := []cfgToggle{
-		{key: "EXPOSE_RETRIEVER", label: "Expose retriever to host", val: os.Getenv("EXPOSE_RETRIEVER") == "1"},
-		{key: "FLUXIBRI_NONINTERACTIVE", label: "Non-interactive Up (skip prompts)", val: os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1"},
-		{key: "VOICE_WEBRTC_ENABLED", label: "Enable WebRTC voice ingest (voice_service)", val: os.Getenv("VOICE_WEBRTC_ENABLED") == "1"},
+		{key: "EXPOSE_RETRIEVER", label: "Expose retriever to host", val: viper.GetString("EXPOSE_RETRIEVER") == "1"},
+		{key: "FLUXIBRI_NONINTERACTIVE", label: "Non-interactive Up (skip prompts)", val: viper.GetString("FLUXIBRI_NONINTERACTIVE") == "1"},
+		{key: "VOICE_WEBRTC_ENABLED", label: "Enable WebRTC voice ingest (voice_service)", val: viper.GetString("VOICE_WEBRTC_ENABLED") == "1"},
 	}
 	if len(fields) > 0 {
 		fields[0].ti.Focus()
@@ -348,7 +349,7 @@ func applyCfg(m cfgModel) error {
 	// Validate combined vars (existing env + new set)
 	snapshot := map[string]string{}
 	for _, f := range m.fields {
-		snapshot[f.key] = os.Getenv(f.key)
+		snapshot[f.key] = viper.GetString(f.key)
 	}
 	for _, t := range m.toggles {
 		if t.val {
@@ -510,7 +511,7 @@ func (m *cfgModel) getValue(key string) string {
 			return f.ti.Value()
 		}
 	}
-	return os.Getenv(key)
+	return viper.GetString(key)
 }
 
 func (m *cfgModel) portBusy(port string) bool {

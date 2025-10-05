@@ -14,9 +14,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/spf13/viper"
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -34,7 +37,7 @@ var dockerCommand = func(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func repoRoot() string {
-	if root := os.Getenv("FLUXIBRI_REPO_ROOT"); root != "" {
+	if root := viper.GetString("FLUXIBRI_REPO_ROOT"); root != "" {
 		return root
 	}
 	wd, err := os.Getwd()
@@ -60,7 +63,7 @@ func repoRoot() string {
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
 func LlamaFlags() (string, string, error) {
-	pc := strings.TrimSuffix(os.Getenv("PKG_CONFIG_PATH"), string(os.PathListSeparator))
+	pc := strings.TrimSuffix(GetStringWithFallback("PKG_CONFIG_PATH", GetEnvDirect("PKG_CONFIG_PATH")), string(os.PathListSeparator))
 	root := repoRoot()
 	arch := runtime.GOARCH
 	switch arch {
@@ -146,10 +149,10 @@ func LlamaFlags() (string, string, error) {
 		}
 		ld = strings.Join(fields, " ")
 	}
-	if plugin := strings.TrimSpace(os.Getenv("LLAMA_LTO_PLUGIN_FLAGS")); plugin != "" && !strings.Contains(ld, plugin) {
+	if plugin := strings.TrimSpace(GetStringWithFallback("LLAMA_LTO_PLUGIN_FLAGS", GetEnvDirect("LLAMA_LTO_PLUGIN_FLAGS"))); plugin != "" && !strings.Contains(ld, plugin) {
 		ld = strings.TrimSpace(ld + " " + plugin)
 	}
-	openmp := os.Getenv("LLAMA_OPENMP")
+	openmp := GetStringWithFallback("LLAMA_OPENMP", GetEnvDirect("LLAMA_OPENMP"))
 	if openmp == "0" {
 		ld = strings.ReplaceAll(ld, "-fopenmp", "")
 		ld = strings.ReplaceAll(ld, "-lgomp", "")
@@ -256,7 +259,7 @@ func CheckLlamaEnv(ctx context.Context) error {
 	for _, l := range libs {
 		if _, err := os.Stat(l); err != nil {
 			flags := "--arch " + arch
-			if os.Getenv("LLAMA_LTO") == "1" {
+			if GetStringWithFallback("LLAMA_LTO", GetEnvDirect("LLAMA_LTO")) == "1" {
 				flags = "--lto " + flags
 			}
 			return fmt.Errorf("%s missing. Run scripts/setup_llama_cpp.sh %s", l, flags)
@@ -353,7 +356,7 @@ func CheckLlamaEnv(ctx context.Context) error {
 	env := os.Environ()
 	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
 		absPC, _ := filepath.Abs(pcDir)
-		cur := os.Getenv("PKG_CONFIG_PATH")
+		cur := GetStringWithFallback("PKG_CONFIG_PATH", GetEnvDirect("PKG_CONFIG_PATH"))
 		if cur != "" {
 			env = append(env, "PKG_CONFIG_PATH="+absPC+":"+cur)
 		} else {
@@ -393,19 +396,19 @@ func CheckLlamaEnv(ctx context.Context) error {
 		}
 		return missing
 	}
-	haveC := normalize(os.Getenv("CGO_CFLAGS"))
+	haveC := normalize(GetStringWithFallback("CGO_CFLAGS", GetEnvDirect("CGO_CFLAGS")))
 	wantC := normalize(expectedCFlags)
 	if miss := missingFlags(haveC, wantC); len(miss) > 0 {
 		return fmt.Errorf("CGO_CFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
 	}
-	haveCXX := normalize(os.Getenv("CGO_CXXFLAGS"))
+	haveCXX := normalize(GetStringWithFallback("CGO_CXXFLAGS", GetEnvDirect("CGO_CXXFLAGS")))
 	if len(haveCXX) == 0 {
 		return fmt.Errorf("CGO_CXXFLAGS unset; regenerate local_env/llama_env.sh via scripts/setup_llama_cpp.sh --force")
 	}
 	if miss := missingFlags(haveCXX, wantC); len(miss) > 0 {
 		return fmt.Errorf("CGO_CXXFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
 	}
-	haveLD := normalize(os.Getenv("CGO_LDFLAGS"))
+	haveLD := normalize(GetStringWithFallback("CGO_LDFLAGS", GetEnvDirect("CGO_LDFLAGS")))
 	wantLD := normalize(expectedLDFlags)
 	if miss := missingFlags(haveLD, wantLD); len(miss) > 0 {
 		return fmt.Errorf("CGO_LDFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
@@ -439,7 +442,7 @@ func WriteONNXEnv() error {
 			}
 		}
 	}
-	ldpath := os.Getenv("LD_LIBRARY_PATH")
+	ldpath := GetStringWithFallback("LD_LIBRARY_PATH", GetEnvDirect("LD_LIBRARY_PATH"))
 	if libdir != "" {
 		if ldpath != "" {
 			ldpath = libdir + ":" + ldpath
@@ -517,7 +520,7 @@ func LoadEnv() error {
 	// .env and .env.local entirely so tests and callsites using t.Setenv or
 	// process-level overrides are not surprised by repo defaults.
 	var base, overlay map[string]string
-	if os.Getenv("NO_DOTENV") == "" {
+	if GetEnvDirect("NO_DOTENV") == "" {
 		var err error
 		base, err = godotenv.Read(".env")
 		if err != nil && !os.IsNotExist(err) {
@@ -609,7 +612,7 @@ func cleanEnvVals(vars map[string]string) {
 		"BIG_MODEL_PATH":   {},
 		"ONNX_MODEL_PATH":  {},
 	}
-	home := os.Getenv("HOME")
+	home := GetEnvDirect("HOME")
 	for k, raw := range vars {
 		val := strings.TrimSpace(raw)
 		if len(val) >= 2 {
@@ -700,7 +703,7 @@ func CheckPrerequisites(ctx context.Context) error {
 		return err
 	}
 
-	ff := os.Getenv("FFMPEG_PATH")
+	ff := viper.GetString("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}

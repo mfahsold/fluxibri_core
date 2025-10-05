@@ -19,38 +19,38 @@ import (
 
 func shouldStartPhiStub() bool {
 	// If a gRPC embedding address is configured, do not start the HTTP stub
-	if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
+	if strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR")) != "" {
 		return false
 	}
-	disable := strings.ToLower(strings.TrimSpace(os.Getenv("PHI_MINI_STUB_DISABLE")))
+	disable := strings.ToLower(strings.TrimSpace(viper.GetString("PHI_MINI_STUB_DISABLE")))
 	if disable == "1" || disable == "true" {
 		return false
 	}
-	store := strings.ToLower(strings.TrimSpace(os.Getenv("CTX_STORE")))
+	store := strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
 	if store == "" {
 		store = strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
 	}
 	if store != "warp" {
 		return false
 	}
-	if strings.TrimSpace(os.Getenv("PHI_MINI_ENDPOINT")) != "" {
+	if strings.TrimSpace(viper.GetString("PHI_MINI_ENDPOINT")) != "" {
 		return false
 	}
 	return true
 }
 
 func ensureWarpEmbedEndpoint() {
-	embed := strings.TrimSpace(os.Getenv("PHI_MINI_ENDPOINT"))
+	embed := strings.TrimSpace(viper.GetString("PHI_MINI_ENDPOINT"))
 	if embed == "" {
 		return
 	}
-	if strings.TrimSpace(os.Getenv("WARP_EMBED_ENDPOINT")) == "" {
+	if strings.TrimSpace(viper.GetString("WARP_EMBED_ENDPOINT")) == "" {
 		_ = os.Setenv("WARP_EMBED_ENDPOINT", embed)
 	}
 }
 
 func preferredPhiStubPort() int {
-	raw := strings.TrimSpace(os.Getenv("PHI_MINI_STUB_PORT"))
+	raw := strings.TrimSpace(viper.GetString("PHI_MINI_STUB_PORT"))
 	if raw == "" {
 		return 8123
 	}

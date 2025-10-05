@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
 
@@ -65,7 +66,7 @@ func Setup(opts SetupOptions) error {
 		opts.NodesFile = filepath.Join("infra", "nodes.yaml")
 	}
 
-	cacheDir := os.Getenv("CACHE_DIR")
+	cacheDir := viper.GetString("CACHE_DIR")
 	if cacheDir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

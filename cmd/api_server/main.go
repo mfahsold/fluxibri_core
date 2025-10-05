@@ -39,6 +39,7 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
@@ -82,13 +83,13 @@ func dialGRPC(ctx context.Context, target string, timeout time.Duration, opts ..
 }
 
 func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), error) {
-	addr := os.Getenv("VOICE_SERVICE_ADDR")
+	addr := viper.GetString("VOICE_SERVICE_ADDR")
 	if addr == "" {
-		host := os.Getenv("VOICE_SERVICE_HOST")
+		host := viper.GetString("VOICE_SERVICE_HOST")
 		if host == "" {
 			host = "localhost"
 		}
-		port := os.Getenv("VOICE_SERVICE_PORT")
+		port := viper.GetString("VOICE_SERVICE_PORT")
 		if port == "" {
 			port = "59052"
 		}
@@ -170,7 +171,7 @@ func RunE() error {
 		}()
 	}
 
-	orch := os.Getenv("ORCHESTRATOR_ADDR")
+	orch := viper.GetString("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		orch = "localhost:9000"
 	}
@@ -261,14 +262,17 @@ func RunE() error {
 					return
 				}
 			}
-			// Fall back to the HTTP bridge for older voice_service builds.
-			base := os.Getenv("VOICE_SIGNAL_URL")
-			if base == "" {
-				if addr := os.Getenv("VOICE_SIGNAL_ADDR"); addr != "" {
-					base = "http://" + addr
-				}
-			}
-			if base == "" {
+			\t\t\t\treturn
+\t\t\t\t}
+\t\t\t}
+\t\t\t// Fall back to the HTTP bridge for older voice_service builds.
+\t\t\tbase := viper.GetString("VOICE_SIGNAL_URL")
+\t\t\tif base == "" {
+\t\t\t\tif addr := viper.GetString("VOICE_SIGNAL_ADDR"); addr != "" {
+\t\t\t\t\tbase = "http://" + addr
+\t\t\t\t}
+\t\t\t}
+\t\t\tif base == "" {
 				writeLegacyFallback(ctx, fasthttp.StatusNotImplemented, "unconfigured", "voice signaling not configured")
 				return
 			}
@@ -576,7 +580,7 @@ func RunE() error {
 		}
 	}
 
-	port := os.Getenv("API_PORT")
+	port := viper.GetString("API_PORT")
 	if port == "" {
 		port = "8100"
 	}
@@ -626,7 +630,7 @@ func buildHistoryPrompt(rdb *redis.Client, convID string) string {
 	}
 	key := "chat:" + convID + ":msgs"
 	max := 30
-	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("CHAT_HISTORY_MAX")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			max = n
 		}
@@ -665,13 +669,13 @@ func persistChatTurn(rdb *redis.Client, convID, user, assistant string) {
 	}
 	key := "chat:" + convID + ":msgs"
 	ttl := 86400
-	if v := strings.TrimSpace(os.Getenv("CHAT_TTL_SEC")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("CHAT_TTL_SEC")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			ttl = n
 		}
 	}
 	max := 30
-	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("CHAT_HISTORY_MAX")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			max = n
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 func RunE() error {
@@ -22,28 +23,28 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
-	host := os.Getenv("REDIS_RS_HOST")
+	host := viper.GetString("REDIS_RS_HOST")
 	if host == "" {
-		host = os.Getenv("REDIS_HOST")
+		host = viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
 	}
-	port := os.Getenv("REDIS_RS_PORT")
+	port := viper.GetString("REDIS_RS_PORT")
 	if port == "" {
-		port = os.Getenv("REDIS_PORT")
+		port = viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 	}
-	index := os.Getenv("RS_INDEX_NAME")
+	index := viper.GetString("RS_INDEX_NAME")
 	if index == "" {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})

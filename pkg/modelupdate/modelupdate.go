@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 
 	"github.com/mfahsold/fluxibri_core/pkg/gguf"
@@ -216,7 +217,7 @@ func EnsureAll(models []Model, registry string, verifyHeader bool) map[string]St
 
 // Load reads models from MODELS_FILE or environment variables.
 func Load() ([]Model, error) {
-	if file := os.Getenv("MODELS_FILE"); file != "" {
+	if file := viper.GetString("MODELS_FILE"); file != "" {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
@@ -229,12 +230,12 @@ func Load() ([]Model, error) {
 	}
 	var out []Model
 	add := func(prefix, name string) {
-		src := os.Getenv(prefix + "_REPO")
+		src := viper.GetString(prefix + "_REPO")
 		if src == "" {
-			src = os.Getenv(prefix + "_SRC")
+			src = viper.GetString(prefix + "_SRC")
 		}
-		path := os.Getenv(prefix + "_PATH")
-		sha := os.Getenv(prefix + "_SHA256")
+		path := viper.GetString(prefix + "_PATH")
+		sha := viper.GetString(prefix + "_SHA256")
 		if src != "" && path != "" {
 			src = NormalizeSource(src, path)
 			out = append(out, Model{Name: name, Src: src, Path: path, SHA256: sha})

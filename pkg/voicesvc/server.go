@@ -25,6 +25,7 @@ import (
 	voice "github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/voice/vad"
 	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -132,7 +133,7 @@ func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAud
 	}
 	// Persist to a temp WAV so the existing pipeline can normalise via ffmpeg when needed.
 	tmpDir := os.TempDir()
-	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+	if v := viper.GetString("FLUXIBRI_TMP"); v != "" {
 		tmpDir = v
 	}
 	// Use .wav extension to allow Pipeline.normalise short-circuit when already suitable.
@@ -237,7 +238,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 	}
 	defer func() { _ = pipe.Close() }()
 
-	sileroModel := os.Getenv("SILERO_VAD_MODEL_PATH")
+	sileroModel := viper.GetString("SILERO_VAD_MODEL_PATH")
 	buildDetector := func(sr, ch int) vad.Detector {
 		if sileroModel != "" && sr == 16000 {
 			det, err := vad.NewSilero(vad.SileroConfig{ModelPath: sileroModel, SampleRate: sr})
@@ -269,7 +270,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 			return nil
 		}
 		tmpDir := os.TempDir()
-		if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+		if v := viper.GetString("FLUXIBRI_TMP"); v != "" {
 			tmpDir = v
 		}
 		f, err := os.CreateTemp(tmpDir, "voice-stream-utt-*.wav")
@@ -422,7 +423,7 @@ func (s *Server) TranscribeStream(stream voicepb.VoiceService_TranscribeStreamSe
 							defer func() { <-partialSem }()
 							defer release()
 							tmpDir := os.TempDir()
-							if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+							if v := viper.GetString("FLUXIBRI_TMP"); v != "" {
 								tmpDir = v
 							}
 							f, err := os.CreateTemp(tmpDir, "voice-stream-partial-*.wav")
@@ -664,18 +665,18 @@ func mathSin(x float64) float64 {
 
 // synthesizeWithPiper runs Piper CLI if configured; returns (sr, ch, WAV bytes).
 func synthesizeWithPiper(ctx context.Context, text string) (int, int, []byte, error) {
-	bin := os.Getenv("PIPER_BIN")
+	bin := viper.GetString("PIPER_BIN")
 	if bin == "" {
 		if p, err := exec.LookPath("piper"); err == nil {
 			bin = p
 		}
 	}
-	model := os.Getenv("PIPER_MODEL_PATH")
+	model := viper.GetString("PIPER_MODEL_PATH")
 	if bin == "" || model == "" {
 		return 0, 0, nil, errors.New("piper not configured")
 	}
 	tmpDir := os.TempDir()
-	if v := os.Getenv("FLUXIBRI_TMP"); v != "" {
+	if v := viper.GetString("FLUXIBRI_TMP"); v != "" {
 		tmpDir = v
 	}
 	out, err := os.CreateTemp(tmpDir, "piper-*.wav")
@@ -772,14 +773,14 @@ func (s *Server) WakeEvents(req *voicepb.WakeEventsRequest, stream voicepb.Voice
 // AddrFromEnv returns the listening address for the service.
 // VOICE_SERVICE_ADDR takes precedence; VOICE_SERVICE_HOST/PORT are fallback; default ":59052".
 func AddrFromEnv() string {
-	if v := os.Getenv("VOICE_SERVICE_ADDR"); v != "" {
+	if v := viper.GetString("VOICE_SERVICE_ADDR"); v != "" {
 		return v
 	}
-	host := os.Getenv("VOICE_SERVICE_HOST")
+	host := viper.GetString("VOICE_SERVICE_HOST")
 	if host == "" {
 		host = "0.0.0.0"
 	}
-	port := os.Getenv("VOICE_SERVICE_PORT")
+	port := viper.GetString("VOICE_SERVICE_PORT")
 	if port == "" {
 		port = "59052"
 	}
