@@ -20,6 +20,7 @@ import (
 	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -249,13 +250,15 @@ func (overrideService) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeR
 	if mode == "" {
 		return nil, status.Error(codes.InvalidArgument, "mode required")
 	}
+	profile := energy.ParseProfile(mode)
 	overrideMu.Lock()
-	overrideMode = mode
+	overrideMode = profile.String()
 	overrideMu.Unlock()
-	currentMode.Store(mode)
+	currentMode.Store(profile)
+	energy.SetCurrent(profile)
 	if orchestrator != nil {
 		c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		_, _ = orchestrator.SetEnergyMode(c, &pb.SetEnergyModeRequest{Mode: mode})
+		_, _ = orchestrator.SetEnergyMode(c, &pb.SetEnergyModeRequest{Mode: profile.String()})
 		cancel()
 	}
 	return &pb.SetEnergyModeReply{Ok: true}, nil
@@ -301,7 +304,7 @@ func determineMode(cfg config, pv float64, soc float64) string {
 func getEnergyStatus(cfg config, prev string) string {
 	data := readMetrics(cfg)
 	if len(data) == 0 {
-		return prev
+		return energy.ParseProfile(prev).String()
 	}
 	pv, _ := strconv.ParseFloat(toString(data["pv_w"]), 64)
 	soc, _ := strconv.ParseFloat(toString(data["battery_soc"]), 64)
@@ -334,7 +337,7 @@ func getEnergyStatus(cfg config, prev string) string {
 	if om != "" {
 		status = om
 	}
-	return status
+	return energy.ParseProfile(status).String()
 }
 
 func processCycle(cfg config, status string) string {
@@ -347,8 +350,10 @@ func processCycle(cfg config, status string) string {
 			logging.Logger.Sugar().Errorf("set energy mode: %v", err)
 		}
 	}
-	currentMode.Store(newStatus)
-	return newStatus
+	profile := energy.ParseProfile(newStatus)
+	currentMode.Store(profile)
+	energy.SetCurrent(profile)
+	return profile.String()
 }
 
 func RunE(ctx context.Context) error {
@@ -373,6 +378,9 @@ func RunE(ctx context.Context) error {
 	defer lis.Close()
 	defer srv.Stop()
 	status := "eco"
+	profile := energy.ParseProfile(status)
+	currentMode.Store(profile)
+	energy.SetCurrent(profile)
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {

@@ -7,9 +7,11 @@ package query
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // ThreeStageRefiner orchestrates a three-stage refinement cascade:
@@ -34,7 +36,7 @@ type ThreeStageRefiner struct {
 	avqRefiner *AVQRefiner
 
 	// Energy-aware parameters
-	energyMode   string  // "performance", "balanced", "eco"
+	energyMode   energy.Mode
 	m1Multiplier float64 // PQ → AVQ candidate multiplier
 	m2Multiplier float64 // AVQ → YCbCr candidate multiplier
 
@@ -68,15 +70,13 @@ func NewThreeStageRefiner(opts ThreeStageOptions) (*ThreeStageRefiner, error) {
 		return nil, fmt.Errorf("AVQRefiner is required")
 	}
 
-	// Default energy mode
-	energyMode := normalizeEnergyMode(opts.EnergyMode)
-	if energyMode == "" {
-		energyMode = "balanced"
-	}
-
-	// Validate energy mode
-	if energyMode != "performance" && energyMode != "balanced" && energyMode != "eco" {
+	rawMode := strings.TrimSpace(opts.EnergyMode)
+	mode := energy.Parse(rawMode)
+	if rawMode != "" && mode == energy.Unknown {
 		return nil, fmt.Errorf("invalid energy mode: %s (must be performance, balanced, or eco)", opts.EnergyMode)
+	}
+	if mode == energy.Unknown {
+		mode = energy.Balanced
 	}
 
 	// Default multipliers based on energy mode
@@ -84,24 +84,24 @@ func NewThreeStageRefiner(opts ThreeStageOptions) (*ThreeStageRefiner, error) {
 	m2 := opts.M2Multiplier
 
 	if m1 == 0 {
-		switch energyMode {
-		case "performance":
+		switch mode {
+		case energy.Performance:
 			m1 = 5.0
-		case "balanced":
-			m1 = 3.5
-		case "eco":
+		case energy.Eco:
 			m1 = 2.5
+		default:
+			m1 = 3.5
 		}
 	}
 
 	if m2 == 0 {
-		switch energyMode {
-		case "performance":
+		switch mode {
+		case energy.Performance:
 			m2 = 1.5
-		case "balanced":
-			m2 = 2.0
-		case "eco":
+		case energy.Eco:
 			m2 = 3.0
+		default:
+			m2 = 2.0
 		}
 	}
 
@@ -122,7 +122,7 @@ func NewThreeStageRefiner(opts ThreeStageOptions) (*ThreeStageRefiner, error) {
 	return &ThreeStageRefiner{
 		hybridRefiner: opts.HybridRefiner,
 		avqRefiner:    opts.AVQRefiner,
-		energyMode:    energyMode,
+		energyMode:    mode,
 		m1Multiplier:  m1,
 		m2Multiplier:  m2,
 		minCandidates: minCandidates,
@@ -177,10 +177,13 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 		return nil, fmt.Errorf("k must be positive, got %d", k)
 	}
 
+	label := t.energyMode.String()
+	profile := energy.NewProfile(t.energyMode)
+
 	// Fast path: if candidates ≤ k, skip refinement
 	if len(candidateIDs) <= k {
-		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(time.Since(start).Seconds())
-		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("fast_path", t.energyMode).Inc()
+		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(label).Observe(time.Since(start).Seconds())
+		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("fast_path", label).Inc()
 		return candidateIDs, nil
 	}
 
@@ -188,7 +191,7 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	// This is an intentional graceful degradation - three-stage requires sufficient
 	// candidates for effective filtering. With <200 candidates, we skip PQ stage.
 	if len(candidateIDs) < t.minCandidates {
-		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("two_stage", t.energyMode).Inc()
+		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("two_stage", label).Inc()
 
 		var (
 			results []int
@@ -210,7 +213,7 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 				ycbcrData.UseCb,
 				ycbcrData.UseCr,
 				k,
-				t.energyMode,
+				profile,
 			)
 		} else if ycbcrData != nil && ycbcrData.IndexY != nil && ycbcrData.CbCrPairs != nil {
 			// At minimum, fall back to single-stage YCbCr to preserve recall guarantees.
@@ -238,13 +241,13 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 			results = results[:k]
 		}
 
-		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(time.Since(start).Seconds())
+		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(label).Observe(time.Since(start).Seconds())
 
 		return results, err
 	}
 
 	// Track strategy selection
-	metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("three_stage", t.energyMode).Inc()
+	metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("three_stage", label).Inc()
 
 	// Stage 1: PQ filtering (N → M1×k)
 	stage1Start := time.Now()
@@ -269,7 +272,7 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 		if err != nil {
 			// Fallback to truncation on PQ error
 			stage1Results = candidateIDs[:stage1Count]
-			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("pq_fallback", t.energyMode).Inc()
+			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("pq_fallback", label).Inc()
 		}
 	} else {
 		// Placeholder: simple truncation when PQ data not available
@@ -277,8 +280,8 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	}
 
 	stage1Duration := time.Since(stage1Start).Seconds()
-	metrics.WarpThreeStageRefinePQStageDuration.WithLabelValues(t.energyMode).Observe(stage1Duration)
-	metrics.WarpThreeStageRefineCandidatesStage1.WithLabelValues(t.energyMode).Observe(float64(len(stage1Results)))
+	metrics.WarpThreeStageRefinePQStageDuration.WithLabelValues(label).Observe(stage1Duration)
+	metrics.WarpThreeStageRefineCandidatesStage1.WithLabelValues(label).Observe(float64(len(stage1Results)))
 
 	// Stage 2: AVQ filtering (M1×k → M2×k)
 	stage2Start := time.Now()
@@ -291,11 +294,11 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	if err != nil {
 		// Fallback: skip AVQ, go straight to stage 3
 		stage2Results = stage1Results
-		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("avq_fallback", t.energyMode).Inc()
+		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("avq_fallback", label).Inc()
 	}
 	stage2Duration := time.Since(stage2Start).Seconds()
-	metrics.WarpThreeStageRefineAVQStageDuration.WithLabelValues(t.energyMode).Observe(stage2Duration)
-	metrics.WarpThreeStageRefineCandidatesStage2.WithLabelValues(t.energyMode).Observe(float64(len(stage2Results)))
+	metrics.WarpThreeStageRefineAVQStageDuration.WithLabelValues(label).Observe(stage2Duration)
+	metrics.WarpThreeStageRefineCandidatesStage2.WithLabelValues(label).Observe(float64(len(stage2Results)))
 
 	// Stage 3: YCbCr refinement (M2×k → k)
 	stage3Start := time.Now()
@@ -322,7 +325,7 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 		if err != nil {
 			// Fallback to truncation on YCbCr error
 			finalResults = stage2Results[:k]
-			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("ycbcr_fallback", t.energyMode).Inc()
+			metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("ycbcr_fallback", label).Inc()
 		}
 	} else {
 		// Placeholder: simple truncation when YCbCr data not available
@@ -330,22 +333,22 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	}
 
 	stage3Duration := time.Since(stage3Start).Seconds()
-	metrics.WarpThreeStageRefineYCbCrStageDuration.WithLabelValues(t.energyMode).Observe(stage3Duration)
+	metrics.WarpThreeStageRefineYCbCrStageDuration.WithLabelValues(label).Observe(stage3Duration)
 
 	// Calculate GPU decodes saved (vs baseline: N decodes)
 	decodesSaved := len(candidateIDs) - len(stage2Results)
-	metrics.WarpThreeStageRefineGPUDecodesSaved.WithLabelValues(t.energyMode).Add(float64(decodesSaved))
+	metrics.WarpThreeStageRefineGPUDecodesSaved.WithLabelValues(label).Add(float64(decodesSaved))
 
 	// Total duration
 	totalDuration := time.Since(start).Seconds()
-	metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(totalDuration)
+	metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(label).Observe(totalDuration)
 
 	return finalResults, nil
 }
 
 // GetEnergyMode returns the current energy mode.
 func (t *ThreeStageRefiner) GetEnergyMode() string {
-	return t.energyMode
+	return t.energyMode.String()
 }
 
 // GetMultipliers returns the current M1 and M2 multipliers.
@@ -356,26 +359,22 @@ func (t *ThreeStageRefiner) GetMultipliers() (m1, m2 float64) {
 // SetEnergyMode updates the energy mode and recalculates multipliers.
 // Returns an error if the mode is invalid.
 func (t *ThreeStageRefiner) SetEnergyMode(mode string) error {
-	normalized := normalizeEnergyMode(mode)
-	if normalized == "" {
-		normalized = "balanced"
+	parsedMode := energy.Parse(mode)
+	if parsedMode == energy.Unknown {
+		return fmt.Errorf("invalid energy mode: %s (must be performance, balanced, or eco)", mode)
 	}
 
-	switch normalized {
-	case "performance":
-		t.energyMode = normalized
+	t.energyMode = parsedMode
+	switch parsedMode {
+	case energy.Performance:
 		t.m1Multiplier = 5.0
 		t.m2Multiplier = 1.5
-	case "balanced":
-		t.energyMode = normalized
+	case energy.Balanced:
 		t.m1Multiplier = 3.5
 		t.m2Multiplier = 2.0
-	case "eco":
-		t.energyMode = normalized
+	case energy.Eco:
 		t.m1Multiplier = 2.5
 		t.m2Multiplier = 3.0
-	default:
-		return fmt.Errorf("invalid energy mode: %s (must be performance, balanced, or eco)", mode)
 	}
 	return nil
 }

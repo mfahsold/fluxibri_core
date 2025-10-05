@@ -116,7 +116,9 @@ func runQuickUpAction(nonInteractive bool, verbose bool, role, controller, platf
 	platforms = normalizeStackPlatforms(platforms)
 
 	if nonInteractive || os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return role, controller, platforms, runQuickUp(verbose, role, controller, platforms)
+		// For non-interactive mode (--quick, --non-interactive), always enable verbose output
+		// so users can see progress in the console
+		return role, controller, platforms, runQuickUp(true, nonInteractive, role, controller, platforms)
 	}
 
 	if r, c, p, em, err := runQuickUpWizard(role, controller, platforms); err == nil {

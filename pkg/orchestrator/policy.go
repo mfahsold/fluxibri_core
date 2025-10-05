@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sched "github.com/mfahsold/fluxibri_core/pkg/scheduler"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // UseCasePolicy is an alias used by the orchestrator to describe selection
@@ -18,8 +19,7 @@ type UseCasePolicy = sched.JobRequirements
 // guides worker selection. The mapping is intentionally conservative; it
 // prefers tiers but rarely hard-restricts them so the caller can fall back to
 // legacy selection when needed.
-func policyFor(mode, role string) UseCasePolicy {
-	m := strings.ToLower(strings.TrimSpace(mode))
+func policyFor(profile energy.Profile, role string) UseCasePolicy {
 	r := strings.ToLower(strings.TrimSpace(role))
 
 	// Sensible defaults
@@ -33,13 +33,11 @@ func policyFor(mode, role string) UseCasePolicy {
 	}
 
 	// Tier preference by energy mode (order matters: earlier is preferred)
-	switch m {
-	case "eco", "power-save", "powersave":
+	switch profile.Mode {
+	case energy.Eco:
 		p.AllowedTiers = []string{"micro", "small", "big"}
-	case "performance", "perf":
+	case energy.Performance:
 		p.AllowedTiers = []string{"big", "small", "micro"}
-	case "balanced", "default", "":
-		p.AllowedTiers = []string{"small", "micro", "big"}
 	default:
 		p.AllowedTiers = []string{"small", "micro", "big"}
 	}

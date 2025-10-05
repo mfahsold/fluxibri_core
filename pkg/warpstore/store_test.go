@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 func TestBuildAndQuery(t *testing.T) {
@@ -309,15 +311,16 @@ func TestAdjustCandidateMultiplier(t *testing.T) {
 		{"balanced_keeps_base", 5, "balanced", 5},
 		{"performance_increases", 5, "performance", 6},
 		{"eco_decreases", 5, "eco", 4},
-		{"unknown_mode_no_change", 7, "turbo", 7},
+		{"unknown_mode_no_change", 7, "foobar", 7},
 		{"min_clamped", 1, "eco", 1},
 		{"step_floor", 6, "eco", 5},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := adjustCandidateMultiplier(tc.base, tc.mode); got != tc.expected {
-				t.Fatalf("adjustCandidateMultiplier(%d, %q) = %d, want %d", tc.base, tc.mode, got, tc.expected)
+			profile := energy.ParseProfile(tc.mode)
+			if got := profile.AdjustCandidateMultiplier(tc.base); got != tc.expected {
+				t.Fatalf("AdjustCandidateMultiplier(%d, %q) = %d, want %d", tc.base, tc.mode, got, tc.expected)
 			}
 		})
 	}

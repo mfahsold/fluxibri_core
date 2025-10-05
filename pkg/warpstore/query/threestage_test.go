@@ -108,7 +108,7 @@ func TestNewThreeStageRefiner(t *testing.T) {
 			opts: ThreeStageOptions{
 				HybridRefiner: hybridRefiner,
 				AVQRefiner:    avqRefiner,
-				EnergyMode:    "turbo",
+				EnergyMode:    "invalid",
 			},
 			wantErr:   true,
 			errSubstr: "invalid energy mode",
@@ -293,7 +293,7 @@ func TestSetEnergyMode(t *testing.T) {
 		{"performance", 5.0, 1.5, false},
 		{"balanced", 3.5, 2.0, false},
 		{"eco", 2.5, 3.0, false},
-		{"turbo", 0, 0, true},
+		{"invalid", 0, 0, true},
 	}
 
 	for _, tt := range tests {

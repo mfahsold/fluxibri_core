@@ -16,6 +16,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	sched "github.com/mfahsold/fluxibri_core/pkg/scheduler"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	"github.com/redis/go-redis/v9"
 )
@@ -23,9 +24,9 @@ import (
 // rrCounter ensures fair selection across equally idle workers.
 var rrCounter uint64
 
-// SelectWorker picks a node based on the energy mode and use-case role.
-func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode, role, backend string) (string, error) {
-	policy := policyFor(mode, role)
+// SelectWorker picks a node based on the energy profile and use-case role.
+func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, profile energy.Profile, role, backend string) (string, error) {
+	policy := policyFor(profile, role)
 	if backend != "" {
 		if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy, backend); err == nil {
 			return node, nil
@@ -34,7 +35,7 @@ func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sc
 	if node, err := selectWorkerWithPolicy(reg, rdb, hw, policy, ""); err == nil {
 		return node, nil
 	}
-	return legacySelectWorker(reg, rdb, hw, mode)
+	return legacySelectWorker(reg, rdb, hw, profile)
 }
 
 type workerCandidate struct {
@@ -227,7 +228,7 @@ func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client) (strin
 
 // legacySelectWorker preserves the previous energy-mode behaviour as a fallback
 // when policy filters yield no candidates.
-func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode string) (string, error) {
+func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, profile energy.Profile) (string, error) {
 	active := reg.ActiveSince(time.Minute)
 	var candidates []string
 	gpuNodes := make([]string, 0, len(active))
@@ -243,7 +244,7 @@ func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[str
 			cpuNodes = append(cpuNodes, n.Name)
 		}
 	}
-	if strings.ToLower(mode) == "performance" {
+	if profile.Mode == energy.Performance {
 		candidates = append(candidates, gpuNodes...)
 		if len(candidates) > 0 && len(cpuNodes) > 0 {
 			allBusy := true

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -532,7 +533,7 @@ func TestSetEnergyModeRPC(t *testing.T) {
 	if om != "performance" {
 		t.Fatalf("override %s", om)
 	}
-	if cur, _ := currentMode.Load().(string); cur != "performance" {
-		t.Fatalf("current %s", cur)
+	if cur, ok := currentMode.Load().(energy.Profile); !ok || cur.String() != "performance" {
+		t.Fatalf("current %+v", cur)
 	}
 }

@@ -142,7 +142,7 @@ services:
         condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
     healthcheck:
-      test: ["CMD", "/bin/sh", "-c", "grpcurl -plaintext -import-path /app -proto orchestrator.proto localhost:9000 fluxibri.orchestrator.LLMService/Ping || echo 'grpcurl not available, assuming healthy'"]
+      test: ["/bin/grpc_health_probe", "-addr=:9000"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -166,13 +166,13 @@ services:
       - ORCHESTRATOR_ADDR=orchestrator:9000
     depends_on:
       orchestrator:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8100/health", "||", "exit", "1"]
+      test: ["/bin/grpc_health_probe", "-addr=:8100"]
       interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 15s
+      retries: 5
+      start_period: 20s
     ports:
       - "8100:8100"
     volumes:
@@ -220,10 +220,10 @@ services:
         condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
     healthcheck:
-      test: ["CMD", "/bin/sh", "-c", "grpcurl -plaintext localhost:9001 list || echo 'grpcurl not available, assuming healthy'"]
+      test: ["/bin/grpc_health_probe", "-addr=:9001"]
       interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
       start_period: 20s
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
@@ -244,6 +244,12 @@ services:
     environment:
       - LATENT_REASONER_PORT=${LATENT_REASONER_PORT:-9105}
       - LATENT_REASONER_ADDR=0.0.0.0:9105
+    healthcheck:
+      test: ["/bin/grpc_health_probe", "-addr=:9105"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     ports:
       - "${LATENT_REASONER_PORT:-9105}:9105"
 

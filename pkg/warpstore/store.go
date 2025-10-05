@@ -34,6 +34,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/cache"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/compress"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/ivf"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/persist"
@@ -89,7 +90,7 @@ type Store struct {
 	tauAdaptive      bool
 	tauFloor         float32
 	tauScale         float32
-	energyMode       atomic.Value
+	energyProfile    atomic.Value // stores energy.Profile
 	gpuEnabled       bool
 
 	memvid       memvidAPI
@@ -140,48 +141,34 @@ func (s *Store) SetEnergyMode(mode string) {
 	if s == nil {
 		return
 	}
-	s.energyMode.Store(strings.ToLower(strings.TrimSpace(mode)))
+	profile := energy.ParseProfile(mode)
+	s.energyProfile.Store(profile)
 }
 
 func (s *Store) currentEnergyMode() string {
-	if s == nil {
-		return ""
-	}
-	if v := s.energyMode.Load(); v != nil {
-		if mode, ok := v.(string); ok {
-			return mode
-		}
-	}
-	return strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+	return s.currentEnergyProfile().String()
 }
 
-func adjustCandidateMultiplier(base int, energyMode string) int {
-	if base <= 1 {
-		return 1
-	}
-	mode := strings.ToLower(strings.TrimSpace(energyMode))
-	step := base / 5
-	if step == 0 {
-		step = 1
-	}
-	switch mode {
-	case "performance":
-		base += step
-	case "eco":
-		base -= step
-	}
-	if base < 1 {
-		return 1
-	}
-	return base
+func (s *Store) currentEnergyModeValue() energy.Mode {
+	return s.currentEnergyProfile().Mode
 }
 
 func (s *Store) currentEnergyModeLabel() string {
-	mode := s.currentEnergyMode()
-	if mode == "" {
-		return "unknown"
+	return s.currentEnergyProfile().String()
+}
+
+func (s *Store) currentEnergyProfile() energy.Profile {
+	if s == nil {
+		return energy.NewProfile(energy.Balanced)
 	}
-	return mode
+	if v := s.energyProfile.Load(); v != nil {
+		if profile, ok := v.(energy.Profile); ok && profile.Mode != energy.Unknown {
+			return profile
+		}
+	}
+	profile := energy.ParseProfile(os.Getenv("ENERGY_MODE"))
+	s.energyProfile.Store(profile)
+	return profile
 }
 
 // PQEnabled reports whether the store has Product Quantization codes available
@@ -244,15 +231,11 @@ func (s *Store) shouldUseGPU() bool {
 	if s == nil {
 		return false
 	}
-	if !s.gpuEnabled || !s.memvidUsed || s.memvid == nil {
+	available := s.gpuEnabled && s.memvidUsed && s.memvid != nil
+	if !available {
 		return false
 	}
-	switch s.currentEnergyMode() {
-	case "eco", "battery", "low", "powersave":
-		return false
-	default:
-		return true
-	}
+	return s.currentEnergyProfile().ShouldUseGPU(available)
 }
 
 type memvidAPI interface {
@@ -660,7 +643,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		gpuEnabled = true
 	}
 	store.gpuEnabled = gpuEnabled
-	store.SetEnergyMode(os.Getenv("ENERGY_MODE"))
+	store.SetEnergyMode(storeCfg.EnergyMode)
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
 	if pqRef != nil {
@@ -690,7 +673,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		store.tauScale,
 		store.tauAlpha,
 	)
-	store.adaptiveThresh.SetEnergyMode(store.currentEnergyMode())
+	store.adaptiveThresh.SetMode(store.currentEnergyModeValue())
 
 	// IVF: Train on compressed (Y, Cb, Cr) space for datasets >=10k (100× query speedup)
 	// Note: We train on compressed space since we don't store original embeddings.
@@ -1295,10 +1278,11 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 			compressedQuery[2] = crq
 		}
 
-		// Get more candidates for better recall. Adjust fan-out based on energy mode
-		// so eco mode avoids redundant refinement work while performance mode widens
-		// the pool for higher recall.
-		candidateMultiplier := adjustCandidateMultiplier(s.cfg.CandidateMultiplier, s.currentEnergyMode())
+		// Get more candidates for better recall. Adjust fan-out based on the active
+		// energy profile so eco mode avoids redundant refinement while performance
+		// mode widens the pool for maximal recall.
+		profile := s.currentEnergyProfile()
+		candidateMultiplier := profile.AdjustCandidateMultiplier(s.cfg.CandidateMultiplier)
 		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
@@ -1337,6 +1321,7 @@ func (s *Store) Refine(queryVec []float32, ids []int, k int) ([]int, error) {
 	}
 
 	// Phase 4/5: Dynamic strategy selection based on candidate count, energy mode, and available data
+	profile := s.currentEnergyProfile()
 	hasPQ := s.pqRefiner != nil && len(s.pqCodes) > 0
 
 	// Phase 5.7: Check AVQ data availability (thread-safe)
@@ -1344,7 +1329,7 @@ func (s *Store) Refine(queryVec []float32, ids []int, k int) ([]int, error) {
 	hasAVQ := len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
 	s.avqMu.RUnlock()
 
-	strategy := query.SelectStrategy(len(ids), k, s.currentEnergyMode(), hasPQ, hasAVQ)
+	strategy := query.SelectStrategy(len(ids), k, profile, hasPQ, hasAVQ)
 
 	// Record strategy selection metric
 	if metrics.WarpHybridRefineStrategySelected != nil {
@@ -1393,6 +1378,7 @@ func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, e
 		// Fallback if hybrid refiner not initialized
 		return s.refineWithYCbCr(queryVec, ids, k)
 	}
+	profile := s.currentEnergyProfile()
 
 	// Prepare data for hybrid refinement
 	yq, cbq, crq := s.projectComponents(queryVec)
@@ -1430,7 +1416,7 @@ func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, e
 		s.pqRefiner.m,
 		useCb, useCr,
 		k,
-		s.currentEnergyMode(),
+		profile,
 	)
 
 	if err != nil {
@@ -1789,11 +1775,11 @@ func (s *Store) adjustTau(distances []float32, queryResidual float32) float32 {
 			s.tauScale,
 			s.tauAlpha,
 		)
-		s.adaptiveThresh.SetEnergyMode(s.currentEnergyMode())
+		s.adaptiveThresh.SetMode(s.currentEnergyModeValue())
 	}
 
 	// Update energy mode
-	s.adaptiveThresh.SetEnergyMode(s.currentEnergyMode())
+	s.adaptiveThresh.SetMode(s.currentEnergyModeValue())
 
 	// Compute new tau
 	newTauF := s.adaptiveThresh.Update(distances, queryResidual)
@@ -2160,6 +2146,7 @@ func Load(path string) (*Store, error) {
 		residualCodec:    ds.ResidualCodec,
 		docMetadata:      ds.DocMetadata,
 	}
+	s.cfg = LoadConfig()
 	if ds.PQ.Enabled {
 		snapshot := PQSnapshot{
 			Dims:        ds.PQ.Dims,
@@ -2184,7 +2171,7 @@ func Load(path string) (*Store, error) {
 		gpuEnabled = true
 	}
 	s.gpuEnabled = gpuEnabled
-	s.SetEnergyMode(os.Getenv("ENERGY_MODE"))
+	s.SetEnergyMode(s.cfg.EnergyMode)
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
 	}

@@ -12,6 +12,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // Config holds Warp-Core runtime configuration parameters.
@@ -119,11 +121,14 @@ func LoadConfig() *Config {
 	}
 
 	// Energy
-	cfg.EnergyMode = strings.ToLower(getEnvString("ENERGY_MODE", cfg.EnergyMode))
-	validEnergy := map[string]bool{"eco": true, "balanced": true, "performance": true}
-	if !validEnergy[cfg.EnergyMode] {
-		log.Printf("[WARN] Invalid ENERGY_MODE=%s, using balanced", cfg.EnergyMode)
-		cfg.EnergyMode = "balanced"
+	rawEnergy := getEnvString("ENERGY_MODE", cfg.EnergyMode)
+	if mode := energy.Parse(rawEnergy); mode != energy.Unknown {
+		cfg.EnergyMode = mode.String()
+	} else {
+		if strings.TrimSpace(rawEnergy) != "" {
+			log.Printf("[WARN] Invalid ENERGY_MODE=%s, using balanced", rawEnergy)
+		}
+		cfg.EnergyMode = energy.Balanced.String()
 	}
 
 	// ThreeStage multipliers (Phase 5.7.4)
@@ -168,4 +173,14 @@ func getEnvString(key, defaultVal string) string {
 		return v
 	}
 	return defaultVal
+}
+
+// EnergyProfile returns the parsed energy profile corresponding to the
+// configured ENERGY_MODE value. Callers receive a balanced profile when cfg is
+// nil or the mode is invalid.
+func (c *Config) EnergyProfile() energy.Profile {
+	if c == nil {
+		return energy.NewProfile(energy.Balanced)
+	}
+	return energy.ParseProfile(c.EnergyMode)
 }

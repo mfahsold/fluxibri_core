@@ -21,6 +21,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -262,13 +263,13 @@ func TestSelectWorkerFallback(t *testing.T) {
 	}
 
 	t.Setenv("ENERGY_MODE", "eco")
-	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
 	if node := srv.SelectWorker("", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	t.Setenv("ENERGY_MODE", "performance")
-	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
 	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
@@ -298,7 +299,7 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
-	srv.Mode.Store("eco")
+	srv.Mode.Store(energy.ParseProfile("eco"))
 	node := srv.SelectWorker("", "")
 	if node != "n1" {
 		t.Fatalf("expected n1, got %s", node)
@@ -329,7 +330,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
-	srv.Mode.Store("performance")
+	srv.Mode.Store(energy.ParseProfile("performance"))
 	node := srv.SelectWorker("", "")
 	if node != "n2" && node != "worker_big" {
 		t.Fatalf("unexpected node %s", node)

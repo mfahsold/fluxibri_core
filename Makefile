@@ -17,7 +17,7 @@ all: deps check-llama bindings build-only test-only
 # .PHONY Declarations
 # ==============================================================================
 
-.PHONY: all build build-only bindings \
+.PHONY: all build build-only fluxibri bindings \
         test test-quick test-quick-cgo test-quick-core test-only test-smoke test-bitnet \
         orchestrator-tests smoke test-binding \
         fmt vet static precommit \
@@ -106,6 +106,11 @@ build: deps check-llama build-only
 build-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
 		go build -p=$$(nproc) -ldflags "-s -w" ./cmd/...
+
+# Compile the main fluxibri binary
+fluxibri:
+	@echo "▶ Building fluxibri binary..."
+	@. local_env/llama_env.sh && CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
 
 # Compile llama.cpp bindings to static library
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
@@ -341,6 +346,7 @@ help:
 	echo "  all                - Full build: deps + check + bindings + build + test" && \
 	echo "  build              - Build all binaries (runs deps + check-llama)" && \
 	echo "  build-only         - Build binaries only (no deps)" && \
+	echo "  fluxibri           - Build the main fluxibri binary" && \
 	echo "  bindings           - Compile llama.cpp static library" && \
 	echo "  test               - Run comprehensive test suite" && \
 	echo "  test-quick         - Fast tests without CGO (lib packages)" && \
