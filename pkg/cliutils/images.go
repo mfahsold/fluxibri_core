@@ -6,9 +6,10 @@ package cliutils
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 const (
@@ -20,13 +21,15 @@ const (
 // `nvidia-smi` and the LLAMA_SERVER_IMAGE environment variable. It returns the
 // selected image and a short status message.
 func SelectLlamaImage() (string, string) {
-	if img := strings.TrimSpace(os.Getenv("LLAMA_SERVER_IMAGE")); img != "" {
-		return img, fmt.Sprintf("\u25B6 Using LLAMA_SERVER_IMAGE=%s", img)
+	// Use GetStringWithFallback with GetEnvDirect fallback to support both
+	// Viper config (when loaded) and direct env access (in tests/minimal contexts)
+	if img := strings.TrimSpace(config.GetStringWithFallback("LLAMA_SERVER_IMAGE", config.GetEnvDirect("LLAMA_SERVER_IMAGE"))); img != "" {
+		return img, fmt.Sprintf("▶ Using LLAMA_SERVER_IMAGE=%s", img)
 	}
 	if hasNvidiaSMI() {
-		return llamaServerCUDA, fmt.Sprintf("\u25B6 Using default CUDA image %s", llamaServerCUDA)
+		return llamaServerCUDA, fmt.Sprintf("▶ Using default CUDA image %s", llamaServerCUDA)
 	}
-	return llamaServerCPU, fmt.Sprintf("\u25B6 nvidia-smi not found \u2013 using %s", llamaServerCPU)
+	return llamaServerCPU, fmt.Sprintf("▶ nvidia-smi not found – using %s", llamaServerCPU)
 }
 
 func hasNvidiaSMI() bool {

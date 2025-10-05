@@ -8,22 +8,21 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
-	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/spf13/viper"
 )
 
 func newONNXProvider(modelFlag string) (*embedProvider, error) {
 	path := strings.TrimSpace(modelFlag)
 	if path == "" {
-		path = strings.TrimSpace(os.Getenv("EMBED_ONNX_MODEL"))
+		path = strings.TrimSpace(viper.GetString("EMBED_ONNX_MODEL"))
 	}
 	if path == "" {
-		path = strings.TrimSpace(os.Getenv("ONNX_MODEL_PATH"))
+		path = strings.TrimSpace(viper.GetString("ONNX_MODEL_PATH"))
 	}
 	if path == "" {
-		path = strings.TrimSpace(os.Getenv("SMALL_MODEL_PATH"))
+		path = strings.TrimSpace(viper.GetString("SMALL_MODEL_PATH"))
 	}
 	if path == "" {
 		return nil, fmt.Errorf("onnx model path not specified; set EMBED_ONNX_MODEL or ONNX_MODEL_PATH")

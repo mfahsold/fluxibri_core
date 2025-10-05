@@ -8,13 +8,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
-)
 
-import "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/spf13/viper"
+)
 
 // EncodeMemvidShard writes NV12 frames into an all-intra video shard using the given FFmpeg encoder.
 // Supported encoder values include hardware-backed codecs like h264_nvenc, hevc_qsv, and av1_amf.
@@ -55,7 +55,7 @@ func EncodeMemvidShard(ctx context.Context, nv12Frames [][]byte, width, height, 
 		// insert before output path
 		args = append(args[:len(args)-2], append([]string{"-movflags", "+faststart"}, args[len(args)-2:]...)...)
 	}
-	if extra := strings.Fields(strings.TrimSpace(os.Getenv("FFMPEG_SHARD_ARGS"))); len(extra) > 0 {
+	if extra := strings.Fields(strings.TrimSpace(viper.GetString("FFMPEG_SHARD_ARGS"))); len(extra) > 0 {
 		// insert before output path
 		args = append(args[:len(args)-2], append(extra, args[len(args)-2:]...)...)
 	}
@@ -105,7 +105,7 @@ func EncodeMemvidShard(ctx context.Context, nv12Frames [][]byte, width, height, 
 }
 
 func envBoolLocal(key string, def bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	v := strings.TrimSpace(strings.ToLower(viper.GetString(key)))
 	if v == "" {
 		return def
 	}

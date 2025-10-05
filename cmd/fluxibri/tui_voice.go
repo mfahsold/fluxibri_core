@@ -6,13 +6,13 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/spf13/viper"
 )
 
 type voiceStatusMsg struct{ status voice.Status }
@@ -139,6 +139,7 @@ func runVoiceStatusTUI(refresh time.Duration) error {
 	opts := []tea.ProgramOption{}
 	if strings.ToLower(viper.GetString("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen())
+	}
 	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }

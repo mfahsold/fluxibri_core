@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
@@ -73,10 +75,10 @@ func normalizeRepo(repo string) string {
 }
 
 func hfToken() string {
-	if t := os.Getenv("HF_TOKEN"); t != "" {
+	if t := viper.GetString("HF_TOKEN"); t != "" {
 		return t
 	}
-	return os.Getenv("HUGGINGFACE_TOKEN")
+	return viper.GetString("HUGGINGFACE_TOKEN")
 }
 
 func authRepoURL(repoURL string) string {

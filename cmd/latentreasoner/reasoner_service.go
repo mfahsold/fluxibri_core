@@ -10,7 +10,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 )
 
 // latentReasonerService implements the LatentReasoner gRPC service
@@ -38,11 +38,11 @@ func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orc
 	var modelRunner latent.ModelRunner
 
 	// Try to load ONNX model if configured
-	refineModel := os.Getenv("LATENT_REFINE_MODEL_PATH")
+	refineModel := viper.GetString("LATENT_REFINE_MODEL_PATH")
 	if refineModel != "" {
 		opts := latent.RunnerOptions{
 			RefineModelPath: refineModel,
-			Provider:        os.Getenv("LATENT_MODEL_PROVIDER"), // cpu, cuda, tensorrt
+			Provider:        viper.GetString("LATENT_MODEL_PROVIDER"), // cpu, cuda, tensorrt
 		}
 
 		var err error

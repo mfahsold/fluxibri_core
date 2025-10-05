@@ -22,13 +22,14 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/gguf"
+	"github.com/spf13/viper"
 )
 
 // httpClient performs the actual downloads with a modest timeout. A single
 // instance avoids reusing connections across retries without keeping state.
 // http client timeout can be tuned via HF_HUB_DOWNLOAD_TIMEOUT (seconds).
 func timeoutFromEnv() time.Duration {
-	if v := os.Getenv("HF_HUB_DOWNLOAD_TIMEOUT"); v != "" {
+	if v := viper.GetString("HF_HUB_DOWNLOAD_TIMEOUT"); v != "" {
 		if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
 			return time.Duration(secs) * time.Second
 		}
@@ -169,7 +170,7 @@ func Download(url, dest string, progress func(written, total int64)) error {
 			return err
 		}
 		if strings.Contains(url, "huggingface.co") {
-			if token := os.Getenv("HF_TOKEN"); token != "" {
+			if token := viper.GetString("HF_TOKEN"); token != "" {
 				req.Header.Set("Authorization", "Bearer "+token)
 			}
 		}

@@ -6,7 +6,6 @@ package logging
 
 import (
 	"context"
-	"os"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/mfahsold/fluxibri_core/pkg/otel"
+	"github.com/spf13/viper"
 )
 
 var Logger *zap.Logger
@@ -72,11 +72,11 @@ func InitWithFileFormat(level, file, format string) error {
 // variable. When the variable is unset the provided default level
 // applies.
 func InitFromEnv(def string) error {
-	level := os.Getenv("LOG_LEVEL")
+	level := viper.GetString("LOG_LEVEL")
 	if level == "" {
 		level = def
 	}
-	format := os.Getenv("LOG_FORMAT")
+	format := viper.GetString("LOG_FORMAT")
 	if format == "" {
 		format = defaultFormat
 	}

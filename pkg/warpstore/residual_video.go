@@ -9,13 +9,13 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
+	"github.com/spf13/viper"
 )
 
 // residualVideoMeta captures how Cb/Cr values were quantised into NV12 frames.
@@ -145,7 +145,7 @@ func encodeResidualVideo(ctx context.Context, frame []byte, meta residualVideoMe
 	if len(frame) == 0 {
 		return nil
 	}
-	encoder := strings.TrimSpace(os.Getenv("WARP_MEMVID_ENCODER"))
+	encoder := strings.TrimSpace(viper.GetString("WARP_MEMVID_ENCODER"))
 	if encoder == "" {
 		encoder = "libx264"
 	}
@@ -197,8 +197,8 @@ func encodeResidualVideoWithConfig(ctx context.Context, frame []byte, meta resid
 
 func parseResidualEncoderEnv() (string, bool) {
 	strict := false
-	encoder := strings.TrimSpace(os.Getenv("WARP_MEMVID_ENCODER"))
-	if v := strings.TrimSpace(os.Getenv("WARP_MEMVID_ENCODER_STRICT")); v != "" {
+	encoder := strings.TrimSpace(viper.GetString("WARP_MEMVID_ENCODER"))
+	if v := strings.TrimSpace(viper.GetString("WARP_MEMVID_ENCODER_STRICT")); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {
 			strict = b
 		}

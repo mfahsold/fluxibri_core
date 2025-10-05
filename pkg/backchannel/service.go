@@ -5,14 +5,13 @@
 package backchannel
 
 import (
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"os"
-
 	json "github.com/goccy/go-json"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 // Service implements the BackchannelService RPC.
@@ -32,7 +31,7 @@ func NewService(rdb *redis.Client, retriever pb.RetrieverClient) *Service {
 // streams retrieval results back to the client.
 func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) error {
 	ctx := stream.Context()
-	chName := os.Getenv("BACKCHANNEL_CHANNEL")
+	chName := viper.GetString("BACKCHANNEL_CHANNEL")
 	if chName == "" {
 		chName = "backchannel.requests"
 	}

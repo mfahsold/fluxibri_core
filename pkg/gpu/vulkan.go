@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 )
 
 // detectVulkanBackend checks if Vulkan is available and properly configured.
@@ -50,7 +51,7 @@ func detectVulkanBackend() *VulkanBackend {
 		}
 	}
 
-	if len(infos) == 0 && os.Getenv("VULKAN_ADRENO_DETECTED") == "1" {
+	if len(infos) == 0 && viper.GetString("VULKAN_ADRENO_DETECTED") == "1" {
 		infos = append(infos, deviceInfo{compute: "Vulkan"})
 	}
 
@@ -61,11 +62,11 @@ func detectVulkanBackend() *VulkanBackend {
 
 	for i := range infos {
 		name := "Adreno GPU"
-		if model := os.Getenv("ADRENO_MODEL"); model != "" {
+		if model := viper.GetString("ADRENO_MODEL"); model != "" {
 			name = fmt.Sprintf("Adreno %s", model)
 		}
 		mem := int64(4 * 1024 * 1024 * 1024)
-		if memStr := os.Getenv("ADRENO_MEMORY_MB"); memStr != "" {
+		if memStr := viper.GetString("ADRENO_MEMORY_MB"); memStr != "" {
 			if mb, err := strconv.Atoi(memStr); err == 0 {
 				mem = int64(mb) * 1024 * 1024
 			}

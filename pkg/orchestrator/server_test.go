@@ -14,15 +14,15 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
 	json "github.com/goccy/go-json"
-
-	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
@@ -36,6 +36,11 @@ import (
 
 type stubRetriever struct {
 	results []string
+}
+
+func logGoroutines(t *testing.T, phase string) {
+	t.Helper()
+	t.Logf("goroutines %s: %d", phase, runtime.NumGoroutine())
 }
 
 func genCert(t *testing.T) (string, string) {
@@ -201,6 +206,8 @@ func TestAssemblePromptTemplate(t *testing.T) {
 }
 
 func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
+	logGoroutines(t, "TestTranscribeEnqueuesVoiceJob start")
+	t.Cleanup(func() { logGoroutines(t, "TestTranscribeEnqueuesVoiceJob cleanup") })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -245,6 +252,8 @@ func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
 }
 
 func TestAskReturnsAnswerAndDocs(t *testing.T) {
+	logGoroutines(t, "TestAskReturnsAnswerAndDocs start")
+	t.Cleanup(func() { logGoroutines(t, "TestAskReturnsAnswerAndDocs cleanup") })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -322,6 +331,8 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 
 func TestCurrentModeEnv(t *testing.T) {
 	t.Setenv("ENERGY_MODE", "performance")
+	prev := energy.Current()
+	t.Cleanup(func() { energy.SetCurrent(prev) })
 	profile := energy.ParseProfile("performance")
 	energy.SetCurrent(profile)
 	srv := &Server{}
@@ -332,6 +343,8 @@ func TestCurrentModeEnv(t *testing.T) {
 }
 
 func TestAskCreatesSession(t *testing.T) {
+	logGoroutines(t, "TestAskCreatesSession start")
+	t.Cleanup(func() { logGoroutines(t, "TestAskCreatesSession cleanup") })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -414,6 +427,8 @@ func TestServerSelectBackendPrefersAvailable(t *testing.T) {
 }
 
 func TestGenerateForwardsOptions(t *testing.T) {
+	logGoroutines(t, "TestGenerateForwardsOptions start")
+	t.Cleanup(func() { logGoroutines(t, "TestGenerateForwardsOptions cleanup") })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -450,6 +465,7 @@ func TestGenerateForwardsOptions(t *testing.T) {
 	go func() {
 		defer close(jobCh)
 		deadline := time.Now().Add(250 * time.Millisecond)
+		t.Log("job watcher polling jobs.small for enqueued job")
 		for time.Now().Before(deadline) {
 			entries, err := rdb.XRange(context.Background(), "jobs.small", "-", "+").Result()
 			if err == nil && len(entries) > 0 {
@@ -464,6 +480,7 @@ func TestGenerateForwardsOptions(t *testing.T) {
 				}
 				var q queuedJob
 				if payload != "" && json.Unmarshal([]byte(payload), &q) == nil {
+					t.Logf("captured job %s from jobs.small", q.JobID)
 					jobCh <- q
 					respPayload, _ := json.Marshal(map[string]string{"output": "ok"})
 					rdb.RPush(context.Background(), "result:"+q.JobID, string(respPayload))
@@ -472,6 +489,7 @@ func TestGenerateForwardsOptions(t *testing.T) {
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
+		t.Log("job watcher deadline reached before enqueue observed")
 	}()
 
 	req := &pb.GenerateRequest{Prompt: "hello", MaxTokens: 42, Temperature: 0.7, Role: "critic"}

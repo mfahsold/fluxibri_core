@@ -9,12 +9,12 @@ package warpstore
 import (
 	"context"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/spf13/viper"
 )
 
 type cudaSegments interface {
@@ -47,8 +47,8 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
-	accelerator := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL")))
-	preferred := strings.ToLower(strings.TrimSpace(os.Getenv("GPU_BACKEND")))
+	accelerator := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_HWACCEL")))
+	preferred := strings.ToLower(strings.TrimSpace(viper.GetString("GPU_BACKEND")))
 	useVulkanFirst := accelerator == "vulkan" || preferred == "vulkan"
 
 	var (

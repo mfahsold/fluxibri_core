@@ -16,13 +16,14 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	ptypkg "github.com/creack/pty"
-	"syscall"
+	"github.com/spf13/viper"
 
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 )
@@ -517,7 +518,7 @@ func runSelfCheckTUI() error {
 // runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
 func runDevUpTUI() error {
 	// Keep a manual escape hatch for plain logging when needed.
-	if os.Getenv("FLUXIBRI_TUI_PLAIN") == "1" {
+	if viper.GetString("FLUXIBRI_TUI_PLAIN") == "1" {
 		fmt.Println("Dev Up (plain mode) — press Ctrl+C to stop")
 		exe := os.Args[0]
 		c := exec.Command(exe, "dev-up")
@@ -575,7 +576,7 @@ func runInstallStackTUI(role string) error {
 	title := fmt.Sprintf("Install Stack (%s)", role)
 	args := []string{os.Args[0], "install", "stack", "--role", role}
 	if role == "workers" {
-		if ctrl := strings.TrimSpace(os.Getenv("FLUXIBRI_CONTROLLER")); ctrl != "" {
+		if ctrl := strings.TrimSpace(viper.GetString("FLUXIBRI_CONTROLLER")); ctrl != "" {
 			args = append(args, "--controller", ctrl)
 		}
 	}
