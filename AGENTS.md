@@ -137,6 +137,14 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - Put your token in `.env` as `HF_TOKEN=hf_xxx` and mirror it with `HUGGINGFACE_TOKEN=${HF_TOKEN}`.
   - Quickstart pings `huggingface-cli whoami` (or the REST `whoami-v2` endpoint) so expired tokens fail fast. If you hit `401 Unauthorized`, rerun `huggingface-cli login`/`hf auth login` and repeat the preflight.
 
+- Updating llama.cpp to latest stable version:
+  - **Check current version**: `cd third_party/llama.cpp && git describe --tags --always`
+  - **List stable releases**: `cd third_party/llama.cpp && git fetch --tags && git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -10`
+  - **Update to latest**: `cd third_party/llama.cpp && git checkout b6692 && cd ../.. && git add third_party/llama.cpp`
+  - **Rebuild llama libraries**: `./scripts/quickstart.sh --force-build --prebuild-all` (required after llama.cpp updates)
+  - **Policy**: Always use latest stable `bXXXX` tagged release (not master branch) for production stability
+  - **Note**: After updating llama.cpp, document the version change in CHANGELOG.md with rationale
+
 - Troubleshooting common failures:
   - `401 Unauthorized` on model download: verify `.env` entries, then run `huggingface-cli whoami` (or `hf auth whoami`) to confirm the cached token matches your `.env` value.
   - CGO / llama.cpp errors: rerun `./scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` before rebuilding Go binaries that use the `llama` tag.

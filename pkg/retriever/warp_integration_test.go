@@ -102,12 +102,12 @@ func TestWarpCoreBackendSelection(t *testing.T) {
 		t.Fatal("expected service to be created")
 	}
 
-	if service.backend == nil {
+	if len(service.backends) == 0 {
 		t.Fatal("expected backend to be selected")
 	}
 
 	// The backend should be one of the available backends
-	backendName := service.backend.Name()
+	backendName := service.backends[0].Name()
 	validBackends := []string{"warp-core", "memvid", "redissearch"}
 
 	found := false
@@ -156,12 +156,12 @@ func TestWarpCoreExplicitSelection(t *testing.T) {
 
 	// Now create service - should select Warp-Core
 	service := NewService()
-	if service == nil || service.backend == nil {
+	if service == nil || len(service.backends) == 0 {
 		t.Fatal("expected service with backend")
 	}
 
-	if service.backend.Name() != "warp-core" {
-		t.Fatalf("expected warp-core backend, got %s", service.backend.Name())
+	if service.backends[0].Name() != "warp-core" {
+		t.Fatalf("expected warp-core backend, got %s", service.backends[0].Name())
 	}
 }
 
@@ -173,16 +173,16 @@ func TestWarpCoreDisableOption(t *testing.T) {
 	os.Setenv("CTX_STORE", "disable_warp")
 
 	service := NewService()
-	if service == nil || service.backend == nil {
+	if service == nil || len(service.backends) == 0 {
 		t.Fatal("expected service with fallback backend")
 	}
 
 	// Should not be warp-core when explicitly disabled
-	if service.backend.Name() == "warp-core" {
+	if service.backends[0].Name() == "warp-core" {
 		t.Fatal("warp-core should be disabled")
 	}
 
-	t.Logf("fallback backend selected: %s", service.backend.Name())
+	t.Logf("fallback backend selected: %s", service.backends[0].Name())
 }
 
 // TestWarpCoreRetrieveIntegration tests full retrieval pipeline

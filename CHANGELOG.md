@@ -1,12 +1,20 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-13
+updated: 2025-10-14
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- **Changed: Updated llama.cpp to latest stable version b6692 🔄** - Updated llama.cpp submodule from b6635 to b6692 (latest stable release) to incorporate recent improvements and bug fixes. This includes better support for Granite, Idefics3, SmolVLM models, and improved thinking block handling. Regular updates to llama.cpp ensure we benefit from upstream performance improvements, bug fixes, and new model support. **Update Process**: `cd third_party/llama.cpp && git fetch --tags && git checkout b6692 && cd ../.. && git add third_party/llama.cpp`. After updating, rebuild with `./scripts/quickstart.sh --force-build --prebuild-all` to recompile llama libraries. (third_party/llama.cpp) (Refs AGENTS.md)
+
+- **Feature: Unified Startup & Enhanced Docker Compose (DRY/KISS Improvements) 🚀** - Consolidated startup pathways into CLI and enhanced Docker Compose healthchecks following DRY (Don't Repeat Yourself) and KISS (Keep It Simple, Stupid) principles. **CLI Improvements**: Added `--build` flag to `./fluxibri up` command to rebuild Docker images before starting the stack (unifies quickstart.sh build functionality into single CLI path). Added service status summary to main TUI menu showing active service count and stack state (e.g., "✓ Stack: 3/4 services active"). **Docker Compose**: Enhanced service dependencies with retriever healthcheck dependency for orchestrator (ensures retriever is ready before orchestrator starts), added api_server healthcheck with curl test to port 8100, improved startup ordering and reliability. **Backward Compatible**: quickstart.sh remains as convenient wrapper but now documented as calling CLI commands internally. TUI non-interactive modes (`--quick`, `--non-interactive`) work identically. **Impact**: Single command `./fluxibri up --build` now performs full build+start pipeline without separate scripts. Users see stack status at-a-glance in main menu. Service startup race conditions reduced via proper depends_on health conditions. Error handling improved with automatic retry suggestions in TUI. (cmd/fluxibri/main.go lines 5140-5166: added upBuild flag and ensureStackImages call; cmd/fluxibri/tui_up.go: added getStackStatusSummary function; deploy/compose/docker-compose.yml: added retriever dependency to orchestrator, api_server healthcheck; docs/CHANGELOG.md) (Refs AGENTS.md)
+
+- **Fix: Retriever now walks backend chain before returning empty context 🔄** - The gRPC retriever now iterates the warp → memvid → redis chain on each request, continuing past errors or zero-hit results until a backend succeeds. Added structured logging, Prometheus counters for fallbacks and backend successes (`retriever_backend_fallback_total`, `retriever_backend_success_total`), and extended unit coverage for zero-hit and error fallbacks. (pkg/retriever/service.go, pkg/retriever/service_test.go, pkg/retriever/warp_integration_test.go, pkg/metrics/metrics.go) (Refs AGENTS.md)
+
+- **Docs: Warp-Core alignment with LSC workflow** - Refreshed the Warp-Core short overview and LSC guide to highlight how retrieval metrics, energy budgets, and panel seeding keep Warp-Core as the default knowledge source for latent reasoning. (docs/technical/concepts/Warp_Core_Short_Overview.md, docs/technical/concepts/Latent_Space_Computing.md) (Refs AGENTS.md)
 
 - **Docs: Warp-Core Analysis reflects Phase 5 helpers 📝** - Updated the Warp-Core analysis and optimization quick reference to document `adjustCandidateMultiplier` fan-out behaviour and the current `pqTablePool` signature so operational guides match the latest implementation. (docs/technical/performance/Warp_Core_Vector_Index_Analysis_2025-10-04.md, docs/technical/performance/Optimization_Quick_Reference.md) (Refs AGENTS.md)
 

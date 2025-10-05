@@ -138,7 +138,12 @@ func (m upModel) View() string {
 	if m.quitting {
 		return ""
 	}
-	body := experimentalFeatureBanner() + m.list.View()
+	statusLine := getStackStatusSummary()
+	banner := experimentalFeatureBanner()
+	if statusLine != "" {
+		banner += statusLine + "\n"
+	}
+	body := banner + m.list.View()
 	return renderScreen(m.list.Title, body, defaultLegend("menu")...)
 }
 
@@ -187,6 +192,24 @@ func (m *upModel) selectIndex(idx int) tea.Cmd {
 		return tea.Quit
 	}
 	return nil
+}
+
+// getStackStatusSummary returns a brief one-line summary of service status
+func getStackStatusSummary() string {
+	rows, err := composePSListing()
+	if err != nil || len(rows) == 0 {
+		return hintStyle.Render("Stack: Not running (use Quick Up to start)")
+	}
+	running := 0
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Service), "running") || r.Ports != "" {
+			running++
+		}
+	}
+	if running == 0 {
+		return hintStyle.Render(fmt.Sprintf("Stack: %d services present, none running", len(rows)))
+	}
+	return doneStyle.Render(fmt.Sprintf("✓ Stack: %d/%d services active", running, len(rows)))
 }
 
 func experimentalFeatureBanner() string {

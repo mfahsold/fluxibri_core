@@ -124,19 +124,48 @@ type Server struct {
 	localReasoner   *Reasoner
 }
 
+// connectRedisWithRetry establishes a Redis connection with exponential backoff.
+// Implements robust startup by retrying transient failures during service initialization.
+func connectRedisWithRetry(opts *redis.Options, maxRetries int) (*redis.Client, error) {
+	var client *redis.Client
+	var err error
+	backoff := 1 * time.Second
+
+	for i := 0; i < maxRetries; i++ {
+		client = redis.NewClient(opts)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err = client.Ping(ctx).Err()
+		cancel()
+
+		if err == nil {
+			return client, nil
+		}
+
+		if i < maxRetries-1 { // Don't sleep on last attempt
+			logging.Logger.Sugar().Warnf("Redis connection attempt %d/%d failed: %v, retrying in %v", i+1, maxRetries, err, backoff)
+			time.Sleep(backoff)
+			backoff *= 2
+			if backoff > 30*time.Second {
+				backoff = 30 * time.Second
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("failed to connect to Redis after %d attempts: %w", maxRetries, err)
+}
+
 // NewServer creates a Server using environment configuration.
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
 	opts, err := config.RedisOptions()
 	if err != nil {
 		return nil, err
 	}
-	rdb := redis.NewClient(opts)
-	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	if err := rdb.Ping(c).Err(); err != nil {
-		cancel()
+
+	// Use retry logic for robust startup - tolerates slight timing variations
+	rdb, err := connectRedisWithRetry(opts, 5)
+	if err != nil {
 		return nil, err
 	}
-	cancel()
 
 	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelDial()
@@ -515,6 +544,7 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 			if err != nil {
 				return nil, nil, nil, err
 			}
+			metrics.RetrieverTranslations.Inc()
 			docs = mergeDocuments(storedDocs, resp.GetResults(), topK)
 			energy = resp.GetEnergy()
 		}

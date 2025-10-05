@@ -114,7 +114,7 @@ func TestRetrieveLive(t *testing.T) {
 		t.Fatalf("index doc: %v", err)
 	}
 
-	svc := &Service{backend: &redisBackend{client: client}}
+	svc := &Service{backends: []Backend{&redisBackend{client: client}}}
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hello", TopK: 1})
 	if err != nil {
 		t.Fatalf("Retrieve: %v", err)
