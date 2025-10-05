@@ -188,10 +188,59 @@ func (t *ThreeStageRefiner) RefineThreeStage(
 	// This is an intentional graceful degradation - three-stage requires sufficient
 	// candidates for effective filtering. With <200 candidates, we skip PQ stage.
 	if len(candidateIDs) < t.minCandidates {
-		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(time.Since(start).Seconds())
 		metrics.WarpThreeStageRefineStrategySelected.WithLabelValues("two_stage", t.energyMode).Inc()
-		// Return top-k from IVF candidates directly (fallback behavior)
-		return candidateIDs[:k], nil
+
+		var (
+			results []int
+			err     error
+		)
+
+		// Prefer true two-stage refinement when data is available.
+		if pqData != nil && pqData.PQCodes != nil && pqData.DistanceTables != nil && ycbcrData != nil && ycbcrData.IndexY != nil && ycbcrData.CbCrPairs != nil {
+			results, err = t.hybridRefiner.RefineHybridPQ(
+				ycbcrData.QueryY,
+				ycbcrData.QueryCb,
+				ycbcrData.QueryCr,
+				candidateIDs,
+				ycbcrData.IndexY,
+				ycbcrData.CbCrPairs,
+				pqData.PQCodes,
+				pqData.DistanceTables,
+				pqData.M,
+				ycbcrData.UseCb,
+				ycbcrData.UseCr,
+				k,
+				t.energyMode,
+			)
+		} else if ycbcrData != nil && ycbcrData.IndexY != nil && ycbcrData.CbCrPairs != nil {
+			// At minimum, fall back to single-stage YCbCr to preserve recall guarantees.
+			results, err = t.hybridRefiner.refiner.RefineYCbCr(
+				ycbcrData.QueryY,
+				ycbcrData.QueryCb,
+				ycbcrData.QueryCr,
+				candidateIDs,
+				ycbcrData.IndexY,
+				ycbcrData.CbCrPairs,
+				ycbcrData.UseCb,
+				ycbcrData.UseCr,
+				k,
+			)
+		}
+
+		if err != nil || len(results) == 0 {
+			// Last-resort truncation retains previous behaviour if supporting data is missing.
+			results = candidateIDs
+			if len(results) > k {
+				results = results[:k]
+			}
+			err = nil
+		} else if len(results) > k {
+			results = results[:k]
+		}
+
+		metrics.WarpThreeStageRefineTotalDuration.WithLabelValues(t.energyMode).Observe(time.Since(start).Seconds())
+
+		return results, err
 	}
 
 	// Track strategy selection

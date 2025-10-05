@@ -104,6 +104,7 @@ services:
       - ORCHESTRATOR_GRPC_PORT=9000
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - NODE_IP=127.0.0.4
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
@@ -183,6 +184,7 @@ services:
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - NODE_IP=127.0.0.3
     depends_on:
       redis:
         condition: service_started

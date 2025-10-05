@@ -1,7 +1,7 @@
 ---
 title: "ARM64 Quick Start Card"
 summary: One-page reference for running Fluxibri on ARM64 systems
-updated: 2025-10-04
+updated: 2025-10-06
 ---
 
 # 🚀 Fluxibri ARM64 Quick Start
@@ -35,24 +35,39 @@ curl http://localhost:8081/health
 # Expected: {"status":"ok"}
 ```
 
-### 2. Start Docker Stack
+### 2. Launch the Fluxibri stack (TUI-first)
 ```bash
 cd ~/fluxibri_core
-docker compose -f deploy/compose/docker-compose.yml --profile single up -d
+./fluxibri up
 ```
 
-### 3. Run Fluxibri TUI
+- Default start: pick **Quick Up** in the TUI menu.
+- Headless automation: `./fluxibri up --non-interactive` (same flow, no TUI).
+- Smoke-check before reporting issues: `./fluxibri up --preflight`.
+
+> ⚠️ Only fall back to direct `docker compose` commands when the TUI cannot run (for example, no TTY available during emergency triage). In that case, mirror the profile the TUI would select:
+> ```bash
+> cd ~/fluxibri_core
+> docker compose -f deploy/compose/docker-compose.yml --profile single up -d
+> ```
+
+### 3. Run a quick inference check
 ```bash
-./fluxibri up
+./fluxibri ask "hello arm64"
 ```
 
 ## Stop Services
 ```bash
-# Stop Docker stack
-docker compose -f deploy/compose/docker-compose.yml down
+# Stop stack via CLI (preferred)
+./fluxibri down
 
 # Stop llama-server
 pkill llama-server
+```
+
+Fallback (no CLI available):
+```bash
+docker compose -f deploy/compose/docker-compose.yml --profile single down
 ```
 
 ## Health Checks

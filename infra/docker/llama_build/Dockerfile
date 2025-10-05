@@ -47,4 +47,5 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         -DGGML_CCACHE=ON; \
     cmake --build "${build_root}" --config Release; \
     mkdir -p /src/build; \
-    sh -c 'lib=$(find "'"${build_root}"'" -name "libllama.*" | head -n1); cp "$lib" /src/build/'
+    find "${build_root}" -maxdepth 1 -name "libllama*.a" -exec cp {} /src/build/ \;; \
+    find "${build_root}" -maxdepth 1 -name "libggml*.a" -exec cp {} /src/build/ \;

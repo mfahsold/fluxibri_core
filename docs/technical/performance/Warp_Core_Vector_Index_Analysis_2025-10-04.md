@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Vector Index Analysis"
 summary: Comprehensive analysis of optimized Warp-Core performance, integration with Latent Space Computing, and comparison with modern ANN systems
-updated: 2025-10-04
+updated: 2025-10-13
 ---
 
 # Analyse des optimierten Warp-Core-Vektorindex
@@ -61,23 +61,31 @@ Der IVF-Index operiert aktuell mit **nList=1000** und typ. **nProbe=10** (empfoh
 
 **Mittel- bis langfristig**: Integration eines **Graph-Index (HNSW)** in die Y-Index-Schicht. Laut Plan würde ein HNSW-Backend eine **5–10× höhere QPS** gegenüber IVF liefern (allerdings um den Preis höherer Speicherkosten und komplexerer Implementierung). Ein solcher HNSW könnte Warp-Core in die Region von **50k QPS** bringen – entsprechend dem, was FAISS-HNSW bei ~0,95 Recall erreicht.
 
-**Aktueller Stand**: Der Store nutzt bereits Energy-Mode-basierte Multiplier-Anpassungen:
+**Aktueller Stand**: Die Kandidatenvervielfachung wird zur Laufzeit über `adjustCandidateMultiplier()` skaliert (siehe `pkg/warpstore/store.go:158-177`):
 ```go
-// Energy-aware candidate inflation (pkg/warpstore/store.go)
-func (s *Store) getCandidateMultiplier() float64 {
-    mode := s.GetEnergyMode()
+func adjustCandidateMultiplier(base int, energyMode string) int {
+    if base <= 1 {
+        return 1
+    }
+    mode := strings.ToLower(strings.TrimSpace(energyMode))
+    step := base / 5
+    if step == 0 {
+        step = 1
+    }
     switch mode {
     case "performance":
-        return 5.0  // Maximum recall
-    case "balanced":
-        return 3.5  // Default
+        base += step
     case "eco":
-        return 2.0  // Minimal GPU usage
-    default:
-        return 3.5
+        base -= step
     }
+    if base < 1 {
+        return 1
+    }
+    return base
 }
 ```
+
+`Store.Query()` ruft die Funktion mit dem konfigurierten Basiswert (`cfg.CandidateMultiplier`, Standard 5) und dem aktuellen Energiemodus auf. Praktisch bedeutet das: `performance` erhöht den Multiplikator auf 6, `eco` reduziert ihn auf 4, während `balanced` den Basiswert beibehält. Der aktive Modus wird über `SetEnergyMode()` beziehungsweise `currentEnergyMode()` verwaltet und fällt bei Bedarf auf die Umgebungsvariable `ENERGY_MODE` zurück.
 
 #### 3. Re-Ranking mit PQ/AVQ
 
@@ -109,21 +117,41 @@ Warp-Core nutzt vorbildlich Go-Idiome wie `sync.Pool`, um Hot-Path-Allokationen 
 ```go
 var pqTablePool = sync.Pool{
     New: func() interface{} {
-        return make([][]float32, 0)
+        table := make([][]float32, 32)
+        for i := range table {
+            table[i] = make([]float32, 256)
+        }
+        return table
     },
 }
 
-func getPQTable() [][]float32 {
-    return pqTablePool.Get().([][]float32)
+func getPQTable(m, k int) [][]float32 {
+    table := pqTablePool.Get().([][]float32)
+    if len(table) < m {
+        fresh := make([][]float32, m)
+        for i := range fresh {
+            fresh[i] = make([]float32, k)
+        }
+        return fresh
+    }
+    sliced := table[:m]
+    for i := 0; i < m; i++ {
+        if len(sliced[i]) < k {
+            sliced[i] = make([]float32, k)
+        }
+        sliced[i] = sliced[i][:k]
+    }
+    return sliced
 }
 
 func putPQTable(table [][]float32) {
-    for i := range table {
-        table[i] = table[i][:0]
+    if len(table) <= 32 {
+        pqTablePool.Put(table)
     }
-    pqTablePool.Put(table[:0])
 }
 ```
+
+Die Funktion akzeptiert seit Phase 5 explizit `m` (Subquantizer) und `k` (Centroiden) und stellt so sicher, dass die gepoolten Tabellen zu den benötigten Dimensionen passen. Oversized-Tabellen werden bewusst nicht re-pooled, damit der Pool konsistent bleibt.
 
 **Benchmark-Ergebnisse**: Der dreistufige Refiner kommt mit **5 Allokationen/op** und **~8 KB Speicherbedarf** aus, halb so viel wie der vorherige Zweistufen-Refiner (10 Allokationen, ~24 KB).
 
