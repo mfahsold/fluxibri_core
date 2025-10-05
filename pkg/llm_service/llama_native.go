@@ -40,6 +40,8 @@ import (
 	"sync"
 	"time"
 	"unsafe"
+
+	"github.com/spf13/viper"
 )
 
 var (
@@ -48,7 +50,7 @@ var (
 )
 
 func ensureLlamaLogSquelch() {
-	if allow := strings.ToLower(os.Getenv("LLAMA_ALLOW_WARNINGS")); allow == "1" || allow == "true" {
+	if allow := strings.ToLower(viper.GetString("LLAMA_ALLOW_WARNINGS")); allow == "1" || allow == "true" {
 		return
 	}
 	installLlamaLogOnce.Do(func() {
@@ -123,7 +125,7 @@ type llamaService struct{ model *Model }
 // NewLLama loads the model and returns a Service backed by llama.cpp.
 func NewLLama(path string) (Service, error) {
 	ctxLen := int32(2048)
-	if v := os.Getenv("LLAMA_CONTEXT_LEN"); v != "" {
+	if v := viper.GetString("LLAMA_CONTEXT_LEN"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			ctxLen = int32(n)
 		}

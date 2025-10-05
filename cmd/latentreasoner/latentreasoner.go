@@ -39,14 +39,20 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -54,51 +60,115 @@ import (
 type latentReasoner struct {
 	pb.UnimplementedLatentPanelOpsServer
 	panelStore *latent.PanelStore
+	builder    *latent.PanelBuilder
 }
+
+var errWarpStoreDisabled = errors.New("warp store path not configured")
 
 // BuildPanel creates or updates a latent panel for a session
 func (l *latentReasoner) BuildPanel(ctx context.Context, req *pb.BuildPanelRequest) (*pb.BuildPanelReply, error) {
 	start := time.Now()
 
-	// Get or create panel for session
-	panel := l.panelStore.GetOrCreate(req.SessionId, int(req.PanelSize), int(req.VectorDim))
+	if l.panelStore == nil {
+		return &pb.BuildPanelReply{Ok: false, Error: "panel store unavailable"}, fmt.Errorf("panel store unavailable")
+	}
+
+	var (
+		panel *latent.LatentPanel
+		stats latent.PanelBuildResult
+		err   error
+	)
+
+	if l.builder != nil {
+		stats, err = l.builder.Build(ctx, latent.PanelBuildRequest{
+			SessionID: req.GetSessionId(),
+			Question:  req.GetQuestion(),
+			TopK:      int(req.GetTopK()),
+			PanelSize: int(req.GetPanelSize()),
+			VectorDim: int(req.GetVectorDim()),
+		})
+		if err != nil {
+			logging.Logger.Sugar().Warnf("BuildPanel warp pipeline failed: %v", err)
+			return &pb.BuildPanelReply{Ok: false, Error: err.Error()}, err
+		}
+		panel = stats.Panel
+	}
+
 	if panel == nil {
-		return &pb.BuildPanelReply{
-			Ok:    false,
-			Error: "failed to create/get latent panel",
-		}, fmt.Errorf("panel creation failed")
+		cap := int(req.PanelSize)
+		if cap <= 0 {
+			cap = 64
+		}
+		dim := int(req.VectorDim)
+		if dim <= 0 {
+			dim = 256
+		}
+		panel = l.panelStore.GetOrCreate(req.SessionId, cap, dim)
+		if panel == nil {
+			return &pb.BuildPanelReply{
+				Ok:    false,
+				Error: "failed to create/get latent panel",
+			}, fmt.Errorf("panel creation failed")
+		}
 	}
 
-	// Add provided vectors to panel
-	added := 0
-	for _, vector := range req.Vectors {
-		meta := latent.PanelMeta{
-			Source:    "latent_plan",
-			Score:     0.8, // Default score for latent plan vectors
-			Turn:      0,
-			Timestamp: time.Now(),
-		}
+	inlineAdded := l.addInlineVectors(panel, req.GetVectors())
 
-		if err := panel.Add(vector.Values, meta); err != nil {
-			logging.Logger.Sugar().Warnf("failed to add vector to panel: %v", err)
-			continue
-		}
-		added++
+	if len(panel.Vectors) > panel.Capacity {
+		panel.Prune(panel.Capacity)
 	}
 
-	// Update metrics
 	_, _, hitRate := l.panelStore.Stats()
+	latency := time.Since(start)
+	totalAdded := stats.AddedChunks + stats.AddedContext + inlineAdded
+	if stats.AddedQuestion {
+		totalAdded++
+	}
 
-	logging.Logger.Sugar().Infof("BuildPanel: session=%s added=%d panel_size=%d/%d hit_rate=%.2f latency=%v",
-		req.SessionId, added, len(panel.Vectors), req.PanelSize, hitRate, time.Since(start))
+	logging.Logger.Sugar().Infow("BuildPanel",
+		"session", req.SessionId,
+		"added_question", stats.AddedQuestion,
+		"chunks_added", stats.AddedChunks,
+		"context_added", stats.AddedContext,
+		"inline_added", inlineAdded,
+		"skipped", stats.Skipped,
+		"total_added", totalAdded,
+		"panel_size", len(panel.Vectors),
+		"hit_rate", hitRate,
+		"latency", latency,
+	)
 
 	return &pb.BuildPanelReply{
 		Ok:          true,
 		PanelSize:   int32(len(panel.Vectors)),
 		VectorDim:   int32(panel.VectorDim),
-		MemoryKb:    float32(panel.VectorDim*len(panel.Vectors)*4) / 1024, // float32 bytes
-		BuildTimeMs: float32(time.Since(start).Milliseconds()),
+		MemoryKb:    float32(panel.VectorDim*len(panel.Vectors)*4) / 1024,
+		BuildTimeMs: float32(latency.Milliseconds()),
 	}, nil
+}
+
+func (l *latentReasoner) addInlineVectors(panel *latent.LatentPanel, vectors []*pb.Vector) int {
+	if panel == nil || len(vectors) == 0 {
+		return 0
+	}
+	added := 0
+	for _, vector := range vectors {
+		if vector == nil {
+			continue
+		}
+		meta := latent.PanelMeta{
+			Source:    "latent_plan",
+			Score:     0.8,
+			Turn:      0,
+			Timestamp: time.Now(),
+		}
+		if err := panel.Add(vector.Values, meta); err != nil {
+			logging.Logger.Sugar().Warnf("failed to add inline vector: %v", err)
+			continue
+		}
+		added++
+	}
+	return added
 }
 
 // Summarize compresses a panel via clustering
@@ -416,8 +486,34 @@ Latent processing summary:
 Conclusion: The optimized approach achieves theoretical optimality bounds with practical computational efficiency.`)
 }
 
+func loadWarpStoreFromEnv() (*warpstore.Store, error) {
+	path := strings.TrimSpace(viper.GetString("LATENT_WARP_STORE_PATH"))
+	if path == "" {
+		path = strings.TrimSpace(viper.GetString("WARP_STORE_PATH"))
+	}
+	if path == "" {
+		path = config.WarpMetadataPath()
+	}
+	if path == "" {
+		return nil, errWarpStoreDisabled
+	}
+	store, err := warpstore.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	if store == nil || !store.IsLoaded() {
+		return nil, fmt.Errorf("warp-store not ready")
+	}
+	return store, nil
+}
+
 func main() {
 	rand.Seed(time.Now().UnixNano())
+
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
 
 	// Initialize logging
 	if err := logging.InitWithFileFormat("info", "logs/latentreasoner.log", "json"); err != nil {
@@ -426,22 +522,34 @@ func main() {
 
 	// Initialize latent panel store
 	maxSessions := 1000
-	if v := os.Getenv("LATENT_STORE_MAX_SESSIONS"); v != "" {
+	if v := viper.GetString("LATENT_STORE_MAX_SESSIONS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			maxSessions = n
 		}
 	}
 	panelStore := latent.NewPanelStore(maxSessions)
 
+	warpStore, warpErr := loadWarpStoreFromEnv()
+	if warpErr != nil {
+		if errors.Is(warpErr, errWarpStoreDisabled) {
+			logging.Logger.Sugar().Info("Warp store integration disabled for latent panel builder")
+		} else {
+			logging.Logger.Sugar().Warnf("Warp store load failed: %v", warpErr)
+		}
+	} else {
+		logging.Logger.Sugar().Info("Warp store loaded for latent panel builder")
+	}
+
 	// Initialize retriever gRPC client (optional for RAG)
 	var retrieverClient orchestratorpb.RetrieverClient
 	var retrieverConn *grpc.ClientConn
-	retrieverEndpoint := os.Getenv("RETRIEVER_ENDPOINT")
+	var embedClient embeddingpb.EmbeddingClient
+	retrieverEndpoint := viper.GetString("RETRIEVER_ENDPOINT")
 	if retrieverEndpoint == "" {
 		retrieverEndpoint = "localhost:5004" // Default retriever port
 	}
 
-	retrieverInsecure := os.Getenv("RETRIEVER_INSECURE") == "1" || os.Getenv("RETRIEVER_INSECURE") == "true"
+	retrieverInsecure := viper.GetString("RETRIEVER_INSECURE") == "1" || viper.GetString("RETRIEVER_INSECURE") == "true"
 
 	if retrieverEndpoint != "" && retrieverEndpoint != "disabled" {
 		var dialOpts []grpc.DialOption
@@ -467,10 +575,11 @@ func main() {
 			} else {
 				retrieverConn = conn
 				retrieverClient = orchestratorpb.NewRetrieverClient(conn)
+				embedClient = embeddingpb.NewEmbeddingClient(conn)
 				if retrieverInsecure {
-					logging.Logger.Sugar().Infof("✅ Retriever client connected: RAG-based answers enabled (plaintext mode)")
+					logging.Logger.Sugar().Infof("✅ Retriever/Embedding client connected: RAG-based answers enabled (plaintext mode)")
 				} else {
-					logging.Logger.Sugar().Info("✅ Retriever client connected: RAG-based answers enabled with TLS")
+					logging.Logger.Sugar().Info("✅ Retriever/Embedding client connected: RAG-based answers enabled with TLS")
 				}
 			}
 		}
@@ -482,13 +591,26 @@ func main() {
 		defer retrieverConn.Close()
 	}
 
+	builderOpts := []latent.PanelBuilderOption{}
+	if retrieverClient != nil {
+		builderOpts = append(builderOpts, latent.WithRetriever(retrieverClient))
+	}
+	if embedClient != nil {
+		builderOpts = append(builderOpts, latent.WithEmbedClient(embedClient))
+	}
+	if warpStore != nil {
+		builderOpts = append(builderOpts, latent.WithWarpStore(warpStore))
+	}
+	panelBuilder := latent.NewPanelBuilder(panelStore, builderOpts...)
+
 	// Create server instance with panel store
 	serverInstance := &latentReasoner{
 		panelStore: panelStore,
+		builder:    panelBuilder,
 	}
 
 	port := ":5001" // Default latent reasoning port
-	if envPort := os.Getenv("LATENT_REASONER_PORT"); envPort != "" {
+	if envPort := viper.GetString("LATENT_REASONER_PORT"); envPort != "" {
 		port = ":" + envPort
 	}
 
@@ -498,6 +620,11 @@ func main() {
 	}
 
 	server := grpc.NewServer()
+
+	// Register gRPC health check
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(server, healthSrv)
+	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
 	// Register LatentPanelOps service (panel management)
 	pb.RegisterLatentPanelOpsServer(server, serverInstance)
@@ -538,7 +665,7 @@ func main() {
 		logging.Logger.Sugar().Info("🛑 Shutdown signal received, stopping gracefully…")
 
 		grace := 10 * time.Second
-		if v := os.Getenv("LATENT_REASONER_GRACEFUL_STOP_SEC"); v != "" {
+		if v := viper.GetString("LATENT_REASONER_GRACEFUL_STOP_SEC"); v != "" {
 			if sec, convErr := strconv.Atoi(v); convErr == nil && sec > 0 {
 				grace = time.Duration(sec) * time.Second
 			}

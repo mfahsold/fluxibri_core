@@ -236,9 +236,11 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	// Clear guardrail environment variables to ensure they don't bleed from .env/.env.local into the test
 	os.Unsetenv("WEB_RESEARCH_ENABLE_PII_FILTER")
 	os.Unsetenv("WEB_RESEARCH_ENABLE_MODERATION")
+	os.Unsetenv("SEARXNG_FALLBACKS") // Clear fallbacks so defaults are tested
 	t.Cleanup(func() {
 		os.Unsetenv("WEB_RESEARCH_ENABLE_PII_FILTER")
 		os.Unsetenv("WEB_RESEARCH_ENABLE_MODERATION")
+		os.Unsetenv("SEARXNG_FALLBACKS")
 	})
 	Load()
 	opts := WebResearchOptions()

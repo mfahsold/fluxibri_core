@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-05
+updated: 2025-10-06
 ---
 _A humble hummingbird ushers us in._
 
@@ -99,6 +99,7 @@ test settings.
 ### Performance & Timeouts
 
 - `WORKER_THREADS` — override CPU threads used by workers. Defaults to logical cores; `ENERGY_MODE=eco|balanced` caps threads unless explicitly set.
+- `ENERGY_MODE` — controls the global energy profile. The runtime now resolves this through `pkg/warpstore/energy` which exposes a typed `Profile` (`Eco`, `Balanced`, `Performance`). Services call `energy.SetCurrent(profile)` to propagate the canonical mode to the environment and to downstream helpers like `energy.Current()` / `energy.FromEnv()`. This ensures thread caps, scheduler tier selection, and refinement strategies consume a single source of truth instead of re-parsing strings.
 - `ENABLE_KV_CACHE=1` — keep KV cache warm for faster repeated prompts.
 - `JOB_TIMEOUT_SEC` — default per‑job timeout (seconds). Default: 60.
 - `JOB_TIMEOUT_AUTO=1` — enable dynamic timeout scaling from `max_tokens` and `WORKER_TARGET_TPS` (default 15). Adds a +5s margin and never reduces below `JOB_TIMEOUT_SEC`.

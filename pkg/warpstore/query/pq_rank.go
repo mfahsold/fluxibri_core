@@ -7,6 +7,9 @@ package query
 import (
 	"fmt"
 	"sort"
+	"sync"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
 
 type pqScore struct {
@@ -28,6 +31,8 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 	}
 
 	scored := make([]pqScore, 0, len(candidateIDs))
+	values := make([]float32, m)
+	ones := onesVector(m)
 	for _, id := range candidateIDs {
 		if id < 0 || id >= len(pqCodes) {
 			continue
@@ -38,7 +43,6 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 			continue
 		}
 
-		var dist float32
 		valid := true
 		for i := 0; i < m; i++ {
 			centroid := int(codes[i])
@@ -46,13 +50,14 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 				valid = false
 				break
 			}
-			dist += distanceTables[i][centroid]
+			values[i] = distanceTables[i][centroid]
 		}
 
 		if !valid {
 			continue
 		}
 
+		dist := simd.DotProduct(values, ones)
 		scored = append(scored, pqScore{id: id, dist: dist})
 	}
 
@@ -83,3 +88,22 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 	}
 	return result, nil
 }
+
+// onesVector returns a cached slice of length n filled with 1.0 values. The returned
+// slice must be treated as read-only.
+func onesVector(n int) []float32 {
+	if n <= 0 {
+		return nil
+	}
+	if v, ok := onesCache.Load(n); ok {
+		return v.([]float32)
+	}
+	ones := make([]float32, n)
+	for i := range ones {
+		ones[i] = 1.0
+	}
+	onesCache.Store(n, ones)
+	return ones
+}
+
+var onesCache sync.Map

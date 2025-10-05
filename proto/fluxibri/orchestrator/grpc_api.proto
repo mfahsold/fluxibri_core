@@ -45,11 +45,19 @@ message EnergyHint {
   double joules = 2;
   string detail = 3;
   uint32 refinement = 4;
+  bool fallback_used = 5;
+  repeated FallbackTrace fallbacks = 6;
 }
 
 message RetrievalResponse {
   repeated Document results = 1;
   EnergyHint energy = 2;
+}
+
+message FallbackTrace {
+  string from = 1;
+  string to = 2;
+  string reason = 3;
 }
 
 // LLM service definition for internal use

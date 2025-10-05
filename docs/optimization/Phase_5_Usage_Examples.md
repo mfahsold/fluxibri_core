@@ -479,8 +479,9 @@ func (ab *ABTest) RampUp() {
 
 ```go
 import (
-    "os"
     "strconv"
+
+    "github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 func loadConfigFromEnv() *query.ThreeStageRefinerOptions {
@@ -489,10 +490,8 @@ func loadConfigFromEnv() *query.ThreeStageRefinerOptions {
         AVQRefiner:    avqRefiner,
     }
     
-    // Energy mode
-    if mode := os.Getenv("ENERGY_MODE"); mode != "" {
-        opts.EnergyMode = mode
-    }
+    // Energy mode (canonical string from shared profile helper)
+    opts.EnergyMode = energy.Current().String()
     
     // Custom multipliers
     if m1Str := os.Getenv("WARP_THREESTAGE_M1"); m1Str != "" {

@@ -9,11 +9,12 @@ package warpstore
 
 import (
 	"log"
-	"os"
 	"strconv"
 	"strings"
 
+	cfgutil "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
+	"github.com/spf13/viper"
 )
 
 // Config holds Warp-Core runtime configuration parameters.
@@ -41,8 +42,12 @@ type Config struct {
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive (default: ycbr)
 
-	// Energy mode
-	EnergyMode string // ENERGY_MODE: eco/balanced/performance (default: balanced)
+	// Energy profile
+	Energy energy.Profile // Derived from ENERGY_MODE (default: balanced)
+
+	// Video decode preferences
+	ForceCPUDecode     bool   // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
+	PreferredGPUDecode string // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
@@ -62,39 +67,40 @@ func DefaultConfig() *Config {
 		YIndexNList:         0, // Auto-compute
 		YIndexNProbe:        0, // Auto-compute
 		RefinerMode:         "ycbr",
-		EnergyMode:          "balanced",
+		Energy:              energy.NewProfile(energy.Balanced),
+		ForceCPUDecode:      false,
+		PreferredGPUDecode:  "",
 		ThreeStageM1:        3.5, // Balanced default
 		ThreeStageM2:        2.0, // Balanced default
 	}
 }
 
-// LoadConfig loads configuration from environment variables.
-// Falls back to defaults if env vars are not set or invalid.
+// LoadConfig loads configuration from Viper-backed settings, falling back to defaults.
 func LoadConfig() *Config {
 	cfg := DefaultConfig()
 
 	// Query tuning
-	cfg.CandidateMultiplier = getEnvInt("WARP_CANDIDATE_MULTIPLIER", cfg.CandidateMultiplier)
-	cfg.TauFloor = getEnvFloat("WARP_TAU_FLOOR", cfg.TauFloor)
-	cfg.TauScale = getEnvFloat("WARP_TAU_SCALE", cfg.TauScale)
+	cfg.CandidateMultiplier = getConfigInt("WARP_CANDIDATE_MULTIPLIER", cfg.CandidateMultiplier)
+	cfg.TauFloor = getConfigFloat("WARP_TAU_FLOOR", cfg.TauFloor)
+	cfg.TauScale = getConfigFloat("WARP_TAU_SCALE", cfg.TauScale)
 
 	// Memory
-	cfg.CbCrCacheSize = getEnvInt("WARP_CBCR_CACHE_SIZE", cfg.CbCrCacheSize)
+	cfg.CbCrCacheSize = getConfigInt("WARP_CBCR_CACHE_SIZE", cfg.CbCrCacheSize)
 
 	// Logging
-	cfg.LogLevel = strings.ToUpper(getEnvString("WARP_LOG_LEVEL", cfg.LogLevel))
+	cfg.LogLevel = strings.ToUpper(getConfigString("WARP_LOG_LEVEL", cfg.LogLevel))
 	if cfg.LogLevel != "DEBUG" && cfg.LogLevel != "INFO" && cfg.LogLevel != "WARN" && cfg.LogLevel != "ERROR" {
 		log.Printf("[WARN] Invalid WARP_LOG_LEVEL=%s, using INFO", cfg.LogLevel)
 		cfg.LogLevel = "INFO"
 	}
 
 	// Memvid
-	cfg.MemvidCRF = getEnvInt("WARP_MEMVID_CRF", cfg.MemvidCRF)
+	cfg.MemvidCRF = getConfigInt("WARP_MEMVID_CRF", cfg.MemvidCRF)
 	if cfg.MemvidCRF < 0 || cfg.MemvidCRF > 51 {
 		log.Printf("[WARN] Invalid WARP_MEMVID_CRF=%d (range 0-51), using default 23", cfg.MemvidCRF)
 		cfg.MemvidCRF = 23
 	}
-	cfg.MemvidPreset = getEnvString("WARP_MEMVID_PRESET", cfg.MemvidPreset)
+	cfg.MemvidPreset = getConfigString("WARP_MEMVID_PRESET", cfg.MemvidPreset)
 	validPresets := map[string]bool{
 		"ultrafast": true, "superfast": true, "veryfast": true,
 		"faster": true, "fast": true, "medium": true,
@@ -106,11 +112,11 @@ func LoadConfig() *Config {
 	}
 
 	// IVF
-	cfg.YIndexNList = getEnvInt("WARP_Y_INDEX_NLIST", cfg.YIndexNList)
-	cfg.YIndexNProbe = getEnvInt("WARP_Y_INDEX_NPROBE", cfg.YIndexNProbe)
+	cfg.YIndexNList = getConfigInt("WARP_Y_INDEX_NLIST", cfg.YIndexNList)
+	cfg.YIndexNProbe = getConfigInt("WARP_Y_INDEX_NPROBE", cfg.YIndexNProbe)
 
 	// Refinement
-	cfg.RefinerMode = strings.ToLower(getEnvString("WARP_REFINER_MODE", cfg.RefinerMode))
+	cfg.RefinerMode = strings.ToLower(getConfigString("WARP_REFINER_MODE", cfg.RefinerMode))
 	validModes := map[string]bool{
 		"ycbr": true, "pq": true, "avq": true,
 		"hybrid": true, "hybrid-avq": true, "adaptive": true,
@@ -121,23 +127,27 @@ func LoadConfig() *Config {
 	}
 
 	// Energy
-	rawEnergy := getEnvString("ENERGY_MODE", cfg.EnergyMode)
-	if mode := energy.Parse(rawEnergy); mode != energy.Unknown {
-		cfg.EnergyMode = mode.String()
-	} else {
+	rawEnergy := cfgutil.GetStringWithFallback("ENERGY_MODE", cfg.Energy.String())
+	profile := energy.ParseProfile(rawEnergy)
+	if profile.Mode == energy.Unknown {
 		if strings.TrimSpace(rawEnergy) != "" {
 			log.Printf("[WARN] Invalid ENERGY_MODE=%s, using balanced", rawEnergy)
 		}
-		cfg.EnergyMode = energy.Balanced.String()
+		profile = energy.NewProfile(energy.Balanced)
 	}
+	cfg.Energy = profile
+
+	// Video decode preferences
+	cfg.ForceCPUDecode = getConfigBool("WARP_FORCE_CPU_DECODE", cfg.ForceCPUDecode)
+	cfg.PreferredGPUDecode = strings.ToLower(getConfigString("WARP_GPU_DECODER", cfg.PreferredGPUDecode))
 
 	// ThreeStage multipliers (Phase 5.7.4)
-	cfg.ThreeStageM1 = getEnvFloat("WARP_THREESTAGE_M1", cfg.ThreeStageM1)
+	cfg.ThreeStageM1 = getConfigFloat("WARP_THREESTAGE_M1", cfg.ThreeStageM1)
 	if cfg.ThreeStageM1 < 1.0 || cfg.ThreeStageM1 > 10.0 {
 		log.Printf("[WARN] Invalid WARP_THREESTAGE_M1=%.2f (range 1.0-10.0), using default 3.5", cfg.ThreeStageM1)
 		cfg.ThreeStageM1 = 3.5
 	}
-	cfg.ThreeStageM2 = getEnvFloat("WARP_THREESTAGE_M2", cfg.ThreeStageM2)
+	cfg.ThreeStageM2 = getConfigFloat("WARP_THREESTAGE_M2", cfg.ThreeStageM2)
 	if cfg.ThreeStageM2 < 1.0 || cfg.ThreeStageM2 > 10.0 {
 		log.Printf("[WARN] Invalid WARP_THREESTAGE_M2=%.2f (range 1.0-10.0), using default 2.0", cfg.ThreeStageM2)
 		cfg.ThreeStageM2 = 2.0
@@ -146,33 +156,57 @@ func LoadConfig() *Config {
 	return cfg
 }
 
-// Helper functions for environment variable parsing
+// Helper functions for Viper-backed configuration parsing
 
-func getEnvInt(key string, defaultVal int) int {
-	if v := os.Getenv(key); v != "" {
-		if i, err := strconv.Atoi(v); err == nil {
-			return i
-		}
-		log.Printf("[WARN] Invalid integer for %s=%s, using default %d", key, v, defaultVal)
+func getConfigInt(key string, fallback int) int {
+	if !viper.IsSet(key) {
+		return fallback
 	}
-	return defaultVal
+	raw := strings.TrimSpace(viper.GetString(key))
+	if raw == "" {
+		// value explicitly set but empty – treat as fallback
+		return fallback
+	}
+	val, err := strconv.Atoi(raw)
+	if err != nil {
+		log.Printf("[WARN] Invalid integer for %s=%s, using default %d", key, raw, fallback)
+		return fallback
+	}
+	return val
 }
 
-func getEnvFloat(key string, defaultVal float64) float64 {
-	if v := os.Getenv(key); v != "" {
-		if f, err := strconv.ParseFloat(v, 64); err == nil {
-			return f
-		}
-		log.Printf("[WARN] Invalid float for %s=%s, using default %.2f", key, v, defaultVal)
+func getConfigFloat(key string, fallback float64) float64 {
+	if !viper.IsSet(key) {
+		return fallback
 	}
-	return defaultVal
+	raw := strings.TrimSpace(viper.GetString(key))
+	if raw == "" {
+		return fallback
+	}
+	val, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		log.Printf("[WARN] Invalid float for %s=%s, using default %.2f", key, raw, fallback)
+		return fallback
+	}
+	return val
 }
 
-func getEnvString(key, defaultVal string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+func getConfigString(key, fallback string) string {
+	if !viper.IsSet(key) {
+		return fallback
 	}
-	return defaultVal
+	value := strings.TrimSpace(viper.GetString(key))
+	if value == "" {
+		return fallback
+	}
+	return value
+}
+
+func getConfigBool(key string, fallback bool) bool {
+	if !viper.IsSet(key) {
+		return fallback
+	}
+	return viper.GetBool(key)
 }
 
 // EnergyProfile returns the parsed energy profile corresponding to the
@@ -182,5 +216,8 @@ func (c *Config) EnergyProfile() energy.Profile {
 	if c == nil {
 		return energy.NewProfile(energy.Balanced)
 	}
-	return energy.ParseProfile(c.EnergyMode)
+	if c.Energy.Mode == energy.Unknown {
+		return energy.NewProfile(energy.Balanced)
+	}
+	return c.Energy
 }

@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-14
+updated: 2025-10-05
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- **Config: Consolidated Environment Handling with Viper Best Practices 🔧** - Established robust config infrastructure to eliminate scattered `os.Getenv()` calls and `NO_DOTENV` test workarounds. **New Infrastructure**: Created typed Viper accessor helpers in `pkg/config/helpers.go`: `GetStringWithFallback()`, `GetIntWithFallback()`, `GetBoolWithFallback()`, `GetDurationWithFallback()`, `MustGetString()` for required config, plus `ParseCSVList()` and `StripInlineComment()` utilities. All helpers include comprehensive tests (14 test cases, all passing). **Configuration Hierarchy**: ENV vars > `.env.local` > `config.toml` > `.env` > `viper.SetDefault()` code defaults. **Access Pattern**: Always use `viper.GetString/Int/Bool()` instead of `os.Getenv()` for application config. Only use `os.Getenv()` for system variables (HOME, PATH, USER). Tests use `viper.Reset()` + `t.Setenv()` instead of `NO_DOTENV` workaround. **Documentation**: Created `Config_Migration_Strategy.md` with complete migration plan, testing strategy, and timeline. Created `Config_Pattern_Comparison.md` with before/after examples and real-world Redis connection demo. Updated `AGENTS.md` Integration Specifics with mandatory Viper pattern. **Next Steps**: Gradual migration of `cmd/fluxibri/main.go`, service binaries, and library packages from direct `godotenv.Load()` + `os.Getenv()` to `config.LoadAll()` + Viper accessors. (pkg/config/helpers.go, pkg/config/helpers_test.go, docs/technical/guides/Config_Migration_Strategy.md, docs/technical/guides/Config_Pattern_Comparison.md, AGENTS.md, .github/copilot-instructions.md) (Refs AGENTS.md)
 
 - **Changed: Updated llama.cpp to latest stable version b6692 🔄** - Updated llama.cpp submodule from b6635 to b6692 (latest stable release) to incorporate recent improvements and bug fixes. This includes better support for Granite, Idefics3, SmolVLM models, and improved thinking block handling. Regular updates to llama.cpp ensure we benefit from upstream performance improvements, bug fixes, and new model support. **Update Process**: `cd third_party/llama.cpp && git fetch --tags && git checkout b6692 && cd ../.. && git add third_party/llama.cpp`. After updating, rebuild with `./scripts/quickstart.sh --force-build --prebuild-all` to recompile llama libraries. (third_party/llama.cpp) (Refs AGENTS.md)
 

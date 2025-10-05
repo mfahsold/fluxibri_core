@@ -26,6 +26,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
 )
@@ -275,6 +277,12 @@ func startRPCServer(port string) (*grpc.Server, net.Listener, error) {
 		Timeout: cfgpkg.GRPCKeepaliveTimeout(),
 	}))
 	pb.RegisterLLMServiceServer(s, overrideService{})
+
+	// Register gRPC health check
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+
 	go func() { _ = s.Serve(lis) }()
 	return s, lis, nil
 }

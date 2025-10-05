@@ -23,6 +23,7 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 )
 
 type job struct {
@@ -256,38 +257,38 @@ func RunE() error {
 	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
 	workerutil.ApplyThreadHints(threads)
 
-	addr := os.Getenv("REDIS_ADDR")
+	addr := viper.GetString("REDIS_ADDR")
 	if addr == "" {
 		addr = "localhost:6379"
 	}
-	queue := os.Getenv("PROMPT_QUEUE")
+	queue := viper.GetString("PROMPT_QUEUE")
 	if queue == "" {
 		queue = "prompts"
 	}
-	group := os.Getenv("CONSUMER_GROUP")
+	group := viper.GetString("CONSUMER_GROUP")
 	if group == "" {
 		group = "batchers"
 	}
-	consumer := os.Getenv("CONSUMER_NAME")
+	consumer := viper.GetString("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
 		return err
 	}
-	model := os.Getenv("MODEL_PATH")
+	model := viper.GetString("MODEL_PATH")
 	svc, err := llmservice.NewFromEnv(model)
 	if err != nil {
 		return err
 	}
 	bs := 4
-	if v := os.Getenv("BATCH_SIZE"); v != "" {
+	if v := viper.GetString("BATCH_SIZE"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			bs = n
 		}
@@ -312,7 +313,7 @@ func RunE() error {
 	go wk.run(ctx)
 
 	http.HandleFunc("/submit", submitHandler(wk))
-	port := os.Getenv("BATCHER_PORT")
+	port := viper.GetString("BATCHER_PORT")
 	if port == "" {
 		port = "8091"
 	}

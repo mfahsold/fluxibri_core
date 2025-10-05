@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // TestWarpBackendCreation tests Warp-Core backend creation and functionality
@@ -266,10 +267,16 @@ func (m *mockRetrievalRequest) GetTopK() int32 {
 // TestWarpCoreEnergyModes tests energy mode integration
 func TestWarpCoreEnergyModes(t *testing.T) {
 	// Set up test environment
-	originalEnergy := os.Getenv("ENERGY_MODE")
+	originalEnergy, energySet := os.LookupEnv("ENERGY_MODE")
+	originalProfile := energy.Current()
 	originalCTX := os.Getenv("CTX_STORE")
 	defer func() {
-		os.Setenv("ENERGY_MODE", originalEnergy)
+		if energySet {
+			os.Setenv("ENERGY_MODE", originalEnergy)
+		} else {
+			os.Unsetenv("ENERGY_MODE")
+		}
+		energy.SetCurrent(originalProfile)
 		os.Setenv("CTX_STORE", originalCTX)
 	}()
 
@@ -295,7 +302,8 @@ func TestWarpCoreEnergyModes(t *testing.T) {
 	energyModes := []string{"performance", "balanced", "eco"}
 
 	for _, mode := range energyModes {
-		os.Setenv("ENERGY_MODE", mode)
+		profile := energy.ParseProfile(mode)
+		energy.SetCurrent(profile)
 
 		service := NewService()
 		if service == nil {

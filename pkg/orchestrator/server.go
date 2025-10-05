@@ -60,9 +60,9 @@ import (
 // RETRIEVER_CA or RETRIEVER_CERT/RETRIEVER_KEY are set. When no credentials are
 // configured the function returns nil.
 func retrieverCredsFromEnv() (credentials.TransportCredentials, error) {
-	ca := os.Getenv("RETRIEVER_CA")
-	certFile := os.Getenv("RETRIEVER_CERT")
-	keyFile := os.Getenv("RETRIEVER_KEY")
+	ca := viper.GetString("RETRIEVER_CA")
+	certFile := viper.GetString("RETRIEVER_CERT")
+	keyFile := viper.GetString("RETRIEVER_KEY")
 	if ca == "" && (certFile == "" || keyFile == "") {
 		return nil, nil
 	}
@@ -231,7 +231,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
 
 	// Initialize latent reasoner client
-	latentAddr := os.Getenv("LATENT_REASONER_ADDR")
+	latentAddr := viper.GetString("LATENT_REASONER_ADDR")
 	if latentAddr == "" {
 		latentAddr = "localhost:5001" // Default latent reasoner port
 	}
@@ -359,7 +359,7 @@ func sanitizeText(s string) string {
 }
 
 func getIntEnv(key string, def int) int {
-	v := strings.TrimSpace(os.Getenv(key))
+	v := strings.TrimSpace(viper.GetString(key))
 	if v == "" {
 		return def
 	}
@@ -376,12 +376,12 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	}
 
 	// Check if latent reasoning is explicitly enabled/disabled
-	if os.Getenv("LATENT_REASONING_ENABLE") == "0" {
+	if viper.GetString("LATENT_REASONING_ENABLE") == "0" {
 		return false, "latent-reasoning-disabled"
 	}
 
 	// Default to enabled if not specified
-	if os.Getenv("LATENT_REASONING_ENABLE") != "" && os.Getenv("LATENT_REASONING_ENABLE") != "1" {
+	if viper.GetString("LATENT_REASONING_ENABLE") != "" && viper.GetString("LATENT_REASONING_ENABLE") != "1" {
 		return false, "latent-reasoning-disabled"
 	}
 
@@ -457,7 +457,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	}
 
 	// Override with explicit mode if set
-	if explicitMode := os.Getenv("LATENT_REASONING_MODE"); explicitMode != "" {
+	if explicitMode := viper.GetString("LATENT_REASONING_MODE"); explicitMode != "" {
 		switch explicitMode {
 		case "always":
 			shouldUse = true
@@ -553,16 +553,16 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 		}
 	}
 	// Optional cross-encoder reranking (provider-selectable)
-	if os.Getenv("RERANK_ENABLE") == "1" && len(docs) > 1 {
-		provider := strings.ToLower(strings.TrimSpace(os.Getenv("RERANK_PROVIDER")))
+	if viper.GetString("RERANK_ENABLE") == "1" && len(docs) > 1 {
+		provider := strings.ToLower(strings.TrimSpace(viper.GetString("RERANK_PROVIDER")))
 		if provider == "" {
 			provider = "overlap"
 		}
 		switch provider {
 		case "llama-server", "llamaserver":
-			endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")), "/")
+			endpoint := strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")), "/")
 			if endpoint == "" {
-				endpoint = strings.TrimRight(strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")), "/")
+				endpoint = strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")), "/")
 				if endpoint == "" {
 					endpoint = "http://localhost:8081"
 				}
@@ -931,8 +931,8 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
 		docs = keep
 	}
 	// Optional pyramid ordering: shortest first approximates background → specifics
-	pyr := strings.TrimSpace(strings.ToLower(os.Getenv("PYRAMID_CONTEXT"))) == "1"
-	sortMode := strings.TrimSpace(strings.ToLower(os.Getenv("CONTEXT_SORT")))
+	pyr := strings.TrimSpace(strings.ToLower(viper.GetString("PYRAMID_CONTEXT"))) == "1"
+	sortMode := strings.TrimSpace(strings.ToLower(viper.GetString("CONTEXT_SORT")))
 	type elem struct {
 		id   string
 		text string
@@ -962,7 +962,7 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
 		sort.SliceStable(items, func(i, j int) bool { return len(items[i].text) < len(items[j].text) })
 	}
 	// Optional bullet formatting (default off to keep prompts compact and tests stable)
-	bullets := strings.TrimSpace(os.Getenv("CONTEXT_BULLETS")) == "1"
+	bullets := strings.TrimSpace(viper.GetString("CONTEXT_BULLETS")) == "1"
 	snippets := make([]string, 0, len(items))
 	if bullets {
 		for _, it := range items {
@@ -996,7 +996,7 @@ func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts P
 		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
 	}
 	// Optional reasoning hint / CoT gating
-	guidance := strings.TrimSpace(os.Getenv("REASONING_HINT"))
+	guidance := strings.TrimSpace(viper.GetString("REASONING_HINT"))
 	if max := getIntEnv("COT_MAX_TOKENS", 0); max > 0 {
 		if guidance != "" {
 			guidance += "\n"
@@ -1046,9 +1046,9 @@ func selfVerifyMinResults() int {
 }
 
 func focusModeEnabled() bool {
-	val := strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE_SENTENCES")))
+	val := strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE_SENTENCES")))
 	if val == "" {
-		val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE")))
+		val = strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE")))
 	}
 	switch val {
 	case "1", "true", "t", "on", "sentences", "focus", "enabled":
@@ -1128,8 +1128,8 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
 	// Optional reranking step before rendering
-	if strings.TrimSpace(os.Getenv("RERANK_ENABLE")) == "1" && len(docs) > 1 {
-		provider := strings.TrimSpace(os.Getenv("RERANK_PROVIDER"))
+	if strings.TrimSpace(viper.GetString("RERANK_ENABLE")) == "1" && len(docs) > 1 {
+		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
 		docs = s.rerankDocs(ctx, provider, preparedPrompt, docs)
 	}
 	return s.renderPromptFromDocs(preparedPrompt, docs, PromptOptions{
@@ -1780,9 +1780,9 @@ func rerankOverlap(query string, docs []*pb.Document) []*pb.Document {
 }
 
 func rerankViaLlamaServer(ctx context.Context, query string, docs []*pb.Document) ([]*pb.Document, bool) {
-	base := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT"))
+	base := strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT"))
 	if base == "" {
-		base = strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT"))
+		base = strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT"))
 	}
 	if base == "" {
 		return nil, false
@@ -2246,6 +2246,37 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 		if refine := energyHint.GetRefinement(); refine > 0 {
 			contextPayload["warp_refinement"] = refine
+		}
+		if energyHint.GetFallbackUsed() {
+			contextPayload["warp_fallback_used"] = true
+			if traces := energyHint.GetFallbacks(); len(traces) > 0 {
+				chain := make([]string, 0, len(traces))
+				reasons := make([]string, 0, len(traces))
+				for _, trace := range traces {
+					if trace == nil {
+						continue
+					}
+					from := strings.TrimSpace(trace.GetFrom())
+					if from == "" {
+						from = "unknown"
+					}
+					to := strings.TrimSpace(trace.GetTo())
+					if to == "" {
+						to = "unknown"
+					}
+					reason := strings.TrimSpace(trace.GetReason())
+					chain = append(chain, fmt.Sprintf("%s→%s", from, to))
+					if reason != "" {
+						reasons = append(reasons, reason)
+					}
+				}
+				if len(chain) > 0 {
+					contextPayload["warp_fallback_chain"] = strings.Join(chain, ", ")
+				}
+				if len(reasons) > 0 {
+					contextPayload["warp_fallback_reasons"] = strings.Join(reasons, ", ")
+				}
+			}
 		}
 	}
 	// Critic-triggered pre-generation web research retry (single augmentation)

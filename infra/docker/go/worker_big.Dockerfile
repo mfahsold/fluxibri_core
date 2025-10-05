@@ -27,9 +27,17 @@ Cflags: -I${includedir}/include -I${includedir}/common -I${includedir}/ggml/incl
 EOF
 RUN go build -trimpath -tags llama -ldflags "-s -w" -o /usr/local/bin/worker_big ./cmd/worker_big
 
+# Download grpc-health-probe for health checks
+FROM build AS healthprobe
+RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certificates && rm -rf /var/lib/apt/lists/* && \
+    GRPC_HEALTH_PROBE_VERSION=v0.4.25 && \
+    wget -qO/bin/grpc_health_probe https://github.com/grpc-ecosystem/grpc-health-probe/releases/download/${GRPC_HEALTH_PROBE_VERSION}/grpc_health_probe-linux-$(dpkg --print-architecture) && \
+    chmod +x /bin/grpc_health_probe
+
 FROM debian:12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/worker_big /usr/local/bin/worker_big
+COPY --from=healthprobe /bin/grpc_health_probe /bin/grpc_health_probe
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
 COPY --from=llama-build /src/build/libllama*.a /usr/local/lib/

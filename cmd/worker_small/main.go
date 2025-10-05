@@ -21,11 +21,12 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 )
 
 func workerName() string {
-	if n := os.Getenv("WORKER_NAME"); n != "" {
+	if n := viper.GetString("WORKER_NAME"); n != "" {
 		return n
 	}
 	return "worker_small"
@@ -108,7 +109,7 @@ func RunE() error {
 		DefaultQueue: "jobs.small",
 		Creds:        creds,
 		Tier:         "small",
-		Models:       []string{os.Getenv("SMALL_MODEL_REPO")},
+		Models:       []string{viper.GetString("SMALL_MODEL_REPO")},
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

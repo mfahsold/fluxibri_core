@@ -5,8 +5,9 @@
 package warpstore
 
 import (
-	"os"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestDefaultConfig(t *testing.T) {
@@ -27,8 +28,7 @@ func TestDefaultConfig(t *testing.T) {
 }
 
 func TestLoadConfig_Defaults(t *testing.T) {
-	// Clear any env vars that might interfere
-	clearWarpEnv(t)
+	resetWarpConfig(t)
 
 	cfg := LoadConfig()
 
@@ -38,19 +38,23 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.RefinerMode != "ycbr" {
 		t.Errorf("Expected default RefinerMode=ycbr, got %s", cfg.RefinerMode)
 	}
+	if cfg.ForceCPUDecode {
+		t.Errorf("Expected ForceCPUDecode to default to false")
+	}
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
-	// Set test environment variables
-	os.Setenv("WARP_CANDIDATE_MULTIPLIER", "10")
-	os.Setenv("WARP_TAU_FLOOR", "0.20")
-	os.Setenv("WARP_CBCR_CACHE_SIZE", "50000")
-	os.Setenv("WARP_LOG_LEVEL", "DEBUG")
-	os.Setenv("WARP_MEMVID_CRF", "18")
-	os.Setenv("WARP_MEMVID_PRESET", "fast")
-	os.Setenv("WARP_REFINER_MODE", "hybrid")
-	os.Setenv("ENERGY_MODE", "performance")
-	defer clearWarpEnv(t)
+	resetWarpConfig(t)
+	viper.Set("WARP_CANDIDATE_MULTIPLIER", "10")
+	viper.Set("WARP_TAU_FLOOR", "0.20")
+	viper.Set("WARP_CBCR_CACHE_SIZE", "50000")
+	viper.Set("WARP_LOG_LEVEL", "DEBUG")
+	viper.Set("WARP_MEMVID_CRF", "18")
+	viper.Set("WARP_MEMVID_PRESET", "fast")
+	viper.Set("WARP_REFINER_MODE", "hybrid")
+	viper.Set("ENERGY_MODE", "performance")
+	viper.Set("WARP_FORCE_CPU_DECODE", true)
+	viper.Set("WARP_GPU_DECODER", "vulkan")
 
 	cfg := LoadConfig()
 
@@ -66,7 +70,9 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"MemvidCRF", cfg.MemvidCRF, 18},
 		{"MemvidPreset", cfg.MemvidPreset, "fast"},
 		{"RefinerMode", cfg.RefinerMode, "hybrid"},
-		{"EnergyMode", cfg.EnergyMode, "performance"},
+		{"EnergyMode", cfg.Energy.String(), "performance"},
+		{"ForceCPUDecode", cfg.ForceCPUDecode, true},
+		{"PreferredGPUDecode", cfg.PreferredGPUDecode, "vulkan"},
 	}
 
 	for _, tt := range tests {
@@ -120,9 +126,8 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			clearWarpEnv(t)
-			os.Setenv(tt.envKey, tt.envValue)
-			defer os.Unsetenv(tt.envKey)
+			resetWarpConfig(t)
+			viper.Set(tt.envKey, tt.envValue)
 
 			cfg := LoadConfig()
 			if !tt.checkFunc(cfg) {
@@ -133,9 +138,9 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 }
 
 func TestLoadConfig_IVFOverrides(t *testing.T) {
-	os.Setenv("WARP_Y_INDEX_NLIST", "2000")
-	os.Setenv("WARP_Y_INDEX_NPROBE", "256")
-	defer clearWarpEnv(t)
+	resetWarpConfig(t)
+	viper.Set("WARP_Y_INDEX_NLIST", "2000")
+	viper.Set("WARP_Y_INDEX_NPROBE", "256")
 
 	cfg := LoadConfig()
 
@@ -147,23 +152,8 @@ func TestLoadConfig_IVFOverrides(t *testing.T) {
 	}
 }
 
-// Helper: Clear all WARP_* environment variables
-func clearWarpEnv(t *testing.T) {
+// Helper: reset Viper between tests to avoid leakage
+func resetWarpConfig(t *testing.T) {
 	t.Helper()
-	envs := []string{
-		"WARP_CANDIDATE_MULTIPLIER",
-		"WARP_TAU_FLOOR",
-		"WARP_TAU_SCALE",
-		"WARP_CBCR_CACHE_SIZE",
-		"WARP_LOG_LEVEL",
-		"WARP_MEMVID_CRF",
-		"WARP_MEMVID_PRESET",
-		"WARP_Y_INDEX_NLIST",
-		"WARP_Y_INDEX_NPROBE",
-		"WARP_REFINER_MODE",
-		"ENERGY_MODE",
-	}
-	for _, e := range envs {
-		os.Unsetenv(e)
-	}
+	viper.Reset()
 }

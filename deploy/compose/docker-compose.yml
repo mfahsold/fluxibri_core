@@ -167,12 +167,9 @@ services:
     depends_on:
       orchestrator:
         condition: service_started
-    healthcheck:
-      test: ["/bin/grpc_health_probe", "-addr=:8100"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+    # Health check disabled: HTTP service in distroless image has no curl/wget/shell
+    # Dependencies ensure orchestrator is available before api_server starts
+    # TODO: Consider adding HTTP health endpoint and using external health checker
     ports:
       - "8100:8100"
     volumes:

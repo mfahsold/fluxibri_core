@@ -40,6 +40,7 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - Non-interactive: `./fluxibri up --non-interactive` - headless for automation
 
 ### Integration specifics
+- **Environment Configuration (MANDATORY)**: **Always use Viper** for config access. Call `config.LoadAll()` once at program start. Use `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` for type-safe access—**never** `os.Getenv()` for application config. Hierarchy: ENV vars > `.env.local` > `config.toml` > `.env` > defaults. See `docs/technical/guides/Config_Pattern_Comparison.md`.
 - Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.
 - TLS in dev: pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`).
 - Third‑party code: never modify `third_party/`; patch upstream instead.

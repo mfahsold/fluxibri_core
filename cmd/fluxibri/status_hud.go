@@ -33,21 +33,24 @@ type statusEvent struct {
 
 // statusHUD renders a live heads-up display of job progress and worker activity.
 type statusHUD struct {
-	jobID             string
-	interactive       bool
-	writer            io.Writer
-	workers           map[string]*workerProgress
-	lastLen           int
-	active            bool
-	contextReady      bool
-	contextDocCount   int
-	retrievedDocCount int
-	contextTokens     int
-	contextChars      int
-	warpMode          string
-	warpDetail        string
-	warpRefinement    int
-	warpJoules        float64
+	jobID               string
+	interactive         bool
+	writer              io.Writer
+	workers             map[string]*workerProgress
+	lastLen             int
+	active              bool
+	contextReady        bool
+	contextDocCount     int
+	retrievedDocCount   int
+	contextTokens       int
+	contextChars        int
+	warpMode            string
+	warpDetail          string
+	warpRefinement      int
+	warpJoules          float64
+	warpFallbackUsed    bool
+	warpFallbackChain   string
+	warpFallbackReasons string
 }
 
 // workerProgress tracks the state and metrics of a single worker processing a job.
@@ -187,6 +190,13 @@ func (h *statusHUD) handleEvent(ev *statusEvent) bool {
 		if joules, ok := floatField(ev.Fields["warp_joules"]); ok {
 			h.warpJoules = joules
 		}
+		if used, ok := boolField(ev.Fields["warp_fallback_used"]); ok {
+			h.warpFallbackUsed = used
+		} else {
+			h.warpFallbackUsed = false
+		}
+		h.warpFallbackChain = stringField(ev.Fields["warp_fallback_chain"])
+		h.warpFallbackReasons = stringField(ev.Fields["warp_fallback_reasons"])
 		h.contextReady = true
 		h.printLine()
 		return true
@@ -277,6 +287,19 @@ func (h *statusHUD) contextSummary() string {
 		builder.WriteString(" (")
 		builder.WriteString(h.warpDetail)
 		builder.WriteString(")")
+	}
+	if h.warpFallbackUsed {
+		builder.WriteString(" fallback=")
+		if h.warpFallbackChain != "" {
+			builder.WriteString(h.warpFallbackChain)
+		} else {
+			builder.WriteString("active")
+		}
+		if h.warpFallbackReasons != "" {
+			builder.WriteString(" {")
+			builder.WriteString(h.warpFallbackReasons)
+			builder.WriteString("}")
+		}
 	}
 	return builder.String()
 }
@@ -410,6 +433,37 @@ func floatField(v any) (float64, bool) {
 		return float64(val), true
 	}
 	return 0, false
+}
+
+// boolField extracts a boolean value from a status event field.
+func boolField(v any) (bool, bool) {
+	switch val := v.(type) {
+	case bool:
+		return val, true
+	case string:
+		if val == "" {
+			return false, false
+		}
+		switch strings.ToLower(strings.TrimSpace(val)) {
+		case "true", "1", "yes", "y", "on":
+			return true, true
+		case "false", "0", "no", "n", "off":
+			return false, true
+		default:
+			return false, false
+		}
+	case json.Number:
+		if i, err := val.Int64(); err == nil {
+			return i != 0, true
+		}
+	case int:
+		return val != 0, true
+	case int32:
+		return val != 0, true
+	case int64:
+		return val != 0, true
+	}
+	return false, false
 }
 
 // durationField extracts a duration (in milliseconds) from a status event field.

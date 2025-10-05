@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/viper"
+
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
@@ -236,6 +238,28 @@ func TestRetrieveTokens(t *testing.T) {
 	ids, err := store.RetrieveTokens([]float32{3, 3}, 1)
 	if err != nil || len(ids) != 1 || ids[0] != 2 {
 		t.Fatalf("retrieve tokens failed: %v %v", ids, err)
+	}
+}
+
+func TestCbCrCacheRespectsConfig(t *testing.T) {
+	viper.Reset()
+	viper.Set("WARP_CBCR_CACHE_SIZE", "321")
+	t.Cleanup(viper.Reset)
+	embeds := [][]float32{{1, 2, 3}, {4, 5, 6}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_cache.gob"))
+	opts.EnableMemvid = false
+	opts.WarmCache = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.cbcrCache == nil {
+		t.Fatalf("expected cbcr cache to be initialised when WarmCache is true")
+	}
+	stats := store.cbcrCache.Stats()
+	if stats.Capacity != 321 {
+		t.Fatalf("unexpected cbcr cache capacity: got %d want %d", stats.Capacity, 321)
 	}
 }
 

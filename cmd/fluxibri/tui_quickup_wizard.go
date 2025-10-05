@@ -16,6 +16,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
+
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 type qwizStep int
@@ -53,7 +55,11 @@ func newQwizModel(defRole, defCtl, defPlats string) qwizModel {
 	energyOpts := []string{"eco", "balanced", "performance"}
 
 	roleIdx := indexOf(strings.ToLower(defRole), roleOpts)
-	energyIdx := indexOf(strings.ToLower(defaultString(os.Getenv("ENERGY_MODE"), "eco")), energyOpts)
+	currentMode := energy.Current().String()
+	energyIdx := indexOf(strings.ToLower(currentMode), energyOpts)
+	if energyIdx < 0 {
+		energyIdx = indexOf("eco", energyOpts)
+	}
 
 	model := qwizModel{
 		step:       qwizRole,
@@ -217,7 +223,7 @@ func (m qwizModel) View() string {
 
 func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string, string, error) {
 	if os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
-		defEnergy := defaultString(os.Getenv("ENERGY_MODE"), "eco")
+		defEnergy := energy.Current().String()
 		return defRole, defCtl, defPlats, defEnergy, nil
 	}
 	m := newQwizModel(defRole, defCtl, defPlats)

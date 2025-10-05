@@ -440,7 +440,7 @@ func WebResearchOptions() webresearch.Options {
 	}
 	searxEndpoint := stripInlineComment(viper.GetString("SEARXNG_ENDPOINT"))
 	searxAPIKey := stripInlineComment(viper.GetString("SEARXNG_API_KEY"))
-	searxFallbacks := parseCSVList(viper.GetString("SEARXNG_FALLBACKS"))
+	searxFallbacks := parseCSVList(stripInlineComment(viper.GetString("SEARXNG_FALLBACKS")))
 	defaultTier := strings.TrimSpace(viper.GetString("WEB_RESEARCH_DEFAULT_TIER"))
 	if defaultTier == "" {
 		defaultTier = "balanced"
@@ -484,9 +484,9 @@ func WebResearchOptions() webresearch.Options {
 	}
 	rerankEndpoint := stripInlineComment(viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"))
 	if rerankEndpoint == "" {
-		if fallback := strings.TrimSpace(os.Getenv("LLAMA_RERANK_ENDPOINT")); fallback != "" {
+		if fallback := strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")); fallback != "" {
 			rerankEndpoint = fallback
-		} else if fallback := strings.TrimSpace(os.Getenv("LLAMA_SERVER_ENDPOINT")); fallback != "" {
+		} else if fallback := strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")); fallback != "" {
 			rerankEndpoint = fallback
 		} else {
 			rerankEndpoint = "http://localhost:8081"

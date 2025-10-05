@@ -83,6 +83,13 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 
 ## Integration Specifics
 
+- **Environment Configuration (MANDATORY)**: **Always use Viper** for config access.
+  - **Initialization**: Call `config.LoadAll()` once at program start in `main()`. This loads `.env`, `.env.local`, `config.toml`, sets defaults, and enables environment variable precedence.
+  - **Access pattern**: Use `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` for type-safe access. **Never** use `os.Getenv()` for application config (only for system vars like `HOME`, `PATH`).
+  - **Hierarchy**: ENV vars > `.env.local` > `config.toml` > `.env` > `viper.SetDefault()` (code defaults).
+  - **Helpers**: Use `config.GetStringWithFallback()`, `config.GetIntWithFallback()` for explicit fallbacks. Use `config.MustGetString()` for required config.
+  - **Tests**: Use `viper.Reset()` and `t.Setenv()` for isolation. **Do not** use `NO_DOTENV` workaround.
+  - **Reference**: See `docs/technical/guides/Config_Pattern_Comparison.md` for before/after examples.
 - **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
 - **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
 - **Third-party code**: Never modify `third_party/`; propose upstream patches instead.

@@ -43,6 +43,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
@@ -136,10 +137,10 @@ func checkModelPath(env, path string) {
 }
 
 func loadConfig(opt Options) config {
-	host := os.Getenv("REDIS_HOST")
-	port := os.Getenv("REDIS_PORT")
+	host := viper.GetString("REDIS_HOST")
+	port := viper.GetString("REDIS_PORT")
 	db := 0
-	if u := os.Getenv("REDIS_URL"); u != "" {
+	if u := viper.GetString("REDIS_URL"); u != "" {
 		if opts, err := redis.ParseURL(u); err == nil {
 			// Robustly parse host:port, including IPv6 forms like [::1]:6379
 			h, p, err := net.SplitHostPort(opts.Addr)
@@ -159,7 +160,7 @@ func loadConfig(opt Options) config {
 	if port == "" {
 		port = "6379"
 	}
-	if v := os.Getenv("REDIS_DB"); v != "" {
+	if v := viper.GetString("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
 		}
@@ -176,24 +177,24 @@ func loadConfig(opt Options) config {
 			)
 		}
 	}
-	consumer := os.Getenv("CONSUMER_NAME")
+	consumer := viper.GetString("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
 	}
-	queue := os.Getenv(opt.QueueEnv)
+	queue := viper.GetString(opt.QueueEnv)
 	if queue == "" {
 		queue = opt.DefaultQueue
 	}
-	path := os.Getenv(opt.ModelEnv)
+	path := viper.GetString(opt.ModelEnv)
 	if path == "" && opt.AltModelEnv != "" {
-		path = os.Getenv(opt.AltModelEnv)
+		path = viper.GetString(opt.AltModelEnv)
 	}
-	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	endpoint := viper.GetString("LLAMA_SERVER_ENDPOINT")
 	if endpoint == "" {
 		endpoint = "http://localhost:8081"
 	}
 	minIdle := 500 * time.Millisecond
-	if v := strings.TrimSpace(os.Getenv("WORKER_CLAIM_MIN_IDLE_MS")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("WORKER_CLAIM_MIN_IDLE_MS")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			minIdle = time.Duration(n) * time.Millisecond
 		}
@@ -214,7 +215,7 @@ func loadConfig(opt Options) config {
 }
 
 func preflightChecks(ctx context.Context, rdb *redis.Client) error {
-	if os.Getenv("HF_TOKEN") == "" {
+	if viper.GetString("HF_TOKEN") == "" {
 		logging.Logger.Sugar().Warnf("HF_TOKEN not set – private models may fail to download")
 	}
 	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -246,10 +247,10 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		// Optional auto-scaling of job timeout based on requested max_tokens
 		// and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
 		timeout := cfgpkg.JobTimeout()
-		if os.Getenv("JOB_TIMEOUT_AUTO") == "1" {
+		if viper.GetString("JOB_TIMEOUT_AUTO") == "1" {
 			// default targets: 15 tps, +5s overhead
 			tps := 15.0
-			if v := strings.TrimSpace(os.Getenv("WORKER_TARGET_TPS")); v != "" {
+			if v := strings.TrimSpace(viper.GetString("WORKER_TARGET_TPS")); v != "" {
 				if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
 					tps = f
 				}
@@ -630,7 +631,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	rdb := newRedisClient(&redis.Options{
 		Addr:        cfg.redisAddr,
 		DB:          cfg.redisDB,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    cfgpkg.RedisPoolSize(),
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
@@ -641,11 +642,11 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		return err
 	}
 
-	orchHost := os.Getenv("ORCHESTRATOR_HOST")
+	orchHost := viper.GetString("ORCHESTRATOR_HOST")
 	if orchHost == "" {
 		orchHost = "localhost"
 	}
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	orchPort := viper.GetString("ORCHESTRATOR_GRPC_PORT")
 	if orchPort == "" {
 		orchPort = "9000"
 	}
@@ -668,7 +669,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}
 	defer conn.Close()
 	nrClient := pb.NewNodeRegistryClient(conn)
-	bcEnabled := strings.ToLower(os.Getenv("ENABLE_BACKCHANNEL")) == "true"
+	bcEnabled := strings.ToLower(viper.GetString("ENABLE_BACKCHANNEL")) == "true"
 	if bcEnabled {
 		stub := pb.NewBackchannelServiceClient(conn)
 		c, err := backchannel.StartClient(ctx, stub, rdb, logging.Logger)
@@ -679,7 +680,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 	meta := registerNode(ctx, nrClient, opt)
-	if os.Getenv("HW_INIT_UPDATE") != "1" {
+	if viper.GetString("HW_INIT_UPDATE") != "1" {
 		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
 			Name: opt.Name,
 			Info: workerutil.CollectHardwareInfo(),
@@ -690,7 +691,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	workerutil.StartHardwareUpdate(ctx, nrClient, opt.Name, hw)
 	workerutil.StartHeartbeat(ctx, nrClient, opt.Name, hb)
 
-	ip := os.Getenv("NODE_IP")
+	ip := viper.GetString("NODE_IP")
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
@@ -732,7 +733,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		return ctx.Err()
 	}
 
-	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
+	useCache := viper.GetString("ENABLE_KV_CACHE") == "1"
 	var l llmservice.Service
 	if useCache {
 		l, err = ServiceNew(cfg.modelPath)
@@ -793,7 +794,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 
 	idCh := make(chan string, 100)
 	// Optional oneshot mode: process exactly one job, then exit.
-	oneShot := strings.TrimSpace(os.Getenv("WORKER_ONESHOT")) == "1" || strings.TrimSpace(os.Getenv("WORKER_EXIT_AFTER_JOB")) == "1"
+	oneShot := strings.TrimSpace(viper.GetString("WORKER_ONESHOT")) == "1" || strings.TrimSpace(viper.GetString("WORKER_EXIT_AFTER_JOB")) == "1"
 	// Optional idle shutdown: exit after being idle for the configured duration.
 	idleExit := cfgpkg.WorkerIdleExit()
 	lastActivity := time.Now()
@@ -1176,7 +1177,7 @@ func loadAdapter(path string) (lora.Adapter, error) {
 // registerNode sends node details to the orchestrator. Set NODE_IP to
 // override the detected address when auto-detection fails.
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options) nodeMetadata {
-	ip := os.Getenv("NODE_IP")
+	ip := viper.GetString("NODE_IP")
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
@@ -1214,21 +1215,21 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 }
 
 func nodeMetadataFromEnv(opt Options) nodeMetadata {
-	tier := strings.TrimSpace(os.Getenv("NODE_TIER"))
+	tier := strings.TrimSpace(viper.GetString("NODE_TIER"))
 	if tier == "" {
 		tier = strings.TrimSpace(opt.Tier)
 	}
-	models := parseModelList(os.Getenv("NODE_MODELS"))
+	models := parseModelList(viper.GetString("NODE_MODELS"))
 	if len(models) == 0 && len(opt.Models) > 0 {
 		models = parseModelSlice(opt.Models)
 	}
 	warm := opt.WarmCache
-	if raw := os.Getenv("NODE_WARM_CACHE"); raw != "" {
+	if raw := viper.GetString("NODE_WARM_CACHE"); raw != "" {
 		if parsed, err := strconv.ParseBool(raw); err == nil {
 			warm = parsed
 		}
 	}
-	backends := parseBackendList(os.Getenv("NODE_BACKENDS"))
+	backends := parseBackendList(viper.GetString("NODE_BACKENDS"))
 	if len(backends) == 0 && len(opt.Backends) > 0 {
 		backends = parseBackendSlice(opt.Backends)
 	}
@@ -1268,7 +1269,7 @@ func parseBackendSlice(values []string) []string {
 }
 
 func defaultBackendList() []string {
-	backend := strings.TrimSpace(os.Getenv("FLUXIBRI_BACKEND"))
+	backend := strings.TrimSpace(viper.GetString("FLUXIBRI_BACKEND"))
 	if backend == "" {
 		backend = "llama"
 	}

@@ -7,6 +7,7 @@ package retriever
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	json "github.com/goccy/go-json"
@@ -167,6 +168,125 @@ func (s *stubBackend) Search(string, int) (*SearchResult, error) {
 }
 
 func (s *stubBackend) Name() string { return s.name }
+
+type healthStubBackend struct {
+	*stubBackend
+	healthErr error
+}
+
+func (h *healthStubBackend) HealthCheck(context.Context) error {
+	return h.healthErr
+}
+
+func TestRetrieveAnnotatesFallbackEnergy(t *testing.T) {
+	metrics.RetrieverFallbacks.Reset()
+	first := &stubBackend{name: "warp-core", result: &SearchResult{Documents: nil, Energy: &pb.EnergyHint{Mode: "balanced", Detail: "tau=0.30"}}}
+	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "result"}}}}
+	svc := &Service{backends: []Backend{first, second}, health: make(map[string]backendHealth)}
+
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
+	if err != nil {
+		t.Fatalf("retrieve err: %v", err)
+	}
+	if first.callCount != 1 || second.callCount != 1 {
+		t.Fatalf("expected both backends to be invoked, got warp=%d redis=%d", first.callCount, second.callCount)
+	}
+	if resp.Energy == nil {
+		t.Fatalf("expected energy hint to be populated")
+	}
+	if resp.Energy.GetMode() != "balanced" {
+		t.Fatalf("unexpected mode: %s", resp.Energy.GetMode())
+	}
+	detail := resp.Energy.GetDetail()
+	if !strings.Contains(detail, "fallback:warp-core->redissearch reason=zero_results") {
+		t.Fatalf("expected fallback detail, got %q", detail)
+	}
+	if !strings.Contains(detail, "tau=0.30") {
+		t.Fatalf("expected original detail to persist, got %q", detail)
+	}
+	if !resp.Energy.GetFallbackUsed() {
+		t.Fatalf("expected fallback flag to be set")
+	}
+	fallbacks := resp.Energy.GetFallbacks()
+	if len(fallbacks) != 1 {
+		t.Fatalf("expected one fallback trace, got %d", len(fallbacks))
+	}
+	if fb := fallbacks[0]; fb.GetFrom() != "warp-core" || fb.GetTo() != "redissearch" || fb.GetReason() != "zero_results" {
+		t.Fatalf("unexpected fallback trace: %+v", fb)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "zero_results")); got != 1 {
+		t.Fatalf("expected fallback metric increment, got %v", got)
+	}
+}
+
+func TestRetrieveFallbackOnErrorAnnotatesEnergy(t *testing.T) {
+	metrics.RetrieverFallbacks.Reset()
+	first := &stubBackend{name: "warp-core", err: errors.New("boom")}
+	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "result"}}}}
+	svc := &Service{backends: []Backend{first, second}}
+
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
+	if err != nil {
+		t.Fatalf("retrieve err: %v", err)
+	}
+	if resp.Energy == nil {
+		t.Fatalf("expected energy hint to be populated")
+	}
+	if detail := resp.Energy.GetDetail(); !strings.Contains(detail, "fallback:warp-core->redissearch reason=error") {
+		t.Fatalf("expected error fallback detail, got %q", detail)
+	}
+	if !resp.Energy.GetFallbackUsed() {
+		t.Fatalf("expected fallback flag on error path")
+	}
+	fallbacks := resp.Energy.GetFallbacks()
+	if len(fallbacks) != 1 {
+		t.Fatalf("expected one fallback trace on error, got %d", len(fallbacks))
+	}
+	if fb := fallbacks[0]; fb.GetReason() != "error" {
+		t.Fatalf("expected fallback reason 'error', got %q", fb.GetReason())
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "error")); got != 1 {
+		t.Fatalf("expected error fallback metric increment, got %v", got)
+	}
+}
+
+func TestRetrieveSkipsUnhealthyBackend(t *testing.T) {
+	metrics.RetrieverFallbacks.Reset()
+	metrics.RetrieverSuccesses.Reset()
+	first := &healthStubBackend{stubBackend: &stubBackend{name: "warp-core"}, healthErr: errors.New("probe failed")}
+	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "ok"}}}}
+	svc := &Service{backends: []Backend{first, second}, health: make(map[string]backendHealth)}
+	svc.setBackendHealth("warp-core", false, "probe failed")
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hello", TopK: 1})
+	if err != nil {
+		t.Fatalf("retrieve returned error: %v", err)
+	}
+	if resp == nil || len(resp.GetResults()) != 1 {
+		t.Fatalf("expected fallback result, got %#v", resp)
+	}
+	if first.callCount != 0 {
+		t.Fatalf("expected unhealthy backend to be skipped, callCount=%d", first.callCount)
+	}
+	if second.callCount != 1 {
+		t.Fatalf("expected fallback backend to be invoked once, callCount=%d", second.callCount)
+	}
+	if !resp.Energy.GetFallbackUsed() {
+		t.Fatalf("expected fallback flag for skipped backend")
+	}
+	fallbacks := resp.Energy.GetFallbacks()
+	if len(fallbacks) != 1 {
+		t.Fatalf("expected single fallback trace, got %d", len(fallbacks))
+	}
+	if fb := fallbacks[0]; fb.GetFrom() != "warp-core" || fb.GetTo() != "redissearch" || fb.GetReason() != "health:probe failed" {
+		t.Fatalf("unexpected fallback trace: %+v", fb)
+	}
+	if detail := resp.Energy.GetDetail(); !strings.Contains(detail, "reason=health:probe failed") {
+		t.Fatalf("expected health fallback detail, got %q", detail)
+	}
+	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "health")); got != 1 {
+		t.Fatalf("expected health fallback metric increment, got %v", got)
+	}
+}
 
 func TestNewServicePrefersWarpByDefault(t *testing.T) {
 	t.Setenv("CTX_STORE", "")
