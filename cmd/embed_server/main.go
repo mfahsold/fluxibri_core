@@ -16,10 +16,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -101,12 +103,12 @@ func loadCreds(addr, ca, cert, key string, insecureFlag bool) (credentials.Trans
 }
 
 func decideBackend(modelPath string) (*embedProvider, error) {
-	backend := strings.ToLower(strings.TrimSpace(os.Getenv("FLUXIBRI_BACKEND")))
+	backend := strings.ToLower(strings.TrimSpace(viper.GetString("FLUXIBRI_BACKEND")))
 	if backend == "" {
 		backend = "llama.cpp"
 	}
 
-	onnxRequested := modelPath != "" || strings.TrimSpace(os.Getenv("EMBED_ONNX_MODEL")) != "" || strings.TrimSpace(os.Getenv("ONNX_MODEL_PATH")) != "" || backend == "onnx"
+	onnxRequested := modelPath != "" || strings.TrimSpace(viper.GetString("EMBED_ONNX_MODEL")) != "" || strings.TrimSpace(viper.GetString("ONNX_MODEL_PATH")) != "" || backend == "onnx"
 	if onnxRequested {
 		if provider, err := newONNXProvider(modelPath); err == nil {
 			logging.Logger.Sugar().Info("embed_server: using ONNX runtime backend")
@@ -134,6 +136,12 @@ func decideBackend(modelPath string) (*embedProvider, error) {
 }
 
 func main() {
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to load config: %v\n", err)
+		os.Exit(1)
+	}
+
 	_ = logging.InitFromEnv("info")
 	defer logging.Shutdown()
 

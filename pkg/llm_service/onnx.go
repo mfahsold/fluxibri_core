@@ -9,12 +9,12 @@ package llm_service
 import (
 	"fmt"
 	"hash/fnv"
-	"os"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/spf13/viper"
 	ort "github.com/yalue/onnxruntime_go"
 )
 
@@ -59,7 +59,7 @@ func NewONNXService(path string) (Service, error) {
 		return nil, err
 	}
 	threads := runtime.NumCPU()
-	if v := os.Getenv("WORKER_THREADS"); v != "" {
+	if v := viper.GetString("WORKER_THREADS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			threads = n
 		}

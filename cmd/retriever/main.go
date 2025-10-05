@@ -32,6 +32,11 @@ import (
 )
 
 func RunE() error {
+	// Load configuration via Viper
+	if err := cfgpkg.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -45,10 +50,7 @@ func RunE() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	port := os.Getenv("RETRIEVER_PORT")
-	if port == "" {
-		port = "9001"
-	}
+	port := cfgpkg.GetStringWithFallback("RETRIEVER_PORT", "9001")
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

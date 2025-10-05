@@ -34,6 +34,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/spf13/viper"
 
 	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
@@ -51,7 +52,7 @@ var bcClient *backchannel.Client
 var newRedisClient = redis.NewClient
 
 func workerName() string {
-	if n := os.Getenv("WORKER_NAME"); n != "" {
+	if n := viper.GetString("WORKER_NAME"); n != "" {
 		return n
 	}
 	return "worker_big"
@@ -102,7 +103,7 @@ func checkModelPath(path string) {
 // registerNode sends node details to the orchestrator. Set NODE_IP to
 // override the detected address when auto-detection fails.
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
-	ip := os.Getenv("NODE_IP")
+	ip := viper.GetString("NODE_IP")
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
@@ -123,12 +124,12 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 }
 
 func nodeRegistryMetadata() (string, []string, bool) {
-	tier := strings.TrimSpace(os.Getenv("NODE_TIER"))
+	tier := strings.TrimSpace(viper.GetString("NODE_TIER"))
 	if tier == "" {
 		tier = "big"
 	}
 	var models []string
-	if raw := os.Getenv("NODE_MODELS"); raw != "" {
+	if raw := viper.GetString("NODE_MODELS"); raw != "" {
 		parts := strings.Split(raw, ",")
 		models = models[:0]
 		seen := make(map[string]struct{}, len(parts))
@@ -144,12 +145,12 @@ func nodeRegistryMetadata() (string, []string, bool) {
 		}
 	}
 	if len(models) == 0 {
-		if m := strings.TrimSpace(os.Getenv("BIG_MODEL_REPO")); m != "" {
+		if m := strings.TrimSpace(viper.GetString("BIG_MODEL_REPO")); m != "" {
 			models = append(models, m)
 		}
 	}
 	warm := false
-	if raw := os.Getenv("NODE_WARM_CACHE"); raw != "" {
+	if raw := viper.GetString("NODE_WARM_CACHE"); raw != "" {
 		if parsed, err := strconv.ParseBool(raw); err == nil {
 			warm = parsed
 		}
@@ -248,43 +249,43 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 }
 
 func loadConfig() config {
-	host := os.Getenv("REDIS_HOST")
+	host := viper.GetString("REDIS_HOST")
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("REDIS_PORT")
+	port := viper.GetString("REDIS_PORT")
 	if port == "" {
 		port = "6379"
 	}
 	db := 0
-	if v := os.Getenv("REDIS_DB"); v != "" {
+	if v := viper.GetString("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
 		}
 	}
 	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
-	consumer := os.Getenv("CONSUMER_NAME")
+	consumer := viper.GetString("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
 	}
 	topk := 4
-	if v := os.Getenv("CTX_TOP_K"); v != "" {
+	if v := viper.GetString("CTX_TOP_K"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			topk = n
 		}
 	}
-	queue := os.Getenv("JOB_QUEUE_BIG")
+	queue := viper.GetString("JOB_QUEUE_BIG")
 	if queue == "" {
 		queue = "jobs.big"
 	}
-	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	endpoint := viper.GetString("LLAMA_SERVER_ENDPOINT")
 	if endpoint == "" {
 		endpoint = "http://localhost:8081"
 	}
 	return config{
 		redisAddr:     host + ":" + port,
 		redisDB:       db,
-		modelPath:     os.Getenv("BIG_MODEL_PATH"),
+		modelPath:     viper.GetString("BIG_MODEL_PATH"),
 		threads:       threads,
 		consumer:      consumer,
 		ctxTopK:       topk,
@@ -421,7 +422,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	rdb := newRedisClient(&redis.Options{
 		Addr:        cfg.redisAddr,
 		DB:          cfg.redisDB,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    cfgpkg.RedisPoolSize(),
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
@@ -429,11 +430,11 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	cancelPool := metrics.ExportRedisPoolStats(name, rdb)
 	defer cancelPool()
 
-	orchHost := os.Getenv("ORCHESTRATOR_HOST")
+	orchHost := viper.GetString("ORCHESTRATOR_HOST")
 	if orchHost == "" {
 		orchHost = "localhost"
 	}
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	orchPort := viper.GetString("ORCHESTRATOR_GRPC_PORT")
 	if orchPort == "" {
 		orchPort = "9000"
 	}
@@ -459,7 +460,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	defer conn.Close()
 	nrClient := pb.NewNodeRegistryClient(conn)
 	retrClient := pb.NewRetrieverClient(conn)
-	bcEnabled := strings.ToLower(os.Getenv("ENABLE_BACKCHANNEL")) == "true"
+	bcEnabled := strings.ToLower(viper.GetString("ENABLE_BACKCHANNEL")) == "true"
 	if bcEnabled {
 		stub := pb.NewBackchannelServiceClient(conn)
 		c, err := backchannel.StartClient(ctx, stub, rdb, logging.Logger)
@@ -491,10 +492,10 @@ func run(ctx context.Context, creds credentials.TransportCredentials, ready chan
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
+	useCache := viper.GetString("ENABLE_KV_CACHE") == "1"
 	var l llmservice.Service
 
-	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+	if strings.ToLower(viper.GetString("FLUXIBRI_BACKEND")) == "llama-server" {
 		l = llmservice.NewLlamaServer(cfg.llamaEndpoint)
 	} else {
 		l, err = serviceNew(cfg.modelPath)

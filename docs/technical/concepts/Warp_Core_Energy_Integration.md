@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Energy-Aware Integration"
 summary: Phased plan to align Warp-Core retrieval with energy-aware gRPC telemetry and scheduling.
-updated: 2025-09-25
+updated: 2025-10-05
 ---
 
 ## Scope & Objectives
@@ -13,6 +13,7 @@ Goals for the prototype:
 - Preserve energy-mode fidelity end to end (energy manager ⇄ orchestrator ⇄ workers ⇄ retriever ⇄ warpstore) using the gRPC surface exposed in `proto/fluxibri/orchestrator/grpc_api.proto`.
 - Ensure Warp-Core storage, retrieval, and KV-cache modules feed accurate consumption hints back to schedulers without breaking existing eco/balanced/performance semantics.
 - Keep the plan incremental so current Redis/Honey Badger paths remain the default until the Warp-Core track is proven.
+- Surface fallback telemetry alongside energy data so operators can see when the orchestrator walked the Warp → MemVid → Redis chain. The `EnergyHint` now records a structured list of `(from → to, reason)` entries and the UI renders this chain directly in the job HUD.
 
 ## Baseline Wiring
 

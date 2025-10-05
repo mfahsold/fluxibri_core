@@ -57,6 +57,7 @@ type PanelMeta struct {
 	Score     float32   // Warp chunk score or confidence (0.0-1.0)
 	Turn      int       // Conversation turn number (0=initial query)
 	ChunkID   string    // Reference to original Warp chunk (if applicable)
+	Path      []int     // Optional context tree path identifiers (root → leaf)
 	Timestamp time.Time // When vector was added to panel
 }
 

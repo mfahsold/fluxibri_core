@@ -36,13 +36,29 @@ type HierarchicalContext struct {
 	cache      SummaryCache
 }
 
+func pathFor(node *SummaryNode) []int {
+	if node == nil {
+		return nil
+	}
+	path := make([]int, 0, 4)
+	for cur := node; cur != nil; cur = cur.Parent {
+		path = append(path, cur.ID)
+	}
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
+	}
+	return path
+}
+
 // Candidate captures the scoring metadata for a leaf relative to a query.
 type Candidate struct {
-	LeafID       int
-	Tokens       []int
-	MeanY        float32
-	Distance     float32
-	ShouldRefine bool
+	LeafID        int
+	Tokens        []int
+	MeanY         float32
+	Distance      float32
+	ShouldRefine  bool
+	Path          []int
+	SummaryCached bool
 }
 
 // BuildTree splits the tokens into sqrt(N) blocks and summarises each block.
@@ -158,6 +174,7 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 		diff    float32
 		meanY   float32
 		missing bool
+		cached  bool
 	}
 	scores := make([]scoredLeaf, 0, len(hc.Root.Children))
 	for _, child := range hc.Root.Children {
@@ -165,11 +182,13 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 			continue
 		}
 		mean := float32(0)
+		cached := false
 		if len(child.Summary) == 0 {
 			// Try cache for the missing summary
 			if hc.cache != nil {
 				if sum, ok := hc.cache.GetSummary(child.ID); ok && len(sum) > 0 {
 					mean = sum[0]
+					cached = true
 				} else {
 					scores = append(scores, scoredLeaf{child: child, diff: float32(math.MaxFloat32), missing: true})
 					continue
@@ -182,7 +201,7 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 			mean = child.Summary[0]
 		}
 		diff := float32(math.Abs(float64(queryY - mean)))
-		scores = append(scores, scoredLeaf{child: child, diff: diff, meanY: mean})
+		scores = append(scores, scoredLeaf{child: child, diff: diff, meanY: mean, cached: cached})
 	}
 	if len(scores) == 0 {
 		return nil
@@ -207,6 +226,8 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 			MeanY:    s.meanY,
 			Distance: s.diff,
 		}
+		cand.Path = pathFor(s.child)
+		cand.SummaryCached = s.cached
 		cand.ShouldRefine = threshold > 0 && (s.missing || s.diff > threshold)
 		candidates = append(candidates, cand)
 	}

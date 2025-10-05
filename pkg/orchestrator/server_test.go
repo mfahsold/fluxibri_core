@@ -318,10 +318,11 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 }
 
 func TestCurrentModeEnv(t *testing.T) {
-	os.Setenv("ENERGY_MODE", "performance")
-	defer os.Unsetenv("ENERGY_MODE")
+	t.Setenv("ENERGY_MODE", "performance")
+	profile := energy.ParseProfile("performance")
+	energy.SetCurrent(profile)
 	srv := &Server{}
-	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
+	srv.Mode.Store(profile)
 	if m := srv.CurrentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
 	}

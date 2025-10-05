@@ -151,6 +151,17 @@ set -a
 source "$ENV_FILE"
 set +a
 
+print_status "Applying balanced energy profile for GPU tuning"
+if command -v fluxibri >/dev/null 2>&1; then
+    if fluxibri energy mode --mode balanced >/dev/null 2>&1; then
+        print_success "Fluxibri energy profile set via CLI"
+    else
+        print_warning "fluxibri energy mode command failed; keeping ENERGY_MODE export"
+    fi
+else
+    print_warning "fluxibri CLI not found; ENERGY_MODE remains exported in $ENV_FILE"
+fi
+
 print_success "Adreno configuration loaded"
 
 # Test GPU detection

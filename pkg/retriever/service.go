@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	json "github.com/goccy/go-json"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -44,7 +46,25 @@ type Backend interface {
 type Service struct {
 	pb.UnimplementedRetrieverServer
 	backends []Backend
+
+	healthMu sync.RWMutex
+	health   map[string]backendHealth
 }
+
+type backendHealth struct {
+	healthy bool
+	reason  string
+	checked bool
+}
+
+type healthCheckBackend interface {
+	HealthCheck(ctx context.Context) error
+}
+
+const (
+	healthCheckInterval = 15 * time.Second
+	healthCheckTimeout  = 3 * time.Second
+)
 
 var (
 	warpBackendFactory   = newWarpBackend
@@ -60,26 +80,26 @@ var (
 type redisBackend struct{ client *redisearch.Client }
 
 func newRedisBackend() Backend {
-	host := os.Getenv("REDIS_RS_HOST")
+	host := viper.GetString("REDIS_RS_HOST")
 	if host == "" {
-		host = os.Getenv("REDIS_HOST")
+		host = viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
 	}
-	port := os.Getenv("REDIS_RS_PORT")
+	port := viper.GetString("REDIS_RS_PORT")
 	if port == "" {
-		port = os.Getenv("REDIS_PORT")
+		port = viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 	}
-	index := os.Getenv("RS_INDEX_NAME")
-	if index == "" {
-		index = "emb_idx"
+	idxName := viper.GetString("RS_INDEX_NAME")
+	if idxName == "" {
+		idxName = "emb_idx"
 	}
 	addr := host + ":" + port
-	return &redisBackend{client: redisearch.NewClient(addr, index)}
+	return &redisBackend{client: redisearch.NewClient(addr, idxName)}
 }
 
 func (b *redisBackend) Search(query string, topK int) (*SearchResult, error) {
@@ -103,11 +123,11 @@ func (b *redisBackend) Name() string { return "redissearch" }
 type memvidBackend struct{ store *memvid.Store }
 
 func newMemvidBackend() Backend {
-	dir := os.Getenv("CTX_DOC_DIR")
+	dir := viper.GetString("CTX_DOC_DIR")
 	if dir == "" {
 		dir = "context_builder/documents"
 	}
-	vpath := os.Getenv("MEMVID_PATH")
+	vpath := viper.GetString("MEMVID_PATH")
 	if vpath == "" {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
@@ -115,7 +135,7 @@ func newMemvidBackend() Backend {
 	if embedder, err := embedding.SelectEmbedder(); err == nil {
 		logging.Logger.Sugar().Infof("memvid embedding via %s (%s)", embedder.Endpoint, embedder.Source)
 		store.SetEmbedder(embedder.Embed)
-	} else if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+	} else if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(viper.GetString("FLUXIBRI_BACKEND")) == "llama-server" {
 		svc, err := llmservice.NewFromEnv("")
 		if err == nil {
 			store.SetEmbedder(svc.Embed)
@@ -158,6 +178,7 @@ func (b *memvidBackend) Search(query string, topK int) (*SearchResult, error) {
 func (b *memvidBackend) Name() string { return "memvid" }
 
 // NewService picks a backend based on CTX_STORE.
+
 func NewService() *Service {
 	backends := selectBackends()
 	if len(backends) == 0 {
@@ -181,14 +202,79 @@ func NewService() *Service {
 		}
 	}
 	logging.Logger.Sugar().Infof("retriever backend chain: %s", strings.Join(names, " -> "))
-	return &Service{backends: backends}
+	svc := &Service{
+		backends: backends,
+		health:   make(map[string]backendHealth, len(backends)),
+	}
+	svc.startHealthMonitoring()
+	return svc
+}
+
+func (s *Service) startHealthMonitoring() {
+	if s == nil {
+		return
+	}
+	for _, backend := range s.backends {
+		if backend == nil {
+			continue
+		}
+		hc, ok := backend.(healthCheckBackend)
+		if !ok {
+			continue
+		}
+		name := backend.Name()
+		go s.monitorBackendHealth(name, hc)
+	}
+}
+
+func (s *Service) monitorBackendHealth(name string, backend healthCheckBackend) {
+	s.runHealthCheck(name, backend)
+	ticker := time.NewTicker(healthCheckInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		s.runHealthCheck(name, backend)
+	}
+}
+
+func (s *Service) runHealthCheck(name string, backend healthCheckBackend) {
+	ctx, cancel := context.WithTimeout(context.Background(), healthCheckTimeout)
+	defer cancel()
+	if err := backend.HealthCheck(ctx); err != nil {
+		s.setBackendHealth(name, false, err.Error())
+		return
+	}
+	s.setBackendHealth(name, true, "")
+}
+
+func (s *Service) setBackendHealth(name string, healthy bool, reason string) {
+	s.healthMu.Lock()
+	prev, ok := s.health[name]
+	s.health[name] = backendHealth{healthy: healthy, reason: reason, checked: true}
+	s.healthMu.Unlock()
+	if !ok || prev.healthy != healthy || prev.reason != reason {
+		if healthy {
+			logging.Logger.Sugar().Infow("retriever backend health restored", "backend", name)
+		} else {
+			logging.Logger.Sugar().Warnw("retriever backend health degraded", "backend", name, "reason", reason)
+		}
+	}
+}
+
+func (s *Service) backendHealthy(name string) (bool, string, bool) {
+	s.healthMu.RLock()
+	state, ok := s.health[name]
+	s.healthMu.RUnlock()
+	if !ok || !state.checked {
+		return true, "", false
+	}
+	return state.healthy, state.reason, true
 }
 
 // Retrieve queries the RediSearch index and returns matching documents.
 func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
 	topK := int(req.GetTopK())
 	if topK <= 0 {
-		if v := strings.TrimSpace(os.Getenv("FLUXIBRI_RETRIEVER_TOPK")); v != "" {
+		if v := strings.TrimSpace(viper.GetString("FLUXIBRI_RETRIEVER_TOPK")); v != "" {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				topK = n
 			}
@@ -201,12 +287,26 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 		logging.Logger.Sugar().Error("retriever service has no backends configured")
 		return nil, status.Error(codes.Internal, "retriever backend unavailable")
 	}
-	var lastErr error
+	var (
+		lastErr        error
+		aggregatedHint *pb.EnergyHint
+	)
 	for idx, backend := range s.backends {
 		if backend == nil {
 			continue
 		}
 		backendName := backend.Name()
+		if healthy, reason, checked := s.backendHealthy(backendName); checked && !healthy {
+			nextName := nextBackendName(s.backends, idx)
+			if nextName != "" {
+				logging.Logger.Sugar().Warnw("retriever skipping unhealthy backend", "backend", backendName, "reason", reason, "fallback", nextName)
+				metrics.RetrieverFallbacks.WithLabelValues(backendName, nextName, "health").Inc()
+				aggregatedHint = annotateFallbackHint(aggregatedHint, backendName, nextName, fmt.Sprintf("health:%s", reason))
+				warnIfRedisFallback(backendName, nextName, "health")
+				continue
+			}
+			logging.Logger.Sugar().Warnw("retriever using unhealthy backend due to lack of fallbacks", "backend", backendName, "reason", reason)
+		}
 		start := time.Now()
 		res, err := backend.Search(req.GetQueryText(), topK)
 		metrics.RetrieverLatencySeconds.WithLabelValues(backendName).Observe(time.Since(start).Seconds())
@@ -215,35 +315,43 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 			logging.Logger.Sugar().Warnf("retriever backend %s search failed: %v", backendName, err)
 			if nextName != "" {
 				metrics.RetrieverFallbacks.WithLabelValues(backendName, nextName, "error").Inc()
+				aggregatedHint = annotateFallbackHint(aggregatedHint, backendName, nextName, "error")
+				warnIfRedisFallback(backendName, nextName, "error")
 			}
 			lastErr = err
 			continue
 		}
+		aggregatedHint = mergeEnergyHints(aggregatedHint, res)
 		if res == nil || len(res.Documents) == 0 {
 			nextName := nextBackendName(s.backends, idx)
 			if nextName != "" {
 				logging.Logger.Sugar().Infow("retriever fallback", "from", backendName, "to", nextName, "reason", "zero_results")
 				metrics.RetrieverFallbacks.WithLabelValues(backendName, nextName, "zero_results").Inc()
+				aggregatedHint = annotateFallbackHint(aggregatedHint, backendName, nextName, "zero_results")
+				warnIfRedisFallback(backendName, nextName, "zero_results")
 				continue
 			}
 			metrics.RetrieverZeroHits.WithLabelValues(backendName).Inc()
-			if res != nil && res.Energy != nil {
-				return &pb.RetrievalResponse{Energy: res.Energy}, nil
+			if aggregatedHint != nil {
+				return &pb.RetrievalResponse{Energy: aggregatedHint}, nil
 			}
 			return &pb.RetrievalResponse{}, nil
 		}
 		metrics.RetrieverSuccesses.WithLabelValues(backendName).Inc()
-		return &pb.RetrievalResponse{Results: res.Documents, Energy: res.Energy}, nil
+		return &pb.RetrievalResponse{Results: res.Documents, Energy: aggregatedHint}, nil
 	}
 	if lastErr != nil {
 		return nil, status.Error(codes.Internal, lastErr.Error())
 	}
 	logging.Logger.Sugar().Infow("retriever exhausted backends without results")
-	return &pb.RetrievalResponse{}, nil
+	return &pb.RetrievalResponse{Energy: aggregatedHint}, nil
 }
 
 func selectBackends() []Backend {
-	pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
+	pref := strings.TrimSpace(strings.ToLower(viper.GetString("CTX_STORE")))
+	if pref == "" {
+		pref = strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
+	}
 	var candidates []func() Backend
 
 	// Respect explicit backend preference first
@@ -304,4 +412,81 @@ func nextBackendName(backends []Backend, idx int) string {
 		}
 	}
 	return ""
+}
+
+func mergeEnergyHints(base *pb.EnergyHint, res *SearchResult) *pb.EnergyHint {
+	if res == nil || res.Energy == nil {
+		return base
+	}
+	if base == nil {
+		base = &pb.EnergyHint{
+			Mode:         res.Energy.GetMode(),
+			Joules:       res.Energy.GetJoules(),
+			Detail:       res.Energy.GetDetail(),
+			Refinement:   res.Energy.GetRefinement(),
+			Fallbacks:    cloneFallbacks(res.Energy.GetFallbacks()),
+			FallbackUsed: res.Energy.GetFallbackUsed(),
+		}
+		return base
+	}
+	if base.Mode == "" {
+		base.Mode = res.Energy.GetMode()
+	}
+	if res.Energy.GetJoules() != 0 {
+		base.Joules = res.Energy.GetJoules()
+	}
+	if res.Energy.GetRefinement() != 0 {
+		base.Refinement = res.Energy.GetRefinement()
+	}
+	if detail := strings.TrimSpace(res.Energy.GetDetail()); detail != "" {
+		if base.Detail != "" {
+			base.Detail += "; "
+		}
+		base.Detail += detail
+	}
+	if res.Energy.GetFallbackUsed() {
+		base.FallbackUsed = true
+	}
+	if traces := res.Energy.GetFallbacks(); len(traces) > 0 {
+		base.Fallbacks = append(base.Fallbacks, cloneFallbacks(traces)...)
+	}
+	return base
+}
+
+func annotateFallbackHint(base *pb.EnergyHint, from, to, reason string) *pb.EnergyHint {
+	if base == nil {
+		base = &pb.EnergyHint{}
+	}
+	detail := fmt.Sprintf("fallback:%s->%s reason=%s", from, to, reason)
+	if base.Detail != "" {
+		base.Detail += "; "
+	}
+	base.Detail += detail
+	base.FallbackUsed = true
+	base.Fallbacks = append(base.Fallbacks, &pb.FallbackTrace{From: from, To: to, Reason: reason})
+	return base
+}
+
+func cloneFallbacks(src []*pb.FallbackTrace) []*pb.FallbackTrace {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make([]*pb.FallbackTrace, 0, len(src))
+	for _, trace := range src {
+		if trace == nil {
+			continue
+		}
+		out = append(out, &pb.FallbackTrace{
+			From:   trace.GetFrom(),
+			To:     trace.GetTo(),
+			Reason: trace.GetReason(),
+		})
+	}
+	return out
+}
+
+func warnIfRedisFallback(from, to, reason string) {
+	if strings.EqualFold(to, "redissearch") {
+		logging.Logger.Sugar().Warnw("retriever degrading to redissearch", "from", from, "reason", reason)
+	}
 }

@@ -6,14 +6,21 @@ package energy
 
 import (
 	"os"
+	"strings"
 	"sync/atomic"
+
+	"github.com/spf13/viper"
 )
 
 var current atomic.Value
 
-// FromEnv parses the ENERGY_MODE environment variable into a Profile.
+// FromEnv parses the ENERGY_MODE configuration (Viper hierarchy + env) into a Profile.
 func FromEnv() Profile {
-	return ParseProfile(os.Getenv("ENERGY_MODE"))
+	raw := strings.TrimSpace(viper.GetString("ENERGY_MODE"))
+	if raw == "" {
+		raw = os.Getenv("ENERGY_MODE")
+	}
+	return ParseProfile(raw)
 }
 
 // Current returns the last profile recorded via SetCurrent or, if none has been
@@ -37,5 +44,6 @@ func SetCurrent(profile Profile) {
 		profile = ParseProfile("")
 	}
 	current.Store(profile)
+	viper.Set("ENERGY_MODE", profile.String())
 	_ = os.Setenv("ENERGY_MODE", profile.String())
 }

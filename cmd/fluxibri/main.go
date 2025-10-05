@@ -41,6 +41,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	wr "github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	wrsearx "github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
@@ -309,8 +310,8 @@ func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([
 
 func dialOrchestrator(addr string) (*grpc.ClientConn, error) {
 	if addr == "" {
-		host := firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"), "localhost")
-		port := firstNonEmpty(os.Getenv("ORCHESTRATOR_GRPC_PORT"), "9000")
+		host := config.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
+		port := config.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
 		addr = net.JoinHostPort(host, port)
 	}
 	opts, err := grpcDialOptions(addr)
@@ -326,7 +327,7 @@ func dialOrchestrator(addr string) (*grpc.ClientConn, error) {
 // 2) Dev Up state file (logs/devup_state.json) dynamic port
 // 3) viper ORCHESTRATOR_HOST + ORCHESTRATOR_GRPC_PORT, falling back to localhost:9000
 func resolveOrchestratorAddr() string {
-	if addr := strings.TrimSpace(os.Getenv("ORCHESTRATOR_ADDR")); addr != "" {
+	if addr := strings.TrimSpace(viper.GetString("ORCHESTRATOR_ADDR")); addr != "" {
 		return addr
 	}
 	if addr := orchestratorAddrFromDevUpState(); addr != "" {
@@ -469,7 +470,7 @@ func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
 // is running without a published port and we're in an interactive TTY, it can
 // offer to expose the port via a compose override and restart the service.
 func resolveRetrieverAddrInteractive() string {
-	if v := os.Getenv("RETRIEVER_ADDR"); v != "" {
+	if v := viper.GetString("RETRIEVER_ADDR"); v != "" {
 		return v
 	}
 	// Try to detect a published host port from docker compose ps --format json
@@ -681,28 +682,25 @@ func freePort(port int) error {
 }
 
 func envBool(key string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
-		if b, err := strconv.ParseBool(v); err == nil {
-			return b
-		}
-	}
-	// Do not emit progress logs from a generic env reader.
-	return def
+	// Use config helper for robust bool parsing
+	return config.GetBoolWithFallback(key, def)
 }
 
 func getIntEnv(key string, def int) int {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
-		}
-	}
-	return def
+	// Use config helper for robust int parsing
+	return config.GetIntWithFallback(key, def)
 }
 
 func getFloatEnv(key string, def float64) float64 {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		if f, err := strconv.ParseFloat(v, 64); err == nil {
+	if viper.IsSet(key) {
+		if f := viper.GetFloat64(key); f != 0 {
 			return f
+		}
+		// Try parsing string as float
+		if v := strings.TrimSpace(viper.GetString(key)); v != "" {
+			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+				return parsed
+			}
 		}
 	}
 	return def
@@ -827,7 +825,7 @@ func processAlive(cmd *exec.Cmd) bool {
 }
 
 func shutdownGraceDuration() time.Duration {
-	if v := strings.TrimSpace(os.Getenv("FLUXIBRI_SHUTDOWN_GRACE")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("FLUXIBRI_SHUTDOWN_GRACE")); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			if d > 0 {
 				return d
@@ -840,7 +838,7 @@ func shutdownGraceDuration() time.Duration {
 }
 
 func shutdownForceDuration() time.Duration {
-	if v := strings.TrimSpace(os.Getenv("FLUXIBRI_SHUTDOWN_FORCE")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("FLUXIBRI_SHUTDOWN_FORCE")); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			if d > 0 {
 				return d
@@ -926,7 +924,7 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 	}
 
 	// If on-the-fly builds are disabled, reuse existing binaries or return an error when missing.
-	skipBuild := os.Getenv("NO_ON_THE_FLY_BUILD") == "1" || os.Getenv("DEVUP_SKIP_BUILD") == "1"
+	skipBuild := viper.GetString("NO_ON_THE_FLY_BUILD") == "1" || viper.GetString("DEVUP_SKIP_BUILD") == "1"
 	if skipBuild {
 		if binaryExists {
 			if debug {
@@ -937,7 +935,7 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 		return nil, fmt.Errorf("on-the-fly builds disabled; binary %s not found in %s. Run quickstart build or unset DEVUP_SKIP_BUILD to rebuild", subCmd, outDir)
 	}
 
-	forceRebuild := os.Getenv("DEVUP_FORCE_BUILD") == "1"
+	forceRebuild := viper.GetString("DEVUP_FORCE_BUILD") == "1"
 	if binaryExists && !forceRebuild {
 		fresh, err := binaryFreshEnough(out, subCmd, tags, debug)
 		if err != nil && debug {
@@ -1319,7 +1317,7 @@ func waitForPort(addr string, timeout time.Duration) error {
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        fmt.Sprintf("%s:%d", host, port),
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
@@ -1351,7 +1349,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	testMode := config.DevUpTest()
 	if st, err := readDevUpState(); err == nil {
 		entries := activeStateEntries(st)
-		autoClean := os.Getenv("FLUXIBRI_AUTO_CLEAN") == "1" || !isTTY()
+		autoClean := viper.GetString("FLUXIBRI_AUTO_CLEAN") == "1" || !isTTY()
 		if len(entries) > 0 {
 			fmt.Println("⚠️  Found a previous Dev Up run:")
 			for _, entry := range entries {
@@ -1383,7 +1381,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	if err := config.LoadAll(); err != nil {
 		logging.Logger.Sugar().Warnf("load env: %v", err)
 	}
-	if strings.TrimSpace(os.Getenv("WARP_PATH")) == "" {
+	if strings.TrimSpace(viper.GetString("WARP_PATH")) == "" {
 		if path := config.WarpMetadataPath(); path != "" {
 			_ = os.Setenv("WARP_PATH", path)
 		}
@@ -1412,8 +1410,10 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	}
 	config.ApplyCGOEnv()
 	// Default to energy‑saving mode unless explicitly set
-	if os.Getenv("ENERGY_MODE") == "" {
-		_ = os.Setenv("ENERGY_MODE", "eco")
+	if val, ok := os.LookupEnv("ENERGY_MODE"); !ok || strings.TrimSpace(val) == "" {
+		energy.SetCurrent(energy.ParseProfile("eco"))
+	} else {
+		energy.SetCurrent(energy.ParseProfile(val))
 	}
 	if testMode == "init" {
 		return
@@ -1573,7 +1573,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	// so downstream processes inherit the correct credentials even without
 	// re-reading .env.
 	redisURL := &urlpkg.URL{Scheme: "redis", Host: fmt.Sprintf("%s:%d", host, rport)}
-	if pw := strings.TrimSpace(os.Getenv("REDIS_PASSWORD")); pw != "" {
+	if pw := strings.TrimSpace(config.RedisPassword()); pw != "" {
 		redisURL.User = urlpkg.UserPassword("", pw)
 	}
 	redisURLStr := redisURL.String()
@@ -1581,7 +1581,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	if err := os.Setenv("REDIS_URL", redisURLStr); err != nil {
 		logging.Logger.Sugar().Warnf("Failed to set REDIS_URL env var: %v", err)
 	}
-	if strings.TrimSpace(os.Getenv("NODE_REGISTRY_BACKEND")) == "" {
+	if strings.TrimSpace(viper.GetString("NODE_REGISTRY_BACKEND")) == "" {
 		viper.Set("NODE_REGISTRY_BACKEND", "redis")
 		if err := os.Setenv("NODE_REGISTRY_BACKEND", "redis"); err != nil {
 			logging.Logger.Sugar().Warnf("Failed to set NODE_REGISTRY_BACKEND env var: %v", err)
@@ -1597,7 +1597,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	if store == "redissearch" {
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        fmt.Sprintf("%s:%d", host, rport),
-			Password:    os.Getenv("REDIS_PASSWORD"),
+			Password:    config.RedisPassword(),
 			PoolSize:    config.RedisPoolSize(),
 			PoolTimeout: config.RedisPoolTimeout(),
 		})
@@ -1671,13 +1671,13 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	// TLS wiring for orchestrator (reads env and forwards flags when present)
 	orchEnv := map[string]string{"PROM_PORT": strconv.Itoa(orchProm)}
 	orchArgs := []string{}
-	if cert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE")); cert != "" {
-		if key := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE")); key != "" {
+	if cert := strings.TrimSpace(config.GRPCCertFile()); cert != "" {
+		if key := strings.TrimSpace(config.GRPCKeyFile()); key != "" {
 			orchArgs = append(orchArgs, "--tls-cert", cert, "--tls-key", key)
 		}
 	}
 	// Optional client CA enables mTLS for incoming clients
-	if ca := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA")); ca != "" {
+	if ca := strings.TrimSpace(viper.GetString("GRPC_CLIENT_CA")); ca != "" {
 		// Only enable mTLS when an explicit client CA is provided. Do not
 		// overload GRPC_CA_FILE here — that variable is reserved for clients
 		// to verify the server.
@@ -1697,22 +1697,22 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	prev = time.Now()
 	// Worker TLS: prefer secure defaults when certs are configured; fall back to --insecure when requested
 	workerArgs := []string{}
-	if os.Getenv("WORKER_INSECURE") == "1" {
+	if viper.GetString("WORKER_INSECURE") == "1" {
 		workerArgs = append(workerArgs, "--insecure")
 	} else {
 		// CA for server verification
-		if ca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE")); ca != "" {
+		if ca := strings.TrimSpace(config.GRPCCAFile()); ca != "" {
 			workerArgs = append(workerArgs, "--ca-cert", ca)
-		} else if ca := strings.TrimSpace(os.Getenv("CA_CERT")); ca != "" { // legacy var
+		} else if ca := strings.TrimSpace(viper.GetString("CA_CERT")); ca != "" { // legacy var
 			workerArgs = append(workerArgs, "--ca-cert", ca)
 		}
 		// Client cert enables mTLS when provided
-		wCert := strings.TrimSpace(os.Getenv("TLS_CERT"))
-		wKey := strings.TrimSpace(os.Getenv("TLS_KEY"))
+		wCert := strings.TrimSpace(viper.GetString("TLS_CERT"))
+		wKey := strings.TrimSpace(viper.GetString("TLS_KEY"))
 		if wCert == "" && wKey == "" {
 			// fallback to GRPC_* for client cert if user reuses same pair
-			wCert = strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
-			wKey = strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
+			wCert = strings.TrimSpace(config.GRPCCertFile())
+			wKey = strings.TrimSpace(config.GRPCKeyFile())
 		}
 		if wCert != "" && wKey != "" {
 			workerArgs = append(workerArgs, "--tls-cert", wCert, "--tls-key", wKey)
@@ -1728,10 +1728,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	// Persist runtime state for later graceful shutdown
 	// Optionally start the standalone API bridge
 	var apiProc *proc
-	apiPortStr := strings.TrimSpace(os.Getenv("API_PORT"))
-	if apiPortStr == "" {
-		apiPortStr = "8100"
-	}
+	apiPortStr := config.GetStringWithFallback("API_PORT", "8100")
 	apiPort, _ := strconv.Atoi(apiPortStr)
 	if p, err := startSvc("./cmd/api_server", nil); err != nil {
 		logging.Logger.Sugar().Warnf("[dev-up] api_server start failed: %v", err)
@@ -1746,9 +1743,9 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 
 	// Optionally start voice_service for gRPC/WebRTC when enabled or configured
 	var voiceProc *proc
-	voiceEnabled := strings.EqualFold(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED")), "1") || strings.EqualFold(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED")), "true") || os.Getenv("VOICE_SERVICE_ADDR") != "" || os.Getenv("VOICE_SIGNAL_ADDR") != ""
+	voiceEnabled := strings.EqualFold(strings.TrimSpace(viper.GetString("VOICE_WEBRTC_ENABLED")), "1") || strings.EqualFold(strings.TrimSpace(viper.GetString("VOICE_WEBRTC_ENABLED")), "true") || viper.GetString("VOICE_SERVICE_ADDR") != "" || viper.GetString("VOICE_SIGNAL_ADDR") != ""
 	voicePort := 59052
-	if v := strings.TrimSpace(os.Getenv("VOICE_SERVICE_ADDR")); v != "" {
+	if v := strings.TrimSpace(viper.GetString("VOICE_SERVICE_ADDR")); v != "" {
 		if hp := strings.TrimSpace(v); strings.Contains(hp, ":") {
 			if pstr := hp[strings.LastIndex(hp, ":")+1:]; pstr != "" {
 				if vp, err := strconv.Atoi(pstr); err == nil {
@@ -1756,7 +1753,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 				}
 			}
 		}
-	} else if v := strings.TrimSpace(os.Getenv("VOICE_SERVICE_PORT")); v != "" {
+	} else if v := strings.TrimSpace(viper.GetString("VOICE_SERVICE_PORT")); v != "" {
 		if vp, err := strconv.Atoi(v); err == nil {
 			voicePort = vp
 		}
@@ -1797,7 +1794,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 
 	st := devUpState{
 		StartedAt:  time.Now(),
-		EnergyMode: os.Getenv("ENERGY_MODE"),
+		EnergyMode: energy.Current().String(),
 		PIDs: map[string]int{
 			"retriever":    retrProc.cmd.Process.Pid,
 			"orchestrator": orchProc.cmd.Process.Pid,
@@ -1922,7 +1919,7 @@ func runSelfCheck() error {
 	start := time.Now()
 	var redOK, retrOK, orchOK bool
 	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
-	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: config.RedisPassword(), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := rdb.Ping(ctx).Err(); err != nil {
@@ -1931,7 +1928,7 @@ func runSelfCheck() error {
 	redOK = true
 	fmt.Println("✔ Redis reachable")
 	// Optional RediSearch module detection (explicit for bare-metal)
-	if os.Getenv("REDIS_SERVER_BIN") != "" {
+	if viper.GetString("REDIS_SERVER_BIN") != "" {
 		if _, err := rdb.Do(context.Background(), "FT._LIST").Result(); err != nil {
 			if strings.Contains(strings.ToLower(err.Error()), "unknown") || strings.Contains(strings.ToLower(err.Error()), "module") {
 				fmt.Println("⚠️  RediSearch module not loaded — vector/FT operations may fail. Use redis-stack-server or load the module.")
@@ -1961,7 +1958,7 @@ func runSelfCheck() error {
 	fmt.Println("✔ Retriever healthy")
 
 	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
-	orchAddr := os.Getenv("ORCHESTRATOR_ADDR")
+	orchAddr := viper.GetString("ORCHESTRATOR_ADDR")
 	if orchAddr == "" {
 		if port, found := detectOrchestratorPortFromCompose(); found && port > 0 {
 			orchAddr = fmt.Sprintf("localhost:%d", port)
@@ -2010,11 +2007,12 @@ func ternary(ok bool, a, b string) string {
 }
 
 func applyEnergyMode(mode string) {
-	if mode == "" {
-		mode = "eco"
+	profile := energy.ParseProfile(mode)
+	if profile.Mode == energy.Unknown {
+		profile = energy.ParseProfile("eco")
 	}
-	_ = os.Setenv("ENERGY_MODE", mode)
-	persistLocalEnv(map[string]string{"ENERGY_MODE": mode})
+	energy.SetCurrent(profile)
+	persistLocalEnv(map[string]string{"ENERGY_MODE": profile.String()})
 }
 
 func persistLocalEnv(updates map[string]string) {
@@ -2051,12 +2049,12 @@ func persistLocalEnv(updates map[string]string) {
 
 func ensureAskDefaults() {
 	updates := map[string]string{}
-	if strings.TrimSpace(os.Getenv("SYSTEM_PROMPT")) == "" {
+	if strings.TrimSpace(viper.GetString("SYSTEM_PROMPT")) == "" {
 		os.Setenv("SYSTEM_PROMPT", fluxSystemPrompt)
 		viper.Set("SYSTEM_PROMPT", fluxSystemPrompt)
 		updates["SYSTEM_PROMPT"] = fluxSystemPrompt
 	}
-	if strings.TrimSpace(os.Getenv("PROMPT_PREPROCESSOR")) == "" && strings.TrimSpace(os.Getenv("PROMPT_PREPROCESSOR_ENABLED")) == "" {
+	if strings.TrimSpace(viper.GetString("PROMPT_PREPROCESSOR")) == "" && strings.TrimSpace(viper.GetString("PROMPT_PREPROCESSOR_ENABLED")) == "" {
 		os.Setenv("PROMPT_PREPROCESSOR", "1")
 		viper.Set("PROMPT_PREPROCESSOR", "1")
 		updates["PROMPT_PREPROCESSOR"] = "1"
@@ -2087,7 +2085,7 @@ func runQuickUp(upVerbose bool, nonInteractive bool, role, controller string, pl
 	if upVerbose {
 		fmt.Println("[up] Step 2: Prerequisites OK (tools, env)")
 	}
-	if !nonInteractive && os.Getenv("FLUXIBRI_NONINTERACTIVE") == "" {
+	if !nonInteractive && viper.GetString("FLUXIBRI_NONINTERACTIVE") == "" {
 		if !askYes("Start Docker stack now? [Y/n] ") {
 			return nil
 		}
@@ -2156,10 +2154,7 @@ func runAPIServer() error {
 	if err != nil {
 		return err
 	}
-	port := os.Getenv("API_PORT")
-	if port == "" {
-		port = "8100"
-	}
+	port := config.GetStringWithFallback("API_PORT", "8100")
 	if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
 		stopProcess(p)
 		return err
@@ -2205,7 +2200,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        config.RedisAddr(),
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
@@ -2319,7 +2314,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		}
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        config.RedisAddr(),
-			Password:    os.Getenv("REDIS_PASSWORD"),
+			Password:    config.RedisPassword(),
 			PoolSize:    config.RedisPoolSize(),
 			PoolTimeout: config.RedisPoolTimeout(),
 		})
@@ -2376,7 +2371,7 @@ func ensureStackImages(upVerbose bool, role, controller, platforms string) error
 	if githash == "" {
 		githash = "latest"
 	}
-	currentTag := strings.TrimSpace(os.Getenv("TAG"))
+	currentTag := strings.TrimSpace(viper.GetString("TAG"))
 	tag := githash
 	if currentTag != "" && currentTag != githash {
 		tag = currentTag
@@ -2408,19 +2403,13 @@ func mustCmdOutput(cmd *exec.Cmd) []byte {
 }
 
 func activeRegistry() string {
-	reg := strings.TrimSpace(os.Getenv("REGISTRY"))
+	reg := strings.TrimSpace(viper.GetString("REGISTRY"))
 	reg = strings.TrimSuffix(reg, "/")
 	if reg != "" {
 		return reg
 	}
-	host := strings.TrimSpace(os.Getenv("REGISTRY_HOST"))
-	if host == "" {
-		host = "localhost"
-	}
-	port := strings.TrimSpace(os.Getenv("REGISTRY_PORT"))
-	if port == "" {
-		port = "5000"
-	}
+	host := config.GetStringWithFallback("REGISTRY_HOST", "localhost")
+	port := config.GetStringWithFallback("REGISTRY_PORT", "5000")
 	return net.JoinHostPort(host, port)
 }
 
@@ -2475,7 +2464,7 @@ func downloadGoModules() error {
 
 func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) error {
 	config.ApplyCGOEnv()
-	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
+	if viper.GetString("RUN_SMOKE_TESTS") == "1" {
 		env := os.Environ()
 		filtered := make([]string, 0, len(env))
 		for _, e := range env {
@@ -2627,7 +2616,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		os.WriteFile(filepath.Join(docDir, "Usage_Tips.txt"), []byte("Keep your hummingbird's wings warm."), 0o644)
 		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
 	}
-	if strings.TrimSpace(os.Getenv("WARP_PATH")) == "" {
+	if strings.TrimSpace(viper.GetString("WARP_PATH")) == "" {
 		if path := config.WarpMetadataPath(); path != "" {
 			_ = os.Setenv("WARP_PATH", path)
 		}
@@ -2916,7 +2905,7 @@ func runInstall(autoYes, verbose bool) (err error) {
 		}
 	}
 	if needInstall {
-		tar := os.Getenv("GO_TAR")
+		tar := viper.GetString("GO_TAR")
 		if tar == "" {
 			tar = fmt.Sprintf("go%s.%s-%s.tar.gz", reqGo, runtime.GOOS, runtime.GOARCH)
 		}
@@ -2948,14 +2937,8 @@ func RunE() error {
 		config.ApplyCGOEnv()
 	}
 
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	file := os.Getenv("LOG_FILE")
-	if file == "" {
-		file = "logs/fluxi.log"
-	}
+	level := config.GetStringWithFallback("LOG_LEVEL", "info")
+	file := config.GetStringWithFallback("LOG_FILE", "logs/fluxi.log")
 	if file != "" {
 		if dir := filepath.Dir(file); dir != "." && dir != "" {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -2963,10 +2946,7 @@ func RunE() error {
 			}
 		}
 	}
-	format := os.Getenv("LOG_FORMAT")
-	if format == "" {
-		format = "console"
-	}
+	format := config.GetStringWithFallback("LOG_FORMAT", "console")
 	if err := logging.InitWithFileFormat(level, file, format); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -3034,7 +3014,7 @@ func RunE() error {
 			persist := config.CTXPersistPath()
 			warpMeta := config.WarpMetadataPath()
 			fmt.Println("Context")
-			fmt.Printf("  CTX_STORE = %s\n", os.Getenv("CTX_STORE"))
+			fmt.Printf("  CTX_STORE = %s\n", viper.GetString("CTX_STORE"))
 			fmt.Printf("  CTX_DOC_DIR = %s\n", docDir)
 			fmt.Printf("  CTX_PERSIST_PATH = %s\n", persist)
 			fmt.Printf("  WARP_PATH = %s\n", warpMeta)
@@ -3047,12 +3027,13 @@ func RunE() error {
 			margin := getFloatEnv("WARP_REFINE_MARGIN", 0.12)
 			threshold := getFloatEnv("WARP_REFINE_THRESHOLD", 0)
 			adaptTau := envBool("WARP_ADAPT_TAU", false)
-			energyMode := strings.ToLower(strings.TrimSpace(os.Getenv("ENERGY_MODE")))
+			profile := energy.Current()
+			energyMode := profile.String()
 			if threshold == 0 && adaptTau {
-				switch energyMode {
-				case "performance":
+				switch profile.Mode {
+				case energy.Performance:
 					threshold = 0.08
-				case "eco":
+				case energy.Eco:
 					threshold = 0.18
 				default:
 					threshold = 0.12
@@ -3073,7 +3054,7 @@ func RunE() error {
 			minResults := getIntEnv("WARP_MIN_RESULTS", 0)
 			topK := getIntEnv("FLUXIBRI_RETRIEVER_TOPK", 5)
 			cacheRedis := envBool("CTX_CACHE_REDIS", false)
-			cacheTTL := strings.TrimSpace(os.Getenv("CTX_CACHE_TTL"))
+			cacheTTL := strings.TrimSpace(viper.GetString("CTX_CACHE_TTL"))
 			cacheWarm := envBool("CTX_CACHE_WARM", false)
 			fmt.Println("Retriever & Cache")
 			fmt.Printf("  default_top_k = %d\n", topK)
@@ -3133,7 +3114,7 @@ func RunE() error {
 	flightDump.Flags().String("out", "trace.out", "output file (use '-' for stdout)")
 	flightCmd.AddCommand(flightDump)
 	rootCmd.AddCommand(flightCmd)
-	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
+	debugEnv := viper.GetString("FLUXIBRI_DEBUG") != ""
 	var debug bool
 	var devUpBackend string
 	var devUpCmd = &cobra.Command{
@@ -3191,17 +3172,17 @@ func RunE() error {
 				return err
 			}
 			// Gather orchestrator settings
-			ocert := strings.TrimSpace(os.Getenv("GRPC_CERT_FILE"))
-			okey := strings.TrimSpace(os.Getenv("GRPC_KEY_FILE"))
-			oclientCA := strings.TrimSpace(os.Getenv("GRPC_CLIENT_CA"))
+			ocert := strings.TrimSpace(viper.GetString("GRPC_CERT_FILE"))
+			okey := strings.TrimSpace(viper.GetString("GRPC_KEY_FILE"))
+			oclientCA := strings.TrimSpace(viper.GetString("GRPC_CLIENT_CA"))
 			// Worker expected settings
-			winsecure := strings.TrimSpace(os.Getenv("WORKER_INSECURE")) == "1"
-			wca := strings.TrimSpace(os.Getenv("GRPC_CA_FILE"))
+			winsecure := strings.TrimSpace(viper.GetString("WORKER_INSECURE")) == "1"
+			wca := strings.TrimSpace(viper.GetString("GRPC_CA_FILE"))
 			if wca == "" {
-				wca = strings.TrimSpace(os.Getenv("CA_CERT"))
+				wca = strings.TrimSpace(viper.GetString("CA_CERT"))
 			}
-			wcert := strings.TrimSpace(os.Getenv("TLS_CERT"))
-			wkey := strings.TrimSpace(os.Getenv("TLS_KEY"))
+			wcert := strings.TrimSpace(viper.GetString("TLS_CERT"))
+			wkey := strings.TrimSpace(viper.GetString("TLS_KEY"))
 			if wcert == "" && wkey == "" {
 				// fall back to GRPC_* pair when users reuse same cert for client auth
 				wcert = ocert
@@ -3300,10 +3281,7 @@ func RunE() error {
 			if tlsCheck {
 				addr := tlsAddr
 				if addr == "" {
-					host := strings.TrimSpace(os.Getenv("ORCHESTRATOR_HOST"))
-					if host == "" {
-						host = "localhost"
-					}
+					host := config.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
 					addr = net.JoinHostPort(host, config.OrchestratorPort())
 				}
 				probe := map[string]any{"addr": addr}
@@ -3702,16 +3680,10 @@ func RunE() error {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// First try the dedicated VoiceService (blob-based).
 			if err := func() error {
-				addr := os.Getenv("VOICE_SERVICE_ADDR")
+				addr := viper.GetString("VOICE_SERVICE_ADDR")
 				if addr == "" {
-					host := os.Getenv("VOICE_SERVICE_HOST")
-					if host == "" {
-						host = "localhost"
-					}
-					port := os.Getenv("VOICE_SERVICE_PORT")
-					if port == "" {
-						port = "59052"
-					}
+					host := config.GetStringWithFallback("VOICE_SERVICE_HOST", "localhost")
+					port := config.GetStringWithFallback("VOICE_SERVICE_PORT", "59052")
 					addr = net.JoinHostPort(host, port)
 				}
 				ctx := context.Background()
@@ -4055,6 +4027,11 @@ func RunE() error {
 			if energyMode == "" {
 				return fmt.Errorf("--mode required (eco|balanced|performance)")
 			}
+			profile := energy.ParseProfile(energyMode)
+			if profile.Mode == energy.Unknown {
+				return fmt.Errorf("invalid mode %q (use eco|balanced|performance)", energyMode)
+			}
+			canonical := profile.String()
 			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
 			if viper.GetString("ORCHESTRATOR_HOST") == "" {
 				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
@@ -4069,11 +4046,12 @@ func RunE() error {
 			client := pb.NewLLMServiceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
-			_, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: energyMode})
+			_, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: canonical})
 			if err != nil {
 				return err
 			}
-			fmt.Println("Energy mode set to:", energyMode)
+			energy.SetCurrent(profile)
+			fmt.Println("Energy mode set to:", canonical)
 			return nil
 		}}
 	setModeCmd.Flags().StringVar(&energyMode, "mode", "", "eco|balanced|performance")
@@ -4156,16 +4134,10 @@ func RunE() error {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prompt := args[0]
-			addr := os.Getenv("ORCHESTRATOR_ADDR")
+			addr := viper.GetString("ORCHESTRATOR_ADDR")
 			if addr == "" {
-				host := os.Getenv("ORCHESTRATOR_HOST")
-				if host == "" {
-					host = "localhost"
-				}
-				port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-				if port == "" {
-					port = "9000"
-				}
+				host := config.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
+				port := config.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
 				addr = host + ":" + port
 			}
 			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true}
@@ -4259,7 +4231,7 @@ func RunE() error {
 			}
 			rdb := redis.NewClient(&redis.Options{
 				Addr:        config.RedisAddr(),
-				Password:    os.Getenv("REDIS_PASSWORD"),
+				Password:    config.RedisPassword(),
 				PoolSize:    config.RedisPoolSize(),
 				PoolTimeout: config.RedisPoolTimeout(),
 			})
@@ -4333,7 +4305,7 @@ func RunE() error {
 		},
 	}
 	pullCmd.Flags().String("sha256", "", "expected SHA256 of the file")
-	pullCmd.Flags().StringVar(&registry, "registry", os.Getenv("MODEL_REGISTRY"), "model registry base URL")
+	pullCmd.Flags().StringVar(&registry, "registry", viper.GetString("MODEL_REGISTRY"), "model registry base URL")
 	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
 	rootCmd.AddCommand(pullCmd)
 
@@ -4515,7 +4487,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			keys := []string{"FLUXIBRI_ROLE", "FLUXIBRI_CONTROLLER", "CTX_STORE", "MODEL_CACHE", "LLAMA_SERVER_HOST_PORT", "API_PORT", "ORCHESTRATOR_GRPC_PORT", "RETRIEVER_HOST_PORT", "REGISTRY_PORT", "REDIS_PORT", "EXPOSE_RETRIEVER", "FLUXIBRI_NONINTERACTIVE"}
 			vars := map[string]string{}
 			for _, k := range keys {
-				vars[k] = os.Getenv(k)
+				vars[k] = viper.GetString(k)
 			}
 			// Keep a copy for diff
 			orig := map[string]string{}
@@ -4587,7 +4559,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			keys := []string{"FLUXIBRI_ROLE", "FLUXIBRI_CONTROLLER", "CTX_STORE", "MODEL_CACHE", "LLAMA_SERVER_HOST_PORT", "API_PORT", "ORCHESTRATOR_GRPC_PORT", "RETRIEVER_HOST_PORT", "REGISTRY_PORT", "REDIS_PORT", "EXPOSE_RETRIEVER", "FLUXIBRI_NONINTERACTIVE"}
 			vars := map[string]string{}
 			for _, k := range keys {
-				vars[k] = os.Getenv(k)
+				vars[k] = viper.GetString(k)
 			}
 			// Keep a copy for diff
 			orig := map[string]string{}
@@ -4733,10 +4705,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 			if err != nil {
 				return err
 			}
-			port := os.Getenv("API_PORT")
-			if port == "" {
-				port = "8100"
-			}
+			port := config.GetStringWithFallback("API_PORT", "8100")
 			if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
 				stopProcess(p)
 				return err
@@ -4755,10 +4724,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 		Short: "Send a chat prompt via the API server",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			port := os.Getenv("API_PORT")
-			if port == "" {
-				port = "8100"
-			}
+			port := config.GetStringWithFallback("API_PORT", "8100")
 			url := "http://localhost:" + port + "/v1/chat/completions"
 			body := map[string]any{"messages": []map[string]string{{"role": "user", "content": args[0]}}, "stream": chatStream}
 			data, _ := json.Marshal(body)
@@ -5204,7 +5170,7 @@ func testWebResearchCapability() error {
 	wro := config.WebResearchOptions()
 	endpoint := strings.TrimSpace(wro.SearxEndpoint)
 	if endpoint == "" {
-		if env := strings.TrimSpace(os.Getenv("SEARXNG_ENDPOINT")); env != "" {
+		if env := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT")); env != "" {
 			endpoint = env
 		}
 	}
@@ -5270,7 +5236,7 @@ func testWebResearchCapability() error {
 	if endpoint != "" {
 		candidates = append(candidates, endpoint)
 	}
-	if envFB := strings.TrimSpace(os.Getenv("SEARXNG_FALLBACKS")); envFB != "" {
+	if envFB := strings.TrimSpace(viper.GetString("SEARXNG_FALLBACKS")); envFB != "" {
 		for _, part := range strings.Split(envFB, ",") {
 			candidates = append(candidates, part)
 		}
@@ -5281,7 +5247,7 @@ func testWebResearchCapability() error {
 		"https://searx.tiekoetter.com/search",
 	)
 	// Discovery from searx.space is enabled by default. Disable with SEARXNG_DISCOVER=0
-	discoverEnv := strings.TrimSpace(os.Getenv("SEARXNG_DISCOVER"))
+	discoverEnv := strings.TrimSpace(viper.GetString("SEARXNG_DISCOVER"))
 	discoverEnabled := true
 	if discoverEnv != "" && (discoverEnv == "0" || strings.EqualFold(discoverEnv, "false")) {
 		discoverEnabled = false

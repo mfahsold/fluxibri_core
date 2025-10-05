@@ -215,7 +215,7 @@ func (v *verificationState) applyTauLocked(value float64, label string) {
 }
 
 func currentEnergyMode() string {
-	profile := energy.ParseProfile(os.Getenv("ENERGY_MODE"))
+	profile := energy.Current()
 	label := profile.String()
 	if label == "" {
 		return "unknown"

@@ -263,13 +263,17 @@ func TestSelectWorkerFallback(t *testing.T) {
 	}
 
 	t.Setenv("ENERGY_MODE", "eco")
-	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
+	profileEco := energy.ParseProfile("eco")
+	energy.SetCurrent(profileEco)
+	srv.Mode.Store(profileEco)
 	if node := srv.SelectWorker("", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	t.Setenv("ENERGY_MODE", "performance")
-	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
+	profilePerf := energy.ParseProfile("performance")
+	energy.SetCurrent(profilePerf)
+	srv.Mode.Store(profilePerf)
 	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
@@ -340,6 +344,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 func TestServerSetEnergyMode(t *testing.T) {
 	srv := &orchestrator.Server{}
 	os.Unsetenv("ENERGY_MODE")
+	energy.SetCurrent(energy.ParseProfile(""))
 	_, err := srv.SetEnergyMode(context.Background(), &pb.SetEnergyModeRequest{Mode: "eco"})
 	if err != nil {
 		t.Fatalf("rpc: %v", err)
@@ -349,6 +354,9 @@ func TestServerSetEnergyMode(t *testing.T) {
 	}
 	if os.Getenv("ENERGY_MODE") != "eco" {
 		t.Fatalf("env %s", os.Getenv("ENERGY_MODE"))
+	}
+	if energy.Current().String() != "eco" {
+		t.Fatalf("profile %s", energy.Current().String())
 	}
 }
 

@@ -7,6 +7,7 @@
 package retriever
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -97,3 +98,22 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 }
 
 func (b *warpBackend) Name() string { return "warp-core" }
+
+func (b *warpBackend) HealthCheck(ctx context.Context) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if b == nil || b.store == nil {
+		return fmt.Errorf("warp-core: store unavailable")
+	}
+	if !b.store.IsLoaded() {
+		return fmt.Errorf("warp-core: store not loaded")
+	}
+	if err := b.store.MemvidError(); err != nil && b.store.MemvidEnabled() {
+		return fmt.Errorf("warp-core: memvid error: %w", err)
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return nil
+}

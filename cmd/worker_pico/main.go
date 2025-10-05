@@ -45,6 +45,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
@@ -53,7 +54,7 @@ import (
 )
 
 func workerName() string {
-	if n := os.Getenv("WORKER_NAME"); n != "" {
+	if n := viper.GetString("WORKER_NAME"); n != "" {
 		return n
 	}
 	return "worker_pico"
@@ -268,9 +269,9 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 var errWarpStoreDisabled = errors.New("warp store path not configured")
 
 func loadWarpStore() (*warpstore.Store, error) {
-	path := strings.TrimSpace(os.Getenv("LATENT_WARP_STORE_PATH"))
+	path := strings.TrimSpace(viper.GetString("LATENT_WARP_STORE_PATH"))
 	if path == "" {
-		path = strings.TrimSpace(os.Getenv("WARP_STORE_PATH"))
+		path = strings.TrimSpace(viper.GetString("WARP_STORE_PATH"))
 	}
 	if path == "" {
 		path = config.WarpMetadataPath()
@@ -641,7 +642,7 @@ func RunE() error {
 
 	// Initialize latent panel store
 	maxSessions := 1000
-	if v := os.Getenv("LATENT_STORE_MAX_SESSIONS"); v != "" {
+	if v := viper.GetString("LATENT_STORE_MAX_SESSIONS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			maxSessions = n
 		}
@@ -649,11 +650,11 @@ func RunE() error {
 	panelStore := latent.NewPanelStore(maxSessions)
 
 	// Setup gRPC clients for Warp and Embedder
-	orchHost := os.Getenv("ORCHESTRATOR_HOST")
+	orchHost := viper.GetString("ORCHESTRATOR_HOST")
 	if orchHost == "" {
 		orchHost = "localhost"
 	}
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	orchPort := viper.GetString("ORCHESTRATOR_GRPC_PORT")
 	if orchPort == "" {
 		orchPort = "9000"
 	}

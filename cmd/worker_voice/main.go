@@ -15,10 +15,11 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/voiceworker"
+	"github.com/spf13/viper"
 )
 
 func workerName() string {
-	if v := os.Getenv("WORKER_NAME"); v != "" {
+	if v := viper.GetString("WORKER_NAME"); v != "" {
 		return v
 	}
 	return "worker_voice"

@@ -39,6 +39,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/ivf"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/persist"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/query"
+	"github.com/spf13/viper"
+
 	"github.com/redis/go-redis/v9"
 )
 
@@ -115,6 +117,8 @@ type Store struct {
 	cfg *Config
 
 	tree *contexttree.HierarchicalContext
+
+	strategies *refinementStrategies
 }
 
 // IsLoaded reports whether the store is ready to serve queries.
@@ -138,11 +142,20 @@ func (s *Store) LastTau() float32 { return s.lastTau }
 // SetEnergyMode records the latest energy mode so adaptive logic can respond to
 // power budgets (e.g., skipping GPU refinement in eco modes).
 func (s *Store) SetEnergyMode(mode string) {
+	s.SetEnergyProfile(energy.ParseProfile(mode))
+}
+
+// SetEnergyProfile records the supplied profile, normalising unknown modes to
+// balanced defaults so downstream decisions never observe an invalid state.
+func (s *Store) SetEnergyProfile(profile energy.Profile) {
 	if s == nil {
 		return
 	}
-	profile := energy.ParseProfile(mode)
+	if profile.Mode == energy.Unknown {
+		profile = energy.NewProfile(energy.Balanced)
+	}
 	s.energyProfile.Store(profile)
+	energy.SetCurrent(profile)
 }
 
 func (s *Store) currentEnergyMode() string {
@@ -166,7 +179,7 @@ func (s *Store) currentEnergyProfile() energy.Profile {
 			return profile
 		}
 	}
-	profile := energy.ParseProfile(os.Getenv("ENERGY_MODE"))
+	profile := energy.Current()
 	s.energyProfile.Store(profile)
 	return profile
 }
@@ -356,7 +369,7 @@ func DefaultBuildOptions(path string) BuildOptions {
 		EnableMemvid: envBoolDefault("WARP_MP4_ENABLED", true),
 		WarmCache:    false,
 		EnableIVF:    envBoolDefault("WARP_IVF_ENABLED", true),
-		EnablePQ:     envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(os.Getenv("WARP_REFINER_MODE"))) == "pq"),
+		EnablePQ:     envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq"),
 		PQSub:        parseEnvInt("WARP_PQ_M", 8),
 		PQCentroids:  parseEnvInt("WARP_PQ_K", 256),
 		PQUseRotate:  envBoolDefault("WARP_PQ_OPQ", false),
@@ -373,7 +386,7 @@ type yIndexConfig struct {
 // selectYIndexConfig computes IVF parameters using centralized config logic (OPT-07).
 // Replaced inline calculation with ComputeIVFParams for consistency.
 func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_Y_INDEX_MODE")))
+	mode := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_Y_INDEX_MODE")))
 	result := yIndexConfig{Mode: "linear"}
 	if (mode == "quantised" || mode == "pq" || mode == "ivfpq") && size > 1 {
 		// OPT-07: Use centralized IVF parameter computation (Phase 1.4)
@@ -388,7 +401,7 @@ func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
 }
 
 func parseEnvInt(key string, def int) int {
-	v := strings.TrimSpace(os.Getenv(key))
+	v := strings.TrimSpace(viper.GetString(key))
 	if v == "" {
 		return def
 	}
@@ -399,7 +412,7 @@ func parseEnvInt(key string, def int) int {
 }
 
 func parseEnvFloat32(key string, def float32) float32 {
-	v := strings.TrimSpace(os.Getenv(key))
+	v := strings.TrimSpace(viper.GetString(key))
 	if v == "" {
 		return def
 	}
@@ -410,7 +423,7 @@ func parseEnvFloat32(key string, def float32) float32 {
 }
 
 func envBoolDefault(key string, def bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	v := strings.TrimSpace(strings.ToLower(viper.GetString(key)))
 	if v == "" {
 		return def
 	}
@@ -439,7 +452,7 @@ func maxInt(a, b int) int {
 }
 
 func refinerModeFromEnv() string {
-	mode := strings.TrimSpace(strings.ToLower(os.Getenv("WARP_REFINER_MODE")))
+	mode := strings.TrimSpace(strings.ToLower(viper.GetString("WARP_REFINER_MODE")))
 	if mode != "" {
 		return mode
 	}
@@ -639,11 +652,11 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true) // Keep legacy env var for now
 	gpuEnabled := envBoolDefault("CUDA_ENABLED", opts.EnableMemvid) || envBoolDefault("VULKAN_ENABLED", false)
-	if accel := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
+	if accel := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
 		gpuEnabled = true
 	}
 	store.gpuEnabled = gpuEnabled
-	store.SetEnergyMode(storeCfg.EnergyMode)
+	store.SetEnergyProfile(storeCfg.Energy)
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
 	if pqRef != nil {
@@ -660,6 +673,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	)
 	store.queryRefiner = query.NewRefiner(store.cfg.RefinerMode)
 	store.hybridRefiner = query.NewHybridRefiner() // Phase 4: Initialize hybrid refiner
+	store.strategies = newRefinementStrategies(store)
 
 	// Phase 5: Initialize three-stage refiner if AVQ data is available
 	if len(store.avqCodes) > 0 && len(store.avqMean) > 0 && len(store.avqScale) > 0 {
@@ -730,6 +744,20 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.attachContextCacheFromEnv()
 	if !opts.EnableMemvid || opts.VideoPath == "" {
 		store.cbcrLocal = pairs
+		if opts.WarmCache {
+			cacheCap := storeCfg.CbCrCacheSize
+			if cacheCap <= 0 {
+				cacheCap = 10000
+			}
+			store.cbcrCache = cache.NewCbCrCache(cacheCap)
+			if len(pairs) > 0 {
+				cacheMap := make(map[int][2]float32, len(pairs))
+				for i, pair := range pairs {
+					cacheMap[i] = pair
+				}
+				store.cbcrCache.PutBatch(cacheMap)
+			}
+		}
 		return store, nil
 	}
 	videoHash, err := persistResidualVideo(opts.VideoPath, frame, videoMeta)
@@ -741,7 +769,11 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	store.videoHash = videoHash
 	if opts.WarmCache {
-		store.cbcrCache = cache.NewCbCrCache(10000)
+		cacheCap := storeCfg.CbCrCacheSize
+		if cacheCap <= 0 {
+			cacheCap = 10000
+		}
+		store.cbcrCache = cache.NewCbCrCache(cacheCap)
 		if len(pairs) > 0 {
 			cacheMap := make(map[int][2]float32, len(pairs))
 			for i, pair := range pairs {
@@ -784,7 +816,11 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 	}
 	s.cacheMu.Lock()
 	if s.cbcrCache == nil {
-		s.cbcrCache = cache.NewCbCrCache(10000)
+		cap := 10000
+		if s.cfg != nil && s.cfg.CbCrCacheSize > 0 {
+			cap = s.cfg.CbCrCacheSize
+		}
+		s.cbcrCache = cache.NewCbCrCache(cap)
 	}
 	s.cbcrCache.Put(id, pair)
 	s.cacheMu.Unlock()
@@ -792,14 +828,22 @@ func (s *Store) getCbCr(id int) ([2]float32, error) {
 }
 
 func (s *Store) cbcrForIDs(ids []int) (map[int][2]float32, error) {
-	return s.cbcrForIDsWithFetcher(ids, nil)
+	return s.decodeResidualsWithFetcher(context.Background(), "cpu", ids, nil)
 }
 
-func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, error)) (map[int][2]float32, error) {
+func (s *Store) decodeResidualsWithFetcher(ctx context.Context, mode string, ids []int, fetcher func([]int) ([]string, error)) (map[int][2]float32, error) {
 	result := make(map[int][2]float32, len(ids))
+	start := time.Now()
+	defer func() {
+		if metrics.WarpDecodeDuration != nil {
+			metrics.WarpDecodeDuration.WithLabelValues(mode).Observe(time.Since(start).Seconds())
+		}
+	}()
+
 	if s == nil || len(ids) == 0 {
 		return result, nil
 	}
+
 	unique := make([]int, 0, len(ids))
 	seen := make(map[int]struct{}, len(ids))
 	for _, id := range ids {
@@ -815,13 +859,14 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	if len(unique) == 0 {
 		return result, nil
 	}
+
 	if s.cbcrLocal != nil {
 		for _, id := range unique {
 			result[id] = s.cbcrLocal[id]
 		}
 		return result, nil
 	}
-	// Optimized: Single lock section to check cache and identify missing IDs
+
 	s.cacheMu.RLock()
 	missing := make([]int, 0, len(unique))
 	if s.cbcrCache != nil {
@@ -835,29 +880,29 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 	} else {
 		missing = append(missing, unique...)
 	}
-	hasCache := s.cbcrCache != nil
+	hadCache := s.cbcrCache != nil
 	s.cacheMu.RUnlock()
 
 	if len(missing) == 0 {
 		return result, nil
 	}
+
 	if !s.memvidUsed || s.memvid == nil {
 		return result, errors.New("warpstore: residuals unavailable")
 	}
 
-	// Fetch missing residuals (outside lock)
 	fetch := fetcher
 	if fetch == nil {
 		fetch = func(batch []int) ([]string, error) {
 			return s.fetchMemvidSegments(batch)
 		}
 	}
+
 	segments, fetchErr := fetch(missing)
 	if fetchErr != nil && len(segments) == 0 {
 		return result, fetchErr
 	}
 
-	// Decode segments (outside lock)
 	limit := len(missing)
 	if len(segments) < limit {
 		limit = len(segments)
@@ -881,27 +926,29 @@ func (s *Store) cbcrForIDsWithFetcher(ids []int, fetcher func([]int) ([]string, 
 		}
 		decoded[missing[i]] = pair
 		result[missing[i]] = pair
-
-		// Track GPU decode (memvid decoder call)
-		// Note: Strategy label added in Phase 5.7.5.1 (context propagation)
-		metrics.WarpGPUDecodesTotal.WithLabelValues("warp").Inc()
+		if metrics.WarpGPUDecodesTotal != nil && mode != "cpu" {
+			metrics.WarpGPUDecodesTotal.WithLabelValues(mode).Inc()
+		}
 	}
 	if len(segments) < len(missing) && firstErr == nil {
 		firstErr = fmt.Errorf("warpstore: residual batch truncated (%d/%d)", len(segments), len(missing))
 	}
 
-	// Single write lock to update cache with all decoded values
 	if len(decoded) > 0 {
 		s.cacheMu.Lock()
-		if s.cbcrCache == nil && hasCache {
-			// Race: cache was created between RLock and Lock
-			s.cbcrCache = cache.NewCbCrCache(10000)
+		if s.cbcrCache == nil && hadCache {
+			cap := 10000
+			if s.cfg != nil && s.cfg.CbCrCacheSize > 0 {
+				cap = s.cfg.CbCrCacheSize
+			}
+			s.cbcrCache = cache.NewCbCrCache(cap)
 		}
 		if s.cbcrCache != nil {
 			s.cbcrCache.PutBatch(decoded)
 		}
 		s.cacheMu.Unlock()
 	}
+
 	return result, firstErr
 }
 
@@ -1320,65 +1367,33 @@ func (s *Store) Refine(queryVec []float32, ids []int, k int) ([]int, error) {
 		return nil, nil
 	}
 
-	// Phase 4/5: Dynamic strategy selection based on candidate count, energy mode, and available data
+	s.ensureStrategies()
+
 	profile := s.currentEnergyProfile()
-	hasPQ := s.pqRefiner != nil && len(s.pqCodes) > 0
+	strategy := s.strategies.selectStrategy(s, profile, len(ids), k)
 
-	// Phase 5.7: Check AVQ data availability (thread-safe)
-	s.avqMu.RLock()
-	hasAVQ := len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
-	s.avqMu.RUnlock()
-
-	strategy := query.SelectStrategy(len(ids), k, profile, hasPQ, hasAVQ)
-
-	// Record strategy selection metric
 	if metrics.WarpHybridRefineStrategySelected != nil {
-		strategyLabel := "ycbcr"
-		switch strategy {
-		case query.StrategyHybrid:
-			strategyLabel = "hybrid"
-		case query.StrategyPQOnly:
-			strategyLabel = "pq_only"
-		case query.StrategyThreeStage:
-			strategyLabel = "three_stage"
-		}
-		metrics.WarpHybridRefineStrategySelected.WithLabelValues(strategyLabel, s.currentEnergyModeLabel()).Inc()
+		metrics.WarpHybridRefineStrategySelected.WithLabelValues(strategy.Name(), s.currentEnergyModeLabel()).Inc()
 	}
 
-	// Execute selected strategy
-	switch strategy {
-	case query.StrategyThreeStage:
-		// Phase 5.7: Three-stage PQ → AVQ → YCbCr refinement
-		return s.refineWithThreeStage(queryVec, ids, k)
-
-	case query.StrategyHybrid:
-		return s.refineWithHybrid(queryVec, ids, k)
-
-	case query.StrategyPQOnly:
-		// PQ-only refinement (eco mode)
-		if res, err := s.refineWithPQ(queryVec, ids, k); err == nil && len(res) > 0 {
-			return res, nil
-		}
-		// Fallback to YCbCr if PQ fails
-		return s.refineWithYCbCr(queryVec, ids, k)
-
-	case query.StrategyYCbCr:
-		fallthrough
-	default:
-		// Single-stage YCbCr refinement (baseline)
-		return s.refineWithYCbCr(queryVec, ids, k)
+	req := refinementRequest{
+		Query:        queryVec,
+		CandidateIDs: ids,
+		K:            k,
+		Profile:      profile,
 	}
+
+	return strategy.Refine(context.Background(), req)
 }
 
 // refineWithHybrid performs two-stage PQ → YCbCr hybrid refinement.
 // Stage 1: PQ filtering (CPU-only) reduces candidates.
 // Stage 2: YCbCr refinement (GPU decodes) on filtered set.
-func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, error) {
+func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int, profile energy.Profile) ([]int, error) {
 	if s.hybridRefiner == nil {
 		// Fallback if hybrid refiner not initialized
 		return s.refineWithYCbCr(queryVec, ids, k)
 	}
-	profile := s.currentEnergyProfile()
 
 	// Prepare data for hybrid refinement
 	yq, cbq, crq := s.projectComponents(queryVec)
@@ -1397,7 +1412,7 @@ func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, e
 	// Get Cb/Cr pairs (may trigger GPU decodes, but only for final k results)
 	var cbcrPairs map[int][2]float32
 	if useCb || useCr {
-		pairs, err := s.cbcrForIDs(ids)
+		pairs, _, err := s.decodeCbCr(context.Background(), ids)
 		if err == nil {
 			cbcrPairs = pairs
 		} else {
@@ -1433,11 +1448,11 @@ func (s *Store) refineWithHybrid(queryVec []float32, ids []int, k int) ([]int, e
 // Stage 1: PQ filtering (CPU-only) reduces candidates via distance tables
 // Stage 2: AVQ filtering (CPU-only) further refines via asymmetric distance
 // Stage 3: YCbCr refinement (GPU decodes) on highly filtered set
-func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int) ([]int, error) {
+func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int, profile energy.Profile) ([]int, error) {
 	if s.threeStageRefiner == nil {
 		// Fallback to hybrid if three-stage refiner not initialized
 		logging.Logger.Sugar().Debugw("warpstore refine three-stage fallback: refiner not initialized")
-		return s.refineWithHybrid(queryVec, ids, k)
+		return s.refineWithHybrid(queryVec, ids, k, profile)
 	}
 
 	// Prepare PQ stage data (Stage 1)
@@ -1461,7 +1476,7 @@ func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int) ([]in
 		qY, qCb, qCr := s.projectComponents(queryVec)
 
 		// Fetch CbCr pairs for candidates (on-demand GPU decode)
-		cbcrPairs, err := s.cbcrForIDs(ids)
+		pairs, _, err := s.decodeCbCr(context.Background(), ids)
 		if err != nil {
 			// Non-fatal: Stage 3 will fall back to truncation
 			logging.Logger.Sugar().Debugw("warpstore refine three-stage: failed to fetch CbCr pairs", "error", err)
@@ -1471,7 +1486,7 @@ func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int) ([]in
 				QueryCb:   qCb,
 				QueryCr:   qCr,
 				IndexY:    s.indexY,
-				CbCrPairs: cbcrPairs,
+				CbCrPairs: pairs,
 				UseCb:     s.u2 != nil && len(s.u2) > 0,
 				UseCr:     s.u3 != nil && len(s.u3) > 0,
 			}
@@ -1483,7 +1498,7 @@ func (s *Store) refineWithThreeStage(queryVec []float32, ids []int, k int) ([]in
 	if err != nil {
 		// Fallback to hybrid on error
 		logging.Logger.Sugar().Debugw("warpstore refine three-stage fallback", "error", err)
-		return s.refineWithHybrid(queryVec, ids, k)
+		return s.refineWithHybrid(queryVec, ids, k, profile)
 	}
 
 	return result, nil
@@ -1511,7 +1526,7 @@ func (s *Store) refineWithYCbCr(queryVec []float32, ids []int, k int) ([]int, er
 		batchErr  error
 	)
 	if useCb || useCr {
-		cbcrPairs, batchErr = s.cbcrForIDs(ids)
+		cbcrPairs, _, batchErr = s.decodeCbCr(context.Background(), ids)
 		if batchErr != nil && len(cbcrPairs) == 0 {
 			return nil, batchErr
 		}
@@ -2167,11 +2182,11 @@ func Load(path string) (*Store, error) {
 	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
 	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)
 	gpuEnabled := envBoolDefault("CUDA_ENABLED", ds.UseMemvid) || envBoolDefault("VULKAN_ENABLED", false)
-	if accel := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
+	if accel := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
 		gpuEnabled = true
 	}
 	s.gpuEnabled = gpuEnabled
-	s.SetEnergyMode(s.cfg.EnergyMode)
+	s.SetEnergyProfile(s.cfg.Energy)
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
 	}
@@ -2227,6 +2242,7 @@ func Load(path string) (*Store, error) {
 	}
 	s.rebuildSortedIndex()
 	s.initYIndex(yIndexConfig{Mode: s.yIndexMode, NList: s.yIndexNList, NProbe: s.yIndexNProbe})
+	s.strategies = newRefinementStrategies(s)
 	return s, nil
 }
 
@@ -2236,34 +2252,34 @@ func (s *Store) attachContextCacheFromEnv() {
 	if s == nil || s.tree == nil {
 		return
 	}
-	if os.Getenv("CTX_CACHE_REDIS") != "1" {
+	if viper.GetString("CTX_CACHE_REDIS") != "1" {
 		return
 	}
-	host := os.Getenv("REDIS_RS_HOST")
+	host := viper.GetString("REDIS_RS_HOST")
 	if host == "" {
-		host = os.Getenv("REDIS_HOST")
+		host = viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
 	}
-	port := os.Getenv("REDIS_RS_PORT")
+	port := viper.GetString("REDIS_RS_PORT")
 	if port == "" {
-		port = os.Getenv("REDIS_PORT")
+		port = viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 	}
 	addr := host + ":" + port
-	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: viper.GetString("REDIS_PASSWORD"), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
 	ttl := time.Duration(0)
-	if v := os.Getenv("CTX_CACHE_TTL"); v != "" {
+	if v := viper.GetString("CTX_CACHE_TTL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			ttl = d
 		}
 	}
 	cache := contexttree.NewRedisCache(rdb, "ctx:", ttl)
 	s.tree.WithCache(cache)
-	if os.Getenv("CTX_CACHE_WARM") == "1" {
+	if viper.GetString("CTX_CACHE_WARM") == "1" {
 		s.tree.WarmCache()
 	}
 }
@@ -2341,6 +2357,15 @@ func (s *Store) HasAVQ() bool {
 	s.avqMu.RLock()
 	defer s.avqMu.RUnlock()
 	return len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
+}
+
+func (s *Store) ensureStrategies() {
+	if s == nil {
+		return
+	}
+	if s.strategies == nil {
+		s.strategies = newRefinementStrategies(s)
+	}
 }
 
 func writeIndexSnapshot(path string, values []float32) (string, error) {
@@ -2524,7 +2549,7 @@ func (s *Store) initThreeStageRefiner() error {
 	s.avqMu.RUnlock()
 
 	// Use centralized config for energy mode and multipliers (Phase 5.7.4)
-	energyModeStr := s.cfg.EnergyMode
+	energyModeStr := s.cfg.Energy.String()
 
 	// Create AVQ refiner with copied AVQ data
 	avqRefiner, err := query.NewAVQRefiner(avqCodes, avqMean, avqScale)
@@ -2542,12 +2567,12 @@ func (s *Store) initThreeStageRefiner() error {
 	}
 
 	// Environment variables can still override config (for testing/debugging)
-	if m1Str := os.Getenv("WARP_THREESTAGE_M1"); m1Str != "" {
+	if m1Str := viper.GetString("WARP_THREESTAGE_M1"); m1Str != "" {
 		if m1, err := strconv.ParseFloat(m1Str, 64); err == nil && m1 >= 1.0 && m1 <= 10.0 {
 			threeStageOpts.M1Multiplier = m1
 		}
 	}
-	if m2Str := os.Getenv("WARP_THREESTAGE_M2"); m2Str != "" {
+	if m2Str := viper.GetString("WARP_THREESTAGE_M2"); m2Str != "" {
 		if m2, err := strconv.ParseFloat(m2Str, 64); err == nil && m2 >= 1.0 && m2 <= 10.0 {
 			threeStageOpts.M2Multiplier = m2
 		}

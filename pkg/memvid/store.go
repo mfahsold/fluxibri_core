@@ -13,8 +13,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"hash/fnv"
 	"image/png"
 	"io"
@@ -27,6 +25,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 )
 
 // videoEncoder abstracts the MP4 backend. The default implementation wraps
@@ -88,18 +90,18 @@ func (s *Store) cleanupCache() {
 }
 
 func previewEnabled() bool {
-	if disable := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_DISABLE"))); disable == "1" || disable == "true" {
+	if disable := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_DISABLE"))); disable == "1" || disable == "true" {
 		return false
 	}
-	if path := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PATH")); path != "" {
+	if path := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_PATH")); path != "" {
 		return true
 	}
-	flag := strings.ToLower(strings.TrimSpace(os.Getenv("MEMVID_PREVIEW")))
+	flag := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_PREVIEW")))
 	return flag == "1" || flag == "true" || flag == "enable"
 }
 
 func previewOutputPath(videoPath string) string {
-	if path := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PATH")); path != "" {
+	if path := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_PATH")); path != "" {
 		return path
 	}
 	if videoPath == "" {
@@ -115,24 +117,24 @@ func defaultPreviewGenerator(s *Store, out string) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	codec := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_CODEC"))
+	codec := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_CODEC"))
 	if codec == "" {
 		codec = "libx264"
 	}
-	filter := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_FILTER"))
+	filter := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_FILTER"))
 	if filter == "" {
 		filter = "scale=256:-2:flags=neighbor"
 	}
 	args := []string{"-loglevel", "error", "-y", "-i", s.videoPath, "-vf", filter, "-c:v", codec}
-	if fps := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_FPS")); fps != "" {
+	if fps := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_FPS")); fps != "" {
 		args = append(args, "-r", fps)
 	}
-	if crf := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_CRF")); crf != "" {
+	if crf := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_CRF")); crf != "" {
 		args = append(args, "-crf", crf)
 	} else {
 		args = append(args, "-crf", "20")
 	}
-	preset := strings.TrimSpace(os.Getenv("MEMVID_PREVIEW_PRESET"))
+	preset := strings.TrimSpace(viper.GetString("MEMVID_PREVIEW_PRESET"))
 	if preset == "" {
 		preset = "veryfast"
 	}
@@ -163,26 +165,26 @@ func hashWord(w string) uint64 {
 // NewStore creates a new Memvid store. The MP4 index is not actually
 // loaded yet; this only sets up the paths.
 func NewStore(dataDir, videoPath string) *Store {
-	bin := os.Getenv("MEMVID_RS_BIN")
+	bin := viper.GetString("MEMVID_RS_BIN")
 	ff := config.FFMPEGPath()
-	codec := os.Getenv("FFMPEG_CODEC")
+	codec := viper.GetString("FFMPEG_CODEC")
 	if codec == "" {
 		codec = "libx264rgb"
 	}
-	args := strings.Fields(os.Getenv("FFMPEG_ARGS"))
+	args := strings.Fields(viper.GetString("FFMPEG_ARGS"))
 	jobs := 0
-	if v := os.Getenv("MEMVID_JOBS"); v != "" {
+	if v := viper.GetString("MEMVID_JOBS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			jobs = n
 		}
 	}
 	keepText := true
-	if v := os.Getenv("MEMVID_KEEP_TEXT"); v == "0" {
+	if v := viper.GetString("MEMVID_KEEP_TEXT"); v == "0" {
 		keepText = false
 	}
 	cacheTTL := time.Duration(0)
 	var cache map[string]cacheEntry
-	if v := os.Getenv("MEMVID_CACHE_TTL"); v != "" {
+	if v := viper.GetString("MEMVID_CACHE_TTL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			cacheTTL = d
 			cache = make(map[string]cacheEntry)
@@ -190,7 +192,7 @@ func NewStore(dataDir, videoPath string) *Store {
 	}
 	faststart := envBool("MEMVID_FASTSTART", true)
 	intra := envBool("MEMVID_INTRA_ONLY", false)
-	accel := strings.TrimSpace(os.Getenv("MEMVID_HWACCEL"))
+	accel := strings.TrimSpace(viper.GetString("MEMVID_HWACCEL"))
 	s := &Store{
 		dataDir:     dataDir,
 		videoPath:   videoPath,
@@ -204,7 +206,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		jobs:        jobs,
 		keepText:    keepText,
 		index:       make(map[uint64][]int),
-		hnsw:        newHNSWMetric(8, os.Getenv("HNSW_DISTANCE")),
+		hnsw:        newHNSWMetric(8, viper.GetString("HNSW_DISTANCE")),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 		enc:         defaultEncoder(),
 		cache:       cache,
@@ -720,7 +722,7 @@ func (s *Store) Remove(query string) error {
 	// rebuild index and optional hnsw
 	index := make(map[uint64][]int)
 	if s.hnsw != nil {
-		s.hnsw = newHNSWMetric(8, os.Getenv("HNSW_DISTANCE"))
+		s.hnsw = newHNSWMetric(8, viper.GetString("HNSW_DISTANCE"))
 	}
 	for i, seg := range keep {
 		for _, w := range tokenize(seg) {
@@ -959,7 +961,7 @@ func textVec(text string) []float64 {
 }
 
 func envBool(key string, def bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	v := strings.TrimSpace(strings.ToLower(viper.GetString(key)))
 	if v == "" {
 		return def
 	}

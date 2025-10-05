@@ -11,6 +11,8 @@ import (
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm"
 	"google.golang.org/grpc"
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -45,6 +47,12 @@ func main() {
 	}
 	s := grpc.NewServer(opts...)
 	pb.RegisterLLMServiceServer(s, server{})
+
+	// Register gRPC health check
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+
 	log.Println("llm server listening on :50051")
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("serve: %v", err)

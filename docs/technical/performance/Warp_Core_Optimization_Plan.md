@@ -567,13 +567,13 @@ func (s *Store) HybridRefine(candidates []int, query []float32, k int) []Result 
 **Implementation:**
 ```go
 func (s *Store) selectRefinementStrategy() RefinementStrategy {
-    mode := os.Getenv("ENERGY_MODE")
-    switch mode {
-    case "eco":
+    profile := energy.Current()
+    switch profile.Mode {
+    case energy.Eco:
         return &PQOnlyStrategy{refiner: s.pqRefiner}
-    case "balanced":
+    case energy.Balanced:
         return &HybridStrategy{approx: s.pqRefiner, exact: s.ycbrRefiner, factor: 2}
-    case "performance":
+    case energy.Performance:
         return &ExactStrategy{refiner: s.ycbrRefiner}
     default:
         return &HybridStrategy{approx: s.pqRefiner, exact: s.ycbrRefiner, factor: 2}

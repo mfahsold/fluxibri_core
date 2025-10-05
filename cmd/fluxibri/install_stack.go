@@ -85,10 +85,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["HOME"] = home
 	}
 	// Resolve MODEL_CACHE
-	mcV := os.Getenv("MODEL_CACHE")
-	if mcV == "" {
-		mcV = viper.GetString("MODEL_CACHE")
-	}
+	mcV := viper.GetString("MODEL_CACHE")
 	if mcV != "" {
 		mcExp := mcV
 		if home != "" {
@@ -103,7 +100,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	// Resolve LLAMA_SERVER_MODEL under MODEL_CACHE when possible
-	desired := os.Getenv("LLAMA_SERVER_MODEL")
+	desired := viper.GetString("LLAMA_SERVER_MODEL")
 	toHost := func(p string) string {
 		if runtimeEnv["MODEL_CACHE"] != "" && strings.HasPrefix(p, "/models/") {
 			return filepath.Join(runtimeEnv["MODEL_CACHE"], strings.TrimPrefix(p, "/models/"))
@@ -169,11 +166,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		"WARP_REFINEMENT_MODE",
 	}
 	for _, key := range criticalVars {
-		// Try process env first, then fall back to viper (which reads .env)
-		val := os.Getenv(key)
-		if val == "" {
-			val = viper.GetString(key)
-		}
+		// Get from viper (respects .env, .env.local, env vars)
+		val := viper.GetString(key)
 		if val != "" {
 			runtimeEnv[key] = val
 		}
@@ -183,10 +177,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Compose services connect to Redis inside the network; embed password when set
 	redisPassword := runtimeEnv["REDIS_PASSWORD"]
 	if redisPassword == "" {
-		redisPassword = os.Getenv("REDIS_PASSWORD")
-		if redisPassword == "" {
-			redisPassword = viper.GetString("REDIS_PASSWORD")
-		}
+		redisPassword = viper.GetString("REDIS_PASSWORD")
 	}
 	// Store password back so it's written to .env.runtime and available to containers
 	if redisPassword != "" {
@@ -216,9 +207,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 
 	// Optional: expose retriever host port via an override file
 	override := filepath.Join("deploy", "compose", "docker-compose.override.yml")
-	exposeRetriever := os.Getenv("EXPOSE_RETRIEVER") == "1" || os.Getenv("RETRIEVER_HOST_PORT") != ""
+	exposeRetriever := viper.GetString("EXPOSE_RETRIEVER") == "1" || viper.GetString("RETRIEVER_HOST_PORT") != ""
 	if exposeRetriever {
-		hostPort := os.Getenv("RETRIEVER_HOST_PORT")
+		hostPort := viper.GetString("RETRIEVER_HOST_PORT")
 		if hostPort == "" {
 			hostPort = "9001"
 		}
@@ -295,7 +286,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Ensure MODEL_CACHE is available for compose variable substitution
 	{
 		// Ensure MODEL_CACHE is expanded (no $HOME or ~ remains)
-		curr := os.Getenv("MODEL_CACHE")
+		curr := viper.GetString("MODEL_CACHE")
 		home, _ := os.UserHomeDir()
 		if curr != "" {
 			mcExp := os.ExpandEnv(curr)
@@ -323,7 +314,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 		return v
 	}(); mc != "" {
-		desired := os.Getenv("LLAMA_SERVER_MODEL")
+		desired := viper.GetString("LLAMA_SERVER_MODEL")
 		// Map container path /models/... to host path under MODEL_CACHE
 		toHost := func(p string) string {
 			if strings.HasPrefix(p, "/models/") {
@@ -356,16 +347,16 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		host := controller
 		if host == "" {
 			// fall back to ORCHESTRATOR_HOST or NODE_IP
-			host = os.Getenv("ORCHESTRATOR_HOST")
+			host = viper.GetString("ORCHESTRATOR_HOST")
 			if host == "" {
-				host = os.Getenv("NODE_IP")
+				host = viper.GetString("NODE_IP")
 			}
 		}
 		if host != "" {
-			if os.Getenv("REDIS_URL") == "" {
+			if viper.GetString("REDIS_URL") == "" {
 				env = append(env, "REDIS_URL="+buildRedisURL(host, 6379, redisPassword))
 			}
-			if os.Getenv("LLAMA_SERVER_ENDPOINT") == "" {
+			if viper.GetString("LLAMA_SERVER_ENDPOINT") == "" {
 				env = append(env, "LLAMA_SERVER_ENDPOINT=http://"+host+":8080")
 			}
 		}
@@ -388,7 +379,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Finally start the stack
 	// If a local registry compose is part of COMPOSE_FILE, avoid port clashes
 	// by falling back from 5000 to 5050 when 5000 is already in use.
-	regPort := os.Getenv("REGISTRY_PORT")
+	regPort := viper.GetString("REGISTRY_PORT")
 	if regPort == "" {
 		regPort = "5000"
 	}
@@ -403,12 +394,12 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 		env = append(env, "REGISTRY_PORT="+regPort)
 		// If no explicit REGISTRY is set, mirror the chosen port for image tags
-		if os.Getenv("REGISTRY") == "" {
+		if viper.GetString("REGISTRY") == "" {
 			env = append(env, "REGISTRY=127.0.0.1:"+regPort)
 		}
 	}
 	// Avoid port clash for llama_server host binding (default 8081)
-	llamaPort := os.Getenv("LLAMA_SERVER_HOST_PORT")
+	llamaPort := viper.GetString("LLAMA_SERVER_HOST_PORT")
 	if llamaPort == "" {
 		llamaPort = "8081"
 	}
@@ -643,7 +634,7 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 		return nil
 	}
 
-	registry := os.Getenv("REGISTRY")
+	registry := viper.GetString("REGISTRY")
 	if registry == "" {
 		registry = "localhost:5000"
 	}
@@ -827,7 +818,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if verbose {
 				logger.Println("[up] Starting services with docker compose up (plain progress)…")
 			}
-			skipComposeBuild := !doBuild || os.Getenv("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
+			skipComposeBuild := !doBuild || viper.GetString("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
 			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild, logger.Stdout(), logger.Stderr()); err != nil {
 				return err
 			}
@@ -844,7 +835,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				logger.Println("[up] Seeding retrieval index into Redis …")
 			}
 			seedEnv := []string{"CTX_ONESHOT=1", "CTX_INCREMENTAL=1"}
-			if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(os.Getenv("CTX_STORE"), "warp") {
+			if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp") {
 				seedEnv = append(seedEnv, "CTX_BUILD_WARP=1")
 			}
 			if logPath, err := startContextBuilderAsync(seedEnv, "-redis"); err == nil {
@@ -859,7 +850,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if verbose {
 				logger.Println("[up] Running API smoke test …")
 			}
-			apiPort := strings.TrimSpace(os.Getenv("API_PORT"))
+			apiPort := strings.TrimSpace(viper.GetString("API_PORT"))
 			if apiPort != "" {
 				if err := smokeTestAPI("http://localhost:"+apiPort, 15*time.Second); err == nil {
 					logger.Println("[up] API smoke test OK")
@@ -870,8 +861,8 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				}
 			}
 			// Optional retrieval smoke if retriever is exposed
-			if os.Getenv("EXPOSE_RETRIEVER") == "1" || os.Getenv("RETRIEVER_HOST_PORT") != "" {
-				hostPort := os.Getenv("RETRIEVER_HOST_PORT")
+			if viper.GetString("EXPOSE_RETRIEVER") == "1" || viper.GetString("RETRIEVER_HOST_PORT") != "" {
+				hostPort := viper.GetString("RETRIEVER_HOST_PORT")
 				if hostPort == "" {
 					hostPort = "9001"
 				}

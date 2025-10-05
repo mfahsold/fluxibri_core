@@ -1,0 +1,24 @@
+# SearxNG Settings Override for Fluxibri Development
+# This file disables rate limiting and bot protection for local development use
+
+use_default_settings: true
+
+general:
+  instance_name: "Fluxibri Local Search"
+  
+server:
+  # Disable bot detection/rate limiting for local development
+  limiter: false
+  secret_key: "fluxibri_development_secret_change_in_production"
+  
+search:
+  safe_search: 0  # No safe search filtering
+  autocomplete: "google"
+  formats:
+    - html
+    - json
+
+# Allow JSON format access without bot protection
+outgoing:
+  request_timeout: 3.0
+  max_request_timeout: 15.0

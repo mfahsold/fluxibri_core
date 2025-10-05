@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/spf13/viper"
 )
 
 // shared HTTP client for all network backends
@@ -274,7 +275,7 @@ func (s *llamaServerService) Close() error { return nil }
 
 // NewFromEnv selects the backend based on environment variables.
 func NewFromEnv(modelPath string) (Service, error) {
-	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
+	backend := strings.ToLower(viper.GetString("FLUXIBRI_BACKEND"))
 	if backend == "" {
 		backend = "llama.cpp"
 	}
@@ -285,52 +286,52 @@ func NewFromEnv(modelPath string) (Service, error) {
 		if err == nil {
 			return svc, nil
 		}
-		if os.Getenv("FLUXIBRI_BACKEND") != "" {
+		if viper.GetString("FLUXIBRI_BACKEND") != "" {
 			return nil, err
 		}
 		fmt.Fprintf(os.Stderr, "bitnet backend unavailable: %v, falling back to llama.cpp\n", err)
 		if modelPath == "" {
-			modelPath = os.Getenv("SMALL_MODEL_PATH")
+			modelPath = viper.GetString("SMALL_MODEL_PATH")
 		}
 		if modelPath == "" {
 			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
 		}
 		return NewLLama(modelPath)
 	case "onnx":
-		path := os.Getenv("ONNX_MODEL_PATH")
+		path := viper.GetString("ONNX_MODEL_PATH")
 		if path == "" {
-			path = os.Getenv("SMALL_MODEL_PATH")
+			path = viper.GetString("SMALL_MODEL_PATH")
 		}
 		svc, err := NewONNXService(path)
 		if err == nil {
 			return svc, nil
 		}
-		if os.Getenv("FLUXIBRI_BACKEND") != "" {
+		if viper.GetString("FLUXIBRI_BACKEND") != "" {
 			return nil, err
 		}
 		fmt.Fprintf(os.Stderr, "onnx backend unavailable: %v, falling back to llama.cpp\n", err)
 		if modelPath == "" {
-			modelPath = os.Getenv("SMALL_MODEL_PATH")
+			modelPath = viper.GetString("SMALL_MODEL_PATH")
 		}
 		if modelPath == "" {
 			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
 		}
 		return NewLLama(modelPath)
 	case "vllm", "tensorrt":
-		url := os.Getenv("VLLM_ENDPOINT")
+		url := viper.GetString("VLLM_ENDPOINT")
 		if url == "" {
 			url = "http://localhost:8000"
 		}
 		return NewVLLM(url), nil
 	case "llama-server":
-		url := os.Getenv("LLAMA_SERVER_ENDPOINT")
+		url := viper.GetString("LLAMA_SERVER_ENDPOINT")
 		if url == "" {
 			url = "http://localhost:8081"
 		}
 		return NewLlamaServer(url), nil
 	default:
 		if modelPath == "" {
-			modelPath = os.Getenv("SMALL_MODEL_PATH")
+			modelPath = viper.GetString("SMALL_MODEL_PATH")
 		}
 		if modelPath == "" {
 			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")

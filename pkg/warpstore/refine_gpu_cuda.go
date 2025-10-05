@@ -7,6 +7,7 @@
 package warpstore
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sort"
@@ -86,7 +87,7 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, err
 	}
 
-	cbcrPairs, fetchErr := s.cbcrForIDsWithFetcher(ids, fetcher)
+	cbcrPairs, fetchErr := s.decodeResidualsWithFetcher(context.Background(), backendLabel, ids, fetcher)
 	if len(cbcrPairs) == 0 {
 		if fetchErr != nil {
 			logging.Logger.Sugar().Warnw("warpstore gpu refine fallback", "backend", backendLabel, "error", fetchErr)

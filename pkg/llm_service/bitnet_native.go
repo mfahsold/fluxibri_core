@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	bnet "github.com/mfahsold/fluxibri_core/pkg/bitnet"
+	"github.com/spf13/viper"
 )
 
 // bitnetService wraps either an underlying llama Service (CPU path) or an
@@ -31,7 +32,8 @@ type bitnetService struct {
 // - Otherwise: fallback to llama.cpp CPU path (already optimized for CPU).
 // TODO: replace with native bitnet.cpp wrapper and proper model loader.
 func NewBitNetService(path string) (Service, error) {
-	if cli := os.Getenv("BITNET_CLI"); cli != "" {
+	cli := "bitnet-lut"
+	if cli := viper.GetString("BITNET_CLI"); cli != "" {
 		return &bitnetService{cli: cli}, nil
 	}
 	if path == "" {
@@ -59,7 +61,7 @@ func (b *bitnetService) Generate(prompt string, opts GenerateOptions, cb func(st
 	}
 	// External CLI mode. Convention: bitnet-cli --prompt <text>
 	// If the CLI expects stdin, set BITNET_STDIN=1 and we will write the prompt to stdin.
-	stdinMode := strings.TrimSpace(os.Getenv("BITNET_STDIN")) == "1"
+	stdinMode := strings.TrimSpace(viper.GetString("BITNET_STDIN")) == "1"
 	var cmd *exec.Cmd
 	if stdinMode {
 		cmd = exec.Command(b.cli)

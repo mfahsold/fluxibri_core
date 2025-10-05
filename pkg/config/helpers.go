@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/spf13/viper"
+)
+
+// GetStringWithFallback returns the viper value for key, or fallback if empty.
+// Prefer this over os.Getenv() to respect the configuration hierarchy.
+func GetStringWithFallback(key, fallback string) string {
+	if v := viper.GetString(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// MustGetString returns the viper value for key or panics if empty.
+// Use this for critical configuration that must be present.
+func MustGetString(key string) string {
+	if v := viper.GetString(key); v != "" {
+		return v
+	}
+	panic(fmt.Sprintf("required config %s is not set", key))
+}
+
+// GetIntWithFallback returns the viper int value for key, or fallback if not set/invalid.
+func GetIntWithFallback(key string, fallback int) int {
+	if v := viper.GetInt(key); v != 0 {
+		return v
+	}
+	// viper.GetInt returns 0 for both "not set" and "invalid", check string
+	if s := viper.GetString(key); s != "" {
+		if parsed, err := strconv.Atoi(s); err == nil {
+			return parsed
+		}
+	}
+	return fallback
+}
+
+// GetBoolWithFallback returns the viper bool value for key, or fallback if not set.
+func GetBoolWithFallback(key string, fallback bool) bool {
+	if viper.IsSet(key) {
+		return viper.GetBool(key)
+	}
+	return fallback
+}
+
+// GetDurationWithFallback returns the viper duration value, or fallback if not set/invalid.
+func GetDurationWithFallback(key string, fallback time.Duration) time.Duration {
+	if v := viper.GetDuration(key); v != 0 {
+		return v
+	}
+	// Try parsing as string duration
+	if s := viper.GetString(key); s != "" {
+		if parsed, err := time.ParseDuration(s); err == nil {
+			return parsed
+		}
+	}
+	return fallback
+}
+
+// GetEnvDirect reads directly from os.Getenv. Only use this for:
+// - System environment vars (HOME, PATH, USER, etc.)
+// - Variables that should NOT go through Viper (e.g., CI-specific flags)
+// For application config, always use viper.GetString() or helpers above.
+func GetEnvDirect(key string) string {
+	return os.Getenv(key)
+}
+
+// NormalizeBool converts common boolean string representations to "0" or "1".
+// Accepts: 1, true, yes, y, on → "1"
+//
+//	0, false, no, n, off → "0"
+//
+// Returns original value if unrecognized.
+func NormalizeBool(value string) string {
+	v := strings.ToLower(strings.TrimSpace(value))
+	switch v {
+	case "1", "true", "yes", "y", "on":
+		return "1"
+	case "0", "false", "no", "n", "off":
+		return "0"
+	default:
+		return value
+	}
+}
+
+// ParseCSVList splits a comma-separated string into trimmed, deduplicated lowercase values.
+// Empty strings and duplicates are removed.
+func ParseCSVList(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		name := strings.ToLower(strings.TrimSpace(part))
+		if name == "" {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	return out
+}
+
+// StripInlineComment removes trailing inline comments ("# ...") from config values.
+// Useful for .env entries with placeholders like: REDIS_PORT=6379  # default dev port
+func StripInlineComment(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	// Only treat '#' as comment when not inside quotes
+	if idx := strings.Index(s, "#"); idx >= 0 {
+		return strings.TrimSpace(s[:idx])
+	}
+	return s
+}

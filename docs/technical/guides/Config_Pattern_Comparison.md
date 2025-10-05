@@ -1,0 +1,294 @@
+---
+title: "Config Pattern Comparison"
+summary: Before/After comparison of old vs new config patterns
+updated: 2025-10-05
+---
+
+## Config Pattern Comparison: Before vs After
+
+### Problem Example (BEFORE - Current State)
+
+**cmd/fluxibri/main.go** (lines 1-100):
+```go
+package main
+
+import (
+    "github.com/joho/godotenv"  // ❌ Direct import
+    "github.com/spf13/viper"
+    "os"
+)
+
+func main() {
+    // ❌ Manual .env loading - incomplete, no defaults
+    godotenv.Load()
+    
+    // ❌ Mix of os.Getenv and viper.GetString
+    host := os.Getenv("REDIS_HOST")        // No fallback!
+    port := os.Getenv("REDIS_PORT")        // String, not int!
+    enabled := os.Getenv("WEB_RESEARCH_ENABLED")  // String "1" not bool true!
+    
+    // ❌ Manual parsing everywhere
+    if port == "" {
+        port = "6379"  // Hardcoded default scattered
+    }
+    
+    // ❌ No type safety
+    portInt, _ := strconv.Atoi(port)  // Manual conversion
+    
+    // ❌ Boolean check is fragile
+    if enabled == "1" || enabled == "true" {  // Inconsistent
+        // ...
+    }
+}
+```
+
+**Problems:**
+1. **No single source of truth**: Defaults scattered across files
+2. **Type safety lost**: Everything is string, manual parsing required
+3. **No precedence**: env vars don't override .env values reliably
+4. **Test pollution**: NO_DOTENV workaround in 20+ files
+5. **Inconsistent**: Some use viper, some use os.Getenv
+
+---
+
+### Solution (AFTER - Best Practice)
+
+**cmd/fluxibri/main.go** (modernized):
+```go
+package main
+
+import (
+    "github.com/mfahsold/fluxibri_core/pkg/config"  // ✅ Use config package
+    "github.com/spf13/viper"
+)
+
+func main() {
+    // ✅ Single initialization point - loads everything
+    if err := config.LoadAll(); err != nil {
+        log.Fatal(err)
+    }
+    
+    // ✅ Type-safe accessors with automatic fallback
+    host := viper.GetString("REDIS_HOST")      // Respects hierarchy
+    port := viper.GetInt("REDIS_PORT")         // Returns int 6379
+    enabled := viper.GetBool("WEB_RESEARCH_ENABLED")  // Returns bool true
+    
+    // ✅ Defaults are set in config.Load(), not scattered
+    // No manual fallback needed - viper has defaults
+    
+    // ✅ Or use helpers for explicit fallback
+    timeout := config.GetDurationWithFallback("JOB_TIMEOUT", 60*time.Second)
+    
+    // ✅ Boolean just works
+    if enabled {
+        // ...
+    }
+}
+```
+
+**What config.LoadAll() does:**
+```go
+// pkg/config/env.go
+func LoadAll() error {
+    LoadEnv()      // 1. Load .env, .env.local → os.Setenv
+    Load()         // 2. Set viper defaults, read config.toml, enable AutomaticEnv
+    EnsureWarpEnv() // 3. Special handling for Warp paths
+    return nil
+}
+```
+
+**Configuration Hierarchy** (highest to lowest priority):
+```
+1. ENV vars (runtime)           ← Highest (developer/CI override)
+2. .env.local (gitignored)      ← Machine-specific 
+3. config.toml (committed)      ← Project settings
+4. .env (committed)             ← Development defaults
+5. viper.SetDefault() in code   ← Lowest (fallback)
+```
+
+---
+
+### Real Example: Redis Connection
+
+**BEFORE (❌ Fragile):**
+```go
+// Scattered across 10+ files:
+host := os.Getenv("REDIS_HOST")
+if host == "" {
+    host = "localhost"  // Default duplicated everywhere
+}
+port := os.Getenv("REDIS_PORT")
+if port == "" {
+    port = "6379"
+}
+pw := os.Getenv("REDIS_PASSWORD")  // No fallback, can be empty
+
+addr := host + ":" + port  // Manual construction
+```
+
+**AFTER (✅ Robust):**
+```go
+// pkg/config/config.go has RedisAddr() helper:
+addr := config.RedisAddr()  // Returns "localhost:6379" with all rules applied
+pw := config.RedisPassword()  // Checks viper, respects hierarchy
+
+// Or direct viper access:
+host := viper.GetString("REDIS_HOST")  // Default "localhost" from Load()
+port := viper.GetInt("REDIS_PORT")     // Default 6379 from Load()
+```
+
+**What happens:**
+```bash
+# No .env file, no env vars:
+$ ./fluxibri up
+# Uses: localhost:6379 (defaults from viper.SetDefault)
+
+# With .env file:
+$ cat .env
+REDIS_HOST=redis.local
+REDIS_PORT=6380
+
+$ ./fluxibri up
+# Uses: redis.local:6380 (from .env)
+
+# With .env.local override:
+$ cat .env.local
+REDIS_PORT=16379
+
+$ ./fluxibri up
+# Uses: redis.local:16379 (HOST from .env, PORT from .env.local)
+
+# With environment variable override:
+$ REDIS_HOST=prod.redis.com ./fluxibri up
+# Uses: prod.redis.com:16379 (HOST from ENV, PORT from .env.local)
+```
+
+**Precedence guarantees:**
+- ENV var **always wins** (for CI/runtime override)
+- `.env.local` **overrides** `.env` (for local dev machine)
+- Defaults **never block** user config
+
+---
+
+### Test Pattern Comparison
+
+**BEFORE (❌ NO_DOTENV workaround):**
+```go
+func TestSomething(t *testing.T) {
+    // ❌ Global workaround to prevent .env pollution
+    t.Setenv("NO_DOTENV", "1")
+    
+    // ❌ Manual env setting
+    t.Setenv("REDIS_PORT", "6379")
+    
+    // ❌ Still uses os.Getenv (no viper)
+    port := os.Getenv("REDIS_PORT")  // String "6379"
+    
+    // ❌ Manual parsing
+    portInt, _ := strconv.Atoi(port)
+}
+```
+
+**AFTER (✅ Clean isolation):**
+```go
+func TestSomething(t *testing.T) {
+    // ✅ Reset viper state for clean test
+    viper.Reset()
+    defer viper.Reset()
+    
+    // ✅ Set defaults for test
+    viper.SetDefault("REDIS_PORT", 6379)
+    
+    // ✅ Set test-specific value
+    t.Setenv("REDIS_PORT", "6379")
+    viper.AutomaticEnv()  // Re-enable env reading
+    
+    // ✅ Type-safe access
+    port := viper.GetInt("REDIS_PORT")  // int 6379
+    
+    // No parsing, no string conversions, no NO_DOTENV hack
+}
+```
+
+---
+
+### Migration Checklist
+
+**For each service binary (cmd/*/main.go):**
+- [ ] Remove `import "github.com/joho/godotenv"`
+- [ ] Add early `config.LoadAll()` call in main()
+- [ ] Replace `os.Getenv(key)` with `viper.GetString(key)` 
+- [ ] Use `viper.GetInt()`, `viper.GetBool()` for typed access
+- [ ] Remove manual default fallbacks (they're in config.Load())
+
+**For libraries (pkg/*):**
+- [ ] Replace `os.Getenv()` with `viper.GetString()` or config helpers
+- [ ] Use `config.GetStringWithFallback()` for explicit fallback
+- [ ] Exception: System vars (HOME, PATH, USER) can use `os.Getenv()`
+
+**For tests:**
+- [ ] Remove `t.Setenv("NO_DOTENV", "1")` 
+- [ ] Add `viper.Reset()` at test start
+- [ ] Use `viper.SetDefault()` for test values
+- [ ] Call `viper.AutomaticEnv()` after t.Setenv()
+
+---
+
+### Quick Win: Single File Demo
+
+**Test the pattern now** without migrating everything:
+```bash
+# Create simple test program
+cat > test_config.go <<'EOF'
+package main
+
+import (
+    "fmt"
+    "github.com/mfahsold/fluxibri_core/pkg/config"
+    "github.com/spf13/viper"
+)
+
+func main() {
+    // Load all config
+    if err := config.LoadAll(); err != nil {
+        panic(err)
+    }
+    
+    // Test typed access
+    fmt.Println("REDIS_HOST:", viper.GetString("REDIS_HOST"))
+    fmt.Println("REDIS_PORT:", viper.GetInt("REDIS_PORT"))
+    fmt.Println("WEB_RESEARCH_ENABLED:", viper.GetBool("WEB_RESEARCH_ENABLED"))
+    
+    // Test helpers
+    timeout := config.GetDurationWithFallback("JOB_TIMEOUT", 60*time.Second)
+    fmt.Println("JOB_TIMEOUT:", timeout)
+}
+EOF
+
+go run test_config.go
+# Output shows config hierarchy working correctly
+```
+
+---
+
+### Summary
+
+**What we gain:**
+- ✅ **Single source of truth**: All defaults in config.Load()
+- ✅ **Type safety**: viper.GetInt() returns int, not string
+- ✅ **Predictable precedence**: ENV > .env.local > config.toml > .env > defaults
+- ✅ **Clean tests**: No NO_DOTENV hacks
+- ✅ **Consistent**: Same pattern everywhere
+
+**What we remove:**
+- ❌ Direct `godotenv.Load()` calls
+- ❌ Manual default fallbacks scattered everywhere
+- ❌ String→int/bool parsing boilerplate
+- ❌ NO_DOTENV test workaround
+- ❌ Inconsistent env var access
+
+**Migration effort:**
+- Phase 1: Core infrastructure ✅ **DONE** (helpers created, tested)
+- Phase 2: Update docs (AGENTS.md) - **Next**
+- Phase 3: Migrate main.go - **After docs**
+- Phase 4: Systematic codebase migration - **Gradual**

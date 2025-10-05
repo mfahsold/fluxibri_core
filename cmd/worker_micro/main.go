@@ -41,6 +41,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
@@ -48,7 +49,7 @@ import (
 )
 
 func workerName() string {
-	if n := os.Getenv("WORKER_NAME"); n != "" {
+	if n := viper.GetString("WORKER_NAME"); n != "" {
 		return n
 	}
 	return "worker_micro"
@@ -186,12 +187,12 @@ func copyState(state [][]float32) [][]float32 {
 func latentConfigFromEnv(defaultLatentSize, defaultVectorDim int) (int, int) {
 	latentSize := defaultLatentSize
 	vectorDim := defaultVectorDim
-	if v := os.Getenv("LATENT_MODEL_LATENT_SIZE"); v != "" {
+	if v := viper.GetString("LATENT_MODEL_LATENT_SIZE"); v != "" {
 		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
 			latentSize = parsed
 		}
 	}
-	if v := os.Getenv("LATENT_MODEL_VECTOR_DIM"); v != "" {
+	if v := viper.GetString("LATENT_MODEL_VECTOR_DIM"); v != "" {
 		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
 			vectorDim = parsed
 		}
@@ -200,23 +201,23 @@ func latentConfigFromEnv(defaultLatentSize, defaultVectorDim int) (int, int) {
 }
 
 func loadModelRunnerFromEnv(latentSize, vectorDim int) (latent.ModelRunner, latent.RunnerOptions, error) {
-	modelPath := os.Getenv("WORKER_MICRO_LATENT_MODEL")
+	modelPath := viper.GetString("WORKER_MICRO_LATENT_MODEL")
 	if modelPath == "" {
-		modelPath = os.Getenv("LATENT_MODEL_PATH")
+		modelPath = viper.GetString("LATENT_MODEL_PATH")
 	}
-	decodePath := os.Getenv("WORKER_MICRO_LATENT_DECODE_MODEL")
+	decodePath := viper.GetString("WORKER_MICRO_LATENT_DECODE_MODEL")
 	if decodePath == "" {
-		decodePath = os.Getenv("LATENT_DECODE_MODEL_PATH")
+		decodePath = viper.GetString("LATENT_DECODE_MODEL_PATH")
 	}
 	fallbackVar := ""
 	if decodePath == "" {
-		if v := os.Getenv("LATENT_MODEL_DECODE_MODEL_PATH"); v != "" {
+		if v := viper.GetString("LATENT_MODEL_DECODE_MODEL_PATH"); v != "" {
 			decodePath = v
 			fallbackVar = "LATENT_MODEL_DECODE_MODEL_PATH"
 		}
 	}
 	if decodePath == "" {
-		if v := os.Getenv("LATENT_MODEL_DECODE_PATH"); v != "" {
+		if v := viper.GetString("LATENT_MODEL_DECODE_PATH"); v != "" {
 			decodePath = v
 			fallbackVar = "LATENT_MODEL_DECODE_PATH"
 		}
@@ -234,14 +235,14 @@ func loadModelRunnerFromEnv(latentSize, vectorDim int) (latent.ModelRunner, late
 		DecodeModelPath:         decodePath,
 		LatentSize:              latentSize,
 		VectorDim:               vectorDim,
-		PanelInputName:          os.Getenv("LATENT_MODEL_PANEL_INPUT"),
-		LatentOutputName:        os.Getenv("LATENT_MODEL_LATENT_OUTPUT"),
-		DecodeLatentInputName:   os.Getenv("LATENT_MODEL_DECODE_INPUT"),
-		DecodeQuestionInputName: os.Getenv("LATENT_MODEL_DECODE_QUESTION"),
-		DecodeOutputName:        os.Getenv("LATENT_MODEL_DECODE_OUTPUT"),
-		Provider:                os.Getenv("LATENT_MODEL_PROVIDER"),
+		PanelInputName:          viper.GetString("LATENT_MODEL_PANEL_INPUT"),
+		LatentOutputName:        viper.GetString("LATENT_MODEL_LATENT_OUTPUT"),
+		DecodeLatentInputName:   viper.GetString("LATENT_MODEL_DECODE_INPUT"),
+		DecodeQuestionInputName: viper.GetString("LATENT_MODEL_DECODE_QUESTION"),
+		DecodeOutputName:        viper.GetString("LATENT_MODEL_DECODE_OUTPUT"),
+		Provider:                viper.GetString("LATENT_MODEL_PROVIDER"),
 	}
-	if v := os.Getenv("LATENT_MODEL_THREADS"); v != "" {
+	if v := viper.GetString("LATENT_MODEL_THREADS"); v != "" {
 		if threads, err := strconv.Atoi(v); err == nil && threads > 0 {
 			opts.Threads = threads
 		}
@@ -603,11 +604,11 @@ func RunE() error {
 	} else {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	} // Connect to latent reasoner service
-	latentHost := os.Getenv("LATENT_REASONER_HOST")
+	latentHost := viper.GetString("LATENT_REASONER_HOST")
 	if latentHost == "" {
 		latentHost = "localhost"
 	}
-	latentPort := os.Getenv("LATENT_REASONER_PORT")
+	latentPort := viper.GetString("LATENT_REASONER_PORT")
 	if latentPort == "" {
 		latentPort = "5001"
 	}
@@ -652,7 +653,7 @@ func RunE() error {
 		DefaultQueue: "jobs.micro",
 		Creds:        creds,
 		Tier:         "micro",
-		Models:       []string{os.Getenv("MICRO_MODEL_REPO")},
+		Models:       []string{viper.GetString("MICRO_MODEL_REPO")},
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

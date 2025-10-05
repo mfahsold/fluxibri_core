@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Integration Guide"
 summary: Step-by-step enablement of the Memvid-backed Warp-Core, hardware paths, and validation flow.
-updated: 2025-09-25
+updated: 2025-10-05
 ---
 
 *A focused hover lays out every glide path before Warp-Core goes live.*
@@ -99,6 +99,7 @@ CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe
   - `memvid_operation_energy_joules{operation,status}`
   - `memvid_operation_duration_seconds{operation,status}`
 - Integrate with Honey Badger energy budget: map op energy to orchestrator `EnergyHint` (see Warp-Core energy integration doc).
+- The job HUD now shows the Warp fallback hop chain (e.g. `warp-core→redissearch`) and the reasons reported in `EnergyHint.fallbacks`, so operators can spot degraded retrieval paths without reading logs.
 
 ## 7. Integration Plan & Timeline
 
@@ -120,4 +121,3 @@ See `docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md` for a detailed task brea
 - **Reporting**: Update backlog (`docs/general/backlog.md`) and changelog per `AGENTS.md` when enabling or disabling Warp-Core in environments.
 
 **Takeaway:** With tagged builds, smoke benches, and energy-aware telemetry, Warp-Core can be rolled out incrementally while preserving RedisSearch as a safety net.
-

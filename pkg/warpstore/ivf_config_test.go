@@ -5,8 +5,9 @@
 package warpstore
 
 import (
-	"os"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestComputeIVFParams_AutoMode(t *testing.T) {
@@ -209,13 +210,10 @@ func BenchmarkComputeIVFStats(b *testing.B) {
 
 // Integration test: Config + IVF params together
 func TestIntegration_ConfigAndIVF(t *testing.T) {
-	// Simulate user setting env vars
-	os.Setenv("WARP_Y_INDEX_NLIST", "3000")
-	os.Setenv("WARP_CANDIDATE_MULTIPLIER", "10")
-	defer func() {
-		os.Unsetenv("WARP_Y_INDEX_NLIST")
-		os.Unsetenv("WARP_CANDIDATE_MULTIPLIER")
-	}()
+	viper.Reset()
+	viper.Set("WARP_Y_INDEX_NLIST", "3000")
+	viper.Set("WARP_CANDIDATE_MULTIPLIER", "10")
+	t.Cleanup(viper.Reset)
 
 	cfg := LoadConfig()
 	params := ComputeIVFParams(1000000, cfg)
