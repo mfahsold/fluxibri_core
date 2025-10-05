@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -22,14 +23,14 @@ import (
 // environment variables that `fluxibri up` forwards to workers so services can reuse
 // the local TLS setup without bespoke wiring.
 func ClientTransportCredentials(addr string) (credentials.TransportCredentials, error) {
-	if isEnabled(os.Getenv("WORKER_INSECURE")) || isEnabled(os.Getenv("GRPC_INSECURE")) {
+	if isEnabled(viper.GetString("WORKER_INSECURE")) || isEnabled(viper.GetString("GRPC_INSECURE")) {
 		return insecure.NewCredentials(), nil
 	}
 
-	caPath := firstNonEmpty(os.Getenv("GRPC_CA_FILE"), os.Getenv("CA_CERT"))
-	certPath := firstNonEmpty(os.Getenv("TLS_CERT"), os.Getenv("GRPC_CERT_FILE"))
-	keyPath := firstNonEmpty(os.Getenv("TLS_KEY"), os.Getenv("GRPC_KEY_FILE"))
-	skipVerify := isEnabled(os.Getenv("GRPC_SKIP_VERIFY"))
+	caPath := firstNonEmpty(viper.GetString("GRPC_CA_FILE"), viper.GetString("CA_CERT"))
+	certPath := firstNonEmpty(viper.GetString("TLS_CERT"), viper.GetString("GRPC_CERT_FILE"))
+	keyPath := firstNonEmpty(viper.GetString("TLS_KEY"), viper.GetString("GRPC_KEY_FILE"))
+	skipVerify := isEnabled(viper.GetString("GRPC_SKIP_VERIFY"))
 
 	if caPath == "" && certPath == "" && keyPath == "" && !skipVerify {
 		return insecure.NewCredentials(), nil
@@ -40,11 +41,11 @@ func ClientTransportCredentials(addr string) (credentials.TransportCredentials, 
 		tlsConf.InsecureSkipVerify = true
 	}
 
-	serverName := strings.TrimSpace(os.Getenv("GRPC_SERVER_NAME"))
+	serverName := strings.TrimSpace(viper.GetString("GRPC_SERVER_NAME"))
 	if serverName == "" {
 		host := addr
 		if host == "" {
-			host = firstNonEmpty(os.Getenv("ORCHESTRATOR_HOST"))
+			host = firstNonEmpty(viper.GetString("ORCHESTRATOR_HOST"))
 		}
 		if host == "" {
 			host = "localhost"

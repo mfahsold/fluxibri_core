@@ -361,6 +361,9 @@ func sanitizeText(s string) string {
 func getIntEnv(key string, def int) int {
 	v := strings.TrimSpace(viper.GetString(key))
 	if v == "" {
+		v = strings.TrimSpace(os.Getenv(key))
+	}
+	if v == "" {
 		return def
 	}
 	if n, err := strconv.Atoi(v); err == nil {
@@ -1048,7 +1051,13 @@ func selfVerifyMinResults() int {
 func focusModeEnabled() bool {
 	val := strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE_SENTENCES")))
 	if val == "" {
+		val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE_SENTENCES")))
+	}
+	if val == "" {
 		val = strings.TrimSpace(strings.ToLower(viper.GetString("FOCUS_MODE")))
+		if val == "" {
+			val = strings.TrimSpace(strings.ToLower(os.Getenv("FOCUS_MODE")))
+		}
 	}
 	switch val {
 	case "1", "true", "t", "on", "sentences", "focus", "enabled":
@@ -1962,6 +1971,43 @@ func (s *Server) publishStatus(ctx context.Context, jobID, event string, extra m
 	_ = s.RDB.Publish(pubCtx, "status:"+jobID, string(b)).Err()
 }
 
+func recordFallbackTelemetry(dst map[string]any, hint *pb.EnergyHint) {
+	if dst == nil || hint == nil || !hint.GetFallbackUsed() {
+		return
+	}
+	dst["warp_fallback_used"] = true
+	traces := hint.GetFallbacks()
+	if len(traces) == 0 {
+		return
+	}
+	chain := make([]string, 0, len(traces))
+	reasons := make([]string, 0, len(traces))
+	for _, trace := range traces {
+		if trace == nil {
+			continue
+		}
+		from := strings.TrimSpace(trace.GetFrom())
+		if from == "" {
+			from = "unknown"
+		}
+		to := strings.TrimSpace(trace.GetTo())
+		if to == "" {
+			to = "unknown"
+		}
+		reason := strings.TrimSpace(trace.GetReason())
+		chain = append(chain, fmt.Sprintf("%s→%s", from, to))
+		if reason != "" {
+			reasons = append(reasons, reason)
+		}
+	}
+	if len(chain) > 0 {
+		dst["warp_fallback_chain"] = strings.Join(chain, ", ")
+	}
+	if len(reasons) > 0 {
+		dst["warp_fallback_reasons"] = strings.Join(reasons, ", ")
+	}
+}
+
 func (s *Server) awaitJobResult(ctx context.Context, jobID string) (jobResult, error) {
 	key := "result:" + jobID
 	for {
@@ -2247,37 +2293,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		if refine := energyHint.GetRefinement(); refine > 0 {
 			contextPayload["warp_refinement"] = refine
 		}
-		if energyHint.GetFallbackUsed() {
-			contextPayload["warp_fallback_used"] = true
-			if traces := energyHint.GetFallbacks(); len(traces) > 0 {
-				chain := make([]string, 0, len(traces))
-				reasons := make([]string, 0, len(traces))
-				for _, trace := range traces {
-					if trace == nil {
-						continue
-					}
-					from := strings.TrimSpace(trace.GetFrom())
-					if from == "" {
-						from = "unknown"
-					}
-					to := strings.TrimSpace(trace.GetTo())
-					if to == "" {
-						to = "unknown"
-					}
-					reason := strings.TrimSpace(trace.GetReason())
-					chain = append(chain, fmt.Sprintf("%s→%s", from, to))
-					if reason != "" {
-						reasons = append(reasons, reason)
-					}
-				}
-				if len(chain) > 0 {
-					contextPayload["warp_fallback_chain"] = strings.Join(chain, ", ")
-				}
-				if len(reasons) > 0 {
-					contextPayload["warp_fallback_reasons"] = strings.Join(reasons, ", ")
-				}
-			}
-		}
+		recordFallbackTelemetry(contextPayload, energyHint)
 	}
 	// Critic-triggered pre-generation web research retry (single augmentation)
 	coverageStop := getFloatEnv("PLANNER_COVERAGE_STOP", 0.75)

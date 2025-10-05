@@ -172,11 +172,11 @@ func Build(builder, platform string, registry, verbose bool) error {
 	started := false
 	if registry && !registryRunning() {
 		// Resolve a free port for the local registry (defaults to 5000, falls back to 5050)
-		host := os.Getenv("REGISTRY_HOST")
+		host := viper.GetString("REGISTRY_HOST")
 		if host == "" {
 			host = "127.0.0.1"
 		}
-		port := os.Getenv("REGISTRY_PORT")
+		port := viper.GetString("REGISTRY_PORT")
 		if port == "" {
 			port = "5000"
 		}
@@ -192,7 +192,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		env := os.Environ()
 		env = append(env, "REGISTRY_PORT="+port)
 		// If REGISTRY not explicitly set, mirror host:port for downstream tags
-		if os.Getenv("REGISTRY") == "" {
+		if viper.GetString("REGISTRY") == "" {
 			env = append(env, "REGISTRY="+net.JoinHostPort(host, port))
 		}
 		// Remove stale container to ensure port mapping changes are applied
@@ -212,11 +212,11 @@ func Build(builder, platform string, registry, verbose bool) error {
 	}
 
 	if registry && started {
-		host := os.Getenv("REGISTRY_HOST")
+		host := viper.GetString("REGISTRY_HOST")
 		if host == "" {
 			host = "127.0.0.1"
 		}
-		port := os.Getenv("REGISTRY_PORT")
+		port := viper.GetString("REGISTRY_PORT")
 		if port == "" {
 			port = "5000"
 		}
@@ -225,7 +225,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		}
 	}
 
-	runTests := os.Getenv("RUN_TESTS") == "1"
+	runTests := viper.GetString("RUN_TESTS") == "1"
 	if runTests {
 		cmds := [][]string{
 			{"go", "vet", "./..."},
@@ -244,7 +244,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		fmt.Fprintln(Stdout, "\u25B6 skipping Go tests")
 	}
 
-	cacheDir := os.Getenv("CACHE_DIR")
+	cacheDir := viper.GetString("CACHE_DIR")
 	if cacheDir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -267,12 +267,12 @@ func Build(builder, platform string, registry, verbose bool) error {
 	// to a local registry so BuildKit doesn't try port 80. Respect remote
 	// registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
 	{
-		reg := os.Getenv("REGISTRY")
-		host := os.Getenv("REGISTRY_HOST")
+		reg := viper.GetString("REGISTRY")
+		host := viper.GetString("REGISTRY_HOST")
 		if host == "" {
 			host = "127.0.0.1"
 		}
-		port := os.Getenv("REGISTRY_PORT")
+		port := viper.GetString("REGISTRY_PORT")
 		if port == "" {
 			port = "5000"
 		}
@@ -310,17 +310,17 @@ func Build(builder, platform string, registry, verbose bool) error {
 	// caused large cache pushes/reads and flaky builds when the registry
 	// was slow or unavailable. Gate this behind ENABLE_CACHE_REGISTRY=1 or
 	// an explicit CACHE_REGISTRY value in the environment.
-	if os.Getenv("CACHE_REGISTRY") == "" {
-		if os.Getenv("ENABLE_CACHE_REGISTRY") == "1" {
-			if reg := os.Getenv("REGISTRY"); reg != "" {
+	if viper.GetString("CACHE_REGISTRY") == "" {
+		if viper.GetString("ENABLE_CACHE_REGISTRY") == "1" {
+			if reg := viper.GetString("REGISTRY"); reg != "" {
 				envBase = append(envBase, "CACHE_REGISTRY="+reg)
 			}
 		}
 	}
-	if os.Getenv("CACHE_TAG") == "" {
+	if viper.GetString("CACHE_TAG") == "" {
 		envBase = append(envBase, "CACHE_TAG=cache")
 	}
-	if os.Getenv("BUILDX_BAKE_ENTITLEMENTS_FS") == "" {
+	if viper.GetString("BUILDX_BAKE_ENTITLEMENTS_FS") == "" {
 		envBase = append(envBase, "BUILDX_BAKE_ENTITLEMENTS_FS=0")
 	}
 

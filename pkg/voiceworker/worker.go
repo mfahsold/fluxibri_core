@@ -16,6 +16,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -55,28 +56,28 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		}
 	}
 
-	host := os.Getenv("REDIS_HOST")
+	host := viper.GetString("REDIS_HOST")
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("REDIS_PORT")
+	port := viper.GetString("REDIS_PORT")
 	if port == "" {
 		port = "6379"
 	}
 	db := 0
-	if v := os.Getenv("REDIS_DB"); v != "" {
+	if v := viper.GetString("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
 		}
 	}
-	queue := os.Getenv(opt.QueueEnv)
+	queue := viper.GetString(opt.QueueEnv)
 	if queue == "" {
 		queue = opt.DefaultQueue
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     fmt.Sprintf("%s:%s", host, port),
 		DB:       db,
-		Password: os.Getenv("REDIS_PASSWORD"),
+		Password: viper.GetString("REDIS_PASSWORD"),
 	})
 	defer func() {
 		_ = rdb.Close()
@@ -158,7 +159,7 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
 	workerutil.ApplyThreadHints(threads)
 
-	consumer := os.Getenv("CONSUMER_NAME")
+	consumer := viper.GetString("CONSUMER_NAME")
 	if consumer == "" {
 		consumer = fmt.Sprintf("%s-%d", opt.Name, os.Getpid())
 	}

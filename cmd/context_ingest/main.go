@@ -18,6 +18,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 var targetDir string
@@ -28,11 +29,11 @@ type builderConfig struct {
 }
 
 func loadConfig() builderConfig {
-	dir := os.Getenv("CTX_DOC_DIR")
+	dir := viper.GetString("CTX_DOC_DIR")
 	if dir == "" {
 		dir = filepath.Join("context_builder", "documents")
 	}
-	path := os.Getenv("CTX_PERSIST_PATH")
+	path := viper.GetString("CTX_PERSIST_PATH")
 	if path == "" {
 		path = filepath.Join("context_builder", "index.json")
 	}
@@ -125,28 +126,28 @@ func copyTxt(src, dst string) error {
 
 func ensureRSIndex() error {
 	config.Load()
-	host := os.Getenv("REDIS_RS_HOST")
+	host := viper.GetString("REDIS_RS_HOST")
 	if host == "" {
-		host = os.Getenv("REDIS_HOST")
+		host = viper.GetString("REDIS_HOST")
 		if host == "" {
 			host = "localhost"
 		}
 	}
-	port := os.Getenv("REDIS_RS_PORT")
+	port := viper.GetString("REDIS_RS_PORT")
 	if port == "" {
-		port = os.Getenv("REDIS_PORT")
+		port = viper.GetString("REDIS_PORT")
 		if port == "" {
 			port = "6379"
 		}
 	}
-	index := os.Getenv("RS_INDEX_NAME")
+	index := viper.GetString("RS_INDEX_NAME")
 	if index == "" {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    viper.GetString("REDIS_PASSWORD"),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
@@ -166,7 +167,7 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if os.Getenv("SKIP_RS_INDEX") == "" {
+	if viper.GetString("SKIP_RS_INDEX") == "" {
 		if err := ensureRSIndex(); err != nil {
 			return err
 		}
@@ -198,7 +199,7 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
-	def := os.Getenv("CTX_DOC_DIR")
+	def := viper.GetString("CTX_DOC_DIR")
 	if def == "" {
 		def = filepath.Join("context_builder", "documents")
 	}

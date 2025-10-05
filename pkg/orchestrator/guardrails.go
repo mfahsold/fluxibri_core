@@ -11,6 +11,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 )
 
 type GuardrailPolicy struct {
@@ -30,7 +31,10 @@ func newGuardrailPolicyFromEnv() *GuardrailPolicy {
 }
 
 func parseDomainList(key string) map[string]struct{} {
-	raw := strings.TrimSpace(os.Getenv(key))
+	raw := strings.TrimSpace(viper.GetString(key))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv(key))
+	}
 	if raw == "" {
 		return nil
 	}

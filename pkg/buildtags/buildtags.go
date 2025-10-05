@@ -5,8 +5,9 @@
 package buildtags
 
 import (
-	"os"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 // Collect returns the build tags that should be applied to Fluxibri binaries
@@ -23,7 +24,7 @@ func Collect() []string {
 		tags = append(tags, tag)
 	}
 
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXIBRI_BACKEND"))) {
+	switch strings.ToLower(strings.TrimSpace(viper.GetString("FLUXIBRI_BACKEND"))) {
 	case "onnx":
 		add("onnx")
 	case "bitnet":
@@ -36,12 +37,12 @@ func Collect() []string {
 		add("warp_core")
 	}
 
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || os.Getenv("VOICE_SIGNAL_ADDR") != "" {
+	if v := strings.ToLower(strings.TrimSpace(viper.GetString("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || viper.GetString("VOICE_SIGNAL_ADDR") != "" {
 		add("webrtc")
 	}
 
 	// Prefer building the gRPC embedding client when an address is configured
-	if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
+	if strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR")) != "" {
 		add("embed_grpc")
 	}
 
@@ -49,13 +50,13 @@ func Collect() []string {
 }
 
 func shouldEnableWarpCore() bool {
-	if disable := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_CORE_DISABLE"))); disable == "1" || disable == "true" {
+	if disable := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_CORE_DISABLE"))); disable == "1" || disable == "true" {
 		return false
 	}
-	force := strings.ToLower(strings.TrimSpace(os.Getenv("WARP_CORE_FORCE")))
+	force := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_CORE_FORCE")))
 	if force == "1" || force == "true" || force == "enable" {
 		return true
 	}
-	store := strings.ToLower(strings.TrimSpace(os.Getenv("CTX_STORE")))
+	store := strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
 	return store == "warp"
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 )
 
 // Status captures the readiness of the voice pipeline components.
@@ -87,10 +88,10 @@ func StatusFromEnv() Status {
 	}
 	status := Status{
 		Threads:    threads,
-		SampleRate: parsePositive(os.Getenv("VOICE_SAMPLE_RATE")),
-		Channels:   parsePositive(os.Getenv("VOICE_CHANNELS")),
-		ExtraArgs:  fields(os.Getenv("WHISPER_ARGS")),
-		TempDir:    os.Getenv("FLUXIBRI_TMP"),
+		SampleRate: parsePositive(viper.GetString("VOICE_SAMPLE_RATE")),
+		Channels:   parsePositive(viper.GetString("VOICE_CHANNELS")),
+		ExtraArgs:  fields(viper.GetString("WHISPER_ARGS")),
+		TempDir:    viper.GetString("FLUXIBRI_TMP"),
 	}
 	if status.SampleRate == 0 {
 		status.SampleRate = 16000
@@ -99,9 +100,9 @@ func StatusFromEnv() Status {
 		status.Channels = 1
 	}
 
-	status.BinaryPath = os.Getenv("WHISPER_BIN")
-	status.ModelPath = os.Getenv("WHISPER_MODEL_PATH")
-	status.Backend = strings.ToLower(strings.TrimSpace(os.Getenv(transcriberBackendEnv)))
+	status.BinaryPath = viper.GetString("WHISPER_BIN")
+	status.ModelPath = viper.GetString("WHISPER_MODEL_PATH")
+	status.Backend = strings.ToLower(strings.TrimSpace(viper.GetString(transcriberBackendEnv)))
 	if status.Backend == "" {
 		status.Backend = backendWhisper
 	}
@@ -113,16 +114,16 @@ func StatusFromEnv() Status {
 		status.BackendError = fmt.Sprintf("voice: unsupported %s %q", transcriberBackendEnv, status.Backend)
 	}
 
-	status.Corrector = strings.ToLower(strings.TrimSpace(os.Getenv(correctorModeEnv)))
+	status.Corrector = strings.ToLower(strings.TrimSpace(viper.GetString(correctorModeEnv)))
 	if status.Corrector == "" {
 		status.Corrector = correctorNone
 	}
 	switch status.Corrector {
 	case correctorNone:
 	case correctorLLM:
-		modelPath := strings.TrimSpace(os.Getenv(correctorModelPathEnv))
+		modelPath := strings.TrimSpace(viper.GetString(correctorModelPathEnv))
 		if modelPath == "" {
-			modelPath = strings.TrimSpace(os.Getenv("SMALL_MODEL_PATH"))
+			modelPath = strings.TrimSpace(viper.GetString("SMALL_MODEL_PATH"))
 		}
 		if modelPath == "" {
 			status.CorrectorError = "voice: llm corrector requires SMALL_MODEL_PATH or VOICE_CORRECTOR_MODEL_PATH"
@@ -131,7 +132,7 @@ func StatusFromEnv() Status {
 		status.CorrectorError = fmt.Sprintf("voice: unsupported %s %q", correctorModeEnv, status.Corrector)
 	}
 
-	wakeFile := strings.TrimSpace(os.Getenv(wakeFileEnv))
+	wakeFile := strings.TrimSpace(viper.GetString(wakeFileEnv))
 	if wakeFile != "" {
 		status.WakeKind = "file"
 		status.WakeSource = wakeFile
@@ -166,7 +167,7 @@ func StatusFromEnv() Status {
 		}
 	}
 
-	ffmpegPath := os.Getenv("FFMPEG_BIN")
+	ffmpegPath := viper.GetString("FFMPEG_BIN")
 	if ffmpegPath == "" {
 		if resolved, err := exec.LookPath("ffmpeg"); err == nil {
 			ffmpegPath = resolved

@@ -21,6 +21,7 @@ import (
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
+	"github.com/spf13/viper"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -48,9 +49,9 @@ type config struct {
 
 func loadConfig() config {
 	c := config{
-		endpoint:    os.Getenv("ENERGY_ENDPOINT"),
-		forecast:    os.Getenv("ENG_PV_FORECAST_URL"),
-		tariff:      os.Getenv("ENG_TARIFF_URL"),
+		endpoint:    viper.GetString("ENERGY_ENDPOINT"),
+		forecast:    viper.GetString("ENG_PV_FORECAST_URL"),
+		tariff:      viper.GetString("ENG_TARIFF_URL"),
 		tariffCache: 10 * time.Minute,
 		ecoThresh:   20,
 		perfThresh:  70,
@@ -59,46 +60,46 @@ func loadConfig() config {
 		ecoPrice:    -1,
 		perfPrice:   -1,
 	}
-	if v := os.Getenv("ENG_ECO_THRESH"); v != "" {
+	if v := viper.GetString("ENG_ECO_THRESH"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.ecoThresh = n
 		}
 	}
-	if v := os.Getenv("ENG_PERF_THRESH"); v != "" {
+	if v := viper.GetString("ENG_PERF_THRESH"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.perfThresh = n
 		}
 	}
-	if v := os.Getenv("ENG_ECO_PV"); v != "" {
+	if v := viper.GetString("ENG_ECO_PV"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.ecoPV = n
 		}
 	}
-	if v := os.Getenv("ENG_PERF_PV"); v != "" {
+	if v := viper.GetString("ENG_PERF_PV"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.perfPV = n
 		}
 	}
-	if v := os.Getenv("ENG_ECO_PRICE"); v != "" {
+	if v := viper.GetString("ENG_ECO_PRICE"); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			c.ecoPrice = f
 		}
 	}
-	if v := os.Getenv("ENG_PERF_PRICE"); v != "" {
+	if v := viper.GetString("ENG_PERF_PRICE"); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			c.perfPrice = f
 		}
 	}
-	if v := os.Getenv("ENG_TARIFF_CACHE_MIN"); v != "" {
+	if v := viper.GetString("ENG_TARIFF_CACHE_MIN"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			c.tariffCache = time.Duration(n) * time.Minute
 		}
 	}
-	host := os.Getenv("ORCHESTRATOR_HOST")
+	host := viper.GetString("ORCHESTRATOR_HOST")
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	port := viper.GetString("ORCHESTRATOR_GRPC_PORT")
 	if port == "" {
 		port = "9000"
 	}
@@ -375,7 +376,7 @@ func RunE(ctx context.Context) error {
 		return fmt.Errorf("connect fetcher: %w", err)
 	}
 	defer fetcherConn.Close()
-	port := os.Getenv("ENERGY_MANAGER_GRPC_PORT")
+	port := viper.GetString("ENERGY_MANAGER_GRPC_PORT")
 	if port == "" {
 		port = "9101"
 	}

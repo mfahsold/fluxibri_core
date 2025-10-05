@@ -16,6 +16,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 )
 
 type verificationState struct {
@@ -209,6 +210,7 @@ func (v *verificationState) applyTauLocked(value float64, label string) {
 	}
 	v.currentTau = value
 	tauStr := fmt.Sprintf("%.4f", value)
+	viper.Set("WARP_REFINE_THRESHOLD", tauStr)
 	_ = os.Setenv("WARP_REFINE_THRESHOLD", tauStr)
 	metrics.WarpTauAdjust.WithLabelValues(strings.ToLower(currentEnergyMode()), label).Inc()
 	logging.Logger.Sugar().Infow("adaptive tau applied", "value", value, "label", label, "candidates", v.lastCandidates)
@@ -240,7 +242,10 @@ func parseTau(detail string) float64 {
 }
 
 func getFloatEnv(key string, def float64) float64 {
-	v := strings.TrimSpace(os.Getenv(key))
+	v := strings.TrimSpace(viper.GetString(key))
+	if v == "" {
+		v = strings.TrimSpace(os.Getenv(key))
+	}
 	if v == "" {
 		return def
 	}

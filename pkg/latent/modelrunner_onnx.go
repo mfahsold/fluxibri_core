@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/viper"
 	ort "github.com/yalue/onnxruntime_go"
 )
 
@@ -64,7 +65,7 @@ func collectOnnxruntimePaths() []string {
 	}
 	var paths []string
 	for _, key := range envKeys {
-		if val := strings.TrimSpace(os.Getenv(key)); val != "" {
+		if val := strings.TrimSpace(viper.GetString(key)); val != "" {
 			for _, segment := range strings.Split(val, string(os.PathListSeparator)) {
 				segment = strings.TrimSpace(segment)
 				if segment != "" {
@@ -76,8 +77,8 @@ func collectOnnxruntimePaths() []string {
 	}
 
 	repoRootCandidates := []string{
-		strings.TrimSpace(os.Getenv("FLUXIBRI_ROOT")),
-		strings.TrimSpace(os.Getenv("REPO_ROOT")),
+		strings.TrimSpace(viper.GetString("FLUXIBRI_ROOT")),
+		strings.TrimSpace(viper.GetString("REPO_ROOT")),
 		detectExecutableDir(),
 	}
 
@@ -91,7 +92,7 @@ func collectOnnxruntimePaths() []string {
 		)
 	}
 
-	if venv := strings.TrimSpace(os.Getenv("VIRTUAL_ENV")); venv != "" {
+	if venv := strings.TrimSpace(viper.GetString("VIRTUAL_ENV")); venv != "" {
 		paths = appendGlobbed(paths,
 			filepath.Join(venv, "lib", "python*", "site-packages", "onnxruntime", "capi", "libonnxruntime.so*"),
 			filepath.Join(venv, "Lib", "site-packages", "onnxruntime", "capi", "onnxruntime.dll"),
