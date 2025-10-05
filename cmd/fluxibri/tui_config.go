@@ -72,8 +72,9 @@ func newCfgModel() cfgModel {
 		mk("CTX_STORE", "Retrieval store", "redissearch"),
 		// Latent Reasoning (Model Runner) — optional
 		mk("WORKER_MICRO_LATENT_MODEL", "Latent model (ONNX) path", "models/latent/perceiver/model.onnx"),
-		mk("LATENT_MODEL_DECODE_MODEL_PATH", "Latent decode model path (optional)", ""),
+		mk("LATENT_DECODE_MODEL_PATH", "Latent decode model path (optional)", ""),
 		mk("LATENT_MODEL_PROVIDER", "Latent model provider", "cpu"),
+		mk("LATENT_MODEL_THREADS", "Latent runtime threads", "0"),
 		mk("LATENT_MODEL_LATENT_SIZE", "Latent array size", "32"),
 		mk("LATENT_MODEL_VECTOR_DIM", "Latent vector dimension", "256"),
 	}
@@ -453,7 +454,7 @@ func (m *cfgModel) hintFor(key, val string) (string, bool) {
 		if _, err := os.Stat(os.ExpandEnv(v)); os.IsNotExist(err) {
 			return "File not found yet — run scripts/download_latent_models.sh or adjust path", false
 		}
-	case "LATENT_MODEL_DECODE_MODEL_PATH":
+	case "LATENT_DECODE_MODEL_PATH":
 		if v == "" {
 			return "Leave empty to use refine model only (no separate decode)", false
 		}
@@ -467,6 +468,13 @@ func (m *cfgModel) hintFor(key, val string) (string, bool) {
 		vv := strings.ToLower(v)
 		if vv != "cpu" && vv != "cuda" && vv != "tensorrt" {
 			return "Invalid provider. Allowed: cpu, cuda, tensorrt.", true
+		}
+	case "LATENT_MODEL_THREADS":
+		if v == "" || v == "0" {
+			return "0 uses provider default threads", false
+		}
+		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 4096 {
+			return "Threads must be an integer between 0 and 4096", true
 		}
 	case "LATENT_MODEL_LATENT_SIZE":
 		if v == "" {

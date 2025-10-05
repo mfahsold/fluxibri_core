@@ -1,7 +1,7 @@
 ---
 title: "Process Management and Graceful Shutdown Analysis"
 summary: Comprehensive analysis of current shutdown handling and recommendations for improvements
-updated: 2025-10-04
+updated: 2025-10-05
 ---
 
 # Process Management and Graceful Shutdown Analysis
@@ -156,29 +156,22 @@ func stopProcessWithTimeout(p *proc, termWait, killWait time.Duration) {
 
 ### 1.3 Script-Based Management: `start_local_stack.sh`
 
-**Status**: **Basic Trap Handling**
+**Status**: **Deprecated wrapper (delegates to TUI)**
+
+The legacy script used to spawn every binary manually, kill processes via `pkill`,
+and tail logs. That path is retired. The helper now prints a deprecation warning
+and shells out to the canonical workflow:
 
 ```bash
-# Kill existing services (brutal)
-pkill -f "./retriever" || true
-pkill -f "./orchestrator" || true
-pkill -f "./worker_pico" || true
-pkill -f "./worker_small" || true
-pkill -f "./api_server" || true
-pkill -f "./latentreasoner" || true
-sleep 2
-
-# ... start services ...
-
-# Trap for Ctrl+C
-trap 'echo ""; echo "🛑 Stopping all services..."; kill $RETRIEVER_PID $LATENT_PID $WORKER_PICO_PID $WORKER_SMALL_PID $ORCHESTRATOR_PID $API_SERVER_PID 2>/dev/null; exit 0' INT TERM
+printf 'WARNING: scripts/start_local_stack.sh is deprecated. Use `./fluxibri up --non-interactive` instead.\n'
+exec ./fluxibri up --non-interactive "$@"
 ```
 
-**Issues**:
-- 🔴 **`pkill` kills ALL matching processes** - dangerous if multiple instances running
-- 🔴 **No graceful shutdown** - sends SIGTERM but doesn't wait for cleanup
-- ⚠️  **2-second sleep arbitrary** - doesn't verify processes actually stopped
-- ⚠️  **Trap only has PIDs** - doesn't know service names for debugging
+**Implications**:
+- ✅ Reuses the battle-tested `fluxibri up` orchestration (graceful stop logic, log streaming, retries)
+- ✅ Eliminates the dangerous `pkill` behaviour and ad-hoc sleep loops
+- ⚠️ Keep documentation and automation pointing at `fluxibri up` or
+  `./scripts/quickstart.sh` rather than resurrecting direct service launches
 
 ---
 

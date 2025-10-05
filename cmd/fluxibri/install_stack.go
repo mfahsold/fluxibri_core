@@ -188,6 +188,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 			redisPassword = viper.GetString("REDIS_PASSWORD")
 		}
 	}
+	// Store password back so it's written to .env.runtime and available to containers
+	if redisPassword != "" {
+		runtimeEnv["REDIS_PASSWORD"] = redisPassword
+	}
 	runtimeEnv["REDIS_URL"] = buildRedisURL("redis", 6379, redisPassword)
 	runtimeEnv["REDIS_HOST"] = "redis"
 	runtimeEnv["ORCHESTRATOR_ADDR"] = "orchestrator:9000"

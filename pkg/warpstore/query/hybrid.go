@@ -4,12 +4,7 @@
 
 package query
 
-import (
-	"fmt"
-	"sort"
-
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
-)
+import "github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
 
 // HybridRefiner implements two-stage PQ → YCbCr refinement for improved performance.
 // Stage 1: Fast PQ filtering (CPU-only) reduces candidate set
@@ -56,12 +51,12 @@ func (h *HybridRefiner) computeIntermediateSize(candidateCount, k int, energyMod
 	multiplier := h.intermediateMultiplier
 
 	// Adjust multiplier based on energy mode
-	switch energyMode {
+	switch mode := normalizeEnergyMode(energyMode); mode {
 	case "performance":
 		multiplier = 3.5 // More candidates for best recall
 	case "eco", "battery", "low", "powersave":
 		multiplier = 2.0 // Fewer GPU decodes
-	case "balanced", "":
+	case "balanced", "", "default":
 		multiplier = 3.0 // Default
 	}
 
@@ -145,67 +140,7 @@ func (h *HybridRefiner) RefinePQStage(
 	m int,
 	N int,
 ) ([]int, error) {
-	if pqCodes == nil || distanceTables == nil {
-		return nil, fmt.Errorf("PQ data not available")
-	}
-
-	type pair struct {
-		id   int
-		dist float32
-	}
-
-	scored := make([]pair, 0, len(candidateIDs))
-	for _, id := range candidateIDs {
-		if id < 0 || id >= len(pqCodes) {
-			continue
-		}
-
-		codes := pqCodes[id]
-		if len(codes) != m {
-			continue
-		}
-
-		// Compute PQ distance using distance tables
-		var dist float32
-		valid := true
-		for i := 0; i < m; i++ {
-			centroid := int(codes[i])
-			if centroid < 0 || centroid >= len(distanceTables[i]) {
-				valid = false
-				break
-			}
-			dist += distanceTables[i][centroid]
-		}
-
-		if !valid {
-			continue
-		}
-
-		scored = append(scored, pair{id: id, dist: dist})
-	}
-
-	if len(scored) == 0 {
-		return nil, fmt.Errorf("no valid PQ candidates")
-	}
-
-	// Sort by PQ distance
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].dist == scored[j].dist {
-			return scored[i].id < scored[j].id // Stable sort
-		}
-		return scored[i].dist < scored[j].dist
-	})
-
-	// Return top-N
-	if N > len(scored) {
-		N = len(scored)
-	}
-	result := make([]int, N)
-	for i := 0; i < N; i++ {
-		result[i] = scored[i].id
-	}
-
-	return result, nil
+	return rankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, N)
 }
 
 // RefineYCbCrFallback provides a direct YCbCr refinement path.

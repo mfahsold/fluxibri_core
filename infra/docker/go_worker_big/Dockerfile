@@ -6,7 +6,7 @@ COPY --from=llama-build /src/build/libllama*.a /src/build/
 COPY --from=llama-build /src/build/libggml*.a /src/build/
 ENV CGO_ENABLED=1
 ENV CGO_CFLAGS=-I/src/third_party/llama.cpp
-ENV CGO_LDFLAGS="-L/src/build -lllama -lggml -lggml-base -lggml-cpu -lcurl -lstdc++ -lm -lpthread -ldl"
+ENV CGO_LDFLAGS="-L/src/build -lllama -lggml -lggml-base -lggml-cpu -lcurl -lgomp -lstdc++ -lm -lpthread -ldl"
 ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
@@ -21,7 +21,7 @@ includedir=${prefix}/third_party/llama.cpp
 Name: llama
 Description: Fluxibri llama static library
 Version: 0
-Libs: -L${libdir} -lllama -lcurl -lstdc++ -lm -lpthread -ldl
+Libs: -L${libdir} -lllama -lggml -lggml-base -lggml-cpu -lcurl -lgomp -lstdc++ -lm -lpthread -ldl
 Cflags: -I${includedir}/include -I${includedir}/common -I${includedir}/ggml/include
 EOF
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \

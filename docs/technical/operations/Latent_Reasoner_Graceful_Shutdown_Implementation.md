@@ -1,7 +1,7 @@
 ---
 title: "Latent Reasoner Graceful Shutdown Implementation"
 summary: Add signal handling and graceful shutdown to latent reasoner service
-updated: 2025-10-04
+updated: 2025-10-05
 ---
 
 # Latent Reasoner Graceful Shutdown - Implementation Guide
@@ -289,7 +289,8 @@ After implementing latent reasoner fix:
 1. **Add graceful shutdown to Retriever** (`cmd/retriever/main.go`)
 2. **Add graceful shutdown to API Server** (`cmd/api_server/main.go`)
 3. **Implement PID file mechanism** for cross-script process discovery
-4. **Enhance `start_local_stack.sh`** with graceful shutdown trap
+4. **Audit tooling/scripts** to ensure they invoke `fluxibri up --non-interactive`
+   (legacy `start_local_stack.sh` now delegates to this path)
 5. **Create shutdown test suite** in `tests/`
 
 ---
