@@ -69,6 +69,29 @@ test settings.
 
 **Takeaway:** run `NO_DOTENV=1 go test ./...` to keep tests predictable.
 
+### Secrets (future-ready)
+
+Fluxibri does not manage production secrets yet, but we already follow the
+industry guidance from the Google SRE Workbook (2020) and AWS re:Invent 2022 on
+config management:
+
+- **Single access point** – application code reads runtime values exclusively
+  through helpers in `pkg/config`. When we adopt a secrets manager we can swap
+  the loader without touching call sites.
+- **No accidental leakage** – helpers avoid logging raw values; `fluxibri
+  env-info` masks credentials, and panic paths never dump full env state.
+- **Defined precedence** – future secrets will override `.env.local` / `.env`
+  but still honour our existing hierarchy (Secrets Manager → env vars →
+  `.env.local` → `.env` → defaults). The migration plan in
+  `Config_Migration_Strategy.md` documents this order so deploys stay
+  predictable.
+- **Rotation ready** – long-lived services can rerun `config.LoadAll()`; once a
+  remote backend supports refresh hooks we only need to trigger periodic
+  reloads.
+
+> Contributors: keep `.env.local` out of version control, avoid copying env
+> snapshots into tickets, and prefer secret stores for anything sensitive.
+
 ### Proto/Tooling for LatentReasoner
 
 - Install Protocol Buffers compiler and Go plugins to generate LatentReasoner stubs:

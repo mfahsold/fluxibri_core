@@ -292,3 +292,92 @@ go run test_config.go
 - Phase 2: Update docs (AGENTS.md) - **Next**
 - Phase 3: Migrate main.go - **After docs**
 - Phase 4: Systematic codebase migration - **Gradual**
+
+### Quick Win: Decode into structs
+
+```bash
+cat > bind_demo.go <<'EOF'
+package main
+
+import (
+    "fmt"
+
+    "github.com/mfahsold/fluxibri_core/pkg/config"
+    "github.com/spf13/viper"
+)
+
+type workerConfig struct {
+    Threads int    `mapstructure:"threads"`
+    Queue   string `mapstructure:"queue"`
+}
+
+func (c workerConfig) Validate() error {
+    if c.Threads <= 0 {
+        return fmt.Errorf("threads must be > 0")
+    }
+    if c.Queue == "" {
+        return fmt.Errorf("queue must be set")
+    }
+    return nil
+}
+
+func main() {
+    viper.Set("worker.threads", 4)
+    viper.Set("worker.queue", "jobs.voice")
+
+    var cfg workerConfig
+    if err := config.Bind("worker", &cfg); err != nil {
+        panic(err)
+    }
+    if err := cfg.Validate(); err != nil {
+        panic(err)
+    }
+    fmt.Printf("worker: %+v\n", cfg)
+}
+
+### Quick Win: Decode into structs
+
+```bash
+cat > bind_demo.go <<'EOC'
+package main
+
+import (
+    "fmt"
+
+    "github.com/mfahsold/fluxibri_core/pkg/config"
+    "github.com/spf13/viper"
+)
+
+type workerConfig struct {
+    Threads int    `mapstructure:"threads"`
+    Queue   string `mapstructure:"queue"`
+}
+
+func (c workerConfig) Validate() error {
+    if c.Threads <= 0 {
+        return fmt.Errorf("threads must be > 0")
+    }
+    if c.Queue == "" {
+        return fmt.Errorf("queue must be set")
+    }
+    return nil
+}
+
+func main() {
+    viper.Set("worker.threads", 4)
+    viper.Set("worker.queue", "jobs.voice")
+
+    var cfg workerConfig
+    if err := config.Bind("worker", &cfg); err != nil {
+        panic(err)
+    }
+    if err := cfg.Validate(); err != nil {
+        panic(err)
+    }
+    fmt.Printf("worker: %+v\n", cfg)
+}
+EOC
+
+go run bind_demo.go
+rm bind_demo.go
+```

@@ -5,16 +5,41 @@
 package query
 
 import (
+	"container/heap"
 	"fmt"
 	"sort"
-	"sync"
-
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
 
 type pqScore struct {
 	id   int
 	dist float32
+}
+
+type pqScoreMaxHeap []pqScore
+
+func (h pqScoreMaxHeap) Len() int { return len(h) }
+
+func (h pqScoreMaxHeap) Less(i, j int) bool {
+	if h[i].dist == h[j].dist {
+		return h[i].id > h[j].id
+	}
+	return h[i].dist > h[j].dist
+}
+
+func (h pqScoreMaxHeap) Swap(i, j int) {
+	h[i], h[j] = h[j], h[i]
+}
+
+func (h *pqScoreMaxHeap) Push(x interface{}) {
+	*h = append(*h, x.(pqScore))
+}
+
+func (h *pqScoreMaxHeap) Pop() interface{} {
+	old := *h
+	n := len(old)
+	item := old[n-1]
+	*h = old[:n-1]
+	return item
 }
 
 // rankCandidatesByPQ scores candidates using PQ distance tables and returns the
@@ -30,9 +55,21 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 		return nil, fmt.Errorf("distance tables length mismatch: got %d, want %d", len(distanceTables), m)
 	}
 
-	scored := make([]pqScore, 0, len(candidateIDs))
-	values := make([]float32, m)
-	ones := onesVector(m)
+	if limit < 0 {
+		limit = 0
+	}
+
+	capLimit := limit
+	if capLimit == 0 || capLimit > len(candidateIDs) {
+		capLimit = len(candidateIDs)
+	}
+
+	if capLimit == 0 {
+		return []int{}, nil
+	}
+
+	h := make(pqScoreMaxHeap, 0, capLimit)
+
 	for _, id := range candidateIDs {
 		if id < 0 || id >= len(pqCodes) {
 			continue
@@ -43,67 +80,54 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 			continue
 		}
 
-		valid := true
-		for i := 0; i < m; i++ {
-			centroid := int(codes[i])
-			if centroid < 0 || centroid >= len(distanceTables[i]) {
-				valid = false
-				break
-			}
-			values[i] = distanceTables[i][centroid]
-		}
-
-		if !valid {
+		dist, ok := fastScanAccumulate(codes, distanceTables)
+		if !ok {
 			continue
 		}
 
-		dist := simd.DotProduct(values, ones)
-		scored = append(scored, pqScore{id: id, dist: dist})
+		if len(h) < capLimit {
+			heap.Push(&h, pqScore{id: id, dist: dist})
+			continue
+		}
+
+		// Replace worst element when the new candidate is better.
+		top := h[0]
+		if dist < top.dist || (dist == top.dist && id < top.id) {
+			heap.Pop(&h)
+			heap.Push(&h, pqScore{id: id, dist: dist})
+		}
 	}
 
-	if len(scored) == 0 {
+	if len(h) == 0 {
 		return nil, fmt.Errorf("no valid PQ candidates")
 	}
 
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].dist == scored[j].dist {
-			return scored[i].id < scored[j].id
+	// Extract results and order by distance/id for deterministic output.
+	selected := make([]pqScore, len(h))
+	for idx := len(selected) - 1; idx >= 0; idx-- {
+		selected[idx] = heap.Pop(&h).(pqScore)
+	}
+
+	sort.Slice(selected, func(i, j int) bool {
+		if selected[i].dist == selected[j].dist {
+			return selected[i].id < selected[j].id
 		}
-		return scored[i].dist < scored[j].dist
+		return selected[i].dist < selected[j].dist
 	})
 
-	if limit < 0 {
-		limit = 0
-	}
-	if limit == 0 {
-		return []int{}, nil
-	}
-	if limit > len(scored) {
-		limit = len(scored)
+	if limit == 0 || limit > len(selected) {
+		limit = len(selected)
 	}
 
 	result := make([]int, limit)
 	for i := 0; i < limit; i++ {
-		result[i] = scored[i].id
+		result[i] = selected[i].id
 	}
 	return result, nil
 }
 
-// onesVector returns a cached slice of length n filled with 1.0 values. The returned
-// slice must be treated as read-only.
-func onesVector(n int) []float32 {
-	if n <= 0 {
-		return nil
-	}
-	if v, ok := onesCache.Load(n); ok {
-		return v.([]float32)
-	}
-	ones := make([]float32, n)
-	for i := range ones {
-		ones[i] = 1.0
-	}
-	onesCache.Store(n, ones)
-	return ones
+// RankCandidatesByPQ is an exported wrapper so callers outside the query package
+// can reuse the fast PQ scoring path without duplicating heap logic.
+func RankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables [][]float32, m int, limit int) ([]int, error) {
+	return rankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, limit)
 }
-
-var onesCache sync.Map

@@ -53,7 +53,7 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [x] **WARP-07** (P0) — Add PCA drift monitoring that logs explained-variance deltas per ingest batch and raises alerts when the Y channel drops below the 90 % threshold.
 - [x] **WARP-08** (P1) — Surface panel-level fallback hints in LSC telemetry so downstream planners know when Warp-Core ceded context to MemVid or RedisSearch.
 - [x] **WARP-09** (P1) — Y-index learned implementation with RadixSpline and mmap layout for O(log N) coordinate indexing. Exit: Anchor-based learned index landed with adaptive windowing and regression tests; PQ pipeline unaffected.
-- [ ] **WARP-10** (P1) — PQ scoring routine with SIMD kernels (AVX2/NEON) and FastScan layouts. Exit: 5-10x ADC speedup vs scalar baseline, <100μs per query, API compatibility maintained.
+- [x] **WARP-10** (P1) — PQ scoring routine with SIMD kernels (AVX2/NEON) and FastScan layouts. Exit: 5-10x ADC speedup vs scalar baseline, <100μs per query, API compatibility maintained.
 - [ ] **WARP-11** (P1) — OPQ offline trainer and ingest hooks for oblique PCA optimization. Exit: enhanced PQ compression (5-15% quality improvement), automated retraining on dataset updates.
 - [ ] **WARP-12** (P2) — MemVid CUDA fused decode kernel with nvJPEG batched path. Exit: 100 MP/s decode throughput, seamless DCT fusion into PQ scoring, 30% energy savings with CPU fallback.
 - [ ] **WARP-13** (P1) — Energy profile struct with tau factors for adaptive query budgeting. Exit: real-time complexity estimation, dynamic candidate budgets, 25% energy reduction with Honey Badger wire-in.
