@@ -169,6 +169,11 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		return nil, err
 	}
 
+	// Initialize Redis consumer groups for job queues
+	if err := ensureConsumerGroups(rdb); err != nil {
+		return nil, fmt.Errorf("init consumer groups: %w", err)
+	}
+
 	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelDial()
 	tc := creds
@@ -3135,4 +3140,48 @@ func (s *Server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest
 	energy.SetCurrent(profile)
 	s.Mode.Store(profile)
 	return &pb.SetEnergyModeReply{Ok: true}, nil
+}
+
+// ensureConsumerGroups initializes Redis consumer groups for all job queues.
+// This function is idempotent and safe to call multiple times - if a group
+// already exists, the BUSYGROUP error is silently ignored.
+//
+// Best practices applied:
+// - Uses MKSTREAM to automatically create the stream if it doesn't exist
+// - Handles BUSYGROUP error gracefully (group already exists)
+// - Creates groups starting from "$" (only new messages after group creation)
+// - Logs success for operational visibility
+func ensureConsumerGroups(rdb *redis.Client) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	type queueDef struct {
+		stream string
+		group  string
+	}
+
+	queues := []queueDef{
+		{config.JobQueueBig(), "wrk-big"},
+		{config.JobQueueSmall(), "wrk-small"},
+		{config.JobQueueMicro(), "wrk-micro"},
+		{config.JobQueueVoice(), "wrk-voice"},
+	}
+
+	for _, q := range queues {
+		// XGROUP CREATE <stream> <group> $ MKSTREAM
+		// $ = start consuming from end (only new messages)
+		// MKSTREAM = create stream if it doesn't exist
+		err := rdb.XGroupCreateMkStream(ctx, q.stream, q.group, "$").Err()
+		if err != nil {
+			// BUSYGROUP means the group already exists - this is fine
+			if strings.Contains(err.Error(), "BUSYGROUP") {
+				logging.Logger.Sugar().Debugf("consumer group %s for stream %s already exists (OK)", q.group, q.stream)
+				continue
+			}
+			return fmt.Errorf("create consumer group %s for stream %s: %w", q.group, q.stream, err)
+		}
+		logging.Logger.Sugar().Infof("✓ created consumer group %s for stream %s", q.group, q.stream)
+	}
+
+	return nil
 }

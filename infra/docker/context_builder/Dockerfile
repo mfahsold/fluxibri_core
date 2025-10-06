@@ -15,7 +15,8 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/context_builder ./cmd/context_builder
 COPY pkg ./pkg
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -o /usr/local/bin/context_builder ./cmd/context_builder
+COPY proto ./proto
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -tags embed_grpc -o /usr/local/bin/context_builder ./cmd/context_builder
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
