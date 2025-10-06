@@ -8,8 +8,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestEncode(t *testing.T) {
@@ -37,8 +38,12 @@ func TestNewFromEnv(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	os.Setenv("PHI_MINI_ENDPOINT", ts.URL)
-	defer os.Unsetenv("PHI_MINI_ENDPOINT")
+	// Save original viper value and restore after test
+	origVal := viper.GetString("PHI_MINI_ENDPOINT")
+	defer viper.Set("PHI_MINI_ENDPOINT", origVal)
+
+	// Set viper value directly (not just os env) since NewFromEnv uses viper.GetString
+	viper.Set("PHI_MINI_ENDPOINT", ts.URL)
 
 	svc := NewFromEnv()
 	vec, err := svc.Encode("x")
@@ -53,7 +58,13 @@ func TestNewFromEnv(t *testing.T) {
 }
 
 func TestNewFromEnvDefault(t *testing.T) {
-	os.Unsetenv("PHI_MINI_ENDPOINT")
+	// Save original viper value and restore after test
+	origVal := viper.GetString("PHI_MINI_ENDPOINT")
+	defer viper.Set("PHI_MINI_ENDPOINT", origVal)
+
+	// Clear viper value to test default behavior
+	viper.Set("PHI_MINI_ENDPOINT", "")
+
 	svc := NewFromEnv()
 	if svc.endpoint != DefaultEndpoint {
 		t.Fatalf("expected default %s, got %s", DefaultEndpoint, svc.endpoint)
@@ -66,8 +77,17 @@ func TestSelectEnvEmbedder(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	t.Setenv("WARP_EMBED_ENDPOINT", ts.URL)
-	t.Setenv("PHI_MINI_ENDPOINT", "")
+	// Save original viper values and restore after test
+	origWarp := viper.GetString("WARP_EMBED_ENDPOINT")
+	origPhi := viper.GetString("PHI_MINI_ENDPOINT")
+	defer func() {
+		viper.Set("WARP_EMBED_ENDPOINT", origWarp)
+		viper.Set("PHI_MINI_ENDPOINT", origPhi)
+	}()
+
+	// Set viper values directly since SelectEnvEmbedder uses viper.GetString
+	viper.Set("WARP_EMBED_ENDPOINT", ts.URL)
+	viper.Set("PHI_MINI_ENDPOINT", "")
 
 	embedder, err := SelectEnvEmbedder()
 	if err != nil {
@@ -89,8 +109,17 @@ func TestSelectEnvEmbedder(t *testing.T) {
 }
 
 func TestSelectEnvEmbedderMissing(t *testing.T) {
-	t.Setenv("WARP_EMBED_ENDPOINT", "")
-	t.Setenv("PHI_MINI_ENDPOINT", "")
+	// Save original viper values and restore after test
+	origWarp := viper.GetString("WARP_EMBED_ENDPOINT")
+	origPhi := viper.GetString("PHI_MINI_ENDPOINT")
+	defer func() {
+		viper.Set("WARP_EMBED_ENDPOINT", origWarp)
+		viper.Set("PHI_MINI_ENDPOINT", origPhi)
+	}()
+
+	// Set viper values directly to empty strings
+	viper.Set("WARP_EMBED_ENDPOINT", "")
+	viper.Set("PHI_MINI_ENDPOINT", "")
 
 	embedder, err := SelectEnvEmbedder()
 	if err == nil {

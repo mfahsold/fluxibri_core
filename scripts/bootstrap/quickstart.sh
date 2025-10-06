@@ -282,7 +282,7 @@ PY
 
 prepare=1
 build=1
-run_quick=1
+run_quick=0  # Default: no tests (use --tests=quick to enable)
 run_smoke=0
 run_preflight=1
 do_launch=0

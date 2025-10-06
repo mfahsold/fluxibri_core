@@ -10,24 +10,52 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestLoadEnv(t *testing.T) {
-	os.Setenv("SMALL_MODEL_REPO", "repo1")
-	os.Setenv("SMALL_MODEL_PATH", "/tmp/m1")
-	os.Setenv("SMALL_MODEL_SHA256", "abc")
-	t.Setenv("MICRO_MODEL_REPO", "")
-	t.Setenv("MICRO_MODEL_PATH", "")
-	t.Setenv("MICRO_MODEL_SHA256", "")
-	t.Setenv("BIG_MODEL_REPO", "")
-	t.Setenv("BIG_MODEL_PATH", "")
-	t.Setenv("BIG_MODEL_SHA256", "")
-	t.Setenv("ONNX_MODEL_REPO", "")
-	t.Setenv("ONNX_MODEL_PATH", "")
-	t.Setenv("ONNX_MODEL_SHA256", "")
-	defer os.Unsetenv("SMALL_MODEL_REPO")
-	defer os.Unsetenv("SMALL_MODEL_PATH")
-	defer os.Unsetenv("SMALL_MODEL_SHA256")
+	// Save and restore viper state
+	origSmallRepo := viper.GetString("SMALL_MODEL_REPO")
+	origSmallPath := viper.GetString("SMALL_MODEL_PATH")
+	origSmallSHA := viper.GetString("SMALL_MODEL_SHA256")
+	origMicroRepo := viper.GetString("MICRO_MODEL_REPO")
+	origMicroPath := viper.GetString("MICRO_MODEL_PATH")
+	origMicroSHA := viper.GetString("MICRO_MODEL_SHA256")
+	origBigRepo := viper.GetString("BIG_MODEL_REPO")
+	origBigPath := viper.GetString("BIG_MODEL_PATH")
+	origBigSHA := viper.GetString("BIG_MODEL_SHA256")
+	origOnnxRepo := viper.GetString("ONNX_MODEL_REPO")
+	origOnnxPath := viper.GetString("ONNX_MODEL_PATH")
+	origOnnxSHA := viper.GetString("ONNX_MODEL_SHA256")
+	defer func() {
+		viper.Set("SMALL_MODEL_REPO", origSmallRepo)
+		viper.Set("SMALL_MODEL_PATH", origSmallPath)
+		viper.Set("SMALL_MODEL_SHA256", origSmallSHA)
+		viper.Set("MICRO_MODEL_REPO", origMicroRepo)
+		viper.Set("MICRO_MODEL_PATH", origMicroPath)
+		viper.Set("MICRO_MODEL_SHA256", origMicroSHA)
+		viper.Set("BIG_MODEL_REPO", origBigRepo)
+		viper.Set("BIG_MODEL_PATH", origBigPath)
+		viper.Set("BIG_MODEL_SHA256", origBigSHA)
+		viper.Set("ONNX_MODEL_REPO", origOnnxRepo)
+		viper.Set("ONNX_MODEL_PATH", origOnnxPath)
+		viper.Set("ONNX_MODEL_SHA256", origOnnxSHA)
+	}()
+
+	viper.Set("SMALL_MODEL_REPO", "repo1")
+	viper.Set("SMALL_MODEL_PATH", "/tmp/m1")
+	viper.Set("SMALL_MODEL_SHA256", "abc")
+	viper.Set("MICRO_MODEL_REPO", "")
+	viper.Set("MICRO_MODEL_PATH", "")
+	viper.Set("MICRO_MODEL_SHA256", "")
+	viper.Set("BIG_MODEL_REPO", "")
+	viper.Set("BIG_MODEL_PATH", "")
+	viper.Set("BIG_MODEL_SHA256", "")
+	viper.Set("ONNX_MODEL_REPO", "")
+	viper.Set("ONNX_MODEL_PATH", "")
+	viper.Set("ONNX_MODEL_SHA256", "")
+
 	models, err := Load()
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -48,8 +76,12 @@ func TestLoadYAML(t *testing.T) {
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	os.Setenv("MODELS_FILE", path)
-	defer os.Unsetenv("MODELS_FILE")
+
+	// Save and restore viper state
+	origModelsFile := viper.GetString("MODELS_FILE")
+	defer viper.Set("MODELS_FILE", origModelsFile)
+
+	viper.Set("MODELS_FILE", path)
 	models, err := Load()
 	if err != nil {
 		t.Fatalf("load: %v", err)
