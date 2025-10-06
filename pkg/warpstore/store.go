@@ -96,22 +96,20 @@ type Store struct {
 	energyProfile    atomic.Value // stores energy.Profile
 	gpuEnabled       bool
 
-	memvid       memvidAPI
-	memvidError  error
-	memvidUsed   bool
-	yIndex       yIndex
-	yIndexMode   string
-	yIndexNList  int
-	yIndexNProbe int
-	yIndexMaxErr int
-	yIndexWindow int
-	pcaTracker   pcaSource
-	pcaMonitor   *pcaRebuildMonitor
-	pcaRebuildMu sync.Mutex
+	memvid             memvidAPI
+	memvidError        error
+	memvidUsed         bool
+	yIndex             yIndex
+	yIndexMode         string
+	yIndexNList        int
+	yIndexNProbe       int
+	yIndexMaxErr       int
+	yIndexWindow       int
+	pcaTracker         pcaSource
+	pcaMonitor         *pcaRebuildMonitor
+	pcaRebuildMu       sync.Mutex
 	pcaRebuildInFlight bool
-	nvjpegFused bool
-	pcaTracker   pcaSource
-	pcaMonitor   *pcaRebuildMonitor
+	nvjpegFused        bool
 
 	// Phase 3: Modular components
 	compressor        *compress.PCACompressor
@@ -896,6 +894,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		gpuEnabled = true
 	}
 	store.gpuEnabled = gpuEnabled
+	store.nvjpegFused = storeCfg.EnableNVJPEGFused
 	store.SetEnergyProfile(storeCfg.Energy)
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
@@ -2492,6 +2491,7 @@ func Load(path string) (*Store, error) {
 		docMetadata:      ds.DocMetadata,
 	}
 	s.cfg = LoadConfig()
+	s.nvjpegFused = s.cfg != nil && s.cfg.EnableNVJPEGFused
 	if s.yIndexMode == "" && s.cfg != nil && strings.TrimSpace(s.cfg.YIndexMode) != "" {
 		s.yIndexMode = strings.ToLower(strings.TrimSpace(s.cfg.YIndexMode))
 	}
