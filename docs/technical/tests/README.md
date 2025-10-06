@@ -1,7 +1,7 @@
 ---
 title: Test Documentation
 summary: Overview of the test suite and its structure.
-updated: 2025-07-20
+updated: 2025-10-07
 ---
 
 # Test documentation
@@ -38,6 +38,21 @@ also writes `local_env/llama_env.sh` so new shells can reuse the CGO flags.
 
 Then run the suite:
 
+### Full verification chain
+
+A single flap now covers the complete glide path.
+
+Run the aggregate command when you need parity with CI:
+
+```bash
+make verify        # alias: make test
+```
+
+`make verify` executes `make test-quick`, `make test-quick-cgo`, and `make test-smoke`
+in sequence so both CGO codepaths and the smoke harness run before the target
+reports success. Use this whenever you want the same assurance as the main
+branch checks.
+
 ### Quick communication suite
 
 A nimble hum checks each perch without straining the wings.
@@ -56,7 +71,7 @@ component handshakes. Use `NO_DOTENV=1` inside individual tests when they expect
 a clean environment.
 
 **Takeaway:** the quick suite validates surface communication in minutes and
-remains the default for `make test` and CI.
+remains the fast inner loop beneath `make verify`.
 
 ### CGO quick pass
 
@@ -127,6 +142,66 @@ When the backend isn’t present, this target skips gracefully.
 
 **Takeaway:** keep this out-of-band check handy for environments that enable
 the native BitNet path.
+
+### Race detector sweep
+
+When concurrency joins the flock, trace each feather’s motion.
+
+```bash
+make test-race                    # uses changed packages by default
+RACE_TEST_PACKAGES=./... make test-race
+```
+
+The target enables `-race` with CGO so data races in recently touched packages
+surface quickly. Override `RACE_TEST_PACKAGES` to dial the scope up or down.
+
+### Shuffle sweep
+
+Reorder the blossoms to catch hidden dependencies between tests.
+
+```bash
+make test-shuffle                 # shuffle=on, changed packages
+SHUFFLE_MODE=rand make test-shuffle
+```
+
+This target runs `go test -shuffle` with a single pass so order-sensitive bugs
+appear before they reach CI. Use a fixed `SHUFFLE_MODE` seed to reproduce any
+failures you observe.
+
+### Reliability hardening (October 2025)
+
+The following changes landed together with the verification chain to keep local
+and CI runs fast even on partially configured machines:
+
+- **Worker harness compatibility** – `cmd/worker_big/main_test.go` now uses a
+  stub that matches the `llm_service.Service` interface signature (including
+  `context.Context`), so the worker tests always compile, regardless of service
+  refactors.
+- **Devstack prerequisites** – the devstack tests explicitly set
+  `DEVSTACK_SKIP_PREREQS=1` during the "missing env" scenario and honour a
+  system-level `AUTO_SETUP_LLAMA=0`. That avoids blocking on interactive llama
+  rebuild prompts when the static libraries are missing.
+- **Energy manager overrides** – `cmd/energy_manager` consumes overrides through
+  the config helpers (`cfgpkg.Get*WithFallback`), so an unset env var falls back
+  to defaults immediately instead of keeping the loop busy waiting for manual
+  setup.
+- **Cross-platform CPU detection** – Quickstart now derives its Go test
+  concurrency from `QUICKSTART_CPU_COUNT`, `nproc`, or `sysctl` before falling
+  back to a single worker. The same logic is embedded in the Makefile via the
+  shared `GO_TEST_CONCURRENCY` flag, which gives consistent parallelism across
+  Linux, macOS and WSL.
+- **Llama prerequisite helpers** – `tests.RequireLlamaLib` continues to gate CGO
+  suites, but the devstack tests no longer overwrite the CLI binary when
+  prerequisites are missing. Instead they fail fast with a clear instruction to
+  run `scripts/setup_llama_cpp.sh --force`.
+- **Timeout tuning** – Quickstart honours `QUICKSTART_TEST_TIMEOUT` (default:
+  600 s). Raise or lower this value when running `scripts/quickstart/test_quick.sh`
+  to keep long-running suites in check. For manual runs, pass
+  `QUICK_TEST_FLAGS="-timeout=4m"` before `make test-quick` when you need a
+  tighter budget.
+
+Together these changes keep `make verify` under a minute on developer laptops,
+even when optional tooling like `ffmpeg` or `docker` is absent.
 
 ### Llama.cpp prerequisites
 
@@ -199,31 +274,6 @@ Follow this iteration for each change:
 6. Only with a green run execute `fluxibri build` to build the images.
    The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 32% and record regression tests whenever a bug is fixed.
 
-## Integration setup
-
-The file `infra/nodes.yaml` lists IP addresses and optional MAC addresses for all nodes. Integration tests in `cmd/orchestrator` ensure each node is reachable via its IP and that the `WakeWorker` RPC answers with the stored MAC address. Run them with `go test ./cmd/orchestrator -run Nodes`.
-
-## Enable chaos monkey
-
-For stress and restart tests you can use a small chaos monkey implemented in Go.
-`cmd/chaos_monkey` randomly kills `worker_small` or `worker_big` via
-`SIGKILL`. An example systemd timer is available under `infra/chaos-monkey.timer`.
-Run it once with `--once`.
-
-```bash
-sudo cp infra/chaos-monkey.* /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now chaos-monkey.timer
-```
-
-Adjust the interval in the timer file or set it with `--interval` on the command line.
-
-## Automatic coverage check
-
-Fluttering wings remind us that even small signals matter. After `go test` finishes,
-the `check_coverage_xml.sh` script verifies that `coverage.xml` is newer than the test
-output. A stale or missing report blocks the commit so the coverage badge stays honest.
-
 ## Binding prerequisites
 
 _Our hummingbird stalls without solid wings._
@@ -240,28 +290,6 @@ message.
 `third_party/llama.cpp/build/<arch>/install/lib` and includes `-llama`. Tests relying on the
 native binding call this helper to ensure the environment is configured before
 running `go test`.
-
-## Vendoring llama.cpp
-
-Perched on a cached branch our hummingbird avoids windy downloads.
-
-See the [Precommit Hooks guide](../guides/Precommit_Hooks.md#prerequisites) for
-advice on sharing Go caches and the
-[Fluxi Build Workflow](../guides/Fluxi_Build_Workflow.md#buildx-cache) to keep
-the `.buildx-cache` directory mounted in CI jobs.
-
-To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the repository and copy it to `share/llama.cpp.tar.gz` for reuse across builds. The submodule must be initialized once:
-
-```bash
-git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
-git config -f .gitmodules submodule.third_party/llama.cpp.branch master
-git submodule sync third_party/llama.cpp
-git submodule update --init --remote third_party/llama.cpp
-```
-
-CI executes this command before `go test` so the suite works without network access.
-
-**Takeaway:** keep `share/llama.cpp.tar.gz` around and the suite will flutter offline.
 
 ## Local test pipeline
 
@@ -285,39 +313,3 @@ Run `scripts/ops/setup_tls.sh` to generate self-signed certificates before `make
 ### Smoke suite
 
 The smoke tests spin up a Redis container (`redis/redis-stack-server:7.2`) to verify worker startup. On slower systems increase Go's timeout, e.g. `go test -timeout 5m ./tests`.
-
-### Model server stub
-
-_A tiny trill stands in for heavy wings._
-
-The helper under `cmd/model_server` offers a gRPC endpoint that always returns
-"ok". `TestSmokeStartupShutdown` uses this stub so no actual model is needed.
-Run it manually with:
-
-```bash
-go run ./cmd/model_server
-```
-
-Or start the compose service:
-
-```bash
-docker compose --profile model-server up model-server
-```
-
-**Takeaway:** use the stub whenever a real model is unavailable.
-
-### Devstack Reliability
-
-_A swift check keeps the nest secure._
-
-Run the end-to-end integration with:
-
-```bash
-go test ./tests -run DevstackRoundTrip -count=1
-```
-
-It launches `fluxibri devstack` against a Redis test container and a stub model
-server, then sends a prompt through the CLI. A reply of `ok` confirms the full
-stack works.
-
-**Takeaway:** run this test whenever you tweak startup scripts.

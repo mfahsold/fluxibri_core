@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -48,6 +49,27 @@ func (s *Server) executeWorkerCascade(
 		"timeout_sec", complexity.TimeoutSeconds(),
 	)
 
+	// Announce job to client HUD (if clientID present)
+	if clientID != "" {
+		announcePayload := map[string]any{
+			"job_id": jobID,
+			"queue":  currentTier,
+			"node":   backend,
+		}
+		payloadBytes, _ := json.Marshal(announcePayload)
+		if err := s.RDB.Publish(ctx, "status-announce:"+clientID, string(payloadBytes)).Err(); err != nil {
+			logging.Logger.Sugar().Warnw("failed to publish job announce", "client_id", clientID, "error", err)
+		}
+	}
+
+	// Publish cascade start event for HUD
+	s.publishStatus(ctx, jobID, "CASCADE_START", map[string]any{
+		"complexity":           complexity.String(),
+		"initial_tier":         currentTier,
+		"confidence_threshold": confidenceThreshold,
+		"timeout_sec":          complexity.TimeoutSeconds(),
+	})
+
 	var partialContext string
 	attempts := 0
 	escalated := false
@@ -89,6 +111,14 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"attempt", attempts,
 			"has_partial_context", partialContext != "",
 		)
+
+		// Publish cascade attempt event for HUD
+		s.publishStatus(ctx, jobID, "CASCADE_ATTEMPT", map[string]any{
+			"tier":                currentTier,
+			"attempt":             attempts,
+			"timeout_sec":         complexity.TimeoutSeconds(),
+			"has_partial_context": partialContext != "",
+		})
 
 		// Enqueue job
 		_, err := s.enqueueJob(ctx, j, node)
@@ -148,8 +178,29 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"answer_length", len(result.Output),
 		)
 
+		// Determine decision and publish confidence event
+		decision := "escalate"
+		if confidence >= confidenceThreshold || currentTier == "big" {
+			decision = "accept"
+		}
+		s.publishStatus(ctx, jobID, "CASCADE_CONFIDENCE", map[string]any{
+			"tier":       currentTier,
+			"confidence": confidence,
+			"threshold":  confidenceThreshold,
+			"decision":   decision,
+		})
+
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
+			// Publish cascade complete event for HUD
+			s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
+				"final_tier":       currentTier,
+				"attempts":         attempts,
+				"escalated":        escalated,
+				"total_latency_ms": time.Since(startTime).Milliseconds(),
+				"final_confidence": confidence,
+			})
+
 			// Success! Return result
 			return &CascadeResult{
 				AnswerText:       result.Output,
@@ -171,7 +222,17 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
 		partialContext = result.Output // Preserve for context
-		currentTier = s.escalateTier(currentTier)
+		nextTier := s.escalateTier(currentTier)
+
+		// Publish escalation event for HUD
+		s.publishStatus(ctx, jobID, "CASCADE_ESCALATE", map[string]any{
+			"from_tier":  currentTier,
+			"to_tier":    nextTier,
+			"reason":     escalationReason,
+			"confidence": confidence,
+		})
+
+		currentTier = nextTier
 		escalated = true
 
 		// Safety: prevent infinite loops (should never happen due to tier progression)

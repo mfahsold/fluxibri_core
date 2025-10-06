@@ -8,6 +8,7 @@ package llm_service
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -51,22 +52,30 @@ func NewBitNetService(path string) (Service, error) {
 	return &bitnetService{Service: s}, nil
 }
 
-func (b *bitnetService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
+func (b *bitnetService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if b.cli == "" {
 		if b.ctx != nil {
-			return b.ctx.Generate(prompt, cb)
+			return b.ctx.Generate(prompt, func(tok string) bool {
+				if ctx.Err() != nil {
+					return false
+				}
+				return cb(tok)
+			})
 		}
 		// delegate to fallback llama Service
-		return b.Service.Generate(prompt, opts, cb)
+		return b.Service.Generate(ctx, prompt, opts, cb)
 	}
 	// External CLI mode. Convention: bitnet-cli --prompt <text>
 	// If the CLI expects stdin, set BITNET_STDIN=1 and we will write the prompt to stdin.
 	stdinMode := strings.TrimSpace(viper.GetString("BITNET_STDIN")) == "1"
 	var cmd *exec.Cmd
 	if stdinMode {
-		cmd = exec.Command(b.cli)
+		cmd = exec.CommandContext(ctx, b.cli)
 	} else {
-		cmd = exec.Command(b.cli, "--prompt", prompt)
+		cmd = exec.CommandContext(ctx, b.cli, "--prompt", prompt)
 	}
 	cmd.Env = os.Environ()
 	stdout, err := cmd.StdoutPipe()
@@ -86,12 +95,21 @@ func (b *bitnetService) Generate(prompt string, opts GenerateOptions, cb func(st
 		return err
 	}
 	if stdinMode && stdinW != nil {
-		_, _ = stdinW.WriteString(prompt)
+		if _, err := stdinW.WriteString(prompt); err != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return err
+		}
 		_ = stdinW.Close()
 	}
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 	for scanner.Scan() {
+		if ctx.Err() != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return ctx.Err()
+		}
 		line := scanner.Text()
 		if !cb(line + "\n") {
 			break

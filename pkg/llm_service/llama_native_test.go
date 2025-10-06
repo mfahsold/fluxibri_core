@@ -7,6 +7,7 @@
 package llm_service
 
 import (
+	"context"
 	"encoding/base64"
 	"os"
 	"path/filepath"
@@ -58,7 +59,7 @@ func TestLlamaGenerateTokens(t *testing.T) {
 	}
 	defer svc.Close()
 	var out string
-	if err := svc.Generate("hi there", GenerateOptions{}, func(tok string) bool {
+	if err := svc.Generate(context.Background(), "hi there", GenerateOptions{}, func(tok string) bool {
 		out += tok
 		return true
 	}); err != nil {

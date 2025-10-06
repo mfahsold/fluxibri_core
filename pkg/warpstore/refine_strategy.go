@@ -25,6 +25,7 @@ type refinementStrategies struct {
 	hybrid     refinementStrategy
 	pqOnly     refinementStrategy
 	threeStage refinementStrategy
+	exact      refinementStrategy
 }
 
 func newRefinementStrategies(store *Store) *refinementStrategies {
@@ -33,14 +34,20 @@ func newRefinementStrategies(store *Store) *refinementStrategies {
 		hybrid:     &hybridStrategy{store: store},
 		pqOnly:     &pqOnlyStrategy{store: store},
 		threeStage: &threeStageStrategy{store: store},
+		exact:      &exactStrategy{store: store},
 	}
 }
 
 func (r *refinementStrategies) selectStrategy(store *Store, profile energy.Profile, candidateCount, k int) refinementStrategy {
 	hasPQ := store.pqRefiner != nil && len(store.pqCodes) > 0
 	hasAVQ := store.HasAVQ()
+	hasExact := store.HasRawVectors()
+	mode := ""
+	if store.cfg != nil {
+		mode = store.cfg.RefinerMode
+	}
 
-	strategy := query.SelectStrategy(candidateCount, k, profile, hasPQ, hasAVQ)
+	strategy := query.SelectStrategy(candidateCount, k, profile, hasPQ, hasAVQ, hasExact, mode)
 	switch strategy {
 	case query.StrategyThreeStage:
 		return r.threeStage
@@ -48,6 +55,8 @@ func (r *refinementStrategies) selectStrategy(store *Store, profile energy.Profi
 		return r.hybrid
 	case query.StrategyPQOnly:
 		return r.pqOnly
+	case query.StrategyExact:
+		return r.exact
 	default:
 		return r.ycbcr
 	}
@@ -99,4 +108,15 @@ func (s *threeStageStrategy) Name() string { return "three_stage" }
 
 func (s *threeStageStrategy) Refine(_ context.Context, req refinementRequest) ([]int, error) {
 	return s.store.refineWithThreeStage(req.Query, req.CandidateIDs, req.K, req.Profile)
+}
+
+// exactStrategy executes full-vector reranking using persisted raw embeddings.
+type exactStrategy struct {
+	store *Store
+}
+
+func (s *exactStrategy) Name() string { return "exact" }
+
+func (s *exactStrategy) Refine(_ context.Context, req refinementRequest) ([]int, error) {
+	return s.store.refineWithExact(req.Query, req.CandidateIDs, req.K)
 }

@@ -612,9 +612,11 @@ for a in "${ARCHES[@]}"; do
     fi
     ld_flags+=" -lcurl -lm -lpthread"
   else
-    # Static linking: C++ stdlib first, then our libs, then system libs
+    # Static linking: Group our libs first, then C++ stdlib, then system libs
     # Use -Wl,--start-group/-Wl,--end-group to resolve circular dependencies
-    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a"
+    # IMPORTANT: -lstdc++ MUST come AFTER static libs but BEFORE system libs
+    # (llama.cpp b6700+ uses C++ features in unicode.cpp requiring std::wstring, etc.)
+    ld_flags="-L${BUILD_ROOT}/${a} -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a"
     # Add Vulkan if available (within the group to resolve circular deps)
     if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
       ld_flags+=" -l:libggml-vulkan.a"
@@ -624,6 +626,8 @@ for a in "${ARCHES[@]}"; do
       ld_flags+=" -l:libggml-opencl.a"
     fi
     ld_flags+=" -Wl,--end-group"
+    # C++ standard library AFTER static libs (required for unicode.cpp, regex, etc.)
+    ld_flags+=" -lstdc++"
     # Vulkan system library (outside the group)
     if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
       ld_flags+=" -lvulkan"
@@ -740,17 +744,29 @@ Libs: $libs_line
 EOF
 done
 
-echo "▶ building check_llama_env"
-(( DRY )) || GOTOOLCHAIN=auto "$GO_BIN" build -o check_llama_env ./cmd/check_llama_env
-
 echo "▶ writing local_env/llama_env.sh"
 mkdir -p "$ROOT/local_env"
-(( DRY )) || "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
+
+# Determine pkg-config path before generating flags
 if [[ -n $INSTALL_PREFIX ]]; then
   pkgdir="$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig"
 else
   pkgdir="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig"
 fi
-if [[ -d $pkgdir ]]; then
-  echo "export PKG_CONFIG_PATH=\"$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\""
+
+# CRITICAL: Build llama_flags with CGO_ENABLED=0 and PKG_CONFIG_PATH to avoid chicken-egg problem
+# (llama_flags generates CGO_LDFLAGS, but can't be built if those flags are broken)
+if [[ -d "$pkgdir" ]]; then
+  (( DRY )) || env CGO_ENABLED=0 PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
+else
+  (( DRY )) || env CGO_ENABLED=0 "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
 fi
+
+# Source the newly generated llama_env.sh so check_llama_env can build correctly
+if [[ -f "$ROOT/local_env/llama_env.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$ROOT/local_env/llama_env.sh"
+fi
+
+echo "▶ building check_llama_env"
+(( DRY )) || GOTOOLCHAIN=auto "$GO_BIN" build -tags llama -o check_llama_env ./cmd/check_llama_env

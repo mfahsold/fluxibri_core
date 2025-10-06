@@ -376,7 +376,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		Role:          j.Role,
 		StopSequences: cfg.stopSeqs,
 	}
-	err := l.Generate(j.Prompt, opts, func(tok string) bool {
+	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
 		if jobCtx.Err() != nil {
 			return false
 		}

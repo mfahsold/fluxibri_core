@@ -453,6 +453,39 @@ func TestUpdateFromBatchRecomputesMean(t *testing.T) {
 	}
 }
 
+func TestRefineWithExactRawVectors(t *testing.T) {
+	embeds := [][]float32{{0, 0}, {1, 1}, {5, 5}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_exact.gob"))
+	opts.EnableMemvid = false
+	opts.EnablePQ = false
+	opts.EnableRawVectors = true
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if !store.HasRawVectors() {
+		t.Fatalf("expected raw vectors to be available")
+	}
+	if got := store.RefinementMode(); got != "exact" {
+		t.Fatalf("RefinementMode = %q, want exact", got)
+	}
+	ids := []int{0, 1, 2}
+	res, err := store.Refine([]float32{0.9, 1.1}, ids, 1)
+	if err != nil {
+		t.Fatalf("Refine error: %v", err)
+	}
+	if len(res) != 1 || res[0] != 1 {
+		t.Fatalf("expected nearest id 1, got %v", res)
+	}
+	if store.rawVectorsPath == "" {
+		t.Fatalf("expected raw vectors path to be recorded")
+	}
+	if _, err := os.Stat(store.rawVectorsPath); err != nil {
+		t.Fatalf("raw vectors file missing at %s: %v", store.rawVectorsPath, err)
+	}
+}
+
 func TestRefineUsesCbCrForOrdering(t *testing.T) {
 	store := &Store{
 		mean:   []float64{0, 0},

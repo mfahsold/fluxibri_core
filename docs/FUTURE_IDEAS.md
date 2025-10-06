@@ -371,3 +371,16 @@ Takeaway: Keep today’s env and CLI stable; add new `PIPER_*`/`VAD_*` keys as f
 
 ## Takeaway
 Invest in VAD/NS/AEC front‑end, streaming gRPC, and a clean split between voice (audio) and kiosk (domain). This preserves offline‑first strengths while cutting round‑trip time and reducing coupling so multiple “counters” (Cafe/Kiosk/Foodtruck) can adopt the same reliable kitchen.
+
+### Testing Strategy Refresh (Fluxibri & Warp-Core)
+*Ship fast locally, earn confidence system-wide.*
+
+Initial focus (keep it simple):
+- Add `make test-unit` that runs `go test ./pkg/... ./cmd/...` with `TEST_PROFILE=pure` (no Docker, no GPU); wire it into pre-commit + PR CI.
+- Schedule a nightly `make test-integration` that boots the existing docker-compose stack (Redis, llama stubs, SearxNG) and runs integration suites only; publish the log summary so failures are visible without scrolling.
+- Produce a short `docs/testing/TESTING_STRATEGY.md` stub describing the two commands, required tooling, and expected runtime (≤10 min) so contributors know the baseline.
+
+Future expansion ideas:
+- Introduce a `TEST_PROFILE=gpu` lane (weekly) for nvJPEG fused decode, latent reasoner ONNX paths, and CUDA/FFmpeg sanity checks; reuse existing build tags.
+- Capture key Prometheus counters during integration runs (e.g., `WarpNVJPEGFusedCalls`, `WarpTauAdjust`) and assert on them using in-memory registries to catch behavioural regressions.
+- Store recall/QPS benchmark deltas under `docs/technical/benchmarks/` and compare against the previous run to flag performance regressions automatically.

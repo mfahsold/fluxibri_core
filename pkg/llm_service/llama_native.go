@@ -32,6 +32,7 @@ void llama_go_log_squelch(enum ggml_log_level level, const char * text, void * u
 import "C"
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -143,7 +144,7 @@ func NewWithModel(m *Model) Service {
 	return &llamaService{model: m}
 }
 
-func (l *llamaService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
+func (l *llamaService) Generate(goctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
 	if l.model == nil || l.model.ctx == nil {
 		return fmt.Errorf("model closed")
 	}

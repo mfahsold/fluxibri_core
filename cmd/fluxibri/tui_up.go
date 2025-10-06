@@ -23,6 +23,7 @@ type upAction int
 const (
 	actionNone upAction = iota
 	actionStartStack
+	actionRunUnitTests
 	actionMonitor
 	actionLogs
 	actionDoctor
@@ -74,14 +75,15 @@ func newUpModel() upModel {
 	items := []list.Item{
 		// Start
 		upItem{"Quick Up", "Doctor -> Check/Install -> Start stack -> Self-check", "Start", []string{"1", "s"}, actionStartStack},
+		upItem{"Run Unit Tests", "Execute make test-unit (pure profile)", "Start", []string{"2", "t"}, actionRunUnitTests},
 		// Monitor / Logs / Doctor
-		upItem{"Monitor", "Live service health (Redis, Retriever, Orchestrator)", "Ops", []string{"2", "m"}, actionMonitor},
-		upItem{"Logs", "View aggregated service logs with filters", "Ops", []string{"3", "l"}, actionLogs},
-		upItem{"Doctor", "Interactive system checks & auto-fixes", "Ops", []string{"4", "d"}, actionDoctor},
-		upItem{"Warp Ingest", "Incremental Warp rebuild for new context docs", "Ops", []string{"5", "w"}, actionWarpIngest},
-		upItem{"Multinode Ops", "Controller/worker tooling (install, nodes, bootstrap)", "Ops", []string{"6", "n"}, actionMultiNode},
+		upItem{"Monitor", "Live service health (Redis, Retriever, Orchestrator)", "Ops", []string{"3", "m"}, actionMonitor},
+		upItem{"Logs", "View aggregated service logs with filters", "Ops", []string{"4", "l"}, actionLogs},
+		upItem{"Doctor", "Interactive system checks & auto-fixes", "Ops", []string{"5", "d"}, actionDoctor},
+		upItem{"Warp Ingest", "Incremental Warp rebuild for new context docs", "Ops", []string{"6", "w"}, actionWarpIngest},
+		upItem{"Multinode Ops", "Controller/worker tooling (install, nodes, bootstrap)", "Ops", []string{"7", "n"}, actionMultiNode},
 		// Settings
-		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"7", "c"}, actionConfigure},
+		upItem{"Settings", "Edit and validate configuration (.env/.env.local)", "Settings", []string{"8", "c"}, actionConfigure},
 		// Exit
 		upItem{"Exit", "Leave the hummingbird’s nest", "Exit", []string{"0", "x"}, actionExit},
 	}

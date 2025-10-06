@@ -5,6 +5,7 @@
 package llm_service
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 type echoSvc struct{}
 
-func (echoSvc) Generate(p string, _ GenerateOptions, cb func(string) bool) error {
+func (echoSvc) Generate(_ context.Context, p string, _ GenerateOptions, cb func(string) bool) error {
 	for _, tok := range strings.Split(p, " ") {
 		cb(tok + " ")
 	}
@@ -23,9 +24,9 @@ func (echoSvc) Close() error                    { return nil }
 
 type echoSvcSignal struct{ startCh chan struct{} }
 
-func (e echoSvcSignal) Generate(p string, opts GenerateOptions, cb func(string) bool) error {
+func (e echoSvcSignal) Generate(ctx context.Context, p string, opts GenerateOptions, cb func(string) bool) error {
 	close(e.startCh)
-	return echoSvc{}.Generate(p, opts, cb)
+	return echoSvc{}.Generate(ctx, p, opts, cb)
 }
 func (e echoSvcSignal) Embed(s string) ([]float64, error) { return nil, nil }
 func (e echoSvcSignal) Close() error                      { return nil }

@@ -182,7 +182,23 @@ func (s *Store) tryNVJPEGFused(ctx context.Context, backend string, ids []int, f
 	if backend != "cuda" {
 		return nil, nil, false, nil
 	}
-	pairs, err := s.decodeResidualsWithFetcher(ctx, backend, ids, fetcher)
+
+	if pairs, scored, qerr := s.fusedQuantisedScore(ids, yq, cbq, crq, useCb, useCr); qerr == nil && len(scored) > 0 {
+		sort.Slice(scored, func(i, j int) bool { return scored[i].distance < scored[j].distance })
+		if k > len(scored) {
+			k = len(scored)
+		}
+		out := make([]int, k)
+		for i := 0; i < k; i++ {
+			out[i] = scored[i].id
+		}
+		metrics.WarpNVJPEGFusedCalls.WithLabelValues("success").Inc()
+		return pairs, out, true, nil
+	} else if qerr != nil {
+		logging.Logger.Sugar().Debugw("warpstore quantised fused unavailable", "error", qerr)
+	}
+
+	pairs, scored, err := s.decodeResidualsAndScore(ctx, backend, ids, fetcher, yq, cbq, crq, useCb, useCr)
 	if len(pairs) == 0 {
 		if err != nil {
 			metrics.WarpNVJPEGFusedCalls.WithLabelValues("fetch_error").Inc()
@@ -191,34 +207,11 @@ func (s *Store) tryNVJPEGFused(ctx context.Context, backend string, ids []int, f
 		}
 		return pairs, nil, true, err
 	}
-	type pair struct {
-		id int
-		d  float64
-	}
-	scored := make([]pair, 0, len(ids))
-	for _, id := range ids {
-		if id < 0 || id >= len(s.indexY) {
-			continue
-		}
-		dy := float64(s.indexY[id] - yq)
-		d2 := dy * dy
-		if residual, ok := pairs[id]; ok {
-			if useCb {
-				dcb := float64(residual[0] - cbq)
-				d2 += dcb * dcb
-			}
-			if useCr {
-				dcr := float64(residual[1] - crq)
-				d2 += dcr * dcr
-			}
-		}
-		scored = append(scored, pair{id: id, d: d2})
-	}
 	if len(scored) == 0 {
 		metrics.WarpNVJPEGFusedCalls.WithLabelValues("no_candidates").Inc()
 		return pairs, nil, true, fmt.Errorf("warpstore: nvjpeg fused decode produced no candidates")
 	}
-	sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
+	sort.Slice(scored, func(i, j int) bool { return scored[i].distance < scored[j].distance })
 	if k > len(scored) {
 		k = len(scored)
 	}

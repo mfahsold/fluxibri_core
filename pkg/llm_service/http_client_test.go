@@ -5,6 +5,7 @@
 package llm_service
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -32,12 +33,13 @@ func TestSharedHTTPClient(t *testing.T) {
 	defer func() { client = oldClient }()
 
 	v := NewVLLM("http://example.com").(*vllmService)
-	if err := v.Generate("hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
+	ctx := context.Background()
+	if err := v.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
 		t.Fatalf("vllm generate: %v", err)
 	}
 
 	l := NewLlamaServer("http://example.com").(*llamaServerService)
-	if err := l.Generate("hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
+	if err := l.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
 		t.Fatalf("llama generate: %v", err)
 	}
 	if _, err := l.Embed("hi"); err != nil {

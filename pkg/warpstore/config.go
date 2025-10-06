@@ -43,7 +43,7 @@ type Config struct {
 	YIndexWindow int
 
 	// Refinement mode
-	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive (default: ycbr)
+	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive/exact (default: ycbr)
 
 	// Energy profile
 	Energy energy.Profile // Derived from ENERGY_MODE (default: balanced)
@@ -151,6 +151,7 @@ func LoadConfig() *Config {
 	validModes := map[string]bool{
 		"ycbr": true, "pq": true, "avq": true,
 		"hybrid": true, "hybrid-avq": true, "adaptive": true,
+		"exact": true,
 	}
 	if !validModes[cfg.RefinerMode] {
 		log.Printf("[WARN] Invalid WARP_REFINER_MODE=%s, using ycbr", cfg.RefinerMode)

@@ -51,6 +51,13 @@ type statusHUD struct {
 	warpFallbackUsed    bool
 	warpFallbackChain   string
 	warpFallbackReasons string
+
+	// Cascade tracking (NEW)
+	cascadeComplexity  string
+	cascadeCurrentTier string
+	cascadeAttempts    int
+	cascadeConfidence  float64
+	cascadeEscalated   bool
 }
 
 // workerProgress tracks the state and metrics of a single worker processing a job.
@@ -125,6 +132,63 @@ func (h *statusHUD) handleEvent(ev *statusEvent) bool {
 		return false
 	}
 	switch ev.Event {
+	case "CASCADE_START":
+		h.cascadeComplexity = stringField(ev.Fields["complexity"])
+		h.cascadeCurrentTier = stringField(ev.Fields["initial_tier"])
+		threshold, _ := floatField(ev.Fields["confidence_threshold"])
+		timeoutSec, _ := intField(ev.Fields["timeout_sec"])
+		fmt.Fprintf(h.writer, "🎯 Complexity: %s → tier: %s (threshold: %.2f, timeout: %ds)\n",
+			h.cascadeComplexity, h.cascadeCurrentTier, threshold, timeoutSec)
+		return true
+
+	case "CASCADE_ATTEMPT":
+		h.cascadeCurrentTier = stringField(ev.Fields["tier"])
+		h.cascadeAttempts, _ = intField(ev.Fields["attempt"])
+		timeoutSec, _ := intField(ev.Fields["timeout_sec"])
+		hasPartial, _ := boolField(ev.Fields["has_partial_context"])
+		partialMsg := ""
+		if hasPartial {
+			partialMsg = " [continuing from partial]"
+		}
+		fmt.Fprintf(h.writer, "🔄 Tier %s (attempt %d, %ds timeout)%s\n",
+			h.cascadeCurrentTier, h.cascadeAttempts, timeoutSec, partialMsg)
+		return true
+
+	case "CASCADE_CONFIDENCE":
+		tier := stringField(ev.Fields["tier"])
+		h.cascadeConfidence, _ = floatField(ev.Fields["confidence"])
+		threshold, _ := floatField(ev.Fields["threshold"])
+		decision := stringField(ev.Fields["decision"])
+		icon := "✓"
+		if decision == "escalate" {
+			icon = "↗"
+		}
+		fmt.Fprintf(h.writer, "%s Confidence: %.2f (threshold: %.2f) → %s [tier: %s]\n",
+			icon, h.cascadeConfidence, threshold, decision, tier)
+		return true
+
+	case "CASCADE_ESCALATE":
+		fromTier := stringField(ev.Fields["from_tier"])
+		toTier := stringField(ev.Fields["to_tier"])
+		reason := stringField(ev.Fields["reason"])
+		h.cascadeEscalated = true
+		fmt.Fprintf(h.writer, "↗️ Escalate %s → %s: %s\n", fromTier, toTier, reason)
+		return true
+
+	case "CASCADE_COMPLETE":
+		finalTier := stringField(ev.Fields["final_tier"])
+		attempts, _ := intField(ev.Fields["attempts"])
+		latencyMs, _ := intField(ev.Fields["total_latency_ms"])
+		finalConf, _ := floatField(ev.Fields["final_confidence"])
+		escalated, _ := boolField(ev.Fields["escalated"])
+		escalateMsg := ""
+		if escalated {
+			escalateMsg = " [escalated]"
+		}
+		fmt.Fprintf(h.writer, "✓ Final tier: %s (%d attempts, %dms total, confidence: %.2f)%s\n",
+			finalTier, attempts, latencyMs, finalConf, escalateMsg)
+		return true
+
 	case "CLAIMED":
 		worker := stringField(ev.Fields["worker"])
 		if worker == "" {

@@ -588,6 +588,14 @@ func runBootstrapWorkerTUI() error {
 	return runCommandTUI("Bootstrap Worker Node", []string{os.Args[0], "bootstrap-worker"}, nil)
 }
 
+func runUnitTestsTUI() error {
+	env := map[string]string{}
+	if os.Getenv("TEST_PROFILE") == "" {
+		env["TEST_PROFILE"] = "pure"
+	}
+	return runCommandTUI("Unit Tests (pure profile)", []string{"make", "test-unit"}, env)
+}
+
 func runWarpIngestTUI() error {
 	env := map[string]string{"WARP_INGEST_REBUILD": "1"}
 	args := []string{"go", "run", "./cmd/warp_ingest", "--rebuild-warp"}

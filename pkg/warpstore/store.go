@@ -68,6 +68,12 @@ type Store struct {
 	pqRefiner *pqRefiner
 	pqCodes   [][]uint8
 
+	rawVectors     *mappedRawVectors
+	rawVectorsPath string
+	rawVectorsHash string
+	rawVectorDims  int
+	rawVectorCount int
+
 	// Phase 5: AVQ data for three-stage refinement
 	avqCodes [][]uint8    // Per-vector AVQ codes (N × D uint8)
 	avqMean  []float32    // Per-dimension mean (D float32)
@@ -321,6 +327,8 @@ func (s *Store) RefinementMode() string {
 	switch {
 	case s.threeStageRefiner != nil:
 		return "three_stage"
+	case s.HasRawVectors():
+		return "exact"
 	case s.hybridRefiner != nil && s.pqRefiner != nil:
 		return "hybrid"
 	case s.pqRefiner != nil:
@@ -516,23 +524,29 @@ type diskStore struct {
 	SegmentHash      string
 	ResidualCodec    string
 	DocMetadata      []string // Human-readable source names
+	RawVectorsPath   string
+	RawVectorsHash   string
+	RawVectorCount   int
+	RawVectorDims    int
 	PQ               pqDiskState
 }
 
 // BuildOptions configures how a warpstore is created.
 type BuildOptions struct {
-	MetaPath     string
-	VideoPath    string
-	SegmentDir   string
-	IndexPath    string
-	EnableMemvid bool
-	WarmCache    bool
-	EnableIVF    bool     // Enable IVF index for >10k vectors (100× speedup)
-	DocMetadata  []string // Human-readable source names for each document
-	EnablePQ     bool
-	PQSub        int
-	PQCentroids  int
-	PQUseRotate  bool
+	MetaPath         string
+	VideoPath        string
+	SegmentDir       string
+	IndexPath        string
+	EnableMemvid     bool
+	WarmCache        bool
+	EnableIVF        bool     // Enable IVF index for >10k vectors (100× speedup)
+	DocMetadata      []string // Human-readable source names for each document
+	EnablePQ         bool
+	PQSub            int
+	PQCentroids      int
+	PQUseRotate      bool
+	EnableRawVectors bool
+	RawVectorsPath   string
 	// NumWorkers specifies the number of parallel workers for build operations.
 	// If 0 or negative, defaults to runtime.NumCPU() * 3 / 4 (75% of cores for thermal safety).
 	// Set to 1 for single-threaded build (useful for debugging).
@@ -558,19 +572,22 @@ func DefaultBuildOptions(path string) BuildOptions {
 	video := clean + ".warp.mp4"
 	segments := clean + "_warp_segments"
 	indexPath := clean + ".warp.y.bin"
+	rawPath := clean + ".warp.raw"
 	return BuildOptions{
-		MetaPath:     meta,
-		VideoPath:    video,
-		SegmentDir:   segments,
-		IndexPath:    indexPath,
-		EnableMemvid: envBoolDefault("WARP_MP4_ENABLED", true),
-		WarmCache:    false,
-		EnableIVF:    envBoolDefault("WARP_IVF_ENABLED", true),
-		EnablePQ:     envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq"),
-		PQSub:        parseEnvInt("WARP_PQ_M", 8),
-		PQCentroids:  parseEnvInt("WARP_PQ_K", 256),
-		PQUseRotate:  envBoolDefault("WARP_PQ_OPQ", false),
-		NumWorkers:   parseEnvInt("WARP_BUILD_WORKERS", 0), // 0 = auto-detect
+		MetaPath:         meta,
+		VideoPath:        video,
+		SegmentDir:       segments,
+		IndexPath:        indexPath,
+		EnableMemvid:     envBoolDefault("WARP_MP4_ENABLED", true),
+		WarmCache:        false,
+		EnableIVF:        envBoolDefault("WARP_IVF_ENABLED", true),
+		EnablePQ:         envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq"),
+		PQSub:            parseEnvInt("WARP_PQ_M", 8),
+		PQCentroids:      parseEnvInt("WARP_PQ_K", 256),
+		PQUseRotate:      envBoolDefault("WARP_PQ_OPQ", false),
+		EnableRawVectors: envBoolDefault("WARP_RAW_VECTORS_ENABLED", false),
+		RawVectorsPath:   rawPath,
+		NumWorkers:       parseEnvInt("WARP_BUILD_WORKERS", 0), // 0 = auto-detect
 	}
 }
 
@@ -741,6 +758,14 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		avqScale []float32
 	)
 
+	var (
+		rawVectorsMap  *mappedRawVectors
+		rawVectorsHash string
+		rawVectorDims  int
+		rawVectorCount int
+		rawVectorsPath string
+	)
+
 	if opts.EnablePQ {
 		dims := len(embeds[0])
 		m := opts.PQSub
@@ -850,6 +875,33 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	// OPT-06: Load config early for IVF parameter computation
 	storeCfg := LoadConfig()
 	indexCfg := selectYIndexConfig(len(indexY), storeCfg)
+
+	if opts.EnableRawVectors {
+		rawVectorsPath = opts.RawVectorsPath
+		if strings.TrimSpace(rawVectorsPath) == "" {
+			base := opts.MetaPath
+			if base == "" {
+				base = filepath.Join(os.TempDir(), "warpstore")
+			}
+			clean := base
+			if ext := filepath.Ext(base); ext != "" {
+				clean = strings.TrimSuffix(base, ext)
+			}
+			rawVectorsPath = clean + ".warp.raw"
+		}
+		count, dims, hash, err := writeRawVectors(rawVectorsPath, embeds)
+		if err != nil {
+			return nil, fmt.Errorf("warpstore: persist raw vectors failed: %w", err)
+		}
+		mapped, err := openMappedRawVectors(rawVectorsPath, count, dims)
+		if err != nil {
+			return nil, fmt.Errorf("warpstore: map raw vectors failed: %w", err)
+		}
+		rawVectorsMap = mapped
+		rawVectorCount = count
+		rawVectorDims = dims
+		rawVectorsHash = hash
+	}
 	ids := make([]int, len(embeds))
 	for i := range ids {
 		ids[i] = i
@@ -867,6 +919,11 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		residuals:       residuals,
 		pqRefiner:       pqRef,
 		pqCodes:         pqCodes,
+		rawVectors:      rawVectorsMap,
+		rawVectorsPath:  rawVectorsPath,
+		rawVectorsHash:  rawVectorsHash,
+		rawVectorDims:   rawVectorDims,
+		rawVectorCount:  rawVectorCount,
 		avqCodes:        avqCodes, // Phase 5: AVQ codes
 		avqMean:         avqMean,  // Phase 5: AVQ mean
 		avqScale:        avqScale, // Phase 5: AVQ scale
@@ -1193,6 +1250,113 @@ func (s *Store) decodeResidualsWithFetcher(ctx context.Context, mode string, ids
 	}
 
 	return result, firstErr
+}
+
+type fusedCandidate struct {
+	id       int
+	distance float64
+}
+
+// decodeResidualsAndScore reuses the standard residual decode helper but also
+// computes squared L2 distances against the provided query components. When no
+// residual data is returned the slice is empty so callers can gracefully fall
+// back to CPU refinement.
+func (s *Store) decodeResidualsAndScore(
+	ctx context.Context,
+	mode string,
+	ids []int,
+	fetcher func([]int) ([]string, error),
+	yq, cbq, crq float32,
+	useCb, useCr bool,
+) (map[int][2]float32, []fusedCandidate, error) {
+	pairs, fetchErr := s.decodeResidualsWithFetcher(ctx, mode, ids, fetcher)
+	if len(ids) == 0 {
+		return pairs, nil, fetchErr
+	}
+
+	seen := make(map[int]struct{}, len(ids))
+	scored := make([]fusedCandidate, 0, len(ids))
+	var missingErr error
+
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+
+		dy := float64(s.indexY[id] - yq)
+		d2 := dy * dy
+		if residual, ok := pairs[id]; ok {
+			if useCb {
+				dcb := float64(residual[0] - cbq)
+				d2 += dcb * dcb
+			}
+			if useCr {
+				dcr := float64(residual[1] - crq)
+				d2 += dcr * dcr
+			}
+		} else if fetchErr == nil && missingErr == nil {
+			missingErr = fmt.Errorf("warpstore: gpu residual missing for id %d", id)
+		}
+
+		scored = append(scored, fusedCandidate{id: id, distance: d2})
+	}
+
+	return pairs, scored, errors.Join(fetchErr, missingErr)
+}
+
+func (s *Store) fusedQuantisedScore(ids []int, yq, cbq, crq float32, useCb, useCr bool) (map[int][2]float32, []fusedCandidate, error) {
+	if s == nil || len(ids) == 0 {
+		return nil, nil, nil
+	}
+	meta := s.residualMeta
+	cbScale := meta.CbScale
+	crScale := meta.CrScale
+	quant := s.cbcrQuant
+	if len(quant) < len(s.indexY)*2 {
+		return nil, nil, fmt.Errorf("warpstore: quantised residuals unavailable (len=%d expected=%d)", len(quant), len(s.indexY)*2)
+	}
+	pairs := make(map[int][2]float32, len(ids))
+	scored := make([]fusedCandidate, 0, len(ids))
+	seen := make(map[int]struct{}, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		offset := id * 2
+		if offset+1 >= len(quant) {
+			continue
+		}
+		cbByte := quant[offset]
+		crByte := quant[offset+1]
+		var cb, cr float32
+		if useCb {
+			cb = dequantiseComponent(cbByte, cbScale)
+		}
+		if useCr {
+			cr = dequantiseComponent(crByte, crScale)
+		}
+		pairs[id] = [2]float32{cb, cr}
+		dy := float64(s.indexY[id] - yq)
+		d2 := dy * dy
+		if useCb {
+			dcb := float64(cb - cbq)
+			d2 += dcb * dcb
+		}
+		if useCr {
+			dcr := float64(cr - crq)
+			d2 += dcr * dcr
+		}
+		scored = append(scored, fusedCandidate{id: id, distance: d2})
+	}
+	return pairs, scored, nil
 }
 
 func (s *Store) fetchMemvidSegments(ids []int) ([]string, error) {
@@ -1978,6 +2142,68 @@ func (s *Store) refineWithPQ(queryVec []float32, ids []int, k int) ([]int, error
 	return selected, nil
 }
 
+func (s *Store) refineWithExact(queryVec []float32, ids []int, k int) ([]int, error) {
+	if s == nil || !s.HasRawVectors() {
+		return s.refineWithYCbCr(queryVec, ids, k)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	dims := s.rawVectorDims
+	if dims <= 0 {
+		return s.refineWithYCbCr(queryVec, ids, k)
+	}
+	if len(queryVec) < dims {
+		return nil, fmt.Errorf("warpstore: query dimension %d < raw vector dimension %d", len(queryVec), dims)
+	}
+
+	type scoredPair struct {
+		id   int
+		dist float64
+	}
+
+	scored := make([]scoredPair, 0, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= s.rawVectorCount {
+			continue
+		}
+		vec, err := s.rawVectors.Vector(id)
+		if err != nil {
+			logging.Logger.Sugar().Debugw("warpstore exact refine vector access", "id", id, "error", err)
+			continue
+		}
+		var d float64
+		for i := 0; i < dims; i++ {
+			diff := float64(queryVec[i] - vec[i])
+			d += diff * diff
+		}
+		scored = append(scored, scoredPair{id: id, dist: d})
+	}
+
+	if len(scored) == 0 {
+		return s.refineWithYCbCr(queryVec, ids, k)
+	}
+
+	sort.Slice(scored, func(i, j int) bool {
+		if scored[i].dist == scored[j].dist {
+			return scored[i].id < scored[j].id
+		}
+		return scored[i].dist < scored[j].dist
+	})
+
+	if k > len(scored) {
+		k = len(scored)
+	}
+	if k < 0 {
+		k = 0
+	}
+	result := make([]int, k)
+	for i := 0; i < k; i++ {
+		result[i] = scored[i].id
+	}
+	return result, nil
+}
+
 // RetrieveTokens searches and returns token IDs via the context tree.
 func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 	if s.tree == nil {
@@ -2346,6 +2572,12 @@ func (s *Store) Save() error {
 			s.videoHash = hash
 		}
 	}
+	if s.rawVectorsPath != "" && s.rawVectorsHash == "" {
+		hash, err := computeFileHash(s.rawVectorsPath)
+		if err == nil {
+			s.rawVectorsHash = hash
+		}
+	}
 	f, err := os.Create(s.metaPath)
 	if err != nil {
 		return err
@@ -2384,6 +2616,10 @@ func (s *Store) Save() error {
 		SegmentHash:      segmentHash,
 		ResidualCodec:    s.residualCodec,
 		DocMetadata:      s.docMetadata,
+		RawVectorsPath:   s.rawVectorsPath,
+		RawVectorsHash:   s.rawVectorsHash,
+		RawVectorCount:   s.rawVectorCount,
+		RawVectorDims:    s.rawVectorDims,
 	}
 	if s.pqRefiner != nil && len(s.pqCodes) == len(s.indexY) && len(s.pqCodes) > 0 {
 		codes := make([][]uint8, len(s.pqCodes))
@@ -2489,6 +2725,10 @@ func Load(path string) (*Store, error) {
 		yIndexWindow:     ds.YIndexWindow,
 		residualCodec:    ds.ResidualCodec,
 		docMetadata:      ds.DocMetadata,
+		rawVectorsPath:   ds.RawVectorsPath,
+		rawVectorsHash:   ds.RawVectorsHash,
+		rawVectorCount:   ds.RawVectorCount,
+		rawVectorDims:    ds.RawVectorDims,
 	}
 	s.cfg = LoadConfig()
 	s.nvjpegFused = s.cfg != nil && s.cfg.EnableNVJPEGFused
@@ -2536,6 +2776,25 @@ func Load(path string) (*Store, error) {
 	s.SetEnergyProfile(s.cfg.Energy)
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
+	}
+	if s.rawVectorsPath != "" && s.rawVectorCount > 0 && s.rawVectorDims > 0 {
+		if s.rawVectorsHash != "" {
+			if hash, err := computeFileHash(s.rawVectorsPath); err != nil {
+				return nil, fmt.Errorf("warpstore: raw vector hash compute failed: %w", err)
+			} else if hash != s.rawVectorsHash {
+				return nil, fmt.Errorf("warpstore: raw vector hash mismatch for %s", s.rawVectorsPath)
+			}
+		}
+		mapped, err := openMappedRawVectors(s.rawVectorsPath, s.rawVectorCount, s.rawVectorDims)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("warpstore: raw vectors unavailable", "path", s.rawVectorsPath, "error", err)
+			s.rawVectorsPath = ""
+			s.rawVectorsHash = ""
+			s.rawVectorCount = 0
+			s.rawVectorDims = 0
+		} else {
+			s.rawVectors = mapped
+		}
 	}
 	if len(ds.Cbcr) == len(ds.IndexY) && len(ds.Cbcr) > 0 {
 		s.cbcrLocal = ds.Cbcr
@@ -2715,6 +2974,14 @@ func (s *Store) HasAVQ() bool {
 	s.avqMu.RLock()
 	defer s.avqMu.RUnlock()
 	return len(s.avqCodes) > 0 && len(s.avqMean) > 0 && len(s.avqScale) > 0
+}
+
+// HasRawVectors reports whether full-precision embeddings were persisted alongside the store.
+func (s *Store) HasRawVectors() bool {
+	if s == nil || s.rawVectors == nil {
+		return false
+	}
+	return s.rawVectorCount > 0 && s.rawVectorDims > 0
 }
 
 func (s *Store) ensureStrategies() {

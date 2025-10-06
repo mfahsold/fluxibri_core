@@ -1,10 +1,12 @@
 ---
 title: "Warp-Core Quick Wins Implementation Guide"
-summary: Detailed implementation steps for low-effort, high-impact optimizations
-updated: 2025-10-02
+summary: Archived quick-win checklist; optimizations shipped and tracked in CHANGELOG (OPT-01..03)
+updated: 2025-10-06
 ---
 
 # Warp-Core Quick Wins Implementation Guide
+
+> **Archived 2025-10-06**: OPT-01/02/03 landed (see CHANGELOG and relevant Phase 2 summaries). Retained for historical implementation details only.
 
 This document provides **step-by-step implementation guides** for the three Quick Win optimizations identified in the Modular Optimization Plan. These are **low-effort, high-impact** changes that can be completed in Week 3.
 

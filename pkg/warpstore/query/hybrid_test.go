@@ -294,6 +294,9 @@ func TestSelectStrategy(t *testing.T) {
 		k              int
 		profile        energy.Profile
 		hasPQ          bool
+		hasAVQ         bool
+		hasExact       bool
+		mode           string
 		expected       RefineStrategy
 	}{
 		{
@@ -344,11 +347,30 @@ func TestSelectStrategy(t *testing.T) {
 			hasPQ:          true,
 			expected:       StrategyHybrid,
 		},
+		{
+			name:           "Exact preferred for small candidate set",
+			candidateCount: 32,
+			k:              8,
+			profile:        energy.NewProfile(energy.Balanced),
+			hasPQ:          true,
+			hasExact:       true,
+			expected:       StrategyExact,
+		},
+		{
+			name:           "Exact forced via mode",
+			candidateCount: 500,
+			k:              50,
+			profile:        energy.NewProfile(energy.Balanced),
+			hasPQ:          true,
+			hasExact:       true,
+			mode:           "exact",
+			expected:       StrategyExact,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.profile, tt.hasPQ, false) // hasAVQ=false for these tests
+			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.profile, tt.hasPQ, tt.hasAVQ, tt.hasExact, tt.mode)
 			if strategy != tt.expected {
 				t.Errorf("expected strategy %v, got %v", tt.expected, strategy)
 			}

@@ -47,6 +47,8 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	require.NoError(t, os.Chtimes("dummy.go", old, old))
 	newer := time.Now().Add(-time.Minute)
 	require.NoError(t, os.Chtimes(binPath, newer, newer))
+	absBinPath, err := filepath.Abs(binPath)
+	require.NoError(t, err)
 
 	t.Setenv("FLUXIBRI_BACKEND", "llama")
 	t.Setenv("CTX_STORE", "redissearch")
@@ -67,7 +69,7 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 			return exec.Command("bash", "-lc", fmt.Sprintf("cat <<'EOF'\n%s\nEOF", goListJSON))
 		case name == "go" && len(args) > 2 && args[0] == "list" && args[1] == "-json" && args[2] == "-deps":
 			return exec.Command("bash", "-lc", "true")
-		case name == binPath:
+		case name == binPath || name == absBinPath:
 			return exec.Command("true")
 		default:
 			t.Fatalf("unexpected command: %s %v", name, args)
@@ -111,6 +113,8 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 	old := time.Now().Add(-2 * time.Minute)
 	require.NoError(t, os.Chtimes(binPath, old, old))
 	require.NoError(t, os.Chtimes("dummy.go", time.Now(), time.Now()))
+	absBinPath, err := filepath.Abs(binPath)
+	require.NoError(t, err)
 
 	var calls []string
 	oldExec := execCommand
@@ -125,7 +129,7 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 		case name == "go" && len(args) > 0 && args[0] == "build":
 			script := fmt.Sprintf("mkdir -p %s && printf '#!/bin/sh\nexit 0\n' > %s && chmod +x %s", filepath.Dir(binPath), binPath, binPath)
 			return exec.Command("bash", "-lc", script)
-		case name == binPath:
+		case name == binPath || name == absBinPath:
 			return exec.Command("true")
 		default:
 			t.Fatalf("unexpected command: %s %v", name, args)

@@ -1,10 +1,12 @@
 ---
 title: "Warp-Core Modular Architecture & Performance Optimization Plan"
-summary: Comprehensive refactoring and optimization strategy for Warp-Core v2.5
-updated: 2025-10-02
+summary: Archived refactoring roadmap for Warp-Core v2.5 (superseded by shipped Phase 3/4/5 summaries)
+updated: 2025-10-06
 ---
 
 # Warp-Core Modular Architecture & Performance Optimization Plan
+
+> **Archived 2025-10-06**: All actionable items landed (see `docs/optimization/Phase_3_Complete_Summary.md`, `docs/optimization/Phase_4_Complete_Summary.md`, and `docs/optimization/Phase_5_Implementation_Summary.md`). This plan remains for historical context only.
 
 ## Executive Summary
 

@@ -111,7 +111,7 @@ func (c *llmCorrector) Correct(ctx context.Context, job Job, result Result) (Res
 	promptText := promptBuilder.String()
 
 	var buf strings.Builder
-	err := c.svc.Generate(promptText, llm_service.GenerateOptions{MaxTokens: c.maxTokens}, func(tok string) bool {
+	err := c.svc.Generate(ctx, promptText, llm_service.GenerateOptions{MaxTokens: c.maxTokens}, func(tok string) bool {
 		if ctx.Err() != nil {
 			return false
 		}

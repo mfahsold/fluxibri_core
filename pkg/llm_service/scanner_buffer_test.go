@@ -5,6 +5,7 @@
 package llm_service
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -34,7 +35,7 @@ func TestVLLMScannerLongLine(t *testing.T) {
 
 	v := NewVLLM("http://example.com").(*vllmService)
 	called := false
-	if err := v.Generate("hi", GenerateOptions{}, func(tok string) bool {
+	if err := v.Generate(context.Background(), "hi", GenerateOptions{}, func(tok string) bool {
 		called = true
 		if tok != longText {
 			t.Errorf("unexpected token length %d", len(tok))

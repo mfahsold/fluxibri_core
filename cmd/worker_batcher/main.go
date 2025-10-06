@@ -127,7 +127,7 @@ func (w *worker) dequeueBatch(ctx context.Context) ([]job, []string, error) {
 	return jobs, ids, nil
 }
 
-func (w *worker) generateBatch(prompts []string) ([]string, error) {
+func (w *worker) generateBatch(ctx context.Context, prompts []string) ([]string, error) {
 	if bs, ok := w.svc.(interface {
 		GenerateBatch([]string, int) ([]string, error)
 	}); ok {
@@ -136,7 +136,7 @@ func (w *worker) generateBatch(prompts []string) ([]string, error) {
 	outs := make([]string, len(prompts))
 	for i, p := range prompts {
 		var parts []string
-		err := w.svc.Generate(p, llmservice.GenerateOptions{Threads: w.threads}, func(tok string) bool {
+		err := w.svc.Generate(ctx, p, llmservice.GenerateOptions{Threads: w.threads}, func(tok string) bool {
 			parts = append(parts, tok)
 			return true
 		})
@@ -174,7 +174,7 @@ func (w *worker) handleBatch(ctx context.Context, jobs []job) {
 	if len(prompts) == 0 {
 		return
 	}
-	outs, err := w.generateBatch(prompts)
+	outs, err := w.generateBatch(ctx, prompts)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("generate: %v", err)
 		return

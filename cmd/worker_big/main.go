@@ -343,7 +343,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		Temperature: j.Temperature,
 		Role:        j.Role,
 	}
-	err := l.Generate(prompt, opts, func(tok string) bool {
+	err := l.Generate(ctx, prompt, opts, func(tok string) bool {
 		if ctx.Err() != nil {
 			return false
 		}

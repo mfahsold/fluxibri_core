@@ -32,6 +32,7 @@ GitHub
 - **LLM orchestration** – Multiple on-premise LLM instances (including mixture-of-experts) distribute inference across CPUs and GPUs. Advanced scheduling (inspired by APEX parallelism) allows simultaneous CPU-GPU execution to boost efficiency
 GitHub
 .
+  - **Worker Cascade Routing (NEW - Q4 2025)** – Inspired by FrugalGPT (arXiv:2305.05176), queries are routed through a 3-tier cascade (micro → small → big) based on complexity analysis. Simple queries (FAQs, definitions) go to micro workers (10s timeout), medium queries (summaries, explanations) use small workers (30s timeout), and complex queries (generation, analysis) route directly to big workers (180s timeout). Confidence-based escalation (thresholds 0.7/0.85) allows partial answers to be refined by larger models when needed. This reduces average latency by 40-60% and cuts energy consumption by routing 70%+ of queries to smaller, faster workers. Real-time status streaming via Redis PubSub gives users visibility into tier selection, confidence scores, and escalation decisions.
 - **Memory hygiene** – Reclaim idle llama.cpp weights and KV cache pages via `madvise`/page trimming, recording RSS deltas in worker telemetry so solar nodes understand reclaimed headroom before scaling. These trims keep the MVP within its energy envelope while larger models warm up.
 - **RAG engine (Warp-Core retrieval)** – A local Retrieval-Augmented Generation engine using the custom Warp-Core vector store. It employs YCbCr-compressed embeddings, a √N tree index, and can hybridize with traditional search (BM25 + FAISS) for precision
 GitHub
@@ -50,10 +51,13 @@ Focus Mode adds sentence-level ranking plus contrastive exemplar snippets so the
 - **Session continuity** – Chat APIs and the CLI now persist `conversation_id` context in Redis and Warp-Core, with short-lived session caches powering Focus Mode follow-ups. Session telemetry feeds Honey Badger so we can budget longer conversations without overcommitting memory.
 
 - **Operational telemetry** – HealthDash and Flight Recorder must expose lightweight dashboards, while the future FluxShare network keeps peer discovery resilient without central servers.
+  - **Real-time Status Streaming (NEW - Q4 2025)** – Redis PubSub-based status system (`status:<job_id>` channels) provides live progress updates for CLI users. The status HUD displays worker tier selection, cascade routing decisions (complexity analysis, confidence scores, escalation events), Warp-Core retrieval progress (MP4 decode, vector search, fallback chains), latent reasoning activity (Perceiver inference, CoT steering), and token generation metrics (rate tps, elapsed time). Users see exactly what the system is doing at each pipeline stage instead of waiting in silence for timeouts. Event types: `CASCADE_START`, `CASCADE_ATTEMPT`, `CASCADE_CONFIDENCE`, `CASCADE_ESCALATE`, `WARP_SEARCH_START`, `WARP_MP4_DECODE`, `LATENT_COT_THINKING`, `PROGRESS`, `COMPLETED`. HUD renders as compact one-line updates (interactive TTY) or multi-line logs (non-interactive/scripts).
 - **Out-of-scope (early releases)** – A comprehensive graphical UI remains out of scope initially; onboarding flows and tutorials stay focused on CLI/TUI. Cloud-hosted multi-tenant services are explicitly excluded – the platform focuses on local installation and execution
 GitHub
 .
 ### Near-term roadmap (Q4 2025 – Q1 2026)
+- **Deploy Worker Cascade MVP** – Complete Phase 1 (cascade status visibility) and validate 40-60% latency reduction on simple/medium queries. Target: 70%+ queries handled by micro/small tiers, <10% escalation rate to big tier.
+- **Status Streaming Rollout** – Extend status events to Warp-Core (MP4 decode, vector search) and Latent Reasoning (Perceiver, CoT steering). Target: Full pipeline visibility with <5ms event publishing overhead.
 - Default Focus Mode sentence packs once telemetry shows recall parity; add guardrails that fall back when energy caps tighten.
 - Land the web research MVP (Brave primary, SearxNG fallback) and expose `web.research` as a planner tool with robust citation blocks.
 - Graduate the prompt pre-processor into planner default, including contrastive exemplars and latency budgets surfaced to Honey Badger.
