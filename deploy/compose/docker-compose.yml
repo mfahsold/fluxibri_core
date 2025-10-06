@@ -21,32 +21,120 @@ services:
     networks:
       - fluxibri_net
 
-  # llama_server:
-  #   profiles: ["controller", "single"]
-  #   # NOTE: Official llama.cpp Docker images don't support ARM64 architecture.
-  #   # For ARM64 systems: Run llama-server locally (see docs/technical/guides/ARM64_LlamaServer_Setup.md)
-  #   # Build locally: cd third_party/llama.cpp/build/arm64 && ./bin/llama-server -m ~/fluxibri-models/...
-  #   # Or use AMD64 image with QEMU emulation (slow): ghcr.io/ggml-org/llama.cpp:server
-  #   # x86_64 with NVIDIA GPU: ghcr.io/ggml-org/llama.cpp:server-cuda
-  #   image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
-  #   volumes:
-  #     - ${MODEL_CACHE:-./models}:/models
-  #   environment:
-  #     - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
-  #     - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
-  #     - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
-  #     - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
-  #   # Default model falls back to a tiny Gemma variant if LLAMA_SERVER_MODEL is not set
-  #   command: -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf} --host 0.0.0.0 --port 8080
-  #   # Host port is configurable to avoid clashes on busy systems
-  #   # Set LLAMA_SERVER_HOST_PORT in the environment or .env
-  #   ports:
-  #     - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 5
+  llama_server:
+    profiles: ["llm", "single"]
+    # Use fluxibri-base image which has llama-server binary installed
+    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    container_name: llama_server
+    # Run native llama-server binary with embedding support
+    command: >
+      bash -c "
+      if [ -f /usr/local/bin/llama-server ]; then
+        /usr/local/bin/llama-server 
+          -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
+          --host 0.0.0.0
+          --port 8080
+          --embedding
+          --ctx-size 4096
+          --n-gpu-layers 0
+      else
+        echo 'llama-server binary not found! Build it with: scripts/setup_llama_cpp.sh' && exit 1
+      fi
+      "
+    volumes:
+      - ${MODEL_CACHE:-./models}:/models
+    environment:
+      - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
+      - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
+      - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
+      - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
+    ports:
+      - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - fluxibri_net
+
+  # Embedding gRPC server - provides embeddings for Warp-Core and worker_pico
+  embed_server:
+    profiles: ["embedding", "single"]
+    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    container_name: embed_server
+    build:
+      context: ../..
+      dockerfile: infra/docker/base/Dockerfile
+      target: base
+    command: >
+      bash -c "
+      if [ -f /usr/local/bin/embed_server ]; then
+        /usr/local/bin/embed_server
+          --addr 0.0.0.0:8125
+          --insecure
+          --model ${EMBED_ONNX_MODEL:-}
+      else
+        echo 'embed_server binary not found! Build it with: go build -tags embed_grpc,onnx ./cmd/embed_server' && exit 1
+      fi
+      "
+    volumes:
+      - ${MODEL_CACHE:-./models}:/models
+    environment:
+      - EMBED_ONNX_MODEL=${EMBED_ONNX_MODEL:-}
+      - FLUXIBRI_BACKEND=${FLUXIBRI_BACKEND:-llama-server}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+    depends_on:
+      llama_server:
+        condition: service_healthy
+    ports:
+      - "8125:8125"
+    healthcheck:
+      test: ["CMD", "/bin/grpc_health_probe", "-addr=:8125"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fluxibri_net
+
+  # worker_pico - Ultra-low latency latent space operations
+  worker_pico:
+    profiles: ["workers", "single"]
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_pico:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/worker_pico/Dockerfile
+      args:
+        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    container_name: worker_pico
+    command: ["--insecure"]
+    env_file:
+      - ../../.env
+    environment:
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - ORCHESTRATOR_HOST=orchestrator
+      - ORCHESTRATOR_GRPC_PORT=9000
+      - RETRIEVER_ADDR=retriever:9001
+      - EMBED_GRPC_ADDR=embed_server:8125
+      - EMBED_INSECURE=1
+      - LATENT_PANEL_SIZE=64
+      - LATENT_VECTOR_DIM=256
+      - JOB_QUEUE_PICO=${JOB_QUEUE_PICO:-jobs.pico}
+      - WORKER_INSECURE=1
+    depends_on:
+      redis:
+        condition: service_healthy
+      orchestrator:
+        condition: service_healthy
+      retriever:
+        condition: service_healthy
+      embed_server:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   model-server:
     profiles: ["demo"]

@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research tracks and backlog candidates for upcoming Fluxibri iterations.
-updated: 2025-10-05
+updated: 2025-10-07
 ---
 
 *A curious hummingbird peers toward new horizons.*
@@ -22,6 +22,7 @@ updated: 2025-10-05
 - Prompt Orchestration: Stand up a planner → retriever → generator preprocessor that injects task-specific exemplars, format guards, and token budgets before dispatch, auto-selecting chain-of-thought vs. concise modes per use case (2025-09-28 response-quality analysis).
 - Retrieval Focus Mode: Extend Warp-Core to sentence-level ranking, bundle contrastive exemplar snippets, and schedule PCA refits/summariser passes so the knowledge base favours precision over volume (2025-09-28 response-quality analysis).
 - Latent Space Thinking: Pilot latent reasoning modules (activation steering, CCoT, HRM) that operate on Warp-Core embeddings first, keeping textual output as a final surfacing step. Document planner heuristics for routing, latent self-evaluation metrics, and success criteria shared with the PRD/backlog.
+- Warp-Core Auto-Rebuild: Hook `StreamingPCA.ShouldSuggestRebuild` into Honey Badger so a sustained drop in Y variance (≥ 15 min) files a “retrain Warp-Core” action, links to the rebuild runbook, and optionally enqueues the background ingest job.
 - Self-Critique & Energy Balancing: Activate self-critique or DRAGIN retrieval loops only when uncertainty metrics exceed thresholds and energy budgets allow the extra passes.
 - FP8 Field Trials: Stage Llama 3 70B and sibling models on H100/MI300X with FP8 quantisation, replicate the ~0.39 J/token benchmarks, and feed the numbers into ENERGY_MODE heuristics before rollout ([llm-tracker.info]).
  - Speculative Decoding: Integrate draft‑model / multi‑token prediction (MTP) paths for `llama.cpp` and vLLM; measure latency/quality trade‑offs per hardware tier; gate behind a feature flag.
