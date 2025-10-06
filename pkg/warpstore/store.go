@@ -1724,62 +1724,22 @@ func (s *Store) refineWithYCbCr(queryVec []float32, ids []int, k int) ([]int, er
 	return out, nil
 }
 
-func (s *Store) refineWithPQ(query []float32, ids []int, k int) ([]int, error) {
+func (s *Store) refineWithPQ(queryVec []float32, ids []int, k int) ([]int, error) {
 	if s == nil || s.pqRefiner == nil {
 		return nil, fmt.Errorf("warpstore: pq refinement unavailable")
 	}
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	tables, err := s.pqRefiner.distanceTables(query)
+	tables, err := s.pqRefiner.distanceTables(queryVec)
 	if err != nil {
 		return nil, err
 	}
-	type pair struct {
-		id   int
-		dist float32
+	selected, err := query.RankCandidatesByPQ(ids, s.pqCodes, tables, s.pqRefiner.m, k)
+	if err != nil {
+		return nil, err
 	}
-	scored := make([]pair, 0, len(ids))
-	for _, id := range ids {
-		if id < 0 || id >= len(s.pqCodes) {
-			continue
-		}
-		codes := s.pqCodes[id]
-		if len(codes) != s.pqRefiner.m {
-			continue
-		}
-		var dist float32
-		valid := true
-		for i := 0; i < s.pqRefiner.m; i++ {
-			centroid := int(codes[i])
-			if centroid < 0 || centroid >= len(tables[i]) {
-				valid = false
-				break
-			}
-			dist += tables[i][centroid]
-		}
-		if !valid {
-			continue
-		}
-		scored = append(scored, pair{id: id, dist: dist})
-	}
-	if len(scored) == 0 {
-		return nil, fmt.Errorf("warpstore: no pq candidates")
-	}
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].dist == scored[j].dist {
-			return scored[i].id < scored[j].id
-		}
-		return scored[i].dist < scored[j].dist
-	})
-	if k > len(scored) {
-		k = len(scored)
-	}
-	result := make([]int, k)
-	for i := 0; i < k; i++ {
-		result[i] = scored[i].id
-	}
-	return result, nil
+	return selected, nil
 }
 
 // RetrieveTokens searches and returns token IDs via the context tree.

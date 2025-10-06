@@ -680,6 +680,19 @@ FLUXIBRI_PID_DIR=/var/run/fluxibri
 
 ---
 
+### Configuration visibility
+
+- Use `fluxibri env-info --json` when collecting diagnostics. The command masks
+  sensitive values; avoid copying raw environment dumps into tickets.
+- Long-running processes should prefer `config.Bind` + struct validation to
+  expose configuration state safely. If additional redaction is required, add
+  masking logic before dumping structs to logs.
+- Future secrets integrations will follow the precedence documented in
+  `Config_Migration_Strategy.md`. When that lands, ensure any new shutdown
+  or debugging runbooks keep secrets out of TTY output.
+
+---
+
 ## 7. Related Documentation
 
 - **Orchestrator Shutdown**: `cmd/orchestrator/main.go` lines 240-265

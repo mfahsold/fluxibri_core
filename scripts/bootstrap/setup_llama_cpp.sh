@@ -405,6 +405,31 @@ build_arch() {
     CMAKE_FLAGS+=( -DGGML_VULKAN=OFF )
   fi
 
+  # ── OpenCL GPU support (Adreno optimizations) ───────────────────────────────
+  local opencl_available=0
+  if [[ -f /usr/lib/aarch64-linux-gnu/libOpenCL.so.1 ]] || [[ -f /usr/lib/x86_64-linux-gnu/libOpenCL.so.1 ]]; then
+    echo "▶ OpenCL library detected" >&2
+    opencl_available=1
+  elif [[ -d /usr/include/CL ]]; then
+    echo "▶ OpenCL headers detected" >&2
+    opencl_available=1
+  elif command -v clinfo >/dev/null 2>&1; then
+    echo "▶ OpenCL detected (clinfo found)" >&2
+    opencl_available=1
+  fi
+
+  if (( opencl_available )); then
+    echo "▶ Enabling OpenCL GPU acceleration (Adreno-optimized kernels)" >&2
+    CMAKE_FLAGS+=(
+      -DGGML_OPENCL=ON
+      -DGGML_OPENCL_USE_ADRENO_KERNELS=ON  # Enable Adreno-specific optimizations (PR #15732, #14809, #14841)
+      -DGGML_OPENCL_PROFILING=OFF          # Disable profiling overhead in production
+      -DGGML_OPENCL_EMBED_KERNELS=ON       # Embed OpenCL kernels for faster startup
+    )
+  else
+    CMAKE_FLAGS+=( -DGGML_OPENCL=OFF )
+  fi
+
   if (( enableLTO )); then
     CMAKE_FLAGS+=(
       -DGGML_LTO=ON
@@ -496,12 +521,13 @@ build_arch() {
   fi
   copy_if_different "$src" "$build_dir/libllama.a"
   copy_if_different "$src" "$install_dir/lib/libllama.a"
-  # copy ggml archives (ggml/src/ or ggml/lib/) + Vulkan backend
-  for l in libggml-cpu.a libggml.a libggml-base.a libggml-vulkan.a; do
+  # copy ggml archives (ggml/src/ or ggml/lib/) + Vulkan/OpenCL backends
+  for l in libggml-cpu.a libggml.a libggml-base.a libggml-vulkan.a libggml-opencl.a; do
     f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
     f2="$LLAMA_DIR/build/$arch/ggml/$l"
     f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
     f4="$LLAMA_DIR/build/$arch/ggml/src/ggml-vulkan/$l"  # Vulkan subdirectory
+    f5="$LLAMA_DIR/build/$arch/ggml/src/ggml-opencl/$l"  # OpenCL subdirectory
     if [[ -f "$f1" ]]; then
       copy_if_different "$f1" "$build_dir/$l"
       copy_if_different "$f1" "$install_dir/lib/$l"
@@ -514,12 +540,19 @@ build_arch() {
     elif [[ -f "$f4" ]]; then
       copy_if_different "$f4" "$build_dir/$l"
       copy_if_different "$f4" "$install_dir/lib/$l"
+    elif [[ -f "$f5" ]]; then
+      copy_if_different "$f5" "$build_dir/$l"
+      copy_if_different "$f5" "$install_dir/lib/$l"
     elif [[ "$l" == "libggml-vulkan.a" ]]; then
       # Vulkan is optional - skip if not built
       echo "ℹ️  Vulkan backend not built - skipping $l" >&2
       continue
+    elif [[ "$l" == "libggml-opencl.a" ]]; then
+      # OpenCL is optional - skip if not built
+      echo "ℹ️  OpenCL backend not built - skipping $l" >&2
+      continue
     else
-      echo "✗ $l not found. Checked: $f1, $f2, $f3, $f4" >&2
+      echo "✗ $l not found. Checked: $f1, $f2, $f3, $f4, $f5" >&2
     so="${l%.a}.so"
     if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
       copy_if_different "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
@@ -573,6 +606,10 @@ for a in "${ARCHES[@]}"; do
     if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]] || [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.so" ]]; then
       ld_flags+=" -lggml-vulkan -lvulkan"
     fi
+    # Add OpenCL if available
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-opencl.a" ]] || [[ -f "${BUILD_ROOT}/${a}/libggml-opencl.so" ]]; then
+      ld_flags+=" -lggml-opencl -lOpenCL"
+    fi
     ld_flags+=" -lcurl -lm -lpthread"
   else
     # Static linking: C++ stdlib first, then our libs, then system libs
@@ -582,10 +619,18 @@ for a in "${ARCHES[@]}"; do
     if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
       ld_flags+=" -l:libggml-vulkan.a"
     fi
+    # Add OpenCL if available (within the group to resolve circular deps)
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-opencl.a" ]]; then
+      ld_flags+=" -l:libggml-opencl.a"
+    fi
     ld_flags+=" -Wl,--end-group"
     # Vulkan system library (outside the group)
     if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
       ld_flags+=" -lvulkan"
+    fi
+    # OpenCL system library (outside the group)
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-opencl.a" ]]; then
+      ld_flags+=" -lOpenCL"
     fi
     ld_flags+=" -lcurl -lm -lpthread"
   fi
@@ -628,6 +673,10 @@ echo "#   # go build will call pkg-config via cgo"
   # Add Vulkan library if it exists
   if [[ -f "$dir/libggml-vulkan.a" ]]; then
     libs+=(libggml-vulkan.a)
+  fi
+  # Add OpenCL library if it exists
+  if [[ -f "$dir/libggml-opencl.a" ]]; then
+    libs+=(libggml-opencl.a)
   fi
   if (( SHARED )); then
     libs+=(libllama.so libggml-cpu.so libggml.so libggml-base.so)

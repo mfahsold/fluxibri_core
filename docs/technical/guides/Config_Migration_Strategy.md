@@ -1,7 +1,7 @@
 ---
 title: "Config Migration Strategy"
 summary: Consolidate environment variable handling to Viper best practices
-updated: 2025-10-05
+updated: 2025-10-07
 ---
 
 ## Config Migration Strategy
@@ -41,7 +41,55 @@ enabled := viper.GetBool("WEB_RESEARCH_ENABLED")
 
 // ❌ BAD: Direct os.Getenv bypasses Viper
 port := os.Getenv("REDIS_PORT")  // Loses defaults, type safety
+# Find all os.Getenv usage
+rg 'os\\.Getenv\\("(\\w+)"\)' --type go -g '!vendor' -g '!third_party'
+
+# Semi-automated replacement (review each!)
+sd 'os\\.Getenv\\("(\\w+)"\)' 'viper.GetString("$1")' file.go
 ```
+
+### Phase 3: Structured Binding & Validation (Week 3)
+
+- Introduce `config.Bind(prefix, target)` so packages can decode namespaced
+  settings into typed structs. This unlocks validation via methods such as
+  `Validate()` or `go-playground/validator` without sprinkling manual parsing
+  code. See `pkg/config/bind.go` and the accompanying tests for the reference
+  implementation.
+- Update new binaries to bind their configuration into structs before use.
+  Example:
+
+  ```go
+  type WorkerConfig struct {
+      Threads int    `mapstructure:"threads"`
+      Queue   string `mapstructure:"queue"`
+  }
+
+  var cfg WorkerConfig
+  if err := config.Bind("worker", &cfg); err != nil {
+      return err
+  }
+  if err := cfg.Validate(); err != nil {
+      return err
+  }
+  ```
+
+- Document the pattern in `Environment.md` and encourage unit tests that cover
+  validation errors.
+
+### Future Phase: Secrets Integration (post-MVP)
+
+We do not manage production secrets yet, but the architecture is ready for it.
+Next steps once a secrets manager is chosen (Vault, AWS Secrets Manager, etc.):
+
+1. Extend `config.LoadAll()` with an optional secrets fetch step that overrides
+   Viper settings (Secrets → env → `.env.local` → `.env` → defaults).
+2. Ensure services refresh secrets periodically (`config.LoadAll()` already
+   supports re-entry) and expose health/readiness checks that validate required
+   keys.
+3. Mask secret-backed values in diagnostics (`fluxibri env-info --json`, log
+   lines, panic output).
+4. Publish runbooks describing rotation cadence, auditing, and incident
+   response based on the Google SRE Workbook (2020) recommendations.
 
 **Initialization Pattern:**
 ```go

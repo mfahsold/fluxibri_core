@@ -37,7 +37,6 @@ services:
         -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}
         -mg ${LLAMA_ARG_MAIN_GPU:-0}
         -sm ${LLAMA_ARG_SPLIT_MODE:-none}
-        --log-format json
         --verbose
     volumes:
       - ${MODEL_CACHE:-./models}:/models
