@@ -23,6 +23,7 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	th "github.com/mfahsold/fluxibri_core/tests/testhelpers"
 	"github.com/redis/go-redis/v9"
+	viper "github.com/spf13/viper"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
@@ -68,6 +69,16 @@ func (stubService) Generate(string, llmservice.GenerateOptions, func(string) boo
 }
 func (stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (stubService) Close() error                    { return nil }
+
+func init() {
+	viper.AutomaticEnv()
+	if os.Getenv("BIG_MODEL_PATH") == "" {
+		_ = os.Setenv("BIG_MODEL_PATH", "dummy")
+	}
+	if os.Getenv("NO_DOTENV") == "" {
+		_ = os.Setenv("NO_DOTENV", "1")
+	}
+}
 
 func TestRunCancelled(t *testing.T) {
 	th.UseTestMetrics(t)
@@ -196,6 +207,8 @@ func TestAutoClaim(t *testing.T) {
 
 func TestRunERequiresTLS(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
+	t.Setenv("BIG_MODEL_PATH", "dummy")
+	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("TLS_CERT", "")
 	t.Setenv("TLS_KEY", "")
 	t.Setenv("CA_CERT", "")
@@ -262,7 +275,7 @@ func TestPrometheusAddrLogged(t *testing.T) {
 }
 
 func TestLoadConfigThreadsFallback(t *testing.T) {
-	t.Setenv("ENERGY_MODE", "")
+	t.Setenv("ENERGY_MODE", "performance")
 	t.Setenv("WORKER_THREADS", "")
 	cfg := loadConfig()
 	if cfg.threads != runtime.NumCPU() {
@@ -270,6 +283,7 @@ func TestLoadConfigThreadsFallback(t *testing.T) {
 	}
 
 	t.Setenv("WORKER_THREADS", "5")
+	t.Setenv("ENERGY_MODE", "")
 	cfg = loadConfig()
 	if cfg.threads != 5 {
 		t.Fatalf("threads override: want 5 got %d", cfg.threads)

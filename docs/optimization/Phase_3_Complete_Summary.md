@@ -598,7 +598,7 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
     if s.ivfIndex != nil {
         yq, cbq, crq := s.projectComponents(query)
         compressedQuery := []float32{yq, cbq, crq}
-        candidates, _ := s.ivfIndex.Search(compressedQuery, k, multiplier)
+        candidates, _ := s.ivfIndex.Search(compressedQuery, k, multiplier, 0)
         return s.Refine(query, candidates, k)
     }
     // Fallback logic
@@ -622,7 +622,7 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
     if s.queryPlanner.ShouldUseIVF() && s.ivfIndex != nil {
         compressedQuery := []float32{yq, cbq, crq}
         candidateCount := s.queryPlanner.CandidateCount(k)
-        candidates, _ = s.ivfIndex.Search(compressedQuery, k, candidateCount)
+        candidates, _ = s.ivfIndex.Search(compressedQuery, k, candidateCount, 0)
     } else {
         candidateCount := s.queryPlanner.CandidateCount(k)
         candidates = s.yIndexModule.Search(yq, candidateCount)

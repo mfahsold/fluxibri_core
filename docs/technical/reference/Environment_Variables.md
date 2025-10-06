@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-07
+updated: 2025-10-06
 ---
 
 # Environment Variable Reference
@@ -138,6 +138,10 @@ WARP_REFINEMENT_MULT=2             # Candidate inflation multiplier for vector r
 
 # Adaptive Tau & Energy Management
 WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
+WARP_PCA_AUTOREBUILD=false         # Enable streaming PCA monitor to log rebuild suggestions
+WARP_PCA_CHECK_SECONDS=60          # Poll interval for PCA variance checks (seconds)
+WARP_PCA_MIN_MINUTES=15            # Minutes variance must stay below floor before signalling
+WARP_PCA_COOLDOWN_MINUTES=180      # Cooldown before re-emitting rebuild suggestion (minutes)
 WARP_TAU_ALPHA=0.3                 # Smoothing factor for tau updates (0.0-1.0)
 WARP_TAU_FLOOR=0.12                # Minimum refinement threshold
 WARP_TAU_CEILING=0.8               # Maximum refinement threshold

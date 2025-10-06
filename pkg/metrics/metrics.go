@@ -268,6 +268,23 @@ var (
 		Name: "warp_tau_adjust_total",
 		Help: "Count of adaptive tau adjustments grouped by energy mode and direction",
 	}, []string{"energy_mode", "direction"})
+	WarpPCASuggestedRebuilds = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_pca_rebuild_suggestions_total",
+		Help: "Total number of streaming PCA rebuild suggestions triggered after sustained Y variance drop",
+	})
+	WarpPCARebuilds = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_pca_rebuild_total",
+		Help: "Count of automatic PCA rebuild executions grouped by outcome",
+	}, []string{"status"})
+	WarpPCARebuildDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_pca_rebuild_seconds",
+		Help:    "Duration of automatic PCA rebuild executions",
+		Buckets: []float64{5, 10, 20, 40, 80, 160, 320},
+	})
+	WarpNVJPEGFusedCalls = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_nvjpeg_fused_calls_total",
+		Help: "Count of nvJPEG fused refine attempts grouped by status",
+	}, []string{"status"})
 
 	// Phase 4: Hybrid refinement metrics (two-stage PQ → YCbCr)
 	WarpHybridRefinePQStageDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
@@ -697,6 +714,10 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpGPURefineDuration,
 			WarpGPURefineFallbacks,
 			WarpTauAdjust,
+			WarpPCASuggestedRebuilds,
+			WarpPCARebuilds,
+			WarpPCARebuildDuration,
+			WarpNVJPEGFusedCalls,
 			WarpHybridRefinePQStageDuration,
 			WarpHybridRefineYCbCrStageDuration,
 			WarpHybridRefineTotalDuration,

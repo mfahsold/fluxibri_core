@@ -1,8 +1,9 @@
 ---
 title: "Phase 5: Three-Stage Refinement Design"
-summary: Design for PQ → AVQ → YCbCr three-stage refinement (5× speedup target)
-updated: 2025-10-03
+summary: Archived design for Phase 5 three-stage refinement cascade
+updated: 2025-10-06
 ---
+> **Archived 2025-10-06**: Three-stage PQ → AVQ → YCbCr refinement shipped. See `docs/optimization/Phase_5_Implementation_Summary.md` for the maintained specification.
 
 # Phase 5: Three-Stage Refinement Design
 

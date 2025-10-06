@@ -127,6 +127,13 @@ func (s *Store) UpdateFromBatch(newEmbeds [][]float32, alpha float64) error {
 		MaxErr: s.yIndexMaxErr,
 		Window: s.yIndexWindow,
 	})
+	vectors := make([][]float32, 0, len(approx)+len(newEmbeds))
+	vectors = append(vectors, approx...)
+	if len(newEmbeds) > 0 {
+		vectors = append(vectors, newEmbeds...)
+	}
+	s.rebuildStreamingPCAFromVectors(vectors)
+	s.startPCAMonitor()
 	return nil
 }
 

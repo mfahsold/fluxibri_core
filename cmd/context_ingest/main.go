@@ -29,6 +29,7 @@ type builderConfig struct {
 }
 
 func loadConfig() builderConfig {
+	viper.AutomaticEnv()
 	dir := viper.GetString("CTX_DOC_DIR")
 	if dir == "" {
 		dir = filepath.Join("context_builder", "documents")
@@ -167,7 +168,7 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if viper.GetString("SKIP_RS_INDEX") == "" {
+	if os.Getenv("SKIP_RS_INDEX") == "" {
 		if err := ensureRSIndex(); err != nil {
 			return err
 		}

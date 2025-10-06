@@ -87,7 +87,28 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, err
 	}
 
-	cbcrPairs, fetchErr := s.decodeResidualsWithFetcher(context.Background(), backendLabel, ids, fetcher)
+	yq, cbq, crq := s.projectComponents(query)
+
+	var (
+		cbcrPairs map[int][2]float32
+		fetchErr  error
+	)
+
+	if pairs, fusedIDs, used, fusedErr := s.tryNVJPEGFused(context.Background(), backendLabel, ids, fetcher, yq, cbq, crq, useCb, useCr, k); used {
+		if fusedErr == nil && len(fusedIDs) > 0 {
+			return fusedIDs, true, nil
+		}
+		cbcrPairs = pairs
+		fetchErr = fusedErr
+		if fusedErr != nil {
+			logging.Logger.Sugar().Warnw("warpstore nvjpeg fused path fallback", "backend", backendLabel, "error", fusedErr)
+			metrics.WarpGPURefineFallbacks.WithLabelValues("nvjpeg_fused_error").Inc()
+		}
+	}
+
+	if cbcrPairs == nil {
+		cbcrPairs, fetchErr = s.decodeResidualsWithFetcher(context.Background(), backendLabel, ids, fetcher)
+	}
 	if len(cbcrPairs) == 0 {
 		if fetchErr != nil {
 			logging.Logger.Sugar().Warnw("warpstore gpu refine fallback", "backend", backendLabel, "error", fetchErr)
@@ -106,7 +127,6 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, nil
 	}
 
-	yq, cbq, crq := s.projectComponents(query)
 	type pair struct {
 		id int
 		d  float64
@@ -153,4 +173,63 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		out[i] = scored[i].id
 	}
 	return out, true, fetchErr
+}
+
+func (s *Store) tryNVJPEGFused(ctx context.Context, backend string, ids []int, fetcher func([]int) ([]string, error), yq, cbq, crq float32, useCb, useCr bool, k int) (map[int][2]float32, []int, bool, error) {
+	if s == nil || !s.nvjpegFused {
+		return nil, nil, false, nil
+	}
+	if backend != "cuda" {
+		return nil, nil, false, nil
+	}
+	pairs, err := s.decodeResidualsWithFetcher(ctx, backend, ids, fetcher)
+	if len(pairs) == 0 {
+		if err != nil {
+			metrics.WarpNVJPEGFusedCalls.WithLabelValues("fetch_error").Inc()
+		} else {
+			metrics.WarpNVJPEGFusedCalls.WithLabelValues("fetch_empty").Inc()
+		}
+		return pairs, nil, true, err
+	}
+	type pair struct {
+		id int
+		d  float64
+	}
+	scored := make([]pair, 0, len(ids))
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		dy := float64(s.indexY[id] - yq)
+		d2 := dy * dy
+		if residual, ok := pairs[id]; ok {
+			if useCb {
+				dcb := float64(residual[0] - cbq)
+				d2 += dcb * dcb
+			}
+			if useCr {
+				dcr := float64(residual[1] - crq)
+				d2 += dcr * dcr
+			}
+		}
+		scored = append(scored, pair{id: id, d: d2})
+	}
+	if len(scored) == 0 {
+		metrics.WarpNVJPEGFusedCalls.WithLabelValues("no_candidates").Inc()
+		return pairs, nil, true, fmt.Errorf("warpstore: nvjpeg fused decode produced no candidates")
+	}
+	sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
+	if k > len(scored) {
+		k = len(scored)
+	}
+	out := make([]int, k)
+	for i := 0; i < k; i++ {
+		out[i] = scored[i].id
+	}
+	status := "success"
+	if err != nil {
+		status = "partial"
+	}
+	metrics.WarpNVJPEGFusedCalls.WithLabelValues(status).Inc()
+	return pairs, out, true, err
 }

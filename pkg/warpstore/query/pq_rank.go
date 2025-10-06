@@ -80,7 +80,11 @@ func rankCandidatesByPQ(candidateIDs []int, pqCodes [][]uint8, distanceTables []
 			continue
 		}
 
-		dist, ok := fastScanAccumulate(codes, distanceTables)
+		var cutoff float32
+		if len(h) == capLimit {
+			cutoff = h[0].dist
+		}
+		dist, ok := fastScanAccumulate(codes, distanceTables, cutoff)
 		if !ok {
 			continue
 		}

@@ -1,12 +1,13 @@
 ---
 title: "Phase 4: Hybrid Refinement Design"
-summary: Two-stage PQ → YCbCr refinement strategy for 3× performance improvement
-updated: 2025-10-03
+summary: Archived design notes for Phase 4 hybrid refinement
+updated: 2025-10-06
 ---
+> **Archived 2025-10-06**: Phase 4 hybrid refinement landed. Refer to `docs/optimization/Phase_4_Complete_Summary.md` for current behaviour; this design doc remains for historical context.
 
 # Phase 4: Hybrid Refinement Design
 
-**Status**: 🔄 **IN PROGRESS**  
+**Status**: ✅ COMPLETE  
 **Goal**: 3× faster refinement, 50% fewer GPU decodes  
 **Approach**: Two-stage PQ (cheap CPU) → YCbCr (expensive GPU)
 

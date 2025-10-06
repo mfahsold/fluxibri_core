@@ -1,5 +1,65 @@
 {
   "files": {
+    "01_unternehmensprofil.md": {
+      "name": "01_unternehmensprofil.md",
+      "size": 1350,
+      "mod_unix": 1759752349,
+      "hash": "251f001f91d1553d3f01cd8d0b03c55e67ee4bb43367ea9f6cbe17a4589b4084"
+    },
+    "02_protokoll_Q3_2024.txt": {
+      "name": "02_protokoll_Q3_2024.txt",
+      "size": 2214,
+      "mod_unix": 1759752349,
+      "hash": "3a7d4cbc1d4968c2919470c736e4303f88d832c840f4fc63f6d09c476321f3e0"
+    },
+    "03_kundenanfrage_baumarkt_mueller.txt": {
+      "name": "03_kundenanfrage_baumarkt_mueller.txt",
+      "size": 1173,
+      "mod_unix": 1759752349,
+      "hash": "ccd06e9824ae6d7b9df0cf40918f7332e0e38780086563db88ab3d35c8dab4e0"
+    },
+    "04_preisliste_2024.txt": {
+      "name": "04_preisliste_2024.txt",
+      "size": 2075,
+      "mod_unix": 1759752349,
+      "hash": "8787f21575bb770b9c7ae726601901c51e9deaddf4761104f4defbd2546e85d1"
+    },
+    "05_incident_report_lager_2024_027.txt": {
+      "name": "05_incident_report_lager_2024_027.txt",
+      "size": 3038,
+      "mod_unix": 1759752349,
+      "hash": "a9f08dae5a962a8058aa410d096223284a0f17615ee2988609612db8d6a0d14a"
+    },
+    "06_kundenliste_aktiv.csv": {
+      "name": "06_kundenliste_aktiv.csv",
+      "size": 1312,
+      "mod_unix": 1759752349,
+      "hash": "d15c0e38969987dd72b47a179007416709c7d89cf584e980d4c49b05ec5bf4a5"
+    },
+    "07_betriebshandbuch_disposition.md": {
+      "name": "07_betriebshandbuch_disposition.md",
+      "size": 4094,
+      "mod_unix": 1759752349,
+      "hash": "cedc31941eadd6e2ec81aeaf4069fc10f8f9528037374358ad7f1fbb7407e425"
+    },
+    "08_email_autoteile_schneider_vertragsverlaengerung.txt": {
+      "name": "08_email_autoteile_schneider_vertragsverlaengerung.txt",
+      "size": 1546,
+      "mod_unix": 1759752349,
+      "hash": "4aa740c0aab88727f3b092e686def124ca9d3bf9532ff08aa45cc9abf73e2c18"
+    },
+    "09_faq_haeufige_fragen.md": {
+      "name": "09_faq_haeufige_fragen.md",
+      "size": 4980,
+      "mod_unix": 1759752349,
+      "hash": "d62cca0e0b59380e4b28b621db7c48a347814c040e13b7ca13fee544666d3db0"
+    },
+    "10_mitarbeiterverzeichnis.txt": {
+      "name": "10_mitarbeiterverzeichnis.txt",
+      "size": 2395,
+      "mod_unix": 1759752349,
+      "hash": "4c73b1cb7ce8b4e69497358f73c610befe27b7ee9c23ec8e4f388a61c701ed4a"
+    },
     "2019-02-18_company_history_timeline.txt": {
       "name": "2019-02-18_company_history_timeline.txt",
       "size": 0,

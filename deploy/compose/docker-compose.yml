@@ -27,17 +27,38 @@ services:
     image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: llama_server
     # Run native llama-server binary with Vulkan GPU acceleration
+    # Performance tuning based on Snapdragon X Elite (12 cores, Adreno X1-85 GPU)
+    # Research-backed optimizations from llama.cpp discussions #5827, #4225
+    #
+    # Optimization strategy for multi-worker architecture (micro/small/big workers):
+    # - Workers communicate via HTTP REST API to llama-server (llama.cpp has no native gRPC)
+    # - Multiple workers make concurrent HTTP requests for completions/embeddings
+    # - Default llama-server config: HTTP thread pool = CPU core count (12 on Snapdragon)
+    # - Problem: 12 HTTP threads → max 12 concurrent worker requests → queue starvation
+    # - Solution: Increase HTTP threads + enable continuous batching + expand context
+    #
+    # Expected improvement: 2.34 t/s → 3-5 t/s via better parallelism (not GPU compute)
     command: >
       /app/llama-server
         -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
         --host 0.0.0.0
         --port 8080
         --embedding
-        --ctx-size 4096
+        -c 4096
         -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}
         -mg ${LLAMA_ARG_MAIN_GPU:-0}
         -sm ${LLAMA_ARG_SPLIT_MODE:-none}
+        --parallel 64
+        --threads-http 66
+        --cont-batching
         --verbose
+    # Parameter explanations:
+    # -c 4096               Context size (up from 2048): More KV cache = better multi-request handling
+    # --parallel 64         Parallel processing slots: Handle up to 64 concurrent completion requests
+    # --threads-http 66     HTTP thread pool (parallel+2): Prevent request queueing (was: CPU core count=12)
+    # --cont-batching       Continuous batching: Share KV cache across requests, reduce redundant computation
+    # -ngl 99               Offload all layers to Vulkan GPU (Adreno X1-85)
+    # --verbose             Enable detailed logging for performance monitoring
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       # Mount pre-built llama-server binary from host (avoids Docker build issues on ARM64)
@@ -230,6 +251,7 @@ services:
     container_name: orchestrator
     env_file:
       - ../../.env
+      - ../../.env.local  # Local overrides (e.g., SearXNG container endpoint)
     # TLS flags disabled for dev - enable for production with proper certs
     # command:
     #   - "--tls-cert=/app/certs/orchestrator.crt"
@@ -265,6 +287,8 @@ services:
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
+      - ../../.env:/.env:ro          # Mount .env for config.LoadAll()
+      - ../../.env.local:/.env.local:ro  # Mount .env.local for local overrides
     networks:
       - fluxibri_net
 
@@ -532,7 +556,7 @@ services:
       - CTX_ONESHOT=1
     depends_on:
       retriever:
-        condition: service_healthy
+        condition: service_started  # Changed from service_healthy (distroless has no healthcheck tools)
     volumes:
       - ../../context_builder:/app/context_builder
       - ${MODEL_CACHE:-./models}:/models

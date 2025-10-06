@@ -44,6 +44,7 @@ func TestDevUpLoadsEnv(t *testing.T) {
 	defer os.Chdir(cwd)
 
 	os.Unsetenv("REDIS_HOST")
+	t.Setenv("NO_DOTENV", "")
 	viper.Reset()
 	require.NoError(t, config.LoadAll())
 	viper.Set("DEVUP_TEST", "init")
