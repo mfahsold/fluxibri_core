@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"testing"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 type stubEncoder struct{}
@@ -133,38 +135,69 @@ func TestWriteSegmentsPropagatesWriterError(t *testing.T) {
 
 func TestPreviewEnabledFlags(t *testing.T) {
 	t.Run("preview flag", func(t *testing.T) {
-		t.Setenv("MEMVID_PREVIEW", "1")
-		t.Setenv("MEMVID_PREVIEW_DISABLE", "")
+		// Save and restore viper state
+		origPreview := viper.GetString("MEMVID_PREVIEW")
+		origDisable := viper.GetString("MEMVID_PREVIEW_DISABLE")
+		defer func() {
+			viper.Set("MEMVID_PREVIEW", origPreview)
+			viper.Set("MEMVID_PREVIEW_DISABLE", origDisable)
+		}()
+
+		viper.Set("MEMVID_PREVIEW", "1")
+		viper.Set("MEMVID_PREVIEW_DISABLE", "")
 		if !previewEnabled() {
 			t.Fatalf("expected preview to be enabled")
 		}
 	})
 	t.Run("disable overrides", func(t *testing.T) {
-		t.Setenv("MEMVID_PREVIEW", "1")
-		t.Setenv("MEMVID_PREVIEW_DISABLE", "true")
+		// Save and restore viper state
+		origPreview := viper.GetString("MEMVID_PREVIEW")
+		origDisable := viper.GetString("MEMVID_PREVIEW_DISABLE")
+		defer func() {
+			viper.Set("MEMVID_PREVIEW", origPreview)
+			viper.Set("MEMVID_PREVIEW_DISABLE", origDisable)
+		}()
+
+		viper.Set("MEMVID_PREVIEW", "1")
+		viper.Set("MEMVID_PREVIEW_DISABLE", "true")
 		if previewEnabled() {
 			t.Fatalf("expected preview to be disabled")
 		}
 	})
 	t.Run("path implies preview", func(t *testing.T) {
-		t.Setenv("MEMVID_PREVIEW", "0")
-		t.Setenv("MEMVID_PREVIEW_DISABLE", "")
-		t.Setenv("MEMVID_PREVIEW_PATH", "/tmp/preview.mp4")
+		// Save and restore viper state
+		origPreview := viper.GetString("MEMVID_PREVIEW")
+		origPath := viper.GetString("MEMVID_PREVIEW_PATH")
+		defer func() {
+			viper.Set("MEMVID_PREVIEW", origPreview)
+			viper.Set("MEMVID_PREVIEW_PATH", origPath)
+		}()
+
+		viper.Set("MEMVID_PREVIEW", "0")
+		viper.Set("MEMVID_PREVIEW_PATH", "/tmp/out.mp4")
 		if !previewEnabled() {
-			t.Fatalf("expected preview to be enabled via explicit path")
+			t.Fatalf("expected preview path to imply enable")
 		}
 	})
 }
 
 func TestPreviewOutputPath(t *testing.T) {
 	t.Run("explicit path", func(t *testing.T) {
-		t.Setenv("MEMVID_PREVIEW_PATH", "/tmp/custom.mp4")
+		// Save and restore viper state
+		origPath := viper.GetString("MEMVID_PREVIEW_PATH")
+		defer viper.Set("MEMVID_PREVIEW_PATH", origPath)
+
+		viper.Set("MEMVID_PREVIEW_PATH", "/tmp/custom.mp4")
 		if got := previewOutputPath("video.mp4"); got != "/tmp/custom.mp4" {
 			t.Fatalf("expected explicit preview path, got %q", got)
 		}
 	})
 	t.Run("default suffix", func(t *testing.T) {
-		t.Setenv("MEMVID_PREVIEW_PATH", "")
+		// Save and restore viper state
+		origPath := viper.GetString("MEMVID_PREVIEW_PATH")
+		defer viper.Set("MEMVID_PREVIEW_PATH", origPath)
+
+		viper.Set("MEMVID_PREVIEW_PATH", "")
 		if got := previewOutputPath("video.mp4"); got != "video.mp4.preview.mp4" {
 			t.Fatalf("expected default suffix, got %q", got)
 		}

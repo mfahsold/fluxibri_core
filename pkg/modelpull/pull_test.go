@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 func makeGGUF(t *testing.T, arch string) []byte {
@@ -105,7 +107,11 @@ func TestDownloadAuth(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("HF_TOKEN", "abc123")
+	// Save and restore viper state
+	origToken := viper.GetString("HF_TOKEN")
+	defer viper.Set("HF_TOKEN", origToken)
+
+	viper.Set("HF_TOKEN", "abc123")
 	oldClient := httpClient
 	httpClient = &http.Client{
 		Timeout: 30 * time.Second,

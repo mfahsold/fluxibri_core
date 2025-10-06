@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
+	"github.com/spf13/viper"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/gomodule/redigo/redis"
@@ -359,7 +360,11 @@ func TestNewServiceHonoursWarpPreference(t *testing.T) {
 }
 
 func TestNewServiceRespectsRedisPreference(t *testing.T) {
-	t.Setenv("CTX_STORE", "redissearch")
+	// Save and restore viper state
+	origStore := viper.GetString("CTX_STORE")
+	defer viper.Set("CTX_STORE", origStore)
+
+	viper.Set("CTX_STORE", "redissearch")
 	called := make([]string, 0, 3)
 	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
 	warpBackendFactory = func() Backend {
@@ -390,7 +395,11 @@ func TestNewServiceRespectsRedisPreference(t *testing.T) {
 }
 
 func TestNewServiceFallsBackWhenFactoriesFail(t *testing.T) {
-	t.Setenv("CTX_STORE", "warp")
+	// Save and restore viper state
+	origStore := viper.GetString("CTX_STORE")
+	defer viper.Set("CTX_STORE", origStore)
+
+	viper.Set("CTX_STORE", "warp")
 	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
 	warpBackendFactory = func() Backend { return nil }
 	memvidBackendFactory = func() Backend { return nil }
