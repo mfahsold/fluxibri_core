@@ -45,13 +45,14 @@ environment for you.
 
 *A single flutter fetches the right value.*
 
-Use the tiny `envutil` package when you only need one variable with a fallback:
+Prefer the helpers in `pkg/config` when you need a single value with a fallback:
 
 ```go
-port := envutil.Get("PROM_PORT", "8000")
+port := config.GetStringWithFallback("PROM_PORT", "8000")
 ```
 
-It mirrors `os.Getenv` while ensuring a sensible default.
+This keeps the value in sync with Viper's precedence order (env vars → `.env.local`
+→ `.env` → defaults) without touching `os.Getenv` directly.
 
 Older setups relied on `scripts/loadenv.sh` to export every variable.
 That file was removed. Use `fluxibri env-info` to print all active
@@ -272,6 +273,9 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `WARP_MEMVID_PATH`  | Path to the MP4 container holding Cb/Cr residuals. Derived automatically from `WARP_STORE_PATH`. |
 | `WARP_SEGMENT_DIR`  | Directory where residual video segments and thumbnails are staged. Auto-derived. |
 | `WARP_Y_INDEX_PATH` | Binary dump of the 1‑D Y index; used for warm restarts and diagnostics. Auto-derived. |
+| `WARP_Y_INDEX_MODE` | Override the coarse index backend (`linear`, `learned`, `quantised`). Empty = auto-select. |
+| `WARP_Y_INDEX_MAX_ERROR` | Learned index positional error bound (ε). Lower values tighten anchor spacing; default `1024`. |
+| `WARP_Y_INDEX_WINDOW` | Learned index base candidate window. Higher widens the scan radius; default `2048`. |
 | `WARP_DISABLE_MEMVID` | Set to `1` to skip Memvid video encoding and keep residuals in-memory (useful in CI) |
 | `WARP_WARM_CACHE`   | Warm-load residuals into RAM during build (`1` to enable)                                   |
 | `WARP_FORCE_CPU_DECODE` | Force Memvid residual decoding to run on the CPU (`1` to enable) |

@@ -30,6 +30,12 @@ func TestNewConfig(t *testing.T) {
 				t.Errorf("NewConfig(%d).Mode = %q, want %q",
 					tt.size, cfg.Mode, tt.wantMode)
 			}
+			if cfg.MaxError <= 0 {
+				t.Errorf("NewConfig(%d) MaxError = %d, want >0", tt.size, cfg.MaxError)
+			}
+			if cfg.SearchWindow <= 0 {
+				t.Errorf("NewConfig(%d) SearchWindow = %d, want >0", tt.size, cfg.SearchWindow)
+			}
 			if cfg.Mode == "quantised" {
 				if cfg.NList <= 0 {
 					t.Errorf("quantised config has NList=%d, want >0", cfg.NList)
@@ -81,6 +87,69 @@ func TestBuild_LinearMode(t *testing.T) {
 	}
 	if stats.NumVectors != len(yValues) {
 		t.Errorf("Stats().NumVectors = %d, want %d", stats.NumVectors, len(yValues))
+	}
+}
+
+func TestBuild_LearnedMode(t *testing.T) {
+	yValues := make([]float32, 2048)
+	ids := make([]int, 2048)
+	for i := range yValues {
+		yValues[i] = float32(i) / 10.0
+		ids[i] = i
+	}
+
+	cfg := &Config{
+		Mode:         "learned",
+		MaxError:     64,
+		SearchWindow: 256,
+	}
+
+	idx, err := Build(yValues, ids, cfg)
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+
+	stats := idx.Stats()
+	if stats.Mode != "learned" {
+		t.Errorf("Stats().Mode = %q, want %q", stats.Mode, "learned")
+	}
+	if stats.NumAnchors == 0 {
+		t.Errorf("Stats().NumAnchors = %d, want >0", stats.NumAnchors)
+	}
+	if stats.MaxError != 64 {
+		t.Errorf("Stats().MaxError = %d, want 64", stats.MaxError)
+	}
+	if stats.SearchWindow != 256 {
+		t.Errorf("Stats().SearchWindow = %d, want 256", stats.SearchWindow)
+	}
+
+	linear, err := Build(yValues, ids, &Config{Mode: "linear"})
+	if err != nil {
+		t.Fatalf("linear Build failed: %v", err)
+	}
+
+	queries := []float32{5.5, 37.2, 101.8, 150.25}
+	k := 16
+	for _, q := range queries {
+		base := linear.Search(q, k)
+		got := idx.Search(q, k)
+		if len(got) == 0 {
+			t.Fatalf("learned index returned no candidates for %.2f", q)
+		}
+		baseSet := make(map[int]struct{}, len(base))
+		for _, id := range base {
+			baseSet[id] = struct{}{}
+		}
+		match := 0
+		for _, id := range got {
+			if _, ok := baseSet[id]; ok {
+				match++
+			}
+		}
+		recall := float64(match) / float64(len(base))
+		if recall < 0.75 {
+			t.Errorf("query %.2f: recall@%d = %.2f, want ≥0.75", q, k, recall)
+		}
 	}
 }
 
@@ -295,6 +364,27 @@ func TestIndexStats(t *testing.T) {
 		}
 		if stats.AvgCluster != 10.0 {
 			t.Errorf("AvgCluster = %.1f, want %.1f", stats.AvgCluster, 10.0)
+		}
+	})
+
+	t.Run("learned stats", func(t *testing.T) {
+		idx, _ := Build(yValues, ids, &Config{
+			Mode:         "learned",
+			MaxError:     32,
+			SearchWindow: 96,
+		})
+		stats := idx.Stats()
+		if stats.Mode != "learned" {
+			t.Errorf("Mode = %q, want %q", stats.Mode, "learned")
+		}
+		if stats.NumAnchors == 0 {
+			t.Errorf("NumAnchors = %d, want >0", stats.NumAnchors)
+		}
+		if stats.MaxError != 32 {
+			t.Errorf("MaxError = %d, want 32", stats.MaxError)
+		}
+		if stats.SearchWindow != 96 {
+			t.Errorf("SearchWindow = %d, want 96", stats.SearchWindow)
 		}
 	})
 }

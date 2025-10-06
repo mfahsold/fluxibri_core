@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -156,7 +157,7 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 
 	if !noBuildx {
 		fmt.Println("Joining Buildx builder")
-		home := os.Getenv("HOME")
+		home := config.GetEnvDirect("HOME")
 		os.Setenv("HOME", filepath.Join("/home", buildUser))
 		err := builderpkg.Setup(builderpkg.SetupOptions{NodesFile: filepath.Join(repoDir, "infra", "nodes.yaml")})
 		os.Setenv("HOME", home)

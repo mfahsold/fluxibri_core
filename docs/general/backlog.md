@@ -52,6 +52,13 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [x] **WARP-06** (P0) — Stand up GPU decode integration tests that exercise the CUDA/Vulkan residual path, validate CPU fallback, and record comparative latency/energy metrics for Honey Badger dashboards.
 - [x] **WARP-07** (P0) — Add PCA drift monitoring that logs explained-variance deltas per ingest batch and raises alerts when the Y channel drops below the 90 % threshold.
 - [x] **WARP-08** (P1) — Surface panel-level fallback hints in LSC telemetry so downstream planners know when Warp-Core ceded context to MemVid or RedisSearch.
+- [x] **WARP-09** (P1) — Y-index learned implementation with RadixSpline and mmap layout for O(log N) coordinate indexing. Exit: Anchor-based learned index landed with adaptive windowing and regression tests; PQ pipeline unaffected.
+- [ ] **WARP-10** (P1) — PQ scoring routine with SIMD kernels (AVX2/NEON) and FastScan layouts. Exit: 5-10x ADC speedup vs scalar baseline, <100μs per query, API compatibility maintained.
+- [ ] **WARP-11** (P1) — OPQ offline trainer and ingest hooks for oblique PCA optimization. Exit: enhanced PQ compression (5-15% quality improvement), automated retraining on dataset updates.
+- [ ] **WARP-12** (P2) — MemVid CUDA fused decode kernel with nvJPEG batched path. Exit: 100 MP/s decode throughput, seamless DCT fusion into PQ scoring, 30% energy savings with CPU fallback.
+- [ ] **WARP-13** (P1) — Energy profile struct with tau factors for adaptive query budgeting. Exit: real-time complexity estimation, dynamic candidate budgets, 25% energy reduction with Honey Badger wire-in.
+- [ ] **WARP-14** (P1) — Streaming PCA with variance/winkeldrift telemetry and partial rebuild scheduler. Exit: real-time explained variance monitoring, automated drift detection alerts, B-Tree indexed rebuild queuing.
+- [ ] **WARP-15** (P2) — Benchmark harness against FAISS/ScaNN/HNSW baselines. Exit: comprehensive test suite with recall@k, QPS, and energy metrics, CI/CD integration, automated regression detection.
 
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.

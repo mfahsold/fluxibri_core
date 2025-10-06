@@ -79,7 +79,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Resolve HOME
 	home, _ := os.UserHomeDir()
 	if home == "" {
-		home = os.Getenv("HOME")
+		home = config.GetEnvDirect("HOME")
 	}
 	if home != "" {
 		runtimeEnv["HOME"] = home
@@ -134,7 +134,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 				val := strings.TrimSpace(line[idx+1:])
 				// Remove quotes if present
 				val = strings.Trim(val, `"'`)
-				if key != "" && os.Getenv(key) == "" {
+				if key != "" && config.GetEnvDirect(key) == "" {
 					os.Setenv(key, val)
 				}
 			}
@@ -420,13 +420,13 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["LLAMA_SERVER_HOST_PORT"] = llamaPort
 	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
-	if os.Getenv("HOME") == "" {
+	if config.GetEnvDirect("HOME") == "" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			env = append(env, "HOME="+h)
 		}
 	}
 	// Keep TAG stable: only compute if not set by caller (runInstallStack)
-	if os.Getenv("TAG") == "" {
+	if config.GetEnvDirect("TAG") == "" {
 		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 			tag := strings.TrimSpace(string(out))
 			if tag == "" {
@@ -628,7 +628,7 @@ func rolloutWait(kindName string, timeout time.Duration, stdout, stderr io.Write
 // 2. Tag it locally as :latest
 // 3. Push the :latest tag back to registry
 func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
-	tag := os.Getenv("TAG")
+	tag := config.GetEnvDirect("TAG")
 	if tag == "" || tag == "latest" {
 		// Already using latest or no tag set
 		return nil
@@ -750,13 +750,13 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 		return err
 	}
 	// Force line-oriented, non-interactive progress for child tools so TUI capture is stable.
-	if os.Getenv("COMPOSE_PROGRESS") == "" {
+	if config.GetEnvDirect("COMPOSE_PROGRESS") == "" {
 		_ = os.Setenv("COMPOSE_PROGRESS", "plain")
 	}
-	if os.Getenv("BUILDKIT_PROGRESS") == "" {
+	if config.GetEnvDirect("BUILDKIT_PROGRESS") == "" {
 		_ = os.Setenv("BUILDKIT_PROGRESS", "plain")
 	}
-	if os.Getenv("DOCKER_BUILDKIT") == "" {
+	if config.GetEnvDirect("DOCKER_BUILDKIT") == "" {
 		_ = os.Setenv("DOCKER_BUILDKIT", "1")
 	}
 
@@ -784,7 +784,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	}
 
 	// Compute a single TAG once for this run so build and compose match.
-	if os.Getenv("TAG") == "" {
+	if config.GetEnvDirect("TAG") == "" {
 		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
 			tag := strings.TrimSpace(string(out))
 			if tag == "" {

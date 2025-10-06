@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 	ort "github.com/yalue/onnxruntime_go"
 )
@@ -125,12 +126,12 @@ func collectOnnxruntimePaths() []string {
 	)
 
 	if runtime.GOOS == "windows" {
-		if programFiles := strings.TrimSpace(os.Getenv("ProgramFiles")); programFiles != "" {
+		if programFiles := strings.TrimSpace(cfgpkg.GetEnvDirect("ProgramFiles")); programFiles != "" {
 			defaultLibs = append(defaultLibs,
 				filepath.Join(programFiles, "onnxruntime", "onnxruntime.dll"),
 			)
 		}
-		if programFilesX86 := strings.TrimSpace(os.Getenv("ProgramFiles(x86)")); programFilesX86 != "" {
+		if programFilesX86 := strings.TrimSpace(cfgpkg.GetEnvDirect("ProgramFiles(x86)")); programFilesX86 != "" {
 			defaultLibs = append(defaultLibs,
 				filepath.Join(programFilesX86, "onnxruntime", "onnxruntime.dll"),
 			)

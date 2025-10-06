@@ -9,7 +9,6 @@ package main
 import (
 	"fmt"
 	"net"
-	"os"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -17,6 +16,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
@@ -222,7 +222,7 @@ func (m qwizModel) View() string {
 }
 
 func runQuickUpWizard(defRole, defCtl, defPlats string) (string, string, string, string, error) {
-	if os.Getenv("FLUXIBRI_NONINTERACTIVE") == "1" {
+	if cfgpkg.GetBoolWithFallback("FLUXIBRI_NONINTERACTIVE", false) {
 		defEnergy := energy.Current().String()
 		return defRole, defCtl, defPlats, defEnergy, nil
 	}

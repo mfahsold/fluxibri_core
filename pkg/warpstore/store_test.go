@@ -42,6 +42,58 @@ func TestBuildAndQuery(t *testing.T) {
 	}
 }
 
+func TestStoreStatsExposesTelemetry(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set("WARP_PQ_ENABLED", "1")
+	embeds := [][]float32{
+		{1, 0, 0, 0, 0, 0, 0, 0},
+		{0, 1, 0, 0, 0, 0, 0, 0},
+		{0, 0, 1, 0, 0, 0, 0, 0},
+	}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_stats.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	stats := store.Stats()
+	if stats.TotalVectors != int64(len(embeds)) {
+		t.Fatalf("TotalVectors = %d, want %d", stats.TotalVectors, len(embeds))
+	}
+	if stats.YIndexBackend != "linear" {
+		t.Fatalf("YIndexBackend = %q, want linear", stats.YIndexBackend)
+	}
+	if stats.YIndexMaxError != store.yIndexMaxErr {
+		t.Fatalf("YIndexMaxError = %d, want %d", stats.YIndexMaxError, store.yIndexMaxErr)
+	}
+	if stats.YIndexWindow != store.yIndexWindow {
+		t.Fatalf("YIndexWindow = %d, want %d", stats.YIndexWindow, store.yIndexWindow)
+	}
+	if stats.StorageBackend != "memory" {
+		t.Fatalf("StorageBackend = %q, want memory", stats.StorageBackend)
+	}
+	if stats.RefinerMode == "" {
+		t.Fatalf("RefinerMode should not be empty")
+	}
+	if stats.DistanceMetric != "l2" {
+		t.Fatalf("DistanceMetric = %q, want l2", stats.DistanceMetric)
+	}
+	if stats.EnergyMode == "" {
+		t.Fatalf("EnergyMode should not be empty")
+	}
+	if stats.Tau != float64(store.lastTau) {
+		t.Fatalf("Tau = %.4f, want %.4f", stats.Tau, store.lastTau)
+	}
+	if stats.QuantizerBackend != "pq" {
+		t.Fatalf("QuantizerBackend = %q, want pq", stats.QuantizerBackend)
+	}
+	if stats.CompressionRatio <= 0 {
+		t.Fatalf("CompressionRatio should be > 0, got %.2f", stats.CompressionRatio)
+	}
+}
+
 func TestGetVector(t *testing.T) {
 	var s *Store
 	if _, err := s.GetVector(0); !errors.Is(err, ErrNilStore) {

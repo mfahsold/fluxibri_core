@@ -7,10 +7,11 @@ package contexttree
 
 import (
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
+
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 const (
@@ -94,7 +95,7 @@ func bucketForY(value float32) uint64 {
 
 func getBucketWidth() float64 {
 	onceBucket.Do(func() {
-		if v := stringsTrim(os.Getenv("WARP_TREE_BUCKET_WIDTH")); v != "" {
+		if v := stringsTrim(cfgpkg.GetStringWithFallback("WARP_TREE_BUCKET_WIDTH", cfgpkg.GetEnvDirect("WARP_TREE_BUCKET_WIDTH"))); v != "" {
 			if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
 				cachedBucketWidth = f
 			}

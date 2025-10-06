@@ -180,12 +180,7 @@ func (b *memvidBackend) Search(query string, topK int) (*SearchResult, error) {
 func (b *memvidBackend) Name() string { return "memvid" }
 
 func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*embeddingpb.EmbedResponse, error) {
-	if len(s.backends) == 0 {
-		return nil, status.Error(codes.Internal, "no embedding backend available")
-	}
-
-	// For now, just use the first backend that can embed.
-	// This could be extended to try multiple backends.
+	// Try to use a backend that supports embedding first
 	for _, backend := range s.backends {
 		if embedder, ok := backend.(embedding.Embedder); ok {
 			vec, err := embedder.Embed(req.Text)
@@ -200,7 +195,24 @@ func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*e
 		}
 	}
 
-	return nil, status.Error(codes.Unimplemented, "no backend supports embedding")
+	// If no backend supports embedding, use embedding.SelectEmbedder() to connect to embed_server
+	embedder, err := embedding.SelectEmbedder()
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "embedding service unavailable: %v", err)
+	}
+	if embedder == nil || embedder.Embed == nil {
+		return nil, status.Error(codes.Unimplemented, "no embedding service available")
+	}
+
+	vec, err := embedder.Embed(req.Text)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "embedding failed: %v", err)
+	}
+	f32vec := make([]float32, len(vec))
+	for i, v := range vec {
+		f32vec[i] = float32(v)
+	}
+	return &embeddingpb.EmbedResponse{Vector: f32vec}, nil
 }
 
 // NewService picks a backend based on CTX_STORE.

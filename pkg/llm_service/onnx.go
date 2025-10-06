@@ -70,9 +70,24 @@ func NewONNXService(path string) (Service, error) {
 
 	inputNames := []string{"input_ids", "attention_mask"}
 	var pastInputs []pastInput
-	var outputNames = []string{"logits"}
+	var outputNames []string // Start with empty, detect from model
 	infos, outs, err := ort.GetInputOutputInfo(path)
 	if err == nil {
+		// Detect outputs from model metadata
+		for _, out := range outs {
+			// For embedding models: last_hidden_state, token_embeddings, etc.
+			// For LLM models: logits, past_key_values.*
+			if out.Name == "last_hidden_state" || out.Name == "token_embeddings" ||
+				out.Name == "logits" || out.Name == "pooler_output" ||
+				strings.HasPrefix(out.Name, "past_key_values") {
+				outputNames = append(outputNames, out.Name)
+			}
+		}
+		// If no known outputs found, use first output
+		if len(outputNames) == 0 && len(outs) > 0 {
+			outputNames = append(outputNames, outs[0].Name)
+		}
+
 		for _, inf := range infos {
 			if strings.HasPrefix(inf.Name, "past_key_values") {
 				inputNames = append(inputNames, inf.Name)
@@ -90,11 +105,9 @@ func NewONNXService(path string) (Service, error) {
 				})
 			}
 		}
-		for _, out := range outs {
-			if strings.HasPrefix(out.Name, "past_key_values") {
-				outputNames = append(outputNames, out.Name)
-			}
-		}
+	} else {
+		// Fallback if GetInputOutputInfo fails: assume LLM model
+		outputNames = []string{"logits"}
 	}
 
 	s, err := ort.NewDynamicAdvancedSession(path, inputNames, outputNames, opts)
@@ -235,6 +248,38 @@ func (o *onnxService) Embed(input string) ([]float64, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// For sentence-transformers models: output shape is [batch_size, seq_len, hidden_dim]
+	// Flattened as: batch_size * seq_len * hidden_dim
+	// We need to mean-pool over seq_len dimension to get [batch_size, hidden_dim]
+	seqLen := len(tokens)
+	if seqLen == 0 {
+		return nil, fmt.Errorf("empty input tokens")
+	}
+
+	// Detect if this is a sentence-transformers model (3D output) or LLM (2D logits)
+	// Sentence-transformers: len(data) = seqLen * hiddenDim (e.g., 23 * 384 = 8832)
+	// LLM logits: len(data) = seqLen * vocabSize (e.g., 1 * 32000)
+
+	// Common sentence-transformers hidden dims: 384, 768, 1024
+	// If len(data) is divisible by seqLen and quotient is in [128, 2048], assume embeddings
+	if len(data)%seqLen == 0 {
+		hiddenDim := len(data) / seqLen
+		if hiddenDim >= 128 && hiddenDim <= 2048 {
+			// Mean pooling over sequence dimension
+			vec := make([]float64, hiddenDim)
+			for i := 0; i < hiddenDim; i++ {
+				sum := float64(0)
+				for j := 0; j < seqLen; j++ {
+					sum += float64(data[j*hiddenDim+i])
+				}
+				vec[i] = sum / float64(seqLen)
+			}
+			return vec, nil
+		}
+	}
+
+	// Fallback: return raw data (for LLM models or unknown shapes)
 	vec := make([]float64, len(data))
 	for i, v := range data {
 		vec[i] = float64(v)

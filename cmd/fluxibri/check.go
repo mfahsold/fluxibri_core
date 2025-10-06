@@ -47,7 +47,7 @@ func versionCmp(a, b string) int {
 }
 
 func requiredGoVersion() string {
-	if v := os.Getenv("REQUIRED_GO"); v != "" {
+	if v := strings.TrimSpace(viper.GetString("REQUIRED_GO")); v != "" {
 		return v
 	}
 	data, err := os.ReadFile("go.mod")
@@ -63,7 +63,7 @@ func requiredGoVersion() string {
 }
 
 func runCheck(strict, verbose bool) error {
-	if err := config.LoadEnv(); err != nil {
+	if err := config.LoadAll(); err != nil {
 		return err
 	}
 	missing := false
@@ -111,7 +111,7 @@ func runCheck(strict, verbose bool) error {
 	}
 
 	checkModel := func(name string) {
-		p := os.Getenv(name)
+		p := strings.TrimSpace(viper.GetString(name))
 		if p == "" {
 			errf(name + " not set")
 			return

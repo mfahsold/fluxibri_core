@@ -5,7 +5,6 @@
 package main
 
 import (
-	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -152,7 +151,7 @@ func versionString() string {
 			verStr = v
 			return
 		}
-		if t := os.Getenv("TAG"); t != "" {
+		if t := strings.TrimSpace(viper.GetString("TAG")); t != "" {
 			verStr = t
 			return
 		}

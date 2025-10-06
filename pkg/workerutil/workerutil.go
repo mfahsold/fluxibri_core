@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -35,7 +36,7 @@ const (
 func WorkerThreadCount(envVar string) (threads int, explicit bool) {
 	threads = runtime.NumCPU()
 	if envVar != "" {
-		if v := strings.TrimSpace(os.Getenv(envVar)); v != "" {
+		if v := strings.TrimSpace(cfgpkg.GetEnvDirect(envVar)); v != "" {
 			if t, err := strconv.Atoi(v); err == nil {
 				explicit = true
 				threads = t
@@ -69,19 +70,19 @@ func ApplyThreadHints(threads int) {
 		runtime.GOMAXPROCS(threads)
 	}
 	val := strconv.Itoa(threads)
-	if os.Getenv("OMP_NUM_THREADS") != val {
+	if cfgpkg.GetEnvDirect("OMP_NUM_THREADS") != val {
 		_ = os.Setenv("OMP_NUM_THREADS", val)
 	}
-	if os.Getenv("GGML_N_THREADS") != val {
+	if cfgpkg.GetEnvDirect("GGML_N_THREADS") != val {
 		_ = os.Setenv("GGML_N_THREADS", val)
 	}
 	// Provide sensible OpenMP defaults to improve CPU utilisation and reduce
 	// cross‑core migration on NUMA/SMP systems. These are safe no‑ops on
 	// platforms without OpenMP runtimes.
-	if os.Getenv("OMP_PROC_BIND") == "" {
+	if cfgpkg.GetEnvDirect("OMP_PROC_BIND") == "" {
 		_ = os.Setenv("OMP_PROC_BIND", "close")
 	}
-	if os.Getenv("OMP_PLACES") == "" {
+	if cfgpkg.GetEnvDirect("OMP_PLACES") == "" {
 		_ = os.Setenv("OMP_PLACES", "cores")
 	}
 }
@@ -130,7 +131,7 @@ func (b *ExponentialBackoff) Reset() {
 // The value is interpreted as seconds and falls back to def on error or when
 // unset.
 func EnvDuration(key string, def time.Duration) time.Duration {
-	if v := os.Getenv(key); v != "" {
+	if v := cfgpkg.GetEnvDirect(key); v != "" {
 		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
 			return time.Duration(sec) * time.Second
 		}
@@ -142,19 +143,25 @@ func EnvDuration(key string, def time.Duration) time.Duration {
 // are unset. It checks TLS_CERT, TLS_KEY and CA_CERT and only overwrites the
 // provided pointers when the corresponding flag value is empty.
 func ApplyTLSFlags(cert, key, ca *string) {
+	resolve := func(k string) string {
+		if v := strings.TrimSpace(viper.GetString(k)); v != "" {
+			return v
+		}
+		return strings.TrimSpace(cfgpkg.GetEnvDirect(k))
+	}
 	if cert != nil && *cert == "" {
-		if v := viper.GetString("TLS_CERT"); v != "" {
-			*cert = v
+		if val := resolve("TLS_CERT"); val != "" {
+			*cert = val
 		}
 	}
 	if key != nil && *key == "" {
-		if v := viper.GetString("TLS_KEY"); v != "" {
-			*key = v
+		if val := resolve("TLS_KEY"); val != "" {
+			*key = val
 		}
 	}
 	if ca != nil && *ca == "" {
-		if v := viper.GetString("CA_CERT"); v != "" {
-			*ca = v
+		if val := resolve("CA_CERT"); val != "" {
+			*ca = val
 		}
 	}
 }
@@ -163,7 +170,10 @@ func ApplyTLSFlags(cert, key, ca *string) {
 // Set IP_DETECT_HOST to a reachable "host:port" pair for custom detection.
 // Use "0" to disable the probe and always return 127.0.0.1.
 func DetectIP() string {
-	host := viper.GetString("IP_DETECT_HOST")
+	host := strings.TrimSpace(viper.GetString("IP_DETECT_HOST"))
+	if host == "" {
+		host = strings.TrimSpace(cfgpkg.GetEnvDirect("IP_DETECT_HOST"))
+	}
 	if host == "0" {
 		return "127.0.0.1"
 	}
@@ -262,7 +272,7 @@ var (
 )
 
 func cachedGPUNames() []string {
-	if os.Getenv("PATH") == gpuCachePATH && gpuCache != nil {
+	if cfgpkg.GetEnvDirect("PATH") == gpuCachePATH && gpuCache != nil {
 		return gpuCache
 	}
 	return nil
@@ -276,7 +286,7 @@ func setCachedGPUNames(names []string) {
 	cp := make([]string, len(names))
 	copy(cp, names)
 	gpuCache = cp
-	gpuCachePATH = os.Getenv("PATH")
+	gpuCachePATH = cfgpkg.GetEnvDirect("PATH")
 }
 
 // CollectHardwareInfo gathers CPU count, memory and GPU presence.

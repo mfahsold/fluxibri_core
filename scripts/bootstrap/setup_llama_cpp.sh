@@ -385,6 +385,26 @@ build_arch() {
     fi
   fi
 
+  # ── Vulkan GPU support ──────────────────────────────────────────────────────
+  local vulkan_available=0
+  if command -v vulkaninfo >/dev/null 2>&1; then
+    echo "▶ Vulkan detected (vulkaninfo found)" >&2
+    vulkan_available=1
+  elif [[ -f /usr/lib/aarch64-linux-gnu/libvulkan.so.1 ]] || [[ -f /usr/lib/x86_64-linux-gnu/libvulkan.so.1 ]]; then
+    echo "▶ Vulkan library detected" >&2
+    vulkan_available=1
+  fi
+
+  if (( vulkan_available )); then
+    echo "▶ Enabling Vulkan GPU acceleration" >&2
+    CMAKE_FLAGS+=(
+      -DGGML_VULKAN=ON
+      -DGGML_VULKAN_CHECK_RESULTS=OFF  # Disable validation for performance
+    )
+  else
+    CMAKE_FLAGS+=( -DGGML_VULKAN=OFF )
+  fi
+
   if (( enableLTO )); then
     CMAKE_FLAGS+=(
       -DGGML_LTO=ON
@@ -476,11 +496,12 @@ build_arch() {
   fi
   copy_if_different "$src" "$build_dir/libllama.a"
   copy_if_different "$src" "$install_dir/lib/libllama.a"
-  # copy ggml archives (ggml/src/ or ggml/lib/)
-  for l in libggml-cpu.a libggml.a libggml-base.a; do
+  # copy ggml archives (ggml/src/ or ggml/lib/) + Vulkan backend
+  for l in libggml-cpu.a libggml.a libggml-base.a libggml-vulkan.a; do
     f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
     f2="$LLAMA_DIR/build/$arch/ggml/$l"
     f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
+    f4="$LLAMA_DIR/build/$arch/ggml/src/ggml-vulkan/$l"  # Vulkan subdirectory
     if [[ -f "$f1" ]]; then
       copy_if_different "$f1" "$build_dir/$l"
       copy_if_different "$f1" "$install_dir/lib/$l"
@@ -490,8 +511,15 @@ build_arch() {
     elif [[ -f "$f3" ]]; then
       copy_if_different "$f3" "$build_dir/$l"
       copy_if_different "$f3" "$install_dir/lib/$l"
+    elif [[ -f "$f4" ]]; then
+      copy_if_different "$f4" "$build_dir/$l"
+      copy_if_different "$f4" "$install_dir/lib/$l"
+    elif [[ "$l" == "libggml-vulkan.a" ]]; then
+      # Vulkan is optional - skip if not built
+      echo "ℹ️  Vulkan backend not built - skipping $l" >&2
+      continue
     else
-      echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
+      echo "✗ $l not found. Checked: $f1, $f2, $f3, $f4" >&2
     so="${l%.a}.so"
     if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
       copy_if_different "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
@@ -540,11 +568,26 @@ for a in "${ARCHES[@]}"; do
   if (( SHARED )); then
     # ggml before ggml-cpu for correct registration resolution
     # C++ standard library MUST come first for proper symbol resolution
-    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -lpthread"
+    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -lllama -lggml -lggml-cpu -lggml-base"
+    # Add Vulkan if available
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]] || [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.so" ]]; then
+      ld_flags+=" -lggml-vulkan -lvulkan"
+    fi
+    ld_flags+=" -lcurl -lm -lpthread"
   else
     # Static linking: C++ stdlib first, then our libs, then system libs
     # Use -Wl,--start-group/-Wl,--end-group to resolve circular dependencies
-    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -Wl,--end-group -lcurl -lm -lpthread"
+    ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a"
+    # Add Vulkan if available (within the group to resolve circular deps)
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
+      ld_flags+=" -l:libggml-vulkan.a"
+    fi
+    ld_flags+=" -Wl,--end-group"
+    # Vulkan system library (outside the group)
+    if [[ -f "${BUILD_ROOT}/${a}/libggml-vulkan.a" ]]; then
+      ld_flags+=" -lvulkan"
+    fi
+    ld_flags+=" -lcurl -lm -lpthread"
   fi
   if (( OPENMP )); then
     ld_flags+=" -fopenmp -lgomp"
@@ -582,6 +625,10 @@ echo "#   # go build will call pkg-config via cgo"
     inst="${LLAMA_DIR}/build/${a}/install/lib"
   fi
   libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
+  # Add Vulkan library if it exists
+  if [[ -f "$dir/libggml-vulkan.a" ]]; then
+    libs+=(libggml-vulkan.a)
+  fi
   if (( SHARED )); then
     libs+=(libllama.so libggml-cpu.so libggml.so libggml-base.so)
   fi

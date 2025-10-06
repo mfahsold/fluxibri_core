@@ -227,7 +227,7 @@ func run() error {
 	flag.BoolVar(&rebuild, "rebuild-warp", false, "rebuild Warp store with new vectors (heavier)")
 	flag.BoolVar(&dryRun, "dry-run", false, "scan and show summary, do not write")
 	flag.Parse()
-	if !rebuild && os.Getenv("WARP_INGEST_REBUILD") == "1" {
+	if !rebuild && cfgpkg.GetBoolWithFallback("WARP_INGEST_REBUILD", false) {
 		rebuild = true
 	}
 

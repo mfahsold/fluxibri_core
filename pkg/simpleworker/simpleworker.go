@@ -756,7 +756,16 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 	}()
 	getService := func(pref string) (llmservice.Service, error) {
 		norm := strings.ToLower(strings.TrimSpace(pref))
-		if useCache && (norm == "" || norm == "llama" || norm == "llama.cpp") {
+		// Check if FLUXIBRI_BACKEND forces a specific backend (e.g., llama-server, onnx, vllm)
+		// If so, don't use the cached CGO llama service
+		backendEnv := strings.ToLower(viper.GetString("FLUXIBRI_BACKEND"))
+		forceHTTPBackend := backendEnv == "llama-server" || backendEnv == "vllm" || backendEnv == "tensorrt" || backendEnv == "onnx"
+
+		logging.Logger.Sugar().Debugf("getService: pref=%s norm=%s backendEnv=%s forceHTTPBackend=%v useCache=%v",
+			pref, norm, backendEnv, forceHTTPBackend, useCache)
+
+		if useCache && (norm == "" || norm == "llama" || norm == "llama.cpp") && !forceHTTPBackend {
+			logging.Logger.Sugar().Debugf("getService: returning cached CGO llama service")
 			return l, nil
 		}
 		key := norm
@@ -773,14 +782,17 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		var createErr error
 		switch key {
 		case "bitnet":
+			logging.Logger.Sugar().Debugf("getService: creating BitNet service for %s", cfg.modelPath)
 			created, createErr = llmservice.NewBitNetService(cfg.modelPath)
 			if createErr != nil {
 				logging.Logger.Sugar().Infof("bitnet backend unavailable, falling back to default: %v", createErr)
 				created, createErr = ServiceNew(cfg.modelPath)
 			}
 		case "llama":
+			logging.Logger.Sugar().Debugf("getService: calling ServiceNew (will respect FLUXIBRI_BACKEND=%s) for %s", backendEnv, cfg.modelPath)
 			created, createErr = ServiceNew(cfg.modelPath)
 		default:
+			logging.Logger.Sugar().Debugf("getService: default case, calling ServiceNew for %s", cfg.modelPath)
 			created, createErr = ServiceNew(cfg.modelPath)
 		}
 		if createErr != nil {

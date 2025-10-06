@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // LogsDir returns the directory used for runtime log files.
 func LogsDir() string {
-	if v := strings.TrimSpace(os.Getenv("FLUXIBRI_LOG_DIR")); v != "" {
+	if v := strings.TrimSpace(cfgpkg.GetStringWithFallback("FLUXIBRI_LOG_DIR", cfgpkg.GetEnvDirect("FLUXIBRI_LOG_DIR"))); v != "" {
 		return v
 	}
 	return "logs"

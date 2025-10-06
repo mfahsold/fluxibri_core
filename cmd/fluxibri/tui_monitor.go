@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"os"
 	"strings"
 	"time"
 
@@ -403,7 +402,7 @@ func (m *monitorModel) closeClients() {
 func runMonitorTUI() error {
 	m := newMonitorModel()
 	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+	if strings.ToLower(config.GetEnvDirect("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	}
 	_, err := tea.NewProgram(m, opts...).Run()

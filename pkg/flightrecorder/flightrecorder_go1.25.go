@@ -8,9 +8,9 @@ package flightrecorder
 
 import (
 	"io"
-	"os"
 	"time"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	"runtime/trace"
@@ -20,7 +20,7 @@ var recorder *trace.FlightRecorder
 
 // Start enables the runtime FlightRecorder when ENABLE_FLIGHT_RECORDER is set.
 func Start() {
-	if os.Getenv("ENABLE_FLIGHT_RECORDER") == "" {
+	if cfgpkg.GetEnvDirect("ENABLE_FLIGHT_RECORDER") == "" {
 		return
 	}
 	recorder = trace.NewFlightRecorder(trace.FlightRecorderConfig{

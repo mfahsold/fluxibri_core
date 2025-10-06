@@ -12,7 +12,9 @@
 **/*.*proj.user
 **/*.dbmdl
 **/*.jfm
+# Exclude bin directories except project root bin/ (contains llama-server)
 **/bin
+!bin/
 **/charts
 **/docker-compose*
 **/compose*

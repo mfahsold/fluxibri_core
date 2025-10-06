@@ -3,9 +3,12 @@ ARG TARGETPLATFORM
 WORKDIR /app
 RUN apt-get update && \
     # ffmpeg is required for the Memvid tests
-    apt-get install -y --no-install-recommends ffmpeg && \
+    apt-get install -y --no-install-recommends ffmpeg curl && \
     apt-get install -y --no-install-recommends \
     build-essential cmake git swig libopenblas-dev liblapack-dev ccache && \
+    # Vulkan support for GPU acceleration (ARM64 Adreno, AMD64 integrated/discrete)
+    apt-get install -y --no-install-recommends \
+    libvulkan1 mesa-vulkan-drivers vulkan-tools && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
     apt-get install -y --no-install-recommends libfaiss-dev && \
     ln -s /usr/include/faiss /usr/local/include/faiss; \
@@ -20,6 +23,7 @@ RUN apt-get update && \
     cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
+
 ENV FORCE_CMAKE=1 \
     GGML_CCACHE=ON \
     PIP_DEFAULT_TIMEOUT=2400 \

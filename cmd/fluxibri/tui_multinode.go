@@ -6,12 +6,12 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type multiAction int
@@ -173,7 +173,7 @@ func (m *multiModel) selectIndex(idx int) tea.Cmd {
 
 func runMultiNodeMenuTUI() (multiAction, error) {
 	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+	if strings.ToLower(config.GetEnvDirect("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	}
 	p := tea.NewProgram(newMultiModel(), opts...)

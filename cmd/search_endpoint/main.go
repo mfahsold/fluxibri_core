@@ -6,11 +6,11 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type searxResult struct {
@@ -109,10 +109,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	addr := ":8077"
-	if v := strings.TrimSpace(os.Getenv("SEARCH_ENDPOINT_PORT")); v != "" {
-		addr = ":" + v
-	}
+	addr := ":" + cfgpkg.GetStringWithFallback("SEARCH_ENDPOINT_PORT", "8077")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/search", handleSearch)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}

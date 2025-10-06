@@ -120,7 +120,13 @@ func (s *Store) UpdateFromBatch(newEmbeds [][]float32, alpha float64) error {
 		}
 	}
 	s.rebuildSortedIndex()
-	s.initYIndex(yIndexConfig{Mode: s.yIndexMode, NList: s.yIndexNList, NProbe: s.yIndexNProbe})
+	s.initYIndex(yIndexConfig{
+		Mode:   s.yIndexMode,
+		NList:  s.yIndexNList,
+		NProbe: s.yIndexNProbe,
+		MaxErr: s.yIndexMaxErr,
+		Window: s.yIndexWindow,
+	})
 	return nil
 }
 

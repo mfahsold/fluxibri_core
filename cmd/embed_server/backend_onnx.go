@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/spf13/viper"
 )
 
@@ -27,7 +28,7 @@ func newONNXProvider(modelFlag string) (*embedProvider, error) {
 	if path == "" {
 		return nil, fmt.Errorf("onnx model path not specified; set EMBED_ONNX_MODEL or ONNX_MODEL_PATH")
 	}
-	svc, err := llmservice.NewONNXService(path)
+	svc, err := llm_service.NewONNXService(path)
 	if err != nil {
 		return nil, fmt.Errorf("onnx init: %w", err)
 	}

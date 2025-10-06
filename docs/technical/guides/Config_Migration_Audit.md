@@ -1,12 +1,48 @@
 ---
 title: "Config Migration Audit Log"
 summary: Live tracking of config migration findings and fixes
-updated: 2025-10-06
+updated: 2025-10-07
 ---
 
 ## Config Migration Audit Log
 
 This document tracks findings during the live migration from `os.Getenv()` to Viper-based config access.
+
+## Approved Exceptions (Direct Environment Access)
+
+`AGENTS.md` still requires Viper for application configuration, but a handful of components intentionally consult the raw environment for performance, bootstrap, or operational safety reasons. The tables below document every approved exemption so future work can keep the surface area bounded.
+
+### High-throughput binaries
+
+None – all latency-sensitive binaries now rely on `config.LoadAll()` + Viper helpers (2025-10-07).
+
+### Bootstrap & secret-handling flows
+
+| Component | Location | Keys | Rationale | Guardrails |
+| --- | --- | --- | --- | --- |
+| Orchestrator CLI | `cmd/orchestrator/main.go:424` | `HF_TOKEN` | Hugging Face token stays outside Viper so we never leak it via `config.Dump()` or panic logs. | Do not cache the token elsewhere—read, use, discard. |
+| Dev-up embed bootstrap | `cmd/fluxibri/embed_boot.go:18-26` | `EMBED_GRPC_ADDR`, `CTX_STORE` | Dev-up inspects the live env before Viper has propagated overrides to decide whether to spawn the embed server and to export the discovered port back to child processes. | Any new dev-up toggles must go through `config.LoadAll()` once startup ordering is cleaned up. |
+| Context path normaliser | `pkg/config/context_paths.go:79` | `LATENT_WARP_STORE_PATH` | Maintains backwards compatibility with tooling that still reads the resolved warp path via env after `config.LoadAll()` writes the canonical value. | Remove after all downstream binaries switch to `config.WarpMetadataPath()`. |
+| Energy profile runtime | `pkg/warpstore/energy/runtime.go:17-48` | `ENERGY_MODE` | Workers honour live overrides pushed via `ENERGY_MODE`; the helper reads Viper first, then raw env so shell exports win without a restart. | Keep the read-only pattern—writes still go through `SetCurrent()`. |
+| Voice pipeline tempdir | `pkg/voice/pipeline.go:77-82` | `FLUXIBRI_TMP` | Allows operators to point whisper preprocessing at a tmpfs without touching repo config, useful on constrained nodes. | Treat as optional override; if we add more knobs use Viper. |
+| Flight recorder | `pkg/flightrecorder/flightrecorder_go1.25.go:23` | `ENABLE_FLIGHT_RECORDER` | Runtime tracing must stay opt-in and disabled by default—env guard avoids pulling tracing code into regular builds. | Limit to this boolean gate. |
+
+### Build & workspace tooling
+
+| Component | Location | Keys | Rationale | Guardrails |
+| --- | --- | --- | --- | --- |
+| Stack installer | `cmd/fluxibri/install_stack.go:429-787` | `TAG`, `COMPOSE_PROGRESS`, `BUILDKIT_PROGRESS`, `DOCKER_BUILDKIT` | Mirrors docker/bake environment knobs for compatibility with existing shell scripts; these values are forwarded verbatim to Docker. | Any new install-stack options should re-use the helper functions in `pkg/config` when possible. |
+| Builder helpers | `pkg/builder/build.go:263`, `pkg/builder/setup.go:99-161`, `pkg/builder/platforms.go:18-27` | `TAG`, `HOME`, `BUILDKITD_CONFIG`, `FLUXIBRI_HOST_PLATFORM`, `GOARM` | Build orchestration must respect host-level overrides before BuildKit starts; env lookups happen after `config.LoadAll()` so defaults still apply. | Keep the reads confined to the build pipeline—other packages should prefer Viper. |
+| Workspace logging | `pkg/workspace/logging.go:19` | `FLUXIBRI_LOG_DIR` | CLI/TUI logging needs a guaranteed writable path even when config loading fails; env override lets operators redirect logs on read-only filesystems. | If the config package starts exposing `LoggingDir()`, migrate to that and drop the env read. |
+| Bloom tuning | `pkg/contexttree/bloom.go:97` | `WARP_TREE_BUCKET_WIDTH` | Low-level warp tuning knob exposed exclusively for benchmarking; leaving it in env keeps the core package free of config imports. | Document any new tuning knobs in `docs/technical/performance`. |
+
+### System variables (always allowed)
+
+`PATH`, `HOME`, `PKG_CONFIG_PATH`, `USER`, `SUDO_USER`, `GOARCH`, `GOARM`, `ProgramFiles`, `ProgramFiles(x86)`, `TERM_PROGRAM`, `CUDA_VISIBLE_DEVICES`, `OMP_*`, `GGML_N_THREADS`, `COMPOSE_PROGRESS`, `BUILDKIT_PROGRESS`, `DOCKER_BUILDKIT`, `CGO_*`, `GOTOOLCHAIN`, and CI-only toggles remain classified as operating-system inputs per `AGENTS.md`. No migration is planned.
+
+### Non-exempt call sites (migration backlog)
+
+None – all tracked binaries now rely on `config.LoadAll()` + Viper helpers (2025-10-07).
 
 ### Migration Status
 
@@ -88,6 +124,15 @@ This document tracks findings during the live migration from `os.Getenv()` to Vi
 - `HOME` - User home directory (used in multiple places)
 
 **Reason:** These are OS/build system vars, not application config
+
+---
+
+### 7. CLI Env Defaults Migrated
+
+**Status:** ✅ FIXED — 2025-10-07  
+**Scope:** `cmd/api_server`, `cmd/bitnet_cli`, `cmd/build_coordinator`, `cmd/download_models_env`, `cmd/fluxibri/build`, `cmd/fluxibri/check`, `cmd/import_documents`, `cmd/model_fetcher`, `cmd/model_setup`, `cmd/warp_ingest`, `cmd/search_endpoint`, `cmd/voice_service`, `debug_config.go`  
+**Changes:** Added `config.LoadAll()` where missing, replaced remaining `os.Getenv` defaults with `config.GetString/Int/BoolWithFallback()` (or explicit `GetEnvDirect` for system vars), updated chat history controls to use Viper, and routed debug dumps through `config.GetEnvDirect()` for raw env visibility.  
+**Impact:** CLI defaults now honor the repository config hierarchy; scripted runs can rely on `.env` / `.env.local` without manual exports.
 
 ---
 

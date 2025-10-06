@@ -34,6 +34,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/cache"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/compress"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/ivf"
@@ -102,6 +103,8 @@ type Store struct {
 	yIndexMode   string
 	yIndexNList  int
 	yIndexNProbe int
+	yIndexMaxErr int
+	yIndexWindow int
 
 	// Phase 3: Modular components
 	compressor        *compress.PCACompressor
@@ -240,6 +243,85 @@ func (s *Store) PQStats() OnlinePQStats {
 	return stats
 }
 
+// YIndexStats returns the latest statistics for the active Y-index. When the
+// modular index is available we rely on its Stats() implementation so learned,
+// quantised, and linear backends expose their internal metrics. Otherwise we
+// synthesise a minimal linear snapshot so callers still receive mode details.
+func (s *Store) YIndexStats() index.IndexStats {
+	if s == nil {
+		return index.IndexStats{Mode: "linear"}
+	}
+	if s.yIndexModule != nil {
+		stats := s.yIndexModule.Stats()
+		if stats.MaxError == 0 {
+			stats.MaxError = s.yIndexMaxErr
+		}
+		if stats.SearchWindow == 0 {
+			stats.SearchWindow = s.yIndexWindow
+		}
+		return stats
+	}
+	// Legacy fallback for the inline linear index
+	return index.IndexStats{
+		Mode:       "linear",
+		NumVectors: len(s.sortedY),
+		MaxError:   s.yIndexMaxErr,
+	}
+}
+
+// Stats assembles high-level telemetry about the store so dashboards and
+// health checks can inspect the current configuration without probing
+// internal fields. Most counters are derived opportunistically; fields we do
+// not yet track remain zero-valued so callers can detect unsupported metrics.
+func (s *Store) Stats() core.StoreStats {
+	if s == nil {
+		return core.StoreStats{}
+	}
+	yStats := s.YIndexStats()
+	stats := core.StoreStats{
+		TotalVectors:   int64(len(s.indexY)),
+		YIndexBackend:  yStats.Mode,
+		YIndexMaxError: yStats.MaxError,
+		YIndexWindow:   yStats.SearchWindow,
+		RefinerMode:    s.RefinementMode(),
+		EnergyMode:     s.currentEnergyProfile().String(),
+		Tau:            float64(s.lastTau),
+		DistanceMetric: "l2",
+	}
+	if stats.YIndexBackend == "" {
+		stats.YIndexBackend = s.yIndexMode
+		if stats.YIndexBackend == "" {
+			stats.YIndexBackend = "linear"
+		}
+	}
+	if stats.YIndexMaxError == 0 {
+		stats.YIndexMaxError = s.yIndexMaxErr
+	}
+	if stats.YIndexWindow == 0 {
+		stats.YIndexWindow = s.yIndexWindow
+	}
+	if s.memvidUsed {
+		stats.StorageBackend = "memvid"
+	} else {
+		stats.StorageBackend = "memory"
+	}
+	if s.cbcrCache != nil {
+		stats.CachePolicy = "lru"
+	}
+	if s.pqRefiner != nil {
+		stats.QuantizerBackend = "pq"
+		if s.pqRefiner.m > 0 {
+			ratio := float64(s.pqRefiner.dims*4) / float64(s.pqRefiner.m)
+			if ratio > 0 {
+				stats.CompressionRatio = ratio
+			}
+		}
+	} else if len(s.avqCodes) > 0 {
+		stats.QuantizerBackend = "avq"
+	}
+	return stats
+}
+
 func (s *Store) shouldUseGPU() bool {
 	if s == nil {
 		return false
@@ -314,6 +396,8 @@ type diskStore struct {
 	YIndexMode       string
 	YIndexNList      int
 	YIndexNProbe     int
+	YIndexMaxErr     int
+	YIndexWindow     int
 	IndexSnapshot    string
 	IndexHash        string
 	SegmentHash      string
@@ -381,22 +465,55 @@ type yIndexConfig struct {
 	Mode   string
 	NList  int
 	NProbe int
+	MaxErr int
+	Window int
 }
+
+const (
+	defaultYIndexMaxError = 1024
+	defaultYIndexWindow   = 2048
+)
 
 // selectYIndexConfig computes IVF parameters using centralized config logic (OPT-07).
 // Replaced inline calculation with ComputeIVFParams for consistency.
 func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
-	mode := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_Y_INDEX_MODE")))
-	result := yIndexConfig{Mode: "linear"}
-	if (mode == "quantised" || mode == "pq" || mode == "ivfpq") && size > 1 {
-		// OPT-07: Use centralized IVF parameter computation (Phase 1.4)
-		params := ComputeIVFParams(size, cfg)
-		result = yIndexConfig{
-			Mode:   "quantised",
-			NList:  params.NList,
-			NProbe: params.NProbe,
+	mode := ""
+	maxErr := defaultYIndexMaxError
+	window := defaultYIndexWindow
+
+	if cfg != nil {
+		mode = strings.ToLower(strings.TrimSpace(cfg.YIndexMode))
+		if cfg.YIndexMaxErr > 0 {
+			maxErr = cfg.YIndexMaxErr
+		}
+		if cfg.YIndexWindow > 0 {
+			window = cfg.YIndexWindow
 		}
 	}
+
+	result := yIndexConfig{Mode: "linear", MaxErr: maxErr, Window: window}
+
+	switch mode {
+	case "learned", "radix", "radixspline", "pgm":
+		result.Mode = "learned"
+	case "quantised", "pq", "ivfpq":
+		if size > 1 {
+			params := ComputeIVFParams(size, cfg)
+			result.Mode = "quantised"
+			result.NList = params.NList
+			result.NProbe = params.NProbe
+		}
+	case "", "auto":
+		if size > 1 {
+			params := ComputeIVFParams(size, cfg)
+			result.Mode = "quantised"
+			result.NList = params.NList
+			result.NProbe = params.NProbe
+		}
+	default:
+		// Unknown mode → keep linear defaults but retain tuning knobs.
+	}
+
 	return result
 }
 
@@ -1134,6 +1251,8 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	s.yIndexMode = cfg.Mode
 	s.yIndexNList = cfg.NList
 	s.yIndexNProbe = cfg.NProbe
+	s.yIndexMaxErr = cfg.MaxErr
+	s.yIndexWindow = cfg.Window
 
 	// Phase 3: Use modular index.Build()
 	if len(s.indexY) == 0 {
@@ -1148,9 +1267,11 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	}
 
 	idxCfg := &index.Config{
-		Mode:   cfg.Mode,
-		NList:  cfg.NList,
-		NProbe: cfg.NProbe,
+		Mode:         cfg.Mode,
+		NList:        cfg.NList,
+		NProbe:       cfg.NProbe,
+		MaxError:     cfg.MaxErr,
+		SearchWindow: cfg.Window,
 	}
 
 	yIdx, err := index.Build(s.indexY, ids, idxCfg)
@@ -1173,7 +1294,15 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 }
 
 func (s *Store) nearestByY(target float32, k int) []int {
-	if s == nil || len(s.sortedY) == 0 || k <= 0 {
+	if s == nil || k <= 0 {
+		return nil
+	}
+
+	if s.yIndexModule != nil {
+		return s.yIndexModule.Search(target, k)
+	}
+
+	if len(s.sortedY) == 0 {
 		return nil
 	}
 	n := len(s.sortedY)
@@ -2052,6 +2181,8 @@ func (s *Store) Save() error {
 		YIndexMode:       s.yIndexMode,
 		YIndexNList:      s.yIndexNList,
 		YIndexNProbe:     s.yIndexNProbe,
+		YIndexMaxErr:     s.yIndexMaxErr,
+		YIndexWindow:     s.yIndexWindow,
 		IndexSnapshot:    s.indexPath,
 		IndexHash:        indexHash,
 		SegmentHash:      segmentHash,
@@ -2158,10 +2289,29 @@ func Load(path string) (*Store, error) {
 		yIndexMode:       ds.YIndexMode,
 		yIndexNList:      ds.YIndexNList,
 		yIndexNProbe:     ds.YIndexNProbe,
+		yIndexMaxErr:     ds.YIndexMaxErr,
+		yIndexWindow:     ds.YIndexWindow,
 		residualCodec:    ds.ResidualCodec,
 		docMetadata:      ds.DocMetadata,
 	}
 	s.cfg = LoadConfig()
+	if s.yIndexMode == "" && s.cfg != nil && strings.TrimSpace(s.cfg.YIndexMode) != "" {
+		s.yIndexMode = strings.ToLower(strings.TrimSpace(s.cfg.YIndexMode))
+	}
+	if s.yIndexMaxErr <= 0 {
+		if s.cfg != nil && s.cfg.YIndexMaxErr > 0 {
+			s.yIndexMaxErr = s.cfg.YIndexMaxErr
+		} else {
+			s.yIndexMaxErr = defaultYIndexMaxError
+		}
+	}
+	if s.yIndexWindow <= 0 {
+		if s.cfg != nil && s.cfg.YIndexWindow > 0 {
+			s.yIndexWindow = s.cfg.YIndexWindow
+		} else {
+			s.yIndexWindow = defaultYIndexWindow
+		}
+	}
 	if ds.PQ.Enabled {
 		snapshot := PQSnapshot{
 			Dims:        ds.PQ.Dims,
@@ -2241,7 +2391,13 @@ func Load(path string) (*Store, error) {
 		return nil, errors.New("warpstore: no residual data available after load")
 	}
 	s.rebuildSortedIndex()
-	s.initYIndex(yIndexConfig{Mode: s.yIndexMode, NList: s.yIndexNList, NProbe: s.yIndexNProbe})
+	s.initYIndex(yIndexConfig{
+		Mode:   s.yIndexMode,
+		NList:  s.yIndexNList,
+		NProbe: s.yIndexNProbe,
+		MaxErr: s.yIndexMaxErr,
+		Window: s.yIndexWindow,
+	})
 	s.strategies = newRefinementStrategies(s)
 	return s, nil
 }

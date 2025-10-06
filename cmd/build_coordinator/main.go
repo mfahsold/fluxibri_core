@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
@@ -120,9 +120,12 @@ func (s *server) run(job *buildJob) {
 }
 
 func main() {
+	if err := cfgpkg.LoadAll(); err != nil {
+		log.Fatalf("load config: %v", err)
+	}
 	// Metrics exporter
 	promAddr := ":0"
-	if p := os.Getenv("PROM_PORT"); p != "" {
+	if p := strings.TrimSpace(cfgpkg.GetStringWithFallback("PROM_PORT", "")); p != "" {
 		promAddr = ":" + p
 	}
 	if _, err := metrics.Start(promAddr, nil); err != nil {
@@ -133,10 +136,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/jobs", s.submit)
 	mux.HandleFunc("/v1/status", s.status)
-	addr := ":8088"
-	if v := os.Getenv("BUILD_COORDINATOR_ADDR"); v != "" {
-		addr = v
-	}
+	addr := cfgpkg.GetStringWithFallback("BUILD_COORDINATOR_ADDR", ":8088")
 	log.Printf("build coordinator listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }
