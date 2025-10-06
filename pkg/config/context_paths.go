@@ -76,4 +76,10 @@ func EnsureWarpEnv() {
 			_ = os.Setenv(key, value)
 		}
 	}
+	if strings.TrimSpace(os.Getenv("LATENT_WARP_STORE_PATH")) == "" {
+		_ = os.Setenv("LATENT_WARP_STORE_PATH", meta)
+	}
+	if strings.TrimSpace(viper.GetString("LATENT_WARP_STORE_PATH")) == "" {
+		viper.Set("LATENT_WARP_STORE_PATH", meta)
+	}
 }

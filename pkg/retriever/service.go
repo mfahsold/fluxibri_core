@@ -27,6 +27,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
@@ -45,6 +46,7 @@ type Backend interface {
 // Service exposes a retrieval backend via gRPC.
 type Service struct {
 	pb.UnimplementedRetrieverServer
+	embeddingpb.UnimplementedEmbeddingServer
 	backends []Backend
 
 	healthMu sync.RWMutex
@@ -177,6 +179,30 @@ func (b *memvidBackend) Search(query string, topK int) (*SearchResult, error) {
 
 func (b *memvidBackend) Name() string { return "memvid" }
 
+func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*embeddingpb.EmbedResponse, error) {
+	if len(s.backends) == 0 {
+		return nil, status.Error(codes.Internal, "no embedding backend available")
+	}
+
+	// For now, just use the first backend that can embed.
+	// This could be extended to try multiple backends.
+	for _, backend := range s.backends {
+		if embedder, ok := backend.(embedding.Embedder); ok {
+			vec, err := embedder.Embed(req.Text)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "embedding failed: %v", err)
+			}
+			f32vec := make([]float32, len(vec))
+			for i, v := range vec {
+				f32vec[i] = float32(v)
+			}
+			return &embeddingpb.EmbedResponse{Vector: f32vec}, nil
+		}
+	}
+
+	return nil, status.Error(codes.Unimplemented, "no backend supports embedding")
+}
+
 // NewService picks a backend based on CTX_STORE.
 
 func NewService() *Service {
@@ -268,6 +294,10 @@ func (s *Service) backendHealthy(name string) (bool, string, bool) {
 		return true, "", false
 	}
 	return state.healthy, state.reason, true
+}
+
+func (s *Service) BatchEncode(ctx context.Context, req *embeddingpb.BatchEmbedRequest) (*embeddingpb.BatchEmbedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "BatchEncode not implemented")
 }
 
 // Retrieve queries the RediSearch index and returns matching documents.

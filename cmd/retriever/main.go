@@ -30,6 +30,8 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
+
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 )
 
 func RunE() error {
@@ -123,6 +125,7 @@ func RunE() error {
 	}))
 	s := grpc.NewServer(opts...)
 	pb.RegisterRetrieverServer(s, retriever.NewService())
+	embeddingpb.RegisterEmbeddingServer(s, retriever.NewService())
 
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)

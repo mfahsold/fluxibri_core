@@ -92,3 +92,30 @@ func TestLoadAllWritesEnv(t *testing.T) {
 		t.Fatalf("onnx_env missing: %v", err)
 	}
 }
+
+func TestLoadAllSetsLatentWarpStorePath(t *testing.T) {
+	t.Setenv("NO_DOTENV", "")
+	envLoaded = false
+	writeLocalEnv = func() error { return nil }
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte(""), 0o644)
+	cwd, _ := os.Getwd()
+	os.Chdir(dir)
+	defer os.Chdir(cwd)
+	viper.Reset()
+	t.Setenv("LATENT_WARP_STORE_PATH", "")
+	warpPath := filepath.Join(dir, "snapshots", "warp.gob")
+	t.Setenv("WARP_STORE_PATH", warpPath)
+
+	if err := LoadAll(); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	expected := warpPath
+	if got := os.Getenv("LATENT_WARP_STORE_PATH"); got != expected {
+		t.Fatalf("latent warp env mismatch: got %q want %q", got, expected)
+	}
+	if got := viper.GetString("LATENT_WARP_STORE_PATH"); got != expected {
+		t.Fatalf("latent warp viper mismatch: got %q want %q", got, expected)
+	}
+}

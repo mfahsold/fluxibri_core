@@ -1,13 +1,12 @@
-
 services:
   redis:
-    profiles: ["controller", "single"]
+    # No profile: always available (central service needed by all roles)
     image: redis/redis-stack-server:latest
     container_name: redis
     ports:
       - "6379:6379"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PASSWORD} --raw ping"]
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PAS      dockerfile: infra/docker/context_builder/DockerfileWORD} --raw ping"]
       interval: 10s
       retries: 5
     environment:
@@ -19,6 +18,8 @@ services:
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
       if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
       redis-stack-server /tmp/redis.conf"
+    networks:
+      - fluxibri_net
 
   # llama_server:
   #   profiles: ["controller", "single"]
@@ -56,6 +57,8 @@ services:
     # Expose only when demo profile is enabled to avoid port clashes with llama_server
     # ports:
     #   - "8082:8081"
+    networks:
+      - fluxibri_net
 
   worker_small:
     profiles: ["workers", "single"]
@@ -67,6 +70,7 @@ services:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
         - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: worker_small
+    command: ["--insecure"]
     env_file:
       - ../../.env
     depends_on:
@@ -84,14 +88,18 @@ services:
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      - WORKER_INSECURE=1
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   worker_micro:
     profiles: ["workers", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
     container_name: worker_micro
+    command: ["--insecure"]
     depends_on:
       redis:
         condition: service_healthy
@@ -107,9 +115,12 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - NODE_IP=127.0.0.4
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      - WORKER_INSECURE=1
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   orchestrator:
     profiles: ["controller", "single"]
@@ -120,10 +131,11 @@ services:
     container_name: orchestrator
     env_file:
       - ../../.env
-    command:
-      - "--tls-cert=/app/certs/orchestrator.crt"
-      - "--tls-key=/app/certs/orchestrator.key"
-      - "--client-ca=/app/certs/ca.crt"
+    # TLS flags disabled for dev - enable for production with proper certs
+    # command:
+    #   - "--tls-cert=/app/certs/orchestrator.crt"
+    #   - "--tls-key=/app/certs/orchestrator.key"
+    #   - "--client-ca=/app/certs/ca.crt"
     environment:
       - PYTHONUNBUFFERED=1
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
@@ -142,7 +154,7 @@ services:
         condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
     healthcheck:
-      test: ["/bin/grpc_health_probe", "-addr=:9000"]
+      test: ["CMD", "/bin/grpc_health_probe", "-addr=:9000"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -152,6 +164,8 @@ services:
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   api_server:
     profiles: ["controller", "single"]
@@ -174,6 +188,8 @@ services:
       - "8100:8100"
     volumes:
       - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   worker_big:
     profiles: ["workers", "single"]
@@ -184,6 +200,7 @@ services:
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
     container_name: worker_big
+    command: ["--insecure"]
     env_file:
       - ../../.env
     environment:
@@ -199,6 +216,7 @@ services:
       - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - NODE_IP=127.0.0.3
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      - WORKER_INSECURE=1
     depends_on:
       redis:
         condition: service_healthy
@@ -207,6 +225,8 @@ services:
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
 
   retriever:
     profiles: ["controller", "single"]
@@ -217,17 +237,21 @@ services:
         condition: service_healthy
       # llama_server: Removed - using external llama-server (localhost:8081)
     healthcheck:
-      test: ["/bin/grpc_health_probe", "-addr=:9001"]
+      test: ["CMD", "/bin/grpc_health_probe", "-addr=:9001"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 20s
+    ports:
+      - "${RETRIEVER_PORT:-9001}:9001"
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
       - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+    networks:
+      - fluxibri_net
 
   latentreasoner:
     profiles: ["controller", "single"]
@@ -242,13 +266,15 @@ services:
       - LATENT_REASONER_PORT=${LATENT_REASONER_PORT:-9105}
       - LATENT_REASONER_ADDR=0.0.0.0:9105
     healthcheck:
-      test: ["/bin/grpc_health_probe", "-addr=:9105"]
+      test: ["CMD", "/bin/grpc_health_probe", "-addr=:9105"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 20s
     ports:
       - "${LATENT_REASONER_PORT:-9105}:9105"
+    networks:
+      - fluxibri_net
 
   go_worker_big:
     profiles: ["go"]
@@ -263,6 +289,8 @@ services:
       redis:
         condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
+    networks:
+      - fluxibri_net
 
   go_context_builder:
     profiles: ["go"]
@@ -277,6 +305,8 @@ services:
       redis:
         condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
+    networks:
+      - fluxibri_net
 
   go_energy_manager:
     profiles: ["go"]
@@ -291,6 +321,8 @@ services:
       redis:
         condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
+    networks:
+      - fluxibri_net
 
   # ============================================================================
   # Observability Stack (profiles: monitoring, logging)
@@ -311,6 +343,8 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--storage.tsdb.retention.time=30d'
     restart: unless-stopped
+    networks:
+      - fluxibri_net
 
   grafana:
     profiles: ["monitoring"]
@@ -327,6 +361,8 @@ services:
     depends_on:
       - prometheus
     restart: unless-stopped
+    networks:
+      - fluxibri_net
 
   loki:
     profiles: ["logging"]
@@ -338,6 +374,8 @@ services:
     volumes:
       - loki_data:/loki
     restart: unless-stopped
+    networks:
+      - fluxibri_net
 
   promtail:
     profiles: ["logging"]
@@ -350,6 +388,8 @@ services:
     depends_on:
       - loki
     restart: unless-stopped
+    networks:
+      - fluxibri_net
 
   # ============================================================================
   # Local Container Registry (profile: registry)
@@ -366,8 +406,30 @@ services:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
     volumes:
       - registry_data:/var/lib/registry
+    networks:
+      - fluxibri_net
 
-  
+  context_builder:
+    profiles: ["context"]
+    image: ${REGISTRY:-localhost:5000}/fluxibri-context_builder:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/context_builder/Dockerfile
+    container_name: context_builder
+    environment:
+      - CTX_BUILD_WARP=1
+      - EMBED_GRPC_ADDR=retriever:9001
+      - EMBED_INSECURE=1
+      - CTX_ONESHOT=1
+    depends_on:
+      retriever:
+        condition: service_healthy
+    volumes:
+      - ../../context_builder:/app/context_builder
+      - ${MODEL_CACHE:-./models}:/models
+    networks:
+      - fluxibri_net
+
 
 volumes:
   redis_data:
@@ -375,3 +437,7 @@ volumes:
   grafana_data:
   loki_data:
   registry_data:
+
+networks:
+  fluxibri_net:
+    driver: bridge
