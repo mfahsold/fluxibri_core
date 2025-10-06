@@ -22,6 +22,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/retriever"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -47,6 +48,17 @@ func RunE() error {
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
 	flag.Parse()
 
+	// Helper: Get TLS config from flag or viper (env vars take precedence over flags)
+	getTLSConfig := func(flagVal *string, envKey string) string {
+		if envVal := viper.GetString(envKey); envVal != "" {
+			return envVal
+		}
+		if *flagVal != "" {
+			return *flagVal
+		}
+		return ""
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -56,14 +68,19 @@ func RunE() error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	var opts []grpc.ServerOption
-	if *tlsCert != "" && *tlsKey != "" {
+	// TLS config: environment variables (GRPC_CERT_FILE, GRPC_KEY_FILE, GRPC_CA_FILE) take precedence over flags
+	tlsCertPath := getTLSConfig(tlsCert, "GRPC_CERT_FILE")
+	tlsKeyPath := getTLSConfig(tlsKey, "GRPC_KEY_FILE")
+	clientCAPath := getTLSConfig(clientCA, "GRPC_CA_FILE")
+
+	if tlsCertPath != "" && tlsKeyPath != "" {
 		var creds credentials.TransportCredentials
-		if *clientCA != "" {
-			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+		if clientCAPath != "" {
+			cert, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
 			}
-			caPEM, err := os.ReadFile(*clientCA)
+			caPEM, err := os.ReadFile(clientCAPath)
 			if err != nil {
 				return fmt.Errorf("read client ca: %w", err)
 			}
@@ -78,12 +95,13 @@ func RunE() error {
 			})
 		} else {
 			var err error
-			creds, err = credentials.NewServerTLSFromFile(*tlsCert, *tlsKey)
+			creds, err = credentials.NewServerTLSFromFile(tlsCertPath, tlsKeyPath)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
 			}
 		}
 		opts = append(opts, grpc.Creds(creds))
+		logging.Logger.Sugar().Infof("TLS enabled - cert: %s", tlsCertPath)
 	} else {
 		opts = append(opts, grpc.Creds(insecure.NewCredentials()))
 	}

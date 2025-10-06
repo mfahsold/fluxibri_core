@@ -26,6 +26,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log"
@@ -50,6 +52,7 @@ import (
 	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -619,7 +622,51 @@ func main() {
 		logging.Logger.Sugar().Fatalf("Failed to listen on %s: %v", port, err)
 	}
 
-	server := grpc.NewServer()
+	var opts []grpc.ServerOption
+	// TLS config: environment variables (GRPC_CERT_FILE, GRPC_KEY_FILE, GRPC_CA_FILE)
+	tlsCertPath := viper.GetString("GRPC_CERT_FILE")
+	tlsKeyPath := viper.GetString("GRPC_KEY_FILE")
+	clientCAPath := viper.GetString("GRPC_CA_FILE")
+
+	if tlsCertPath != "" && tlsKeyPath != "" {
+		var creds credentials.TransportCredentials
+		if clientCAPath != "" {
+			cert, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
+			if err != nil {
+				logging.Logger.Sugar().Fatalf("Failed to load TLS cert: %v", err)
+			}
+			caPEM, err := os.ReadFile(clientCAPath)
+			if err != nil {
+				logging.Logger.Sugar().Fatalf("Failed to read client CA: %v", err)
+			}
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(caPEM) {
+				logging.Logger.Sugar().Fatalf("Failed to parse client CA")
+			}
+			creds = credentials.NewTLS(&tls.Config{
+				Certificates: []tls.Certificate{cert},
+				ClientCAs:    pool,
+				ClientAuth:   tls.RequireAndVerifyClientCert,
+				NextProtos:   []string{"h2"},
+			})
+			logging.Logger.Sugar().Infof("TLS enabled (mTLS required) - cert: %s, ca: %s", tlsCertPath, clientCAPath)
+		} else {
+			pair, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
+			if err != nil {
+				logging.Logger.Sugar().Fatalf("Failed to load TLS cert: %v", err)
+			}
+			creds = credentials.NewTLS(&tls.Config{
+				Certificates: []tls.Certificate{pair},
+				NextProtos:   []string{"h2"},
+			})
+			logging.Logger.Sugar().Infof("TLS enabled - cert: %s", tlsCertPath)
+		}
+		opts = append(opts, grpc.Creds(creds))
+	} else {
+		logging.Logger.Sugar().Info("TLS disabled (insecure mode)")
+	}
+
+	server := grpc.NewServer(opts...)
 
 	// Register gRPC health check
 	healthSrv := health.NewServer()
