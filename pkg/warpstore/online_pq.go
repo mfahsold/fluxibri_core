@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"sort"
 	"sync"
 	"time"
 
@@ -45,6 +46,10 @@ type OnlinePQ struct {
 	// OPQ rotation matrix (optional, for optimized PQ)
 	rotation    [][]float32 // D × D rotation matrix
 	useRotation bool
+	// rotationBuffer stores recent raw vectors so rotation refreshes can operate on
+	// representative data without reaching back into the caller's memory.
+	rotationBuffer      [][]float32
+	rotationBufferLimit int
 
 	// Online update state
 	updateBudget    int                // Max codebook updates per insert
@@ -57,6 +62,10 @@ type OnlinePQ struct {
 	rotationUpdates int64
 	lastUpdateTime  time.Time
 }
+
+const (
+	defaultRotationBufferLimit = 4096
+)
 
 // PQSnapshot captures the state of an OnlinePQ codebook for persistence.
 type PQSnapshot struct {
@@ -86,6 +95,9 @@ func NewOnlinePQ(dims, m, k int, useRotation bool) (*OnlinePQ, error) {
 		updateBudget:    1, // Conservative: only update closest centroid
 		learningRate:    0.01,
 		assignmentCache: make(map[uint64][]uint8),
+	}
+	if useRotation {
+		opq.rotationBufferLimit = defaultRotationBufferLimit
 	}
 
 	// Initialize codebooks with random centroids
@@ -136,6 +148,10 @@ func (opq *OnlinePQ) Encode(x []float32) ([]uint8, error) {
 	defer func() {
 		metrics.WarpPQEncodeDuration.Observe(time.Since(start).Seconds())
 	}()
+
+	if opq.useRotation {
+		opq.trackRotationSample(x)
+	}
 
 	// Apply rotation if OPQ
 	vec := x
@@ -228,14 +244,31 @@ func (opq *OnlinePQ) applyRotation(x []float32) []float32 {
 	return rotated
 }
 
+func (opq *OnlinePQ) trackRotationSample(vec []float32) {
+	if opq.rotationBufferLimit == 0 {
+		return
+	}
+	sample := append([]float32(nil), vec...)
+	if len(opq.rotationBuffer) < opq.rotationBufferLimit {
+		opq.rotationBuffer = append(opq.rotationBuffer, sample)
+		return
+	}
+	copy(opq.rotationBuffer[0:], opq.rotationBuffer[1:])
+	opq.rotationBuffer[len(opq.rotationBuffer)-1] = sample
+}
+
 // updateRotationSVD updates rotation matrix using SVD-updating.
 // For production: use incremental SVD (Brand 2006) to avoid full recomputation.
 // Here: simplified low-rank update via recent vectors.
 func (opq *OnlinePQ) updateRotationSVD() {
-	// Simplified: no-op for now (full SVD is expensive)
-	// Production: accumulate recent vectors, compute covariance, extract rotation
-	opq.rotationUpdates++
-	metrics.WarpPQRotationUpdatesTotal.Inc()
+	if len(opq.rotationBuffer) == 0 || !opq.useRotation {
+		return
+	}
+	rotation, err := computeVarianceRotation(opq.rotationBuffer)
+	if err != nil {
+		return
+	}
+	_ = opq.setRotationLocked(rotation)
 }
 
 // Decode reconstructs approximate vector from codes.
@@ -345,6 +378,126 @@ func (opq *OnlinePQ) Snapshot() PQSnapshot {
 	}
 
 	return snap
+}
+
+// SetRotation installs a caller-supplied rotation matrix. The matrix must be
+// D×D; orthonormality is left to the caller.
+func (opq *OnlinePQ) SetRotation(rotation [][]float32) error {
+	if !opq.useRotation {
+		return fmt.Errorf("warpstore: OPQ rotation disabled")
+	}
+	if err := validateRotation(rotation, opq.dims); err != nil {
+		return err
+	}
+	opq.mu.Lock()
+	defer opq.mu.Unlock()
+	return opq.setRotationLocked(rotation)
+}
+
+func (opq *OnlinePQ) setRotationLocked(rotation [][]float32) error {
+	if err := validateRotation(rotation, opq.dims); err != nil {
+		return err
+	}
+	copyRotation := make([][]float32, len(rotation))
+	for i := range rotation {
+		copyRotation[i] = append([]float32(nil), rotation[i]...)
+	}
+	opq.rotation = copyRotation
+	opq.rotationUpdates++
+	metrics.WarpPQRotationUpdatesTotal.Inc()
+	return nil
+}
+
+func validateRotation(rotation [][]float32, dims int) error {
+	if len(rotation) != dims {
+		return fmt.Errorf("warpstore: rotation rows %d != dims %d", len(rotation), dims)
+	}
+	for i := range rotation {
+		if len(rotation[i]) != dims {
+			return fmt.Errorf("warpstore: rotation row %d length %d != dims %d", i, len(rotation[i]), dims)
+		}
+	}
+	return nil
+}
+
+// TrainOPQRotation derives an approximate OPQ rotation by sorting dimensions by
+// variance. This matches the OPQ goal of balancing energy across sub-quantisers
+// without incurring heavy optimisation cost.
+func TrainOPQRotation(vectors [][]float32, maxSamples int) ([][]float32, error) {
+	if len(vectors) == 0 {
+		return nil, fmt.Errorf("warpstore: cannot train rotation without vectors")
+	}
+	if maxSamples <= 0 || maxSamples > len(vectors) {
+		maxSamples = len(vectors)
+	}
+	samples := sampleVectors(vectors, maxSamples)
+	return computeVarianceRotation(samples)
+}
+
+func sampleVectors(vectors [][]float32, limit int) [][]float32 {
+	if len(vectors) <= limit {
+		return vectors
+	}
+	stride := len(vectors) / limit
+	if stride < 1 {
+		stride = 1
+	}
+	sampled := make([][]float32, 0, limit)
+	for i := 0; i < len(vectors) && len(sampled) < limit; i += stride {
+		sampled = append(sampled, vectors[i])
+	}
+	return sampled
+}
+
+func computeVarianceRotation(vectors [][]float32) ([][]float32, error) {
+	if len(vectors) == 0 {
+		return nil, fmt.Errorf("warpstore: empty vectors set")
+	}
+	dims := len(vectors[0])
+	if dims == 0 {
+		return nil, fmt.Errorf("warpstore: zero-dimensional vectors")
+	}
+	means := make([]float64, dims)
+	for _, vec := range vectors {
+		if len(vec) != dims {
+			return nil, fmt.Errorf("warpstore: inconsistent vector dimensionality")
+		}
+		for j, v := range vec {
+			means[j] += float64(v)
+		}
+	}
+	invCount := 1.0 / float64(len(vectors))
+	for j := range means {
+		means[j] *= invCount
+	}
+	variances := make([]float64, dims)
+	for _, vec := range vectors {
+		for j, v := range vec {
+			delta := float64(v) - means[j]
+			variances[j] += delta * delta
+		}
+	}
+	type dimVar struct {
+		idx      int
+		variance float64
+	}
+	order := make([]dimVar, dims)
+	for i := 0; i < dims; i++ {
+		order[i] = dimVar{idx: i, variance: variances[i]}
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		if order[i].variance == order[j].variance {
+			return order[i].idx < order[j].idx
+		}
+		return order[i].variance > order[j].variance
+	})
+	rotation := make([][]float32, dims)
+	for row := 0; row < dims; row++ {
+		vec := make([]float32, dims)
+		vec[order[row].idx] = 1
+		rotation[row] = vec
+	}
+	return rotation, nil
 }
 
 // Stats returns online PQ statistics

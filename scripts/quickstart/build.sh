@@ -196,9 +196,13 @@ if (( skip_cli == 0 )); then
     else
       flux_log_warn "Unable to collect build tags; building fluxibri without dynamic tags"
     fi
+    # Export CGO flags to environment so they're inherited by subprocesses
+    # Note: CGO_CFLAGS, CGO_CXXFLAGS, CGO_LDFLAGS are already exported by llama_env.sh
+    # We only need to ensure CGO_ENABLED is set for the build
+    export CGO_ENABLED=1
     # Use parallel builds: -p=$(nproc) enables parallel package compilation
     ncpu=$(nproc 2>/dev/null || echo "4")
-    flux_run_step "Building fluxibri CLI" env CGO_ENABLED=1 GOMAXPROCS="$ncpu" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+    flux_run_step "Building fluxibri CLI" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi

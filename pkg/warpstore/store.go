@@ -642,6 +642,14 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
+		if opts.PQUseRotate {
+			rotation, rotErr := TrainOPQRotation(embeds, defaultRotationBufferLimit)
+			if rotErr != nil {
+				logging.Logger.Sugar().Warnw("warpstore: OPQ rotation training failed", "error", rotErr)
+			} else if err := pq.SetRotation(rotation); err != nil {
+				logging.Logger.Sugar().Warnw("warpstore: applying OPQ rotation failed", "error", err)
+			}
+		}
 		for _, vec := range embeds {
 			if err := pq.Update(vec); err != nil {
 				return nil, err

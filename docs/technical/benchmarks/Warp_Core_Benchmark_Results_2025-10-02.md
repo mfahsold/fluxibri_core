@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Benchmark Results"
 summary: Comprehensive performance measurements comparing optimization strategies
-updated: 2025-10-02
+updated: 2025-10-07
 ---
 
 # Warp-Core Benchmark Results
@@ -81,6 +81,21 @@ This document presents comprehensive benchmark results comparing Warp-Core's str
 | **100** | 7,323 | 7,496 | 136.6 | 7,166 | 0.007 | 95% |
 
 **k Impact**: Minimal latency change (7.4ms → 7.3ms) when increasing k from 10 to 100, demonstrating efficient candidate filtering.
+
+### 2.4 FastScan Microbenchmark (arm64)
+
+To quantify the SIMD-friendly FastScan upgrade (WARP-10) we benchmarked the 
+new helper against the legacy scalar implementation using Go's benchmark 
+driver on Linux ARM64 (`go test ./pkg/warpstore/query -bench=BenchmarkRankCandidatesByPQ -benchmem -run=^$`).
+
+| Variant | Throughput (ns/op) | Alloc B/op | Alloc count | Speedup |
+|---------|--------------------|------------|-------------|---------|
+| Scalar reference (pre-WARP-10) | 464,236 | 65,752 | 5 | 1× |
+| FastScan (WARP-10) | **24,499** | **2,384** | **109** | **18.9×** |
+
+**Takeaway**: The shared FastScan path reduces per-query latency by ~19× on 
+ARM64 while slashing heap usage, supplying headroom for higher fanout without 
+regressing the broader PQ benchmarks.
 
 ---
 

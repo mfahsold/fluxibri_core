@@ -12,6 +12,7 @@ package persist
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/gob"
 	"encoding/hex"
 	"errors"
@@ -20,8 +21,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index"
 )
 
 // Serializer handles saving and loading Warp-Core stores.
@@ -142,6 +145,9 @@ func (s *GOBSerializer) Save(data *StoreData, path string) error {
 			return core.WrapError(err, "write index snapshot")
 		}
 		data.IndexHash = hash
+		if err := writeSortedIndexSnapshot(data.IndexPath, data.IndexY); err != nil {
+			return core.WrapError(err, "write sorted index snapshot")
+		}
 	}
 
 	// Compute segment hash if segment dir exists
@@ -264,6 +270,51 @@ func writeIndexSnapshot(path string, indexY []float32) (string, error) {
 	}
 
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func writeSortedIndexSnapshot(base string, values []float32) error {
+	if base == "" {
+		return nil
+	}
+	path := index.SortedSnapshotPath(base)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+
+	ids := make([]int, len(values))
+	for i := range ids {
+		ids[i] = i
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		return values[ids[i]] < values[ids[j]]
+	})
+
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	count := len(values)
+	header := make([]byte, index.SortedHeaderSize)
+	copy(header[:4], index.SortedMagic)
+	binary.LittleEndian.PutUint32(header[4:8], 1)
+	binary.LittleEndian.PutUint64(header[8:16], uint64(count))
+	if _, err := f.Write(header); err != nil {
+		return err
+	}
+
+	yBytes := make([]byte, count*4)
+	idBytes := make([]byte, count*4)
+	for i, idx := range ids {
+		binary.LittleEndian.PutUint32(yBytes[i*4:(i+1)*4], math.Float32bits(values[idx]))
+		binary.LittleEndian.PutUint32(idBytes[i*4:(i+1)*4], uint32(idx))
+	}
+	if _, err := f.Write(yBytes); err != nil {
+		return err
+	}
+	_, err = f.Write(idBytes)
+	return err
 }
 
 // verifyIndexSnapshot verifies the Y-index snapshot matches the expected hash.

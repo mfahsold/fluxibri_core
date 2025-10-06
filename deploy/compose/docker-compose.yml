@@ -252,7 +252,7 @@ services:
       redis:
         condition: service_healthy
       retriever:
-        condition: service_healthy
+        condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
     healthcheck:
       test: ["CMD", "/bin/grpc_health_probe", "-addr=:9000"]
@@ -345,9 +345,8 @@ services:
       embed_server:
         condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
-    # Healthcheck disabled: grpc_health_probe not in distroless, retriever uses volume mount
-    # Dependencies ensure redis+embed_server available before retriever starts
-    # TODO: Add grpc_health_probe volume mount or use different base image
+    # No healthcheck: distroless lacks health probe tools
+    # Orchestrator has built-in gRPC connection retry logic (5s intervals)
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     environment:
