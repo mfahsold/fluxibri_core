@@ -67,6 +67,18 @@ func RunE() error {
 	retrCert := flag.String("retriever-cert", "", "Client certificate for the retriever connection")
 	retrKey := flag.String("retriever-key", "", "Client key for the retriever connection")
 	flag.Parse()
+
+	// Helper: Get TLS config from flag or viper (env vars take precedence over flags)
+	getTLSConfig := func(flagVal *string, envKey string) string {
+		if envVal := viper.GetString(envKey); envVal != "" {
+			return envVal
+		}
+		if *flagVal != "" {
+			return *flagVal
+		}
+		return ""
+	}
+
 	var retrCreds credentials.TransportCredentials
 	if *retrCa != "" || (*retrCert != "" && *retrKey != "") {
 		tlsConf := &tls.Config{}
@@ -144,14 +156,19 @@ func RunE() error {
 	}
 
 	var opts []grpc.ServerOption
-	if *tlsCert != "" && *tlsKey != "" {
+	// TLS config: environment variables (GRPC_CERT_FILE, GRPC_KEY_FILE, GRPC_CA_FILE) take precedence over flags
+	tlsCertPath := getTLSConfig(tlsCert, "GRPC_CERT_FILE")
+	tlsKeyPath := getTLSConfig(tlsKey, "GRPC_KEY_FILE")
+	clientCAPath := getTLSConfig(clientCA, "GRPC_CA_FILE")
+
+	if tlsCertPath != "" && tlsKeyPath != "" {
 		var creds credentials.TransportCredentials
-		if *clientCA != "" {
-			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+		if clientCAPath != "" {
+			cert, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
 			}
-			caPEM, err := os.ReadFile(*clientCA)
+			caPEM, err := os.ReadFile(clientCAPath)
 			if err != nil {
 				return fmt.Errorf("read client ca: %w", err)
 			}
@@ -165,9 +182,9 @@ func RunE() error {
 				ClientAuth:   tls.RequireAndVerifyClientCert,
 				NextProtos:   []string{"h2"},
 			})
-			logging.Logger.Sugar().Info("TLS enabled (mTLS required)")
+			logging.Logger.Sugar().Infof("TLS enabled (mTLS required) - cert: %s, ca: %s", tlsCertPath, clientCAPath)
 		} else {
-			pair, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+			pair, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
 			}
