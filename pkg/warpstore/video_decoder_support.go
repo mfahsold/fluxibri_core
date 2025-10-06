@@ -2,17 +2,41 @@ package warpstore
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/viper"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/video"
 )
 
 func (s *Store) decodeCbCr(ctx context.Context, ids []int) (map[int][2]float32, string, error) {
 	decoder := s.selectVideoDecoder()
 	pairs, err := decoder.Decode(ctx, ids)
-	return pairs, decoder.Mode(), err
+	mode := decoder.Mode()
+	if err == nil {
+		return pairs, mode, nil
+	}
+
+	if mode != "cpu" {
+		logging.Logger.Sugar().Warnw("warpstore: gpu residual decode failed, falling back to cpu",
+			"mode", mode,
+			"error", err,
+		)
+		fallbackPairs, cpuErr := s.decodeResidualsWithFetcher(ctx, "cpu", ids, nil)
+		if cpuErr == nil {
+			return fallbackPairs, "cpu", nil
+		}
+		logging.Logger.Sugar().Errorw("warpstore: cpu fallback after gpu residual decode failed",
+			"mode", mode,
+			"gpu_error", err,
+			"cpu_error", cpuErr,
+		)
+		return nil, mode, fmt.Errorf("gpu decode failed (%s): %w (cpu fallback error: %v)", mode, err, cpuErr)
+	}
+
+	return pairs, mode, err
 }
 
 func (s *Store) selectVideoDecoder() video.Decoder {
@@ -38,6 +62,14 @@ func (s *Store) selectVideoDecoder() video.Decoder {
 	}
 	if preferred == "" {
 		preferred = strings.ToLower(viper.GetString("WARP_GPU_DECODER"))
+	}
+	if preferred == "" && s != nil && s.cfg != nil {
+		switch strings.ToLower(s.cfg.GPUProfile) {
+		case "adreno":
+			preferred = "vulkan"
+		case "cuda", "nvidia":
+			preferred = "cuda"
+		}
 	}
 
 	options.ForceCPU = forceCPU

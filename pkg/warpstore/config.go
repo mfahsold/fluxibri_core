@@ -48,6 +48,7 @@ type Config struct {
 	// Video decode preferences
 	ForceCPUDecode     bool   // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
 	PreferredGPUDecode string // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
+	GPUProfile         string // WARP_GPU_PROFILE: pre-defined GPU profile (e.g. adreno)
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
@@ -70,6 +71,7 @@ func DefaultConfig() *Config {
 		Energy:              energy.NewProfile(energy.Balanced),
 		ForceCPUDecode:      false,
 		PreferredGPUDecode:  "",
+		GPUProfile:          "",
 		ThreeStageM1:        3.5, // Balanced default
 		ThreeStageM2:        2.0, // Balanced default
 	}
@@ -140,6 +142,7 @@ func LoadConfig() *Config {
 	// Video decode preferences
 	cfg.ForceCPUDecode = getConfigBool("WARP_FORCE_CPU_DECODE", cfg.ForceCPUDecode)
 	cfg.PreferredGPUDecode = strings.ToLower(getConfigString("WARP_GPU_DECODER", cfg.PreferredGPUDecode))
+	cfg.GPUProfile = strings.ToLower(getConfigString("WARP_GPU_PROFILE", cfg.GPUProfile))
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	cfg.ThreeStageM1 = getConfigFloat("WARP_THREESTAGE_M1", cfg.ThreeStageM1)

@@ -1,0 +1,88 @@
+INCIDENT REPORT #2024-027
+Datum: 18. September 2024
+Erfasst von: Thomas Wagner (Lagerleitung)
+Status: ABGESCHLOSSEN
+
+=== VORFALL ===
+
+Datum/Uhrzeit: 17.09.2024, ca. 14:30 Uhr
+Ort: Lagerhalle, Regalreihe C, Ebene 3
+Betroffene Personen: Keine Verletzungen
+Sachschaden: ca. 2.800 EUR
+
+BESCHREIBUNG:
+Beim Einlagern von Palletten mit Fliesen (Kunde: BauMart Weimar) ist durch 
+fehlerhafte Bedienung des Gabelstaplers eine Palette aus Regalebene 3 gefallen.
+
+Die Palette stürzte ca. 4,5 Meter in die Tiefe und beschädigte:
+- 3 darunter stehende Paletten mit Dachziegeln (Kunde: Dachdeckerei Schröder)
+- Regalträger (verbogen, muss ersetzt werden)
+- Flurförderzeug (kleinere Lackschäden an Schutzdach)
+
+BETROFFENER MITARBEITER:
+Peter Hoffmann, Staplerfahrer, 8 Jahre Betriebszugehörigkeit
+Letzter Staplerschein: April 2023 (gültig)
+Keine Vorstrafen, erster Vorfall dieser Art
+
+=== SOFORTMASSNAHMEN ===
+
+14:35 Uhr - Absperrung des Bereichs
+14:40 Uhr - Information an Geschäftsführung und Sicherheitsbeauftragten
+15:00 Uhr - Begutachtung durch externen Regalprüfer (Firma SafetyCheck GmbH)
+15:30 Uhr - Statische Prüfung: Regal kann nach Trägeraustausch weitergenutzt werden
+
+17.09., 16:00 Uhr - Ersatzregalträger bestellt (Lieferung 19.09.)
+18.09., 09:00 Uhr - Reparatur abgeschlossen, Bereich wieder freigegeben
+
+=== URSACHENANALYSE ===
+
+ROOT CAUSE:
+Mitarbeiter hatte aufgrund von Zeitdruck (Lieferfahrzeug wartete) zu schnell 
+gearbeitet und Palette nicht korrekt aufgenommen.
+
+BEITRAGENDE FAKTOREN:
+1. Kommunikationsproblem: Fahrer der Spedition drängte auf schnelle Entladung
+2. Keine klare Priorisierung durch Schichtleitung
+3. Beleuchtung in Regalreihe C suboptimal (Leuchtstoffröhre defekt seit 2 Tagen)
+
+=== KORREKTURMASSNAHMEN ===
+
+SOFORT:
+[X] Alle defekten Lampen in Lagerhalle ersetzt (18.09.)
+[X] Briefing aller Staplerfahrer zu Vorfall und Sicherheitsregeln (18.09.)
+
+KURZFRISTIG (bis 30.09.):
+[ ] Schulung "Arbeiten unter Zeitdruck" für alle Lageremitarbeiter
+[ ] Einführung klare Priorisierungsregeln für Schichtleiter
+[ ] Beschilderung "Sicherheit vor Geschwindigkeit" an allen Staplern
+
+MITTELFRISTIG (bis 31.12.):
+[ ] Modernisierung Hallenbeleuchtung auf LED (bereits geplant, Budget vorhanden)
+[ ] Anschaffung Kamera-Assistenzsystem für 2 Hauptstapler (Pilotprojekt)
+
+=== KOSTEN ===
+
+Sachschaden TransLog:
+- Regalträger inkl. Einbau: 850 EUR
+- Reparatur Stapler: 320 EUR
+
+Kundenschäden (versichert):
+- 3 Paletten Dachziegel: 1.680 EUR
+- Bearbeitung Schadensmeldung: (Arbeitszeit)
+
+Selbstbehalt Versicherung: 500 EUR
+Gesamtkosten TransLog: 1.670 EUR
+
+=== LESSONS LEARNED ===
+
+1. Zeitdruck darf nie zu Lasten der Sicherheit gehen
+2. Regelmäßige Wartung (Beleuchtung) muss höhere Priorität bekommen
+3. Kommunikation mit externen Fahrern verbessern (Wartezeiten sind normal)
+
+=== FREIGABE ===
+
+Bericht erstellt: 18.09.2024, Thomas Wagner
+Geprüft: 19.09.2024, Manfred Schmidt (Geschäftsführung)
+Status: Maßnahmen eingeleitet, Incident geschlossen
+
+Nächste Überprüfung: 30.09.2024 (Status Schulungen)
