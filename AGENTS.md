@@ -26,7 +26,7 @@ summary: Canonical rules for a- **Latent Reasoning**: Enable with `LATE### TUI U
 - **Common workflow**: Two terminals
   - Terminal A: `./fluxibri up` (keeps TUI open)
   - Terminal B: `./fluxibri ask "test"`, check logs, etc.REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).tomated contributors (tests, docs, changelog)
-updated: 2025-10-03
+updated: 2025-10-06
 ---
 
 ## Repo Agent Guidelines
@@ -145,12 +145,29 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - Quickstart pings `huggingface-cli whoami` (or the REST `whoami-v2` endpoint) so expired tokens fail fast. If you hit `401 Unauthorized`, rerun `huggingface-cli login`/`hf auth login` and repeat the preflight.
 
 - Updating llama.cpp to latest stable version:
-  - **Check current version**: `cd third_party/llama.cpp && git describe --tags --always`
-  - **List stable releases**: `cd third_party/llama.cpp && git fetch --tags && git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -10`
-  - **Update to latest**: `cd third_party/llama.cpp && git checkout b6692 && cd ../.. && git add third_party/llama.cpp`
-  - **Rebuild llama libraries**: `./scripts/quickstart.sh --force-build --prebuild-all` (required after llama.cpp updates)
+  - **Automated update** (recommended): `./scripts/update_third_parties.sh --dependency llama.cpp`
+  - **Manual update**: `cd third_party/llama.cpp && git fetch --tags && git checkout $(git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -1) && cd ../.. && git add third_party/llama.cpp`
+  - **Rebuild llama libraries**: Automated by update script; manual: `./scripts/quickstart.sh --force-build --prebuild-all` (required after llama.cpp updates)
   - **Policy**: Always use latest stable `bXXXX` tagged release (not master branch) for production stability
   - **Note**: After updating llama.cpp, document the version change in CHANGELOG.md with rationale
+  - **Rollback**: Automatic on test failures (update script handles this); manual: `cd third_party/llama.cpp && git checkout <previous_tag>`
+
+- Third-party dependency management (auto-update system):
+  - **Update all dependencies**: `./scripts/update_third_parties.sh` (checks llama.cpp, Go modules, Docker bases)
+  - **Dry-run mode**: `./scripts/update_third_parties.sh --dry-run` (show available updates without applying)
+  - **Update specific dependency**: `./scripts/update_third_parties.sh --dependency <name>` (llama.cpp, go_modules, etc.)
+  - **Force update**: `./scripts/update_third_parties.sh --force --dependency <name>` (skip compatibility tests)
+  - **Version tracking**: `.third_party_versions.json` tracks current/latest versions, update policies, rollback criteria
+  - **Update schedules**: llama.cpp/Go modules weekly, Docker/bitnet monthly (configured in .third_party_versions.json)
+  - **Safety mechanisms**: 
+    - Compatibility tests run before accepting updates (make test-quick)
+    - Automatic rollback on test failures (unless --no-rollback)
+    - Rebuild sequence: checkout → rebuild libraries → run tests → update version tracking
+    - Update log: `logs/third_party_updates.log` (timestamped entries)
+  - **Research references**:
+    - Semantic Versioning 2.0.0: https://semver.org
+    - llama.cpp stable releases: b-prefixed tags (e.g., b6700)
+    - Cancellable request feature: Added in Jan 2025 (commit f30f0992)
 
 - Troubleshooting common failures:
   - `401 Unauthorized` on model download: verify `.env` entries, then run `huggingface-cli whoami` (or `hf auth whoami`) to confirm the cached token matches your `.env` value.

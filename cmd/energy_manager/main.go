@@ -48,60 +48,36 @@ type config struct {
 }
 
 func loadConfig() config {
+	viper.AutomaticEnv()
 	c := config{
-		endpoint:    viper.GetString("ENERGY_ENDPOINT"),
-		forecast:    viper.GetString("ENG_PV_FORECAST_URL"),
-		tariff:      viper.GetString("ENG_TARIFF_URL"),
-		tariffCache: 10 * time.Minute,
-		ecoThresh:   20,
-		perfThresh:  70,
-		ecoPV:       30,
-		perfPV:      200,
+		endpoint:    cfgpkg.GetStringWithFallback("ENERGY_ENDPOINT", ""),
+		forecast:    cfgpkg.GetStringWithFallback("ENG_PV_FORECAST_URL", ""),
+		tariff:      cfgpkg.GetStringWithFallback("ENG_TARIFF_URL", ""),
+		tariffCache: time.Duration(cfgpkg.GetIntWithFallback("ENG_TARIFF_CACHE_MIN", 10)) * time.Minute,
+		ecoThresh:   cfgpkg.GetIntWithFallback("ENG_ECO_THRESH", 20),
+		perfThresh:  cfgpkg.GetIntWithFallback("ENG_PERF_THRESH", 70),
+		ecoPV:       cfgpkg.GetIntWithFallback("ENG_ECO_PV", 30),
+		perfPV:      cfgpkg.GetIntWithFallback("ENG_PERF_PV", 200),
 		ecoPrice:    -1,
 		perfPrice:   -1,
 	}
-	if v := viper.GetString("ENG_ECO_THRESH"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.ecoThresh = n
-		}
-	}
-	if v := viper.GetString("ENG_PERF_THRESH"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.perfThresh = n
-		}
-	}
-	if v := viper.GetString("ENG_ECO_PV"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.ecoPV = n
-		}
-	}
-	if v := viper.GetString("ENG_PERF_PV"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.perfPV = n
-		}
-	}
-	if v := viper.GetString("ENG_ECO_PRICE"); v != "" {
+	if v := cfgpkg.GetStringWithFallback("ENG_ECO_PRICE", ""); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			c.ecoPrice = f
 		}
 	}
-	if v := viper.GetString("ENG_PERF_PRICE"); v != "" {
+	if v := cfgpkg.GetStringWithFallback("ENG_PERF_PRICE", ""); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			c.perfPrice = f
 		}
 	}
-	if v := viper.GetString("ENG_TARIFF_CACHE_MIN"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.tariffCache = time.Duration(n) * time.Minute
-		}
-	}
-	host := viper.GetString("ORCHESTRATOR_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := viper.GetString("ORCHESTRATOR_GRPC_PORT")
+	host := cfgpkg.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
+	port := cfgpkg.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
 	if port == "" {
 		port = "9000"
+	}
+	if host == "" {
+		host = "localhost"
 	}
 	c.fetcherAddr = host + ":" + port
 	return c

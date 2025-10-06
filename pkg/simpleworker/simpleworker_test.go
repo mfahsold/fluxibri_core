@@ -55,7 +55,7 @@ func init() {
 
 type stubService struct{ tokens []string }
 
-func (s *stubService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
+func (s *stubService) Generate(_ context.Context, _ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	for _, t := range s.tokens {
 		if !cb(t) {
 			return nil
@@ -240,7 +240,7 @@ type slowService struct {
 	delay  time.Duration
 }
 
-func (s slowService) Generate(_ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
+func (s slowService) Generate(_ context.Context, _ string, _ llmservice.GenerateOptions, cb func(string) bool) error {
 	for i, t := range s.tokens {
 		if i > 0 {
 			time.Sleep(s.delay)

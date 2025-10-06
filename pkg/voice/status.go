@@ -80,6 +80,7 @@ func (s *Status) markReady() {
 
 // StatusFromEnv inspects the current environment and reports the voice pipeline readiness.
 func StatusFromEnv() Status {
+	viper.AutomaticEnv()
 	threads, explicit := workerutil.WorkerThreadCount("WHISPER_THREADS")
 	if !explicit {
 		if alt, altExplicit := workerutil.WorkerThreadCount("WORKER_THREADS"); altExplicit {

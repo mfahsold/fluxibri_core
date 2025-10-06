@@ -5,6 +5,7 @@
 package llm_pool
 
 import (
+	"context"
 	"sync"
 
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
@@ -19,7 +20,7 @@ var (
 	dummyID int
 )
 
-func (d *DummyService) Generate(_ string, _ llm_service.GenerateOptions, cb func(string) bool) error {
+func (d *DummyService) Generate(_ context.Context, _ string, _ llm_service.GenerateOptions, cb func(string) bool) error {
 	cb("dummy")
 	return nil
 }

@@ -20,6 +20,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 )
 
+func TestMain(m *testing.M) {
+	os.Setenv("AUTO_SETUP_LLAMA", "0")
+	os.Exit(m.Run())
+}
+
 func TestFlagForwarding(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
@@ -70,10 +75,14 @@ func main() {
 
 func TestMissingScript(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not available; skipping devstack prerequisite test")
+	}
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
 	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(), "DEVSTACK_SKIP_PREREQS=1", "AUTO_SETUP_LLAMA=0")
 	if err := cmd.Run(); err == nil {
 		t.Fatal("expected error")
 	}
@@ -198,7 +207,6 @@ func main() {}
 		"CGO_LDFLAGS=",
 		"FLUXIBRI_DIR="+fluxiDir,
 		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
-		"DEVSTACK_SKIP_PREREQS=1",
 	)
 	cmd.Dir = tmp
 	if err := cmd.Run(); err == nil {

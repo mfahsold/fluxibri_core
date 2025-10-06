@@ -8,6 +8,7 @@ package llm_service
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -35,7 +36,7 @@ type GenerateOptions struct {
 
 // Service defines the interface for all LLM backends.
 type Service interface {
-	Generate(prompt string, opts GenerateOptions, cb func(string) bool) error
+	Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
 	Close() error
 }
@@ -46,7 +47,7 @@ type vllmService struct{ endpoint string }
 // NewVLLM returns a Service that calls a vLLM HTTP endpoint.
 func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRight(url, "/")} }
 
-func (v *vllmService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
+func (v *vllmService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
 	payload := map[string]any{"prompt": prompt, "stream": true}
 	if opts.MaxTokens > 0 {
 		payload["max_tokens"] = opts.MaxTokens
@@ -55,7 +56,7 @@ func (v *vllmService) Generate(prompt string, opts GenerateOptions, cb func(stri
 		payload["temperature"] = opts.Temperature
 	}
 	data, _ := json.Marshal(payload)
-	req, err := http.NewRequest(http.MethodPost, v.endpoint+"/generate", bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, v.endpoint+"/generate", bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
@@ -70,6 +71,13 @@ func (v *vllmService) Generate(prompt string, opts GenerateOptions, cb func(stri
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 		for scanner.Scan() {
+			// Check for context cancellation
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			default:
+			}
+
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data: ") {
 				continue
@@ -117,7 +125,7 @@ func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
 
-func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb func(string) bool) error {
+func (s *llamaServerService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
 	req := map[string]any{"prompt": prompt, "stream": true, "timings_per_token": true}
 	if opts.MaxTokens > 0 {
 		req["max_tokens"] = opts.MaxTokens
@@ -126,7 +134,7 @@ func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb fu
 		req["temperature"] = opts.Temperature
 	}
 	data, _ := json.Marshal(req)
-	httpReq, err := http.NewRequest(http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
@@ -167,6 +175,13 @@ func (s *llamaServerService) Generate(prompt string, opts GenerateOptions, cb fu
 	var lastTimings *timingsPayload
 loop:
 	for {
+		// Check for context cancellation BEFORE reading next chunk
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			if err == io.EOF {

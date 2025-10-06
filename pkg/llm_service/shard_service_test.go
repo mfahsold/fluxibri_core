@@ -4,12 +4,15 @@
 
 package llm_service
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // recordService records how often Generate and Embed were called.
 type recordService struct{ gen, emb int }
 
-func (r *recordService) Generate(_ string, _ GenerateOptions, cb func(string) bool) error {
+func (r *recordService) Generate(_ context.Context, _ string, _ GenerateOptions, cb func(string) bool) error {
 	r.gen++
 	cb("x")
 	return nil
@@ -21,7 +24,7 @@ func TestShardServiceGenerate(t *testing.T) {
 	a := &recordService{}
 	b := &recordService{}
 	s := NewShardService([]Service{a, b}).(*ShardService)
-	if err := s.Generate("hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
+	if err := s.Generate(context.Background(), "hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
 		t.Fatalf("Generate error: %v", err)
 	}
 	if a.gen != 1 || b.gen != 1 {

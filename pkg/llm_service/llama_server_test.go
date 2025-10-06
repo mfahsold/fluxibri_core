@@ -5,6 +5,7 @@
 package llm_service
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,7 @@ func TestLlamaServerGenerate(t *testing.T) {
 
 	s := NewLlamaServer(srv.URL).(*llamaServerService)
 	var out string
-	err := s.Generate("hi", GenerateOptions{}, func(tok string) bool { out += tok; return true })
+	err := s.Generate(context.Background(), "hi", GenerateOptions{}, func(tok string) bool { out += tok; return true })
 	if err != nil {
 		t.Fatalf("generate error: %v", err)
 	}

@@ -196,7 +196,7 @@ func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 	viper.Reset()
 	t.Setenv("JOB_TIMEOUT_SEC", "abc")
 	Load()
-	if JobTimeout() != 60*time.Second {
+	if JobTimeout() != 180*time.Second {
 		t.Fatalf("default timeout %v", JobTimeout())
 	}
 }

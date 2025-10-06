@@ -5,6 +5,8 @@
 package query
 
 import (
+	"strings"
+
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
@@ -174,15 +176,34 @@ const (
 
 	// StrategyThreeStage: Three-stage PQ → AVQ → YCbCr (Phase 5, max energy savings)
 	StrategyThreeStage
+
+	// StrategyExact: Full-vector exact refinement using persisted raw embeddings.
+	StrategyExact
 )
+
+const defaultExactCandidateCutoff = 128
 
 // SelectStrategy chooses the best refinement strategy based on context.
 // Updated in Phase 5.7 to recognize StrategyThreeStage when AVQ data available.
-func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ bool) RefineStrategy {
+// Phase 6 prototype: add StrategyExact when raw vectors are present.
+func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ, hasExact bool, mode string) RefineStrategy {
+	mode = strings.TrimSpace(strings.ToLower(mode))
+	if mode == "exact" {
+		if hasExact {
+			return StrategyExact
+		}
+		return StrategyYCbCr
+	}
+
 	// Phase 5.7: Three-stage refinement (PQ → AVQ → YCbCr) when both PQ and AVQ available
 	if hasPQ && hasAVQ && candidateCount >= 200 {
 		// Three-stage is beneficial for larger candidate sets
 		return StrategyThreeStage
+	}
+
+	// Prefer exact refinement for small candidate sets when raw vectors exist.
+	if hasExact && candidateCount > 0 && candidateCount <= defaultExactCandidateCutoff {
+		return StrategyExact
 	}
 
 	// No PQ available → must use YCbCr

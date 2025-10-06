@@ -1,7 +1,7 @@
 ---
 title: Common Commands
 summary: Frequently used commands for building and running Fluxibri.
-updated: 2025-10-04
+updated: 2025-10-07
 ---
 
 # Common Commands
@@ -17,10 +17,17 @@ Run `make help` for a concise list of supported targets and their purpose (build
 ```bash
 make help
 # examples
+make verify             # full quick + CGO + smoke chain
 make test-quick           # fast tests, no CGO
+make test-race            # run Go race detector on active packages
+make test-shuffle         # run shuffled go test sweep
 make tui-preflight        # preflight checks before TUI
 make build                # deps + check-llama + build
 ```
+
+`make verify` chains the quick, CGO, and smoke suites so a single command mirrors
+the CI default. Reach for `make test-race` or `make test-shuffle` when you need
+extra confidence against data races or order-dependent tests during refactors.
 
 ## TUI Preflight & Logs
 

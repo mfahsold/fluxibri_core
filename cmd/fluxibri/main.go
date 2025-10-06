@@ -3154,7 +3154,28 @@ func RunE() error {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := readDevUpState()
 			if err != nil {
-				fmt.Println("No previous Dev Up state found (nothing to stop)")
+				// No state file - fallback to docker compose down + process scan
+				fmt.Println("No previous Dev Up state found. Checking for running services…")
+
+				// Stop Docker containers
+				composeFile := filepath.Join("deploy/compose/docker-compose.yml")
+				if _, statErr := os.Stat(composeFile); statErr == nil {
+					c := execCommand("docker", "compose", "-f", composeFile, "down")
+					c.Stdout = os.Stdout
+					c.Stderr = os.Stderr
+					if downErr := c.Run(); downErr != nil {
+						fmt.Printf("⚠️  docker compose down failed: %v\n", downErr)
+						return downErr
+					}
+					fmt.Println("✅ Stopped any running containers")
+				}
+
+				// Stop orphaned local processes (e.g., embed_server, orchestrator)
+				stopped := findAndStopFluxibriProcesses(os.Stdout)
+				if len(stopped) > 0 {
+					fmt.Printf("✅ Stopped %d orphaned process(es)\n", len(stopped))
+				}
+
 				return nil
 			}
 			entries := activeStateEntries(st)
@@ -4666,6 +4687,11 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 					}
 					roleState, controllerState, platformsState = nRole, nCtl, nPlats
 					continue
+				case actionRunUnitTests:
+					if err := runUnitTestsTUI(); err != nil {
+						return err
+					}
+					continue
 				case actionMonitor:
 					if err := runMonitorTUI(); err != nil {
 						return err
@@ -4977,6 +5003,59 @@ func killPIDGracefully(name string, pid int, timeout time.Duration) error {
 	return fmt.Errorf("%s (pid=%d) did not exit", name, pid)
 }
 
+// findAndStopFluxibriProcesses searches for known Fluxibri binaries and stops them
+// Returns map of process_name -> pid for stopped processes
+func findAndStopFluxibriProcesses(out io.Writer) map[string]int {
+	if out == nil {
+		out = io.Discard
+	}
+	stopped := make(map[string]int)
+
+	// Known Fluxibri process names (binary names without path)
+	knownProcs := []string{
+		"orchestrator", "retriever", "embed_server",
+		"worker_micro", "worker_small", "worker_big", "worker_pico",
+		"api_server", "latentreasoner", "context_builder",
+	}
+
+	for _, name := range knownProcs {
+		// Use pgrep to find exact process name matches
+		cmd := execCommand("pgrep", "-x", name)
+		output, err := cmd.Output()
+		if err != nil {
+			continue // Process not found or pgrep error - skip
+		}
+
+		pidStr := strings.TrimSpace(string(output))
+		if pidStr == "" {
+			continue
+		}
+
+		// Handle multiple PIDs (one per line)
+		for _, line := range strings.Split(pidStr, "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+
+			pid, err := strconv.Atoi(line)
+			if err != nil || pid <= 0 {
+				continue
+			}
+
+			fmt.Fprintf(out, " - %s (pid=%d) … ", name, pid)
+			if err := killPIDGracefully(name, pid, 2*time.Second); err != nil {
+				fmt.Fprintf(out, "failed (%v)\n", err)
+			} else {
+				fmt.Fprintln(out, "stopped")
+				stopped[name] = pid
+			}
+		}
+	}
+
+	return stopped
+}
+
 func pidFileEntries() map[string]int {
 	entries := make(map[string]int)
 	dirEntries, err := os.ReadDir(pidDir())
@@ -5108,6 +5187,22 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 			}
 		}
 	}
+
+	// Also stop any docker compose containers (fallback for stray processes)
+	composeFile := filepath.Join("deploy/compose/docker-compose.yml")
+	if _, statErr := os.Stat(composeFile); statErr == nil {
+		fmt.Fprintf(out, " - docker compose containers … ")
+		c := execCommand("docker", "compose", "-f", composeFile, "down")
+		c.Stdout = io.Discard
+		c.Stderr = io.Discard
+		if downErr := c.Run(); downErr != nil {
+			fmt.Fprintf(out, "warning (%v)\n", downErr)
+			// Don't add to errs - this is best-effort cleanup
+		} else {
+			fmt.Fprintln(out, "stopped")
+		}
+	}
+
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
 	}

@@ -6,7 +6,10 @@
 
 package llm_service
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type llamaService struct{}
 
@@ -19,7 +22,7 @@ func NewLLama(string) (Service, error) {
 }
 
 // Generate always fails in the stub build.
-func (l *llamaService) Generate(string, GenerateOptions, func(string) bool) error {
+func (l *llamaService) Generate(context.Context, string, GenerateOptions, func(string) bool) error {
 	return fmt.Errorf("llama backend unavailable")
 }
 

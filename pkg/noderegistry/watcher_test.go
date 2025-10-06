@@ -39,7 +39,7 @@ func TestWatcherReflectsFileChanges(t *testing.T) {
 	}
 
 	// wait until list reflects update
-	wait := time.Now().Add(2 * time.Second)
+	wait := time.Now().Add(500 * time.Millisecond)
 	for {
 		list := reg.List()
 		if len(list) == 1 && list[0].Name == "n1" {
@@ -56,7 +56,7 @@ func TestWatcherReflectsFileChanges(t *testing.T) {
 		t.Fatalf("rewrite hardware file: %v", err)
 	}
 
-	wait = time.Now().Add(2 * time.Second)
+	wait = time.Now().Add(500 * time.Millisecond)
 	for {
 		info := reg.ListHardwareInfo()
 		if data, ok := info["n1"]; ok && len(data) > 0 {

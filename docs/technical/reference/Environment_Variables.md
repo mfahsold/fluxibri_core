@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-06
+updated: 2025-10-07
 ---
 
 # Environment Variable Reference
@@ -126,6 +126,7 @@ WARP_CANDIDATE_INFLATE=10          # Candidate inflation factor for hierarchical
 WARP_REFINEMENT_MODE=pq_then_ycbr  # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
 WARP_REFINE_ENABLED=true           # Enable GPU-accelerated refinement (requires CUDA)
 WARP_REFINE_THRESHOLD=0.7          # Tau threshold for triggering refinement
+WARP_RAW_VECTORS_ENABLED=false     # Persist full embeddings to enable exact reranking
 
 # PQ (Product Quantization) Refinement (NEW: 8-16 bytes per vector)
 WARP_PQ_REFINEMENT=1               # Enable PQ re-ranking (huge recall boost)
@@ -149,7 +150,7 @@ WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
 WARP_ADAPT_TAU=true                # Legacy alias for WARP_TAU_ADAPTIVE
 
 # GPU Decode Optimisation
-WARP_NVJPEG_FUSED=false            # Enable nvJPEG fused decode + distance accumulation (CUDA only)
+WARP_NVJPEG_FUSED=false            # Enable CUDA fused residual path (uses quantised NV12 atlas to bypass video decode)
 
 # Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
 WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)

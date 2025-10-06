@@ -1,10 +1,12 @@
 ---
 title: "Warp-Core Benchmark Improvements Roadmap"
-summary: Comprehensive plan to address critical feedback on benchmark implementation
-updated: 2025-10-02
+summary: Archived roadmap; benchmark fixes shipped and recorded in CHANGELOG (see Warp-Core benchmark docs)
+updated: 2025-10-06
 ---
 
 # Warp-Core Benchmark Improvements Roadmap
+
+> **Archived 2025-10-06**: All benchmark remediation tasks shipped (see `docs/technical/benchmarks/Warp_Core_Benchmark_Results_2025-10-02.md` and CHANGELOG entries for OPT-08/Phase 5). This roadmap is kept for reference only.
 
 ## Executive Summary
 

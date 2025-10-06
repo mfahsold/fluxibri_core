@@ -51,12 +51,15 @@ services:
         --parallel 16
         --threads-http 18
         --cont-batching
+        --timeout 60
         --verbose
     # Parameter explanations:
     # -c 8192               Context size (up from 4096): 8192 ÷ 16 slots = 512 tokens/slot (vs 256 before)
     # --parallel 16         Parallel processing slots: Handle 16 concurrent requests (micro/small/big workers)
     # --threads-http 18     HTTP thread pool (parallel+2): Prevent request queueing (was: CPU core count=12)
     # --cont-batching       Continuous batching: Share KV cache across requests, reduce redundant computation
+    # --timeout 60          HTTP read/write timeout (down from 600s): Abort orphaned requests after 60s
+    #                       Prevents CPU waste when workers cancel HTTP requests but tasks keep running
     # -ngl 99               Offload all layers to Vulkan GPU (Adreno X1-85)
     # --verbose             Enable detailed logging for performance monitoring
     volumes:

@@ -11,6 +11,27 @@ timeout_seconds=${QUICKSTART_TEST_TIMEOUT:-600}
 failfast_default=${QUICKSTART_FAILFAST:-1}
 pkg_filter=${QUICK_TEST_PKGS:-}
 
+detect_cpu_count() {
+  if [[ -n "${QUICKSTART_CPU_COUNT:-}" ]]; then
+    echo "$QUICKSTART_CPU_COUNT"
+    return
+  fi
+  if command -v nproc >/dev/null 2>&1; then
+    nproc
+    return
+  fi
+  if command -v sysctl >/dev/null 2>&1; then
+    sysctl -n hw.logicalcpu 2>/dev/null && return
+  fi
+  echo 1
+}
+
+cpu_count="$(detect_cpu_count 2>/dev/null | tr -d '\r')"
+if [[ -z "$cpu_count" || ! "$cpu_count" =~ ^[0-9]+$ ]] || (( cpu_count < 1 )); then
+  cpu_count=1
+fi
+concurrency_flags=(-p "$cpu_count" -parallel "$cpu_count")
+
 usage() {
   cat <<'EOF'
 Usage: test_quick.sh [--force] [--timeout <seconds>]
@@ -55,6 +76,14 @@ qs_phase_start "$phase_id" "$phase_label"
 repo_root="$(qs_repo_root)"
 cd "$repo_root"
 export FLUXIBRI_REPO_ROOT="$repo_root"
+
+# Default to the pure test profile so quick runs avoid external prerequisites.
+if [[ -z "${TEST_PROFILE:-}" ]]; then
+  export TEST_PROFILE="pure"
+  flux_log_info "Quick tests using TEST_PROFILE=pure"
+else
+  flux_log_info "Quick tests using TEST_PROFILE=${TEST_PROFILE}"
+fi
 
 # Derive SMALL_MODEL_PATH from .env/.env.local without polluting the environment (keep pkg/config tests' defaults intact)
 if [[ -z "${SMALL_MODEL_PATH:-}" ]]; then
@@ -218,6 +247,7 @@ run_go_tests() {
     if [[ -n "$build_tags" ]]; then
       cmd_desc+=" -tags $build_tags"
     fi
+    cmd_desc+=" -p $cpu_count -parallel $cpu_count"
     if (( ${#flags[@]} )); then
       cmd_desc+=" ${flags[*]}"
     fi
@@ -230,6 +260,7 @@ run_go_tests() {
       env_prefix+=("NO_DOTENV=1")
     fi
     local -a cmd=("${env_prefix[@]}" go test)
+    cmd+=("${concurrency_flags[@]}")
     # Use -short flag for quick tests to skip environment-sensitive tests
     cmd+=(-short)
     if [[ -n "$build_tags" ]]; then

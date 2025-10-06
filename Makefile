@@ -11,15 +11,15 @@
 # ==============================================================================
 
 # Default target: full build pipeline
-all: deps check-llama bindings build-only test-only
+all: deps check-llama bindings build-only test-suite
 
 # ==============================================================================
 # .PHONY Declarations
 # ==============================================================================
 
 .PHONY: all build build-only fluxibri bindings \
-        test test-quick test-quick-cgo test-quick-core test-only test-smoke test-bitnet \
-        orchestrator-tests smoke test-binding \
+        test verify test-suite test-unit test-quick test-quick-cgo test-quick-core test-only test-smoke test-bitnet \
+        orchestrator-tests smoke test-binding test-race test-shuffle \
         fmt vet static precommit \
         clean clean-root clean-all \
         deps check-llama check-prereqs update-llama \
@@ -30,8 +30,10 @@ all: deps check-llama bindings build-only test-only
 # Quick Reference:
 #   make all           - Full build pipeline (deps + check + bindings + build + test)
 #   make build         - Build all binaries with dependencies
+#   make verify        - Run full verification chain (quick + CGO + smoke)
 #   make test-quick    - Run fast tests (no CGO)
-#   make test          - Run comprehensive tests
+#   make test-race     - Run race detector against active packages
+#   make test-shuffle  - Run shuffled go test sweep for order sensitivity
 #   make clean-root    - Move build artifacts from root to build/
 #   make precommit     - Run pre-commit hooks on staged files
 #   make static        - Run static analysis (vet + staticcheck)
@@ -60,6 +62,14 @@ export PATH := $(PATH):$(GOPATH)/bin
 
 ARCH := $(shell go env GOARCH)
 LLAMA_CACHE := build/libllama.a
+CPU_COUNT ?= $(shell command -v nproc >/dev/null 2>&1 && nproc || sysctl -n hw.logicalcpu 2>/dev/null || echo 1)
+ifeq ($(strip $(CPU_COUNT)),)
+CPU_COUNT := 1
+endif
+ifeq ($(CPU_COUNT),0)
+CPU_COUNT := 1
+endif
+GO_TEST_CONCURRENCY = -p=$(CPU_COUNT) -parallel=$(CPU_COUNT)
 
 # Default packages for quick tests (library code focus)
 QUICK_TEST_PACKAGES ?= \
@@ -76,6 +86,11 @@ QUICK_TEST_CORE_PACKAGES = \
 	./pkg/voice \
 	./pkg/voicesvc \
 	./tests
+
+# Default unit-test packages (override via UNIT_TEST_PACKAGES)
+UNIT_TEST_PACKAGES ?= \
+	./pkg/... \
+	./cmd/fluxibri
 
 # CGO-gated packages that require llama.cpp
 CGO_QUICK_PACKAGES=\
@@ -120,7 +135,20 @@ bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 # ==============================================================================
 
 # Comprehensive test suite with llama.cpp checks
-test: deps check-llama test-quick
+TEST_CHAIN = test-quick test-quick-cgo test-smoke
+
+test-suite: $(TEST_CHAIN)
+
+verify: deps check-llama test-suite
+
+test: verify
+
+# Pure Go unit tests (./pkg and ./cmd) without external services
+test-unit:
+	@echo "▶ go test (unit profile: $(UNIT_TEST_PACKAGES))"
+	TEST_PROFILE=$${TEST_PROFILE:-pure} \
+		CGO_ENABLED=0 NO_DOTENV=1 \
+		go test $(GO_TEST_CONCURRENCY) -count=1 $(UNIT_TEST_PACKAGES)
 
 # Fast test suite (no CGO, library packages only)
 test-quick:
@@ -129,30 +157,30 @@ test-quick:
 	EXTRA="$(strip $(QUICK_TEST_EXTRA_PACKAGES))"; \
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test -p=$$(nproc) -parallel=$$(nproc) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA
+		go test $(GO_TEST_CONCURRENCY) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $$PACKAGES $$EXTRA
 
 # Test CGO-gated packages (requires llama.cpp)
 test-quick-cgo:
 	echo "▶ go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)"; \
 	CGO_ENABLED=1 NO_DOTENV=1 \
-		go test -p=$$(nproc) -parallel=$$(nproc) -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
+		go test $(GO_TEST_CONCURRENCY) -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
 
 # Test core packages only (fastest feedback loop)
 test-quick-core:
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)"; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 \
-		go test -p=$$(nproc) -parallel=$$(nproc) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
+		go test $(GO_TEST_CONCURRENCY) $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)
 
 # Run tests without dependency checks (assumes environment ready)
 test-only:
 	PACKAGES="$${GO_TEST_PACKAGES:-$(DEFAULT_GO_PACKAGES)}"; \
 	echo "▶ go test -count=1 $$PACKAGES"; \
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 $$PACKAGES
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test $(GO_TEST_CONCURRENCY) -count=1 $$PACKAGES
 
 # Smoke tests for devstack integration
 test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go test -p=$$(nproc) -parallel=$$(nproc) -count=1 -tags smoke ./tests -run Smoke
+		go test $(GO_TEST_CONCURRENCY) -count=1 -tags smoke ./tests -run Smoke
 
 # Verify BitNet native build (optional, skips if not available)
 test-bitnet:
@@ -174,6 +202,31 @@ smoke: test-smoke
 # Test llama.cpp bindings
 test-binding:
 	go test ./tests -run TestLoadAndFree
+
+# Extended validation helpers
+RACE_TEST_PACKAGES ?= $(DEFAULT_GO_PACKAGES)
+SHUFFLE_TEST_PACKAGES ?= $(DEFAULT_GO_PACKAGES)
+SHUFFLE_MODE ?= on
+
+test-race:
+	PACKAGES="$(strip $(RACE_TEST_PACKAGES))"; \
+	if [ -z "$$PACKAGES" ]; then \
+		echo "No Go packages resolved for race detection."; \
+		exit 0; \
+	fi; \
+	echo "▶ go test -race $(GO_TEST_CONCURRENCY) -count=1 $$PACKAGES"; \
+	CGO_ENABLED=1 NO_DOTENV=1 \
+		go test -race $(GO_TEST_CONCURRENCY) -count=1 $$PACKAGES
+
+test-shuffle:
+	PACKAGES="$(strip $(SHUFFLE_TEST_PACKAGES))"; \
+	if [ -z "$$PACKAGES" ]; then \
+		echo "No Go packages resolved for shuffle run."; \
+		exit 0; \
+	fi; \
+	echo "▶ go test $(GO_TEST_CONCURRENCY) -shuffle=$(SHUFFLE_MODE) -count=1 $$PACKAGES"; \
+	CGO_ENABLED=0 NO_DOTENV=1 \
+		go test $(GO_TEST_CONCURRENCY) -shuffle=$(SHUFFLE_MODE) -count=1 $$PACKAGES
 
 # ==============================================================================
 # Static Analysis & Code Quality

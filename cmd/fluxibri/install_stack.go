@@ -808,13 +808,32 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}); err != nil {
 				return err
 			}
-			// Tag all built images as :latest so docker-compose defaults work
-			if err := tagImagesAsLatest(verbose, logger); err != nil {
-				logger.Printf("[up] Warning: Failed to tag images as :latest: %v\n", err)
-				// Don't fail the whole operation, just warn
-			}
+		}
+
+		// ALWAYS tag images as :latest, even without rebuild.
+		// This ensures docker-compose uses the newest built images (from quickstart.sh)
+		// even when TUI Quick Up runs with --build=false.
+		// Critical for worker cascade deployments: prevents stale containers from running old code.
+		if err := tagImagesAsLatest(verbose, logger); err != nil {
+			logger.Printf("[up] Warning: Failed to tag images as :latest: %v\n", err)
+			// Don't fail the whole operation, just warn
 		}
 		if doCompose {
+			// If we just tagged new images as :latest, restart containers to pick them up.
+			// This ensures TUI Quick Up (--build=false) still gets fresh containers after quickstart.sh builds.
+			// Check if we have a non-empty TAG (indicates new build) or if BUILD_TIMESTAMP changed.
+			tag := config.GetEnvDirect("TAG")
+			shouldRestart := tag != "" && tag != "latest"
+			if shouldRestart {
+				if verbose {
+					logger.Println("[up] Restarting containers to pick up newly tagged :latest images…")
+				}
+				downCmd := execCommand("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "down")
+				downCmd.Stdout = io.Discard
+				downCmd.Stderr = logger.Stderr()
+				_ = downCmd.Run() // Best-effort; ignore errors if nothing to stop
+			}
+
 			if verbose {
 				logger.Println("[up] Starting services with docker compose up (plain progress)…")
 			}
