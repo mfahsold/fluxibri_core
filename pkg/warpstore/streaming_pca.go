@@ -16,8 +16,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
+
+const varianceRecoveryHysteresis = 0.01
 
 // StreamingPCA maintains incremental PCA components for Y/Cb/Cr decomposition.
 // Uses Oja's algorithm with drift detection for stable, low-cost updates.
@@ -38,6 +41,9 @@ type StreamingPCA struct {
 	lastComponents [][]float32 // Previous components for drift monitoring
 	driftAngle     float32     // Maximum cosine angle change since last freeze
 	driftThreshold float32     // Trigger re-stabilization at this angle
+	yVarianceRatio float32
+	yVarianceFloor float32
+	yVarianceAlert bool
 
 	// Metrics
 	updatesTotal   int64
@@ -61,6 +67,7 @@ func NewStreamingPCA(dims, k int) *StreamingPCA {
 		driftThreshold: 0.1, // ~5.7 degrees
 		n:              0,
 		learningRate:   0.01,
+		yVarianceFloor: 0.9,
 	}
 
 	// Initialize with random orthonormal basis
@@ -153,9 +160,46 @@ func (spca *StreamingPCA) Update(x []float32) error {
 
 	// Update variance estimates (exponential moving average)
 	alpha := float32(0.01) // EMA decay
+	totalVariance := float32(0)
 	for i := 0; i < spca.k; i++ {
 		variance := projections[i] * projections[i]
 		spca.variance[i] = (1-alpha)*spca.variance[i] + alpha*variance
+		totalVariance += spca.variance[i]
+	}
+
+	if totalVariance > 0 {
+		for i := 0; i < spca.k; i++ {
+			ratio := spca.variance[i] / totalVariance
+			metrics.WarpPCAExplainedVariance.WithLabelValues(pcaComponentLabel(i)).Set(float64(ratio))
+			if i == 0 {
+				previousAlert := spca.yVarianceAlert
+				spca.yVarianceRatio = ratio
+				if ratio < spca.yVarianceFloor {
+					if !previousAlert && spca.n > 100 {
+						logging.Logger.Sugar().Warnw("warpstore: PCA Y variance dropped below floor",
+							"ratio", ratio,
+							"floor", spca.yVarianceFloor,
+							"samples", spca.n,
+						)
+					}
+					spca.yVarianceAlert = true
+				} else if previousAlert && ratio >= spca.yVarianceFloor+varianceRecoveryHysteresis {
+					logging.Logger.Sugar().Infow("warpstore: PCA Y variance recovered",
+						"ratio", ratio,
+						"floor", spca.yVarianceFloor,
+						"samples", spca.n,
+					)
+					spca.yVarianceAlert = false
+				} else if !previousAlert {
+					spca.yVarianceAlert = false
+				}
+			}
+		}
+	} else {
+		for i := 0; i < spca.k; i++ {
+			metrics.WarpPCAExplainedVariance.WithLabelValues(pcaComponentLabel(i)).Set(0)
+		}
+		spca.yVarianceRatio = 0
 	}
 
 	// Drift detection every N updates
@@ -298,6 +342,8 @@ func (spca *StreamingPCA) Stats() StreamingPCAStats {
 		DriftEvents:      spca.driftEvents,
 		DriftThreshold:   spca.driftThreshold,
 		LastUpdateTime:   spca.lastUpdateTime,
+		YVarianceRatio:   spca.yVarianceRatio,
+		YVarianceFloor:   spca.yVarianceFloor,
 	}
 }
 
@@ -311,9 +357,24 @@ type StreamingPCAStats struct {
 	DriftEvents      int64
 	DriftThreshold   float32
 	LastUpdateTime   time.Time
+	YVarianceRatio   float32
+	YVarianceFloor   float32
 }
 
 // Helper functions
+
+func pcaComponentLabel(idx int) string {
+	switch idx {
+	case 0:
+		return "y"
+	case 1:
+		return "cb"
+	case 2:
+		return "cr"
+	default:
+		return fmt.Sprintf("pc_%d", idx)
+	}
+}
 
 func dotProduct(a, b []float32) float32 {
 	if len(a) != len(b) {

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-10-05
+updated: 2025-10-07
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -49,6 +49,9 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [ ] **WARP-03** (P1) — Land incremental ingest with checksum validation, auto-restore from index snapshots, and scheduled compaction for Memvid.
 - [ ] **WARP-04** (P1) — Prototype query augmentation (HyDE, synonym expansion, language detection) so the retriever reduces reliance on external translation and improves multilingual recall.
 - [x] **WARP-05** (P1) — Extend retrieval observability: emit zero-hit counters, recall estimators, and latency buckets per backend to feed the new regression dashboards.
+- [ ] **WARP-06** (P0) — Stand up GPU decode integration tests that exercise the CUDA/Vulkan residual path, validate CPU fallback, and record comparative latency/energy metrics for Honey Badger dashboards.
+- [x] **WARP-07** (P0) — Add PCA drift monitoring that logs explained-variance deltas per ingest batch and raises alerts when the Y channel drops below the 90 % threshold.
+- [x] **WARP-08** (P1) — Surface panel-level fallback hints in LSC telemetry so downstream planners know when Warp-Core ceded context to MemVid or RedisSearch.
 
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.

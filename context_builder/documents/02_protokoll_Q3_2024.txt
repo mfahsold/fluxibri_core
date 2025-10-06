@@ -1,0 +1,59 @@
+PROTOKOLL: Quartalsbesprechung Q3/2024
+Datum: 15. September 2024, 14:00 Uhr
+Ort: Besprechungsraum, Erfurter Kreuz 23
+Teilnehmer: M. Schmidt (GF), K. Müller (Disposition), T. Wagner (Lagerleitung), S. Fischer (Controlling)
+
+TOP 1: Geschäftsentwicklung Q3/2024
+------------------------------------
+- Umsatz Q3: 2,1 Mio. EUR (+8% ggü. Vorjahr)
+- Auslastung Fuhrpark: durchschnittlich 87%
+- Probleme: Fahrermangel führt zu Ablehnung von Aufträgen
+- Maßnahme: Rekrutierungskampagne gestartet, 3 neue Fahrer ab Oktober
+
+TOP 2: Neue Großkunden
+-----------------------
+- AutoTeile Schneider GmbH (Leipzig): Vertrag ab 01.10.2024
+  * Tägliche Belieferung von 12 Filialen in Thüringen/Sachsen
+  * Volumen: ca. 15.000 EUR/Monat
+  * Verantwortlich: K. Müller (Disposition)
+
+- MedSupply AG (Pharmagroßhandel): GDP-konforme Transporte
+  * Temperaturgeführte Lieferungen
+  * Pilotphase November-Dezember 2024
+  * Potenzial: 8.000-10.000 EUR/Monat
+
+TOP 3: Fuhrpark-Erneuerung
+---------------------------
+- 2 LKW (Kennzeichen EF-TL 234, EF-TL 567) erreichen Ende 2024 Laufzeitende
+- Entscheidung: Ersatz durch 2x Mercedes Actros Euro 6e (elektrische Achse)
+- Budget: 280.000 EUR netto
+- Finanzierung: Leasing über 5 Jahre, KfW-Förderung beantragt
+- Liefertermin voraussichtlich März 2025
+
+TOP 4: IT-Modernisierung
+-------------------------
+- Aktuelles TMS (Transport Management System) veraltet
+- Evaluierung läuft: Angebote von 3 Anbietern eingeholt
+  * CargoSoft Pro (favorisiert)
+  * LogiFlow Enterprise
+  * TransManager Cloud
+- Entscheidung bis Ende Oktober
+- Implementierung geplant Q1/2025
+
+TOP 5: Personalentwicklung
+---------------------------
+- Mitarbeiterzufriedenheit: letzte Umfrage 7,2/10 Punkte
+- Kritikpunkte: Schichtplanung, Kommunikation
+- Maßnahmen:
+  * Digitale Schichtplanung-App ab November
+  * Monatliche Team-Meetings pro Abteilung
+  * Weihnachtsfeier am 14.12.2024 (Budget: 3.000 EUR)
+
+TOP 6: Verschiedenes
+--------------------
+- Lagerhalle: Dachsanierung im Oktober (10.000 EUR)
+- Brandschutzübung am 25.09.2024, 10:00 Uhr (Teilnahme Pflicht)
+- Nächstes Quartalstreffen: 15.12.2024, 14:00 Uhr
+
+Protokollführung: S. Fischer
+Nächste Schritte wurden an verantwortliche Personen verteilt.

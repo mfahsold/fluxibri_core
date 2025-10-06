@@ -410,7 +410,7 @@ services:
       - fluxibri_net
 
   context_builder:
-    profiles: ["context"]
+    profiles: ["context", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-context_builder:${TAG:-latest}
     build:
       context: ../..

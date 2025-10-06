@@ -112,34 +112,68 @@ flux_run_step() {
     flux_log_warn "flux_run_step called without a command"
     return 0
   fi
-  local had_errexit=0
-  case $- in
-    *e*) had_errexit=1; set +e ;;
-  esac
-  ( "$@" ) &
-  local pid=$!
-  local i=0
-  while true; do
-    if ! kill -0 "$pid" 2>/dev/null; then
-      break
+  
+  # Check if FLUX_VERBOSE mode is enabled for live output streaming
+  if [[ "${FLUX_VERBOSE:-0}" == "1" || "${VERBOSE:-0}" == "1" ]]; then
+    # Live streaming mode: show all output in real-time
+    local had_errexit=0
+    case $- in
+      *e*) had_errexit=1; set +e ;;
+    esac
+    
+    "$@"
+    local rc=$?
+    
+    if (( had_errexit )); then
+      set -e
     fi
-    (( i++ ))
-    if (( i % 10 == 0 )); then
-      printf '.'
+    
+    local dur=$(( $(date +%s) - start_ts ))
+    if (( rc == 0 )); then
+      printf '   ✅ done in %ss\n' "$dur"
+    else
+      printf '   ❌ failed in %ss\n' "$dur"
     fi
-    sleep 0.1
-  done
-  wait "$pid"; local rc=$?
-  if (( had_errexit )); then
-    set -e
-  fi
-  local dur=$(( $(date +%s) - start_ts ))
-  if (( rc == 0 )); then
-    printf '\r   done in %ss\n' "$dur"
+    return "$rc"
   else
-    printf '\r   failed in %ss\n' "$dur"
+    # Original quiet mode with timer
+    local had_errexit=0
+    case $- in
+      *e*) had_errexit=1; set +e ;;
+    esac
+
+    local output_log
+    output_log=$(mktemp)
+
+    ( "$@" >"$output_log" 2>&1 ) &
+    local pid=$!
+    
+    while kill -0 "$pid" 2>/dev/null; do
+      local elapsed=$(( $(date +%s) - start_ts ))
+      printf '\r   Elapsed: %ss ' "$elapsed"
+      sleep 1
+    done
+
+    wait "$pid"; local rc=$?
+    if (( had_errexit )); then
+      set -e
+    fi
+    
+    local dur=$(( $(date +%s) - start_ts ))
+    if (( rc == 0 )); then
+      printf '\r   done in %ss\n' "$dur"
+    else
+      printf '\r   failed in %ss\n' "$dur"
+      if [[ -s "$output_log" ]]; then
+        flux_log_error "Command failed. Tailing last 10 lines of output:"
+        tail -n 10 "$output_log" >&2
+      fi
+    fi
+    
+    rm -f "$output_log"
+    
+    return "$rc"
   fi
-  return "$rc"
 }
 
 flux_run_step_sh() {

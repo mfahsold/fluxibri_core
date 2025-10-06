@@ -155,6 +155,7 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 	// Embed retrieved chunk contents in a batch and add them to the panel
 	added := 0
 	res := chunks.GetResults()
+	fallback := latent.FallbackSummaryFromEnergy(chunks.GetEnergy())
 	if len(res) > 0 {
 		texts := make([]string, 0, len(res))
 		ids := make([]string, 0, len(res))
@@ -163,10 +164,12 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 			docID := strings.TrimSpace(d.GetDocId())
 			if vec, ok := lo.tryWarpVector(docID, job.VectorDim); ok {
 				meta := latent.PanelMeta{
-					Source:  "warp_chunk",
-					Score:   0.8,
-					Turn:    0,
-					ChunkID: docID,
+					Source:         "warp_chunk",
+					Score:          0.8,
+					Turn:           0,
+					ChunkID:        docID,
+					FallbackUsed:   fallback.Used,
+					FallbackDetail: fallback.Detail,
 				}
 				if err := panel.Add(vec, meta); err != nil {
 					logging.Logger.Sugar().Warnf("add warp vector %s: %v", docID, err)
@@ -196,10 +199,12 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 						continue
 					}
 					meta := latent.PanelMeta{
-						Source:  "warp_chunk",
-						Score:   0.8,
-						Turn:    0,
-						ChunkID: ids[i],
+						Source:         "warp_chunk",
+						Score:          0.8,
+						Turn:           0,
+						ChunkID:        ids[i],
+						FallbackUsed:   fallback.Used,
+						FallbackDetail: fallback.Detail,
 					}
 					if err := panel.Add(vec, meta); err != nil {
 						logging.Logger.Sugar().Warnf("add chunk %s: %v", ids[i], err)

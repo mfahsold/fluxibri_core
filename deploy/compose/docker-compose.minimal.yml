@@ -21,7 +21,6 @@ services:
       - fluxibri_net
 
   orchestrator:
-    profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
@@ -57,7 +56,6 @@ services:
       - fluxibri_net
 
   retriever:
-    profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
     build:
       context: ../..
@@ -84,7 +82,6 @@ services:
       - fluxibri_net
 
   context_builder:
-    profiles: ["context"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-context_builder:${TAG:-latest}
     build:
       context: ../..
