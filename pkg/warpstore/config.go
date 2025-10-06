@@ -56,30 +56,40 @@ type Config struct {
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
 	ThreeStageM2 float64 // WARP_THREESTAGE_M2: Stage 2→3 candidate multiplier (default: 2.0)
+
+	// Streaming PCA auto-rebuild (Phase 5 follow-up)
+	AutoRebuildEnabled         bool // WARP_PCA_AUTOREBUILD: enable background PCA variance monitor (default: false)
+	AutoRebuildCheckSeconds    int  // WARP_PCA_CHECK_SECONDS: poll interval for variance monitor (default: 60)
+	AutoRebuildMinMinutes      int  // WARP_PCA_MIN_MINUTES: minimum time Y variance stays below floor before signalling (default: 15)
+	AutoRebuildCooldownMinutes int  // WARP_PCA_COOLDOWN_MINUTES: cooldown between rebuild suggestions (default: 180)
 }
 
 // DefaultConfig returns default configuration values.
 func DefaultConfig() *Config {
 	return &Config{
-		CandidateMultiplier: 5,
-		TauFloor:            0.12,
-		TauScale:            1.5,
-		CbCrCacheSize:       10000,
-		LogLevel:            "INFO",
-		MemvidCRF:           23,
-		MemvidPreset:        "medium",
-		YIndexNList:         0, // Auto-compute
-		YIndexNProbe:        0, // Auto-compute
-		YIndexMode:          "",
-		YIndexMaxErr:        defaultYIndexMaxError,
-		YIndexWindow:        defaultYIndexWindow,
-		RefinerMode:         "ycbr",
-		Energy:              energy.NewProfile(energy.Balanced),
-		ForceCPUDecode:      false,
-		PreferredGPUDecode:  "",
-		GPUProfile:          "",
-		ThreeStageM1:        3.5, // Balanced default
-		ThreeStageM2:        2.0, // Balanced default
+		CandidateMultiplier:        5,
+		TauFloor:                   0.12,
+		TauScale:                   1.5,
+		CbCrCacheSize:              10000,
+		LogLevel:                   "INFO",
+		MemvidCRF:                  23,
+		MemvidPreset:               "medium",
+		YIndexNList:                0, // Auto-compute
+		YIndexNProbe:               0, // Auto-compute
+		YIndexMode:                 "",
+		YIndexMaxErr:               defaultYIndexMaxError,
+		YIndexWindow:               defaultYIndexWindow,
+		RefinerMode:                "ycbr",
+		Energy:                     energy.NewProfile(energy.Balanced),
+		ForceCPUDecode:             false,
+		PreferredGPUDecode:         "",
+		GPUProfile:                 "",
+		ThreeStageM1:               3.5, // Balanced default
+		ThreeStageM2:               2.0, // Balanced default
+		AutoRebuildEnabled:         false,
+		AutoRebuildCheckSeconds:    60,
+		AutoRebuildMinMinutes:      15,
+		AutoRebuildCooldownMinutes: 180,
 	}
 }
 
@@ -169,6 +179,21 @@ func LoadConfig() *Config {
 	if cfg.ThreeStageM2 < 1.0 || cfg.ThreeStageM2 > 10.0 {
 		log.Printf("[WARN] Invalid WARP_THREESTAGE_M2=%.2f (range 1.0-10.0), using default 2.0", cfg.ThreeStageM2)
 		cfg.ThreeStageM2 = 2.0
+	}
+
+	// Streaming PCA auto-rebuild controls
+	cfg.AutoRebuildEnabled = getConfigBool("WARP_PCA_AUTOREBUILD", cfg.AutoRebuildEnabled)
+	cfg.AutoRebuildCheckSeconds = getConfigInt("WARP_PCA_CHECK_SECONDS", cfg.AutoRebuildCheckSeconds)
+	if cfg.AutoRebuildCheckSeconds <= 0 {
+		cfg.AutoRebuildCheckSeconds = 60
+	}
+	cfg.AutoRebuildMinMinutes = getConfigInt("WARP_PCA_MIN_MINUTES", cfg.AutoRebuildMinMinutes)
+	if cfg.AutoRebuildMinMinutes <= 0 {
+		cfg.AutoRebuildMinMinutes = 15
+	}
+	cfg.AutoRebuildCooldownMinutes = getConfigInt("WARP_PCA_COOLDOWN_MINUTES", cfg.AutoRebuildCooldownMinutes)
+	if cfg.AutoRebuildCooldownMinutes <= 0 {
+		cfg.AutoRebuildCooldownMinutes = 180
 	}
 
 	return cfg

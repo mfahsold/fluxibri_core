@@ -22,12 +22,12 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
-	"sort"
 	"sync"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
+	"gonum.org/v1/gonum/mat"
 )
 
 // OnlinePQ maintains product quantization codebooks with incremental updates.
@@ -264,7 +264,7 @@ func (opq *OnlinePQ) updateRotationSVD() {
 	if len(opq.rotationBuffer) == 0 || !opq.useRotation {
 		return
 	}
-	rotation, err := computeVarianceRotation(opq.rotationBuffer)
+	rotation, err := computeSVDRotation(opq.rotationBuffer)
 	if err != nil {
 		return
 	}
@@ -420,9 +420,9 @@ func validateRotation(rotation [][]float32, dims int) error {
 	return nil
 }
 
-// TrainOPQRotation derives an approximate OPQ rotation by sorting dimensions by
-// variance. This matches the OPQ goal of balancing energy across sub-quantisers
-// without incurring heavy optimisation cost.
+// TrainOPQRotation derives an OPQ rotation via SVD on the sample covariance
+// matrix, producing an orthonormal transform that redistributes variance across
+// sub-quantisers without requiring external LAPACK bindings.
 func TrainOPQRotation(vectors [][]float32, maxSamples int) ([][]float32, error) {
 	if len(vectors) == 0 {
 		return nil, fmt.Errorf("warpstore: cannot train rotation without vectors")
@@ -431,7 +431,7 @@ func TrainOPQRotation(vectors [][]float32, maxSamples int) ([][]float32, error) 
 		maxSamples = len(vectors)
 	}
 	samples := sampleVectors(vectors, maxSamples)
-	return computeVarianceRotation(samples)
+	return computeSVDRotation(samples)
 }
 
 func sampleVectors(vectors [][]float32, limit int) [][]float32 {
@@ -449,7 +449,7 @@ func sampleVectors(vectors [][]float32, limit int) [][]float32 {
 	return sampled
 }
 
-func computeVarianceRotation(vectors [][]float32) ([][]float32, error) {
+func computeSVDRotation(vectors [][]float32) ([][]float32, error) {
 	if len(vectors) == 0 {
 		return nil, fmt.Errorf("warpstore: empty vectors set")
 	}
@@ -457,47 +457,53 @@ func computeVarianceRotation(vectors [][]float32) ([][]float32, error) {
 	if dims == 0 {
 		return nil, fmt.Errorf("warpstore: zero-dimensional vectors")
 	}
+	rows := len(vectors)
+	data := make([]float64, rows*dims)
 	means := make([]float64, dims)
-	for _, vec := range vectors {
-		if len(vec) != dims {
+	for i := 0; i < rows; i++ {
+		if len(vectors[i]) != dims {
 			return nil, fmt.Errorf("warpstore: inconsistent vector dimensionality")
 		}
-		for j, v := range vec {
-			means[j] += float64(v)
+		offset := i * dims
+		for j := 0; j < dims; j++ {
+			val := float64(vectors[i][j])
+			data[offset+j] = val
+			means[j] += val
 		}
 	}
-	invCount := 1.0 / float64(len(vectors))
+	invRows := 1.0 / float64(rows)
 	for j := range means {
-		means[j] *= invCount
+		means[j] *= invRows
 	}
-	variances := make([]float64, dims)
-	for _, vec := range vectors {
-		for j, v := range vec {
-			delta := float64(v) - means[j]
-			variances[j] += delta * delta
+	for i := 0; i < rows; i++ {
+		offset := i * dims
+		for j := 0; j < dims; j++ {
+			data[offset+j] -= means[j]
 		}
 	}
-	type dimVar struct {
-		idx      int
-		variance float64
+	X := mat.NewDense(rows, dims, data)
+	var cov mat.Dense
+	cov.Mul(X.T(), X)
+	cov.Scale(invRows, &cov)
+	var svd mat.SVD
+	if ok := svd.Factorize(&cov, mat.SVDFull); !ok {
+		return nil, fmt.Errorf("warpstore: svd factorization failed")
 	}
-	order := make([]dimVar, dims)
+	var u mat.Dense
+	svd.UTo(&u)
+	var v mat.Dense
+	svd.VTo(&v)
+	var rotation mat.Dense
+	rotation.Mul(&u, v.T())
+	rot := make([][]float32, dims)
 	for i := 0; i < dims; i++ {
-		order[i] = dimVar{idx: i, variance: variances[i]}
-	}
-	sort.SliceStable(order, func(i, j int) bool {
-		if order[i].variance == order[j].variance {
-			return order[i].idx < order[j].idx
+		row := make([]float32, dims)
+		for j := 0; j < dims; j++ {
+			row[j] = float32(rotation.At(i, j))
 		}
-		return order[i].variance > order[j].variance
-	})
-	rotation := make([][]float32, dims)
-	for row := 0; row < dims; row++ {
-		vec := make([]float32, dims)
-		vec[order[row].idx] = 1
-		rotation[row] = vec
+		rot[i] = row
 	}
-	return rotation, nil
+	return rot, nil
 }
 
 // Stats returns online PQ statistics

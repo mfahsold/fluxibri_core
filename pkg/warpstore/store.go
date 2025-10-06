@@ -105,6 +105,13 @@ type Store struct {
 	yIndexNProbe int
 	yIndexMaxErr int
 	yIndexWindow int
+	pcaTracker   pcaSource
+	pcaMonitor   *pcaRebuildMonitor
+	pcaRebuildMu sync.Mutex
+	pcaRebuildInFlight bool
+	nvjpegFused bool
+	pcaTracker   pcaSource
+	pcaMonitor   *pcaRebuildMonitor
 
 	// Phase 3: Modular components
 	compressor        *compress.PCACompressor
@@ -159,6 +166,114 @@ func (s *Store) SetEnergyProfile(profile energy.Profile) {
 	}
 	s.energyProfile.Store(profile)
 	energy.SetCurrent(profile)
+}
+
+func (s *Store) startPCAMonitor() {
+	if s == nil {
+		return
+	}
+	if s.pcaMonitor != nil {
+		s.pcaMonitor.stop()
+		s.pcaMonitor = nil
+	}
+	if s.cfg == nil || !s.cfg.AutoRebuildEnabled || s.pcaTracker == nil {
+		return
+	}
+	minSpan := time.Duration(s.cfg.AutoRebuildMinMinutes) * time.Minute
+	interval := time.Duration(s.cfg.AutoRebuildCheckSeconds) * time.Second
+	cooldown := time.Duration(s.cfg.AutoRebuildCooldownMinutes) * time.Minute
+	monitor := newPCARebuildMonitor(s.pcaTracker, minSpan, interval, cooldown, s.handlePCASuggestion)
+	monitor.start(context.Background())
+	s.pcaMonitor = monitor
+}
+
+func (s *Store) stopPCAMonitor() {
+	if s == nil || s.pcaMonitor == nil {
+		return
+	}
+	s.pcaMonitor.stop()
+	s.pcaMonitor = nil
+}
+
+func (s *Store) handlePCASuggestion(_ context.Context, stats StreamingPCAStats) {
+	metrics.WarpPCASuggestedRebuilds.Inc()
+	var minutesBelow float64
+	if !stats.YVarianceBelowSince.IsZero() {
+		minutesBelow = time.Since(stats.YVarianceBelowSince).Minutes()
+	}
+	logging.Logger.Sugar().Warnw(
+		"warpstore: streaming PCA suggests rebuild",
+		"y_variance_ratio", stats.YVarianceRatio,
+		"y_variance_floor", stats.YVarianceFloor,
+		"minutes_below_floor", minutesBelow,
+		"samples_processed", stats.SamplesProcessed,
+	)
+	s.schedulePCARebuild(stats)
+}
+
+func (s *Store) rebuildStreamingPCAFromVectors(vectors [][]float32) {
+	if s == nil {
+		return
+	}
+	if len(vectors) == 0 {
+		s.pcaTracker = nil
+		if s.pcaMonitor != nil {
+			s.pcaMonitor.updateSource(nil)
+		}
+		return
+	}
+	dims := len(vectors[0])
+	tracker := NewStreamingPCA(dims, 3)
+	for _, vec := range vectors {
+		if len(vec) != dims {
+			continue
+		}
+		if err := tracker.Update(vec); err != nil {
+			continue
+		}
+	}
+	s.pcaTracker = tracker
+	if s.pcaMonitor != nil {
+		s.pcaMonitor.updateSource(tracker)
+	}
+}
+
+func (s *Store) schedulePCARebuild(stats StreamingPCAStats) {
+	if s == nil {
+		return
+	}
+	if len(s.indexY) == 0 || s.compressor == nil {
+		metrics.WarpPCARebuilds.WithLabelValues("skipped").Inc()
+		logging.Logger.Sugar().Infow("warpstore: skipping PCA rebuild suggestion (store not ready)", "samples_processed", stats.SamplesProcessed)
+		return
+	}
+	s.pcaRebuildMu.Lock()
+	if s.pcaRebuildInFlight {
+		s.pcaRebuildMu.Unlock()
+		metrics.WarpPCARebuilds.WithLabelValues("dedupe").Inc()
+		return
+	}
+	s.pcaRebuildInFlight = true
+	s.pcaRebuildMu.Unlock()
+
+	go func() {
+		start := time.Now()
+		err := s.UpdateFromBatch(nil, 0)
+		duration := time.Since(start).Seconds()
+		if metrics.WarpPCARebuildDuration != nil {
+			metrics.WarpPCARebuildDuration.Observe(duration)
+		}
+		if err != nil {
+			metrics.WarpPCARebuilds.WithLabelValues("error").Inc()
+			logging.Logger.Sugar().Errorw("warpstore: PCA rebuild failed", "error", err, "duration_seconds", duration)
+		} else {
+			metrics.WarpPCARebuilds.WithLabelValues("success").Inc()
+			logging.Logger.Sugar().Infow("warpstore: PCA rebuild completed", "duration_seconds", duration)
+		}
+		s.pcaRebuildMu.Lock()
+		s.pcaRebuildInFlight = false
+		s.pcaRebuildMu.Unlock()
+	}()
 }
 
 func (s *Store) currentEnergyMode() string {
@@ -883,6 +998,8 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 				store.cbcrCache.PutBatch(cacheMap)
 			}
 		}
+		store.rebuildStreamingPCAFromVectors(embeds)
+		store.startPCAMonitor()
 		return store, nil
 	}
 	videoHash, err := persistResidualVideo(opts.VideoPath, frame, videoMeta)
@@ -907,6 +1024,8 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 			store.cbcrCache.PutBatch(cacheMap)
 		}
 	}
+	store.rebuildStreamingPCAFromVectors(embeds)
+	store.startPCAMonitor()
 	return store, nil
 }
 
@@ -1307,6 +1426,13 @@ func (s *Store) nearestByY(target float32, k int) []int {
 	}
 
 	if s.yIndexModule != nil {
+		if adaptive, ok := s.yIndexModule.(index.AdaptiveSearcher); ok {
+			opts := index.SearchOptions{
+				Window: s.adaptiveYWindow(k),
+				NProbe: s.adaptiveYProbe(),
+			}
+			return adaptive.SearchWithOptions(target, k, opts)
+		}
 		return s.yIndexModule.Search(target, k)
 	}
 
@@ -1364,6 +1490,108 @@ func (s *Store) nearestByY(target float32, k int) []int {
 		}
 	}
 	return res
+}
+
+func (s *Store) adaptiveYWindow(k int) int {
+	base := s.yIndexWindow
+	if base <= 0 {
+		base = defaultYIndexWindow
+	}
+	if base < k {
+		base = k
+	}
+	scale := s.tauScaleFactor()
+	window := int(math.Round(float64(base) * scale))
+	if window < k {
+		window = k
+	}
+	maxWindow := base * 4
+	if maxWindow > 0 && window > maxWindow {
+		window = maxWindow
+	}
+	return window
+}
+
+func (s *Store) adaptiveYProbe() int {
+	base := s.yIndexNProbe
+	if base <= 0 && s.cfg != nil {
+		base = s.cfg.YIndexNProbe
+	}
+	if base <= 0 && s.yIndexNList > 0 {
+		base = computeNProbe(s.yIndexNList)
+	}
+	if base <= 0 {
+		return 0
+	}
+	scale := s.tauScaleFactor()
+	probe := int(math.Round(float64(base) * scale))
+	if probe < 1 {
+		probe = 1
+	}
+	maxProbe := s.yIndexNList
+	if maxProbe > 0 && probe > maxProbe {
+		probe = maxProbe
+	}
+	return probe
+}
+
+func (s *Store) adaptiveIVFProbe() int {
+	if s.ivfIndex == nil {
+		return 0
+	}
+	base := s.yIndexNProbe
+	if base <= 0 && s.cfg != nil {
+		base = s.cfg.YIndexNProbe
+	}
+	if base <= 0 && s.yIndexNList > 0 {
+		base = computeNProbe(s.yIndexNList)
+	}
+	if base <= 0 {
+		return 0
+	}
+	scale := s.tauScaleFactor()
+	probe := int(math.Round(float64(base) * scale))
+	if probe < 4 {
+		probe = 4
+	}
+	if s.yIndexNList > 0 && probe > s.yIndexNList {
+		probe = s.yIndexNList
+	}
+	return probe
+}
+
+func (s *Store) tauScaleFactor() float64 {
+	tau := s.lastTau
+	if tau <= 0 {
+		tau = s.refineThreshold
+	}
+	floor := s.tauFloor
+	span := s.tauScale
+	if span < 1e-4 {
+		span = 0.25
+	}
+	normalised := float64(tau-floor) / float64(span)
+	if normalised < 0 {
+		normalised = 0
+	}
+	if normalised > 1 {
+		normalised = 1
+	}
+	scale := 0.75 + normalised*0.65
+	profile := s.currentEnergyProfile()
+	switch profile.Mode {
+	case energy.Performance:
+		scale *= 1.10
+	case energy.Eco:
+		scale *= 0.85
+	}
+	if scale < 0.6 {
+		scale = 0.6
+	}
+	if scale > 1.8 {
+		scale = 1.8
+	}
+	return scale
 }
 
 func (s *Store) projectComponents(query []float32) (float32, float32, float32) {
@@ -1467,7 +1695,8 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 		// mode widens the pool for maximal recall.
 		profile := s.currentEnergyProfile()
 		candidateMultiplier := profile.AdjustCandidateMultiplier(s.cfg.CandidateMultiplier)
-		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier)
+		nProbe := s.adaptiveIVFProbe()
+		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier, nProbe)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
 			return s.Refine(query, candidates, k)
@@ -2367,6 +2596,11 @@ func Load(path string) (*Store, error) {
 		Window: s.yIndexWindow,
 	})
 	s.strategies = newRefinementStrategies(s)
+	{
+		vectors := s.exportApproxEmbeddings()
+		s.rebuildStreamingPCAFromVectors(vectors)
+	}
+	s.startPCAMonitor()
 	return s, nil
 }
 

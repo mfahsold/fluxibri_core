@@ -274,6 +274,7 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 var errWarpStoreDisabled = errors.New("warp store path not configured")
 
 func loadWarpStore() (*warpstore.Store, error) {
+	viper.AutomaticEnv()
 	path := strings.TrimSpace(viper.GetString("LATENT_WARP_STORE_PATH"))
 	if path == "" {
 		path = strings.TrimSpace(viper.GetString("WARP_STORE_PATH"))

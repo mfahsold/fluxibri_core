@@ -25,25 +25,25 @@ const (
 // The Y-index enables fast candidate selection based on the dominant
 // principal component, reducing search space before Cb/Cr refinement.
 type YIndex interface {
-    // Search returns the k nearest neighbor IDs based on Y-component distance.
-    Search(target float32, k int) []int
+	// Search returns the k nearest neighbor IDs based on Y-component distance.
+	Search(target float32, k int) []int
 
-    // Stats returns statistics about the index structure.
-    Stats() IndexStats
+	// Stats returns statistics about the index structure.
+	Stats() IndexStats
 }
 
 // SearchOptions allows callers to hint per-query adjustments such as dynamic
 // window sizes or probe counts. Implementations can ignore fields they do not
 // understand while maintaining backwards-compatible behaviour.
 type SearchOptions struct {
-    Window int // Soft cap for learned index search window (<=0 retains default)
-    NProbe int // Override nProbe for quantised indexes (<=0 retains default)
+	Window int // Soft cap for learned index search window (<=0 retains default)
+	NProbe int // Override nProbe for quantised indexes (<=0 retains default)
 }
 
 // AdaptiveSearcher is implemented by indexes that honour per-query search
 // hints provided via SearchOptions.
 type AdaptiveSearcher interface {
-    SearchWithOptions(target float32, k int, opts SearchOptions) []int
+	SearchWithOptions(target float32, k int, opts SearchOptions) []int
 }
 
 // IndexStats captures metrics about index structure and performance.
@@ -390,11 +390,23 @@ func (l *linearYIndex) Stats() IndexStats {
 	}
 }
 
+func (l *linearYIndex) SearchWithOptions(target float32, k int, _ SearchOptions) []int {
+	return l.Search(target, k)
+}
+
 // ========================================
 // quantisedYIndex implementation
 // ========================================
 
 func (q *quantisedYIndex) Search(target float32, k int) []int {
+	return q.searchWithOptions(target, k, SearchOptions{})
+}
+
+func (q *quantisedYIndex) SearchWithOptions(target float32, k int, opts SearchOptions) []int {
+	return q.searchWithOptions(target, k, opts)
+}
+
+func (q *quantisedYIndex) searchWithOptions(target float32, k int, opts SearchOptions) []int {
 	if q == nil {
 		return nil
 	}
@@ -414,13 +426,16 @@ func (q *quantisedYIndex) Search(target float32, k int) []int {
 	if nprobe <= 0 || nprobe > len(cds) {
 		nprobe = len(cds)
 	}
+	if opts.NProbe > 0 && opts.NProbe <= len(cds) {
+		nprobe = opts.NProbe
+	}
 
 	// Gather candidates from probed clusters
 	type candidate struct {
 		id   int
 		dist float32
 	}
-	candidates := make([]candidate, 0, k*q.nprobe)
+	candidates := make([]candidate, 0, k*nprobe)
 	for i := 0; i < nprobe; i++ {
 		clusterIdx := cds[i].idx
 		for _, id := range q.members[clusterIdx] {

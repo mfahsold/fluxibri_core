@@ -35,7 +35,7 @@ func TestIVFBasic(t *testing.T) {
 
 	// Search
 	query := vectors[0]
-	candidates, err := ivf.Search(query, 10, 5)
+	candidates, err := ivf.Search(query, 10, 5, 0)
 	if err != nil {
 		t.Fatalf("Search failed: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestIVFDimensionMismatch(t *testing.T) {
 	}
 
 	// Try to search with wrong dims
-	_, err = ivf.Search(wrongVec, 10, 5)
+	_, err = ivf.Search(wrongVec, 10, 5, 0)
 	if err == nil {
 		t.Error("Expected error for dimension mismatch")
 	}
@@ -142,7 +142,7 @@ func BenchmarkIVFSearch(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_, err := ivf.Search(query, 100, 5)
+		_, err := ivf.Search(query, 100, 5, 0)
 		if err != nil {
 			b.Fatalf("Search failed: %v", err)
 		}

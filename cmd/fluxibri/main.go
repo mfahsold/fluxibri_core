@@ -878,7 +878,7 @@ func stopProcessWithTimeout(p *proc, termWait, killWait time.Duration) {
 }
 
 func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-	goBin := "go"
+	goBin := config.GoBinary()
 	runArgs := []string{"run"}
 	// Align go run tags with our build tag selection so warp_core (and others)
 	// are enabled in fallback mode as well.
@@ -894,6 +894,9 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
 	cmd.Env = env
+	if root := config.RepoRoot(); root != "" {
+		cmd.Dir = root
+	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if debug {
@@ -915,7 +918,8 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
 	tags := buildtags.Collect()
 	base := filepath.Base(subCmd)
-	outDir := filepath.Join("build")
+	root := config.RepoRoot()
+	outDir := filepath.Join(root, "build")
 	_ = os.MkdirAll(outDir, 0o755)
 	out := filepath.Join(outDir, base)
 	binaryExists := false
@@ -955,8 +959,12 @@ func buildOrRunBinary(subCmd string, extraEnv map[string]string, debug bool, arg
 		buildArgs = append(buildArgs, "-tags="+strings.Join(tags, ","))
 	}
 	buildArgs = append(buildArgs, subCmd)
-	bcmd := execCommand("go", buildArgs...)
+	goBin := config.GoBinary()
+	bcmd := execCommand(goBin, buildArgs...)
 	bcmd.Env = os.Environ()
+	if root != "" {
+		bcmd.Dir = root
+	}
 	if debug {
 		// Surface build output to help diagnose CGO/linker issues
 		bcmd.Stdout = os.Stdout
@@ -986,6 +994,9 @@ func startPrebuiltBinary(name, path string, extraEnv map[string]string, args ...
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
 	cmd.Env = env
+	if root := config.RepoRoot(); root != "" {
+		cmd.Dir = root
+	}
 	return startProcessLogged(name, cmd)
 }
 
@@ -1409,6 +1420,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 		}
 	}
 	config.ApplyCGOEnv()
+	skipPrereqs := os.Getenv("DEVSTACK_SKIP_PREREQS") == "1"
 	// Default to energy‑saving mode unless explicitly set
 	if val, ok := os.LookupEnv("ENERGY_MODE"); !ok || strings.TrimSpace(val) == "" {
 		energy.SetCurrent(energy.ParseProfile("eco"))
@@ -1624,7 +1636,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	haveMicro := ensureModel("MICRO_MODEL_PATH")
 	haveBig := ensureModel("BIG_MODEL_PATH")
 	needModels := !haveSmall || !haveMicro || !haveBig
-	if needModels {
+	if !skipPrereqs && needModels {
 		logging.Logger.Sugar().Info("[dev-up] fetching models defined in .env …")
 		c := execCommand(os.Args[0], "model", "env", "--download")
 		c.Stdout = os.Stdout
@@ -2479,13 +2491,15 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		c.Env = filtered
 		return c.Run()
 	}
-	if err := config.WriteLocalEnv(); err != nil {
-		return err
-	}
-
-	strict := !dry
-	if err := runCheck(strict, false); err != nil {
-		return err
+	skipPrereqs := os.Getenv("DEVSTACK_SKIP_PREREQS") == "1"
+	if !skipPrereqs {
+		if err := config.WriteLocalEnv(); err != nil {
+			return err
+		}
+		strict := !dry
+		if err := runCheck(strict, false); err != nil {
+			return err
+		}
 	}
 
 	for _, host := range []string{"https://gcr.io", "https://registry-1.docker.io"} {
@@ -2503,7 +2517,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	if config.FluxibriBackend() == "onnx" {
 		envMissing = envMissing || needEnv("ONNX_MODEL_PATH")
 	}
-	if envMissing {
+	if !skipPrereqs && envMissing {
 		c := execCommand(os.Args[0], "model", "env")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
@@ -2588,7 +2602,11 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		return nil
 	}
 
-	vcmd := execCommand("go", "run", "./cmd/verify_models", "--check-architecture")
+	goBin := config.GoBinary()
+	vcmd := execCommand(goBin, "run", "./cmd/verify_models", "--check-architecture")
+	if root := config.RepoRoot(); root != "" {
+		vcmd.Dir = root
+	}
 	vcmd.Stdout = os.Stdout
 	vcmd.Stderr = os.Stderr
 	if err := vcmd.Run(); err != nil {

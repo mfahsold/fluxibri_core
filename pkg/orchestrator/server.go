@@ -2730,6 +2730,21 @@ Now refine the latent reasoning above into a comprehensive answer for: %s`,
 		promptText = s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{Plan: plan, Guidance: variant.Guidance, Variant: variant.Name})
 	}
 
+	// ========== WORKER CASCADE ROUTING (FrugalGPT-style) ==========
+	// Evaluate query complexity to determine optimal worker tier
+	complexity := evaluateQueryComplexity(preparedQuery, contextCount)
+
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	logging.Logger.Sugar().Infow("🎯 QUERY COMPLEXITY EVALUATION",
+		"query", preparedQuery,
+		"complexity", complexity.String(),
+		"initial_tier", complexity.WorkerTier(),
+		"confidence_threshold", complexity.ConfidenceThreshold(),
+		"timeout_sec", complexity.TimeoutSeconds(),
+		"context_docs", contextCount,
+	)
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+
 	// Correlate client progress HUDs via metadata (optional)
 	var clientID string
 	if md, ok := metadata.FromIncomingContext(ctx); ok {
@@ -2743,103 +2758,66 @@ Now refine the latent reasoning above into a comprehensive answer for: %s`,
 	if vb := strings.TrimSpace(variant.BackendHint); vb != "" {
 		backend = vb
 	}
-	j := job{
-		JobID:         jobID,
-		Prompt:        promptText,
-		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: backend,
-		Role:          workerRole,
-		ClientID:      clientID,
-		MaxTokens:     config.DefaultMaxTokens(),
+
+	// Extract temperature and adapters from variant
+	temperature := variant.Temperature
+	if temperature == 0 {
+		temperature = 0.7 // Default
 	}
-	if temp := variant.Temperature; temp > 0 {
-		j.Temperature = temp
-	}
-	if len(variant.Adapters) > 0 {
-		j.Adapters = append([]string(nil), variant.Adapters...)
-	}
-	var node string
-	if escalate {
-		node = s.selectWarmBigNode(backend)
-		if node == "" {
-			node = s.SelectWorker(workerRole, backend)
-		}
-	} else {
-		node = s.SelectWorker(workerRole, backend)
-	}
-	queue, err := s.enqueueJob(ctx, j, node)
+	adapters := variant.Adapters
+
+	// Execute worker cascade (micro → small → big based on complexity & confidence)
+	cascadeResult, err := s.executeWorkerCascade(
+		ctx,
+		jobID,
+		preparedQuery,
+		promptText,
+		complexity,
+		backend,
+		clientID,
+		temperature,
+		adapters,
+	)
+
 	if err != nil {
-		logging.Logger.Sugar().Errorw("rag enqueue failed",
+		logging.Logger.Sugar().Errorw("worker cascade failed",
 			"job_id", jobID,
 			"session_id", sessionID,
-			"node", node,
+			"complexity", complexity.String(),
 			"error", err,
 		)
-		return nil, status.Error(codes.Internal, "rag enqueue failed")
+		return nil, err
 	}
-	logging.Logger.Sugar().Infow("rag job enqueued",
-		"job_id", jobID,
-		"session_id", sessionID,
-		"node", node,
-		"queue", queue,
-		"top_k", topK,
+
+	// Log cascade telemetry
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	logging.Logger.Sugar().Infow("🏁 WORKER CASCADE COMPLETED",
+		"final_tier", cascadeResult.WorkerTier,
+		"escalated", cascadeResult.Escalated,
+		"escalation_reason", cascadeResult.EscalationReason,
+		"attempts", cascadeResult.Attempts,
+		"confidence", cascadeResult.Confidence,
+		"total_latency_ms", cascadeResult.TotalLatency.Milliseconds(),
 	)
-	if plan != nil && plan.Escalate {
-		// Emit an explicit escalation event with reason for HUDs and logs
-		s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
-			"reason":      plan.StopReason,
-			"target_node": node,
-		})
-	}
-	if escalate && (plan == nil || plan.StopReason == "") {
-		s.publishStatus(ctx, jobID, "ESCALATED", map[string]any{
-			"reason":      "context-empty",
-			"target_node": node,
-		})
-	}
-	// Announce job id to the requesting client so the CLI can subscribe to status
-	if clientID != "" {
-		ann := map[string]any{
-			"event":  "ANNOUNCE",
-			"job_id": jobID,
-			"node":   node,
-			"queue":  queue,
-			"ts":     time.Now().UTC().Format(time.RFC3339Nano),
-		}
-		b, _ := json.Marshal(ann)
-		pubCtx, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
-		_ = s.RDB.Publish(pubCtx, "status-announce:"+clientID, string(b)).Err()
-		cancel()
-	}
+	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+
+	// Publish cascade telemetry
+	s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
+		"tier":              cascadeResult.WorkerTier,
+		"escalated":         cascadeResult.Escalated,
+		"escalation_reason": cascadeResult.EscalationReason,
+		"attempts":          cascadeResult.Attempts,
+		"confidence":        cascadeResult.Confidence,
+		"latency_ms":        cascadeResult.TotalLatency.Milliseconds(),
+	})
+
 	if contextPayload != nil {
-		contextPayload["queue"] = queue
-		contextPayload["node"] = node
+		contextPayload["cascade_tier"] = cascadeResult.WorkerTier
+		contextPayload["cascade_confidence"] = cascadeResult.Confidence
 		s.publishStatus(ctx, jobID, "CONTEXT", contextPayload)
 	}
-	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
-	defer cancel()
-	answer, err := s.awaitResult(c, jobID)
-	if err != nil {
-		code := codes.Internal
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			code = codes.DeadlineExceeded
-		case errors.Is(err, context.Canceled):
-			code = codes.Canceled
-		}
-		logging.Logger.Sugar().Errorw("rag job failed",
-			"job_id", jobID,
-			"session_id", sessionID,
-			"node", node,
-			"error", err,
-		)
-		return nil, status.Error(code, err.Error())
-	}
-	logging.Logger.Sugar().Infow("rag job completed",
-		"job_id", jobID,
-		"session_id", sessionID,
-		"node", node,
-	)
+
+	answer := cascadeResult.AnswerText
 	// Pass docs (with web research) instead of retrievedOriginal (without web research)
 	// so that web sources appear in the final output
 	logging.Logger.Sugar().Infow("calling enforceVerification", "docs_count", len(docs), "has_web_docs", func() bool {

@@ -53,6 +53,7 @@ func main() {
 	cmd.Env = append(os.Environ(),
 		"OUT_FILE="+outFile,
 		"FLUXIBRI_DIR="+fluxiDir,
+		"DEVSTACK_SKIP_PREREQS=1",
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
@@ -145,6 +146,7 @@ func main() {
 		"CGO_ENABLED=0",
 		"FLUXIBRI_DIR="+fluxiDir,
 		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
+		"DEVSTACK_SKIP_PREREQS=1",
 		"PATH="+binDir,
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -196,6 +198,7 @@ func main() {}
 		"CGO_LDFLAGS=",
 		"FLUXIBRI_DIR="+fluxiDir,
 		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
+		"DEVSTACK_SKIP_PREREQS=1",
 	)
 	cmd.Dir = tmp
 	if err := cmd.Run(); err == nil {

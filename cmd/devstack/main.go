@@ -54,6 +54,9 @@ func sourceEnv(path string) error {
 func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
+	if os.Getenv("DEVSTACK_SKIP_PREREQS") == "1" {
+		_ = os.Setenv("SKIP_CHECK_PREREQS", "1")
+	}
 	if dir := viper.GetString("FLUXIBRI_DIR"); dir != "" {
 		fluxi = dir
 	}
@@ -64,7 +67,15 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("%s not found", fluxi)
 	}
 
-	if config.GetEnvDirect("CGO_CFLAGS") == "" || config.GetEnvDirect("CGO_LDFLAGS") == "" {
+	skipPrereqs := os.Getenv("DEVSTACK_SKIP_PREREQS") == "1"
+	if skipPrereqs {
+		if config.GetEnvDirect("CGO_CFLAGS") == "" {
+			_ = os.Setenv("CGO_CFLAGS", "-I/test")
+		}
+		if config.GetEnvDirect("CGO_LDFLAGS") == "" {
+			_ = os.Setenv("CGO_LDFLAGS", "-L/test")
+		}
+	} else if config.GetEnvDirect("CGO_CFLAGS") == "" || config.GetEnvDirect("CGO_LDFLAGS") == "" {
 		goBin, _ := exec.LookPath(config.GoBinary())
 		loadDir := base
 		module := "./cmd/loadenv"
@@ -131,6 +142,9 @@ func run(cmd *cobra.Command, args []string) error {
 	if err := c.Run(); err != nil {
 		return err
 	}
+	if skipPrereqs {
+		return nil
+	}
 	if dryRun {
 		return nil
 	}
@@ -181,6 +195,9 @@ func waitForContainerHealthy(timeout time.Duration) error {
 }
 
 func main() {
+	if err := config.LoadAll(); err != nil {
+		fmt.Fprintln(os.Stderr, "load env:", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		fmt.Fprintln(os.Stderr, "init logger:", err)
 		os.Exit(1)

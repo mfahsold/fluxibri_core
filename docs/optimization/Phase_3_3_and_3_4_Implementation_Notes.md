@@ -1,9 +1,9 @@
 ---
 title: "Phase 3.3 & 3.4 Implementation Notes"
-summary: Index and Query Layer extraction from store.go
-updated: 2025-01-10
+summary: Archived implementation notes for Phase 3 index/query extraction
+updated: 2025-10-06
 ---
-
+> **Archived 2025-10-06**: Phase 3 modularization shipped. See `docs/optimization/Phase_3_Complete_Summary.md` for the authoritative record; this document is kept for historical reference only.
 # Phase 3.3 & 3.4: Index and Query Layer Extraction
 
 **Status**: ✅ COMPLETE  
@@ -339,7 +339,7 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
     if s.ivfIndex != nil {
         yq, cbq, crq := s.projectComponents(query)
         compressedQuery := []float32{yq, cbq, crq}
-        candidates, _ := s.ivfIndex.Search(compressedQuery, k, multiplier)
+        candidates, _ := s.ivfIndex.Search(compressedQuery, k, multiplier, 0)
         return s.Refine(query, candidates, k)
     }
     // ... 50 more lines of fallback logic
@@ -360,6 +360,8 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
         candidates, _ := s.ivfIndex.Search(
             []float32{yq, cbq, crq},
             s.planner.CandidateCount(k),
+            0,
+            0,
         )
         return s.refiner.RefineYCbCr(
             yq, cbq, crq,

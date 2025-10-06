@@ -1,0 +1,276 @@
+package orchestrator
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// CascadeResult contains the outcome of a worker cascade attempt
+type CascadeResult struct {
+	AnswerText       string
+	Confidence       float64
+	WorkerTier       string
+	Escalated        bool
+	EscalationReason string
+	Attempts         int
+	TotalLatency     time.Duration
+}
+
+// executeWorkerCascade implements FrugalGPT-style LLM cascade routing
+// Starts with complexity-matched worker tier and escalates on low confidence
+func (s *Server) executeWorkerCascade(
+	ctx context.Context,
+	jobID string,
+	preparedQuery string,
+	promptText string,
+	complexity QueryComplexity,
+	backend string,
+	clientID string,
+	temperature float32,
+	adapters []string,
+) (*CascadeResult, error) {
+
+	startTime := time.Now()
+	currentTier := complexity.WorkerTier()
+	confidenceThreshold := complexity.ConfidenceThreshold()
+
+	logging.Logger.Sugar().Infow("🔀 WORKER CASCADE INITIATED",
+		"job_id", jobID,
+		"initial_tier", currentTier,
+		"complexity", complexity.String(),
+		"confidence_threshold", confidenceThreshold,
+		"timeout_sec", complexity.TimeoutSeconds(),
+	)
+
+	var partialContext string
+	attempts := 0
+	escalated := false
+	var escalationReason string
+
+	for {
+		attempts++
+
+		// Build job for current tier
+		j := job{
+			JobID:         fmt.Sprintf("%s-attempt%d", jobID, attempts),
+			Prompt:        promptText,
+			Timeout:       complexity.TimeoutSeconds(),
+			PreferBackend: backend,
+			Role:          currentTier,
+			ClientID:      clientID,
+			MaxTokens:     config.DefaultMaxTokens(),
+			Temperature:   temperature,
+			Adapters:      adapters,
+		}
+
+		// Add partial context from previous attempt if escalating
+		if partialContext != "" {
+			j.Prompt = fmt.Sprintf(`[PARTIAL_CONTEXT_FROM_PREVIOUS_TIER]
+%s
+
+[ORIGINAL_QUERY]
+%s
+
+Continue the answer above with more detail and precision.`, partialContext, promptText)
+		}
+
+		// Select worker node for current tier
+		node := s.SelectWorker(currentTier, backend)
+
+		logging.Logger.Sugar().Infow("📤 Enqueuing to worker tier",
+			"tier", currentTier,
+			"node", node,
+			"attempt", attempts,
+			"has_partial_context", partialContext != "",
+		)
+
+		// Enqueue job
+		_, err := s.enqueueJob(ctx, j, node)
+		if err != nil {
+			logging.Logger.Sugar().Errorw("cascade enqueue failed",
+				"tier", currentTier,
+				"attempt", attempts,
+				"error", err,
+			)
+
+			// If enqueue fails and we're not at big tier, escalate
+			if currentTier != "big" {
+				escalationReason = fmt.Sprintf("enqueue_failed: %v", err)
+				currentTier = s.escalateTier(currentTier)
+				escalated = true
+				continue
+			}
+
+			return nil, status.Error(codes.Internal, "cascade enqueue failed")
+		}
+
+		// Await result with tier-specific timeout
+		ctx, cancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
+		defer cancel()
+
+		result, err := s.awaitJobResult(ctx, j.JobID)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("worker tier failed",
+				"tier", currentTier,
+				"attempt", attempts,
+				"error", err,
+			)
+
+			// Timeout or error: escalate if not at big tier
+			if currentTier != "big" {
+				escalationReason = fmt.Sprintf("tier_failed: %v", err)
+				// Preserve partial result if any
+				if result.Output != "" {
+					partialContext = result.Output
+				}
+				currentTier = s.escalateTier(currentTier)
+				escalated = true
+				continue
+			}
+
+			return nil, status.Error(codes.DeadlineExceeded, "cascade timeout at big tier")
+		}
+
+		// Estimate confidence (simplified heuristic)
+		// In production, this would use actual model confidence scores
+		confidence := s.estimateConfidence(result.Output, currentTier)
+
+		logging.Logger.Sugar().Infow("✅ Worker tier completed",
+			"tier", currentTier,
+			"confidence", confidence,
+			"threshold", confidenceThreshold,
+			"answer_length", len(result.Output),
+		)
+
+		// Check if confidence meets threshold
+		if confidence >= confidenceThreshold || currentTier == "big" {
+			// Success! Return result
+			return &CascadeResult{
+				AnswerText:       result.Output,
+				Confidence:       confidence,
+				WorkerTier:       currentTier,
+				Escalated:        escalated,
+				EscalationReason: escalationReason,
+				Attempts:         attempts,
+				TotalLatency:     time.Since(startTime),
+			}, nil
+		}
+
+		// Low confidence: escalate to next tier
+		logging.Logger.Sugar().Infow("⚠️ Low confidence, escalating to next tier",
+			"current_tier", currentTier,
+			"confidence", confidence,
+			"threshold", confidenceThreshold,
+		)
+
+		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
+		partialContext = result.Output // Preserve for context
+		currentTier = s.escalateTier(currentTier)
+		escalated = true
+
+		// Safety: prevent infinite loops (should never happen due to tier progression)
+		if attempts > 3 {
+			logging.Logger.Sugar().Errorw("cascade exceeded max attempts",
+				"attempts", attempts,
+				"tier", currentTier,
+			)
+			return &CascadeResult{
+				AnswerText:       result.Output,
+				Confidence:       confidence,
+				WorkerTier:       currentTier,
+				Escalated:        escalated,
+				EscalationReason: "max_attempts_exceeded",
+				Attempts:         attempts,
+				TotalLatency:     time.Since(startTime),
+			}, nil
+		}
+	}
+}
+
+// escalateTier moves to the next higher tier
+func (s *Server) escalateTier(currentTier string) string {
+	switch currentTier {
+	case "micro":
+		return "small"
+	case "small":
+		return "big"
+	case "big":
+		return "big" // Terminal tier
+	default:
+		return "small" // Safe fallback
+	}
+}
+
+// estimateConfidence provides a heuristic confidence score
+// In production, this would use actual model calibration scores
+func (s *Server) estimateConfidence(answer string, tier string) float64 {
+	// Heuristic factors:
+	// 1. Answer length (too short = low confidence)
+	// 2. Tier capability (higher tier = higher base confidence)
+	// 3. Presence of uncertainty markers ("I'm not sure", "maybe", etc.)
+
+	if answer == "" {
+		return 0.0
+	}
+
+	// Base confidence by tier
+	baseConfidence := map[string]float64{
+		"micro": 0.6,  // Fast but simple
+		"small": 0.75, // Balanced RAG
+		"big":   0.9,  // Full LLM power
+	}
+
+	confidence := baseConfidence[tier]
+	if confidence == 0 {
+		confidence = 0.7 // Default
+	}
+
+	// Length penalty: very short answers are suspicious
+	if len(answer) < 50 {
+		confidence *= 0.7
+	} else if len(answer) < 100 {
+		confidence *= 0.85
+	}
+
+	// Uncertainty detection (simple heuristic)
+	answerLower := answer
+	uncertaintyMarkers := []string{
+		"i'm not sure", "i don't know", "maybe", "possibly",
+		"ich bin nicht sicher", "ich weiß nicht", "vielleicht",
+		"je ne suis pas sûr", "je ne sais pas", "peut-être",
+	}
+
+	for _, marker := range uncertaintyMarkers {
+		if contains(answerLower, marker) {
+			confidence *= 0.6
+			break
+		}
+	}
+
+	// Cap at 0.95 (never 100% certain)
+	if confidence > 0.95 {
+		confidence = 0.95
+	}
+
+	return confidence
+}
+
+// Helper: case-insensitive contains
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(s) > len(substr) && indexOf(s, substr) >= 0)
+}
+
+func indexOf(s, substr string) int {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return i
+		}
+	}
+	return -1
+}

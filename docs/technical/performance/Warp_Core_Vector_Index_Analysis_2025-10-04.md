@@ -87,6 +87,8 @@ func adjustCandidateMultiplier(base int, energyMode string) int {
 
 `Store.Query()` ruft die Funktion mit dem konfigurierten Basiswert (`cfg.CandidateMultiplier`, Standard 5) und dem aktuellen Energiemodus auf. Praktisch bedeutet das: `performance` erhöht den Multiplikator auf 6, `eco` reduziert ihn auf 4, während `balanced` den Basiswert beibehält. Der aktive Modus wird über `SetEnergyMode()` beziehungsweise `currentEnergyMode()` verwaltet und fällt bei Bedarf auf die Umgebungsvariable `ENERGY_MODE` zurück.
 
+**Benchmark-Notiz (2025-10-06)**: Die neuen Microbenchmarks `BenchmarkLearnedYIndexAdaptive` und `BenchmarkQuantisedYIndexAdaptive` zeigen, dass Learned-Windowgrößen bis 2k kaum Einfluss auf die Latenz haben, während 4k und größer signifikant teurer werden. Für IVF-Suchen steigt die Laufzeit nahezu linear mit `nprobe`; 8–16 Probes liefern ~2× höhere QPS als 32+, ohne die Trefferqualität (k=32) zu beeinträchtigen. Diese Messungen motivieren die aktualisierte Tau-Skalierung (0.6–1.8×) für Fenster und Probes.
+
 #### 3. Re-Ranking mit PQ/AVQ
 
 Die Einführung des zweistufigen Hybrid-Refiners (PQ→YCbCr) und anschließend des dreistufigen ThreeStage-Refiners (PQ→AVQ→YCbCr) hat bereits große Wirkung gezeigt:
@@ -542,7 +544,7 @@ Je nach Inhaltsart der Query wird die Dokumentensuche eingeschränkt – z.B. be
 ```go
 func (s *Store) QueryWithFilter(query []float32, k int, filter func(docID int) bool) []int {
     // Pre-filter vor ANN
-    candidates := s.ivfIndex.Search(query, k*10)
+    candidates := s.ivfIndex.Search(query, k*10, 0, 0)
     
     filtered := []int{}
     for _, id := range candidates {

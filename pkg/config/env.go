@@ -57,6 +57,13 @@ func repoRoot() string {
 	}
 }
 
+// RepoRoot returns the repository root directory.
+// It honours FLUXIBRI_REPO_ROOT when provided and otherwise walks up
+// from the current working directory until it finds go.mod.
+func RepoRoot() string {
+	return repoRoot()
+}
+
 // WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses

@@ -1,6 +1,7 @@
 package query
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
 	"sort"
@@ -14,7 +15,7 @@ func TestFastScanAccumulate(t *testing.T) {
 		{0, 0.5, 1},
 	}
 	code := []uint8{1, 2}
-	dist, ok := fastScanAccumulate(code, tables)
+	dist, ok := fastScanAccumulate(code, tables, 0)
 	if !ok {
 		t.Fatalf("expected valid accumulation")
 	}
@@ -23,57 +24,67 @@ func TestFastScanAccumulate(t *testing.T) {
 	}
 
 	bad := []uint8{1, 3}
-	if _, ok := fastScanAccumulate(bad, tables); ok {
+	if _, ok := fastScanAccumulate(bad, tables, 0); ok {
 		t.Fatalf("expected accumulation failure for out-of-range code")
+	}
+
+	// Early exit should still be valid when cutoff is exceeded.
+	if dist, ok := fastScanAccumulate(code, tables, 1.0); !ok || dist <= 1.0 {
+		t.Fatalf("expected early-exit distance > cutoff, got %.3f (ok=%v)", dist, ok)
 	}
 }
 
 func TestRankCandidatesByPQMatchesReference(t *testing.T) {
-	rand.Seed(time.Now().UnixNano())
 	const (
 		m         = 8
 		centroids = 64
 		n         = 512
 		limit     = 20
+		trials    = 16
 	)
 
-	candidateIDs := make([]int, n)
-	for i := range candidateIDs {
-		candidateIDs[i] = i
-	}
+	for seed := int64(0); seed < trials; seed++ {
+		t.Run(fmt.Sprintf("seed_%d", seed), func(t *testing.T) {
+			rand.Seed(time.Now().UnixNano() + seed)
+			candidateIDs := make([]int, n)
+			for i := range candidateIDs {
+				candidateIDs[i] = i
+			}
 
-	pqCodes := make([][]uint8, n)
-	for i := range pqCodes {
-		codes := make([]uint8, m)
-		for j := 0; j < m; j++ {
-			codes[j] = uint8(rand.Intn(centroids))
-		}
-		pqCodes[i] = codes
-	}
+			pqCodes := make([][]uint8, n)
+			for i := range pqCodes {
+				codes := make([]uint8, m)
+				for j := 0; j < m; j++ {
+					codes[j] = uint8(rand.Intn(centroids))
+				}
+				pqCodes[i] = codes
+			}
 
-	distanceTables := make([][]float32, m)
-	for i := 0; i < m; i++ {
-		table := make([]float32, centroids)
-		for j := 0; j < centroids; j++ {
-			table[j] = float32(i)*0.1 + float32(j)*0.05
-		}
-		distanceTables[i] = table
-	}
+			distanceTables := make([][]float32, m)
+			for i := 0; i < m; i++ {
+				table := make([]float32, centroids)
+				for j := 0; j < centroids; j++ {
+					table[j] = float32(i)*0.1 + float32(j)*0.05
+				}
+				distanceTables[i] = table
+			}
 
-	got, err := rankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, limit)
-	if err != nil {
-		t.Fatalf("rankCandidatesByPQ error: %v", err)
-	}
+			got, err := rankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, limit)
+			if err != nil {
+				t.Fatalf("rankCandidatesByPQ error: %v", err)
+			}
 
-	want := referenceRankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, limit)
-	if len(got) != len(want) {
-		t.Fatalf("mismatched result length: got %d want %d", len(got), len(want))
-	}
+			want := referenceRankCandidatesByPQ(candidateIDs, pqCodes, distanceTables, m, limit)
+			if len(got) != len(want) {
+				t.Fatalf("mismatched result length: got %d want %d", len(got), len(want))
+			}
 
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("result mismatch at %d: got %d want %d", i, got[i], want[i])
-		}
+			for i := range want {
+				if got[i] != want[i] {
+					t.Fatalf("result mismatch at %d: got %d want %d", i, got[i], want[i])
+				}
+			}
+		})
 	}
 }
 

@@ -301,9 +301,36 @@ func JobQueueVoice() string {
 
 // JobTimeout returns the job timeout duration.
 func JobTimeout() time.Duration {
-	sec := getInt("JOB_TIMEOUT_SEC", 60)
+	sec := getInt("JOB_TIMEOUT_SEC", 180) // Increased default to 180s for big worker
 	if sec <= 0 {
-		sec = 60
+		sec = 180
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// JobTimeoutMicro returns the timeout for micro worker tier (simple queries)
+func JobTimeoutMicro() time.Duration {
+	sec := getInt("JOB_TIMEOUT_MICRO", 10)
+	if sec <= 0 {
+		sec = 10
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// JobTimeoutSmall returns the timeout for small worker tier (medium queries)
+func JobTimeoutSmall() time.Duration {
+	sec := getInt("JOB_TIMEOUT_SMALL", 30)
+	if sec <= 0 {
+		sec = 30
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// JobTimeoutBig returns the timeout for big worker tier (complex queries)
+func JobTimeoutBig() time.Duration {
+	sec := getInt("JOB_TIMEOUT_BIG", 180)
+	if sec <= 0 {
+		sec = 180
 	}
 	return time.Duration(sec) * time.Second
 }

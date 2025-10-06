@@ -2,6 +2,9 @@
 # check_prereqs.sh - verify llama.cpp archives and Redis Stack health
 # Prints basic tool versions so issues are easier to spot.
 set -euo pipefail
+if [[ ":${SKIP_CHECK_PREREQS:-}:" == ":1:" ]]; then
+	exit 0
+fi
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/../lib/common.sh"

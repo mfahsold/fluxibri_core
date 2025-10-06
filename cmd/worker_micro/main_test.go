@@ -16,6 +16,7 @@ import (
 
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	viper "github.com/spf13/viper"
 )
 
 func TestCheckModelPathEmpty(t *testing.T) {
@@ -40,6 +41,16 @@ func (stubService) Generate(string, llmservice.GenerateOptions, func(string) boo
 func (stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (stubService) Close() error                    { return nil }
 
+func init() {
+	viper.AutomaticEnv()
+	if os.Getenv("MICRO_MODEL_PATH") == "" {
+		_ = os.Setenv("MICRO_MODEL_PATH", "dummy")
+	}
+	if os.Getenv("NO_DOTENV") == "" {
+		_ = os.Setenv("NO_DOTENV", "1")
+	}
+}
+
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -61,6 +72,8 @@ func TestRunCancelled(t *testing.T) {
 
 func TestRunERequiresTLS(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
+	t.Setenv("MICRO_MODEL_PATH", "dummy")
+	t.Setenv("NO_DOTENV", "1")
 	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
 	os.Args = []string{"worker_micro"}
 	err := RunE()

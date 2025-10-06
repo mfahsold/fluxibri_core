@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTrainOPQRotationVarianceOrdering(t *testing.T) {
+func TestTrainOPQRotationOrthonormal(t *testing.T) {
 	vectors := [][]float32{
 		{100, 1, 0},
 		{110, 2, 0},
@@ -18,10 +18,20 @@ func TestTrainOPQRotationVarianceOrdering(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 3, len(rotation))
 
-	// Variance of dimension 0 should dominate, with dimension 1 second and dimension 2 last.
-	require.Equal(t, []float32{1, 0, 0}, rotation[0])
-	require.Equal(t, []float32{0, 1, 0}, rotation[1])
-	require.Equal(t, []float32{0, 0, 1}, rotation[2])
+	// Rotation must be orthonormal: rows form an orthonormal basis.
+	for i := 0; i < 3; i++ {
+		for j := 0; j < 3; j++ {
+			var dot float64
+			for k := 0; k < 3; k++ {
+				dot += float64(rotation[i][k]) * float64(rotation[j][k])
+			}
+			if i == j {
+				require.InDelta(t, 1.0, dot, 1e-6)
+			} else {
+				require.InDelta(t, 0.0, dot, 1e-6)
+			}
+		}
+	}
 }
 
 func TestOnlinePQSetRotation(t *testing.T) {

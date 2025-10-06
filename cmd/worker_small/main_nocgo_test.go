@@ -10,10 +10,14 @@ import (
 	"flag"
 	"os"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestWorkerNameEnvOverride_NoCGO(t *testing.T) {
-	t.Setenv("WORKER_NAME", "tinybird")
+	orig := viper.GetString("WORKER_NAME")
+	t.Cleanup(func() { viper.Set("WORKER_NAME", orig) })
+	viper.Set("WORKER_NAME", "tinybird")
 	if got := workerName(); got != "tinybird" {
 		t.Fatalf("workerName override failed: got %q", got)
 	}

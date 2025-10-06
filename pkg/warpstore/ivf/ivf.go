@@ -217,7 +217,7 @@ func (ivf *IVFIndex) Add(id int, vec []float32) error {
 
 // Search performs approximate k-NN search by scanning the nProbe nearest clusters.
 // Returns up to k*candidateMultiplier candidate IDs (caller refines with exact distances).
-func (ivf *IVFIndex) Search(query []float32, k int, candidateMultiplier int) ([]int, error) {
+func (ivf *IVFIndex) Search(query []float32, k int, candidateMultiplier int, nProbeOverride int) ([]int, error) {
 	if len(query) != ivf.dims {
 		return nil, fmt.Errorf("ivf: dimension mismatch: want %d, got %d", ivf.dims, len(query))
 	}
@@ -239,6 +239,18 @@ func (ivf *IVFIndex) Search(query []float32, k int, candidateMultiplier int) ([]
 	nProbe := ivf.nProbe
 	if nProbe > ivf.nLists {
 		nProbe = ivf.nLists
+	}
+	if nProbeOverride > 0 && nProbeOverride < nProbe {
+		nProbe = nProbeOverride
+	}
+	if nProbeOverride > 0 && nProbeOverride >= nProbe {
+		nProbe = nProbeOverride
+		if nProbe > ivf.nLists {
+			nProbe = ivf.nLists
+		}
+	}
+	if nProbe <= 0 {
+		nProbe = 1
 	}
 	for i := 0; i < nProbe; i++ {
 		minIdx := i
