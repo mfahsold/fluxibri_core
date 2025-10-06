@@ -44,18 +44,18 @@ services:
         --host 0.0.0.0
         --port 8080
         --embedding
-        -c 4096
+        -c 8192
         -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}
         -mg ${LLAMA_ARG_MAIN_GPU:-0}
         -sm ${LLAMA_ARG_SPLIT_MODE:-none}
-        --parallel 64
-        --threads-http 66
+        --parallel 16
+        --threads-http 18
         --cont-batching
         --verbose
     # Parameter explanations:
-    # -c 4096               Context size (up from 2048): More KV cache = better multi-request handling
-    # --parallel 64         Parallel processing slots: Handle up to 64 concurrent completion requests
-    # --threads-http 66     HTTP thread pool (parallel+2): Prevent request queueing (was: CPU core count=12)
+    # -c 8192               Context size (up from 4096): 8192 ÷ 16 slots = 512 tokens/slot (vs 256 before)
+    # --parallel 16         Parallel processing slots: Handle 16 concurrent requests (micro/small/big workers)
+    # --threads-http 18     HTTP thread pool (parallel+2): Prevent request queueing (was: CPU core count=12)
     # --cont-batching       Continuous batching: Share KV cache across requests, reduce redundant computation
     # -ngl 99               Offload all layers to Vulkan GPU (Adreno X1-85)
     # --verbose             Enable detailed logging for performance monitoring

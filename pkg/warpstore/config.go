@@ -62,6 +62,9 @@ type Config struct {
 	AutoRebuildCheckSeconds    int  // WARP_PCA_CHECK_SECONDS: poll interval for variance monitor (default: 60)
 	AutoRebuildMinMinutes      int  // WARP_PCA_MIN_MINUTES: minimum time Y variance stays below floor before signalling (default: 15)
 	AutoRebuildCooldownMinutes int  // WARP_PCA_COOLDOWN_MINUTES: cooldown between rebuild suggestions (default: 180)
+
+	// GPU fused decode
+	EnableNVJPEGFused bool // WARP_NVJPEG_FUSED: enable nvJPEG fused decode path (default: false)
 }
 
 // DefaultConfig returns default configuration values.
@@ -90,6 +93,7 @@ func DefaultConfig() *Config {
 		AutoRebuildCheckSeconds:    60,
 		AutoRebuildMinMinutes:      15,
 		AutoRebuildCooldownMinutes: 180,
+		EnableNVJPEGFused:          false,
 	}
 }
 
@@ -195,6 +199,9 @@ func LoadConfig() *Config {
 	if cfg.AutoRebuildCooldownMinutes <= 0 {
 		cfg.AutoRebuildCooldownMinutes = 180
 	}
+
+	// nvJPEG fused decode toggle
+	cfg.EnableNVJPEGFused = getConfigBool("WARP_NVJPEG_FUSED", cfg.EnableNVJPEGFused)
 
 	return cfg
 }

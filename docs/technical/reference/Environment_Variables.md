@@ -148,6 +148,9 @@ WARP_TAU_CEILING=0.8               # Maximum refinement threshold
 WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
 WARP_ADAPT_TAU=true                # Legacy alias for WARP_TAU_ADAPTIVE
 
+# GPU Decode Optimisation
+WARP_NVJPEG_FUSED=false            # Enable nvJPEG fused decode + distance accumulation (CUDA only)
+
 # Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
 WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
 WARP_RESIDUAL_QUALITY=18           # MP4 quality (10-51, lower = better compression)
