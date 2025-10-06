@@ -53,12 +53,14 @@ var (
 // PanelMeta stores metadata for each vector in the panel.
 // Tracks provenance (warp_chunk, question, answer, latent_plan) for debugging and visualization.
 type PanelMeta struct {
-	Source    string    // "warp_chunk" | "question" | "answer" | "latent_plan" | "prior_turn"
-	Score     float32   // Warp chunk score or confidence (0.0-1.0)
-	Turn      int       // Conversation turn number (0=initial query)
-	ChunkID   string    // Reference to original Warp chunk (if applicable)
-	Path      []int     // Optional context tree path identifiers (root → leaf)
-	Timestamp time.Time // When vector was added to panel
+	Source         string    // "warp_chunk" | "question" | "answer" | "latent_plan" | "prior_turn"
+	Score          float32   // Warp chunk score or confidence (0.0-1.0)
+	Turn           int       // Conversation turn number (0=initial query)
+	ChunkID        string    // Reference to original Warp chunk (if applicable)
+	Path           []int     // Optional context tree path identifiers (root → leaf)
+	FallbackUsed   bool      // True when retrieval fell back to a secondary backend
+	FallbackDetail string    // Serialized fallback chain (e.g., warp-core->redissearch:error)
+	Timestamp      time.Time // When vector was added to panel
 }
 
 // LatentPanel is a fixed-size vector memory for a single session.

@@ -11,3 +11,14 @@ groups:
           description: |
             The power consumption rose sharply in the last 5 minutes compared
             to the hourly trend.
+      - alert: WarpCoreYVarianceDegraded
+        expr: warp_pca_explained_variance_ratio{component="y"} < 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Warp-Core Y channel variance slipped below target
+          description: |
+            The explained variance captured by the PCA Y component fell below
+            the 90% floor for over 10 minutes. Warp-Core may drift and require
+            retraining or rebalancing.

@@ -196,6 +196,7 @@ func (pb *PanelBuilder) addWarpChunks(ctx context.Context, panel *LatentPanel, v
 		logging.Logger.Sugar().Warnf("warp retrieval failed: %v", err)
 		return 0, req.TopK, 0
 	}
+	fallback := FallbackSummaryFromEnergy(resp.GetEnergy())
 	results := resp.GetResults()
 	retrieved = len(results)
 	for _, doc := range results {
@@ -218,7 +219,7 @@ func (pb *PanelBuilder) addWarpChunks(ctx context.Context, panel *LatentPanel, v
 			skipped++
 			continue
 		}
-		meta := PanelMeta{Source: "warp_chunk", Score: 0.8, Turn: 0, ChunkID: docID}
+		meta := PanelMeta{Source: "warp_chunk", Score: 0.8, Turn: 0, ChunkID: docID, FallbackUsed: fallback.Used, FallbackDetail: fallback.Detail}
 		if err := panel.Add(vec, meta); err != nil {
 			logging.Logger.Sugar().Warnf("add chunk %s: %v", docID, err)
 			skipped++

@@ -464,6 +464,10 @@ var (
 		Name: "warp_pca_drift_events_total",
 		Help: "Number of times PCA components were frozen due to drift",
 	})
+	WarpPCAExplainedVariance = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pca_explained_variance_ratio",
+		Help: "Explained variance ratio per PCA component (Y, Cb, Cr)",
+	}, []string{"component"})
 
 	// Frequent Directions sketching metrics
 	WarpFDUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
@@ -734,6 +738,7 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpPCAUpdatesTotal,
 			WarpPCADriftAngle,
 			WarpPCADriftEvents,
+			WarpPCAExplainedVariance,
 			WarpFDUpdateDuration,
 			WarpFDUpdatesTotal,
 			WarpFDSVDDuration,

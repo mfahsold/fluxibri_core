@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document"
 summary: "Living PRD covering the energy-aware Fluxibri platform scope, stakeholders, and milestones."
-updated: 2025-10-05
+updated: 2025-10-07
 ---
 
 Fluxibri – Product Requirements Document (PRD)
@@ -17,6 +17,8 @@ GitHub
 , giving users sovereignty over their AI workloads.
 
 Vision check (2025-09-29): The latest repo analysis (docs/general/status/repo_analysis_2025-07-22.md) reaffirmed that NVML-powered budgeting, idle-memory trims, and LoRA adapter surfacing all expand the hummingbird mandate rather than shrinking the MVP. The new Focus Mode retriever flag, prompt pre-processor, and session-aware CLI reinforce that ethos: we squeeze more accuracy, context discipline, and continuity out of the same watts instead of leaning on larger fleets. Each initiative deepens the promise of agile, renewable-first inference without ballooning scope.
+
+Vision refresh (2025-10-07): Warp-Core now anchors the contextual memory stack instead of operating as an optional sidecar. Latent Space Computing (LSC) panels ingest Warp-Core embeddings first, retain the √N context tree topology, and surface fallback telemetry so operators see when MemVid or RedisSearch take over. GPU-assisted residual decoding remains energy-gated—profiles allow eco nodes to stay on CPU while performance tiers unlock CUDA/Vulkan refinement. Near-term milestones focus on: (a) codifying regression gates so Warp-Core can safely become the default retriever, (b) wiring variance drift monitors that alert when the Y component drops below 90 % explained variance, and (c) framing the federated “micro data center” story as a Warp-Core + LSC duet that scales from a single balcony-solar node to a cooperative cell. This keeps the hummingbird promise intact while clarifying how retrieval, latent reasoning, and energy orchestration converge.
 
 Strategic north star (2026–2030):
 - Fluxibri cells act as cooperatively governed “micro data centers” that trade power-aware AI capacity inside local communities. The new `pkg/fluxicollab` hub and `pkg/healthdash` service deliver always-on collaboration channels and health telemetry so fleets can be orchestrated like a miniature grid.
