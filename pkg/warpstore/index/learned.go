@@ -9,6 +9,28 @@ import (
 	"sort"
 )
 
+// sortedView returns sorted Y-values and IDs, optionally loading from a memory-mapped snapshot.
+// If snapshotPath is empty or the snapshot cannot be loaded, it falls back to in-memory sorting.
+// Returns: sortedY, sortedIDs, mappedIndex (nil if in-memory)
+func sortedView(yValues []float32, ids []int, snapshotPath string) ([]float32, []int, *mappedIndex) {
+	// Try to load from snapshot if path is provided
+	if snapshotPath != "" {
+		if mapped, err := openMappedIndex(SortedSnapshotPath(snapshotPath), len(yValues)); err == nil {
+			// Convert uint32 IDs to int for compatibility
+			intIDs := make([]int, len(mapped.idValues))
+			for i, id := range mapped.idValues {
+				intIDs[i] = int(id)
+			}
+			return mapped.yValues, intIDs, mapped
+		}
+		// If snapshot load fails, fall through to in-memory sort
+	}
+
+	// In-memory sort fallback
+	sortedY, sortedIDs := sortYValues(yValues, ids)
+	return sortedY, sortedIDs, nil
+}
+
 type learnedAnchor struct {
 	key float32
 	pos int
@@ -20,9 +42,10 @@ type learnedYIndex struct {
 	anchors      []learnedAnchor
 	maxError     int
 	searchWindow int
+	mapped       *mappedIndex
 }
 
-func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int) *learnedYIndex {
+func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int, snapshotPath string) *learnedYIndex {
 	n := len(yValues)
 	if n == 0 {
 		return nil
@@ -48,7 +71,7 @@ func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int
 		}
 	}
 
-	sortedY, sortedIDs := sortYValues(yValues, ids)
+	sortedY, sortedIDs, mapped := sortedView(yValues, ids, snapshotPath)
 	anchors := buildLearnedAnchors(sortedY, maxError)
 	if len(anchors) == 0 {
 		anchors = []learnedAnchor{{key: sortedY[0], pos: 0}, {key: sortedY[len(sortedY)-1], pos: len(sortedY) - 1}}
@@ -60,6 +83,7 @@ func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int
 		anchors:      anchors,
 		maxError:     maxError,
 		searchWindow: searchWindow,
+		mapped:       mapped,
 	}
 }
 
@@ -113,6 +137,14 @@ func buildLearnedAnchors(sortedY []float32, maxError int) []learnedAnchor {
 }
 
 func (l *learnedYIndex) Search(target float32, k int) []int {
+	return l.searchWithWindow(target, k, 0)
+}
+
+func (l *learnedYIndex) SearchWithOptions(target float32, k int, opts SearchOptions) []int {
+	return l.searchWithWindow(target, k, opts.Window)
+}
+
+func (l *learnedYIndex) searchWithWindow(target float32, k int, windowOverride int) []int {
 	if l == nil || k <= 0 {
 		return nil
 	}
@@ -125,7 +157,10 @@ func (l *learnedYIndex) Search(target float32, k int) []int {
 	}
 
 	pos := l.predictPosition(target)
-	window := l.searchWindow
+	window := windowOverride
+	if window <= 0 {
+		window = l.searchWindow
+	}
 	if window <= 0 {
 		window = defaultLearnedSearchWindow
 	}

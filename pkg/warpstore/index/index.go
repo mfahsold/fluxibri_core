@@ -25,11 +25,25 @@ const (
 // The Y-index enables fast candidate selection based on the dominant
 // principal component, reducing search space before Cb/Cr refinement.
 type YIndex interface {
-	// Search returns the k nearest neighbor IDs based on Y-component distance.
-	Search(target float32, k int) []int
+    // Search returns the k nearest neighbor IDs based on Y-component distance.
+    Search(target float32, k int) []int
 
-	// Stats returns statistics about the index structure.
-	Stats() IndexStats
+    // Stats returns statistics about the index structure.
+    Stats() IndexStats
+}
+
+// SearchOptions allows callers to hint per-query adjustments such as dynamic
+// window sizes or probe counts. Implementations can ignore fields they do not
+// understand while maintaining backwards-compatible behaviour.
+type SearchOptions struct {
+    Window int // Soft cap for learned index search window (<=0 retains default)
+    NProbe int // Override nProbe for quantised indexes (<=0 retains default)
+}
+
+// AdaptiveSearcher is implemented by indexes that honour per-query search
+// hints provided via SearchOptions.
+type AdaptiveSearcher interface {
+    SearchWithOptions(target float32, k int, opts SearchOptions) []int
 }
 
 // IndexStats captures metrics about index structure and performance.
@@ -72,6 +86,7 @@ type Config struct {
 	NProbe       int    // Clusters to probe (default: sqrt(NList))
 	MaxError     int    // Learned index positional error bound (default: 1024)
 	SearchWindow int    // Learned index base window span (default: 2048)
+	SnapshotPath string // Path to persisted Y-index snapshot (optional)
 }
 
 // NewConfig returns a Config with safe defaults for the given dataset size.
@@ -143,7 +158,7 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 	case "linear":
 		return buildLinearYIndex(yValues, ids), nil
 	case "learned", "radix", "radixspline", "pgm":
-		return buildLearnedYIndex(yValues, ids, cfg.MaxError, cfg.SearchWindow), nil
+		return buildLearnedYIndex(yValues, ids, cfg.MaxError, cfg.SearchWindow, cfg.SnapshotPath), nil
 	case "quantised", "ivf", "pq", "ivfpq":
 		if cfg.NList <= 1 || len(yValues) < cfg.NList {
 			// Fall back to linear for degenerate cases

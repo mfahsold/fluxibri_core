@@ -110,7 +110,58 @@ func LlamaFlags() (string, string, error) {
 		return "", "", err
 	}
 	ld := strings.TrimSpace(string(ldflags))
+
+	// Auto-detect and add optional backend libraries that pkg-config might miss
+	// This ensures Vulkan and OpenCL backends are linked if they were built
 	buildLib := filepath.Join(root, "third_party", "llama.cpp", "build", arch)
+	optionalBackends := []struct {
+		lib     string
+		syslibs []string
+	}{
+		{"libggml-vulkan.a", []string{"-lvulkan"}},
+		{"libggml-opencl.a", []string{"-lOpenCL"}},
+	}
+
+	var backendLibs, backendSysLibs []string
+	for _, backend := range optionalBackends {
+		libPath := filepath.Join(buildLib, backend.lib)
+		if _, err := os.Stat(libPath); err == nil {
+			// Backend library exists - add it and its system dependencies
+			backendLibs = append(backendLibs, "-l:"+backend.lib)
+			backendSysLibs = append(backendSysLibs, backend.syslibs...)
+		}
+	}
+
+	// Inject backend libraries right after libggml-base.a (before system libs)
+	// Pattern: -l:libggml-base.a [BACKENDS HERE] -lcurl ...
+	if len(backendLibs) > 0 {
+		fields := strings.Fields(ld)
+		var result []string
+		backendInjected := false
+		for _, field := range fields {
+			result = append(result, field)
+			// Inject after libggml-base.a but before system libs
+			if !backendInjected && field == "-l:libggml-base.a" {
+				result = append(result, backendLibs...)
+				backendInjected = true
+			}
+			// Inject system libs before -lcurl or -lm (whichever comes first)
+			if backendInjected && len(backendSysLibs) > 0 && (field == "-lcurl" || field == "-lm") {
+				// Insert before this system lib
+				result = result[:len(result)-1]
+				result = append(result, backendSysLibs...)
+				result = append(result, field)
+				backendSysLibs = nil // Only inject once
+			}
+		}
+		// If we didn't inject system libs yet, append them at the end
+		if len(backendSysLibs) > 0 {
+			result = append(result, backendSysLibs...)
+		}
+		ld = strings.Join(result, " ")
+	}
+
+	buildLib = filepath.Join(root, "third_party", "llama.cpp", "build", arch)
 	installBase := filepath.Join(root, "third_party", "llama.cpp", "build", arch, "install")
 	installLib := filepath.Join(installBase, "lib")
 	if fi, err := os.Stat(installLib); err == nil && fi.IsDir() {
