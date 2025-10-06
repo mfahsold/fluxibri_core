@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-06
+updated: 2025-10-07
 ---
 _A humble hummingbird ushers us in._
 
@@ -274,6 +274,9 @@ See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps includin
 | `WARP_Y_INDEX_PATH` | Binary dump of the 1‑D Y index; used for warm restarts and diagnostics. Auto-derived. |
 | `WARP_DISABLE_MEMVID` | Set to `1` to skip Memvid video encoding and keep residuals in-memory (useful in CI) |
 | `WARP_WARM_CACHE`   | Warm-load residuals into RAM during build (`1` to enable)                                   |
+| `WARP_FORCE_CPU_DECODE` | Force Memvid residual decoding to run on the CPU (`1` to enable) |
+| `WARP_GPU_DECODER`  | Preferred GPU decoder backend for residuals (`cuda`, `vulkan`) |
+| `WARP_GPU_PROFILE`  | GPU profile shortcut (for example `adreno` selects the Vulkan decoder by default) |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
 | `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
 |                     | Tests rely on `testbin/ffmpeg-dummy` which simply invokes `ffmpeg`. |

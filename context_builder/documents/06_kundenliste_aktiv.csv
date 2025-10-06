@@ -1,0 +1,11 @@
+Kunde,Vertragsart,Monatliches_Volumen_EUR,Branche,Region,Vertragsbeginn,Vertragslaufzeit,Ansprechpartner_Email
+AutoTeile Schneider GmbH,Rahmenvertrag,15000,Automotive,Leipzig/Thüringen,2024-10-01,24 Monate,einkauf@autoteile-schneider.de
+BauElemente Müller GmbH,Bedarfsverkehr,4500,Bau,Erfurt,2020-03-15,unbefristet,disposition@bauelemente-mueller.de
+MedSupply AG,GDP-Transport,9000,Pharma,Deutschlandweit,2024-11-01,12 Monate Pilotphase,logistik@medsupply-ag.com
+Möbelhaus Thüringen,Vollservice,6800,Möbel/Einzelhandel,Erfurt/Weimar,2019-06-01,unbefristet,versand@moebelhaus-thueringen.de
+Elektro-Großhandel Ost GmbH,Regionalverkehr,3200,Elektro,Erfurt/Jena/Gera,2021-09-12,12 Monate,logistik@elektro-ost.de
+BioFrisch Vertrieb,Temperaturgeführt,5400,Lebensmittel,Mitteldeutschland,2022-01-10,24 Monate,disposition@biofrisch.com
+Werkzeugmaschinen Schmidt,Schwertransport,2100,Maschinenbau,Erfurt,2023-04-01,unbefristet,versand@wm-schmidt.de
+Druckerei Gutenberg,Bedarfsverkehr,1800,Druck/Papier,Erfurt/Weimar,2020-11-03,unbefristet,logistik@druckerei-gutenberg.de
+Sanitär Fuchs GmbH,Regionalverkehr,2900,Handwerk/Handel,Thüringen,2021-03-18,unbefristet,bestellung@sanitaer-fuchs.de
+Office Solutions Erfurt,Express-Service,3600,Bürobedarf,Erfurt/Umgebung,2022-08-01,12 Monate,order@office-solutions-ef.de
