@@ -38,12 +38,13 @@ type StreamingPCA struct {
 	learningRate float32 // Oja's learning rate (typically 1/n)
 
 	// Drift detection
-	lastComponents [][]float32 // Previous components for drift monitoring
-	driftAngle     float32     // Maximum cosine angle change since last freeze
-	driftThreshold float32     // Trigger re-stabilization at this angle
-	yVarianceRatio float32
-	yVarianceFloor float32
-	yVarianceAlert bool
+	lastComponents      [][]float32 // Previous components for drift monitoring
+	driftAngle          float32     // Maximum cosine angle change since last freeze
+	driftThreshold      float32     // Trigger re-stabilization at this angle
+	yVarianceRatio      float32
+	yVarianceFloor      float32
+	yVarianceAlert      bool
+	yVarianceBelowSince time.Time
 
 	// Metrics
 	updatesTotal   int64
@@ -132,6 +133,7 @@ func (spca *StreamingPCA) Update(x []float32) error {
 	}()
 
 	spca.n++
+	now := time.Now()
 
 	// Adaptive learning rate: η = 1/n (standard Oja)
 	// For stability, cap at initial rate after warmup
@@ -183,6 +185,9 @@ func (spca *StreamingPCA) Update(x []float32) error {
 						)
 					}
 					spca.yVarianceAlert = true
+					if spca.yVarianceBelowSince.IsZero() {
+						spca.yVarianceBelowSince = now
+					}
 				} else if previousAlert && ratio >= spca.yVarianceFloor+varianceRecoveryHysteresis {
 					logging.Logger.Sugar().Infow("warpstore: PCA Y variance recovered",
 						"ratio", ratio,
@@ -190,6 +195,7 @@ func (spca *StreamingPCA) Update(x []float32) error {
 						"samples", spca.n,
 					)
 					spca.yVarianceAlert = false
+					spca.yVarianceBelowSince = time.Time{}
 				} else if !previousAlert {
 					spca.yVarianceAlert = false
 				}
@@ -200,6 +206,7 @@ func (spca *StreamingPCA) Update(x []float32) error {
 			metrics.WarpPCAExplainedVariance.WithLabelValues(pcaComponentLabel(i)).Set(0)
 		}
 		spca.yVarianceRatio = 0
+		spca.yVarianceBelowSince = time.Time{}
 	}
 
 	// Drift detection every N updates
@@ -334,34 +341,51 @@ func (spca *StreamingPCA) Stats() StreamingPCAStats {
 	defer spca.mu.RUnlock()
 
 	return StreamingPCAStats{
-		Dims:             spca.dims,
-		K:                spca.k,
-		SamplesProcessed: spca.n,
-		UpdatesTotal:     spca.updatesTotal,
-		DriftAngle:       spca.driftAngle,
-		DriftEvents:      spca.driftEvents,
-		DriftThreshold:   spca.driftThreshold,
-		LastUpdateTime:   spca.lastUpdateTime,
-		YVarianceRatio:   spca.yVarianceRatio,
-		YVarianceFloor:   spca.yVarianceFloor,
+		Dims:                spca.dims,
+		K:                   spca.k,
+		SamplesProcessed:    spca.n,
+		UpdatesTotal:        spca.updatesTotal,
+		DriftAngle:          spca.driftAngle,
+		DriftEvents:         spca.driftEvents,
+		DriftThreshold:      spca.driftThreshold,
+		LastUpdateTime:      spca.lastUpdateTime,
+		YVarianceRatio:      spca.yVarianceRatio,
+		YVarianceFloor:      spca.yVarianceFloor,
+		YVarianceBelowSince: spca.yVarianceBelowSince,
 	}
 }
 
 // StreamingPCAStats holds monitoring data for streaming PCA.
 type StreamingPCAStats struct {
-	Dims             int
-	K                int
-	SamplesProcessed int64
-	UpdatesTotal     int64
-	DriftAngle       float32
-	DriftEvents      int64
-	DriftThreshold   float32
-	LastUpdateTime   time.Time
-	YVarianceRatio   float32
-	YVarianceFloor   float32
+	Dims                int
+	K                   int
+	SamplesProcessed    int64
+	UpdatesTotal        int64
+	DriftAngle          float32
+	DriftEvents         int64
+	DriftThreshold      float32
+	LastUpdateTime      time.Time
+	YVarianceRatio      float32
+	YVarianceFloor      float32
+	YVarianceBelowSince time.Time
 }
 
 // Helper functions
+
+// ShouldSuggestRebuild returns true when the Y component variance has remained
+// below the configured floor for at least minDuration. Callers can use this to
+// trigger automated Warp-Core rebuilds or alerting.
+func (spca *StreamingPCA) ShouldSuggestRebuild(minDuration time.Duration) bool {
+	if minDuration <= 0 {
+		return false
+	}
+	spca.mu.RLock()
+	defer spca.mu.RUnlock()
+	if spca.yVarianceBelowSince.IsZero() {
+		return false
+	}
+	return time.Since(spca.yVarianceBelowSince) >= minDuration
+}
 
 func pcaComponentLabel(idx int) string {
 	switch idx {
