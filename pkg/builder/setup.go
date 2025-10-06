@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -96,8 +97,8 @@ func Setup(opts SetupOptions) error {
 	if err := inspect.Run(); err != nil {
 		logging.Logger.Sugar().Infof("▶ create builder '%s'\n", opts.Builder)
 		args := []string{"buildx", "create", "--name", opts.Builder, "--driver", "docker-container", "--use", "--bootstrap",
-			"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--driver-opt", "network=host"}
-		if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
+			"--driver-opt", "env.HOME=" + cfgpkg.GetEnvDirect("HOME"), "--driver-opt", "network=host"}
+		if cfg := cfgpkg.GetEnvDirect("BUILDKITD_CONFIG"); cfg != "" {
 			args = append(args, "--config", cfg)
 		}
 		args = append(args, "--buildkitd-flags", "--allow-insecure-entitlement=network.host")
@@ -113,8 +114,8 @@ func Setup(opts SetupOptions) error {
 				return err
 			}
 			args := []string{"buildx", "create", "--name", opts.Builder, "--driver", "docker-container", "--use", "--bootstrap",
-				"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--driver-opt", "network=host"}
-			if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
+				"--driver-opt", "env.HOME=" + cfgpkg.GetEnvDirect("HOME"), "--driver-opt", "network=host"}
+			if cfg := cfgpkg.GetEnvDirect("BUILDKITD_CONFIG"); cfg != "" {
 				args = append(args, "--config", cfg)
 			}
 			args = append(args, "--buildkitd-flags", "--allow-insecure-entitlement=network.host")
@@ -157,8 +158,8 @@ func Setup(opts SetupOptions) error {
 				}
 				// Probe and add: support ssh:// endpoints in addition to tcp://host:2375
 				addArgs := []string{"buildx", "create", "--append", "--name", opts.Builder,
-					"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--platform", "linux/arm64,linux/amd64"}
-				if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
+					"--driver-opt", "env.HOME=" + cfgpkg.GetEnvDirect("HOME"), "--platform", "linux/arm64,linux/amd64"}
+				if cfg := cfgpkg.GetEnvDirect("BUILDKITD_CONFIG"); cfg != "" {
 					addArgs = append(addArgs, "--config", cfg)
 				}
 				// Decide probing method and final endpoint string for buildx

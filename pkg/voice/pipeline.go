@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // PipelineConfig configures how audio is normalised before transcription.
@@ -75,7 +77,7 @@ func NewPipeline(cfg PipelineConfig) (*Pipeline, error) {
 		p.targetChannels = 1
 	}
 	if p.tempDir == "" {
-		if dir := os.Getenv("FLUXIBRI_TMP"); dir != "" {
+		if dir := cfgpkg.GetStringWithFallback("FLUXIBRI_TMP", cfgpkg.GetEnvDirect("FLUXIBRI_TMP")); dir != "" {
 			p.tempDir = dir
 		} else {
 			p.tempDir = os.TempDir()

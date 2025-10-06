@@ -586,7 +586,7 @@ func startStatusPrinter(jobID string, quiet bool) (func(), error) {
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        config.RedisAddr(),
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})

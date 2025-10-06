@@ -421,7 +421,7 @@ func startModelSync(specs []modelSpec, registry string, interval time.Duration) 
 	// avoid repeated 401 noise. Users can run 'fluxibri model env --download'
 	// or set HF_TOKEN to enable automatic sync later.
 	// If HF_TOKEN is missing, skip sync when any spec targets huggingface.co
-	token := os.Getenv("HF_TOKEN")
+	token := config.GetEnvDirect("HF_TOKEN")
 	if token == "" {
 		for _, m := range specs {
 			if strings.Contains(registry, "huggingface.co") || strings.Contains(m.repo, "huggingface.co") {

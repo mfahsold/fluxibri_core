@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -34,8 +33,8 @@ func main() {
 
 	// Check environment variables
 	fmt.Println("\n=== Environment variables ===")
-	fmt.Printf("REDIS_PORT env var: %s\n", os.Getenv("REDIS_PORT"))
-	fmt.Printf("WEB_RESEARCH_ENABLED env var: %s\n", os.Getenv("WEB_RESEARCH_ENABLED"))
+	fmt.Printf("REDIS_PORT env var: %s\n", config.GetEnvDirect("REDIS_PORT"))
+	fmt.Printf("WEB_RESEARCH_ENABLED env var: %s\n", config.GetEnvDirect("WEB_RESEARCH_ENABLED"))
 
 	// Check Viper values directly
 	fmt.Println("\n=== Viper values ===")

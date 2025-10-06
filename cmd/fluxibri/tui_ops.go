@@ -25,6 +25,7 @@ import (
 	ptypkg "github.com/creack/pty"
 	"github.com/spf13/viper"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 )
 
@@ -159,7 +160,7 @@ func runCommandTUI(title string, command []string, extraEnv map[string]string) e
 	}
 	m := newOpModel(title, c, reader, ptyFile)
 	opts := []tea.ProgramOption{}
-	if strings.ToLower(os.Getenv("TERM_PROGRAM")) != "vscode" {
+	if strings.ToLower(config.GetEnvDirect("TERM_PROGRAM")) != "vscode" {
 		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	}
 	_, err := tea.NewProgram(m, opts...).Run()

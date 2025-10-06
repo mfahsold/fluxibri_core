@@ -6,16 +6,17 @@ package build
 
 import (
 	"fmt"
-	"os"
 	"runtime"
 	"strings"
+
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // HostPlatform returns the docker platform string that matches the local
 // machine architecture. Tests can override the detected value via the
 // FLUXIBRI_HOST_PLATFORM environment variable.
 func HostPlatform() string {
-	if override := strings.TrimSpace(os.Getenv("FLUXIBRI_HOST_PLATFORM")); override != "" {
+	if override := strings.TrimSpace(cfgpkg.GetStringWithFallback("FLUXIBRI_HOST_PLATFORM", cfgpkg.GetEnvDirect("FLUXIBRI_HOST_PLATFORM"))); override != "" {
 		return strings.ToLower(override)
 	}
 
@@ -24,7 +25,7 @@ func HostPlatform() string {
 	case "amd64", "arm64", "ppc64le", "s390x", "riscv64", "386":
 		return fmt.Sprintf("linux/%s", arch)
 	case "arm":
-		variant := sanitizeArmVariant(os.Getenv("GOARM"))
+		variant := sanitizeArmVariant(cfgpkg.GetEnvDirect("GOARM"))
 		return fmt.Sprintf("linux/arm/v%s", variant)
 	default:
 		return strings.ToLower(fmt.Sprintf("linux/%s", arch))

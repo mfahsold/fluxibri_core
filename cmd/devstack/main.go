@@ -64,7 +64,7 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("%s not found", fluxi)
 	}
 
-	if os.Getenv("CGO_CFLAGS") == "" || os.Getenv("CGO_LDFLAGS") == "" {
+	if config.GetEnvDirect("CGO_CFLAGS") == "" || config.GetEnvDirect("CGO_LDFLAGS") == "" {
 		goBin, _ := exec.LookPath(config.GoBinary())
 		loadDir := base
 		module := "./cmd/loadenv"
@@ -105,7 +105,7 @@ func run(cmd *cobra.Command, args []string) error {
 	goBin, _ := exec.LookPath(config.GoBinary())
 
 	extraEnv := []string{}
-	if v := os.Getenv("GOTOOLCHAIN"); v != "" {
+	if v := config.GetEnvDirect("GOTOOLCHAIN"); v != "" {
 		extraEnv = append(extraEnv, "GOTOOLCHAIN="+v)
 	}
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
 )
@@ -61,15 +62,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	if err := cfgpkg.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Shutdown()
 
-	def := os.Getenv("CTX_DOC_DIR")
-	if def == "" {
-		def = filepath.Join("context_builder", "documents")
-	}
+	def := cfgpkg.GetStringWithFallback("CTX_DOC_DIR", filepath.Join("context_builder", "documents"))
 	root := &cobra.Command{Use: "import_documents <src_dir>", Short: "Copy .txt files", RunE: run}
 	root.Flags().StringVar(&targetDir, "target", def, "destination directory")
 	return root.Execute()

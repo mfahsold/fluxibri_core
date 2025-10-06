@@ -15,6 +15,7 @@ import (
 	"time"
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -29,7 +30,7 @@ func runDoctor(fix bool, verbose bool) error {
 	fmt.Println("✔ Step 1 complete")
 
 	// 2) Ensure HOME (helps BuildKit/compose env expansion)
-	if os.Getenv("HOME") == "" {
+	if cfgpkg.GetEnvDirect("HOME") == "" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			os.Setenv("HOME", h)
 			if verbose {

@@ -6,10 +6,11 @@ package gpu
 
 import (
 	"bufio"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type cudaBackend struct {
@@ -65,7 +66,7 @@ func detectCUDABackend() GPUBackend {
 	}
 
 	if len(devices) == 0 {
-		if vis := strings.TrimSpace(os.Getenv("CUDA_VISIBLE_DEVICES")); vis != "" && vis != "none" {
+		if vis := strings.TrimSpace(cfgpkg.GetEnvDirect("CUDA_VISIBLE_DEVICES")); vis != "" && vis != "none" {
 			indices := strings.Split(vis, ",")
 			for _, idx := range indices {
 				idx = strings.TrimSpace(idx)

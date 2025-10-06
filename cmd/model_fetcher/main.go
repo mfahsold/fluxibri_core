@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
 
@@ -35,6 +36,9 @@ func pull(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	if err := cfgpkg.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -48,7 +52,7 @@ func RunE() error {
 		RunE:  pull,
 	}
 	pullCmd.Flags().String("sha256", "", "expected SHA256 of the file")
-	pullCmd.Flags().StringVar(&registry, "registry", os.Getenv("MODEL_REGISTRY"), "model registry base URL")
+	pullCmd.Flags().StringVar(&registry, "registry", cfgpkg.GetStringWithFallback("MODEL_REGISTRY", ""), "model registry base URL")
 	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
 	root.AddCommand(pullCmd)
 	return root.Execute()

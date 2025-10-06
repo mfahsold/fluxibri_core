@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 )
 
@@ -92,7 +93,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("stop docker: %w", err)
 		}
 		paths := []string{"/var/lib/docker", "/var/lib/containerd"}
-		home := filepath.Join(os.Getenv("HOME"), ".local/share/docker")
+		home := filepath.Join(config.GetEnvDirect("HOME"), ".local/share/docker")
 		if _, err := os.Stat(home); err == nil {
 			paths = append(paths, home)
 		}

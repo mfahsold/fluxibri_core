@@ -13,6 +13,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
@@ -46,7 +47,10 @@ var pairs = []pair{
 }
 
 func envPath(key string) string {
-	val := os.Getenv(key)
+	val := strings.TrimSpace(viper.GetString(key))
+	if val == "" {
+		val = strings.TrimSpace(config.GetEnvDirect(key))
+	}
 	if val == "" {
 		return ""
 	}
@@ -102,7 +106,7 @@ func download(repoVar, pathVar string) error {
 			}
 		}
 	}
-	_, err := pull(src, dest, os.Getenv("MODEL_REGISTRY"), "", verifyHeader, progressFn)
+	_, err := pull(src, dest, viper.GetString("MODEL_REGISTRY"), "", verifyHeader, progressFn)
 	if err != nil {
 		if os.IsPermission(err) {
 			return fmt.Errorf("%w: set MODEL_CACHE to a writable directory", err)

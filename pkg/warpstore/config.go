@@ -38,6 +38,9 @@ type Config struct {
 	// IVF parameters
 	YIndexNList  int // WARP_Y_INDEX_NLIST: Number of IVF clusters (0=auto, default: 0)
 	YIndexNProbe int // WARP_Y_INDEX_NPROBE: Clusters to search (0=auto, default: 0)
+	YIndexMode   string
+	YIndexMaxErr int
+	YIndexWindow int
 
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive (default: ycbr)
@@ -67,6 +70,9 @@ func DefaultConfig() *Config {
 		MemvidPreset:        "medium",
 		YIndexNList:         0, // Auto-compute
 		YIndexNProbe:        0, // Auto-compute
+		YIndexMode:          "",
+		YIndexMaxErr:        defaultYIndexMaxError,
+		YIndexWindow:        defaultYIndexWindow,
 		RefinerMode:         "ycbr",
 		Energy:              energy.NewProfile(energy.Balanced),
 		ForceCPUDecode:      false,
@@ -116,6 +122,15 @@ func LoadConfig() *Config {
 	// IVF
 	cfg.YIndexNList = getConfigInt("WARP_Y_INDEX_NLIST", cfg.YIndexNList)
 	cfg.YIndexNProbe = getConfigInt("WARP_Y_INDEX_NPROBE", cfg.YIndexNProbe)
+	cfg.YIndexMode = strings.ToLower(strings.TrimSpace(getConfigString("WARP_Y_INDEX_MODE", cfg.YIndexMode)))
+	cfg.YIndexMaxErr = getConfigInt("WARP_Y_INDEX_MAX_ERROR", cfg.YIndexMaxErr)
+	if cfg.YIndexMaxErr <= 0 {
+		cfg.YIndexMaxErr = defaultYIndexMaxError
+	}
+	cfg.YIndexWindow = getConfigInt("WARP_Y_INDEX_WINDOW", cfg.YIndexWindow)
+	if cfg.YIndexWindow <= 0 {
+		cfg.YIndexWindow = defaultYIndexWindow
+	}
 
 	// Refinement
 	cfg.RefinerMode = strings.ToLower(getConfigString("WARP_REFINER_MODE", cfg.RefinerMode))

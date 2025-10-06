@@ -15,6 +15,7 @@ import (
 	"time"
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/spf13/cobra"
 )
@@ -86,6 +87,7 @@ func buildCmd() *cobra.Command {
 	var schedPlatform string
 	var schedRegistry bool
 	var schedVerbose bool
+	defaultCoordAddr := cfgpkg.GetStringWithFallback("BUILD_COORDINATOR_ADDR", "http://localhost:8088")
 	schedule := &cobra.Command{Use: "schedule", Short: "Schedule a build via the coordinator",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			type req struct {
@@ -117,7 +119,7 @@ func buildCmd() *cobra.Command {
 			fmt.Println(id)
 			return nil
 		}}
-	schedule.Flags().StringVar(&coordAddr, "addr", os.Getenv("BUILD_COORDINATOR_ADDR"), "coordinator address (http)")
+	schedule.Flags().StringVar(&coordAddr, "addr", defaultCoordAddr, "coordinator address (http)")
 	schedule.Flags().StringVarP(&builderName, "builder", "b", "llmbuilder", "builder name on coordinator")
 	schedule.Flags().StringVarP(&schedPlatform, "platform", "p", hostStackPlatform(), "comma-separated platforms (host platform is always included)")
 	schedule.Flags().BoolVar(&schedRegistry, "registry", true, "use registry for build")
@@ -151,7 +153,7 @@ func buildCmd() *cobra.Command {
 			enc.SetIndent("", "  ")
 			return enc.Encode(out)
 		}}
-	status.Flags().StringVar(&coordAddr, "addr", os.Getenv("BUILD_COORDINATOR_ADDR"), "coordinator address (http)")
+	status.Flags().StringVar(&coordAddr, "addr", defaultCoordAddr, "coordinator address (http)")
 	status.Flags().StringVar(&statusID, "id", "", "build job id")
 	cmd.AddCommand(status)
 	return cmd

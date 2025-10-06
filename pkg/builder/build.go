@@ -260,7 +260,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	envBase = append(envBase, "CACHE_DIR="+cacheDir)
 	// Respect a pre-set TAG (e.g., computed once by the installer) to keep
 	// build and compose in lockstep. Only derive from git when missing.
-	if os.Getenv("TAG") == "" {
+	if strings.TrimSpace(viper.GetString("TAG")) == "" {
 		envBase = append(envBase, fmt.Sprintf("TAG=%s", gitShort()))
 	}
 	// Normalise REGISTRY for local builds: ensure host:port is used when pushing
@@ -293,7 +293,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		envBase = append(envBase, "REGISTRY="+reg)
 	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
-	home := os.Getenv("HOME")
+	home := config.GetEnvDirect("HOME")
 	if home == "" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			home = h

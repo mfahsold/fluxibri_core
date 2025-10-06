@@ -217,12 +217,16 @@ type StoreStats struct {
 	StorageSizeBytes int64   // Total storage size
 	CompressionRatio float64 // Overall compression ratio
 	YIndexBackend    string  // Y-index backend name
+	YIndexMaxError   int     // Learned index positional error bound (if applicable)
+	YIndexWindow     int     // Learned index base window size (if applicable)
 	PCAMode          string  // PCA mode name
 	QuantizerBackend string  // Quantizer backend name
 	RefinerMode      string  // Refiner mode name
 	StorageBackend   string  // Storage backend name
 	DistanceMetric   string  // Distance metric name
 	CachePolicy      string  // Cache policy name
+	EnergyMode       string  // Current energy profile label
+	Tau              float64 // Latest adaptive refinement threshold
 }
 
 // YIndexStats contains Y-index statistics.

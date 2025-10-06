@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-04
+updated: 2025-10-07
 ---
 
 # Environment Variable Reference
@@ -115,6 +115,8 @@ WARP_IVF_ENABLED=true              # Enable IVF index for >10k vectors (100× sp
 WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
 WARP_Y_INDEX_NLIST=4096            # Number of clusters for quantized index (auto: 4×√N for better recall)
 WARP_Y_INDEX_NPROBE=512            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
+WARP_Y_INDEX_MAX_ERROR=1024        # Learned index positional error bound (ε). Lower = tighter anchor spacing.
+WARP_Y_INDEX_WINDOW=2048           # Learned index base window span before widening (controls scan radius).
 
 # Candidate Pool Configuration (NEW: for recall optimization)
 WARP_CANDIDATE_MULTIPLIER=5        # Base IVF fan-out (performance mode +20%, eco mode -20%)

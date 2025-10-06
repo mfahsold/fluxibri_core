@@ -13,7 +13,9 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 )
 
 func ask(prompt, def string) string {
@@ -40,6 +42,9 @@ func run(cmd string, args ...string) error {
 }
 
 func RunE() error {
+	if err := cfgpkg.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -70,7 +75,7 @@ func RunE() error {
 
 	if yes("Download missing models now?") {
 		args := []string{"run", "./cmd/download_models_env"}
-		if os.Getenv("VERIFY_MODEL_HEADER") == "1" {
+		if strings.TrimSpace(viper.GetString("VERIFY_MODEL_HEADER")) == "1" || viper.GetBool("VERIFY_MODEL_HEADER") {
 			args = append(args, "--verify-header")
 		}
 		if err := run("go", args...); err != nil {

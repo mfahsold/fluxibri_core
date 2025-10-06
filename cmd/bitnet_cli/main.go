@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+
 	bnet "github.com/mfahsold/fluxibri_core/pkg/bitnet"
 )
 
@@ -59,9 +61,15 @@ func streamFallback(prompt string, chunk int, delay time.Duration) {
 }
 
 func main() {
-	model := flag.String("model", os.Getenv("SMALL_MODEL_PATH"), "Path to model (stub uses presence only)")
+	if err := config.LoadAll(); err != nil {
+		fmt.Fprintln(os.Stderr, "load config:", err)
+		os.Exit(1)
+	}
+	modelDefault := config.GetStringWithFallback("SMALL_MODEL_PATH", "")
+	stdinDefault := config.GetBoolWithFallback("BITNET_STDIN", false)
+	model := flag.String("model", modelDefault, "Path to model (stub uses presence only)")
 	prompt := flag.String("prompt", "", "Prompt text (use with --stdin=0)")
-	stdinMode := flag.Bool("stdin", strings.TrimSpace(os.Getenv("BITNET_STDIN")) == "1", "Read prompt from STDIN")
+	stdinMode := flag.Bool("stdin", stdinDefault, "Read prompt from STDIN")
 	chunk := flag.Int("chunk", 16, "Fallback chunk size when native bitnet is unavailable")
 	delayMs := flag.Int("delay_ms", 0, "Optional per-chunk delay for fallback mode")
 	flag.Parse()

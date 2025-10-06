@@ -1,11 +1,10 @@
-// SPDX-FileCopyrightText: 2025 The Fluxibri_Core Authorspackage index
-
+// SPDX-FileCopyrightText: 2025 The Fluxibri_Core Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package index provides Y-index management for Warp-Core vector retrieval.
-// This package encapsulates IVF-based and linear index strategies for
-// efficient 1D Y-component search, serving as the first stage of the
+// This package encapsulates learned, IVF-based, and linear index strategies
+// for efficient 1D Y-component search, serving as the first stage of the
 // two-stage retrieval pipeline.
 package index
 
@@ -15,6 +14,11 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
+)
+
+const (
+	defaultLearnedMaxError     = 1024
+	defaultLearnedSearchWindow = 2048
 )
 
 // YIndex is the interface for 1D Y-component indexing strategies.
@@ -30,13 +34,16 @@ type YIndex interface {
 
 // IndexStats captures metrics about index structure and performance.
 type IndexStats struct {
-	Mode        string  // "linear" or "quantised" (IVF)
-	NumVectors  int     // Total vectors indexed
-	NumClusters int     // Number of IVF clusters (0 for linear)
-	NProbe      int     // Number of clusters probed per query (0 for linear)
-	AvgCluster  float64 // Average cluster size (0 for linear)
-	MinCluster  int     // Smallest cluster size (0 for linear)
-	MaxCluster  int     // Largest cluster size (0 for linear)
+	Mode         string  // "linear", "learned", or "quantised"
+	NumVectors   int     // Total vectors indexed
+	NumClusters  int     // Number of IVF clusters (0 for linear/learned)
+	NProbe       int     // Number of clusters probed per query (0 for linear/learned)
+	AvgCluster   float64 // Average cluster size (IVF only)
+	MinCluster   int     // Smallest cluster size (IVF only)
+	MaxCluster   int     // Largest cluster size (IVF only)
+	NumAnchors   int     // Learned index anchor count (0 otherwise)
+	MaxError     int     // Learned index positional error bound (0 otherwise)
+	SearchWindow int     // Learned index base window size (0 otherwise)
 }
 
 // linearYIndex implements simple sorted-array search for small datasets.
@@ -60,16 +67,22 @@ type quantisedYIndex struct {
 // Config encapsulates Y-index construction parameters.
 // Use NewConfig() for safe defaults, then override as needed.
 type Config struct {
-	Mode   string // "linear" or "quantised" (auto-select if empty)
-	NList  int    // IVF clusters (default: sqrt(N))
-	NProbe int    // Clusters to probe (default: sqrt(NList))
+	Mode         string // "linear", "learned", or "quantised" (auto-select if empty)
+	NList        int    // IVF clusters (default: sqrt(N))
+	NProbe       int    // Clusters to probe (default: sqrt(NList))
+	MaxError     int    // Learned index positional error bound (default: 1024)
+	SearchWindow int    // Learned index base window span (default: 2048)
 }
 
 // NewConfig returns a Config with safe defaults for the given dataset size.
 // Uses centralized IVF parameter computation logic (OPT-07 from Phase 1.4).
 func NewConfig(size int) *Config {
 	if size < 10000 {
-		return &Config{Mode: "linear"}
+		return &Config{
+			Mode:         "linear",
+			MaxError:     defaultLearnedMaxError,
+			SearchWindow: defaultLearnedSearchWindow,
+		}
 	}
 	// Use heuristic from OPT-07: NList ≈ sqrt(N)
 	nlist := int(math.Sqrt(float64(size)))
@@ -87,9 +100,11 @@ func NewConfig(size int) *Config {
 		nprobe = nlist
 	}
 	return &Config{
-		Mode:   "quantised",
-		NList:  nlist,
-		NProbe: nprobe,
+		Mode:         "quantised",
+		NList:        nlist,
+		NProbe:       nprobe,
+		MaxError:     defaultLearnedMaxError,
+		SearchWindow: defaultLearnedSearchWindow,
 	}
 }
 
@@ -108,6 +123,13 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 		cfg = NewConfig(len(yValues))
 	}
 
+	if cfg.MaxError <= 0 {
+		cfg.MaxError = defaultLearnedMaxError
+	}
+	if cfg.SearchWindow <= 0 {
+		cfg.SearchWindow = defaultLearnedSearchWindow
+	}
+
 	mode := strings.ToLower(cfg.Mode)
 	if mode == "" || mode == "auto" {
 		if len(yValues) < 10000 {
@@ -120,6 +142,8 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 	switch mode {
 	case "linear":
 		return buildLinearYIndex(yValues, ids), nil
+	case "learned", "radix", "radixspline", "pgm":
+		return buildLearnedYIndex(yValues, ids, cfg.MaxError, cfg.SearchWindow), nil
 	case "quantised", "ivf", "pq", "ivfpq":
 		if cfg.NList <= 1 || len(yValues) < cfg.NList {
 			// Fall back to linear for degenerate cases
@@ -132,9 +156,7 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 	}
 }
 
-// buildLinearYIndex constructs a sorted-array index for small datasets.
-func buildLinearYIndex(yValues []float32, ids []int) *linearYIndex {
-	// Create paired slice for sorting
+func sortYValues(yValues []float32, ids []int) ([]float32, []int) {
 	type pair struct {
 		y  float32
 		id int
@@ -144,22 +166,25 @@ func buildLinearYIndex(yValues []float32, ids []int) *linearYIndex {
 		pairs[i] = pair{y: yValues[i], id: ids[i]}
 	}
 
-	// Sort by Y-value
 	sort.Slice(pairs, func(i, j int) bool {
 		if pairs[i].y == pairs[j].y {
-			return pairs[i].id < pairs[j].id // Stable sort
+			return pairs[i].id < pairs[j].id
 		}
 		return pairs[i].y < pairs[j].y
 	})
 
-	// Extract sorted arrays
 	sortedY := make([]float32, len(pairs))
 	sortedIDs := make([]int, len(pairs))
 	for i, p := range pairs {
 		sortedY[i] = p.y
 		sortedIDs[i] = p.id
 	}
+	return sortedY, sortedIDs
+}
 
+// buildLinearYIndex constructs a sorted-array index for small datasets.
+func buildLinearYIndex(yValues []float32, ids []int) *linearYIndex {
+	sortedY, sortedIDs := sortYValues(yValues, ids)
 	return &linearYIndex{
 		sortedY:   sortedY,
 		sortedIDs: sortedIDs,

@@ -17,6 +17,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type dstep struct {
@@ -193,14 +194,8 @@ func fixBuilder() error {
 }
 
 func checkRegistry() (bool, string) {
-	host := os.Getenv("REGISTRY_HOST")
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	port := os.Getenv("REGISTRY_PORT")
-	if port == "" {
-		port = "5000"
-	}
+	host := cfgpkg.GetStringWithFallback("REGISTRY_HOST", "127.0.0.1")
+	port := cfgpkg.GetStringWithFallback("REGISTRY_PORT", "5000")
 	ln, err := net.Listen("tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return true, "registry port busy (assuming running)"

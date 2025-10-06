@@ -50,7 +50,7 @@ func main() {
 	fmt.Printf("[voice_service] listening on %s\n", lis.Addr())
 
 	// Optional: start a simple HTTP signaling endpoint for WebRTC offers when configured and enabled.
-	sigAddr := os.Getenv("VOICE_SIGNAL_ADDR")
+	sigAddr := config.GetStringWithFallback("VOICE_SIGNAL_ADDR", "")
 	if config.VoiceWebRTCEnabled() && sigAddr != "" {
 		go func() {
 			mux := http.NewServeMux()

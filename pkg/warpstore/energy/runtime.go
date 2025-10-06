@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 )
 
@@ -18,7 +19,7 @@ var current atomic.Value
 func FromEnv() Profile {
 	raw := strings.TrimSpace(viper.GetString("ENERGY_MODE"))
 	if raw == "" {
-		raw = os.Getenv("ENERGY_MODE")
+		raw = cfgpkg.GetEnvDirect("ENERGY_MODE")
 	}
 	return ParseProfile(raw)
 }

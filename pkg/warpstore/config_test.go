@@ -25,6 +25,12 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.LogLevel != "INFO" {
 		t.Errorf("Expected LogLevel=INFO, got %s", cfg.LogLevel)
 	}
+	if cfg.YIndexMaxErr != defaultYIndexMaxError {
+		t.Errorf("Expected YIndexMaxErr=%d, got %d", defaultYIndexMaxError, cfg.YIndexMaxErr)
+	}
+	if cfg.YIndexWindow != defaultYIndexWindow {
+		t.Errorf("Expected YIndexWindow=%d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
+	}
 }
 
 func TestLoadConfig_Defaults(t *testing.T) {
@@ -41,6 +47,15 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.ForceCPUDecode {
 		t.Errorf("Expected ForceCPUDecode to default to false")
 	}
+	if cfg.YIndexMode != "" {
+		t.Errorf("Expected YIndexMode empty, got %s", cfg.YIndexMode)
+	}
+	if cfg.YIndexMaxErr != defaultYIndexMaxError {
+		t.Errorf("Expected YIndexMaxErr default %d, got %d", defaultYIndexMaxError, cfg.YIndexMaxErr)
+	}
+	if cfg.YIndexWindow != defaultYIndexWindow {
+		t.Errorf("Expected YIndexWindow default %d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
+	}
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
@@ -55,6 +70,9 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("ENERGY_MODE", "performance")
 	viper.Set("WARP_FORCE_CPU_DECODE", true)
 	viper.Set("WARP_GPU_DECODER", "vulkan")
+	viper.Set("WARP_Y_INDEX_MODE", "learned")
+	viper.Set("WARP_Y_INDEX_MAX_ERROR", "256")
+	viper.Set("WARP_Y_INDEX_WINDOW", "1024")
 
 	cfg := LoadConfig()
 
@@ -73,6 +91,9 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"EnergyMode", cfg.Energy.String(), "performance"},
 		{"ForceCPUDecode", cfg.ForceCPUDecode, true},
 		{"PreferredGPUDecode", cfg.PreferredGPUDecode, "vulkan"},
+		{"YIndexMode", cfg.YIndexMode, "learned"},
+		{"YIndexMaxErr", cfg.YIndexMaxErr, 256},
+		{"YIndexWindow", cfg.YIndexWindow, 1024},
 	}
 
 	for _, tt := range tests {
@@ -122,6 +143,22 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 				return cfg.RefinerMode == "ycbr" // Should fallback
 			},
 		},
+		{
+			name:     "Invalid YIndexMaxError",
+			envKey:   "WARP_Y_INDEX_MAX_ERROR",
+			envValue: "-5",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.YIndexMaxErr == defaultYIndexMaxError
+			},
+		},
+		{
+			name:     "Invalid YIndexWindow",
+			envKey:   "WARP_Y_INDEX_WINDOW",
+			envValue: "0",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.YIndexWindow == defaultYIndexWindow
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -149,6 +186,9 @@ func TestLoadConfig_IVFOverrides(t *testing.T) {
 	}
 	if cfg.YIndexNProbe != 256 {
 		t.Errorf("Expected YIndexNProbe=256, got %d", cfg.YIndexNProbe)
+	}
+	if cfg.YIndexMode != "" {
+		t.Errorf("Expected YIndexMode to remain empty when not set, got %s", cfg.YIndexMode)
 	}
 }
 

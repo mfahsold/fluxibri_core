@@ -10,18 +10,22 @@ import (
 	"strings"
 	"time"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/spf13/viper"
 )
 
 func shouldStartEmbedServer() bool {
-	if strings.TrimSpace(os.Getenv("EMBED_GRPC_ADDR")) != "" {
+	if addr := strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR")); addr != "" {
 		return false
 	}
-	store := strings.ToLower(strings.TrimSpace(os.Getenv("CTX_STORE")))
+	if strings.TrimSpace(cfgpkg.GetEnvDirect("EMBED_GRPC_ADDR")) != "" {
+		return false
+	}
+	store := strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
 	if store == "" {
-		store = strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
+		store = strings.ToLower(strings.TrimSpace(cfgpkg.GetEnvDirect("CTX_STORE")))
 	}
 	return store == "warp"
 }

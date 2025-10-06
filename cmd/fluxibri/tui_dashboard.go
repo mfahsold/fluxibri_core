@@ -408,7 +408,15 @@ func (d *dashboard) refreshMetricsTable() {
 	warpValue := "(not built)"
 	if d.warpStats != nil {
 		video, segments, index := warpstore.DerivedPaths(d.warpStats.MetaPath)
-		warpValue = fmt.Sprintf("Docs: %d  Mode: %s", d.warpStats.DocumentCount, fallbackString(d.warpStats.YIndexMode, "linear"))
+		mode := fallbackString(d.warpStats.YIndexMode, "linear")
+		extras := []string{fmt.Sprintf("Docs: %d", d.warpStats.DocumentCount), fmt.Sprintf("Mode: %s", mode)}
+		if d.warpStats.YIndexMaxErr > 0 {
+			extras = append(extras, fmt.Sprintf("ε=%d", d.warpStats.YIndexMaxErr))
+		}
+		if d.warpStats.YIndexWindow > 0 {
+			extras = append(extras, fmt.Sprintf("window=%d", d.warpStats.YIndexWindow))
+		}
+		warpValue = strings.Join(extras, "  ")
 		d.metricsTable.SetCell(1, 0, tview.NewTableCell("Warp artefacts").SetAttributes(tcell.AttrBold))
 		d.metricsTable.SetCell(1, 1, tview.NewTableCell(strings.Join(filterNonEmpty([]string{
 			fmt.Sprintf("meta=%s", shortenPath(d.warpStats.MetaPath)),

@@ -169,10 +169,7 @@ func RunE() error {
 		}()
 	}
 
-	orch := os.Getenv("ORCHESTRATOR_ADDR")
-	if orch == "" {
-		orch = "localhost:9000"
-	}
+	orch := config.GetStringWithFallback("ORCHESTRATOR_ADDR", "localhost:9000")
 	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
 	creds, err := grpcutil.ClientTransportCredentials(orch)
 	if err != nil {
@@ -553,10 +550,7 @@ func RunE() error {
 		}
 	}
 
-	port := os.Getenv("API_PORT")
-	if port == "" {
-		port = "8100"
-	}
+	port := config.GetStringWithFallback("API_PORT", "8100")
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
 		return fmt.Errorf("port %d busy", p)
 	}
@@ -602,12 +596,7 @@ func buildHistoryPrompt(rdb *redis.Client, convID string) string {
 		return ""
 	}
 	key := "chat:" + convID + ":msgs"
-	max := 30
-	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			max = n
-		}
-	}
+	max := config.GetIntWithFallback("CHAT_HISTORY_MAX", 30)
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	vals, err := rdb.LRange(ctx, key, -int64(max), -1).Result()
@@ -641,18 +630,8 @@ func persistChatTurn(rdb *redis.Client, convID, user, assistant string) {
 		return
 	}
 	key := "chat:" + convID + ":msgs"
-	ttl := 86400
-	if v := strings.TrimSpace(os.Getenv("CHAT_TTL_SEC")); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			ttl = n
-		}
-	}
-	max := 30
-	if v := strings.TrimSpace(os.Getenv("CHAT_HISTORY_MAX")); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			max = n
-		}
-	}
+	ttl := config.GetIntWithFallback("CHAT_TTL_SEC", 86400)
+	max := config.GetIntWithFallback("CHAT_HISTORY_MAX", 30)
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	pipe := rdb.TxPipeline()

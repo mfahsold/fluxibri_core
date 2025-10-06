@@ -897,7 +897,7 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if debug {
-		fmt.Println("DBG PATH:", os.Getenv("PATH"))
+		fmt.Println("DBG PATH:", config.GetEnvDirect("PATH"))
 		if lp, err := exec.LookPath(goBin); err != nil {
 			fmt.Println("DBG LookPath go:", lp, err)
 		} else {
@@ -1400,7 +1400,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
 	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
 		if absPC, err := filepath.Abs(pcDir); err == nil {
-			cur := os.Getenv("PKG_CONFIG_PATH")
+			cur := config.GetEnvDirect("PKG_CONFIG_PATH")
 			if cur == "" {
 				_ = os.Setenv("PKG_CONFIG_PATH", absPC)
 			} else if !strings.Contains(cur, absPC) {
@@ -2855,9 +2855,9 @@ func runInstall(autoYes, verbose bool) (err error) {
 				return fmt.Errorf("apt install failed: %w", err)
 			}
 			if _, err := lookPath("docker"); err == nil {
-				user := os.Getenv("SUDO_USER")
+				user := config.GetEnvDirect("SUDO_USER")
 				if user == "" {
-					user = os.Getenv("USER")
+					user = config.GetEnvDirect("USER")
 				}
 				groupOut, err := exec.Command("id", "-nG", user).Output()
 				if err == nil && !strings.Contains(string(groupOut), "docker") {

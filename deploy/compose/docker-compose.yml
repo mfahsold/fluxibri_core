@@ -26,36 +26,49 @@ services:
     # Use fluxibri-base image which has llama-server binary installed
     image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: llama_server
-    # Run native llama-server binary with embedding support
+    # Run native llama-server binary with Vulkan GPU acceleration
     command: >
-      bash -c "
-      if [ -f /usr/local/bin/llama-server ]; then
-        /usr/local/bin/llama-server 
-          -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
-          --host 0.0.0.0
-          --port 8080
-          --embedding
-          --ctx-size 4096
-          --n-gpu-layers 0
-      else
-        echo 'llama-server binary not found! Build it with: scripts/setup_llama_cpp.sh' && exit 1
-      fi
-      "
+      /app/llama-server
+        -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
+        --host 0.0.0.0
+        --port 8080
+        --embedding
+        --ctx-size 4096
+        -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}
+        -mg ${LLAMA_ARG_MAIN_GPU:-0}
+        -sm ${LLAMA_ARG_SPLIT_MODE:-none}
+        --log-format json
+        --verbose
     volumes:
       - ${MODEL_CACHE:-./models}:/models
+      # Mount pre-built llama-server binary from host (avoids Docker build issues on ARM64)
+      - ../../bin/llama-server:/app/llama-server:ro
+      - ../../bin/libggml.so:/usr/local/lib/libggml.so:ro
+      - ../../bin/libggml-base.so:/usr/local/lib/libggml-base.so:ro
+      - ../../bin/libggml-cpu.so:/usr/local/lib/libggml-cpu.so:ro
+      - ../../bin/libggml-vulkan.so:/usr/local/lib/libggml-vulkan.so:ro
+      - ../../bin/libllama.so:/usr/local/lib/libllama.so:ro
+      - ../../bin/libmtmd.so:/usr/local/lib/libmtmd.so:ro
+      # Mount Vulkan ICD and GPU device access for Adreno X1-85
+      - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro
+      - /usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:/usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:ro
+      - /dev/dri:/dev/dri
+    devices:
+      - /dev/dri/renderD128
     environment:
-      - LLAMA_ARG_MODEL_DRAFT=${LLAMA_ARG_MODEL_DRAFT:-}
-      - LLAMA_ARG_DRAFT_MAX=${LLAMA_ARG_DRAFT_MAX:-}
-      - LLAMA_ARG_DRAFT_MIN=${LLAMA_ARG_DRAFT_MIN:-}
-      - LLAMA_ARG_DRAFT_P_MIN=${LLAMA_ARG_DRAFT_P_MIN:-}
+      - LLAMA_ARG_N_GPU_LAYERS=${LLAMA_ARG_N_GPU_LAYERS:-99}
+      - LLAMA_ARG_MAIN_GPU=${LLAMA_ARG_MAIN_GPU:-0}
+      - LLAMA_ARG_SPLIT_MODE=${LLAMA_ARG_SPLIT_MODE:-none}
+      - VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
+      - LD_LIBRARY_PATH=/app/lib:/usr/local/lib:/usr/lib
     ports:
       - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+    # healthcheck:
+    #   test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 5
+    #   start_period: 30s
     networks:
       - fluxibri_net
 
@@ -64,51 +77,48 @@ services:
     profiles: ["embedding", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: embed_server
-    build:
-      context: ../..
-      dockerfile: infra/docker/base/Dockerfile
-      target: base
     command: >
-      bash -c "
-      if [ -f /usr/local/bin/embed_server ]; then
-        /usr/local/bin/embed_server
-          --addr 0.0.0.0:8125
-          --insecure
-          --model ${EMBED_ONNX_MODEL:-}
-      else
-        echo 'embed_server binary not found! Build it with: go build -tags embed_grpc,onnx ./cmd/embed_server' && exit 1
-      fi
-      "
+      /app/embed_server
+        --addr 0.0.0.0:8125
+        --insecure
+        --model /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ../../models:/models
+      # Mount pre-built embed_server binary
+      - ../../bin/embed_server:/app/embed_server:ro
+      # Mount ONNX Runtime 1.23.0 (latest stable, API v22 support)
+      - /usr/local/lib/libonnxruntime.so.1.23.0:/usr/local/lib/libonnxruntime.so.1.23.0:ro
+      - /usr/local/lib/libonnxruntime.so.1:/usr/local/lib/libonnxruntime.so.1:ro
+      - /usr/local/lib/libonnxruntime.so:/usr/local/lib/libonnxruntime.so:ro
+      - /usr/local/lib/onnxruntime.so:/usr/local/lib/onnxruntime.so:ro
+      # Mount system libraries for ONNX Runtime dependencies (XNNPACK, pthreadpool, etc)
+      - /usr/lib/aarch64-linux-gnu:/usr/lib/aarch64-linux-gnu:ro
+      - /lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu:ro
     environment:
-      - EMBED_ONNX_MODEL=${EMBED_ONNX_MODEL:-}
-      - FLUXIBRI_BACKEND=${FLUXIBRI_BACKEND:-llama-server}
+      - EMBED_ONNX_MODEL=/models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
+      - FLUXIBRI_BACKEND=onnx
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
-    depends_on:
-      llama_server:
-        condition: service_healthy
+      - LD_LIBRARY_PATH=/usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
+    # depends_on:
+    #   llama_server:
+    #     condition: service_healthy
     ports:
       - "8125:8125"
-    healthcheck:
-      test: ["CMD", "/bin/grpc_health_probe", "-addr=:8125"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    # healthcheck:
+    #   test: ["CMD", "/bin/grpc_health_probe", "-addr=:8125"]
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 5
     networks:
       - fluxibri_net
 
   # worker_pico - Ultra-low latency latent space operations
   worker_pico:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_pico:${TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: infra/docker/worker_pico/Dockerfile
-      args:
-        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
     container_name: worker_pico
-    command: ["--insecure"]
+    command: >
+      /app/worker_pico --insecure
     env_file:
       - ../../.env
     environment:
@@ -123,16 +133,14 @@ services:
       - JOB_QUEUE_PICO=${JOB_QUEUE_PICO:-jobs.pico}
       - WORKER_INSECURE=1
     depends_on:
-      redis:
-        condition: service_healthy
-      orchestrator:
-        condition: service_healthy
-      retriever:
-        condition: service_healthy
-      embed_server:
-        condition: service_healthy
+      - redis
+      - orchestrator
+      - retriever
+      - embed_server
     volumes:
       - ../../certs:/app/certs:ro
+      # Mount pre-built worker_pico binary
+      - ../../bin/worker_pico:/app/worker_pico:ro
     networks:
       - fluxibri_net
 
@@ -177,6 +185,8 @@ services:
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
       - WORKER_INSECURE=1
+      - LOG_LEVEL=DEBUG
+      - FLUXIBRI_LOG_LEVEL=DEBUG
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
@@ -204,6 +214,8 @@ services:
       - NODE_IP=127.0.0.4
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
       - WORKER_INSECURE=1
+      - LOG_LEVEL=DEBUG
+      - FLUXIBRI_LOG_LEVEL=DEBUG
     volumes:
       - ${MODEL_CACHE:-./models}:/models
       - ../../certs:/app/certs:ro
@@ -235,6 +247,8 @@ services:
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - BIG_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+      - LOG_LEVEL=DEBUG
+      - FLUXIBRI_LOG_LEVEL=DEBUG
     depends_on:
       redis:
         condition: service_healthy
@@ -318,18 +332,23 @@ services:
 
   retriever:
     profiles: ["controller", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
+    image: gcr.io/distroless/base-debian12
     container_name: retriever
+    command: ["/app/retriever"]
+    working_dir: /data
+    volumes:
+      - ../../bin/retriever:/app/retriever:ro
+      - ../../models:/models:ro
+      - ../../context_builder:/data/context_builder:ro
     depends_on:
       redis:
         condition: service_healthy
+      embed_server:
+        condition: service_started
       # llama_server: Removed - using external llama-server (localhost:8081)
-    healthcheck:
-      test: ["CMD", "/bin/grpc_health_probe", "-addr=:9001"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+    # Healthcheck disabled: grpc_health_probe not in distroless, retriever uses volume mount
+    # Dependencies ensure redis+embed_server available before retriever starts
+    # TODO: Add grpc_health_probe volume mount or use different base image
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     environment:
@@ -338,6 +357,10 @@ services:
       - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
       - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
       - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - EMBED_GRPC_ADDR=${EMBED_GRPC_ADDR:-embed_server:8125}
+      - EMBED_INSECURE=${EMBED_INSECURE:-1}
+      - CTX_STORE=${CTX_STORE:-warp}
+      - WARP_STORE_PATH=context_builder/index.warp.gob
     networks:
       - fluxibri_net
 
