@@ -25,8 +25,9 @@ type vulkanSegments interface {
 	SegmentsVulkan([]int) ([]string, error)
 }
 
-// RefineGPU re-ranks candidates using CUDA-backed residual decode. It falls
-// back to the CPU refine path when the GPU path is unavailable or fails.
+// RefineGPU re-ranks candidates using GPU-backed residual decode (CUDA or
+// Vulkan). It falls back to the CPU refine path when the GPU path is
+// unavailable or fails.
 func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error) {
 	if s == nil {
 		return nil, false, fmt.Errorf("nil store")
@@ -179,7 +180,7 @@ func (s *Store) tryNVJPEGFused(ctx context.Context, backend string, ids []int, f
 	if s == nil || !s.nvjpegFused {
 		return nil, nil, false, nil
 	}
-	if backend != "cuda" {
+	if backend != "cuda" && backend != "vulkan" {
 		return nil, nil, false, nil
 	}
 

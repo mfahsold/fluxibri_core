@@ -17,6 +17,11 @@ import (
 	"github.com/spf13/viper"
 )
 
+const (
+	defaultExactCandidateCutoff = 128
+	defaultExactKThreshold      = 32
+)
+
 // Config holds Warp-Core runtime configuration parameters.
 // All values can be overridden via environment variables (WARP_*).
 type Config struct {
@@ -44,6 +49,9 @@ type Config struct {
 
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive/exact (default: ycbr)
+	// Exact refinement overrides
+	ExactCandidateCutoff int // WARP_EXACT_MAX_CANDIDATES: Prefer exact rerank when candidates ≤ cutoff (default: 128)
+	ExactKThreshold      int // WARP_EXACT_MAX_K: Prefer exact rerank when k ≤ threshold (default: 32)
 
 	// Energy profile
 	Energy energy.Profile // Derived from ENERGY_MODE (default: balanced)
@@ -56,6 +64,9 @@ type Config struct {
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
 	ThreeStageM2 float64 // WARP_THREESTAGE_M2: Stage 2→3 candidate multiplier (default: 2.0)
+
+	// Graph front-end prototype (HNSW / DiskANN)
+	GraphFrontendMode string // WARP_GRAPH_FRONTEND: disabled|hnsw (default: disabled)
 
 	// Streaming PCA auto-rebuild (Phase 5 follow-up)
 	AutoRebuildEnabled         bool // WARP_PCA_AUTOREBUILD: enable background PCA variance monitor (default: false)
@@ -83,6 +94,8 @@ func DefaultConfig() *Config {
 		YIndexMaxErr:               defaultYIndexMaxError,
 		YIndexWindow:               defaultYIndexWindow,
 		RefinerMode:                "ycbr",
+		ExactCandidateCutoff:       defaultExactCandidateCutoff,
+		ExactKThreshold:            defaultExactKThreshold,
 		Energy:                     energy.NewProfile(energy.Balanced),
 		ForceCPUDecode:             false,
 		PreferredGPUDecode:         "",
@@ -94,6 +107,7 @@ func DefaultConfig() *Config {
 		AutoRebuildMinMinutes:      15,
 		AutoRebuildCooldownMinutes: 180,
 		EnableNVJPEGFused:          false,
+		GraphFrontendMode:          "disabled",
 	}
 }
 
@@ -157,6 +171,14 @@ func LoadConfig() *Config {
 		log.Printf("[WARN] Invalid WARP_REFINER_MODE=%s, using ycbr", cfg.RefinerMode)
 		cfg.RefinerMode = "ycbr"
 	}
+	cfg.ExactCandidateCutoff = getConfigInt("WARP_EXACT_MAX_CANDIDATES", cfg.ExactCandidateCutoff)
+	if cfg.ExactCandidateCutoff <= 0 {
+		cfg.ExactCandidateCutoff = defaultExactCandidateCutoff
+	}
+	cfg.ExactKThreshold = getConfigInt("WARP_EXACT_MAX_K", cfg.ExactKThreshold)
+	if cfg.ExactKThreshold <= 0 {
+		cfg.ExactKThreshold = defaultExactKThreshold
+	}
 
 	// Energy
 	rawEnergy := cfgutil.GetStringWithFallback("ENERGY_MODE", cfg.Energy.String())
@@ -184,6 +206,11 @@ func LoadConfig() *Config {
 	if cfg.ThreeStageM2 < 1.0 || cfg.ThreeStageM2 > 10.0 {
 		log.Printf("[WARN] Invalid WARP_THREESTAGE_M2=%.2f (range 1.0-10.0), using default 2.0", cfg.ThreeStageM2)
 		cfg.ThreeStageM2 = 2.0
+	}
+
+	cfg.GraphFrontendMode = strings.ToLower(getConfigString("WARP_GRAPH_FRONTEND", cfg.GraphFrontendMode))
+	if cfg.GraphFrontendMode == "" {
+		cfg.GraphFrontendMode = "disabled"
 	}
 
 	// Streaming PCA auto-rebuild controls

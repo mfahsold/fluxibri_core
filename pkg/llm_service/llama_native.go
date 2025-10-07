@@ -294,8 +294,10 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 
 func (l *llamaService) Close() error {
 	if l.model != nil {
-		l.model.Close()
-		l.model = nil
+		c.Llama_free_model(l.model)
 	}
 	return nil
 }
+
+// GetLastMetrics returns nil (native llama.cpp doesn't expose token metrics via Go bindings)
+func (l *llamaService) GetLastMetrics() *TokenMetrics { return nil }

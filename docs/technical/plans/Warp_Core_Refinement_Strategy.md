@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Refinement Strategy"
 summary: Status of the Phase 5 refinement roadmap after PQ/AVQ integration and remaining follow-up work.
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 ## Status Overview
@@ -16,7 +16,9 @@ Warp-Core now ships the Phase 5 refinement stack that this plan originally des
 - **Adaptive τ + window scaling** – Dynamic fan-out hooks extend the Y-index over the learned/IVF modes via `SearchWithOptions`, and early exits ride on `fastScanAccumulate` (`pkg/warpstore/store.go:1483`, `pkg/warpstore/store.go:1550`).
 - **Streaming PCA monitor** – Oja-based updates, drift detection, and rebuild scheduling now guard Y-variance regressions with alerting hooks (`pkg/warpstore/streaming_pca.go:375`, `pkg/warpstore/store.go:239`).
 - **Exact full-vector rerank** – When `WARP_RAW_VECTORS_ENABLED=1`, build persists raw embeddings (`pkg/warpstore/raw_vectors.go`) and wires `refineWithExact`/`StrategyExact` so small candidate sets can fall back to true L2 ranking without triggering GPU decode (`pkg/warpstore/store.go:2095`, `pkg/warpstore/refine_strategy.go:96`).
-- **Quantised fused residuals** – The `WARP_NVJPEG_FUSED` flag now bypasses memvid decode entirely by scoring against the in-memory NV12 atlas (`pkg/warpstore/store.go:1117`, `pkg/warpstore/refine_gpu_cuda.go:184`).
+- **Quantised fused residuals** – The `WARP_NVJPEG_FUSED` flag now bypasses memvid decode entirely by scoring against the in-memory NV12 atlas (`pkg/warpstore/store.go:1311`, `pkg/warpstore/refine_gpu_cuda.go:186`). The fast path works on CUDA as well as Adreno/Vulkan profiles, so Snapdragon-class devices benefit without CUDA drivers.
+- **Exact rerank overrides** – New knobs (`WARP_EXACT_MAX_CANDIDATES`, `WARP_EXACT_MAX_K`) expose the planner thresholds so operators can tune when raw-vector reranking activates (`pkg/warpstore/config.go:46`, `pkg/warpstore/store.go:120`, `pkg/warpstore/query/hybrid.go:204`).
+- **Graph front-end spike** – Added a prototype graph front-end wrapper and a gated benchmark harness (`pkg/warpstore/index/graph/frontend.go`, `tests/warp_graph_frontend_benchmark_test.go`). The initial version still performs linear scans but establishes the integration point for an HNSW/DiskANN backend.
 
 ## Pending Follow-Ups
 
@@ -24,8 +26,8 @@ Warp-Core now ships the Phase 5 refinement stack that this plan originally des
 
 ## Next Actions
 
-1. Profile the quantised fused path under heavy load and evaluate whether a CUDA kernel is warranted for large batches.
-2. Teach the strategy planner to honour user-provided cutoffs for exact rerank (e.g., env-configured thresholds) and document recall/latency trade-offs.
+1. Prototype the actual GPU fused decode kernel (nvJPEG on CUDA, Vulkan compute on Adreno) so the residual path never falls back to CPU decode when quantised blobs are missing.
+2. Integrate a real ANN library (HNSW/DiskANN) behind the new graph front-end wrapper and extend the benchmark harness to compare recall/latency against the learned index.
 3. Keep the doc tree lean by migrating any new planning notes to this status page once shipped, and archive superseded progress reports under `docs/general/archive/`.
 
 ## Related References

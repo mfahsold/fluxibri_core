@@ -47,7 +47,11 @@ func (r *refinementStrategies) selectStrategy(store *Store, profile energy.Profi
 		mode = store.cfg.RefinerMode
 	}
 
-	strategy := query.SelectStrategy(candidateCount, k, profile, hasPQ, hasAVQ, hasExact, mode)
+	exactCfg := query.ExactStrategyConfig{}
+	if store != nil {
+		exactCfg = store.exactStrategyConfig()
+	}
+	strategy := query.SelectStrategy(candidateCount, k, profile, hasPQ, hasAVQ, hasExact, mode, exactCfg)
 	switch strategy {
 	case query.StrategyThreeStage:
 		return r.threeStage

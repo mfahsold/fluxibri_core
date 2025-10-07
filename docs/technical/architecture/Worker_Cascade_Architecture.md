@@ -1,7 +1,7 @@
 ---
 title: "Worker Cascade & Status Streaming Architecture"
 summary: FrugalGPT-inspired multi-tier routing with real-time telemetry
-updated: 2025-10-06
+updated: 2025-10-08
 ---
 
 # Worker Cascade & Status Streaming Architecture
@@ -9,6 +9,10 @@ updated: 2025-10-06
 ## 🎯 **Overview**
 
 The Worker Cascade system implements FrugalGPT-style (arXiv:2305.05176) progressive LLM routing to minimize latency and energy consumption while maintaining answer quality. Combined with real-time status streaming via Redis PubSub, users gain full visibility into query processing pipelines.
+
+**Related reading:**
+- `docs/technical/architecture/Worker_Cascade_Mechanics.md` – trigger formulas, heuristics, and telemetry payloads
+- `docs/technical/architecture/cascade_metrics_quick_ref.md` – one-page cheatsheet for operators
 
 ### **Core Principles**
 

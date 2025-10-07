@@ -32,3 +32,4 @@ func (l *llamaService) Embed(string) ([]float64, error) {
 }
 
 func (l *llamaService) Close() error { return fmt.Errorf("llama backend unavailable") }
+func (l *llamaService) GetLastMetrics() *TokenMetrics { return nil }

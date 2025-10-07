@@ -159,6 +159,20 @@ func (s *Store) SetEnergyMode(mode string) {
 	s.SetEnergyProfile(energy.ParseProfile(mode))
 }
 
+func (s *Store) exactStrategyConfig() query.ExactStrategyConfig {
+	cfg := query.ExactStrategyConfig{}
+	if s == nil || s.cfg == nil {
+		return cfg
+	}
+	if s.cfg.ExactCandidateCutoff > 0 {
+		cfg.MaxCandidates = s.cfg.ExactCandidateCutoff
+	}
+	if s.cfg.ExactKThreshold > 0 {
+		cfg.MaxK = s.cfg.ExactKThreshold
+	}
+	return cfg
+}
+
 // SetEnergyProfile records the supplied profile, normalising unknown modes to
 // balanced defaults so downstream decisions never observe an invalid state.
 func (s *Store) SetEnergyProfile(profile energy.Profile) {
@@ -1316,7 +1330,8 @@ func (s *Store) fusedQuantisedScore(ids []int, yq, cbq, crq float32, useCb, useC
 	cbScale := meta.CbScale
 	crScale := meta.CrScale
 	quant := s.cbcrQuant
-	if len(quant) < len(s.indexY)*2 {
+	useQuant := len(quant) >= len(s.indexY)*2 && meta.Count == len(s.indexY)
+	if !useQuant && (s.cbcrLocal == nil || len(s.cbcrLocal) <= 0) {
 		return nil, nil, fmt.Errorf("warpstore: quantised residuals unavailable (len=%d expected=%d)", len(quant), len(s.indexY)*2)
 	}
 	pairs := make(map[int][2]float32, len(ids))
@@ -1330,18 +1345,26 @@ func (s *Store) fusedQuantisedScore(ids []int, yq, cbq, crq float32, useCb, useC
 			continue
 		}
 		seen[id] = struct{}{}
-		offset := id * 2
-		if offset+1 >= len(quant) {
-			continue
-		}
-		cbByte := quant[offset]
-		crByte := quant[offset+1]
 		var cb, cr float32
-		if useCb {
-			cb = dequantiseComponent(cbByte, cbScale)
-		}
-		if useCr {
-			cr = dequantiseComponent(crByte, crScale)
+		if useQuant {
+			offset := id * 2
+			if offset+1 >= len(quant) {
+				continue
+			}
+			if useCb {
+				cb = dequantiseComponent(quant[offset], cbScale)
+			}
+			if useCr {
+				cr = dequantiseComponent(quant[offset+1], crScale)
+			}
+		} else if id < len(s.cbcrLocal) {
+			pair := s.cbcrLocal[id]
+			if useCb {
+				cb = pair[0]
+			}
+			if useCr {
+				cr = pair[1]
+			}
 		}
 		pairs[id] = [2]float32{cb, cr}
 		dy := float64(s.indexY[id] - yq)

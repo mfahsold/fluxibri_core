@@ -1869,6 +1869,12 @@ type jobResult struct {
 	Output   string          `json:"output"`
 	Error    string          `json:"error"`
 	Segments []voice.Segment `json:"segments,omitempty"`
+	// Token generation metrics from llama-server
+	PromptTokens     int     `json:"prompt_tokens,omitempty"`
+	CompletionTokens int     `json:"completion_tokens,omitempty"`
+	TotalTokens      int     `json:"total_tokens,omitempty"`
+	TokensPerSecond  float64 `json:"tokens_per_second,omitempty"`
+	GenerationMS     float64 `json:"generation_ms,omitempty"`
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {

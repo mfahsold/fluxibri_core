@@ -39,6 +39,8 @@ type Service interface {
 	Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
 	Close() error
+	// GetLastMetrics returns token generation metrics from the last Generate call (if available)
+	GetLastMetrics() *TokenMetrics
 }
 
 // --- VLLM HTTP‐Client ---
@@ -117,15 +119,36 @@ func (v *vllmService) Embed(string) ([]float64, error) {
 
 func (v *vllmService) Close() error { return nil }
 
+// GetLastMetrics returns nil for vLLM (metrics not supported)
+func (v *vllmService) GetLastMetrics() *TokenMetrics { return nil }
+
 // --- Llama-Server REST-Client ---
-type llamaServerService struct{ endpoint string }
+type llamaServerService struct {
+	endpoint    string
+	lastMetrics *TokenMetrics
+}
 
 // NewLlamaServer returns a Service for the llama-server REST API.
 func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
 
+// TokenMetrics represents generation performance metrics from llama-server
+type TokenMetrics struct {
+	PromptTokens     int     `json:"prompt_tokens"`
+	CompletionTokens int     `json:"completion_tokens"`
+	TotalTokens      int     `json:"total_tokens"`
+	TokensPerSecond  float64 `json:"tokens_per_second"`
+	GenerationMS     float64 `json:"generation_ms"`
+}
+
 func (s *llamaServerService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
+	metrics, err := s.generateWithMetrics(ctx, prompt, opts, cb)
+	s.lastMetrics = metrics
+	return err
+}
+
+func (s *llamaServerService) generateWithMetrics(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) (*TokenMetrics, error) {
 	req := map[string]any{"prompt": prompt, "stream": true, "timings_per_token": true}
 	if opts.MaxTokens > 0 {
 		req["max_tokens"] = opts.MaxTokens
@@ -136,17 +159,17 @@ func (s *llamaServerService) Generate(ctx context.Context, prompt string, opts G
 	data, _ := json.Marshal(req)
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
 	}
 
 	type timingsPayload struct {
@@ -178,7 +201,7 @@ loop:
 		// Check for context cancellation BEFORE reading next chunk
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return nil, ctx.Err()
 		default:
 		}
 
@@ -187,7 +210,7 @@ loop:
 			if err == io.EOF {
 				break
 			}
-			return err
+			return nil, err
 		}
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, "data:") {
@@ -231,6 +254,7 @@ loop:
 			break
 		}
 	}
+	var tokenMetrics *TokenMetrics
 	if lastTimings != nil {
 		backend := "llama-server"
 		if lastTimings.PredictedTPS > 0 {
@@ -245,8 +269,16 @@ loop:
 				metrics.LLMSpecAcceptance.WithLabelValues(backend).Observe(ratio)
 			}
 		}
+		// Build metrics for caller
+		tokenMetrics = &TokenMetrics{
+			PromptTokens:     lastTimings.PromptTokens,
+			CompletionTokens: lastTimings.PredictedTokens,
+			TotalTokens:      lastTimings.PromptTokens + lastTimings.PredictedTokens,
+			TokensPerSecond:  lastTimings.PredictedTPS,
+			GenerationMS:     lastTimings.PredictedMS,
+		}
 	}
-	return nil
+	return tokenMetrics, nil
 }
 
 func (s *llamaServerService) Embed(input string) ([]float64, error) {
@@ -287,6 +319,11 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 }
 
 func (s *llamaServerService) Close() error { return nil }
+
+// GetLastMetrics returns token generation metrics from the last Generate call
+func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
+	return s.lastMetrics
+}
 
 // NewFromEnv selects the backend based on environment variables.
 func NewFromEnv(modelPath string) (Service, error) {
