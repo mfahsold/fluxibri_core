@@ -33,7 +33,7 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 
 ## 4. GPU Resource Management
 
-- **Shared scratch pool.** `WARP_GPU_SCRATCH_MB` provisions a global GPU workspace that all Warp-Core GPU stages share. `WARP_GPU_SCRATCH_PER_OP_MB` optionally pins per-query reservations; otherwise the pool auto-scales by in-flight concurrency. Acquisition failures surface as `gpu_scratch_exhausted` fallbacks so queries gracefully retry on the CPU path.
+- **Shared scratch pool.** `WARP_GPU_SCRATCH_MB` provisions a global GPU workspace that all Warp-Core GPU stages share. `WARP_GPU_SCRATCH_PER_OP_MB` optionally pins per-query reservations; otherwise the pool auto-scales by in-flight concurrency. `shouldUseGPU` now preflights scratch headroom so the planner avoids speculative GPU work, and acquisition failures surface as `gpu_scratch_exhausted` fallbacks that retry on the CPU path.
 - **Load-aware gating.** The Warp-Core retriever now runs an optional NVML sampler (`WARP_GPU_SIGNALS_ENABLED=1`) that updates `Store.shouldUseGPU` every 2 s (`WARP_GPU_SIGNALS_INTERVAL`). Signals remain valid for `WARP_GPU_SIGNAL_TTL` (default 5 s); stale telemetry falls back to the static profile. System load is derived from `/proc/loadavg` and normalised by CPU count. The maximum number of concurrent GPU refinements is capped via `WARP_GPU_MAX_INFLIGHT`.
 - **Cluster skew detection.** Quantised Y-index builds compute heavy-cluster summaries, emit warnings when any IVF list exceeds `WARP_IVF_CLUSTER_ALERT_PCT` (default 5 %), and take the top `WARP_IVF_CLUSTER_ALERT_TOP` clusters into Prometheus gauges (`warp_ivf_cluster_max_fraction`, `warp_ivf_cluster_heavy_fraction{rank}`) for dashboards.
 - **Telemetry.** Prometheus gauges `warp_gpu_scratch_in_use_bytes`, `warp_gpu_scratch_high_water_bytes`, and `warp_gpu_scratch_max_bytes` report live usage. `warp_gpu_scratch_requests_total{status}` separates successful reservations from capacity denials so dashboards can trigger alerts before CUDA allocators thrash.
@@ -66,7 +66,7 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 | PQ/AVQ refinement & raw rerank | ✅ | `pkg/warpstore/online_pq.go`, `pkg/warpstore/refine_strategy.go`, `WARP_EXACT_MAX_*` |
 | QoS governor with NVML | ✅ | NVML sampler + system load metrics gate `Store.shouldUseGPU` and honour `WARP_GPU_MAX_INFLIGHT` |
 | GPU scratch pool (`WARP_GPU_SCRATCH_MB`) | ✅ | Shared workspace with Prometheus telemetry (`warp_gpu_scratch_*`), auto-sizes per in-flight cap |
-| HNSW front-end integration | 🟡 | Prototype merger in `pkg/warpstore/index/graph/frontend.go`; production rollout needs recall sweep |
+| HNSW front-end integration | ✅ | `pkg/warpstore/index/graph/frontend.go` ships an HNSW-backed front-end (defaults: `M=16`, `efConstruction=200`, `efSearch=64`). Tune via `WARP_GRAPH_HNSW_*`; follow-up work tracks recall sweeps and benchmarking. |
 | Duplicate analytics | 🟡 | Guardrails + metrics pending; integration tests prevent duplicate ID regressions |
 | Adaptive confidence thresholds | ⛔ | Not yet implemented; relies on future ANN harness calibration |
 | LLM memory co-training | ⛔ | Exploratory; documented in Future Work only |

@@ -21,7 +21,7 @@ What the CLI does for you (current defaults)
 
 Key variables
 - `REGISTRY`: container registry (host[:port]) used for images and caches (e.g. `127.0.0.1:5050`).
-- `TAG`: image tag (defaults to git short SHA in CLI builds, or `latest`).
+- `TAG`: image tag (defaults to `latest` in CLI builds, or git short SHA for production releases).
 - `CACHE_DIR`: local cache directory (default `~/.cache/fluxibri/buildx`).
 - `CACHE_REGISTRY`, `CACHE_TAG`: enable registry caches (defaulted by the CLI when `REGISTRY` is set).
 - `BUILDX_BAKE_ENTITLEMENTS_FS`: advanced: passes `network.host`/`security.insecure` to BuildKit when `=1`.

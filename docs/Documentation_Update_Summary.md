@@ -178,6 +178,16 @@ WARP_GPU_SCRATCH_PER_OP_MB=0      # Optional per-query reservation (MB); 0 auto-
 ```
 Added Prometheus metrics (`warp_gpu_scratch_in_use_bytes`, `warp_gpu_scratch_high_water_bytes`, `warp_gpu_scratch_requests_total`) to monitor pool usage and documented the new defaults in the Warp-Core foundations guide.
 
+**Warp-Core HNSW Front-End**:
+```bash
+WARP_GRAPH_FRONTEND=hnsw          # Enable the HNSW front-end (disabled|linear|hnsw)
+WARP_GRAPH_HNSW_M=16              # Graph degree (M)
+WARP_GRAPH_HNSW_EF_CONSTRUCTION=200 # Construction breadth (efConstruction)
+WARP_GRAPH_HNSW_EF_SEARCH=64      # Base efSearch (runtime scales to >= 2×k)
+WARP_GRAPH_HNSW_SEED=0            # Optional deterministic seed (0 = random)
+```
+Documented the new HNSW-backed graph front-end, default parameters, and how to tune recall/latency trade-offs via environment variables.
+
 ## Documentation Gaps Addressed
 
 ### Before Update

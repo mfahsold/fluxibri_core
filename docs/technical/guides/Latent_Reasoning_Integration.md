@@ -19,8 +19,8 @@ Fluxibri now integrates latent space computing capabilities through gRPC-based c
 
 ```bash
 LATENT_REASONER_ENABLED=1          # Enable latent reasoning (default: 0)
-LATENT_REASONER_ADDR=localhost:5001  # Service endpoint
-LATENT_REASONER_PORT=5001          # Service port for standalone server
+LATENT_REASONER_ADDR=localhost:9105  # Service endpoint
+LATENT_REASONER_PORT=9105             # Service port for standalone server
 ```
 
 ### Build Requirements

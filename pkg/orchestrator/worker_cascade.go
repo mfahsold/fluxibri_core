@@ -154,15 +154,13 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		attemptCtx, attemptCancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
 		defer attemptCancel()
 
-		result, err := s.awaitJobResult(attemptCtx, j.JobID)
+		resultStr, err := s.awaitResult(attemptCtx, j.JobID)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("worker tier failed",
 				"tier", currentTier,
 				"attempt", attempts,
 				"error", err,
 				"error_type", fmt.Sprintf("%T", err),
-				"partial_output_available", result.Output != "",
-				"partial_output_length", len(result.Output),
 				"will_escalate", currentTier != "big",
 				"next_tier", s.escalateTier(currentTier),
 				"elapsed_ms", time.Since(startTime).Milliseconds(),
@@ -171,16 +169,25 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			// Timeout or error: escalate if not at big tier
 			if currentTier != "big" {
 				escalationReason = fmt.Sprintf("tier_failed: %v", err)
-				// Preserve partial result if any
-				if result.Output != "" {
-					partialContext = result.Output
-				}
 				currentTier = s.escalateTier(currentTier)
 				escalated = true
 				continue
 			}
 
 			return nil, status.Error(codes.DeadlineExceeded, "cascade timeout at big tier")
+		}
+
+		var result jobResult
+		if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
+			logging.Logger.Sugar().Errorw("failed to unmarshal job result", "error", err, "job_id", j.JobID)
+			// Handle unmarshal error, maybe escalate
+			if currentTier != "big" {
+				escalationReason = "result_unmarshal_failed"
+				currentTier = s.escalateTier(currentTier)
+				escalated = true
+				continue
+			}
+			return nil, status.Error(codes.Internal, "failed to process job result")
 		}
 
 		// Estimate confidence (simplified heuristic)

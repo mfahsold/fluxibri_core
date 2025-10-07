@@ -71,7 +71,11 @@ type Config struct {
 	ThreeStageM2 float64 // WARP_THREESTAGE_M2: Stage 2→3 candidate multiplier (default: 2.0)
 
 	// Graph front-end prototype (HNSW / DiskANN)
-	GraphFrontendMode string // WARP_GRAPH_FRONTEND: disabled|hnsw (default: disabled)
+	GraphFrontendMode       string // WARP_GRAPH_FRONTEND: disabled|hnsw (default: disabled)
+	GraphHNSWM              int    // WARP_GRAPH_HNSW_M: HNSW neighbor degree (default: 16)
+	GraphHNSWEfConstruction int    // WARP_GRAPH_HNSW_EF_CONSTRUCTION: construction search width (default: 200)
+	GraphHNSWEfSearch       int    // WARP_GRAPH_HNSW_EF_SEARCH: base efSearch for queries (default: 64)
+	GraphHNSWSeed           int64  // WARP_GRAPH_HNSW_SEED: optional seed for graph determinism (0=random)
 
 	// Streaming PCA auto-rebuild (Phase 5 follow-up)
 	AutoRebuildEnabled         bool // WARP_PCA_AUTOREBUILD: enable background PCA variance monitor (default: false)
@@ -118,6 +122,10 @@ func DefaultConfig() *Config {
 		AutoRebuildCooldownMinutes: 180,
 		EnableNVJPEGFused:          false,
 		GraphFrontendMode:          "disabled",
+		GraphHNSWM:                 16,
+		GraphHNSWEfConstruction:    200,
+		GraphHNSWEfSearch:          64,
+		GraphHNSWSeed:              0,
 	}
 }
 
@@ -236,6 +244,19 @@ func LoadConfig() *Config {
 	if cfg.GraphFrontendMode == "" {
 		cfg.GraphFrontendMode = "disabled"
 	}
+	cfg.GraphHNSWM = getConfigInt("WARP_GRAPH_HNSW_M", cfg.GraphHNSWM)
+	if cfg.GraphHNSWM <= 0 {
+		cfg.GraphHNSWM = 16
+	}
+	cfg.GraphHNSWEfConstruction = getConfigInt("WARP_GRAPH_HNSW_EF_CONSTRUCTION", cfg.GraphHNSWEfConstruction)
+	if cfg.GraphHNSWEfConstruction <= 0 {
+		cfg.GraphHNSWEfConstruction = 200
+	}
+	cfg.GraphHNSWEfSearch = getConfigInt("WARP_GRAPH_HNSW_EF_SEARCH", cfg.GraphHNSWEfSearch)
+	if cfg.GraphHNSWEfSearch <= 0 {
+		cfg.GraphHNSWEfSearch = 64
+	}
+	cfg.GraphHNSWSeed = int64(getConfigInt("WARP_GRAPH_HNSW_SEED", int(cfg.GraphHNSWSeed)))
 
 	// Streaming PCA auto-rebuild controls
 	cfg.AutoRebuildEnabled = getConfigBool("WARP_PCA_AUTOREBUILD", cfg.AutoRebuildEnabled)
