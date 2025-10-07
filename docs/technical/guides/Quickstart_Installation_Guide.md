@@ -163,7 +163,7 @@ CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe
 Sobald die Systempakete bereitstehen, lädt Quickstart automatisch die in `.env` konfigurierten Hugging-Face-Modelle (`SMALL_MODEL_REPO`, `MICRO_MODEL_REPO`, `BIG_MODEL_REPO` usw.) herunter. Dabei werden relative Repositorien (`google/gemma-2b`) automatisch zu direkten Download-URLs (`https://huggingface.co/google/gemma-2b/resolve/main/<Datei>?download=1`) erweitert. Fehlen Konfigurationswerte wie `HF_TOKEN` oder die Zielpfade (`SMALL_MODEL_PATH`), erscheint ein Hinweis mit den noch offenen Variablen. Sie können den Download jederzeit separat anstoßen:
 
 ```bash
-go run ./cmd/download_models_env --download
+./fluxibri model env --download
 ```
 
 ### Verfügbare Optionen

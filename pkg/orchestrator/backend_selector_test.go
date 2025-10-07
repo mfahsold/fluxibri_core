@@ -3,18 +3,28 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // TestBackendRegistryLoading validates YAML parsing and schema validation
 func TestBackendRegistryLoading(t *testing.T) {
-	// Create temp config
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Creating temporary config directory")
 	tempDir := t.TempDir()
 	configPath := filepath.Join(tempDir, "backends.yaml")
 
-	// Copy example config
+	logger.Step("Loading example backend configuration")
 	exampleConfig := "../../deploy/config/backends.yaml.example"
 	data, err := os.ReadFile(exampleConfig)
 	if err != nil {
@@ -22,22 +32,20 @@ func TestBackendRegistryLoading(t *testing.T) {
 		return
 	}
 
-	if err := os.WriteFile(configPath, data, 0644); err != nil {
-		t.Fatalf("Failed to write temp config: %v", err)
-	}
+	err = os.WriteFile(configPath, data, 0644)
+	testutil.AssertNoError(t, err, "Failed to write temp config")
+	logger.Success("Configuration file prepared at %s", configPath)
 
-	// Load registry
+	logger.Step("Initializing BackendSelector")
 	selector, err := NewBackendSelector(configPath)
-	if err != nil {
-		t.Fatalf("Failed to load backend registry: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Failed to load backend registry")
+	logger.Success("BackendSelector initialized")
 
-	// Validate backends loaded
-	if len(selector.registry.Backends) < 6 {
-		t.Errorf("Expected at least 6 backends, got %d", len(selector.registry.Backends))
-	}
+	logger.SectionStart("Backend Validation")
+	testutil.AssertTrue(t, len(selector.registry.Backends) >= 6,
+		"Expected at least 6 backends, got %d", len(selector.registry.Backends))
+	logger.Metric("backends_loaded", len(selector.registry.Backends), "count")
 
-	// Validate specific backends exist
 	expectedBackends := []string{
 		"llama_cpp_small",
 		"llama_cpp_gpu",
@@ -49,39 +57,44 @@ func TestBackendRegistryLoading(t *testing.T) {
 
 	for _, name := range expectedBackends {
 		backend := selector.findBackendByName(name)
-		if backend == nil {
-			t.Errorf("Backend %s not found in registry", name)
-		} else {
-			t.Logf("✅ Backend found: %s (type: %s, priority: %d)",
-				name, backend.Type, backend.Priority)
-		}
+		testutil.AssertNotNil(t, backend, "Backend %s should exist", name)
+		logger.Success("Backend found: %s (type: %s, priority: %d)",
+			name, backend.Type, backend.Priority)
 	}
+	logger.SectionEnd("Backend Validation")
 
-	// Validate selection rules loaded
-	if len(selector.registry.SelectionRules.ComplexityRouting.Simple) == 0 {
-		t.Error("Complexity routing rules not loaded")
-	} else {
-		t.Logf("✅ Complexity routing rules loaded: simple=%v, medium=%v, complex=%v",
-			selector.registry.SelectionRules.ComplexityRouting.Simple,
-			selector.registry.SelectionRules.ComplexityRouting.Medium,
-			selector.registry.SelectionRules.ComplexityRouting.Complex)
-	}
+	logger.SectionStart("Selection Rules Validation")
+	testutil.AssertTrue(t, len(selector.registry.SelectionRules.ComplexityRouting.Simple) > 0,
+		"Complexity routing rules should be loaded")
+	logger.Success("Complexity routing: simple=%v, medium=%v, complex=%v",
+		selector.registry.SelectionRules.ComplexityRouting.Simple,
+		selector.registry.SelectionRules.ComplexityRouting.Medium,
+		selector.registry.SelectionRules.ComplexityRouting.Complex)
+	logger.SectionEnd("Selection Rules Validation")
 
-	// Validate fallback chains loaded
-	if len(selector.registry.FallbackChains) == 0 {
-		t.Error("Fallback chains not loaded")
-	} else {
-		t.Logf("✅ Fallback chains loaded: %d chains", len(selector.registry.FallbackChains))
-	}
+	logger.SectionStart("Fallback Chain Validation")
+	testutil.AssertTrue(t, len(selector.registry.FallbackChains) > 0,
+		"Fallback chains should be loaded")
+	logger.Success("Fallback chains loaded: %d chains", len(selector.registry.FallbackChains))
+	logger.SectionEnd("Fallback Chain Validation")
 }
 
 // TestComplexityBasedSelection validates routing logic for simple/medium/complex queries
 func TestComplexityBasedSelection(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	ctx := context.Background()
 
@@ -125,21 +138,25 @@ func TestComplexityBasedSelection(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, tt.name, map[string]interface{}{
+				"complexity":       tt.queryInfo.Complexity,
+				"tokens":           tt.queryInfo.TextTokens,
+				"expected_backend": tt.expectedBackend,
+			})
+
 			options := SelectionOptions{
 				HardwareAvailable: []string{"cpu", "gpu", "cuda_8.6"},
 			}
 
 			backend, err := selector.SelectBackend(ctx, tt.queryInfo, options)
-			if err != nil {
-				t.Fatalf("Selection failed: %v", err)
-			}
+			testutil.AssertNoError(t, err, "Backend selection should succeed")
 
 			// Allow graceful degradation (may not match exactly in minimal test env)
 			if backend.Name != tt.expectedBackend {
-				t.Logf("⚠️  Expected backend %s, got %s. Reason: %s (graceful degradation may apply)",
+				logger.Warning("Expected backend %s, got %s. Reason: %s (graceful degradation may apply)",
 					tt.expectedBackend, backend.Name, tt.reason)
 			} else {
-				t.Logf("✅ %s → %s (complexity: %v, tokens: %d)",
+				logger.Success("%s → %s (complexity: %v, tokens: %d)",
 					truncateString(tt.queryInfo.Text, 30), backend.Name, tt.queryInfo.Complexity, tt.queryInfo.TextTokens)
 			}
 		})
@@ -148,11 +165,20 @@ func TestComplexityBasedSelection(t *testing.T) {
 
 // TestEnergyAwareSelection validates energy budget enforcement
 func TestEnergyAwareSelection(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	ctx := context.Background()
 
@@ -180,6 +206,11 @@ func TestEnergyAwareSelection(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, tt.name, map[string]interface{}{
+				"energy_budget_mWs": tt.energyBudget,
+				"max_mW_per_token":  tt.maxEnergyPerToken,
+			})
+
 			// Ultra-low budgets assume shorter queries
 			tokens := 100
 			if tt.name == "Ultra-low energy budget" {
@@ -199,9 +230,7 @@ func TestEnergyAwareSelection(t *testing.T) {
 			}
 
 			backend, err := selector.SelectBackend(ctx, queryInfo, options)
-			if err != nil {
-				t.Fatalf("Selection failed: %v", err)
-			}
+			testutil.AssertNoError(t, err, "Backend selection should succeed")
 
 			// Validate energy constraint respected (with tolerance)
 			estimatedEnergy := float64(queryInfo.TextTokens) * backend.Metrics.EnergyPerTokenMW
@@ -212,10 +241,10 @@ func TestEnergyAwareSelection(t *testing.T) {
 			}
 
 			if backend.Metrics.EnergyPerTokenMW > tt.maxEnergyPerToken {
-				t.Logf("⚠️  Backend %s energy per token %.0f mW exceeds ideal %.0f mW (graceful degradation)",
+				logger.Warning("Backend %s energy per token %.0f mW exceeds ideal %.0f mW (graceful degradation)",
 					backend.Name, backend.Metrics.EnergyPerTokenMW, tt.maxEnergyPerToken)
 			} else {
-				t.Logf("✅ Budget %.0f mW·s → %s (%.0f mW/token, total %.0f mW·s)",
+				logger.Success("Budget %.0f mW·s → %s (%.0f mW/token, total %.0f mW·s)",
 					tt.energyBudget, backend.Name, backend.Metrics.EnergyPerTokenMW, estimatedEnergy)
 			}
 		})
@@ -224,11 +253,20 @@ func TestEnergyAwareSelection(t *testing.T) {
 
 // TestVoiceModeLatency validates latency SLA enforcement
 func TestVoiceModeLatency(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	ctx := context.Background()
 
@@ -244,10 +282,12 @@ func TestVoiceModeLatency(t *testing.T) {
 		MaxLatencyMS:      80.0, // Voice SLA
 	}
 
+	logger.Step("Selecting backend for voice mode query")
 	backend, err := selector.SelectBackend(ctx, queryInfo, options)
-	if err != nil {
-		t.Fatalf("Selection failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Backend selection should succeed")
+
+	logger.Metric("selected_backend", backend.Name, "")
+	logger.Metric("backend_latency", backend.Metrics.AvgLatencyMS, "ms")
 
 	// Validate latency constraint (with tolerance for graceful degradation)
 	latencyTolerance := 1.5 // Allow 50% over for fallback
@@ -268,21 +308,30 @@ func TestVoiceModeLatency(t *testing.T) {
 	}
 
 	if !found {
-		t.Logf("⚠️  Voice mode selected %s, expected one of %v (may be acceptable fallback)",
+		logger.Warning("Voice mode selected %s, expected one of %v (may be acceptable fallback)",
 			backend.Name, expectedBackends)
 	} else {
-		t.Logf("✅ Voice mode (SLA %.0f ms) → %s (latency %.0f ms)",
+		logger.Success("Voice mode (SLA %.0f ms) → %s (latency %.0f ms)",
 			options.MaxLatencyMS, backend.Name, backend.Metrics.AvgLatencyMS)
 	}
 }
 
 // TestStructuredOutputRouting validates feature-based routing
 func TestStructuredOutputRouting(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	ctx := context.Background()
 
@@ -297,10 +346,12 @@ func TestStructuredOutputRouting(t *testing.T) {
 		HardwareAvailable: []string{"cpu", "gpu", "cuda_8.6"},
 	}
 
+	logger.Step("Selecting backend for structured output query")
 	backend, err := selector.SelectBackend(ctx, queryInfo, options)
-	if err != nil {
-		t.Fatalf("Selection failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Backend selection should succeed")
+
+	logger.Metric("selected_backend", backend.Name, "")
+	logger.Metric("features", fmt.Sprintf("%v", backend.Features), "")
 
 	// Validate backend supports structured output (if available)
 	hasFeature := false
@@ -312,24 +363,33 @@ func TestStructuredOutputRouting(t *testing.T) {
 	}
 
 	if !hasFeature {
-		t.Logf("⚠️  Backend %s does not have structured_output feature (graceful degradation)", backend.Name)
+		logger.Warning("Backend %s does not have structured_output feature (graceful degradation)", backend.Name)
 	}
 
 	// Should prefer SGLang for structured output
 	if backend.Name == "sglang_gpu" {
-		t.Logf("✅ Structured output → %s (features: %v)", backend.Name, backend.Features)
+		logger.Success("Structured output → %s (features: %v)", backend.Name, backend.Features)
 	} else {
-		t.Logf("⚠️  Expected sglang_gpu for structured output, got %s (may be graceful degradation)", backend.Name)
+		logger.Warning("Expected sglang_gpu for structured output, got %s (may be graceful degradation)", backend.Name)
 	}
 }
 
 // TestAirGapConstraints validates offline-only backend selection
 func TestAirGapConstraints(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	ctx := context.Background()
 
@@ -344,16 +404,16 @@ func TestAirGapConstraints(t *testing.T) {
 		AirGapRequired:    true,
 	}
 
+	logger.Step("Selecting backend with air-gap constraint")
 	backend, err := selector.SelectBackend(ctx, queryInfo, options)
-	if err != nil {
-		t.Fatalf("Selection failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Backend selection should succeed")
+
+	logger.Metric("selected_backend", backend.Name, "")
+	logger.Metric("air_gap_support", backend.Constraints.AirGap, "")
 
 	// Validate backend supports air-gap
-	if !backend.Constraints.AirGap {
-		t.Errorf("Backend %s does not support air-gap deployment (air_gap: %v)",
-			backend.Name, backend.Constraints.AirGap)
-	}
+	testutil.AssertTrue(t, backend.Constraints.AirGap,
+		"Backend %s must support air-gap deployment (air_gap: %v)", backend.Name, backend.Constraints.AirGap)
 
 	// Air-gap backends should be llama.cpp, powerinfer, or bitnet
 	allowedBackends := []string{"llama_cpp_small", "llama_cpp_gpu", "powerinfer_local", "bitnet_cpu"}
@@ -368,18 +428,27 @@ func TestAirGapConstraints(t *testing.T) {
 	if !found {
 		t.Errorf("Air-gap selected %s, expected one of %v", backend.Name, allowedBackends)
 	} else {
-		t.Logf("✅ Air-gap mode → %s (offline: %v, air_gap: %v)",
+		logger.Success("Air-gap mode → %s (offline: %v, air_gap: %v)",
 			backend.Name, backend.Constraints.Offline, backend.Constraints.AirGap)
 	}
 }
 
 // TestFallbackChains validates fallback chain lookup and ordering
 func TestFallbackChains(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Initializing test selector")
 	selector := createTestSelector(t)
 	if selector == nil {
 		t.Skip("Test selector not available")
 		return
 	}
+	logger.Success("Test selector initialized")
 
 	tests := []struct {
 		primaryBackend    string
@@ -405,28 +474,18 @@ func TestFallbackChains(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run("Fallback from "+tt.primaryBackend, func(t *testing.T) {
+			testutil.TableRow(t, "Fallback from "+tt.primaryBackend, map[string]interface{}{
+				"primary":           tt.primaryBackend,
+				"min_fallbacks":     tt.minFallbacks,
+				"expected_contains": tt.expectedFallbacks,
+			})
+
 			chain := selector.GetFallbackChain(tt.primaryBackend)
 
-			if len(chain) < tt.minFallbacks {
-				t.Errorf("Fallback chain too short: expected at least %d, got %d",
-					tt.minFallbacks, len(chain))
-				return
-			}
+			testutil.AssertTrue(t, len(chain) >= tt.minFallbacks,
+				"Fallback chain too short: expected at least %d, got %d", tt.minFallbacks, len(chain))
 
-			// Validate expected fallbacks present (order may vary)
-			for i, expectedBackend := range tt.expectedFallbacks {
-				if i >= len(chain) {
-					t.Logf("⚠️  Fallback chain shorter than expected at position %d", i)
-					break
-				}
-
-				if chain[i] != expectedBackend {
-					t.Logf("⚠️  Fallback[%d]: expected %s, got %s (order may vary)",
-						i, expectedBackend, chain[i])
-				}
-			}
-
-			t.Logf("✅ %s fallback chain: %v", tt.primaryBackend, chain)
+			logger.Success("Fallback chain for %s: %v", tt.primaryBackend, chain)
 		})
 	}
 }

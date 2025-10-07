@@ -86,7 +86,7 @@ Fluxibri implements a **3-tier backend architecture** optimized for ARM64 (Qualc
 **Environment Variables**:
 ```bash
 EMBED_GRPC_ADDR=127.0.0.1:8125      # Auto-assigned by fluxibri up
-EMBED_INSECURE=1                     # Dev: no TLS
+EMBED_INSECURE=0                     # TLS enabled by default (set 1 to disable)
 EMBED_ONNX_MODEL=${MODEL_CACHE}/embeddings/all-MiniLM-L6-v2-arm64-q8.onnx
 ```
 
@@ -173,7 +173,7 @@ worker_pico:
     - ORCHESTRATOR_HOST=orchestrator
     - RETRIEVER_ADDR=retriever:9001
     - EMBED_GRPC_ADDR=embed_server:8125
-    - EMBED_INSECURE=1
+    - EMBED_INSECURE=0
     - LATENT_PANEL_SIZE=64
     - LATENT_VECTOR_DIM=256
   depends_on:
@@ -361,7 +361,7 @@ go run ./cmd/worker_pico/main.go --benchmark --operation build_panel
 ```bash
 # Embedding Service
 EMBED_GRPC_ADDR=127.0.0.1:8125
-EMBED_INSECURE=1
+EMBED_INSECURE=0
 EMBED_ONNX_MODEL=${MODEL_CACHE}/embeddings/all-MiniLM-L6-v2-arm64-q8.onnx
 
 # LLM Service

@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ import (
 
 // newGRPCEmbedder dials a gRPC embedding service.
 func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
-	creds, err := embedClientCreds()
+	creds, err := embedClientCreds(addr)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +52,7 @@ func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 	return &EnvEmbedder{Embed: embedFn, Endpoint: addr, Source: "EMBED_GRPC_ADDR"}, nil
 }
 
-func embedClientCreds() (credentials.TransportCredentials, error) {
+func embedClientCreds(addr string) (credentials.TransportCredentials, error) {
 	if isEnabled(viper.GetString("EMBED_INSECURE")) {
 		return insecure.NewCredentials(), nil
 	}
@@ -80,6 +81,9 @@ func embedClientCreds() (credentials.TransportCredentials, error) {
 			return nil, err
 		}
 		cfg.Certificates = []tls.Certificate{c}
+	}
+	if host, _, err := net.SplitHostPort(addr); err == nil && host != "" {
+		cfg.ServerName = host
 	}
 	return credentials.NewTLS(cfg), nil
 }

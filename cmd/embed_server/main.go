@@ -86,6 +86,8 @@ func loadCreds(addr, ca, cert, key string, insecureFlag bool) (credentials.Trans
 			return nil, fmt.Errorf("invalid CA")
 		}
 		cfg.ClientCAs = pool
+		cfg.ClientAuth = tls.RequireAndVerifyClientCert
+		cfg.RootCAs = pool
 	}
 	if cert != "" && key != "" {
 		c, err := tls.LoadX509KeyPair(cert, key)
@@ -94,11 +96,6 @@ func loadCreds(addr, ca, cert, key string, insecureFlag bool) (credentials.Trans
 		}
 		cfg.Certificates = []tls.Certificate{c}
 	}
-	host, _, _ := net.SplitHostPort(addr)
-	if host == "" {
-		host = "localhost"
-	}
-	cfg.ServerName = host
 	return credentials.NewTLS(cfg), nil
 }
 

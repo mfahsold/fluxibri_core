@@ -207,7 +207,7 @@ WARP_WARM_CACHE=true               # Warm cache on startup
 
 ```bash
 EMBED_GRPC_ADDR=127.0.0.1:8125     # Preferred gRPC embedding endpoint
-EMBED_INSECURE=1                   # Disable TLS (development default)
+EMBED_INSECURE=0                   # Set to 1 to force plaintext (dev override)
 EMBED_CA_FILE=certs/embed_ca.crt   # CA bundle for TLS verification
 EMBED_TLS_CERT=certs/embed.crt     # Client certificate when mutual TLS is required
 EMBED_TLS_KEY=certs/embed.key      # Client key for mutual TLS

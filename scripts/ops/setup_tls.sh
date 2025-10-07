@@ -39,16 +39,33 @@ if [[ ! -f "$out_dir/ca.crt" || ! -f "$out_dir/ca.key" ]]; then
   openssl req -x509 -new -key "$out_dir/ca.key" -sha256 -days "$days" -subj "/CN=fluxibri-local-CA" -out "$out_dir/ca.crt"
 fi
 
-# Orchestrator server certificate with SAN
-flux_log_info "Creating orchestrator certificate"
-openssl genrsa -out "$out_dir/orchestrator.key" 4096
-openssl req -new -key "$out_dir/orchestrator.key" -subj "/CN=localhost" -out "$out_dir/orchestrator.csr"
-cat > "$out_dir/orchestrator.ext" <<EXT
-subjectAltName=DNS:localhost,IP:127.0.0.1
+gen_server_cert() {
+  local name="$1"
+  local cn="$2"
+  local san="$3"
+  flux_log_info "Creating ${name} certificate"
+  openssl genrsa -out "$out_dir/${name}.key" 4096
+  openssl req -new -key "$out_dir/${name}.key" -subj "/CN=${cn}" -out "$out_dir/${name}.csr"
+  cat > "$out_dir/${name}.ext" <<EXT
+subjectAltName=${san}
 extendedKeyUsage=serverAuth
 EXT
-openssl x509 -req -in "$out_dir/orchestrator.csr" -CA "$out_dir/ca.crt" -CAkey "$out_dir/ca.key" -CAcreateserial \
-  -out "$out_dir/orchestrator.crt" -days "$days" -sha256 -extfile "$out_dir/orchestrator.ext"
+  openssl x509 -req -in "$out_dir/${name}.csr" -CA "$out_dir/ca.crt" -CAkey "$out_dir/ca.key" -CAcreateserial \
+    -out "$out_dir/${name}.crt" -days "$days" -sha256 -extfile "$out_dir/${name}.ext"
+  rm -f "$out_dir/${name}.csr" "$out_dir/${name}.ext"
+}
+
+# Orchestrator server certificate with SAN that covers container DNS names
+gen_server_cert "orchestrator" "orchestrator.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:orchestrator"
+
+# Retriever gRPC server certificate (reachable as retriever within compose)
+gen_server_cert "retriever" "retriever.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:retriever"
+
+# Embedding gRPC server certificate
+gen_server_cert "embed_server" "embed-server.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:embed_server"
+
+# Latent reasoner gRPC server certificate
+gen_server_cert "latentreasoner" "latentreasoner.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:latentreasoner"
 
 # Worker client certificate (mTLS optional)
 flux_log_info "Creating worker certificate"
@@ -56,9 +73,11 @@ openssl genrsa -out "$out_dir/worker.key" 4096
 openssl req -new -key "$out_dir/worker.key" -subj "/CN=worker" -out "$out_dir/worker.csr"
 cat > "$out_dir/worker.ext" <<EXT
 extendedKeyUsage=clientAuth
+subjectAltName=DNS:worker
 EXT
 openssl x509 -req -in "$out_dir/worker.csr" -CA "$out_dir/ca.crt" -CAkey "$out_dir/ca.key" \
   -out "$out_dir/worker.crt" -days "$days" -sha256 -extfile "$out_dir/worker.ext"
+rm -f "$out_dir/worker.csr" "$out_dir/worker.ext"
 
 flux_log_success "TLS bundle stored in $out_dir"
 printf "\nNext steps (local dev):\n"
@@ -67,3 +86,7 @@ printf "  echo 'GRPC_KEY_FILE=%s/orchestrator.key' >> .env.local\n" "$out_dir"
 printf "  echo 'GRPC_CA_FILE=%s/ca.crt' >> .env.local  # for clients\n" "$out_dir"
 printf "  echo 'TLS_CERT=%s/worker.crt' >> .env.local   # for mTLS\n" "$out_dir"
 printf "  echo 'TLS_KEY=%s/worker.key' >> .env.local    # for mTLS\n\n" "$out_dir"
+printf "  # Optional: enable TLS for retriever/embedding/latent reasoner servers\n"
+printf "  echo 'EMBED_CA_FILE=%s/ca.crt' >> .env.local\n" "$out_dir"
+printf "  echo 'EMBED_TLS_CERT=%s/worker.crt' >> .env.local\n" "$out_dir"
+printf "  echo 'EMBED_TLS_KEY=%s/worker.key' >> .env.local\n" "$out_dir"
