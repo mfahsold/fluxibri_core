@@ -45,11 +45,11 @@ func TestStartExportsMetrics(t *testing.T) {
 	}
 	testutil.AssertNoError(t, err, "get metrics endpoint")
 	defer resp.Body.Close()
-	
+
 	if resp.StatusCode != http.StatusOK {
 		t.Skipf("unexpected status %d", resp.StatusCode)
 	}
-	
+
 	data, err := io.ReadAll(resp.Body)
 	testutil.AssertNoError(t, err, "read metrics body")
 	logger.Metric("response_bytes", len(data), "bytes")

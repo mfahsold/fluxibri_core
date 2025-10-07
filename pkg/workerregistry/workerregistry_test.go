@@ -12,8 +12,8 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/redis/go-redis/v9"
 )
 
 // Global test infrastructure
@@ -159,11 +159,11 @@ func TestActiveJobCounts(t *testing.T) {
 	counts, err := ActiveJobCounts(ctx, testRedisClient, []string{"n1", "n2", "missing"})
 	testutil.AssertNoError(t, err, "get active job counts")
 	testutil.AssertEqual(t, counts["n1"], 3, "n1 job count")
-	
+
 	val, ok := counts["n2"]
 	testutil.AssertTrue(t, ok, "n2 should be present")
 	testutil.AssertEqual(t, val, 0, "n2 job count")
-	
+
 	_, ok = counts["missing"]
 	testutil.AssertFalse(t, ok, "missing worker should not be present")
 	logger.Success("Job count query handles existing and missing workers")

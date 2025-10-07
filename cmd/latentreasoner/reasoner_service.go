@@ -1092,6 +1092,45 @@ func containsAny(text string, keywords []string) bool {
 	return false
 }
 
+func overrideProfileFromEnv(profile latentModeProfile, prefix string) latentModeProfile {
+	if global := viper.GetInt("LATENT_SUMMARY_SIZE"); global > 0 {
+		profile.summarySize = global
+	}
+	if global := viper.GetInt("LATENT_PLAN_LIMIT"); global > 0 {
+		profile.planLimit = global
+	}
+	if v := viper.GetInt(prefix + "_SUMMARY"); v > 0 {
+		profile.summarySize = v
+	}
+	if v := viper.GetInt(prefix + "_PLAN_LIMIT"); v > 0 {
+		profile.planLimit = v
+	}
+	if v := viper.GetInt(prefix + "_STEPS"); v > 0 {
+		profile.fallbackSteps = v
+	}
+	if v := viper.GetInt(prefix + "_LAYERS"); v > 0 {
+		profile.computeLayers = v
+	}
+
+	if profile.computeLayers <= 0 && profile.fallbackSteps > 0 {
+		profile.computeLayers = profile.fallbackSteps
+	}
+	if profile.planLimit > 0 && profile.summarySize > profile.planLimit {
+		profile.summarySize = profile.planLimit
+	}
+	return profile
+}
+
+func contextTopK(defaultK int, prefix string) int {
+	if v := viper.GetInt(prefix + "_CONTEXT_TOPK"); v > 0 {
+		return v
+	}
+	if global := viper.GetInt("LATENT_CONTEXT_TOPK"); global > 0 {
+		return global
+	}
+	return defaultK
+}
+
 // extractContextFromQuery extracts pseudo-context documents from query for compute-intensive reasoning
 // In production this would come from actual retrieval, but here we simulate multiple context passages
 func extractContextFromQuery(text string) []string {

@@ -8,9 +8,19 @@ import (
 	"context"
 	"math"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestDecodeResidualsAndScoreSmall(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Setup Test Data")
 	cbcr := make([][2]float32, 4)
 	cbcr[0] = [2]float32{0.12, 0.78}
 	cbcr[1] = [2]float32{0.18, 0.81}
@@ -25,25 +35,29 @@ func TestDecodeResidualsAndScoreSmall(t *testing.T) {
 	ids := []int{3, 1, 0, 2}
 	ctx := context.Background()
 	yq, cbq, crq := float32(1.8), float32(0.2), float32(0.85)
+	logger.Metric("query_y", yq, "float32")
+	logger.Metric("query_cb", cbq, "float32")
+	logger.Metric("query_cr", crq, "float32")
+	logger.Metric("candidate_ids", len(ids), "count")
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Decode and Score Candidates")
 	pairs, scored, err := store.decodeResidualsAndScore(ctx, "cuda", ids, nil, yq, cbq, crq, true, true)
-	if err != nil {
-		t.Fatalf("decodeResidualsAndScore returned error: %v", err)
-	}
-	if len(scored) != len(ids) {
-		t.Fatalf("expected %d scored candidates, got %d", len(ids), len(scored))
-	}
+	testutil.AssertNoError(t, err, "decode and score")
+	testutil.AssertEqual(t, len(scored), len(ids), "scored candidates count")
+	logger.Metric("decoded_pairs", len(pairs), "count")
+	logger.SectionEnd("Decode and Score Candidates")
 
+	logger.SectionStart("Validate Decoded Pairs")
 	for id, pair := range store.cbcrLocal {
 		got, ok := pairs[id]
-		if !ok {
-			t.Fatalf("expected cbcrLocal pair for id %d to be returned", id)
-		}
-		if got != pair {
-			t.Fatalf("expected pair %v for id %d, got %v", pair, id, got)
-		}
+		testutil.AssertTrue(t, ok, "pair should be returned for id")
+		testutil.AssertEqual(t, pair, got, "pair values match")
 	}
+	logger.Success("All local pairs correctly decoded")
+	logger.SectionEnd("Validate Decoded Pairs")
 
+	logger.SectionStart("Validate Scoring and Sorting")
 	expect := map[int]float64{}
 	for id, pair := range store.cbcrLocal {
 		dy := float64(store.indexY[id] - yq)
@@ -55,20 +69,27 @@ func TestDecodeResidualsAndScoreSmall(t *testing.T) {
 	lastDistance := -1.0
 	for i, cand := range scored {
 		want, ok := expect[cand.id]
-		if !ok {
-			t.Fatalf("unexpected candidate id %d returned", cand.id)
-		}
-		if diff := math.Abs(cand.distance - want); diff > 1e-6 {
-			t.Errorf("candidate %d distance = %.8f, want %.8f (diff %.8f)", cand.id, cand.distance, want, diff)
-		}
-		if i > 0 && cand.distance < lastDistance-1e-9 {
-			t.Errorf("distances not sorted ascending: prev %.8f, current %.8f", lastDistance, cand.distance)
+		testutil.AssertTrue(t, ok, "expected candidate id")
+		diff := math.Abs(cand.distance - want)
+		testutil.AssertTrue(t, diff < 1e-6, "distance matches expected")
+		if i > 0 {
+			testutil.AssertTrue(t, cand.distance >= lastDistance-1e-9, "distances sorted ascending")
 		}
 		lastDistance = cand.distance
 	}
+	logger.Success("Candidates correctly scored and sorted by distance")
+	logger.SectionEnd("Validate Scoring and Sorting")
 }
 
 func TestDecodeResidualsAndScoreMissingResiduals(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Setup Store with Missing Residuals")
 	store := &Store{
 		indexY:     []float32{1.0, 1.6, 2.2, 3.05},
 		memvidUsed: true,
@@ -95,17 +116,21 @@ func TestDecodeResidualsAndScoreMissingResiduals(t *testing.T) {
 		}
 		return out, nil
 	}
+	logger.Metric("encoded_residuals", len(encoded), "count")
+	logger.Metric("missing_residual_id", 2, "id")
+	logger.SectionEnd("Setup Store with Missing Residuals")
 
+	logger.SectionStart("Attempt Decode with Missing Residuals")
 	pairs, scored, err := store.decodeResidualsAndScore(ctx, "cuda", ids, fetcher, yq, cbq, crq, true, true)
-	if err == nil {
-		t.Fatalf("expected error due to missing residual, got nil")
-	}
-	if len(scored) != len(ids) {
-		t.Fatalf("expected %d scored candidates, got %d", len(ids), len(scored))
-	}
-	if _, ok := pairs[2]; ok {
-		t.Fatalf("unexpected residual decoded for missing id 2")
-	}
+	testutil.AssertNotNil(t, err, "expected error due to missing residual")
+	testutil.AssertEqual(t, len(scored), len(ids), "scored candidates count")
+	logger.SectionEnd("Attempt Decode with Missing Residuals")
+
+	logger.SectionStart("Validate Error Handling")
+	_, ok := pairs[2]
+	testutil.AssertFalse(t, ok, "missing residual should not be decoded")
+	logger.Success("Missing residuals correctly handled with error")
+	logger.SectionEnd("Validate Error Handling")
 }
 
 func BenchmarkDecodeResidualsAndScoreSmall(b *testing.B) {

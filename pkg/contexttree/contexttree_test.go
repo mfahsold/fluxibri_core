@@ -6,6 +6,7 @@ package contexttree
 
 import (
 	"testing"
+
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
