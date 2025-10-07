@@ -131,12 +131,11 @@ func (b *bitnetService) Embed(string) ([]float64, error) {
 }
 
 func (b *bitnetService) Close() error {
-	if b.ctx != nil {
-		b.ctx.Close()
-		b.ctx = nil
-	}
-	if b.Service != nil {
-		return b.Service.Close()
+	if b.model != nil {
+		c.Bitnet_free_model(b.model)
 	}
 	return nil
 }
+
+// GetLastMetrics returns nil (BitNet backend doesn't provide token metrics)
+func (b *bitnetService) GetLastMetrics() *TokenMetrics { return nil }

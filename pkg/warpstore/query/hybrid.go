@@ -181,12 +181,39 @@ const (
 	StrategyExact
 )
 
-const defaultExactCandidateCutoff = 128
+const (
+	defaultExactCandidateCutoff = 128
+	defaultExactKThreshold      = 32
+)
+
+// ExactStrategyConfig tunes when the planner prefers full-vector reranking.
+type ExactStrategyConfig struct {
+	MaxCandidates int
+	MaxK          int
+}
+
+func (cfg ExactStrategyConfig) allowExact(candidateCount, k int) bool {
+	if candidateCount <= 0 {
+		return false
+	}
+	cutoff := defaultExactCandidateCutoff
+	if cfg.MaxCandidates > 0 {
+		cutoff = cfg.MaxCandidates
+	}
+	if candidateCount > cutoff {
+		return false
+	}
+	kLimit := defaultExactKThreshold
+	if cfg.MaxK > 0 {
+		kLimit = cfg.MaxK
+	}
+	return k <= kLimit
+}
 
 // SelectStrategy chooses the best refinement strategy based on context.
 // Updated in Phase 5.7 to recognize StrategyThreeStage when AVQ data available.
 // Phase 6 prototype: add StrategyExact when raw vectors are present.
-func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ, hasExact bool, mode string) RefineStrategy {
+func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ, hasExact bool, mode string, exactCfg ExactStrategyConfig) RefineStrategy {
 	mode = strings.TrimSpace(strings.ToLower(mode))
 	if mode == "exact" {
 		if hasExact {
@@ -202,7 +229,7 @@ func SelectStrategy(candidateCount, k int, profile energy.Profile, hasPQ, hasAVQ
 	}
 
 	// Prefer exact refinement for small candidate sets when raw vectors exist.
-	if hasExact && candidateCount > 0 && candidateCount <= defaultExactCandidateCutoff {
+	if hasExact && exactCfg.allowExact(candidateCount, k) {
 		return StrategyExact
 	}
 

@@ -15,6 +15,7 @@ func TestFusedQuantisedScore(t *testing.T) {
 			CrScale:     3.0,
 			FrameWidth:  4,
 			FrameHeight: 4,
+			Count:       3,
 		},
 	}
 
@@ -42,6 +43,32 @@ func TestFusedQuantisedScore(t *testing.T) {
 		}
 		if cand.distance < 0 {
 			t.Fatalf("distance must be non-negative, got %v", cand.distance)
+		}
+	}
+}
+
+func TestFusedQuantisedScoreWithLocalPairs(t *testing.T) {
+	store := &Store{
+		indexY: []float32{0, 0.5, 1.0},
+		cbcrLocal: [][2]float32{
+			{0.1, -0.2},
+			{0.2, 0.3},
+			{-0.4, 0.5},
+		},
+		residualMeta: residualVideoMeta{Count: 0},
+	}
+
+	ids := []int{0, 1, 2}
+	pairs, scored, err := store.fusedQuantisedScore(ids, 0.25, 0.0, 0.0, true, true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(scored) != len(ids) {
+		t.Fatalf("expected %d scored candidates, got %d", len(ids), len(scored))
+	}
+	for _, cand := range scored {
+		if _, ok := pairs[cand.id]; !ok {
+			t.Fatalf("missing residual pair for id %d", cand.id)
 		}
 	}
 }

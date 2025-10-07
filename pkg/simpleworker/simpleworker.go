@@ -562,7 +562,21 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	// final flush
 	flush()
 	answer := builder.String()
-	res, _ := json.Marshal(map[string]string{"output": answer})
+	
+	// Extract token metrics from LLM service if available
+	tokenMetrics := l.GetLastMetrics()
+	
+	// Build result with token metrics if available
+	resultData := map[string]any{"output": answer}
+	if tokenMetrics != nil {
+		resultData["prompt_tokens"] = tokenMetrics.PromptTokens
+		resultData["completion_tokens"] = tokenMetrics.CompletionTokens
+		resultData["total_tokens"] = tokenMetrics.TotalTokens
+		resultData["tokens_per_second"] = tokenMetrics.TokensPerSecond
+		resultData["generation_ms"] = tokenMetrics.GenerationMS
+	}
+	
+	res, _ := json.Marshal(resultData)
 	// use the parent context so the partial result is stored even when the
 	// job times out
 	saveCtx, cancelSave := context.WithTimeout(baseCtx, 2*time.Second)

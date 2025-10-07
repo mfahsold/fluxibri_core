@@ -7,41 +7,53 @@ package llm_service
 import (
 	"context"
 	"fmt"
+	"math/rand"
 )
 
 // ShardService forwards requests to multiple Service backends.
 // It is a minimal placeholder for future distributed inference.
-type ShardService struct{ shards []Service }
+type ShardService struct {
+	services  []Service
+	lastShard int // Track which shard was used last
+}
 
 // NewShardService returns a Service that calls each backend in order.
-func NewShardService(shards []Service) Service { return &ShardService{shards: shards} }
+func NewShardService(shards []Service) Service {
+	return &ShardService{services: shards, lastShard: -1}
+}
 
-// Generate forwards the prompt to all shards sequentially.
-// It stops on the first error.
+// Generate forwards the prompt to a randomly selected shard.
 func (s *ShardService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
-	for _, svc := range s.shards {
-		if err := svc.Generate(ctx, prompt, opts, cb); err != nil {
+	if len(s.services) == 0 {
+		return fmt.Errorf("no shards available")
+	}
+	idx := rand.Intn(len(s.services))
+	s.lastShard = idx
+	return s.services[idx].Generate(ctx, prompt, opts, cb)
+}
+
+// Embed returns the embedding from the first shard.
+func (s *ShardService) Embed(input string) ([]float64, error) {
+	if len(s.services) == 0 {
+		return nil, fmt.Errorf("no shards configured")
+	}
+	return s.services[0].Embed(input)
+}
+
+// Close closes all shards and returns the first error.
+func (s *ShardService) Close() error {
+	for _, svc := range s.services {
+		if err := svc.Close(); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Embed returns the embedding from the first shard.
-func (s *ShardService) Embed(input string) ([]float64, error) {
-	if len(s.shards) == 0 {
-		return nil, fmt.Errorf("no shards configured")
+// GetLastMetrics returns metrics from the last used shard
+func (s *ShardService) GetLastMetrics() *TokenMetrics {
+	if s.lastShard >= 0 && s.lastShard < len(s.services) {
+		return s.services[s.lastShard].GetLastMetrics()
 	}
-	return s.shards[0].Embed(input)
-}
-
-// Close closes all shards and returns the first error.
-func (s *ShardService) Close() error {
-	var err error
-	for _, svc := range s.shards {
-		if e := svc.Close(); e != nil && err == nil {
-			err = e
-		}
-	}
-	return err
+	return nil
 }

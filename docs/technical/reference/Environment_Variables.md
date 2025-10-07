@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 # Environment Variable Reference
@@ -136,6 +136,8 @@ WARP_PQ_BITS=8                     # Bits per subspace (K=256 codebook = 2^8)
 # Vector Refinement (NEW: highest quality, higher memory)
 WARP_REFINEMENT_DIM=32             # Store partial vectors for refinement (0=disabled, 32D recommended)
 WARP_REFINEMENT_MULT=2             # Candidate inflation multiplier for vector refinement
+WARP_EXACT_MAX_CANDIDATES=128      # Prefer exact rerank when candidate set ≤ this size
+WARP_EXACT_MAX_K=32                # Prefer exact rerank when requested k ≤ this bound
 
 # Adaptive Tau & Energy Management
 WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
@@ -150,7 +152,10 @@ WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
 WARP_ADAPT_TAU=true                # Legacy alias for WARP_TAU_ADAPTIVE
 
 # GPU Decode Optimisation
-WARP_NVJPEG_FUSED=false            # Enable CUDA fused residual path (uses quantised NV12 atlas to bypass video decode)
+WARP_NVJPEG_FUSED=false            # Enable fused residual scoring (uses quantised NV12 atlas; works with CUDA or Adreno/Vulkan profiles)
+
+# Graph Front-End Prototype
+WARP_GRAPH_FRONTEND=disabled       # Prototype ANN front-end (disabled|hnsw)
 
 # Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
 WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
@@ -170,7 +175,7 @@ CUDA_MEM_POOL_SIZE=1G              # CUDA memory pool size
 CUDA_STREAMS=4                     # Number of CUDA streams
 
 # Hardware Decoding
-MEMVID_HWACCEL=cuda                # Hardware acceleration (cuda, qsv, amf, vaapi)
+MEMVID_HWACCEL=cuda                # Hardware acceleration (cuda, vulkan, qsv, amf, vaapi)
 MEMVID_CUDA_DEVICE=0               # CUDA device for video decode
 MEMVID_FASTSTART=true              # Enable fast start for MP4
 MEMVID_INTRA_ONLY=true             # Intra-only frames for random access

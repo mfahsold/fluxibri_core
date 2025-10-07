@@ -288,14 +288,14 @@ func (o *onnxService) Embed(input string) ([]float64, error) {
 }
 
 func (o *onnxService) Close() error {
-	if o.session != nil {
-		if err := o.session.Destroy(); err != nil {
-			return err
-		}
+	if o.session != 0 {
+		c.ORT_ReleaseSession(o.session)
 	}
-	ort.DestroyEnvironment()
 	return nil
 }
+
+// GetLastMetrics returns nil (ONNX backend doesn't provide token metrics)
+func (o *onnxService) GetLastMetrics() *TokenMetrics { return nil }
 
 // initPast allocates the past_key_values tensors for the model. The actual
 // shapes depend on the exported ONNX graph and will be filled in once the

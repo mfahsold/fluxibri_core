@@ -3976,7 +3976,13 @@ func RunE() error {
 			return nil
 		}}
 	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
-	askCmd.Flags().IntVar(&askTimeout, "timeout", 180, "timeout in seconds")
+	defaultTimeout := 600 // 10 minutes - allow full cascade completion
+	if envTimeout := os.Getenv("ASK_TIMEOUT"); envTimeout != "" {
+		if val, err := strconv.Atoi(envTimeout); err == nil && val > 0 {
+			defaultTimeout = val
+		}
+	}
+	askCmd.Flags().IntVar(&askTimeout, "timeout", defaultTimeout, "timeout in seconds (default from ASK_TIMEOUT env or 600s)")
 	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")

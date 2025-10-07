@@ -47,6 +47,11 @@ func (s *Server) executeWorkerCascade(
 		"complexity", complexity.String(),
 		"confidence_threshold", confidenceThreshold,
 		"timeout_sec", complexity.TimeoutSeconds(),
+		"backend", backend,
+		"client_id", clientID,
+		"temperature", temperature,
+		"max_cascade_duration_estimate", estimateCascadeDuration(complexity),
+		"query_length", len(preparedQuery),
 	)
 
 	// Announce job to client HUD (if clientID present)
@@ -110,6 +115,10 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"node", node,
 			"attempt", attempts,
 			"has_partial_context", partialContext != "",
+			"partial_context_length", len(partialContext),
+			"timeout_sec", complexity.TimeoutSeconds(),
+			"job_id", j.JobID,
+			"elapsed_ms", time.Since(startTime).Milliseconds(),
 		)
 
 		// Publish cascade attempt event for HUD
@@ -150,6 +159,12 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 				"tier", currentTier,
 				"attempt", attempts,
 				"error", err,
+				"error_type", fmt.Sprintf("%T", err),
+				"partial_output_available", result.Output != "",
+				"partial_output_length", len(result.Output),
+				"will_escalate", currentTier != "big",
+				"next_tier", s.escalateTier(currentTier),
+				"elapsed_ms", time.Since(startTime).Milliseconds(),
 			)
 
 			// Timeout or error: escalate if not at big tier
@@ -173,9 +188,20 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		logging.Logger.Sugar().Infow("✅ Worker tier completed",
 			"tier", currentTier,
+			"attempt", attempts,
 			"confidence", confidence,
 			"threshold", confidenceThreshold,
+			"confidence_delta", confidence-confidenceThreshold,
 			"answer_length", len(result.Output),
+			"answer_preview", truncateString(result.Output, 100),
+			"tier_latency_ms", time.Since(startTime).Milliseconds(),
+			"total_elapsed_ms", time.Since(startTime).Milliseconds(),
+			// Token generation metrics
+			"prompt_tokens", result.PromptTokens,
+			"completion_tokens", result.CompletionTokens,
+			"total_tokens", result.TotalTokens,
+			"tokens_per_second", result.TokensPerSecond,
+			"generation_ms", result.GenerationMS,
 		)
 
 		// Determine decision and publish confidence event
@@ -192,13 +218,33 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
+			// Log final cascade completion with comprehensive metrics
+			logging.Logger.Sugar().Infow("🏁 WORKER CASCADE COMPLETE",
+				"job_id", jobID,
+				"final_tier", currentTier,
+				"attempts", attempts,
+				"escalated", escalated,
+				"total_latency_ms", time.Since(startTime).Milliseconds(),
+				"final_confidence", confidence,
+				"answer_length", len(result.Output),
+				"confidence_surplus", confidence-confidenceThreshold,
+				// Token generation metrics
+				"prompt_tokens", result.PromptTokens,
+				"completion_tokens", result.CompletionTokens,
+				"total_tokens", result.TotalTokens,
+				"tokens_per_second", result.TokensPerSecond,
+				"generation_ms", result.GenerationMS,
+			)
+
 			// Publish cascade complete event for HUD
 			s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
-				"final_tier":       currentTier,
-				"attempts":         attempts,
-				"escalated":        escalated,
-				"total_latency_ms": time.Since(startTime).Milliseconds(),
-				"final_confidence": confidence,
+				"final_tier":         currentTier,
+				"attempts":           attempts,
+				"escalated":          escalated,
+				"total_latency_ms":   time.Since(startTime).Milliseconds(),
+				"final_confidence":   confidence,
+				"answer_length":      len(result.Output),
+				"confidence_surplus": confidence - confidenceThreshold,
 			})
 
 			// Success! Return result
@@ -216,8 +262,13 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		// Low confidence: escalate to next tier
 		logging.Logger.Sugar().Infow("⚠️ Low confidence, escalating to next tier",
 			"current_tier", currentTier,
+			"next_tier", s.escalateTier(currentTier),
 			"confidence", confidence,
 			"threshold", confidenceThreshold,
+			"confidence_gap", confidenceThreshold-confidence,
+			"partial_answer_length", len(result.Output),
+			"will_preserve_context", result.Output != "",
+			"elapsed_ms", time.Since(startTime).Milliseconds(),
 		)
 
 		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
@@ -292,12 +343,17 @@ func (s *Server) estimateConfidence(answer string, tier string) float64 {
 		confidence = 0.7 // Default
 	}
 
+	// Track modifiers for logging
+	lengthPenalty := 1.0
+	uncertaintyPenalty := 1.0
+
 	// Length penalty: very short answers are suspicious
 	if len(answer) < 50 {
-		confidence *= 0.7
+		lengthPenalty = 0.7
 	} else if len(answer) < 100 {
-		confidence *= 0.85
+		lengthPenalty = 0.85
 	}
+	confidence *= lengthPenalty
 
 	// Uncertainty detection (simple heuristic)
 	answerLower := answer
@@ -307,19 +363,62 @@ func (s *Server) estimateConfidence(answer string, tier string) float64 {
 		"je ne suis pas sûr", "je ne sais pas", "peut-être",
 	}
 
+	uncertaintyDetected := false
 	for _, marker := range uncertaintyMarkers {
 		if contains(answerLower, marker) {
-			confidence *= 0.6
+			uncertaintyPenalty = 0.6
+			uncertaintyDetected = true
 			break
 		}
 	}
+	confidence *= uncertaintyPenalty
 
 	// Cap at 0.95 (never 100% certain)
 	if confidence > 0.95 {
 		confidence = 0.95
 	}
 
+	// Log confidence calculation details
+	logging.Logger.Sugar().Debugw("🧮 Confidence estimation",
+		"tier", tier,
+		"base_confidence", baseConfidence[tier],
+		"answer_length", len(answer),
+		"length_penalty", lengthPenalty,
+		"uncertainty_detected", uncertaintyDetected,
+		"uncertainty_penalty", uncertaintyPenalty,
+		"final_confidence", confidence,
+	)
+
 	return confidence
+}
+
+// estimateCascadeDuration estimates worst-case cascade duration in seconds
+func estimateCascadeDuration(complexity QueryComplexity) int {
+	// Worst case: micro fails → small fails → big succeeds
+	// Simple:  10 + 30 + 180 = 220s
+	// Medium:  30 + 180 = 210s
+	// Complex: 180s (no cascade)
+	switch complexity {
+	case ComplexitySimple:
+		return 220 // micro(10) + small(30) + big(180)
+	case ComplexityMedium:
+		return 210 // small(30) + big(180)
+	case ComplexityComplex:
+		return 180 // big only
+	default:
+		return 210
+	}
+}
+
+// truncateString safely truncates string to maxLen with ellipsis
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	if maxLen <= 3 {
+		return s[:maxLen]
+	}
+	return s[:maxLen-3] + "..."
 }
 
 // Helper: case-insensitive contains
