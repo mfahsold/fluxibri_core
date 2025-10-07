@@ -1,7 +1,7 @@
 ---
 title: "Complete ARM64 Setup Test Results"
 summary: Validation results for TUI fixes, C++ linker fix, and ARM64 llama-server integration
-updated: 2025-10-04
+updated: 2025-10-08
 ---
 
 ## Complete Setup Test Results (2025-10-04)
@@ -128,7 +128,7 @@ docker compose -f deploy/compose/docker-compose.yml --profile single up -d
 ```bash
 cd third_party/llama.cpp/build/arm64
 nohup ./bin/llama-server \
-  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   --ctx-size 4096 \

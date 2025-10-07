@@ -1,7 +1,7 @@
 ---
 title: Model Overview
 summary: This guide has been consolidated into the Model Management Guide.
-updated: 2025-10-01
+updated: 2025-10-08
 ---
 
 # Model Overview → Model Management Guide
@@ -17,13 +17,18 @@ updated: 2025-10-01
 
 | Model | Parameters | Context Length | License | Highlights |
 |-------|-----------|---------------|---------|------------|
-| Gemma-3n E2B‑1.1B Chat | 1.1B | 4K | Apache 2.0 | Sub‑1 GB quantised build for quick tests. |
-| Phi‑1.5 | 1.3B | 4K | MIT | Decent reasoning with minimal footprint. |
-| Mistral‑7B Instruct v0.2 | 7B | 8K | Apache 2.0 | Balanced quality and performance for general tasks. |
-| MiniLM‑L6‑v2 | 33M | — | Apache 2.0 | 384‑dimensional sentence embeddings. |
+| TinyLlama‑1.1B Chat | 1.1B | 2K | Apache 2.0 | Sub‑1 GB quant for pipeline smoke tests. |
+| Phi‑3.5-mini-Instruct | 3.8B | 8K | MIT | Small-but-strong assistant for laptops. |
+| Mistral‑7B Instruct v0.2 | 7B | 8K | Apache 2.0 | Default llama-server weight with great quality/latency balance. |
+| Meta-Llama‑3.1‑8B Instruct | 8B | 128K | Llama 3 Community | Extended-context benchmark target. |
+| Qwen2.5‑7B Instruct | 7B | 32K | Apache 2.0 | Multilingual tier with 32K context. |
+| Qwen2.5-Coder‑7B Instruct | 7B | 32K | Apache 2.0 | Coding-focused assistant (paired with DeepSeek 6.7B). |
+| DeepSeek-Coder‑6.7B Instruct | 6.7B | 16K | MIT | Alternative coding style for pair comparisons. |
+| MiniLM‑L6‑v2 | 33M | — | Apache 2.0 | Embedding backbone for context builder. |
 
 
-The micro worker defaults to Gemma-3n E2B. The small worker runs Phi‑1.5 while the large worker uses Mistral‑7B. MiniLM powers the context builder.
-Weights for Gemma come from `unsloth/gemma-3n-E2B-it-GGUF`.
-Gemma-3n replaced TinyLlama as the standard micro model after the 2026 refactor.
+The micro worker defaults to TinyLlama. The small worker runs Phi‑3.5 while the large worker uses Mistral‑7B. Optional extras (Llama‑3.1‑8B, Qwen2.5, DeepSeek) are ready to mount for benchmarks. MiniLM still powers the context builder.
+
+Weights are pulled from curated GGUF repositories listed in `.env.example` (TinyLlama, Phi‑3.5, Mistral‑7B, Meta-Llama‑3.1‑8B, Qwen2.5, DeepSeek-Coder, Gemma‑2).
+
 Takeaway: with these sizes you can host a full stack on commodity hardware.

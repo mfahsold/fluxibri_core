@@ -1,7 +1,7 @@
 ---
 title: "Hardcoded Values Audit & Cleanup"
 summary: Comprehensive audit of hardcoded defaults removed in favor of Viper configuration
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 # Hardcoded Values Audit & Cleanup
@@ -65,7 +65,7 @@ if endpoint == "" {
 ```yaml
 command: >
   /app/llama-server
-    -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
+    -m ${LLAMA_SERVER_MODEL:-/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf}
     -c ${LLAMA_CONTEXT_SIZE:-8192}
     --parallel ${LLAMA_PARALLEL_SLOTS:-16}
     -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}

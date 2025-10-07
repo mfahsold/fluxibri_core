@@ -115,9 +115,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	if needFallback && runtimeEnv["MODEL_CACHE"] != "" {
-		gemma := filepath.Join(runtimeEnv["MODEL_CACHE"], "gemma-3n-E2B-it", "gemma-3n-E2B-it-Q4_K_M.gguf")
-		if st, err := os.Stat(gemma); err == nil && !st.IsDir() {
-			runtimeEnv["LLAMA_SERVER_MODEL"] = "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
+		mistral := filepath.Join(runtimeEnv["MODEL_CACHE"], "mistral-7b-instruct-v0.2", "mistral-7b-instruct-v0.2.Q4_K_M.gguf")
+		if st, err := os.Stat(mistral); err == nil && !st.IsDir() {
+			runtimeEnv["LLAMA_SERVER_MODEL"] = "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
 		}
 	}
 	// Propagate chosen llama port from logic below (set later)
@@ -164,6 +164,12 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		"RERANK_ENABLE",
 		"CTX_TOP_K",
 		"WARP_REFINEMENT_MODE",
+		"GRPC_CERT_FILE",
+		"GRPC_KEY_FILE",
+		"GRPC_CA_FILE",
+		"TLS_CERT",
+		"TLS_KEY",
+		"CA_CERT",
 	}
 	for _, key := range criticalVars {
 		// Get from viper (respects .env, .env.local, env vars)
@@ -190,8 +196,36 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
 	runtimeEnv["LLAMA_SERVER_ENDPOINT"] = "http://llama_server:8080"
 
+	// Map host certificate paths to container volume paths.
+	setContainerCertPath := func(envKey, fallback string) {
+		val := strings.TrimSpace(viper.GetString(envKey))
+		if val == "" {
+			// If the value was already provided via criticalVars (e.g., from .env),
+			// reuse it instead of the viper lookup.
+			if existing := strings.TrimSpace(runtimeEnv[envKey]); existing != "" {
+				val = existing
+			}
+		}
+		if val == "" {
+			return
+		}
+		base := filepath.Base(val)
+		if base == "" || base == "." {
+			base = fallback
+		}
+		runtimeEnv[envKey] = filepath.ToSlash(filepath.Join("/app/certs", base))
+	}
+	setContainerCertPath("GRPC_CERT_FILE", "orchestrator.crt")
+	setContainerCertPath("GRPC_KEY_FILE", "orchestrator.key")
+	setContainerCertPath("GRPC_CA_FILE", "ca.crt")
+	setContainerCertPath("TLS_CERT", "worker.crt")
+	setContainerCertPath("TLS_KEY", "worker.key")
+	setContainerCertPath("CA_CERT", "ca.crt")
+
 	if strings.TrimSpace(runtimeEnv["GRPC_CERT_FILE"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) == "" {
 		runtimeEnv["WORKER_INSECURE"] = "1"
+	} else {
+		delete(runtimeEnv, "WORKER_INSECURE")
 	}
 
 	// Write env file
@@ -305,7 +339,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 			env = append(env, "MODEL_CACHE="+mcExp)
 		}
 	}
-	// Ensure LLAMA_SERVER_MODEL points to an existing file in MODEL_CACHE; fallback to Gemma micro if not
+	// Ensure LLAMA_SERVER_MODEL points to an existing file in MODEL_CACHE; fallback to curated Mistral if not
 	if mc := func() string {
 		h, _ := os.UserHomeDir()
 		v := viper.GetString("MODEL_CACHE")
@@ -330,9 +364,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 			}
 		}
 		if needFallback {
-			gemma := filepath.Join(mc, "gemma-3n-E2B-it", "gemma-3n-E2B-it-Q4_K_M.gguf")
-			if st, err := os.Stat(gemma); err == nil && !st.IsDir() {
-				env = append(env, "LLAMA_SERVER_MODEL=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf")
+			mistral := filepath.Join(mc, "mistral-7b-instruct-v0.2", "mistral-7b-instruct-v0.2.Q4_K_M.gguf")
+			if st, err := os.Stat(mistral); err == nil && !st.IsDir() {
+				env = append(env, "LLAMA_SERVER_MODEL=/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf")
 			}
 		}
 	}

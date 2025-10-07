@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-07
+updated: 2025-10-09
 ---
 _A humble hummingbird ushers us in._
 
@@ -197,7 +197,7 @@ occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxibri up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
-When `REDIS_PASSWORD` is set, the developer helper `scripts/start_redis_stack.sh` appends `requirepass $REDIS_PASSWORD` to `redis.conf` before launching the container. You can also start the service with `docker compose up -d redis` which uses `docker-compose.yml` in the repo root. Run the command from the repository root, or set `REDIS_CONF` to an absolute path when running it elsewhere, so Docker mounts the file correctly.
+When `REDIS_PASSWORD` is set, the developer helper `scripts/start_redis_stack.sh` appends `requirepass $REDIS_PASSWORD` to `redis.conf` before launching the container. Run the helper from the repository root (the same flow `fluxibri up` uses internally) or set `REDIS_CONF` to an absolute path when running it elsewhere so Docker mounts the file correctly. Manual `docker compose` commands are no longer part of the supported workflow.
 `redis-stack-server` already includes common modules like RediSearch. Additional
 libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
 contain `redis-stack-server`.
@@ -225,6 +225,11 @@ setting.
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
+| `LLAMA31_PATH`         | Alias for `LLAMA31_MODEL_PATH` within `MODEL_CACHE`    |
+| `QWEN25_PATH`          | Alias for `QWEN25_MODEL_PATH` within `MODEL_CACHE`     |
+| `QWEN25_CODER_PATH`    | Alias for `CODER_MODEL_PATH` within `MODEL_CACHE`      |
+| `DEEPSEEK_CODER_PATH`  | Alias for `CODER_ALT_MODEL_PATH` within `MODEL_CACHE`  |
+| `GEMMA2_PATH`          | Alias for `GEMMA2_MODEL_PATH` within `MODEL_CACHE`     |
 
 When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL_REPO`. Set `PHI3_PATH` to a file path to override `SMALL_MODEL_PATH`.
 | `MODEL_REGISTRY` | Base URL for `fluxibri pull` downloads |
@@ -250,14 +255,26 @@ and create it with `mkdir -p $MODEL_CACHE` before running `fluxibri model env`.
 You can override the cache location per run by prefixing the command with `MODEL_CACHE=/path/to/dir`.
 
 ```bash
-# Tiny models for quick tests
-MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-# MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-SMALL_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-# BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
+# Tiny sanity-check model
+MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+# MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+
+# Small general-purpose baseline
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
+# SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
+
+# Large default for llama-server
+BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+# BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+
+# Optional extras mirrored in .env.example
+# LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+# QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+# CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+# CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
 ```
 
-The Compose example mounts `./models/gemma-3n-E2B-it` to `/models/gemma-3n-E2B-it`. `worker_micro` then reads `${MICRO_MODEL_PATH}` from this directory.
+The Compose example mounts `./models/mistral-7b-instruct-v0.2` to `/models/mistral-7b-instruct-v0.2`. `worker_micro` then reads `${MICRO_MODEL_PATH}` from this directory.
 
 `fluxibri up` and `devstack` automatically download any missing
 weights. The ONNX model is fetched only when that backend is selected.
@@ -272,7 +289,7 @@ go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 
-*A quick wingbeat checks the architecture.* Run the verify command again after fetching the Gemma weights so the micro model is confirmed. The GGUF inspector now accepts both Gemma and Gemma‑3n.
+*A quick wingbeat checks the architecture.* Run the verify command again after fetching the Phi-3.5 and Mistral weights so both baseline tiers are confirmed. The GGUF inspector now accepts the full curated set (TinyLlama, Phi-3.5, Mistral, Llama 3.1, Qwen, DeepSeek Coder, Gemma 2).
 Takeaway: verify your micro weights right after the download.
 
 See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps including `setup_llama_cpp.sh` and environment helpers.
@@ -497,7 +514,7 @@ Variables exported in the shell override values from `.env`, allowing quick expe
 
 Like a hummingbird returning to its favourite bloom, the llama-server expects `/models/llama-2-13b-chat.Q4_K_M.gguf` when `LLAMA_SERVER_MODEL` stays unset. Compose mounts the local `./models` directory to `/models` inside the container. Set `LLAMA_SERVER_MODEL=/models/your-model.gguf` before running `fluxibri up` to load other weights.
 
-`docker compose` exposes the service on `http://localhost:8081` while containers
+`fluxibri up` exposes the service on `http://localhost:8081` while containers
 communicate via `http://llama_server:8080`. Keep that mapping in mind when
 overriding the endpoint.
 

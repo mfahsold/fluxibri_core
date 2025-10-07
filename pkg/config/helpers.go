@@ -46,6 +46,44 @@ func GetIntWithFallback(key string, fallback int) int {
 	return fallback
 }
 
+// GetFloatWithFallback returns the viper float value for key, or fallback if not set/invalid.
+func GetFloatWithFallback(key string, fallback float64) float64 {
+	if !viper.IsSet(key) {
+		if s := strings.TrimSpace(viper.GetString(key)); s != "" {
+			if parsed, err := strconv.ParseFloat(s, 64); err == nil {
+				return parsed
+			}
+		}
+		return fallback
+	}
+
+	switch value := viper.Get(key).(type) {
+	case float64:
+		return value
+	case float32:
+		return float64(value)
+	case int:
+		return float64(value)
+	case int32:
+		return float64(value)
+	case int64:
+		return float64(value)
+	case string:
+		if parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil {
+			return parsed
+		}
+		return fallback
+	}
+
+	// Fallback: attempt string parsing, then viper float.
+	if s := strings.TrimSpace(viper.GetString(key)); s != "" {
+		if parsed, err := strconv.ParseFloat(s, 64); err == nil {
+			return parsed
+		}
+	}
+	return fallback
+}
+
 // GetBoolWithFallback returns the viper bool value for key, or fallback if not set.
 func GetBoolWithFallback(key string, fallback bool) bool {
 	if viper.IsSet(key) {

@@ -186,17 +186,13 @@ func (c QueryComplexity) ConfidenceThreshold() float64 {
 	}
 }
 
-// TimeoutSeconds returns recommended timeout per complexity tier
-// Based on measured 2.34 t/s Vulkan performance
+// TimeoutSeconds returns recommended timeout per complexity tier.
+// This method now delegates to the unified TimeoutConfig system which provides
+// backend-aware timeout calculation. This resolves the hardcoded timeout issue
+// and implements dynamic backend-aware timeouts (DRY principle).
+//
+// Deprecated: Prefer using GetTimeoutConfig().TimeoutSeconds(complexity) directly
+// for better testability and to make the dependency on timeout configuration explicit.
 func (c QueryComplexity) TimeoutSeconds() int {
-	switch c {
-	case ComplexitySimple:
-		return 10 // ~23 tokens @ 2.34 t/s
-	case ComplexityMedium:
-		return 30 // ~70 tokens @ 2.34 t/s
-	case ComplexityComplex:
-		return 180 // ~420 tokens @ 2.34 t/s
-	default:
-		return 60
-	}
+	return GetTimeoutConfig().TimeoutSeconds(c)
 }

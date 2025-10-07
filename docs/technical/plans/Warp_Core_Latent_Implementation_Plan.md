@@ -89,9 +89,9 @@ These gaps drive the two-track strategy: (a) harden Warp-Core throughput, (b) gr
 - ✅ Auto-prune latent panel when `ErrPanelFull` occurs to avoid silent drops.  
 - ✅ Expose ANN/PQ parameters via Warp-Core config defaults and refresh docs.  
 - ✅ Calibrate ANN parameter overrides using new config path and capture baselines.  
-- 🟡 Add confidence threshold constants with Viper-backed config.  
-- 🟡 Prototype Recall@10 regression harness in `tests/warp_recall_test.go`.  
-- ⏳ Implement Analogize RPC stub and tests.  
+- ✅ Add confidence threshold constants with Viper-backed config (`config.LatentConfidenceAccept`, `LatentReasoningThreshold`, `LatentReasoningMinDocs`).  
+- ✅ Prototype Recall@10 regression harness in `tests/warp_recall_test.go`.  
+- ✅ Implement Analogize RPC stub and tests.  
 
 Progress will be tracked in `docs/general/backlog.md` and changelog entries grouped under `[Unreleased]`.
 

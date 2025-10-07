@@ -1,7 +1,7 @@
 ---
 title: "Backend Routing & Multi-Model Architecture"
 summary: How Fluxibri's backend system routes tasks across different models and execution engines
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 # Backend Routing & Multi-Model Architecture
@@ -144,7 +144,7 @@ Fluxibri supports **5 LLM backends**, selected via `FLUXIBRI_BACKEND`:
 ```bash
 FLUXIBRI_BACKEND=llama-server  # ← Workers use HTTP to llama-server
 LLAMA_SERVER_ENDPOINT=http://llama_server:8080
-LLAMA_SERVER_MODEL=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q3_K_M.gguf
+LLAMA_SERVER_MODEL=/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 ```
 
 **Why llama-server for your setup?**

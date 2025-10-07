@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
@@ -26,16 +25,15 @@ type schedulerEnv struct {
 
 func setupSchedulerEnv(t *testing.T) schedulerEnv {
 	t.Helper()
+	// Clean Redis keys to ensure test isolation
+	cleanRedisForTest(t, "nodes:*", "result:*")
+
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
-	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() {
 		reg.Close()
-		rdb.Close()
-		mr.Close()
 	})
-	return schedulerEnv{Registry: reg, Redis: rdb}
+	return schedulerEnv{Registry: reg, Redis: testRedisClient}
 }
 
 func TestSelectWorkerDefaultPrefersLowerTier(t *testing.T) {

@@ -6,10 +6,10 @@ backends:
     hardware: "cpu"
     energy_profile: "low"
     supported_architectures:
-      - "gemma"
-      - "llama2"
+      - "mistral"
+      - "phi"
     models:
-      - "gemma-3n-E2B-it-Q3_K_M.gguf"
+      - "mistral-7b-instruct-v0.2.Q4_K_M.gguf"
 
   - name: "vllm_gpu_fast"
     type: "vllm"
@@ -18,7 +18,7 @@ backends:
     hardware: "gpu"
     energy_profile: "high"
     supported_architectures:
-      - "gemma"
       - "llama3"
+      - "qwen"
     models:
-      - "meta-llama/Llama-3-8B-Instruct"
+      - "meta-llama/Llama-3.1-8B-Instruct"

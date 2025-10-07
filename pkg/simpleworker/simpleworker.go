@@ -244,9 +244,19 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	if j.Timeout > 0 {
 		jobCtx, cancel = context.WithTimeout(baseCtx, time.Duration(j.Timeout)*jobTimeoutUnit)
 	} else {
+		// Use tier-specific timeout based on job role to match orchestrator expectations
+		timeout := cfgpkg.JobTimeout()
+		switch strings.ToLower(j.Role) {
+		case "micro":
+			timeout = cfgpkg.JobTimeoutMicro()
+		case "small":
+			timeout = cfgpkg.JobTimeoutSmall()
+		case "big":
+			timeout = cfgpkg.JobTimeoutBig()
+		}
+
 		// Optional auto-scaling of job timeout based on requested max_tokens
 		// and a target tokens/sec hint. Enable by setting JOB_TIMEOUT_AUTO=1.
-		timeout := cfgpkg.JobTimeout()
 		if viper.GetString("JOB_TIMEOUT_AUTO") == "1" {
 			// default targets: 15 tps, +5s overhead
 			tps := 15.0

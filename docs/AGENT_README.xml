@@ -137,7 +137,14 @@
     </source>
 
     <source id="hf-models" kind="huggingface">
-      <model>unsloth/gemma-3n-E2B-it-GGUF</model>
+      <model>TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF</model>
+      <model>lm-kit/phi-3.5-mini-3.8b-instruct-gguf</model>
+      <model>TheBloke/Mistral-7B-Instruct-v0.2-GGUF</model>
+      <model>bartowski/Meta-Llama-3.1-8B-Instruct-GGUF</model>
+      <model>bartowski/Qwen2.5-7B-Instruct-GGUF</model>
+      <model>bartowski/Qwen2.5-Coder-7B-Instruct-GGUF</model>
+      <model>TheBloke/deepseek-coder-6.7B-instruct-GGUF</model>
+      <model>bartowski/gemma-2-9b-it-GGUF</model>
       <model>microsoft/Phi-3-mini-4k-instruct-onnx</model>
       <slot name="nextModels"/>
     </source>
@@ -178,8 +185,8 @@
 
     <guide id="addModel">
       <steps>
-        <step>fluxibri model pull --repo unsloth/gemma-3n-E2B-it-GGUF --file gemma-3n-E2B-it-Q4_K_M.gguf</step>
-        <step>fluxibri model verify --file gemma-3n-E2B-it-Q4_K_M.gguf</step>
+        <step>fluxibri model pull --repo lm-kit/phi-3.5-mini-3.8b-instruct-gguf --file Phi-3.5-mini-Instruct-Q4_K_M.gguf</step>
+        <step>fluxibri model verify --file Phi-3.5-mini-Instruct-Q4_K_M.gguf</step>
       </steps>
     </guide>
 

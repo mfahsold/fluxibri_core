@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-09-26
+updated: 2025-10-08
 ---
 
 # Node Registry
@@ -45,7 +45,7 @@ worker_small:
   mac: "54:E1:AD:0C:06:BE"
   tier: small
   models:
-    - gemma-3n
+    - phi-3.5-mini
   backends:
     - llama
   warm_cache: true
@@ -116,7 +116,7 @@ HARDWARE_FILE=/home/user/hardware.yaml
 A short `grpcurl` call registers a node and then lists it:
 
 ```bash
-grpcurl -plaintext -d '{"name":"node1","ip":"127.0.0.2","mac":"AA:BB:CC:DD:EE:01","tier":"micro","models":["gemma-3n"],"warm_cache":true}' \
+grpcurl -plaintext -d '{"name":"node1","ip":"127.0.0.2","mac":"AA:BB:CC:DD:EE:01","tier":"micro","models":["tinyllama"],"warm_cache":true}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
@@ -160,7 +160,7 @@ if name == "" {
 registerNode(ctx, nrClient, simpleworker.Options{
     Name:      name,
     Tier:      "small",
-    Models:    []string{"gemma-3n"},
+    Models:    []string{"tinyllama"},
     Backends:  []string{"llama"},
     WarmCache: true,
 })

@@ -1,7 +1,7 @@
 ---
 title: "ARM64 llama-server Setup Guide"
 summary: Running llama.cpp server on ARM64 systems - build instructions, Docker limitations, and workarounds
-updated: 2025-10-04
+updated: 2025-10-08
 ---
 
 ## ARM64 llama-server Setup Guide
@@ -57,7 +57,7 @@ cd third_party/llama.cpp/build/arm64
 
 # Basic startup (adjust model path to match your setup)
 ./bin/llama-server \
-  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   --ctx-size 4096 \
@@ -65,7 +65,7 @@ cd third_party/llama.cpp/build/arm64
 
 # With logging
 ./bin/llama-server \
-  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   --ctx-size 4096 \
@@ -74,7 +74,7 @@ cd third_party/llama.cpp/build/arm64
 
 # Run in background
 nohup ./bin/llama-server \
-  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   > ~/fluxibri-models/logs/llama-server.log 2>&1 &
@@ -108,7 +108,7 @@ Update your `.env` file:
 LLAMA_SERVER_ENDPOINT=http://localhost:8081
 
 # Model path (for manual llama-server startup)
-LLAMA_SERVER_MODEL=${MODEL_CACHE}/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+LLAMA_SERVER_MODEL=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 
 # ARM64: Don't set LLAMA_SERVER_IMAGE - Docker service is commented out
 # x86_64 with GPU: LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda
@@ -191,7 +191,7 @@ lsof -i :8081
 
 **Check model path:**
 ```bash
-ls -lh ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+ls -lh ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 # File must exist and be readable
 ```
 
@@ -265,7 +265,7 @@ User=fluxibri
 Group=fluxibri
 WorkingDirectory=/opt/fluxibri/third_party/llama.cpp/build/arm64
 ExecStart=/opt/fluxibri/third_party/llama.cpp/build/arm64/bin/llama-server \
-  -m /opt/fluxibri/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m /opt/fluxibri/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   --ctx-size 4096 \
@@ -330,7 +330,7 @@ docker run -d \
   -p 8081:8080 \
   -v ~/fluxibri-models:/models:ro \
   ghcr.io/ggml-org/llama.cpp:server \
-  -m /models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8080
 

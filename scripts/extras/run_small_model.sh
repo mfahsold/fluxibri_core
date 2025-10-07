@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a small Gemma model via llama-cli on CPU.
+# Runs the curated Phi-3.5 mini model via llama-cli on CPU.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ source "$script_dir/../lib/common.sh"
 
 cd "$(flux_repo_root)"
 
-MODEL_PATH="${SMALL_MODEL_PATH:-$HOME/models/gemma-3n-E2B-it-Q4_K_M.gguf}"
+MODEL_PATH="${SMALL_MODEL_PATH:-$HOME/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf}"
 THREADS="${OMP_NUM_THREADS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
 binary="third_party/llama.cpp/build/amd64/bin/llama-cli"

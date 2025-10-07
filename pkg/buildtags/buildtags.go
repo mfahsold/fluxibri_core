@@ -5,6 +5,7 @@
 package buildtags
 
 import (
+	"os"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -37,6 +38,10 @@ func Collect() []string {
 		add("warp_core")
 	}
 
+	if shouldEnableLatentPanel() {
+		add("latentpb")
+	}
+
 	if v := strings.ToLower(strings.TrimSpace(viper.GetString("VOICE_WEBRTC_ENABLED"))); v == "1" || v == "true" || viper.GetString("VOICE_SIGNAL_ADDR") != "" {
 		add("webrtc")
 	}
@@ -50,13 +55,47 @@ func Collect() []string {
 }
 
 func shouldEnableWarpCore() bool {
-	if disable := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_CORE_DISABLE"))); disable == "1" || disable == "true" {
+	if disable := strings.ToLower(getConfigString("WARP_CORE_DISABLE")); disable == "1" || disable == "true" {
 		return false
 	}
-	force := strings.ToLower(strings.TrimSpace(viper.GetString("WARP_CORE_FORCE")))
+	force := strings.ToLower(getConfigString("WARP_CORE_FORCE"))
 	if force == "1" || force == "true" || force == "enable" {
 		return true
 	}
-	store := strings.ToLower(strings.TrimSpace(viper.GetString("CTX_STORE")))
+	store := strings.ToLower(getConfigString("CTX_STORE"))
 	return store == "warp"
+}
+
+func shouldEnableLatentPanel() bool {
+	val := strings.ToLower(getConfigString("LATENT_REASONING_ENABLE"))
+	switch val {
+	case "0", "false", "off", "disable", "disabled":
+		return false
+	case "1", "true", "yes", "on", "enable", "enabled":
+		return true
+	case "auto":
+		if addr := getConfigString("LATENT_REASONER_ADDR"); addr != "" {
+			return true
+		}
+		return false
+	}
+	// Fall back to legacy flag
+	if legacy := strings.ToLower(getConfigString("LATENT_REASONER_ENABLED")); legacy == "1" || legacy == "true" {
+		return true
+	}
+	if addr := getConfigString("LATENT_REASONER_ADDR"); addr != "" {
+		return true
+	}
+	// Allow compatibility with USE_LATENT_REASONING env var
+	if compat := strings.ToLower(getConfigString("USE_LATENT_REASONING")); compat == "1" || compat == "true" || compat == "yes" || compat == "on" {
+		return true
+	}
+	return false
+}
+
+func getConfigString(key string) string {
+	if val := strings.TrimSpace(viper.GetString(key)); val != "" {
+		return val
+	}
+	return strings.TrimSpace(os.Getenv(key))
 }

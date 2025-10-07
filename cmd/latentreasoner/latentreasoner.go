@@ -168,6 +168,37 @@ func (l *latentReasoner) addInlineVectors(panel *latent.LatentPanel, vectors []*
 			Turn:      0,
 			Timestamp: time.Now(),
 		}
+		if data := vector.GetMetadata(); len(data) > 0 {
+			if src := strings.TrimSpace(data["source"]); src != "" {
+				meta.Source = src
+			}
+			if scoreStr := strings.TrimSpace(data["score"]); scoreStr != "" {
+				if score, err := strconv.ParseFloat(scoreStr, 32); err == nil {
+					meta.Score = float32(score)
+				}
+			}
+			if confStr := strings.TrimSpace(data["confidence"]); confStr != "" {
+				if conf, err := strconv.ParseFloat(confStr, 32); err == nil {
+					meta.Score = float32(conf)
+				}
+			}
+			if turnStr := strings.TrimSpace(data["turn"]); turnStr != "" {
+				if turn, err := strconv.Atoi(turnStr); err == nil {
+					meta.Turn = turn
+				}
+			}
+			if fallbackStr := strings.TrimSpace(data["fallback_used"]); fallbackStr != "" {
+				switch strings.ToLower(fallbackStr) {
+				case "1", "true", "yes", "y", "on":
+					meta.FallbackUsed = true
+				case "0", "false", "no", "n", "off":
+					meta.FallbackUsed = false
+				}
+			}
+			if detail := strings.TrimSpace(data["fallback_detail"]); detail != "" {
+				meta.FallbackDetail = detail
+			}
+		}
 		if err := panel.Add(vector.Values, meta); err != nil {
 			logging.Logger.Sugar().Warnf("failed to add inline vector: %v", err)
 			continue

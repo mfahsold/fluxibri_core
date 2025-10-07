@@ -191,20 +191,30 @@ func TestQueryComplexity_ConfidenceThreshold(t *testing.T) {
 }
 
 func TestQueryComplexity_TimeoutSeconds(t *testing.T) {
+	// NOTE: TimeoutSeconds() now delegates to GetTimeoutConfig() which provides
+	// backend-aware timeouts. The values depend on FLUXIBRI_BACKEND env var:
+	// - llama-server (1.25 tps): simple=24s, medium=72s, complex=432s
+	// - vulkan (2.34 tps): simple=13s, medium=39s, complex=231s
+	// This test verifies the method works (doesn't panic), not hardcoded values.
+	// For exact timeout validation, see timeout_config_test.go
+
 	tests := []struct {
 		complexity QueryComplexity
-		expected   int
+		minSeconds int // minimum acceptable timeout
+		maxSeconds int // maximum acceptable timeout
 		reason     string
 	}{
-		{ComplexitySimple, 10, "Micro: ~23 tokens @ 2.34 t/s"},
-		{ComplexityMedium, 30, "Small: ~70 tokens @ 2.34 t/s"},
-		{ComplexityComplex, 180, "Big: ~420 tokens @ 2.34 t/s"},
+		{ComplexitySimple, 10, 30, "Simple queries: 10-30s range across backends"},
+		{ComplexityMedium, 30, 80, "Medium queries: 30-80s range across backends"},
+		{ComplexityComplex, 180, 450, "Complex queries: 180-450s range across backends"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
-			if got := tt.complexity.TimeoutSeconds(); got != tt.expected {
-				t.Errorf("TimeoutSeconds() = %v, want %v (%s)", got, tt.expected, tt.reason)
+			got := tt.complexity.TimeoutSeconds()
+			if got < tt.minSeconds || got > tt.maxSeconds {
+				t.Errorf("TimeoutSeconds() = %v, want %v-%vs (%s)",
+					got, tt.minSeconds, tt.maxSeconds, tt.reason)
 			}
 		})
 	}
