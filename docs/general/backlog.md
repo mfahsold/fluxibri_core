@@ -33,6 +33,7 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [ ] **DOC-01** (P1) — Sync `.env` variables with `docs/technical/guides/Environment.md` or auto-generate table. Exit: `make precommit` passes without skipping `check-env-docs`.
 - [x] **TEST-02** (P0) — Inject mock clients into `tui_monitor` so unit tests cover Redis PING + orchestrator Ping flows without live infra.
 - [ ] **QUEUE-03** (P1) — Supervisory reclaim loop using `XPENDING`/`XINFO CONSUMERS`, Prometheus gauges for stalled jobs.
+- [ ] **BUILD-01** (P2) — Smart Development Tagging: Implement hybrid tagging strategy for Docker images (timestamp for uncommitted changes, git hash for clean commits, semver for releases). Exit: Every build gets unique tag without requiring commits, production builds remain reproducible. See research: Docker Best Practices (`:latest` for dev, dated tags), Kubernetes imagePullPolicy, Google Cloud Build ($SHORT_SHA-$BUILD_ID pattern). Current: Using `:latest` for simplicity during active development phase.
 
 ### 5. MVP Demo Readiness
 - [ ] **MVP-01** (P0) — Add an optional voice-to-voice autopilot path (STT → orchestrator request → TTS reply) behind a flag. Exit: kiosk demo can run hands-free with fallback metrics logged.

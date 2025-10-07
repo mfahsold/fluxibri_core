@@ -426,14 +426,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	// Keep TAG stable: only compute if not set by caller (runInstallStack)
+	// Development: Default to :latest for fast iteration without git commits.
+	// Production: Caller sets TAG explicitly (e.g., from CI/CD pipeline).
 	if config.GetEnvDirect("TAG") == "" {
-		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
-			tag := strings.TrimSpace(string(out))
-			if tag == "" {
-				tag = "latest"
-			}
-			env = append(env, "TAG="+tag)
-		}
+		env = append(env, "TAG=latest")
 	}
 	// De‑duplicate environment (ensure our overrides win)
 	c.Env = dedupeEnv(env)
@@ -784,13 +780,12 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	}
 
 	// Compute a single TAG once for this run so build and compose match.
+	// Development: Always use :latest for simplicity and fast iteration.
+	// Production: Set TAG env var explicitly (e.g., TAG=v1.2.3) before build.
 	if config.GetEnvDirect("TAG") == "" {
-		if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
-			tag := strings.TrimSpace(string(out))
-			if tag == "" {
-				tag = "latest"
-			}
-			_ = os.Setenv("TAG", tag)
+		_ = os.Setenv("TAG", "latest")
+		if verbose {
+			logger.Println("[up] Using :latest tag for development (fast iteration)")
 		}
 	}
 
