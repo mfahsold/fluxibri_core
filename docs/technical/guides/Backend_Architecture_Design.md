@@ -1,7 +1,7 @@
 ---
 title: "Backend Architecture Design - Embedding & Latent Space Computing"
 summary: Comprehensive backend architecture for llama.cpp, ONNX Runtime, and Latent Space Computing on ARM64 (Snapdragon X Elite)
-updated: 2025-10-06
+updated: 2025-10-08
 ---
 
 # Backend Architecture Design
@@ -40,7 +40,7 @@ Fluxibri implements a **3-tier backend architecture** optimized for ARM64 (Qualc
 │  │  llama-server (Port: 8081)                           │  │
 │  │  ├─ Native ARM64 binary (third_party/llama.cpp)     │  │
 │  │  ├─ Endpoints: /v1/completions, /v1/embeddings      │  │
-│  │  └─ Model: gemma-3n-E2B-it-Q4_K_M.gguf              │  │
+│  │  └─ Model: mistral-7b-instruct-v0.2.Q4_K_M.gguf     │  │
 │  └──────────────────────────────────────────────────────┘  │
 └────────────┬────────────────────────────────────────────────┘
              │
@@ -120,7 +120,7 @@ llama_server:
   profiles: ["llm", "single"]
   image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
   container_name: llama_server
-  command: ["/llama-server", "-m", "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "--embedding"]
+  command: ["/llama-server", "-m", "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "--embedding"]
   volumes:
     - ${MODEL_CACHE}:/models
     - ../../third_party/llama.cpp/build/arm64/install/bin:/llama-bin
@@ -286,7 +286,7 @@ curl -X POST http://localhost:8125/embed \
 # llama-server embedding
 curl -X POST http://localhost:8081/v1/embeddings \
   -H "Content-Type: application/json" \
-  -d '{"input": "test", "model": "gemma-3n"}'
+  -d '{"input": "test", "model": "mistral-7b"}'
 ```
 
 ### Performance Benchmarks
@@ -367,7 +367,7 @@ EMBED_ONNX_MODEL=${MODEL_CACHE}/embeddings/all-MiniLM-L6-v2-arm64-q8.onnx
 # LLM Service
 FLUXIBRI_BACKEND=llama-server
 LLAMA_SERVER_ENDPOINT=http://localhost:8081
-LLAMA_SERVER_MODEL=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+LLAMA_SERVER_MODEL=/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 
 # Latent Computing
 LATENT_MODEL_PROVIDER=cpu

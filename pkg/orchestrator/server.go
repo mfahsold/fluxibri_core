@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
@@ -40,6 +41,7 @@ import (
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	latentpanelpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
@@ -525,32 +527,68 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 
-	prompt := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{
-		Plan:     plan,
-		Guidance: guidance,
-	})
-
-	jobID := generateID()
-	cascadeRes, err := s.executeWorkerCascade(
-		ctx,
-		jobID,
-		preparedQuery,
-		prompt,
-		complexity,
-		"",
-		"",
-		0,
-		nil,
-		latentAdvice,
-		cascadeHints,
-	)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
+	latentAnswer := ""
+	latentConfidence := 0.0
+	if latentReply != nil {
+		latentAnswer = strings.TrimSpace(latentReply.GetFinalAnswer())
+		latentConfidence = float64(latentReply.GetConfidence())
 	}
 
-	answer := strings.TrimSpace(cascadeRes.AnswerText)
-	if answer == "" {
-		answer = "I'm sorry, I was unable to derive an answer from the available context."
+	acceptLatent := useLatent && latentAnswer != "" && shouldAcceptLatentResult(latentConfidence)
+
+	finalAnswer := ""
+	finalConfidence := 0.0
+	finalTier := ""
+	escalated := false
+	escalationReason := ""
+
+	if acceptLatent {
+		finalAnswer = latentAnswer
+		finalConfidence = latentConfidence
+		finalTier = "latent"
+		logging.Logger.Sugar().Infow("latent answer accepted",
+			"session_id", sessionID,
+			"confidence", finalConfidence,
+			"threshold", latentAcceptanceThreshold(),
+		)
+	} else {
+		prompt := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{
+			Plan:     plan,
+			Guidance: guidance,
+		})
+
+		jobID := generateID()
+		cascadeRes, err := s.executeWorkerCascade(
+			ctx,
+			jobID,
+			preparedQuery,
+			prompt,
+			complexity,
+			"",
+			"",
+			0,
+			nil,
+			latentAdvice,
+			cascadeHints,
+		)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
+		}
+		finalAnswer = strings.TrimSpace(cascadeRes.AnswerText)
+		if finalAnswer == "" {
+			finalAnswer = "I'm sorry, I was unable to derive an answer from the available context."
+		}
+		finalConfidence = cascadeRes.Confidence
+		finalTier = cascadeRes.WorkerTier
+		escalated = cascadeRes.Escalated
+		escalationReason = cascadeRes.EscalationReason
+		if useLatent && latentAnswer != "" {
+			logging.Logger.Sugar().Infow("latent answer superseded by cascade",
+				"session_id", sessionID,
+				"latent_confidence", latentConfidence,
+				"cascade_confidence", finalConfidence,
+			)
+		}
 	}
 
 	logging.Logger.Sugar().Infow("query answered",
@@ -558,13 +596,21 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"complexity", complexity.String(),
 		"use_latent", useLatent,
 		"latent_reason", latentReason,
-		"confidence", cascadeRes.Confidence,
+		"confidence", finalConfidence,
 	)
 
-	s.selfVerify(sessionID, answer, "", complexity.String())
+	s.selfVerify(sessionID, finalAnswer, "", complexity.String())
+
+	if useLatent {
+		tierLabel := finalTier
+		if acceptLatent {
+			tierLabel = "latent"
+		}
+		s.appendLatentAnswer(ctx, sessionID, finalAnswer, finalConfidence, tierLabel, escalationReason, escalated)
+	}
 
 	return &pb.QueryResponse{
-		AnswerText:    answer,
+		AnswerText:    finalAnswer,
 		RetrievedDocs: docs,
 		SessionId:     sessionID,
 	}, nil
@@ -771,10 +817,9 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		}
 	}
 
-	// Calculate confidence thresholds. Default doc threshold is 0 so latent
-	// can be used for reasoning-heavy prompts even with few docs.
-	latentThreshold := getFloatEnv("LATENT_REASONING_THRESHOLD", 0.3)
-	docCountThreshold := getIntEnv("LATENT_REASONING_MIN_DOCS", 0)
+	// Calculate confidence thresholds. Defaults allow latent reasoning for complex prompts even with few docs.
+	latentThreshold := config.LatentReasoningThreshold()
+	docCountThreshold := config.LatentReasoningMinDocs()
 
 	// NEW STRATEGY: Prioritize reasoning over pure math.
 	// Latent space computing excels at multi-step reasoning, not just calculation.
@@ -882,6 +927,14 @@ func buildCascadeHints(reply *latentpb.LatentReply, complexity QueryComplexity) 
 		}
 	}
 	return hints
+}
+
+func latentAcceptanceThreshold() float64 {
+	return config.LatentConfidenceAccept()
+}
+
+func shouldAcceptLatentResult(confidence float64) bool {
+	return confidence >= latentAcceptanceThreshold()
 }
 
 // retrieveDocumentsWithLatent performs document retrieval with latent space enhancements
@@ -1633,6 +1686,107 @@ func (s *Server) selfVerify(sessionID, answer, variant, role string) {
 		return
 	}
 	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
+}
+
+func (s *Server) appendLatentAnswer(ctx context.Context, sessionID, answer string, confidence float64, tier, escalateReason string, escalated bool) {
+	if s == nil || s.LatentConn == nil {
+		return
+	}
+	answer = strings.TrimSpace(answer)
+	if answer == "" || strings.TrimSpace(sessionID) == "" {
+		return
+	}
+	panelClient := latentpanelpb.NewLatentPanelOpsClient(s.LatentConn)
+	exportCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	exportResp, err := panelClient.Export(exportCtx, &latentpanelpb.ExportRequest{
+		SessionId:       sessionID,
+		IncludeMetadata: true,
+	})
+	if err != nil {
+		logging.Logger.Sugar().Debugw("latent panel export failed", "session_id", sessionID, "error", err)
+		return
+	}
+	dim := int(exportResp.GetMetadata().GetDims())
+	if dim <= 0 && len(exportResp.GetVectors()) > 0 {
+		dim = len(exportResp.GetVectors()[0].GetValues())
+	}
+	if dim <= 0 {
+		dim = 256
+	}
+	vector, provider, embedErr := embedAnswerForPanel(answer, dim)
+	if len(vector) != dim {
+		logging.Logger.Sugar().Debugw("latent answer vector dimension mismatch", "session_id", sessionID, "expected", dim, "actual", len(vector))
+		return
+	}
+	metadata := map[string]string{
+		"source":     "answer",
+		"score":      fmt.Sprintf("%.4f", confidence),
+		"confidence": fmt.Sprintf("%.4f", confidence),
+		"tier":       tier,
+		"embedder":   provider,
+	}
+	if escalated {
+		metadata["fallback_used"] = "1"
+	}
+	if escalateReason != "" {
+		metadata["fallback_detail"] = escalateReason
+	}
+	if embedErr != nil {
+		metadata["embed_error"] = embedErr.Error()
+	}
+	buildCtx, cancelBuild := context.WithTimeout(ctx, 2*time.Second)
+	defer cancelBuild()
+	_, err = panelClient.BuildPanel(buildCtx, &latentpanelpb.BuildPanelRequest{
+		SessionId: sessionID,
+		Mode:      latentpanelpb.BuildMode_BUILD_MODE_APPEND,
+		Vectors: []*latentpanelpb.Vector{
+			{
+				Values:   vector,
+				Metadata: metadata,
+			},
+		},
+	})
+	if err != nil {
+		logging.Logger.Sugar().Debugw("latent answer append failed", "session_id", sessionID, "error", err)
+	}
+}
+
+func embedAnswerForPanel(answer string, dim int) ([]float32, string, error) {
+	if dim <= 0 {
+		dim = 256
+	}
+	embedder, err := embedding.SelectEmbedder()
+	if err != nil {
+		return latent.SimpleTextEmbedding(answer, dim), "simple", err
+	}
+	if embedder != nil && embedder.Embed != nil {
+		vec64, embedErr := embedder.Embed(answer)
+		if embedErr == nil && len(vec64) > 0 {
+			converted := make([]float32, len(vec64))
+			for i, v := range vec64 {
+				converted[i] = float32(v)
+			}
+			if len(converted) != dim {
+				projected, projErr := latent.ProjectVectors([][]float32{converted}, dim)
+				if projErr == nil && len(projected) == 1 && len(projected[0]) == dim {
+					converted = projected[0]
+				} else {
+					return latent.SimpleTextEmbedding(answer, dim), "simple", projErr
+				}
+			}
+			if len(converted) > dim {
+				converted = converted[:dim]
+			} else if len(converted) < dim {
+				padded := make([]float32, dim)
+				copy(padded, converted)
+				converted = padded
+			}
+			return converted, "embedder", nil
+		}
+		return latent.SimpleTextEmbedding(answer, dim), "simple", embedErr
+	}
+	return latent.SimpleTextEmbedding(answer, dim), "simple", nil
 }
 
 // applyLatentEvidenceGating applies latent space evidence gating to filter documents

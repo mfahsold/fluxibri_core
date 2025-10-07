@@ -19,6 +19,7 @@ import (
 
 	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/spf13/viper"
@@ -26,7 +27,6 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
@@ -166,8 +166,12 @@ func connectFetcher(addr string) error {
 	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	creds, err := grpcutil.ClientTransportCredentials(addr)
+	if err != nil {
+		return err
+	}
 	conn, err := grpc.DialContext(ctx, addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(creds),
 		grpc.WithKeepaliveParams(keep),
 	)
 	if err != nil {

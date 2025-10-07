@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 # Environment Variable Reference
@@ -49,14 +49,22 @@ REDIS_SENTINEL_ADDRS=localhost:26379,localhost:26380
 
 ```bash
 # Primary Models
-BIG_MODEL_PATH=${MODEL_CACHE}/llama-2-13b-chat.Q4_K_M.gguf
-SMALL_MODEL_PATH=${MODEL_CACHE}/llama-2-7b-chat.Q4_K_M.gguf
-MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-e2b-it.Q4_K_M.gguf
+MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
+BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
 
 # Model Repositories (Hugging Face)
-BIG_MODEL_REPO=TheBloke/Llama-2-13B-chat-GGUF
-SMALL_MODEL_REPO=TheBloke/Llama-2-7B-chat-GGUF
-MICRO_MODEL_REPO=google/gemma-3n-e2b-it
+MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
+BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+LLAMA31_MODEL_REPO=bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
+QWEN25_MODEL_REPO=bartowski/Qwen2.5-7B-Instruct-GGUF
+CODER_MODEL_REPO=bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
+CODER_ALT_MODEL_REPO=TheBloke/deepseek-coder-6.7B-instruct-GGUF
 
 # Embedding Model
 EMBEDDING_MODEL_PATH=${MODEL_CACHE}/bge-small-en-v1.5-q8_0.gguf

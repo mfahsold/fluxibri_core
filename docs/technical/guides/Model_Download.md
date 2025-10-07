@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: This guide has been consolidated into the Model Management Guide.
-updated: 2025-10-01
+updated: 2025-10-08
 ---
 
 # Model Download → Model Management Guide
@@ -123,7 +123,7 @@ without sourcing `.env` manually.
 
 ```bash
 MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
-SMALL_MODEL_PATH=$MODEL_CACHE/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
+SMALL_MODEL_PATH=$MODEL_CACHE/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
 ```
 Once the share is mounted each worker reads the same file.
 
@@ -262,23 +262,22 @@ manually with a longer timeout:
 mkdir -p "$MODEL_CACHE"
 curl -L -m 600 \
   -H "Authorization: Bearer $HF_TOKEN" \
-  "https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/resolve/main/gemma-3n-E2B-it-Q4_K_M.gguf" \
-  -o "$MODEL_CACHE/gemma-3n-E2B-it-Q4_K_M.gguf"
+  "https://huggingface.co/lm-kit/phi-3.5-mini-3.8b-instruct-gguf/resolve/main/Phi-3.5-mini-Instruct-Q4_K_M.gguf" \
+  -o "$MODEL_CACHE/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
 ```
 
 Or install `hf_transfer` for a resumable fetch:
 
 ```bash
 pip install hf_transfer
-hf_transfer download unsloth/gemma-3n-E2B-it-GGUF --revision main --local-dir "$MODEL_CACHE"
+hf_transfer download lm-kit/phi-3.5-mini-3.8b-instruct-gguf --revision main --local-dir "$MODEL_CACHE"
 ```
 
 The Hugging Face CLI also supports a custom timeout:
 
 ```bash
 export HF_HUB_DOWNLOAD_TIMEOUT=300
-huggingface-cli download unsloth/gemma-3n-E2B-it-GGUF --filename gemma-3n-E2B-it-Q4_K_M.gguf
+huggingface-cli download lm-kit/phi-3.5-mini-3.8b-instruct-gguf --filename Phi-3.5-mini-Instruct-Q4_K_M.gguf
 ```
 
 Takeaway: increase the timeout or use `hf_transfer` when network hiccups interrupt large model downloads.
-

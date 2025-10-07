@@ -1,7 +1,7 @@
 
 # Multi-Backend Orchestrator: Design & Implementation Plan
 
-**Status:** Proposed | **Owner:** KI-Copilot | **Updated:** 2025-10-04
+**Status:** Proposed | **Owner:** KI-Copilot | **Updated:** 2025-10-08
 
 ## 1. Executive Summary
 
@@ -114,10 +114,10 @@ backends:
     hardware: "cpu"
     energy_profile: "low"
     supported_architectures:
-      - "gemma"
-      - "llama2"
+      - "mistral"
+      - "llama3"
     models:
-      - "gemma-3n-E2B-it-Q3_K_M.gguf"
+      - "mistral-7b-instruct-v0.2.Q4_K_M.gguf"
 
   - name: "vllm_gpu_fast"
     type: "vllm"

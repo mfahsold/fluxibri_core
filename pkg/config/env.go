@@ -540,6 +540,8 @@ var defaults = map[string]string{
 	"GRPC_KEEPALIVE_TIME_SEC":           "300",
 	"GRPC_KEEPALIVE_TIMEOUT_SEC":        "20",
 	"NODE_TTL_SEC":                      "90",
+	"LATENT_REASONING_ENABLE":           "1",
+	"LATENT_REASONER_ADDR":              "localhost:9105",
 	"POWER_BUDGET":                      "0",
 	"WEB_RESEARCH_ENABLED":              "0",
 	"WEB_RESEARCH_PROVIDER_PRIORITY":    "brave,searxng",

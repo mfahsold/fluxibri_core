@@ -79,8 +79,12 @@ func Load() {
 
 	// Latent Reasoner (experimental)
 	viper.SetDefault("LATENT_REASONER_ENABLED", false)
+	viper.SetDefault("LATENT_REASONING_ENABLE", "1")
 	viper.SetDefault("LATENT_REASONER_ADDR", "localhost:9105")
 	viper.SetDefault("LATENT_REASONER_ENDPOINT", "http://localhost:5001/reason")
+	viper.SetDefault("LATENT_CONFIDENCE_ACCEPT", 0.78)
+	viper.SetDefault("LATENT_REASONING_THRESHOLD", 0.3)
+	viper.SetDefault("LATENT_REASONING_MIN_DOCS", 0)
 
 	// LLM Backend endpoints (avoid hardcoding in service code)
 	viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081")
@@ -411,6 +415,44 @@ func LatentReasonerAddr() string {
 		return "localhost:9105"
 	}
 	return addr
+}
+
+const (
+	defaultLatentConfidenceAccept   = 0.78
+	defaultLatentReasoningThreshold = 0.3
+)
+
+// LatentConfidenceAccept returns the minimum confidence required to accept a latent answer without escalating.
+func LatentConfidenceAccept() float64 {
+	value := GetFloatWithFallback("LATENT_CONFIDENCE_ACCEPT", defaultLatentConfidenceAccept)
+	if value <= 0 {
+		return defaultLatentConfidenceAccept
+	}
+	if value > 1 {
+		return 1
+	}
+	return value
+}
+
+// LatentReasoningThreshold returns the heuristic score threshold for enabling latent reasoning.
+func LatentReasoningThreshold() float64 {
+	value := GetFloatWithFallback("LATENT_REASONING_THRESHOLD", defaultLatentReasoningThreshold)
+	if value < 0 {
+		return defaultLatentReasoningThreshold
+	}
+	if value > 1 {
+		return 1
+	}
+	return value
+}
+
+// LatentReasoningMinDocs returns the minimum retrieved document count before latent reasoning is considered.
+func LatentReasoningMinDocs() int {
+	value := GetIntWithFallback("LATENT_REASONING_MIN_DOCS", 0)
+	if value < 0 {
+		return 0
+	}
+	return value
 }
 
 // WebResearchProviderPriority returns the sanitized provider order derived from the environment.

@@ -692,18 +692,7 @@ func getIntEnv(key string, def int) int {
 }
 
 func getFloatEnv(key string, def float64) float64 {
-	if viper.IsSet(key) {
-		if f := viper.GetFloat64(key); f != 0 {
-			return f
-		}
-		// Try parsing string as float
-		if v := strings.TrimSpace(viper.GetString(key)); v != "" {
-			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-				return parsed
-			}
-		}
-	}
-	return def
+	return config.GetFloatWithFallback(key, def)
 }
 
 // logBootBar prints a simple green boot progress bar to the console logs.

@@ -1,7 +1,7 @@
 ---
 title: "Quickstart Installation Guide"
 summary: Automated setup instructions for Fluxibri Quickstart, including dependency installation.
-updated: 2025-09-30
+updated: 2025-10-08
 ---
 
 # Quickstart Installation Guide
@@ -267,8 +267,8 @@ Die Standard-Modelle werden automatisch konfiguriert:
 ```bash
 # In .env:
 MODEL_CACHE="$HOME/fluxibri-models"
-SMALL_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
+SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
+MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
 ```
 
 ### Worker-Retries & Dead-Letter-Queue

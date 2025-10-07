@@ -1,7 +1,7 @@
 ---
 title: "ARM64 Quick Start Card"
 summary: One-page reference for running Fluxibri on ARM64 systems
-updated: 2025-10-06
+updated: 2025-10-08
 ---
 
 # 🚀 Fluxibri ARM64 Quick Start
@@ -24,7 +24,7 @@ cd third_party/llama.cpp/build/arm64
 
 # Start in background
 nohup ./bin/llama-server \
-  -m ~/fluxibri-models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf \
+  -m ~/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \
   --host 0.0.0.0 \
   --port 8081 \
   --ctx-size 4096 \

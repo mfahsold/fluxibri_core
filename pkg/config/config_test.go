@@ -5,6 +5,7 @@
 package config
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -153,6 +154,89 @@ func TestNodeRegistryBackendEnv(t *testing.T) {
 	Load()
 	if NodeRegistryBackend() != "redis" {
 		t.Fatalf("expected backend redis, got %s", NodeRegistryBackend())
+	}
+}
+
+func TestLatentConfidenceAcceptDefaultAndOverride(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LatentConfidenceAccept(); math.Abs(got-0.78) > 1e-6 {
+		t.Fatalf("expected default 0.78, got %.4f", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_CONFIDENCE_ACCEPT", "0.66")
+	Load()
+	if got := LatentConfidenceAccept(); math.Abs(got-0.66) > 1e-6 {
+		t.Fatalf("expected override 0.66, got %.4f", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_CONFIDENCE_ACCEPT", "-1")
+	Load()
+	if got := LatentConfidenceAccept(); math.Abs(got-0.78) > 1e-6 {
+		t.Fatalf("expected clamp to default 0.78 on negative input, got %.4f", got)
+	}
+}
+
+func TestLatentReasoningThresholdClamp(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LatentReasoningThreshold(); math.Abs(got-0.3) > 1e-6 {
+		t.Fatalf("expected default 0.3, got %.4f", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_THRESHOLD", "0.9")
+	Load()
+	if got := LatentReasoningThreshold(); math.Abs(got-0.9) > 1e-6 {
+		t.Fatalf("expected override 0.9, got %.4f", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_THRESHOLD", "2.0")
+	Load()
+	if got := LatentReasoningThreshold(); got != 1.0 {
+		t.Fatalf("expected clamp to 1.0, got %.4f", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_THRESHOLD", "-0.2")
+	Load()
+	if got := LatentReasoningThreshold(); math.Abs(got-0.3) > 1e-6 {
+		t.Fatalf("expected clamp to default 0.3 on negative input, got %.4f", got)
+	}
+}
+
+func TestLatentReasoningMinDocsClamp(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LatentReasoningMinDocs(); got != 0 {
+		t.Fatalf("expected default 0, got %d", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_MIN_DOCS", "5")
+	Load()
+	if got := LatentReasoningMinDocs(); got != 5 {
+		t.Fatalf("expected override 5, got %d", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_MIN_DOCS", "-3")
+	Load()
+	if got := LatentReasoningMinDocs(); got != 0 {
+		t.Fatalf("expected clamp to 0 for negative input, got %d", got)
 	}
 }
 

@@ -1,5 +1,12 @@
 ---
-title: "Repo Agent Guidelines"
+title: "Repo ## Required Workflow
+
+- Tests: For code changes, run the full suite locally. Use `make test` when CGO/llama is available, or `make test-quick` for docs‑only or nocgo validation.
+  - **Global Test Infrastructure**: When writing tests that use Redis/miniredis, database connections, or other expensive resources, use the `TestMain` pattern with shared fixtures. See `docs/technical/guides/Global_Test_Infrastructure.md` for the canonical pattern. Example: `pkg/orchestrator/server_test.go` achieved 6000× speedup by migrating to shared miniredis instance.
+  - **Test Isolation**: Use `cleanRedisForTest(t, keys...)` helper to clean state between tests. Use `t.TempDir()` for directories, `t.Cleanup()` for resources, `t.Setenv()` for environment variables.
+  - **Migration Rule**: Tests with `miniredis.RunT(t)` should migrate to global `TestMain` unless testing connection/initialization logic (e.g., `TestNewServer`).
+- Pre‑commit: Run `make precommit` (or `pre-commit run --all-files`) before committing. The `check-front-matter` hook validates Markdown and skips gracefully when no Markdown files are staged.
+- Static checks: Prefer `make static` for vet + staticcheck; it skips CGO‑gated packages if llama isn't present. Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog)
 updated: 2025-10-07
 ---

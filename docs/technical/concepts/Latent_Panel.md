@@ -257,6 +257,13 @@ related := resp.GetNeighbors()
 - Läuft komplett auf CPU (~100 µs für ≤64 Vektoren) und nutzt die bestehende Brute-Force-KNN-Pipeline.
 - Praktisch für Fragen wie „X verhält sich zu Y wie A zu ?“ oder um latente Transformationen (z.B. „Entwurf → finale Antwort“) auf neue Inhalte zu übertragen.
 
+### 7. Automatische Antwort-Persistenz
+
+- Nach erfolgreicher Generierung fügt der Orchestrator die finale Antwort als Vektor (`source=answer`) ins Panel ein. So stehen Folgefragen sofort auf latenter Ebene zur Verfügung.
+- Vektorquelle: priorisiert das konfigurierte Embedding-Backend; fällt bei Ausfall auf `SimpleTextEmbedding()` zurück (deterministischer 256-D-Vektor).
+- Metadaten: speichert u.a. `confidence`, `tier` und ob eine Eskalation zum größeren Modell stattfand, damit Analyse-Tools den latentem Verlauf nachvollziehen können.
+- Akzeptanzschwelle: `LATENT_CONFIDENCE_ACCEPT` (Standard 0.78) entscheidet, ob die latente Antwort direkt ausgeliefert oder ein Worker-Cascade für weitere Verfeinerung gestartet wird.
+
 ---
 
 ## Data Flow

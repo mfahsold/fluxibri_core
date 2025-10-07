@@ -3,17 +3,13 @@ package orchestrator
 import (
 	"encoding/json"
 	"testing"
-
-	miniredis "github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 )
 
 func TestPromptTunerSelectExploresVariants(t *testing.T) {
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	// Use global test infrastructure
+	cleanRedisForTest(t, "prompt:*")
 
-	tuner := newPromptTuner(client)
+	tuner := newPromptTuner(testRedisClient)
 	tuner.epsilon = 0
 
 	v1 := tuner.Select("chat")
@@ -35,16 +31,15 @@ func TestPromptTunerSelectExploresVariants(t *testing.T) {
 }
 
 func TestPromptTunerPersistsStats(t *testing.T) {
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	// Use global test infrastructure - clean BEFORE creating tuner to prevent loadState() pollution
+	cleanRedisForTest(t, "prompt:*")
 
-	tuner := newPromptTuner(client)
+	tuner := newPromptTuner(testRedisClient)
 	tuner.epsilon = 0
 	tuner.Record("chat", "cot", promptFeedback{Docs: 4, Tokens: 120})
 
 	key := scoreKey("chat", "cot")
-	raw, err := mr.Get(key)
+	raw, err := testMiniredis.Get(key)
 	if err != nil {
 		t.Fatalf("expected stats in redis: %v", err)
 	}
@@ -56,7 +51,7 @@ func TestPromptTunerPersistsStats(t *testing.T) {
 		t.Fatalf("unexpected persisted stats: %+v", stored)
 	}
 
-	tuner2 := newPromptTuner(client)
+	tuner2 := newPromptTuner(testRedisClient)
 	tuner2.epsilon = 0
 	stats := tuner2.stats[key]
 	if stats == nil || stats.Trials != stored.Trials {
@@ -65,11 +60,10 @@ func TestPromptTunerPersistsStats(t *testing.T) {
 }
 
 func TestPromptTunerSelectChoosesBestScore(t *testing.T) {
-	mr := miniredis.RunT(t)
-	defer mr.Close()
-	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	// Use global test infrastructure
+	cleanRedisForTest(t, "prompt:*")
 
-	tuner := newPromptTuner(client)
+	tuner := newPromptTuner(testRedisClient)
 	tuner.epsilon = 0
 
 	role := "chat"

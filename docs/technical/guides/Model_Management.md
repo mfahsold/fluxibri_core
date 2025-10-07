@@ -1,7 +1,7 @@
 ---
 title: "Model Management Guide"
 summary: Complete guide for downloading, configuring, and managing LLM models in Fluxibri
-updated: 2025-10-01
+updated: 2025-10-08
 ---
 
 # Model Management Guide
@@ -25,19 +25,26 @@ Fluxibri relies on open-source models optimized for local workloads. The system 
 
 | Model | Parameters | Context Length | License | Use Case |
 |-------|-----------|---------------|---------|----------|
-| Gemma-3n E2B‑1.1B Chat | 1.1B | 4K | Apache 2.0 | Micro worker: Sub‑1 GB quantised build for quick tests |
-| Phi‑1.5 | 1.3B | 4K | MIT | Small worker: Decent reasoning with minimal footprint |
-| Mistral‑7B Instruct v0.2 | 7B | 8K | Apache 2.0 | Big worker: Balanced quality and performance |
-| MiniLM‑L6‑v2 | 33M | — | Apache 2.0 | Context builder: 384‑dimensional sentence embeddings |
+| TinyLlama‑1.1B Chat | 1.1B | 2K | Apache 2.0 | Micro worker: lightning-fast sanity checks and pipeline smoke tests |
+| Phi‑3.5-mini-Instruct | 3.8B | 8K | MIT | Small worker: compact general-purpose assistant for laptops |
+| Mistral‑7B Instruct v0.2 | 7B | 8K | Apache 2.0 | Big worker & llama-server default: balanced latency vs. quality |
+| Meta-Llama‑3.1‑8B Instruct | 8B | 128K | Llama 3 Community | Quality benchmarking and extended context experiments |
+| Qwen2.5‑7B Instruct | 7B | 32K | Apache 2.0 | Multilingual assistant with 32K context (German, English, more) |
+| Qwen2.5-Coder‑7B Instruct | 7B | 32K | Apache 2.0 | Coding-focused reasoning for refactors and codegen |
+| DeepSeek-Coder‑6.7B Instruct | 6.7B | 16K | MIT | Alternative coding assistant with different style/biases |
+| MiniLM‑L6‑v2 | 33M | — | Apache 2.0 | Context builder: 384-dimensional sentence embeddings |
 
 ### Worker Tier Assignment
 
-- **Micro worker**: Gemma-3n E2B (1.1B) - Default for minimal resource usage
-- **Small worker**: Phi‑1.5 (1.3B) - Balance of speed and capability
-- **Big worker**: Mistral‑7B (7B) - Full-featured inference
+- **Micro worker**: TinyLlama‑1.1B Chat – default for quick smoke tests and latency probes
+- **Small worker**: Phi‑3.5-mini-Instruct – compact assistant for CPU-first laptops
+- **Big worker / llama-server**: Mistral‑7B Instruct v0.2 – general-purpose production baseline
+- **Extended / benchmarking**: Meta-Llama‑3.1‑8B Instruct – evaluates long-context and quality improvements
+- **Multilingual**: Qwen2.5‑7B Instruct – 32K context with strong German/English coverage
+- **Coding**: Qwen2.5-Coder‑7B + DeepSeek-Coder‑6.7B – complementary reasoning styles for code work
 - **Context builder**: MiniLM‑L6‑v2 (33M) - Fast embeddings
 
-Weights for Gemma come from `unsloth/gemma-3n-E2B-it-GGUF`. Gemma-3n replaced TinyLlama as the standard micro model after the 2026 refactor.
+Weights are sourced from curated GGUF conversions on Hugging Face. `.env.example` ships with ready-to-use repositories for TinyLlama, Phi‑3.5, Mistral‑7B, Meta-Llama‑3.1‑8B, Qwen2.5 (assistant + coder), DeepSeek-Coder‑6.7B, and Gemma‑2‑9B.
 
 **Takeaway**: With these sizes you can host a full stack on commodity hardware.
 
@@ -142,14 +149,23 @@ Models are configured through environment variables in `.env` or `.env.local`.
 MODEL_CACHE="$HOME/fluxibri-models"
 
 # Model repositories (Hugging Face format)
-SMALL_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-# BIG_MODEL_REPO=mistralai/Mistral-7B-Instruct-v0.2  # Uncomment when needed
+MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
+BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+# Optional extras shipped in .env.example
+LLAMA31_MODEL_REPO=bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
+QWEN25_MODEL_REPO=bartowski/Qwen2.5-7B-Instruct-GGUF
+CODER_MODEL_REPO=bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
+CODER_ALT_MODEL_REPO=TheBloke/deepseek-coder-6.7B-instruct-GGUF
 
 # Model file paths (auto-populated by download)
-SMALL_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it-Q4_K_M.gguf
-MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it-Q4_K_M.gguf
-# BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2-Q4_K_M.gguf
+MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
+BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+# LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+# QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+# CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+# CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
 ```
 
 ### Path Aliases
@@ -157,9 +173,14 @@ MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it-Q4_K_M.gguf
 For compatibility, Fluxibri supports path aliases:
 
 ```bash
-# Aliases for common models
-PHI3_PATH=${SMALL_MODEL_PATH}      # Alias for small model
-MISTRAL_PATH=${BIG_MODEL_PATH}     # Alias for big model
+# Aliases for common models (keeps backwards-compat variable names)
+MICRO_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat
+PHI3_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct
+MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2
+LLAMA31_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct
+QWEN25_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct
+QWEN25_CODER_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct
+DEEPSEEK_CODER_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct
 ```
 
 ### Advanced Configuration

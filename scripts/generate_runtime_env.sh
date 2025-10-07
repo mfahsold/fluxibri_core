@@ -55,6 +55,8 @@ CRITICAL_VARS=(
     "RERANK_PROVIDER"
     "RERANK_ENABLE"
     "CTX_TOP_K"
+    "LATENT_REASONING_ENABLE"
+    "LATENT_REASONER_ADDR"
     "WARP_REFINEMENT_MODE"
     "WARP_Y_INDEX_NPROBE"
     "WARP_REFINEMENT_DIM"
@@ -76,6 +78,34 @@ for var in "${CRITICAL_VARS[@]}"; do
         echo "$var=${!var}" >> "$RUNTIME_ENV_FILE"
     fi
 done
+
+# Map TLS-related paths into the container cert volume.
+declare -A TLS_VARS=(
+    ["GRPC_CERT_FILE"]="orchestrator.crt"
+    ["GRPC_KEY_FILE"]="orchestrator.key"
+    ["GRPC_CA_FILE"]="ca.crt"
+    ["TLS_CERT"]="worker.crt"
+    ["TLS_KEY"]="worker.key"
+    ["CA_CERT"]="ca.crt"
+)
+
+have_tls=0
+for var in "${!TLS_VARS[@]}"; do
+    value="${!var:-}"
+    if [ -n "$value" ]; then
+        have_tls=1
+        base="$(basename "${value/#\~/$HOME}")"
+        if [ -z "$base" ] || [ "$base" = "." ]; then
+            base="${TLS_VARS[$var]}"
+        fi
+        echo "$var=/app/certs/$base" >> "$RUNTIME_ENV_FILE"
+    fi
+done
+
+if [ "$have_tls" -eq 0 ]; then
+    echo "# WORKER_INSECURE fallback enabled (no TLS bundle detected)" >> "$RUNTIME_ENV_FILE"
+    echo "WORKER_INSECURE=1" >> "$RUNTIME_ENV_FILE"
+fi
 
 echo "✅ Generated $RUNTIME_ENV_FILE ($(wc -l < "$RUNTIME_ENV_FILE") lines)"
 echo ""

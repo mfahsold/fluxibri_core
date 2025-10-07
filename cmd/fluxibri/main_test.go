@@ -52,6 +52,8 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 
 	t.Setenv("FLUXIBRI_BACKEND", "llama")
 	t.Setenv("CTX_STORE", "redissearch")
+	t.Setenv("LATENT_REASONING_ENABLE", "1")
+	t.Setenv("LATENT_REASONER_ADDR", "localhost:9105")
 	for _, key := range binaryEnvKeys {
 		t.Setenv(key, os.Getenv(key))
 	}
@@ -86,6 +88,7 @@ func TestBuildOrRunBinaryReusesExistingWhenFresh(t *testing.T) {
 	joined := strings.Join(calls, "\n")
 	require.Contains(t, joined, "go list -json")
 	require.Contains(t, joined, "-tags=llama")
+	require.Contains(t, joined, "latentpb")
 	require.NotContains(t, joined, "go build")
 }
 
@@ -102,6 +105,8 @@ func TestBuildOrRunBinaryBuildsWhenStale(t *testing.T) {
 	t.Setenv("WARP_CORE_DISABLE", "")
 	t.Setenv("WARP_CORE_FORCE", "")
 	t.Setenv("VOICE_WEBRTC_ENABLED", "0")
+	t.Setenv("LATENT_REASONING_ENABLE", "1")
+	t.Setenv("LATENT_REASONER_ADDR", "localhost:9105")
 
 	require.NoError(t, os.MkdirAll("build", 0o755))
 	binPath := filepath.Join("build", "orchestrator")

@@ -84,6 +84,34 @@ func TestGetIntWithFallback(t *testing.T) {
 	}
 }
 
+func TestGetFloatWithFallback(t *testing.T) {
+	viper.Reset()
+	defer viper.Reset()
+
+	// Fallback when key not set
+	if got := GetFloatWithFallback("MISSING_FLOAT", 1.25); got != 1.25 {
+		t.Errorf("expected fallback 1.25, got %.2f", got)
+	}
+
+	// Numeric value
+	viper.Set("FLOAT_KEY", 3.5)
+	if got := GetFloatWithFallback("FLOAT_KEY", 1.0); got != 3.5 {
+		t.Errorf("expected 3.5, got %.2f", got)
+	}
+
+	// String value
+	viper.Set("FLOAT_STRING", "2.75")
+	if got := GetFloatWithFallback("FLOAT_STRING", 1.0); got != 2.75 {
+		t.Errorf("expected 2.75, got %.2f", got)
+	}
+
+	// Invalid value returns fallback
+	viper.Set("FLOAT_INVALID", "not-a-float")
+	if got := GetFloatWithFallback("FLOAT_INVALID", 0.5); got != 0.5 {
+		t.Errorf("expected fallback 0.5 for invalid float, got %.2f", got)
+	}
+}
+
 func TestGetBoolWithFallback(t *testing.T) {
 	viper.Reset()
 	defer viper.Reset()

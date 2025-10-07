@@ -179,7 +179,7 @@ func (s *latentReasonerService) embedTextToDim(text string, dim int) []float32 {
 		}
 	}
 
-	return textToSimpleEmbedding(trimmed, dim)
+	return latent.SimpleTextEmbedding(trimmed, dim)
 }
 
 func (s *latentReasonerService) embedBatchToDim(texts []string, dim int) [][]float32 {
@@ -321,7 +321,7 @@ func (s *latentReasonerService) runLatentMode(
 		runnerInput = append(runnerInput, qVec)
 	}
 	if len(runnerInput) == 0 {
-		runnerInput = append(runnerInput, textToSimpleEmbedding(cleanQuery, panelDim))
+		runnerInput = append(runnerInput, latent.SimpleTextEmbedding(cleanQuery, panelDim))
 	}
 
 	var (
@@ -413,7 +413,7 @@ func (s *latentReasonerService) runLatentMode(
 		latentTrace = s.embedTextToDim(cleanQuery, panelDim)
 	}
 	if len(latentTrace) == 0 {
-		latentTrace = textToSimpleEmbedding(cleanQuery, panelDim)
+		latentTrace = latent.SimpleTextEmbedding(cleanQuery, panelDim)
 	}
 
 	if len(concepts) == 0 {
@@ -546,7 +546,7 @@ func (s *latentReasonerService) persistTurnArtifacts(sessionID string, panel *la
 	if answer := strings.TrimSpace(reply.GetFinalAnswer()); answer != "" {
 		answerVec := s.embedTextToDim(answer, panel.VectorDim)
 		if len(answerVec) != panel.VectorDim {
-			answerVec = textToSimpleEmbedding(answer, panel.VectorDim)
+			answerVec = latent.SimpleTextEmbedding(answer, panel.VectorDim)
 		}
 		score := reply.GetConfidence()
 		if score <= 0 {
@@ -1190,32 +1190,6 @@ func compressEmbeddings(embeds []float32, targetDim int) []float32 {
 	return compressed
 }
 
-func textToSimpleEmbedding(text string, dim int) []float32 {
-	// Very simple text→embedding (production would use real embeddings)
-	embed := make([]float32, dim)
-	for i, c := range text {
-		if i >= dim {
-			break
-		}
-		embed[i] = float32(c) / 255.0
-	}
-
-	// Normalize
-	norm := float32(0)
-	for _, v := range embed {
-		norm += v * v
-	}
-	norm = float32(math.Sqrt(float64(norm)))
-
-	if norm > 0 {
-		for i := range embed {
-			embed[i] /= norm
-		}
-	}
-
-	return embed
-}
-
 func evolveLatentTrace(initialEmbed []float32, steps int) []float32 {
 	// Simulate latent trajectory evolution (simplified)
 	traceDim := 128
@@ -1787,7 +1761,7 @@ func (s *latentReasonerService) rankContexts(query string, contexts []string, pa
 		dim = panel.VectorDim
 	}
 
-	queryVec := textToSimpleEmbedding(query, dim)
+	queryVec := latent.SimpleTextEmbedding(query, dim)
 
 	var panelVec []float32
 	if panel != nil && len(panel.Vectors) > 0 {
@@ -1808,7 +1782,7 @@ func (s *latentReasonerService) rankContexts(query string, contexts []string, pa
 			continue
 		}
 
-		ctxVec := textToSimpleEmbedding(snippet, dim)
+		ctxVec := latent.SimpleTextEmbedding(snippet, dim)
 		score := cosineSimilarity(queryVec, ctxVec)
 		if len(panelVec) == dim {
 			score = score*0.7 + cosineSimilarity(panelVec, ctxVec)*0.3
