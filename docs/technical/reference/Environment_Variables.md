@@ -113,23 +113,23 @@ WARP_PCA_COMPONENTS=8              # Number of PCA components (3=fastest, 8=bala
 # IVF Index Configuration (NEW: for coarse search)
 WARP_IVF_ENABLED=true              # Enable IVF index for >10k vectors (100× speedup)
 WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
-WARP_Y_INDEX_NLIST=4096            # Number of clusters for quantized index (auto: 4×√N for better recall)
-WARP_Y_INDEX_NPROBE=512            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
+WARP_Y_INDEX_NLIST=400             # Number of clusters for quantized index (tuned for mid-size corpora)
+WARP_Y_INDEX_NPROBE=400            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
 WARP_Y_INDEX_MAX_ERROR=1024        # Learned index positional error bound (ε). Lower = tighter anchor spacing.
 WARP_Y_INDEX_WINDOW=2048           # Learned index base window span before widening (controls scan radius).
 
 # Candidate Pool Configuration (NEW: for recall optimization)
-WARP_CANDIDATE_MULTIPLIER=5        # Base IVF fan-out (increases candidate set for better recall)
-WARP_CANDIDATE_INFLATE=10          # Candidate inflation factor for hierarchical search (default: 10, was 3)
+WARP_CANDIDATE_MULTIPLIER=25       # Base IVF fan-out (tuned for high recall in ANN benchmarks)
+WARP_CANDIDATE_INFLATE=16          # Candidate inflation factor for hierarchical search (higher = more fallback headroom)
 
 # Multi-Stage Refinement (NEW: PQ + Vector refinement)
-WARP_REFINEMENT_MODE=pq_then_ycbr  # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
+WARP_REFINEMENT_MODE=ycbr          # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
 WARP_REFINE_ENABLED=true           # Enable GPU-accelerated refinement (requires CUDA)
 WARP_REFINE_THRESHOLD=0.7          # Tau threshold for triggering refinement
 WARP_RAW_VECTORS_ENABLED=false     # Persist full embeddings to enable exact reranking
 
 # PQ (Product Quantization) Refinement (NEW: 8-16 bytes per vector)
-WARP_PQ_ENABLED=1                  # Enable PQ stage (auto-enabled when WARP_REFINER_MODE=pq)
+WARP_PQ_ENABLED=0                  # Disable PQ stage by default (prefer full YCbCr refinement for top recall)
 WARP_PQ_M=16                       # Number of PQ subspaces (M); 16 recommended for 512-D embeddings
 WARP_PQ_K=256                      # Centroids per subspace (K); 256 = 8-bit codebooks
 WARP_PQ_OPQ=0                      # Enable OPQ rotation (set to 1 to reduce quantisation error)

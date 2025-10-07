@@ -8,6 +8,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -42,6 +43,12 @@ func (s *Server) executeWorkerCascade(
 	startTime := time.Now()
 	currentTier := complexity.WorkerTier()
 	confidenceThreshold := complexity.ConfidenceThreshold()
+	normalizeTier := func(t string) string {
+		if t == "" {
+			return "unknown"
+		}
+		return t
+	}
 
 	logging.Logger.Sugar().Infow("🔀 WORKER CASCADE INITIATED",
 		"job_id", jobID,
@@ -85,6 +92,7 @@ func (s *Server) executeWorkerCascade(
 
 	for {
 		attempts++
+		metrics.CascadeAttemptsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 
 		// Build job for current tier
 		j := job{
@@ -144,12 +152,19 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 			// If enqueue fails and we're not at big tier, escalate
 			if currentTier != "big" {
+				nextTier := s.escalateTier(currentTier)
+				metrics.CascadeEscalationsTotal.WithLabelValues(
+					normalizeTier(currentTier),
+					normalizeTier(nextTier),
+					"enqueue_failed",
+				).Inc()
 				escalationReason = fmt.Sprintf("enqueue_failed: %v", err)
-				currentTier = s.escalateTier(currentTier)
+				currentTier = nextTier
 				escalated = true
 				continue
 			}
 
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 			return nil, status.Error(codes.Internal, "cascade enqueue failed")
 		}
 
@@ -160,24 +175,31 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
 		if err != nil {
+			nextTier := s.escalateTier(currentTier)
 			logging.Logger.Sugar().Warnw("worker tier failed",
 				"tier", currentTier,
 				"attempt", attempts,
 				"error", err,
 				"error_type", fmt.Sprintf("%T", err),
 				"will_escalate", currentTier != "big",
-				"next_tier", s.escalateTier(currentTier),
+				"next_tier", nextTier,
 				"elapsed_ms", time.Since(startTime).Milliseconds(),
 			)
 
 			// Timeout or error: escalate if not at big tier
 			if currentTier != "big" {
+				metrics.CascadeEscalationsTotal.WithLabelValues(
+					normalizeTier(currentTier),
+					normalizeTier(nextTier),
+					"worker_error",
+				).Inc()
 				escalationReason = fmt.Sprintf("tier_failed: %v", err)
-				currentTier = s.escalateTier(currentTier)
+				currentTier = nextTier
 				escalated = true
 				continue
 			}
 
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 			return nil, status.Error(codes.DeadlineExceeded, "cascade timeout at big tier")
 		}
 
@@ -186,11 +208,18 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			logging.Logger.Sugar().Errorw("failed to unmarshal job result", "error", err, "job_id", j.JobID)
 			// Handle unmarshal error, maybe escalate
 			if currentTier != "big" {
+				nextTier := s.escalateTier(currentTier)
+				metrics.CascadeEscalationsTotal.WithLabelValues(
+					normalizeTier(currentTier),
+					normalizeTier(nextTier),
+					"result_unmarshal_failed",
+				).Inc()
 				escalationReason = "result_unmarshal_failed"
-				currentTier = s.escalateTier(currentTier)
+				currentTier = nextTier
 				escalated = true
 				continue
 			}
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 			return nil, status.Error(codes.Internal, "failed to process job result")
 		}
 
@@ -260,6 +289,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			})
 
 			// Success! Return result
+			metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 			return &CascadeResult{
 				AnswerText:       result.Output,
 				Confidence:       confidence,
@@ -286,6 +316,11 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
 		partialContext = result.Output // Preserve for context
 		nextTier := s.escalateTier(currentTier)
+		metrics.CascadeEscalationsTotal.WithLabelValues(
+			normalizeTier(currentTier),
+			normalizeTier(nextTier),
+			"low_confidence",
+		).Inc()
 
 		// Publish escalation event for HUD
 		s.publishStatus(ctx, jobID, "CASCADE_ESCALATE", map[string]any{
@@ -304,6 +339,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 				"attempts", attempts,
 				"tier", currentTier,
 			)
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 			return &CascadeResult{
 				AnswerText:       result.Output,
 				Confidence:       confidence,

@@ -88,6 +88,7 @@ These gaps drive the two-track strategy: (a) harden Warp-Core throughput, (b) gr
 - ✅ Document plan (this file) and register dependencies with `AGENTS.md` guidance in mind.  
 - ✅ Auto-prune latent panel when `ErrPanelFull` occurs to avoid silent drops.  
 - ✅ Expose ANN/PQ parameters via Warp-Core config defaults and refresh docs.  
+- ✅ Calibrate ANN parameter overrides using new config path and capture baselines.  
 - 🟡 Add confidence threshold constants with Viper-backed config.  
 - 🟡 Prototype Recall@10 regression harness in `tests/warp_recall_test.go`.  
 - ⏳ Implement Analogize RPC stub and tests.  
@@ -104,9 +105,8 @@ Progress will be tracked in `docs/general/backlog.md` and changelog entries grou
 ## 7. Next Steps
 
 1. Wire pruning helper into panel builder and extend tests (low-hanging fruit – in progress).  
-2. Calibrate ANN parameter overrides using new config path and capture baselines.  
-3. Prepare Perceiver-lite export script validation (`scripts/export_perceiver_onnx.py`) and measure inference latency.  
-4. Design telemetry dashboards covering latency, confidence, panel occupancy, GPU usage.  
-5. Schedule pilot rollout with staged percentages and guardrails for automatic rollback.
+2. Prepare Perceiver-lite export script validation (`scripts/export_perceiver_onnx.py`) and measure inference latency.  
+3. Design telemetry dashboards covering latency, confidence, panel occupancy, GPU usage.  
+4. Schedule pilot rollout with staged percentages and guardrails for automatic rollback.
 
 This blueprint keeps Warp-Core evolution and latent reasoning tightly coordinated, ensuring we deliver measurable latency gains while unlocking the latent-first orchestration path.

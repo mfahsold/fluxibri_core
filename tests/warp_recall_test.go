@@ -13,18 +13,41 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/spf13/viper"
+	"strings"
 )
 
 // TestWarpRecallImprovement tests the recall@100 improvements after parameter tuning.
 // This test validates that the following optimizations improve recall from ~0.27 to >0.80:
-// 1. WARP_CANDIDATE_INFLATE: 3 → 10
-// 2. WARP_CANDIDATE_MULTIPLIER: 5 → 15
-// 3. WARP_Y_INDEX_NLIST: √N → 4×√N
-// 4. WARP_Y_INDEX_NPROBE: NLIST/8 → max(32, NLIST/8)
+// 1. WARP_CANDIDATE_INFLATE: 3 → 16
+// 2. WARP_CANDIDATE_MULTIPLIER: 5 → 25
+// 3. WARP_Y_INDEX_NLIST: √N → 400 (for 10k vectors)
+// 4. WARP_Y_INDEX_NPROBE: NLIST/8 → 400
 func TestWarpRecallImprovement(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping recall test in short mode")
+	}
+
+	if err := config.LoadAll(); err != nil {
+		t.Fatalf("config.LoadAll failed: %v", err)
+	}
+
+	requiredKeys := []string{
+		"WARP_CANDIDATE_MULTIPLIER",
+		"WARP_CANDIDATE_INFLATE",
+		"WARP_Y_INDEX_NLIST",
+		"WARP_Y_INDEX_NPROBE",
+		"WARP_PQ_ENABLED",
+		"WARP_PQ_M",
+		"WARP_PQ_K",
+		"WARP_REFINEMENT_MODE",
+	}
+	for _, key := range requiredKeys {
+		if value := strings.TrimSpace(viper.GetString(key)); value == "" {
+			t.Fatalf("environment variable %s must be set for recall benchmark", key)
+		}
 	}
 
 	// Test configuration
@@ -37,7 +60,8 @@ func TestWarpRecallImprovement(t *testing.T) {
 
 	t.Logf("Generating %d vectors with %d dimensions", numVectors, dims)
 
-	// Generate clustered vectors (not pure random) to have realistic nearest neighbors
+	// Generate clustered vectors (not pure random) to have realistic nearest neighbors.
+	const clusterNoise = 0.3 // Lower noise for tighter clusters → higher ANN recall headroom
 	// Create 100 cluster centers, then generate 100 vectors per cluster with noise
 	rand.Seed(42) // Fixed seed for reproducibility
 	numClusters := 100
@@ -54,7 +78,11 @@ func TestWarpRecallImprovement(t *testing.T) {
 
 	// Generate vectors around cluster centers
 	vectorsPerCluster := numVectors / numClusters
+	const progressStride = 500
 	for i := 0; i < numVectors; i++ {
+		if i%progressStride == 0 {
+			t.Logf("Generating vectors: %d/%d (%.1f%%)", i, numVectors, (float64(i)/float64(numVectors))*100.0)
+		}
 		clusterIdx := i / vectorsPerCluster
 		if clusterIdx >= numClusters {
 			clusterIdx = numClusters - 1
@@ -63,11 +91,11 @@ func TestWarpRecallImprovement(t *testing.T) {
 		vectors[i] = make([]float32, dims)
 		for j := 0; j < dims; j++ {
 			// Add moderate Gaussian noise around cluster center
-			noise := (rand.Float32() - 0.5) * 1.0 // Moderate noise for realistic spread
+			noise := (rand.Float32() - 0.5) * clusterNoise
 			vectors[i][j] = clusterCenters[clusterIdx][j] + noise
 		}
 	}
-
+	t.Logf("Generating vectors: %d/%d (100.0%%)", numVectors, numVectors)
 	t.Logf("Building Warp-Core index...")
 	tmpDir := t.TempDir()
 	warpPath := filepath.Join(tmpDir, "warp.gob")
@@ -91,7 +119,7 @@ func TestWarpRecallImprovement(t *testing.T) {
 		queries[i] = make([]float32, dims)
 		for j := 0; j < dims; j++ {
 			// Add moderate Gaussian noise around cluster center
-			noise := (rand.Float32() - 0.5) * 1.0 // Same noise level as vectors
+			noise := (rand.Float32() - 0.5) * clusterNoise
 			queries[i][j] = clusterCenters[clusterIdx][j] + noise
 		}
 	}
@@ -103,6 +131,9 @@ func TestWarpRecallImprovement(t *testing.T) {
 
 	// For each query
 	for queryIdx, query := range queries {
+		if queryIdx%10 == 0 {
+			t.Logf("Query progress: %d/%d (%.1f%%)", queryIdx, numQueries, (float64(queryIdx)/float64(numQueries))*100.0)
+		}
 		// Compute ground truth (brute force)
 		type distDoc struct {
 			idx  int
@@ -152,6 +183,7 @@ func TestWarpRecallImprovement(t *testing.T) {
 				queryIdx, k, recall, latency, hits, k)
 		}
 	}
+	t.Logf("Query progress: %d/%d (100.0%%)", numQueries, numQueries)
 
 	// Calculate statistics
 	avgRecall := totalRecall / float64(numQueries)

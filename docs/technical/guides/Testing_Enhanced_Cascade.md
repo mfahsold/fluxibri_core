@@ -278,6 +278,46 @@ docker logs orchestrator | grep CASCADE_COMPLETE | jq '{
 - Small: 3x cost per query
 - Big: 10x cost per query
 
+## 📡 Prometheus Metrics
+
+Exported counters/histograms for the cascade and latent steering paths:
+
+- `latent_steering_applied_total{tier="micro|small|big|unknown"}` – count of sessions where steering advice was successfully applied.
+- `latent_steering_gain{tier=...}` – observed gain distribution per tier (check for spikes >0.4 as they often correlate with aggressive steering).
+- `cascade_attempts_total{tier=...}` – every tier attempt counted, useful for spotting workload mix shifts.
+- `cascade_escalations_total{from_tier=...,to_tier=...,reason="enqueue_failed|worker_error|result_unmarshal_failed|low_confidence"}` – track why escalations fire.
+- `cascade_completions_total{tier=...}` / `cascade_failures_total{tier=...}` – success vs failure tally by tier.
+
+Query example:
+
+```bash
+# Escalation breakdown for the last hour
+promtool query instant http://localhost:9090 \
+  'increase(cascade_escalations_total[1h])'
+```
+
+## ✅ Regression Checklist
+
+1. **Unit tests**  
+   ```bash
+   go test ./pkg/orchestrator ./pkg/simpleworker
+   ```
+   - Verifies cascade metrics wiring and steering hooks compile with stubs.
+
+2. **End-to-end smoke**  
+   ```bash
+   ./fluxibri ask "Explain Redis in one sentence"
+   ./fluxibri ask "Summarize the benefits of vector databases for RAG"
+   ./fluxibri ask "Design a distributed caching hierarchy for ML inference"
+   ```
+   - Watch `monitor_cascade.sh` for tier transitions and ensure Prometheus counters advance.
+
+3. **Metrics spot-check**  
+   ```bash
+   curl -s localhost:9090/metrics | grep -E 'latent_steering|cascade_'
+   ```
+   - Confirm the new series exist and increments match the smoke queries.
+
 ## 🐛 Common Issues & Fixes
 
 ### Issue 1: Still getting "context canceled"

@@ -1,9 +1,12 @@
 // Package backend_adapter provides adapters for inference backends.
 // This file implements the adapter for llama.cpp (existing worker integration).
 //
-// NOTE: This is a placeholder implementation. The actual llama.cpp adapter
-// will connect to existing worker_small/worker_big services via internal APIs.
-// For now, this demonstrates the interface pattern.
+// NOTE: This is a placeholder implementation with compile errors (proto dependencies).
+// Needs refactoring to use interface.go types instead of proto types.
+// Disabled via build tag until refactored (TODO #10).
+
+//go:build llamacpp_adapter
+
 package backend_adapter
 
 import (
