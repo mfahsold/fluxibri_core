@@ -529,7 +529,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		failureFields["dead_letter"] = true
 		jobstatus.Publish(baseCtx, rdb, j.JobID, "FAILED", failureFields)
-		errPayload, _ := json.Marshal(map[string]string{"error": err.Error()})
+		
+		// ENHANCEMENT: Include partial output in error result for cascade escalation
+		// This allows orchestrator to use partial results when escalating to higher tier
+		errPayload, _ := json.Marshal(map[string]any{
+			"error":  err.Error(),
+			"output": builder.String(), // Include partial result for cascade
+		})
 		resultCtx, cancelResult := context.WithTimeout(baseCtx, 2*time.Second)
 		if pushErr := rdb.RPush(resultCtx, "result:"+j.JobID, string(errPayload)).Err(); pushErr != nil {
 			logging.Logger.Sugar().Errorf("rpush error result: %v", pushErr)

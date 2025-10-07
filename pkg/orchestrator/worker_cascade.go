@@ -150,10 +150,11 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		}
 
 		// Await result with tier-specific timeout
-		ctx, cancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
-		defer cancel()
+		// CRITICAL FIX: Use attemptCtx instead of overwriting ctx to prevent cascade context cancellation
+		attemptCtx, attemptCancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
+		defer attemptCancel()
 
-		result, err := s.awaitJobResult(ctx, j.JobID)
+		result, err := s.awaitJobResult(attemptCtx, j.JobID)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("worker tier failed",
 				"tier", currentTier,
