@@ -26,7 +26,6 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
-	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -221,31 +220,29 @@ func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
 		JobTimeout: 2 * time.Second,
 	}
 
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		deadline := time.Now().Add(time.Second)
-		for time.Now().Before(deadline) {
-			entries, err := rdb.XRange(context.Background(), "jobs.voice", "-", "+").Result()
-			if err == nil && len(entries) > 0 {
-				val, _ := entries[0].Values["data"].(string)
-				var job voice.Job
-				if err := json.Unmarshal([]byte(val), &job); err != nil {
-					return
-				}
-				payload, _ := json.Marshal(map[string]any{"output": "hello"})
-				rdb.RPush(context.Background(), "result:"+job.JobID, string(payload))
-				return
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}()
+	// Pre-seed the result queue because miniredis is single-threaded and will
+	// deadlock if we try to push while a BLPOP is pending.
+	preseedResult := func(jobID string) {
+		payload, _ := json.Marshal(map[string]any{"output": "hello"})
+		mr.RPush("result:"+jobID, string(payload))
+	}
+
+	// Replace the real job ID generator with a predictable one.
+	testJobID := "test-job-123"
+	generateID = func() string { return testJobID }
+	t.Cleanup(func() { generateID = defaultGenerateID })
+	preseedResult(testJobID)
 
 	resp, err := srv.Transcribe(context.Background(), &pb.TranscribeRequest{AudioPath: "sample.wav"})
 	if err != nil {
 		t.Fatalf("Transcribe: %v", err)
 	}
-	<-done
+
+	// Verify the job was actually enqueued.
+	if !mr.Exists("jobs.voice") {
+		t.Fatalf("job was not enqueued on jobs.voice")
+	}
+
 	if resp.GetTranscript() != "hello" {
 		t.Fatalf("unexpected transcript %q", resp.GetTranscript())
 	}
@@ -641,7 +638,7 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	}
 	defer func() { _ = os.Unsetenv("ENERGY_MODE") }()
 	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
-	if node := srv.SelectWorker("", ""); node != "worker_small" {
+	if node := srv.SelectWorker("big", ""); node != "worker_small" {
 		t.Fatalf("expected worker_small fallback, got %s", node)
 	}
 }

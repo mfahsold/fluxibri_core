@@ -2,6 +2,7 @@ package latent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -168,7 +169,7 @@ func (pb *PanelBuilder) addQuestionEmbedding(ctx context.Context, panel *LatentP
 		return nil, false
 	}
 	meta := PanelMeta{Source: "question", Score: 1.0, Turn: 0, ChunkID: "question"}
-	if err := panel.Add(vector, meta); err != nil {
+	if err := addVectorWithPrune(panel, vector, meta); err != nil {
 		logging.Logger.Sugar().Warnf("add question vector: %v", err)
 		return vector, false
 	}
@@ -220,7 +221,7 @@ func (pb *PanelBuilder) addWarpChunks(ctx context.Context, panel *LatentPanel, v
 			continue
 		}
 		meta := PanelMeta{Source: "warp_chunk", Score: 0.8, Turn: 0, ChunkID: docID, FallbackUsed: fallback.Used, FallbackDetail: fallback.Detail}
-		if err := panel.Add(vec, meta); err != nil {
+		if err := addVectorWithPrune(panel, vec, meta); err != nil {
 			logging.Logger.Sugar().Warnf("add chunk %s: %v", docID, err)
 			skipped++
 			continue
@@ -270,7 +271,7 @@ func (pb *PanelBuilder) tryAddWarpChunksFromStore(panel *LatentPanel, vectorDim 
 		}
 		score := scoreForCandidate(boundMap, id, idx)
 		meta := PanelMeta{Source: "warp_chunk", Score: score, Turn: 0, ChunkID: docID}
-		if err := panel.Add(vec, meta); err != nil {
+		if err := addVectorWithPrune(panel, vec, meta); err != nil {
 			logging.Logger.Sugar().Warnf("add chunk %s: %v", docID, err)
 			skipped++
 			continue
@@ -418,7 +419,7 @@ func (pb *PanelBuilder) addContextNodes(panel *LatentPanel, vectorDim int, quest
 			ChunkID: chunkID,
 			Path:    cand.Path,
 		}
-		if err := panel.Add(avg, meta); err != nil {
+		if err := addVectorWithPrune(panel, avg, meta); err != nil {
 			logging.Logger.Sugar().Debugf("add context leaf %d: %v", cand.LeafID, err)
 			continue
 		}
@@ -457,6 +458,24 @@ func (pb *PanelBuilder) averageLeafVector(tokens []int, vectorDim int) []float32
 		sum[j] *= inv
 	}
 	return sum
+}
+
+func addVectorWithPrune(panel *LatentPanel, vector []float32, meta PanelMeta) error {
+	if panel == nil {
+		return errors.New("nil panel")
+	}
+	if err := panel.Add(vector, meta); err != nil {
+		if !errors.Is(err, ErrPanelFull) {
+			return err
+		}
+		if panel.Capacity > 0 {
+			panel.Prune(panel.Capacity - 1)
+		}
+		if err := panel.Add(vector, meta); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func parseWarpDocID(docID string) (int, error) {

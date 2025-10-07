@@ -41,6 +41,7 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ### Integration specifics
 - **Environment Configuration (MANDATORY)**: **Always use Viper** for config access. Call `config.LoadAll()` once at program start. Use `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` for type-safe access—**never** `os.Getenv()` for application config. Hierarchy: ENV vars > `.env.local` > `config.toml` > `.env` > defaults. See `docs/technical/guides/Config_Pattern_Comparison.md`.
+- **Build Configuration**: **Never hardcode build parallelism**. Use Viper-based config: `config.MakeJobs()` or `config.CMakeBuildParallelLevel()` in Go; `go run ./cmd/config_helper make_jobs` in shell scripts. Default: `0` (auto-detect). Override via `.env.local`, `config.toml`, or env vars. See `docs/technical/guides/Build_Configuration.md`.
 - Hugging Face: set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, `huggingface-cli whoami` then re‑login.
 - TLS in dev: pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`).
 - Third‑party code: never modify `third_party/`; patch upstream instead.

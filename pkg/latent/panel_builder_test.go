@@ -86,3 +86,55 @@ func TestAlignVectorPadsAndTrims(t *testing.T) {
 		t.Fatalf("expected untouched vector, got %v", same)
 	}
 }
+
+func TestAddVectorWithPruneEvictsLowestScore(t *testing.T) {
+	t.Parallel()
+
+	panel := NewLatentPanel("session-add-prune", 2, 3)
+	if err := addVectorWithPrune(panel, []float32{1, 0, 0}, PanelMeta{Score: 0.1, ChunkID: "low"}); err != nil {
+		t.Fatalf("unexpected add error: %v", err)
+	}
+	if err := addVectorWithPrune(panel, []float32{0, 1, 0}, PanelMeta{Score: 0.9, ChunkID: "high"}); err != nil {
+		t.Fatalf("unexpected add error: %v", err)
+	}
+	if err := addVectorWithPrune(panel, []float32{0, 0, 1}, PanelMeta{Score: 0.8, ChunkID: "mid"}); err != nil {
+		t.Fatalf("add with prune returned error: %v", err)
+	}
+
+	if len(panel.Metadata) != 2 {
+		t.Fatalf("expected panel to contain 2 entries, got %d", len(panel.Metadata))
+	}
+	var chunks []string
+	for _, meta := range panel.Metadata {
+		chunks = append(chunks, meta.ChunkID)
+	}
+	want := map[string]bool{"high": true, "mid": true}
+	for _, chunk := range chunks {
+		if !want[chunk] {
+			t.Fatalf("unexpected chunk %q remained after prune", chunk)
+		}
+		delete(want, chunk)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing expected chunks after prune: %v", want)
+	}
+}
+
+func TestAddVectorWithPruneCapacityOne(t *testing.T) {
+	t.Parallel()
+
+	panel := NewLatentPanel("session-cap-one", 1, 2)
+	if err := addVectorWithPrune(panel, []float32{1, 0}, PanelMeta{Score: 0.2, ChunkID: "original"}); err != nil {
+		t.Fatalf("unexpected add error: %v", err)
+	}
+	if err := addVectorWithPrune(panel, []float32{0, 1}, PanelMeta{Score: 0.9, ChunkID: "replacement"}); err != nil {
+		t.Fatalf("add with prune returned error: %v", err)
+	}
+
+	if len(panel.Metadata) != 1 {
+		t.Fatalf("expected single entry after replacement, got %d", len(panel.Metadata))
+	}
+	if panel.Metadata[0].ChunkID != "replacement" {
+		t.Fatalf("expected replacement chunk to remain, got %q", panel.Metadata[0].ChunkID)
+	}
+}

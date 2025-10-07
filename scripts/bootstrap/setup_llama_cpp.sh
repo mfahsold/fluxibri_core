@@ -29,11 +29,20 @@ LLAMA_DIR="$ROOT/third_party/llama.cpp"
 DEFAULT_LLAMA_REV="5f7e166cbf7b9ca928c7fad990098ef32358ac75"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
-# Use all cores by default; override with MAKE_JOBS=N
-cores() {
-  command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
+
+# Get MAKE_JOBS from config via Go (respects env vars, .env, config.toml hierarchy)
+get_make_jobs() {
+  local jobs
+  jobs=$("$GO_BIN" run -tags '' ./cmd/config_helper make_jobs 2>/dev/null || echo "")
+  if [[ -n "$jobs" && "$jobs" =~ ^[0-9]+$ && "$jobs" -gt 0 ]]; then
+    echo "$jobs"
+  else
+    # Fallback to auto-detection
+    command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
+  fi
 }
-MAKE_JOBS=${MAKE_JOBS:-$(cores)}
+
+MAKE_JOBS=${MAKE_JOBS:-$(get_make_jobs)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 SHARED=0
 LTO=1
 LTO_OVERRIDE_FLAG="${LLAMA_LTO_PLUGIN_FLAGS:-}"
@@ -494,6 +503,20 @@ build_arch() {
     else
       install_dir="$LLAMA_DIR/build/$arch/install"
     fi
+    # Set parallel build level explicitly for CMake and Make
+    # Get values from config (respects MAKE_JOBS/CMAKE_BUILD_PARALLEL_LEVEL env vars via Viper)
+    local cmake_parallel="${MAKE_JOBS}"
+    if [[ -x "$ROOT/cmd/config_helper/main.go" ]]; then
+      local viper_level
+      viper_level=$("$GO_BIN" run -tags '' ./cmd/config_helper cmake_parallel_level 2>/dev/null || echo "")
+      if [[ -n "$viper_level" && "$viper_level" =~ ^[0-9]+$ && "$viper_level" -gt 0 ]]; then
+        cmake_parallel="$viper_level"
+      fi
+    fi
+    
+    export CMAKE_BUILD_PARALLEL_LEVEL="$cmake_parallel"
+    export MAKEFLAGS="-j${cmake_parallel}"
+    
     cmake -S . -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \

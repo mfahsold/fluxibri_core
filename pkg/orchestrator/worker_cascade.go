@@ -154,7 +154,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		attemptCtx, attemptCancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
 		defer attemptCancel()
 
-		resultStr, err := s.awaitResult(attemptCtx, j.JobID)
+		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("worker tier failed",
 				"tier", currentTier,

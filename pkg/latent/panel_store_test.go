@@ -275,6 +275,27 @@ func TestPanelExportEmpty(t *testing.T) {
 	}
 }
 
+func TestPanelPruneZeroClears(t *testing.T) {
+	t.Parallel()
+
+	panel := NewLatentPanel("session-prune-zero", 2, 3)
+	if err := panel.Add([]float32{1, 2, 3}, PanelMeta{Score: 0.2}); err != nil {
+		t.Fatalf("unexpected add error: %v", err)
+	}
+	if err := panel.Add([]float32{4, 5, 6}, PanelMeta{Score: 0.1}); err != nil {
+		t.Fatalf("unexpected add error: %v", err)
+	}
+
+	panel.Prune(0)
+
+	if len(panel.Vectors) != 0 {
+		t.Fatalf("expected panel vectors cleared, got %d", len(panel.Vectors))
+	}
+	if len(panel.Metadata) != 0 {
+		t.Fatalf("expected panel metadata cleared, got %d", len(panel.Metadata))
+	}
+}
+
 // TestPanelStoreGetOrCreate verifies panel creation and retrieval.
 func TestPanelStoreGetOrCreate(t *testing.T) {
 	store := NewPanelStore(100)
