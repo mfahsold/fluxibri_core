@@ -145,100 +145,6 @@ sanitize_env_local_empty_overrides() {
   fi
 }
 
-# Map repository IDs to the relative path used when downloading with
-# huggingface-cli. Defaults to the filename at repo root.
-hf_repo_relpath() {
-  local repo="$1"
-  local dest="$2"
-  local filename
-  filename="$(basename "$dest")"
-  case "$repo" in
-    microsoft/Phi-3-mini-4k-instruct-onnx)
-      if [[ "$dest" == */phi-3-mini-4k-instruct/* ]]; then
-        local suffix="${dest#*/phi-3-mini-4k-instruct/}"
-        if [[ -n "$suffix" && "$suffix" != "$dest" ]]; then
-          printf 'cpu_and_mobile/%s\n' "$suffix"
-          return 0
-        fi
-      fi
-      ;;
-  esac
-  printf '%s\n' "$filename"
-}
-
-huggingface_download() {
-  local repo="$1"
-  local rel_path="$2"
-  local target_dir="$3"
-  local -a cmd
-  if command -v hf >/dev/null 2>&1; then
-    cmd=(hf download "$repo" "$rel_path" --local-dir "$target_dir" --max-workers "${HF_DOWNLOAD_WORKERS:-8}")
-  else
-    cmd=(huggingface-cli download "$repo" "$rel_path" --local-dir "$target_dir" --max-workers "${HF_DOWNLOAD_WORKERS:-8}")
-  fi
-  flux_run_step "Downloading ${rel_path##*/}" "${cmd[@]}"
-}
-
-relocate_downloaded_file() {
-  local rel_path="$1"
-  local dest_path="$2"
-  local base_dir="$3"
-  local source_path
-  source_path="${base_dir}/${rel_path}"
-  if [[ -f "$source_path" || -L "$source_path" ]]; then
-    if [[ "$source_path" != "$dest_path" ]]; then
-      mkdir -p "$(dirname "$dest_path")"
-      mv -f "$source_path" "$dest_path"
-      # Cleanup empty directories introduced by nested relative paths
-      local current_dir
-      current_dir="$(dirname "$source_path")"
-      while [[ "$current_dir" != "$base_dir" && "$current_dir" != "." && "$current_dir" != "/" ]]; do
-        rmdir "$current_dir" 2>/dev/null || break
-        current_dir="$(dirname "$current_dir")"
-      done
-    fi
-  fi
-}
-
-download_missing_models_cli() {
-  local entry repo_var path_var repo path expanded dir file rel data_dest data_rel
-  local -i had_error=0
-  for entry in "${model_pairs[@]}"; do
-    IFS=: read -r repo_var path_var <<<"$entry"
-    repo="${!repo_var:-}"
-    path="${!path_var:-}"
-    [[ -n "$repo" && -n "$path" ]] || continue
-    expanded="${path/#\~/$HOME}"
-    expanded="${expanded%/}"
-    if [[ -s "$expanded" ]]; then
-      continue
-    fi
-    dir="$(dirname "$expanded")"
-    file="$(basename "$expanded")"
-    mkdir -p "$dir"
-    [[ -e "$expanded" ]] && rm -f "$expanded"
-    rel="$(hf_repo_relpath "$repo" "$expanded")"
-    if ! huggingface_download "$repo" "$rel" "$dir"; then
-      had_error=1
-      continue
-    fi
-    relocate_downloaded_file "$rel" "$expanded" "$dir"
-    if [[ "$file" == *.onnx ]]; then
-      data_dest="${expanded}.data"
-      data_rel="${rel}.data"
-      if [[ ! -s "$data_dest" ]]; then
-        [[ -e "$data_dest" ]] && rm -f "$data_dest"
-        if ! huggingface_download "$repo" "$data_rel" "$dir"; then
-          had_error=1
-        else
-          relocate_downloaded_file "$data_rel" "$data_dest" "$dir"
-        fi
-      fi
-    fi
-  done
-  return $had_error
-}
-
 # Export PyTorch Perceiver model to ONNX for latent reasoning
 export_latent_model_onnx() {
   local latent_path="${LATENT_MODEL_PATH:-}"
@@ -389,10 +295,26 @@ ensure_tls_bundle() {
   if [[ -n "$worker_cert" && -n "$worker_key" && -f "${worker_cert/#\~/$HOME}" && -f "${worker_key/#\~/$HOME}" ]]; then
     have_worker=1
   fi
-  if (( have_server )) && (( have_worker )); then
-    if [[ -z "$ca_cert" || -f "${ca_cert/#\~/$HOME}" ]]; then
-      return 0
-    fi
+  if [[ -n "$ca_cert" && ! -f "${ca_cert/#\~/$HOME}" ]]; then
+    have_server=0
+  fi
+
+  local need_refresh=0
+  if (( ! have_server )) || (( ! have_worker )); then
+    need_refresh=1
+  else
+    local svc
+    for svc in orchestrator retriever embed_server latentreasoner; do
+      local cert_path="$tls_dir/${svc}.crt"
+      local key_path="$tls_dir/${svc}.key"
+      if [[ ! -f "$cert_path" || ! -f "$key_path" ]]; then
+        need_refresh=1
+        break
+      fi
+    done
+  fi
+  if (( ! need_refresh )); then
+    return 0
   fi
 
   flux_log_info "TLS certificates missing; generating a local bundle in ${tls_dir}"
@@ -407,6 +329,9 @@ ensure_tls_bundle() {
   ensure_env_local_var CA_CERT "$tls_dir/ca.crt"
   ensure_env_local_var TLS_CERT "$tls_dir/worker.crt"
   ensure_env_local_var TLS_KEY "$tls_dir/worker.key"
+  ensure_env_local_var EMBED_CA_FILE "$tls_dir/ca.crt"
+  ensure_env_local_var EMBED_TLS_CERT "$tls_dir/worker.crt"
+  ensure_env_local_var EMBED_TLS_KEY "$tls_dir/worker.key"
 }
 
 normalize_persist_model_paths
@@ -608,17 +533,6 @@ check_core_build_tooling
 check_libcurl_headers
 check_media_tooling
 
-# Ensure Hugging Face CLI exists when we plan to download models interactively.
-ensure_hf_cli() {
-  if (( with_install == 0 )); then
-    return 0
-  fi
-  if command -v huggingface-cli >/dev/null 2>&1 || command -v hf >/dev/null 2>&1; then
-    return 0
-  fi
-  flux_run_step "Installing Hugging Face CLI" "$repo_root/scripts/bootstrap/setup_hf_cli.sh"
-}
-
 handle_missing_packages apt
 handle_missing_packages dnf
 handle_missing_packages brew
@@ -713,16 +627,16 @@ report_model_gaps() {
 }
 
 maybe_download_models() {
+  local model_env_cmd
+  model_env_cmd="${flux_cmd[*]} model env --download"
   collect_model_requirements
   if (( ${#model_missing_paths[@]} == 0 )); then
     report_model_gaps
     return
   fi
-  # Try to ensure the CLI before attempting downloads so users can 'whoami/login'.
-  ensure_hf_cli
   if (( with_install == 0 )); then
     report_model_gaps
-    flux_log_info "Run 'go run ./cmd/download_models_env --download' or rerun quickstart without '--no-install' to fetch weights."
+    flux_log_info "Run '${model_env_cmd}' (or rerun quickstart without '--no-install') to fetch weights."
     return
   fi
   if (( ${#model_missing_vars[@]} )); then
@@ -745,12 +659,11 @@ maybe_download_models() {
     return
   fi
 
-  if download_missing_models_cli; then
-    collect_model_requirements
-  else
-    collect_model_requirements
-    flux_log_warn "huggingface-cli reported download errors; inspect logs above."
+  flux_log_info "Fetching configured models via fluxibri (env/Viper driven)"
+  if ! "${flux_cmd[@]}" model env --download; then
+    flux_log_warn "'${model_env_cmd}' failed; inspect logs above."
   fi
+  collect_model_requirements
   
   # Export latent model to ONNX if PyTorch available (after model downloads)
   export_latent_model_onnx || true

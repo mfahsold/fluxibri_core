@@ -3,35 +3,56 @@ package orchestrator
 import (
 	"testing"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestDefaultTimeoutConfig(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
 	// Save original and restore after test
 	original := GetTimeoutConfig()
 	defer SetTimeoutConfig(original)
 
+	logger.Step("Resetting timeout config to defaults")
 	ResetTimeoutConfig()
 	tc := GetTimeoutConfig()
 
-	if tc.BackendType == "" {
-		t.Error("BackendType should not be empty")
-	}
+	logger.SectionStart("Validate Default Config")
+	testutil.AssertTrue(t, tc.BackendType != "", "BackendType should not be empty")
+	logger.Metric("backend_type", tc.BackendType, "type")
 
-	if tc.TokensPerSecond <= 0 {
-		t.Errorf("TokensPerSecond should be positive, got %f", tc.TokensPerSecond)
-	}
+	testutil.AssertTrue(t, tc.TokensPerSecond > 0, "TokensPerSecond should be positive, got %f", tc.TokensPerSecond)
+	logger.Metric("tokens_per_second", tc.TokensPerSecond, "tps")
 
 	// Verify all complexity tiers have timeouts configured
 	complexities := []QueryComplexity{ComplexitySimple, ComplexityMedium, ComplexityComplex}
 	for _, c := range complexities {
 		timeout := tc.TimeoutForComplexity(c)
-		if timeout <= 0 {
-			t.Errorf("Timeout for %s should be positive, got %v", c, timeout)
-		}
+		testutil.AssertTrue(t, timeout > 0, "Timeout for %s should be positive, got %v", c, timeout)
+		logger.Metric(c.String()+"_timeout", int(timeout.Seconds()), "seconds")
 	}
+
+	logger.Success("Default config validated: backend=%s, tps=%.2f",
+		tc.BackendType, tc.TokensPerSecond)
+	logger.SectionEnd("Validate Default Config")
 }
 
 func TestTimeoutForComplexity_LlamaServer(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing llama-server backend timeouts (1.25 tps)")
+
 	// Test llama-server backend (slower: 1.25 tps)
 	tc := &TimeoutConfig{
 		BackendType:     "llama-server",
@@ -42,6 +63,8 @@ func TestTimeoutForComplexity_LlamaServer(t *testing.T) {
 			ComplexityComplex: calculateTimeout(450, 1.25),
 		},
 	}
+	logger.Metric("backend", tc.BackendType, "type")
+	logger.Metric("tps", tc.TokensPerSecond, "rate")
 
 	tests := []struct {
 		name       string
@@ -75,25 +98,43 @@ func TestTimeoutForComplexity_LlamaServer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+				"complexity": tt.complexity.String(),
+				"min":        tt.minSeconds,
+				"max":        tt.maxSeconds,
+				"reason":     tt.reason,
+			})
+
 			timeout := tc.TimeoutForComplexity(tt.complexity)
 			seconds := int(timeout.Seconds())
+			logger.Metric(tt.complexity.String()+"_timeout", seconds, "seconds")
 
-			if seconds < tt.minSeconds || seconds > tt.maxSeconds {
-				t.Errorf("TimeoutForComplexity(%s) = %ds, want %d-%ds (%s)",
-					tt.complexity, seconds, tt.minSeconds, tt.maxSeconds, tt.reason)
-			}
+			testutil.AssertTrue(t, seconds >= tt.minSeconds && seconds <= tt.maxSeconds,
+				"TimeoutForComplexity(%s) = %ds, want %d-%ds (%s)",
+				tt.complexity, seconds, tt.minSeconds, tt.maxSeconds, tt.reason)
 
 			// Verify TimeoutSeconds() compatibility method
 			timeoutSec := tc.TimeoutSeconds(tt.complexity)
-			if timeoutSec != seconds {
-				t.Errorf("TimeoutSeconds() = %d, but TimeoutForComplexity() = %d (should match)",
-					timeoutSec, seconds)
-			}
+			testutil.AssertEqual(t, timeoutSec, seconds,
+				"TimeoutSeconds() = %d, but TimeoutForComplexity() = %d (should match)",
+				timeoutSec, seconds)
+
+			logger.Success("%s timeout validated: %ds (range: %d-%ds)",
+				tt.complexity.String(), seconds, tt.minSeconds, tt.maxSeconds)
 		})
 	}
 }
 
 func TestTimeoutForComplexity_Vulkan(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing Vulkan backend timeouts (2.34 tps - faster)")
+
 	// Test vulkan backend (faster: 2.34 tps)
 	tc := &TimeoutConfig{
 		BackendType:     "vulkan",
@@ -104,6 +145,8 @@ func TestTimeoutForComplexity_Vulkan(t *testing.T) {
 			ComplexityComplex: calculateTimeout(450, 2.34),
 		},
 	}
+	logger.Metric("backend", tc.BackendType, "type")
+	logger.Metric("tps", tc.TokensPerSecond, "rate")
 
 	tests := []struct {
 		name       string
@@ -137,18 +180,35 @@ func TestTimeoutForComplexity_Vulkan(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+				"complexity": tt.complexity.String(),
+				"min":        tt.minSeconds,
+				"max":        tt.maxSeconds,
+			})
+
 			timeout := tc.TimeoutForComplexity(tt.complexity)
 			seconds := int(timeout.Seconds())
+			logger.Metric(tt.complexity.String()+"_timeout", seconds, "seconds")
 
-			if seconds < tt.minSeconds || seconds > tt.maxSeconds {
-				t.Errorf("TimeoutForComplexity(%s) = %ds, want %d-%ds (%s)",
-					tt.complexity, seconds, tt.minSeconds, tt.maxSeconds, tt.reason)
-			}
+			testutil.AssertTrue(t, seconds >= tt.minSeconds && seconds <= tt.maxSeconds,
+				"TimeoutForComplexity(%s) = %ds, want %d-%ds (%s)",
+				tt.complexity, seconds, tt.minSeconds, tt.maxSeconds, tt.reason)
+
+			logger.Success("%s: %ds (range: %d-%ds)", tt.complexity.String(), seconds, tt.minSeconds, tt.maxSeconds)
 		})
 	}
 }
 
 func TestCalculateTimeout(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing timeout calculation formula")
+
 	tests := []struct {
 		name           string
 		expectedTokens int
@@ -181,18 +241,36 @@ func TestCalculateTimeout(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, "Calculation", map[string]interface{}{
+				"tokens": tt.expectedTokens,
+				"tps":    tt.tps,
+				"range":  map[string]float64{"min": tt.wantMin, "max": tt.wantMax},
+			})
+
 			timeout := calculateTimeout(tt.expectedTokens, tt.tps)
 			seconds := timeout.Seconds()
+			logger.Metric("calculated_timeout", seconds, "seconds")
 
-			if seconds < tt.wantMin || seconds > tt.wantMax {
-				t.Errorf("calculateTimeout(%d, %.2f) = %.1fs, want %.1f-%.1fs",
-					tt.expectedTokens, tt.tps, seconds, tt.wantMin, tt.wantMax)
-			}
+			testutil.AssertTrue(t, seconds >= tt.wantMin && seconds <= tt.wantMax,
+				"calculateTimeout(%d, %.2f) = %.1fs, want %.1f-%.1fs",
+				tt.expectedTokens, tt.tps, seconds, tt.wantMin, tt.wantMax)
+
+			logger.Success("%d tokens @ %.2f tps = %.1fs (range: %.1f-%.1fs)",
+				tt.expectedTokens, tt.tps, seconds, tt.wantMin, tt.wantMax)
 		})
 	}
 }
 
 func TestTimeoutForComplexity_UnknownComplexity(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing fallback timeout for unmapped complexity")
+
 	tc := &TimeoutConfig{
 		BackendType:     "test",
 		TokensPerSecond: 1.0,
@@ -201,21 +279,33 @@ func TestTimeoutForComplexity_UnknownComplexity(t *testing.T) {
 			// ComplexityMedium intentionally omitted to test fallback
 		},
 	}
+	logger.Metric("mapped_complexities", []string{"simple"}, "configured")
 
-	// Test with complexity not in map (should use fallback)
+	logger.Step("Requesting timeout for unmapped ComplexityMedium")
 	timeout := tc.TimeoutForComplexity(ComplexityMedium)
+	logger.Metric("fallback_timeout", int(timeout.Seconds()), "seconds")
 
 	// Should return fallback timeout (2 minutes)
-	if timeout != 2*time.Minute {
-		t.Errorf("TimeoutForComplexity(unmapped complexity) = %v, want 2m (fallback)", timeout)
-	}
+	testutil.AssertEqual(t, timeout, 2*time.Minute,
+		"TimeoutForComplexity(unmapped complexity) = %v, want 2m (fallback)", timeout)
+
+	logger.Success("Fallback timeout correctly returned: %v", timeout)
 }
 
 func TestSetAndResetTimeoutConfig(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
 	// Save original
 	original := GetTimeoutConfig()
 	originalBackend := original.BackendType
+	logger.Step("Saving original config: backend=%s", originalBackend)
 
+	logger.SectionStart("Test Custom Config")
 	// Create custom config
 	custom := &TimeoutConfig{
 		BackendType:     "test-backend",
@@ -224,34 +314,52 @@ func TestSetAndResetTimeoutConfig(t *testing.T) {
 			ComplexitySimple: 5 * time.Second,
 		},
 	}
+	logger.Metric("custom_backend", custom.BackendType, "type")
+	logger.Metric("custom_tps", custom.TokensPerSecond, "rate")
 
 	// Set custom config
 	SetTimeoutConfig(custom)
 	current := GetTimeoutConfig()
 
-	if current.BackendType != "test-backend" {
-		t.Errorf("After SetTimeoutConfig, BackendType = %s, want test-backend", current.BackendType)
-	}
+	testutil.AssertEqual(t, current.BackendType, "test-backend",
+		"After SetTimeoutConfig, BackendType = %s, want test-backend", current.BackendType)
+	testutil.AssertEqual(t, current.TokensPerSecond, 10.0,
+		"After SetTimeoutConfig, TokensPerSecond = %f, want 10.0", current.TokensPerSecond)
 
-	if current.TokensPerSecond != 10.0 {
-		t.Errorf("After SetTimeoutConfig, TokensPerSecond = %f, want 10.0", current.TokensPerSecond)
-	}
+	logger.Success("Custom config applied: backend=%s, tps=%.2f",
+		current.BackendType, current.TokensPerSecond)
+	logger.SectionEnd("Test Custom Config")
 
+	logger.SectionStart("Test Reset")
 	// Reset to default
 	ResetTimeoutConfig()
 	reset := GetTimeoutConfig()
 
-	if reset.BackendType != originalBackend {
-		t.Errorf("After ResetTimeoutConfig, BackendType = %s, want %s (original)", reset.BackendType, originalBackend)
-	}
+	testutil.AssertEqual(t, reset.BackendType, originalBackend,
+		"After ResetTimeoutConfig, BackendType = %s, want %s (original)",
+		reset.BackendType, originalBackend)
+
+	logger.Success("Config reset to original: backend=%s", reset.BackendType)
+	logger.SectionEnd("Test Reset")
 
 	// Restore original (cleanup)
 	SetTimeoutConfig(original)
 }
 
 func TestTimeoutConfigConsistency(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Verifying TimeoutSeconds() and TimeoutForComplexity() consistency")
+
 	// Verify that TimeoutSeconds() and TimeoutForComplexity() always agree
 	tc := DefaultTimeoutConfig()
+	logger.Metric("backend", tc.BackendType, "type")
+	logger.Metric("tps", tc.TokensPerSecond, "rate")
 
 	complexities := []QueryComplexity{ComplexitySimple, ComplexityMedium, ComplexityComplex}
 
@@ -260,9 +368,11 @@ func TestTimeoutConfigConsistency(t *testing.T) {
 		seconds := tc.TimeoutSeconds(c)
 
 		expectedSeconds := int(duration.Seconds())
-		if seconds != expectedSeconds {
-			t.Errorf("Inconsistency for %s: TimeoutSeconds()=%d but TimeoutForComplexity()=%ds",
-				c, seconds, expectedSeconds)
-		}
+		testutil.AssertEqual(t, seconds, expectedSeconds,
+			"Inconsistency for %s: TimeoutSeconds()=%d but TimeoutForComplexity()=%ds",
+			c, seconds, expectedSeconds)
+
+		logger.Metric(c.String()+"_consistent", seconds, "seconds")
+		logger.Success("%s: both methods return %ds", c.String(), seconds)
 	}
 }

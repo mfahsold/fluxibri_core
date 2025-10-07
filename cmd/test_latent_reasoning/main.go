@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 The Fluxibri Authorspackage testlatentreasoning
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -21,12 +21,48 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+type contextList []string
+
+func (c *contextList) String() string {
+	return strings.Join(*c, "; ")
+}
+
+func (c *contextList) Set(value string) error {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	*c = append(*c, trimmed)
+	return nil
+}
+
+func buildContextBlock(contexts []string) string {
+	if len(contexts) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	sb.WriteString("[CONTEXT_SNIPPETS]\n")
+	for _, ctx := range contexts {
+		ctx = strings.TrimSpace(ctx)
+		if ctx == "" {
+			continue
+		}
+		sb.WriteString("- ")
+		sb.WriteString(ctx)
+		sb.WriteByte('\n')
+	}
+	sb.WriteString("[END_CONTEXT]\n\n")
+	return sb.String()
+}
+
 func main() {
 	addr := flag.String("addr", "localhost:9105", "LatentReasoner service address")
 	query := flag.String("query", "", "Query to test (required)")
 	mode := flag.String("mode", "auto", "Reasoning mode: auto, steer, ccot, coconut")
 	maxSteps := flag.Int("steps", 10, "Maximum reasoning steps")
 	verbose := flag.Bool("verbose", false, "Verbose output with trace details")
+	var contexts contextList
+	flag.Var(&contexts, "context", "Explicit context snippet injected via [CONTEXT_SNIPPETS] (repeat flag for multiple items).")
 	flag.Parse()
 
 	if *query == "" {
@@ -51,6 +87,12 @@ func main() {
 	fmt.Printf("Mode:      %s\n", *mode)
 	fmt.Printf("Max Steps: %d\n", *maxSteps)
 	fmt.Printf("Address:   %s\n", *addr)
+	if len(contexts) > 0 {
+		fmt.Println("Context:")
+		for i, ctx := range contexts {
+			fmt.Printf("  %d. %s\n", i+1, ctx)
+		}
+	}
 	fmt.Println()
 
 	// Connect to LatentReasoner service
@@ -78,10 +120,11 @@ func main() {
 	start := time.Now()
 
 	// Build request
+	payload := strings.TrimSpace(buildContextBlock(contexts) + *query)
 	req := &latentpb.LatentRequest{
 		SessionId: "test-session",
 		TaskId:    "test-task",
-		Text:      *query,
+		Text:      payload,
 		MaxSteps:  int32(*maxSteps),
 		Mode:      *mode,
 	}

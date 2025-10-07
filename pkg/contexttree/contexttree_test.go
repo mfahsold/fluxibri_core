@@ -4,9 +4,20 @@
 
 package contexttree
 
-import "testing"
+import (
+	"testing"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+)
 
 func TestBuildAndRetrieve(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Build Context Tree")
 	tokens := make([]int, 10)
 	y := make([]float32, len(tokens))
 	for i := range tokens {
@@ -14,39 +25,48 @@ func TestBuildAndRetrieve(t *testing.T) {
 		y[i] = float32(i)
 	}
 	hc := BuildTree(tokens, y)
-	if hc.Root == nil || len(hc.Leaves) == 0 {
-		t.Fatalf("tree not built")
-	}
-	if hc.Root.Summary == nil || len(hc.Root.Children) == 0 {
-		t.Fatalf("expected root summaries")
-	}
+	testutil.AssertNotNil(t, hc.Root, "tree root should not be nil")
+	testutil.AssertTrue(t, len(hc.Leaves) > 0, "tree should have leaves")
+	testutil.AssertNotNil(t, hc.Root.Summary, "root should have summary")
+	testutil.AssertTrue(t, len(hc.Root.Children) > 0, "root should have children")
+	logger.Metric("total_tokens", len(tokens), "count")
+	logger.Metric("tree_leaves", len(hc.Leaves), "count")
+	logger.Metric("root_children", len(hc.Root.Children), "count")
+	logger.Success("Context tree built successfully")
+	logger.SectionEnd("Build Context Tree")
+
+	logger.SectionStart("Test Retrieve Operation")
 	out := hc.Retrieve(6)
-	if len(out) == 0 || out[0] != 4 {
-		t.Fatalf("retrieve returned unexpected tokens: %v", out)
-	}
+	testutil.AssertTrue(t, len(out) > 0, "retrieve should return tokens")
+	testutil.AssertEqual(t, out[0], 4, "first retrieved token")
+	logger.Metric("retrieved_tokens", len(out), "count")
+	logger.Success("Retrieve operation works correctly")
+	logger.SectionEnd("Test Retrieve Operation")
+
+	logger.SectionStart("Test NearestTokens")
 	nearest := hc.NearestTokens(5.5, 3)
-	if len(nearest) != 3 || nearest[0] != 4 {
-		t.Fatalf("nearest tokens mismatch: %v", nearest)
-	}
+	testutil.AssertEqual(t, len(nearest), 3, "should return 3 nearest tokens")
+	testutil.AssertEqual(t, nearest[0], 4, "first nearest token")
+	logger.Metric("nearest_count", len(nearest), "count")
+	logger.Success("NearestTokens returns correct results")
+	logger.SectionEnd("Test NearestTokens")
+
+	logger.SectionStart("Test Candidates Refinement")
 	cands := hc.Candidates(5.5, 2, 0.25)
-	if len(cands) != 2 {
-		t.Fatalf("expected 2 candidates, got %d", len(cands))
-	}
-	if cands[0].ShouldRefine {
-		t.Fatalf("first candidate should not require refinement: %+v", cands[0])
-	}
-	if !cands[1].ShouldRefine {
-		t.Fatalf("second candidate should require refinement: %+v", cands[1])
-	}
-	if len(cands[0].Path) == 0 || cands[0].Path[0] != 0 {
-		t.Fatalf("expected path to include root: %+v", cands[0])
-	}
-	if cands[0].Path[len(cands[0].Path)-1] != cands[0].LeafID {
-		t.Fatalf("path should end with leaf id: %+v", cands[0])
-	}
-	if cands[0].SummaryCached {
-		t.Fatalf("summary cached flag should be false without cache: %+v", cands[0])
-	}
+	testutil.AssertEqual(t, len(cands), 2, "should return 2 candidates")
+	testutil.AssertFalse(t, cands[0].ShouldRefine, "first candidate should not require refinement")
+	testutil.AssertTrue(t, cands[1].ShouldRefine, "second candidate should require refinement")
+	logger.Metric("candidates_count", len(cands), "count")
+	logger.SectionEnd("Test Candidates Refinement")
+
+	logger.SectionStart("Validate Candidate Paths")
+	testutil.AssertTrue(t, len(cands[0].Path) > 0, "candidate should have path")
+	testutil.AssertEqual(t, cands[0].Path[0], 0, "path should start with root")
+	testutil.AssertEqual(t, cands[0].Path[len(cands[0].Path)-1], cands[0].LeafID, "path should end with leaf ID")
+	testutil.AssertFalse(t, cands[0].SummaryCached, "summary cached flag should be false without cache")
+	logger.Metric("path_length", len(cands[0].Path), "count")
+	logger.Success("Candidate paths validated")
+	logger.SectionEnd("Validate Candidate Paths")
 }
 
 type stubSummaryCache struct {
@@ -85,28 +105,41 @@ func (s *stubSummaryCache) GetLeafTokens(int) ([]int, bool) { return nil, false 
 func (s *stubSummaryCache) SetLeafTokens(int, []int) error  { return nil }
 
 func TestCandidatesMarksCacheHits(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Build Tree with Cache")
 	tokens := []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
 	y := make([]float32, len(tokens))
 	for i := range tokens {
 		y[i] = float32(i)
 	}
 	hc := BuildTree(tokens, y)
-	if len(hc.Root.Children) == 0 {
-		t.Fatalf("expected children in context tree")
-	}
+	testutil.AssertTrue(t, len(hc.Root.Children) > 0, "tree should have children")
+	logger.Metric("tree_children", len(hc.Root.Children), "count")
+	logger.SectionEnd("Build Tree with Cache")
+
+	logger.SectionStart("Setup Summary Cache")
 	cache := newStubSummaryCache()
 	child := hc.Root.Children[0]
-	cache.SetSummary(child.ID, []float32{child.Summary[0]})
+	err := cache.SetSummary(child.ID, []float32{child.Summary[0]})
+	testutil.AssertNoError(t, err, "set summary in cache")
 	child.Summary = nil
 	hc.WithCache(cache)
+	logger.Metric("cached_node_id", child.ID, "id")
+	logger.Success("Cache populated with child summary")
+	logger.SectionEnd("Setup Summary Cache")
+
+	logger.SectionStart("Query Candidates with Cache")
 	cands := hc.Candidates(float32(child.Leaf.Tokens[0]), 1, 0)
-	if len(cands) != 1 {
-		t.Fatalf("expected 1 candidate, got %d", len(cands))
-	}
-	if !cands[0].SummaryCached {
-		t.Fatalf("expected summary cached flag to be true: %+v", cands[0])
-	}
-	if cache.reads[child.ID] == 0 {
-		t.Fatalf("expected cache to be consulted")
-	}
+	testutil.AssertEqual(t, len(cands), 1, "should return 1 candidate")
+	testutil.AssertTrue(t, cands[0].SummaryCached, "summary cached flag should be true")
+	testutil.AssertTrue(t, cache.reads[child.ID] > 0, "cache should be consulted")
+	logger.Metric("cache_reads", cache.reads[child.ID], "count")
+	logger.Success("Cache hit correctly detected")
+	logger.SectionEnd("Query Candidates with Cache")
 }

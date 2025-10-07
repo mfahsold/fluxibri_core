@@ -2,9 +2,20 @@ package orchestrator
 
 import (
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestEvaluateQueryComplexity(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Preparing complexity evaluation test cases")
+
 	tests := []struct {
 		name         string
 		query        string
@@ -140,18 +151,37 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 		},
 	}
 
+	logger.Success("Prepared 18 complexity test cases")
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testutil.TableRow(t, "Test Parameters", map[string]interface{}{
+				"query":        tt.query,
+				"contextCount": tt.contextCount,
+				"expected":     tt.expected.String(),
+				"reason":       tt.reason,
+			})
+
 			got := evaluateQueryComplexity(tt.query, tt.contextCount)
-			if got != tt.expected {
-				t.Errorf("evaluateQueryComplexity() = %v, want %v\nQuery: %q\nContext: %d\nReason: %s",
-					got.String(), tt.expected.String(), tt.query, tt.contextCount, tt.reason)
-			}
+			testutil.AssertEqual(t, got, tt.expected,
+				"Query: %q\nContext: %d\nReason: %s",
+				tt.query, tt.contextCount, tt.reason)
+
+			logger.Success("Complexity evaluated correctly: %s", got.String())
 		})
 	}
 }
 
 func TestQueryComplexity_WorkerTier(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing worker tier mapping")
+
 	tests := []struct {
 		complexity QueryComplexity
 		expected   string
@@ -163,14 +193,28 @@ func TestQueryComplexity_WorkerTier(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
-			if got := tt.complexity.WorkerTier(); got != tt.expected {
-				t.Errorf("WorkerTier() = %v, want %v", got, tt.expected)
-			}
+			got := tt.complexity.WorkerTier()
+			testutil.AssertEqual(t, got, tt.expected,
+				"Complexity %s should map to tier %s", tt.complexity.String(), tt.expected)
+			logger.Metric("complexity_to_tier", map[string]string{
+				tt.complexity.String(): got,
+			}, "mapping")
 		})
 	}
+
+	logger.Success("All worker tier mappings validated")
 }
 
 func TestQueryComplexity_ConfidenceThreshold(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing confidence threshold policies")
+
 	tests := []struct {
 		complexity QueryComplexity
 		expected   float64
@@ -183,14 +227,35 @@ func TestQueryComplexity_ConfidenceThreshold(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
-			if got := tt.complexity.ConfidenceThreshold(); got != tt.expected {
-				t.Errorf("ConfidenceThreshold() = %v, want %v (%s)", got, tt.expected, tt.reason)
-			}
+			testutil.TableRow(t, "Confidence Policy", map[string]interface{}{
+				"complexity": tt.complexity.String(),
+				"threshold":  tt.expected,
+				"reason":     tt.reason,
+			})
+
+			got := tt.complexity.ConfidenceThreshold()
+			testutil.AssertEqual(t, got, tt.expected,
+				"Complexity %s should have threshold %.2f (%s)",
+				tt.complexity.String(), tt.expected, tt.reason)
+
+			logger.Metric("confidence_threshold", got, "probability")
+			logger.Success("Threshold validated: %.2f (%s)", got, tt.reason)
 		})
 	}
 }
 
 func TestQueryComplexity_TimeoutSeconds(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing timeout calculation across backends")
+	logger.Debug("NOTE: TimeoutSeconds() delegates to GetTimeoutConfig() with backend-aware values")
+	logger.Debug("Values depend on FLUXIBRI_BACKEND env var (llama-server vs vulkan)")
+
 	// NOTE: TimeoutSeconds() now delegates to GetTimeoutConfig() which provides
 	// backend-aware timeouts. The values depend on FLUXIBRI_BACKEND env var:
 	// - llama-server (1.25 tps): simple=24s, medium=72s, complex=432s
@@ -211,10 +276,22 @@ func TestQueryComplexity_TimeoutSeconds(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
+			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+				"complexity": tt.complexity.String(),
+				"min":        tt.minSeconds,
+				"max":        tt.maxSeconds,
+				"reason":     tt.reason,
+			})
+
 			got := tt.complexity.TimeoutSeconds()
+			logger.Metric("timeout_seconds", got, "seconds")
+
 			if got < tt.minSeconds || got > tt.maxSeconds {
-				t.Errorf("TimeoutSeconds() = %v, want %v-%vs (%s)",
+				testutil.AssertTrue(t, false,
+					"TimeoutSeconds() = %v, want %v-%vs (%s)",
 					got, tt.minSeconds, tt.maxSeconds, tt.reason)
+			} else {
+				logger.Success("Timeout in valid range: %ds (%d-%ds allowed)", got, tt.minSeconds, tt.maxSeconds)
 			}
 		})
 	}

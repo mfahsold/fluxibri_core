@@ -433,13 +433,13 @@ When `CTX_STORE=warp`, Dev Up prefers a local gRPC embedding service. If none is
 | Variable           | Description |
 | ------------------ | ----------- |
 | `EMBED_GRPC_ADDR`  | Address of the embedding gRPC server (e.g. `127.0.0.1:8125`). When set, clients prefer gRPC for embeddings and the build includes tag `embed_grpc`. |
-| `EMBED_INSECURE`   | `1`/`true` to disable TLS and use plaintext gRPC. |
+| `EMBED_INSECURE`   | Set to `1`/`true` to disable TLS and use plaintext gRPC (default `0`). |
 | `EMBED_CA_FILE`    | Path to a CA bundle for verifying the server certificate. Optional; defaults to system roots when unset. |
 | `EMBED_TLS_CERT`   | Client TLS certificate for mutual TLS, when required by the server. Optional. |
 | `EMBED_TLS_KEY`    | Private key matching `EMBED_TLS_CERT`. Optional. |
 | `EMBED_ONNX_MODEL` | Optional override for the ONNX embedding model used by `cmd/embed_server` (defaults to `ONNX_MODEL_PATH`). |
 
-The embedding server (`cmd/embed_server`, behind the `embed_grpc` tag) also accepts `--addr`, `--insecure`, `--ca`, `--cert`, `--key`, and `--model` flags. In development, `--insecure` is used by default. When compiled with the `onnx` tag, `--model` (or `EMBED_ONNX_MODEL` / `ONNX_MODEL_PATH`) selects the ONNX Runtime model used for SnapDragon/ARM64 deployments.
+The embedding server (`cmd/embed_server`, behind the `embed_grpc` tag) also accepts `--addr`, `--ca`, `--cert`, `--key`, and `--model` flags. TLS is enabled by default; pass `--insecure` (or set `EMBED_INSECURE=1`) only when debugging. When compiled with the `onnx` tag, `--model` (or `EMBED_ONNX_MODEL` / `ONNX_MODEL_PATH`) selects the ONNX Runtime model used for SnapDragon/ARM64 deployments.
 
 ## Voice worker
 

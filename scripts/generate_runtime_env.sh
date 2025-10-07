@@ -57,6 +57,7 @@ CRITICAL_VARS=(
     "CTX_TOP_K"
     "LATENT_REASONING_ENABLE"
     "LATENT_REASONER_ADDR"
+    "RETRIEVER_INSECURE"
     "WARP_REFINEMENT_MODE"
     "WARP_Y_INDEX_NPROBE"
     "WARP_REFINEMENT_DIM"
@@ -105,6 +106,11 @@ done
 if [ "$have_tls" -eq 0 ]; then
     echo "# WORKER_INSECURE fallback enabled (no TLS bundle detected)" >> "$RUNTIME_ENV_FILE"
     echo "WORKER_INSECURE=1" >> "$RUNTIME_ENV_FILE"
+    echo "EMBED_INSECURE=1" >> "$RUNTIME_ENV_FILE"
+else
+    echo "EMBED_CA_FILE=/app/certs/ca.crt" >> "$RUNTIME_ENV_FILE"
+    echo "EMBED_TLS_CERT=/app/certs/worker.crt" >> "$RUNTIME_ENV_FILE"
+    echo "EMBED_TLS_KEY=/app/certs/worker.key" >> "$RUNTIME_ENV_FILE"
 fi
 
 echo "✅ Generated $RUNTIME_ENV_FILE ($(wc -l < "$RUNTIME_ENV_FILE") lines)"

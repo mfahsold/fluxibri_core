@@ -113,7 +113,9 @@ services:
     command: >
       /app/embed_server
         --addr 0.0.0.0:8125
-        --insecure
+        --cert /app/certs/embed_server.crt
+        --key /app/certs/embed_server.key
+        --ca /app/certs/ca.crt
         --model /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
     volumes:
       - ../../models:/models
@@ -128,10 +130,14 @@ services:
       - /usr/lib/aarch64-linux-gnu:/usr/lib/aarch64-linux-gnu:ro
       - /lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu:ro
     environment:
-      - EMBED_ONNX_MODEL=/models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
-      - FLUXIBRI_BACKEND=onnx
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
-      - LD_LIBRARY_PATH=/usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
+      <<: *tls-env
+      EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
+      FLUXIBRI_BACKEND: onnx
+      LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
+      LD_LIBRARY_PATH: /usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
     # depends_on:
     #   llama_server:
     #     condition: service_healthy
@@ -162,7 +168,9 @@ services:
       ORCHESTRATOR_GRPC_PORT: "9000"
       RETRIEVER_ADDR: retriever:9001
       EMBED_GRPC_ADDR: embed_server:8125
-      EMBED_INSECURE: "1"
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
       LATENT_PANEL_SIZE: "64"
       LATENT_VECTOR_DIM: "256"
       JOB_QUEUE_PICO: ${JOB_QUEUE_PICO}
@@ -221,6 +229,9 @@ services:
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
       STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
     volumes:
@@ -252,6 +263,9 @@ services:
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
       NODE_IP: 127.0.0.4
       STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
     volumes:
@@ -361,6 +375,9 @@ services:
       BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
       NODE_IP: 127.0.0.3
       STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
     depends_on:
       redis:
         condition: service_healthy
@@ -382,6 +399,7 @@ services:
       - ../../bin/retriever:/app/retriever:ro
       - ../../models:/models:ro
       - ../../context_builder:/data/context_builder:ro
+      - ../../certs:/app/certs:ro
     depends_on:
       redis:
         condition: service_healthy
@@ -393,15 +411,36 @@ services:
     ports:
       - "${RETRIEVER_PORT}:9001"
     environment:
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
-      - REDIS_URL=${REDIS_URL}
-      - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
-      - REDIS_RS_PORT=${REDIS_RS_PORT}
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
-      - EMBED_GRPC_ADDR=${EMBED_GRPC_ADDR}
-      - EMBED_INSECURE=${EMBED_INSECURE:-1}
-      - CTX_STORE=${CTX_STORE:-warp}
-      - WARP_STORE_PATH=context_builder/index.warp.gob
+      <<: *tls-env
+      GRPC_CERT_FILE: /app/certs/retriever.crt
+      GRPC_KEY_FILE: /app/certs/retriever.key
+      GRPC_CA_FILE: /app/certs/ca.crt
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_URL: ${REDIS_URL}
+      REDIS_RS_HOST: ${REDIS_RS_HOST:-redis}
+      REDIS_RS_PORT: ${REDIS_RS_PORT}
+      LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
+      EMBED_GRPC_ADDR: ${EMBED_GRPC_ADDR}
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
+      EMBED_INSECURE: ${EMBED_INSECURE:-0}
+      CTX_STORE: ${CTX_STORE:-warp}
+      WARP_STORE_PATH: context_builder/index.warp.gob
+    healthcheck:
+      test:
+        - CMD
+        - /bin/grpc_health_probe
+        - -addr=:9001
+        - -tls
+        - -tls_ca_cert=/app/certs/ca.crt
+        - -tls_client_cert=/app/certs/worker.crt
+        - -tls_client_key=/app/certs/worker.key
+        - -tls_server_name=retriever
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       - fluxibri_net
 
@@ -413,10 +452,26 @@ services:
       dockerfile: infra/docker/go/latentreasoner.Dockerfile
     container_name: latentreasoner
     environment:
-      - LATENT_REASONER_PORT=${LATENT_REASONER_PORT:-9105}
-      - LATENT_REASONER_ADDR=0.0.0.0:9105
+      <<: *tls-env
+      GRPC_CERT_FILE: /app/certs/latentreasoner.crt
+      GRPC_KEY_FILE: /app/certs/latentreasoner.key
+      GRPC_CA_FILE: /app/certs/ca.crt
+      LATENT_REASONER_PORT: ${LATENT_REASONER_PORT:-9105}
+      LATENT_REASONER_ADDR: 0.0.0.0:9105
+      RETRIEVER_ENDPOINT: retriever:9001
+      RETRIEVER_INSECURE: ${RETRIEVER_INSECURE:-0}
+    volumes:
+      - ../../certs:/app/certs:ro
     healthcheck:
-      test: ["CMD", "/bin/grpc_health_probe", "-addr=:9105"]
+      test:
+        - CMD
+        - /bin/grpc_health_probe
+        - -addr=:9105
+        - -tls
+        - -tls_ca_cert=/app/certs/ca.crt
+        - -tls_client_cert=/app/certs/worker.crt
+        - -tls_client_key=/app/certs/worker.key
+        - -tls_server_name=latentreasoner
       interval: 10s
       timeout: 5s
       retries: 5
@@ -441,6 +496,8 @@ services:
       # llama_server: Removed - using external llama-server (localhost:8081)
     networks:
       - fluxibri_net
+    volumes:
+      - ../../certs:/app/certs:ro
 
   go_context_builder:
     profiles: ["go"]
@@ -457,6 +514,8 @@ services:
       # llama_server: Removed - using external llama-server (localhost:8081)
     networks:
       - fluxibri_net
+    volumes:
+      - ../../certs:/app/certs:ro
 
   go_energy_manager:
     profiles: ["go"]
@@ -474,6 +533,8 @@ services:
       # llama_server: Removed - using external llama-server (localhost:8081)
     networks:
       - fluxibri_net
+    volumes:
+      - ../../certs:/app/certs:ro
 
   # ============================================================================
   # Observability Stack (profiles: monitoring, logging)
@@ -568,16 +629,21 @@ services:
       dockerfile: infra/docker/context_builder/Dockerfile
     container_name: context_builder
     environment:
-      - CTX_BUILD_WARP=1
-      - EMBED_GRPC_ADDR=retriever:9001
-      - EMBED_INSECURE=1
-      - CTX_ONESHOT=1
+      <<: *tls-env
+      CTX_BUILD_WARP: "1"
+      EMBED_GRPC_ADDR: retriever:9001
+      EMBED_CA_FILE: /app/certs/ca.crt
+      EMBED_TLS_CERT: /app/certs/worker.crt
+      EMBED_TLS_KEY: /app/certs/worker.key
+      EMBED_INSECURE: ${EMBED_INSECURE:-0}
+      CTX_ONESHOT: "1"
     depends_on:
       retriever:
         condition: service_started  # Changed from service_healthy (distroless has no healthcheck tools)
     volumes:
       - ../../context_builder:/app/context_builder
       - ${MODEL_CACHE}:/models
+      - ../../certs:/app/certs:ro
     networks:
       - fluxibri_net
 

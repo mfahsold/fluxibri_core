@@ -227,6 +227,21 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	} else {
 		delete(runtimeEnv, "WORKER_INSECURE")
 	}
+	if runtimeEnv["WORKER_INSECURE"] == "1" {
+		runtimeEnv["EMBED_INSECURE"] = "1"
+	} else {
+		delete(runtimeEnv, "EMBED_INSECURE")
+	}
+
+	if runtimeEnv["EMBED_CA_FILE"] == "" && runtimeEnv["GRPC_CA_FILE"] != "" {
+		runtimeEnv["EMBED_CA_FILE"] = runtimeEnv["GRPC_CA_FILE"]
+	}
+	if runtimeEnv["EMBED_TLS_CERT"] == "" && runtimeEnv["TLS_CERT"] != "" {
+		runtimeEnv["EMBED_TLS_CERT"] = runtimeEnv["TLS_CERT"]
+	}
+	if runtimeEnv["EMBED_TLS_KEY"] == "" && runtimeEnv["TLS_KEY"] != "" {
+		runtimeEnv["EMBED_TLS_KEY"] = runtimeEnv["TLS_KEY"]
+	}
 
 	// Write env file
 	envFile := filepath.Join("deploy", "compose", ".env.runtime")
