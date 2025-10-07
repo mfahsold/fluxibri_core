@@ -1899,8 +1899,7 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	for _, p := range procs {
 		stopProcess(p)
 		if p != nil && p.cmd != nil && pidAlive(p.cmd.Process.Pid) {
-			cleanupFailed = true
-		}
+			cleanupFailed = true		}
 	}
 	if redisWasContainer {
 		fmt.Printf("Stopping redis container '%s' … ", redisContainerName)
@@ -3187,7 +3186,7 @@ func RunE() error {
 			fmt.Println("Stopping Fluxibri services…")
 			if err := stopDevUpState(st, os.Stdout); err != nil {
 				fmt.Printf("⚠️  Cleanup incomplete: %v\n", err)
-				fmt.Printf("State kept at %s for manual cleanup.\n", statePath())
+				fmt.Printf("State kept at %s\n", statePath())
 				return err
 			}
 			removeDevUpState()

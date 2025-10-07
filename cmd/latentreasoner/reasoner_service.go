@@ -17,6 +17,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	websvc "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
@@ -26,14 +28,19 @@ import (
 // This provides the Reason() RPC that the orchestrator calls for two-stage reasoning
 type latentReasonerService struct {
 	latentpb.UnimplementedLatentReasonerServer
-	panelStore  *latent.PanelStore
-	modelRunner latent.ModelRunner             // ONNX Perceiver model for latent computation (interface)
-	retriever   orchestratorpb.RetrieverClient // Warp-Core retriever client for RAG context (optional)
+	panelStore         *latent.PanelStore
+	modelRunner        latent.ModelRunner             // ONNX Perceiver model for latent computation (interface)
+	retriever          orchestratorpb.RetrieverClient // Warp-Core retriever client for RAG context (optional)
+	webResearch        *websvc.Service
+	webResearchTier    string
+	webResearchOpts    webresearch.Options
+	webResearchEnabled bool
+	webResearchTimeout time.Duration
 }
 
 // newLatentReasonerService creates a new LatentReasoner service instance
 // retrieverClient is optional - if nil, service falls back to template-based answers
-func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orchestratorpb.RetrieverClient) (*latentReasonerService, error) {
+func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orchestratorpb.RetrieverClient, webSvc *websvc.Service, webTier string, webOpts webresearch.Options) (*latentReasonerService, error) {
 	// Initialize ONNX model runner for Perceiver (optional)
 	var modelRunner latent.ModelRunner
 
@@ -57,11 +64,322 @@ func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orc
 		logging.Logger.Sugar().Info("No LATENT_REFINE_MODEL_PATH set, using lightweight latent reasoning")
 	}
 
+	timeout := 8 * time.Second
+	if raw := strings.TrimSpace(viper.GetString("LATENT_WEBRESEARCH_TIMEOUT")); raw != "" {
+		if dur, err := time.ParseDuration(raw); err == nil && dur > 0 {
+			timeout = dur
+		}
+	}
+
+	tier := strings.TrimSpace(webTier)
+	if tier == "" {
+		tier = strings.TrimSpace(webOpts.DefaultTier)
+	}
+	if tier == "" {
+		tier = "balanced"
+	}
+
 	return &latentReasonerService{
-		panelStore:  panelStore,
-		modelRunner: modelRunner,
-		retriever:   retrieverClient,
+		panelStore:         panelStore,
+		modelRunner:        modelRunner,
+		retriever:          retrieverClient,
+		webResearch:        webSvc,
+		webResearchTier:    tier,
+		webResearchOpts:    webOpts,
+		webResearchEnabled: webSvc != nil,
+		webResearchTimeout: timeout,
 	}, nil
+}
+
+const (
+	defaultPanelCapacity       = 64
+	defaultPanelDim            = 256
+	defaultPanelDecay          = 0.95
+	defaultContextVectorLimit  = 8
+	minContextScore            = 0.55
+	maxContextScore            = 0.95
+	latentSeedDefaultScore     = 0.7
+	questionDefaultScore       = 1.0
+	answerDefaultScoreFallback = 0.6
+	defaultWebResearchTopK     = 6
+)
+
+type panelPrepStats struct {
+	SeedAdded     bool
+	QuestionAdded bool
+}
+
+func (s *latentReasonerService) ensurePanel(sessionID string) *latent.LatentPanel {
+	if s.panelStore == nil || sessionID == "" {
+		return nil
+	}
+	capacity := s.panelCapacity()
+	vectorDim := s.panelVectorDim()
+	panel := s.panelStore.GetOrCreate(sessionID, capacity, vectorDim)
+	return panel
+}
+
+func (s *latentReasonerService) panelCapacity() int {
+	if val := viper.GetInt("LATENT_PANEL_CAPACITY"); val > 0 {
+		return val
+	}
+	return defaultPanelCapacity
+}
+
+func (s *latentReasonerService) panelVectorDim() int {
+	if val := viper.GetInt("LATENT_PANEL_DIM"); val > 0 {
+		return val
+	}
+	return defaultPanelDim
+}
+
+func (s *latentReasonerService) panelDecayFactor() float32 {
+	decay := viper.GetFloat64("LATENT_PANEL_DECAY")
+	if decay <= 0 || decay >= 1 {
+		return float32(defaultPanelDecay)
+	}
+	return float32(decay)
+}
+
+func (s *latentReasonerService) maxContextVectors() int {
+	if val := viper.GetInt("LATENT_CONTEXT_VECTOR_LIMIT"); val > 0 {
+		return val
+	}
+	return defaultContextVectorLimit
+}
+
+func (s *latentReasonerService) nextTurn(panel *latent.LatentPanel) int {
+	if panel == nil {
+		return 0
+	}
+	maxTurn := -1
+	for _, meta := range panel.Metadata {
+		if meta.Turn > maxTurn {
+			maxTurn = meta.Turn
+		}
+	}
+	return maxTurn + 1
+}
+
+func (s *latentReasonerService) applyPanelDecay(panel *latent.LatentPanel, factor float32) {
+	if panel == nil {
+		return
+	}
+	if factor <= 0 || factor >= 1 {
+		return
+	}
+	for i := range panel.Vectors {
+		vec := panel.Vectors[i]
+		for j := range vec {
+			vec[j] *= factor
+		}
+		panel.Metadata[i].Score *= factor
+	}
+}
+
+func (s *latentReasonerService) preparePanelTurn(panel *latent.LatentPanel, req *latentpb.LatentRequest, cleanQuery string, turn int) panelPrepStats {
+	stats := panelPrepStats{}
+	if panel == nil {
+		return stats
+	}
+
+	s.applyPanelDecay(panel, s.panelDecayFactor())
+
+	dim := panel.VectorDim
+	if len(req.GetEmbeds()) > 0 {
+		if vec := s.projectToPanelDim(req.GetEmbeds(), dim); len(vec) == dim {
+			meta := latent.PanelMeta{
+				Source: "latent_seed",
+				Score:  latentSeedDefaultScore,
+				Turn:   turn,
+			}
+			if s.addVectorToPanel(panel, vec, meta) {
+				stats.SeedAdded = true
+			}
+		}
+	}
+
+	if strings.TrimSpace(cleanQuery) != "" {
+		questionVec := textToSimpleEmbedding(cleanQuery, dim)
+		meta := latent.PanelMeta{
+			Source: "question",
+			Score:  questionDefaultScore,
+			Turn:   turn,
+		}
+		if s.addVectorToPanel(panel, questionVec, meta) {
+			stats.QuestionAdded = true
+		}
+	}
+
+	if len(panel.Vectors) > panel.Capacity {
+		panel.Prune(panel.Capacity)
+	}
+
+	return stats
+}
+
+func (s *latentReasonerService) persistTurnArtifacts(sessionID string, panel *latent.LatentPanel, turn int, contexts []string, contextsExplicit bool, retrievalScore float64, reply *latentpb.LatentReply) {
+	if panel == nil || reply == nil {
+		return
+	}
+
+	contextSource := "warp_chunk"
+	if contextsExplicit {
+		contextSource = "explicit_context"
+	}
+	contextScore := s.deriveContextScore(contextsExplicit, retrievalScore)
+	contextsAdded := s.addContextVectors(panel, contexts, turn, contextSource, contextScore)
+
+	latentAdded := false
+	if len(reply.GetTrace()) > 0 {
+		if vec := s.projectToPanelDim(reply.GetTrace(), panel.VectorDim); len(vec) == panel.VectorDim {
+			meta := latent.PanelMeta{
+				Source: "latent_plan",
+				Score:  reply.GetConfidence(),
+				Turn:   turn,
+			}
+			latentAdded = s.addVectorToPanel(panel, vec, meta)
+		}
+	}
+
+	answerAdded := false
+	if answer := strings.TrimSpace(reply.GetFinalAnswer()); answer != "" {
+		answerVec := textToSimpleEmbedding(answer, panel.VectorDim)
+		score := reply.GetConfidence()
+		if score <= 0 {
+			score = answerDefaultScoreFallback
+		}
+		meta := latent.PanelMeta{
+			Source: "prior_turn",
+			Score:  score,
+			Turn:   turn,
+		}
+		answerAdded = s.addVectorToPanel(panel, answerVec, meta)
+	}
+
+	if len(panel.Vectors) > panel.Capacity {
+		panel.Prune(panel.Capacity)
+	}
+
+	if err := s.panelStore.Update(sessionID, panel); err != nil {
+		logging.Logger.Sugar().Debugw("latent panel update skipped",
+			"session_id", sessionID,
+			"turn", turn,
+			"error", err,
+		)
+	}
+
+	logging.Logger.Sugar().Infow("latent panel updated",
+		"session_id", sessionID,
+		"turn", turn,
+		"contexts_added", contextsAdded,
+		"latent_added", latentAdded,
+		"answer_added", answerAdded,
+		"panel_size", len(panel.Vectors),
+	)
+}
+
+func (s *latentReasonerService) addContextVectors(panel *latent.LatentPanel, contexts []string, turn int, source string, baseScore float32) int {
+	if panel == nil || len(contexts) == 0 {
+		return 0
+	}
+
+	dim := panel.VectorDim
+	limit := s.maxContextVectors()
+	added := 0
+
+	for idx, ctx := range contexts {
+		if limit > 0 && added >= limit {
+			break
+		}
+		trimmed := strings.TrimSpace(ctx)
+		if trimmed == "" {
+			continue
+		}
+		vec := textToSimpleEmbedding(trimmed, dim)
+		score := baseScore - float32(idx)*0.03
+		if score < minContextScore {
+			score = minContextScore
+		}
+		meta := latent.PanelMeta{
+			Source:  source,
+			Score:   score,
+			Turn:    turn,
+			ChunkID: fmt.Sprintf("%s#%d", source, idx),
+		}
+		if s.addVectorToPanel(panel, vec, meta) {
+			added++
+		}
+	}
+
+	return added
+}
+
+func (s *latentReasonerService) deriveContextScore(hasExplicit bool, retrievalScore float64) float32 {
+	if hasExplicit {
+		return maxContextScore
+	}
+	if retrievalScore <= 0 {
+		return minContextScore
+	}
+	score := minContextScore + float32(math.Min(retrievalScore*0.25, maxContextScore-minContextScore))
+	if score > maxContextScore {
+		score = maxContextScore
+	}
+	return score
+}
+
+func (s *latentReasonerService) projectToPanelDim(raw []float32, target int) []float32 {
+	if target <= 0 {
+		return nil
+	}
+	switch {
+	case len(raw) == target:
+		out := make([]float32, target)
+		copy(out, raw)
+		return out
+	case len(raw) > target:
+		return compressEmbeddings(raw, target)
+	case len(raw) == 0:
+		return nil
+	default:
+		out := make([]float32, target)
+		copy(out, raw)
+		return out
+	}
+}
+
+func (s *latentReasonerService) addVectorToPanel(panel *latent.LatentPanel, vec []float32, meta latent.PanelMeta) bool {
+	if panel == nil || len(vec) == 0 {
+		return false
+	}
+	if len(vec) != panel.VectorDim {
+		logging.Logger.Sugar().Debugw("latent panel vector dimension mismatch",
+			"source", meta.Source,
+			"expected", panel.VectorDim,
+			"got", len(vec),
+		)
+		return false
+	}
+
+	if err := panel.Add(vec, meta); err != nil {
+		if err == latent.ErrPanelFull {
+			if panel.Capacity > 1 {
+				panel.Prune(panel.Capacity - 1)
+				if err := panel.Add(vec, meta); err == nil {
+					return true
+				}
+			}
+		}
+		logging.Logger.Sugar().Warnw("failed to add vector to panel",
+			"error", err,
+			"source", meta.Source,
+			"turn", meta.Turn,
+		)
+		return false
+	}
+
+	return true
 }
 
 // Reason performs latent space reasoning and returns compressed results
@@ -82,6 +400,14 @@ func (s *latentReasonerService) Reason(ctx context.Context, req *latentpb.Latent
 		"embed_dims", len(req.Embeds),
 	)
 
+	cleanQuery := stripContextMarkers(req.Text)
+	panel := s.ensurePanel(req.SessionId)
+	turn := 0
+	if panel != nil {
+		turn = s.nextTurn(panel)
+		s.preparePanelTurn(panel, req, cleanQuery, turn)
+	}
+
 	// Determine reasoning mode
 	mode := req.Mode
 	if mode == "" || mode == "auto" {
@@ -99,19 +425,24 @@ func (s *latentReasonerService) Reason(ctx context.Context, req *latentpb.Latent
 		logging.Logger.Sugar().Infow("🎯 Explicit Mode: " + mode)
 	}
 
-	var result *latentpb.LatentReply
-	var err error
+	var (
+		result           *latentpb.LatentReply
+		err              error
+		contexts         []string
+		contextsExplicit bool
+		retrievalScore   float64
+	)
 
 	switch mode {
 	case "steer":
-		result, err = s.reasonWithSteering(ctx, req)
+		result, contexts, contextsExplicit, retrievalScore, err = s.reasonWithSteering(ctx, req, panel, cleanQuery)
 	case "ccot":
-		result, err = s.reasonContinuousCoT(ctx, req)
+		result, contexts, contextsExplicit, retrievalScore, err = s.reasonContinuousCoT(ctx, req, panel, cleanQuery)
 	case "coconut":
-		result, err = s.reasonCoconut(ctx, req)
+		result, contexts, contextsExplicit, retrievalScore, err = s.reasonCoconut(ctx, req, panel, cleanQuery)
 	default:
 		// Default to coconut (Meta's latent reasoning approach)
-		result, err = s.reasonCoconut(ctx, req)
+		result, contexts, contextsExplicit, retrievalScore, err = s.reasonCoconut(ctx, req, panel, cleanQuery)
 	}
 
 	if err != nil {
@@ -121,6 +452,10 @@ func (s *latentReasonerService) Reason(ctx context.Context, req *latentpb.Latent
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
 		return nil, err
+	}
+
+	if panel != nil {
+		s.persistTurnArtifacts(req.SessionId, panel, turn, contexts, contextsExplicit, retrievalScore, result)
 	}
 
 	// ========== LATENT REASONER: RESULT READY ==========
@@ -388,10 +723,9 @@ func assessTraceQuality(trace []float32) float64 {
 }
 
 // reasonWithSteering performs reasoning using activation steering vectors
-func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
+func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Simulate real neural network inference with matrix operations
-	cleanQuery := stripContextMarkers(req.Text)
 	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
 	// Fetch Warp-Core context if no explicit context provided
@@ -410,6 +744,40 @@ func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *lat
 		} else {
 			// Fallback to legacy extraction
 			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	if len(contextDocs) == 0 && !hasExplicit {
+		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
+		if len(webDocs) > 0 {
+			contextDocs = webDocs
+			if webScore > 0 {
+				retrievalScore = webScore
+			}
+		}
+	}
+
+	if len(contextDocs) == 0 && !hasExplicit {
+		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
+		if len(webDocs) > 0 {
+			contextDocs = webDocs
+			if webScore > 0 {
+				retrievalScore = webScore
+			}
+		}
+	}
+
+	if len(contextDocs) > 0 {
+		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
+		if len(filtered) > 0 {
+			contextDocs = filtered
+		}
+		if semanticScore > 0 {
+			if retrievalScore > 0 {
+				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
+			} else {
+				retrievalScore = float64(semanticScore)
+			}
 		}
 	}
 
@@ -438,11 +806,11 @@ func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *lat
 		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
-	}, nil
+	}, contextDocs, hasExplicit, retrievalScore, nil
 }
 
 // reasonContinuousCoT performs continuous chain-of-thought reasoning in latent space
-func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
+func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
 	maxSteps := req.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = 5 // Default reasoning steps
@@ -450,7 +818,6 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Simulate deep transformer reasoning with multiple layers
-	cleanQuery := stripContextMarkers(req.Text)
 	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
 	// Fetch Warp-Core context if no explicit context provided
@@ -466,6 +833,30 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 			retrievalScore = score
 		} else {
 			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	if len(contextDocs) == 0 && !hasExplicit {
+		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
+		if len(webDocs) > 0 {
+			contextDocs = webDocs
+			if webScore > 0 {
+				retrievalScore = webScore
+			}
+		}
+	}
+
+	if len(contextDocs) > 0 {
+		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
+		if len(filtered) > 0 {
+			contextDocs = filtered
+		}
+		if semanticScore > 0 {
+			if retrievalScore > 0 {
+				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
+			} else {
+				retrievalScore = float64(semanticScore)
+			}
 		}
 	}
 
@@ -491,14 +882,13 @@ func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *la
 		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
-	}, nil
+	}, contextDocs, hasExplicit, retrievalScore, nil
 }
 
 // reasonCoconut implements Meta's Coconut-style latent reasoning
-func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb.LatentRequest) (*latentpb.LatentReply, error) {
+func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
 	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
 	// Coconut: balanced latent reasoning with moderate depth
-	cleanQuery := stripContextMarkers(req.Text)
 	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
 
 	// Fetch Warp-Core context if no explicit context provided
@@ -514,6 +904,20 @@ func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb
 			retrievalScore = score
 		} else {
 			contextDocs = extractContextFromQuery(req.Text)
+		}
+	}
+
+	if len(contextDocs) > 0 {
+		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
+		if len(filtered) > 0 {
+			contextDocs = filtered
+		}
+		if semanticScore > 0 {
+			if retrievalScore > 0 {
+				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
+			} else {
+				retrievalScore = float64(semanticScore)
+			}
 		}
 	}
 
@@ -545,7 +949,7 @@ func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb
 		Confidence:   float32(confidence),
 		Trace:        trace,
 		EvidenceNote: evidence,
-	}, nil
+	}, contextDocs, hasExplicit, retrievalScore, nil
 }
 
 // Helper functions
@@ -1062,8 +1466,17 @@ func composeRAGAnswer(query string, contexts []string, mode string, fallback str
 	}
 
 	highlights := make([]string, 0, len(limited))
+	informativeCount := 0
 	for _, ctx := range limited {
-		highlights = append(highlights, summarizeSnippet(ctx, 220))
+		highlight := summarizeSnippet(ctx, 220)
+		if looksInformative(highlight, trimmedQuery) {
+			informativeCount++
+		}
+		highlights = append(highlights, highlight)
+	}
+
+	if informativeCount == 0 {
+		return fallback
 	}
 
 	conceptFocus := mergeConceptLists(focus, aggregateConcepts(limited, 5))
@@ -1086,6 +1499,10 @@ func composeRAGAnswer(query string, contexts []string, mode string, fallback str
 		}
 		b.WriteString(fmt.Sprintf("\n**Key Themes:** %s\n", strings.Join(maxFocus, ", ")))
 	}
+
+	b.WriteString("\n**Latent Plan:**\n")
+	b.WriteString(strings.TrimSpace(fallback))
+	b.WriteByte('\n')
 
 	b.WriteString(fmt.Sprintf("\n_Latent reasoning mode: %s_\n", mode))
 	if len(contexts) > len(limited) {
@@ -1126,6 +1543,184 @@ func truncateWithEllipsis(text string, maxLen int) string {
 		return text[:maxLen]
 	}
 	return strings.TrimSpace(text[:maxLen-3]) + "..."
+}
+
+func looksInformative(snippet string, query string) bool {
+	trimmedSnippet := strings.ToLower(strings.TrimSpace(snippet))
+	trimmedQuery := strings.ToLower(strings.TrimSpace(query))
+
+	if trimmedSnippet == "" {
+		return false
+	}
+
+	if trimmedSnippet == trimmedQuery {
+		return false
+	}
+
+	if len(trimmedSnippet) < 40 {
+		return false
+	}
+
+	// Ignore snippets that are just the query with punctuation changes
+	if strings.Contains(trimmedSnippet, trimmedQuery) && len(trimmedSnippet)-len(trimmedQuery) < 10 {
+		return false
+	}
+
+	return true
+}
+
+func (s *latentReasonerService) fetchWebContext(ctx context.Context, query string, topK int) ([]string, float64) {
+	if !s.webResearchEnabled || s.webResearch == nil {
+		return nil, 0
+	}
+
+	if topK <= 0 {
+		topK = defaultWebResearchTopK
+	}
+
+	req := webresearch.QueryRequest{
+		Query: query,
+		TopK:  topK,
+		Tier:  s.webResearchTier,
+	}
+
+	callCtx, cancel := context.WithTimeout(ctx, s.webResearchTimeout)
+	defer cancel()
+
+	pack, err := s.webResearch.Research(callCtx, req)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("web research fallback failed",
+			"query", query,
+			"error", err,
+		)
+		return nil, 0
+	}
+
+	if len(pack.Snippets) == 0 {
+		logging.Logger.Sugar().Infow("web research returned no snippets",
+			"query", query,
+			"provider", pack.Provider,
+		)
+		return nil, 0
+	}
+
+	snippets := make([]string, 0, len(pack.Snippets))
+	for _, sn := range pack.Snippets {
+		text := strings.TrimSpace(sn.Text)
+		if text == "" {
+			continue
+		}
+		snippets = append(snippets, text)
+	}
+
+	if len(snippets) == 0 {
+		return nil, 0
+	}
+
+	baseScore := 0.6 + float64(len(snippets))*0.02
+	if baseScore > 0.9 {
+		baseScore = 0.9
+	}
+
+	logging.Logger.Sugar().Infow("web research fallback succeeded",
+		"query", query,
+		"provider", pack.Provider,
+		"snippets", len(snippets),
+		"base_score", baseScore,
+	)
+
+	return snippets, baseScore
+}
+
+func cosineSimilarity(a, b []float32) float32 {
+	if len(a) == 0 || len(a) != len(b) {
+		return 0
+	}
+	var dot, normA, normB float32
+	for i := range a {
+		dot += a[i] * b[i]
+		normA += a[i] * a[i]
+		normB += b[i] * b[i]
+	}
+	if normA == 0 || normB == 0 {
+		return 0
+	}
+	return dot / (float32(math.Sqrt(float64(normA))) * float32(math.Sqrt(float64(normB))))
+}
+
+func (s *latentReasonerService) rankContexts(query string, contexts []string, panel *latent.LatentPanel, allowFilter bool) ([]string, float32) {
+	if len(contexts) == 0 {
+		return nil, 0
+	}
+
+	dim := defaultPanelDim
+	if panel != nil && panel.VectorDim > 0 {
+		dim = panel.VectorDim
+	}
+
+	queryVec := textToSimpleEmbedding(query, dim)
+
+	var panelVec []float32
+	if panel != nil && len(panel.Vectors) > 0 {
+		if summary := panel.Summarize(1); len(summary) > 0 && len(summary[0]) == dim {
+			panelVec = summary[0]
+		}
+	}
+
+	type scored struct {
+		text  string
+		score float32
+	}
+
+	scoredContexts := make([]scored, 0, len(contexts))
+	for _, ctx := range contexts {
+		snippet := strings.TrimSpace(ctx)
+		if snippet == "" {
+			continue
+		}
+
+		ctxVec := textToSimpleEmbedding(snippet, dim)
+		score := cosineSimilarity(queryVec, ctxVec)
+		if len(panelVec) == dim {
+			score = score*0.7 + cosineSimilarity(panelVec, ctxVec)*0.3
+		}
+
+		if strings.EqualFold(snippet, strings.TrimSpace(query)) {
+			score *= 0.2
+		}
+
+		scoredContexts = append(scoredContexts, scored{text: ctx, score: score})
+	}
+
+	if len(scoredContexts) == 0 {
+		return nil, 0
+	}
+
+	sort.Slice(scoredContexts, func(i, j int) bool {
+		if scoredContexts[i].score == scoredContexts[j].score {
+			return scoredContexts[i].text < scoredContexts[j].text
+		}
+		return scoredContexts[i].score > scoredContexts[j].score
+	})
+
+	filtered := make([]string, 0, len(scoredContexts))
+	var scoreSum float32
+	const minScore = 0.2
+
+	for idx, item := range scoredContexts {
+		if allowFilter && item.score < minScore && idx > 0 {
+			continue
+		}
+		filtered = append(filtered, item.text)
+		scoreSum += item.score
+	}
+
+	if len(filtered) == 0 {
+		filtered = append(filtered, scoredContexts[0].text)
+		scoreSum = scoredContexts[0].score
+	}
+
+	return filtered, scoreSum / float32(len(filtered))
 }
 
 func aggregateConcepts(snippets []string, limit int) []string {

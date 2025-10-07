@@ -43,9 +43,11 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/status"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -139,37 +141,46 @@ var translate = func(text string) (string, error) {
 	return gtranslate.TranslateWithParams(text, gtranslate.TranslationParams{From: "auto", To: "en"})
 }
 
+var (
+	// generateID can be replaced in tests to provide predictable job IDs.
+	generateID = defaultGenerateID
+)
+
+func defaultGenerateID() string {
+	return uuid.NewString()
+}
+
 // Server implements the orchestrator gRPC service.
 type Server struct {
 	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
-	RDB              *redis.Client
-	Retriever        pb.RetrieverClient
-	RetrConn         *grpc.ClientConn
-	LatentReasoner   latentpb.LatentReasonerClient
-	LatentConn       *grpc.ClientConn
-	WolPort          int
-	Registry         noderegistry.Registry
-	JobTimeout       time.Duration
-	RetrTimeout      time.Duration
-	QueueMicro       string
-	QueueSmall       string
-	QueueBig         string
-	QueueVoice       string
-	Mode             atomic.Value
-	Decorators       PromptDecorators
-	Preprocessor     PromptPreprocessor
-	guardrails       *GuardrailPolicy
-	planner          *Planner
-	poolCancel       context.CancelFunc
-	sessionMem       *sessionMemoryStore
-	verifyState      *verificationState
-	promptTuner      *promptTuner
-	webResearch      *webservice.Service
-	webArchive       webresearch.Archive
-	webResearchTier  string
-	localReasoner    *Reasoner
-	backendSelector  *backendselector.Selector
+	RDB             *redis.Client
+	Retriever       pb.RetrieverClient
+	RetrConn        *grpc.ClientConn
+	LatentReasoner  latentpb.LatentReasonerClient
+	LatentConn      *grpc.ClientConn
+	WolPort         int
+	Registry        noderegistry.Registry
+	JobTimeout      time.Duration
+	RetrTimeout     time.Duration
+	QueueMicro      string
+	QueueSmall      string
+	QueueBig        string
+	QueueVoice      string
+	Mode            atomic.Value
+	Decorators      PromptDecorators
+	Preprocessor    PromptPreprocessor
+	guardrails      *GuardrailPolicy
+	planner         *Planner
+	poolCancel      context.CancelFunc
+	sessionMem      *sessionMemoryStore
+	verifyState     *verificationState
+	promptTuner     *promptTuner
+	webResearch     *webservice.Service
+	webArchive      webresearch.Archive
+	webResearchTier string
+	localReasoner   *Reasoner
+	backendSelector *backendselector.Selector
 }
 
 func (s *Server) currentMode() string {
@@ -185,10 +196,10 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 		return
 	}
 	statusPayload := map[string]any{
-		"job_id":     jobID,
-		"event":      eventType,
-		"timestamp":  time.Now().UTC().Format(time.RFC3339),
-		"payload":    payload,
+		"job_id":    jobID,
+		"event":     eventType,
+		"timestamp": time.Now().UTC().Format(time.RFC3339),
+		"payload":   payload,
 	}
 	payloadBytes, err := json.Marshal(statusPayload)
 	if err != nil {
@@ -410,6 +421,128 @@ func (s *Server) Close() {
 	if s.LatentConn != nil {
 		s.LatentConn.Close()
 	}
+}
+
+func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	// This is a simplified implementation for the test.
+	// A real implementation would involve more complex logic.
+	if s.RDB == nil {
+		return nil, status.Error(codes.Internal, "Redis client not initialized")
+	}
+
+	jobID := generateID()
+	prompt := s.assemblePrompt(ctx, req.GetQueryText(), true, PromptOptions{})
+
+	j := job{
+		JobID:   jobID,
+		Prompt:  prompt,
+		Timeout: int(s.JobTimeout.Seconds()),
+	}
+
+	node := s.SelectWorker("small", "")
+	_, err := s.enqueueJob(ctx, j, node)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+	}
+
+	result, err := s.awaitJobResult(ctx, jobID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to await job result: %v", err)
+	}
+
+	var jobRes jobResult
+	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
+	}
+
+	docs, _, _, _ := s.retrieveDocumentsWithLatent(ctx, req.GetQueryText(), ctxTopK(), true, nil)
+
+	return &pb.QueryResponse{
+		AnswerText:    jobRes.Output,
+		RetrievedDocs: docs,
+		SessionId:     req.GetSessionId(),
+	}, nil
+}
+
+func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+	if s.RDB == nil {
+		return nil, status.Error(codes.Internal, "Redis client not initialized")
+	}
+
+	jobID := generateID()
+	j := job{
+		JobID:       jobID,
+		Prompt:      req.GetPrompt(),
+		Timeout:     int(s.JobTimeout.Seconds()),
+		MaxTokens:   int(req.GetMaxTokens()),
+		Temperature: req.GetTemperature(),
+		Role:        req.GetRole(),
+	}
+	if j.MaxTokens == 0 {
+		j.MaxTokens = config.DefaultMaxTokens()
+	}
+
+	node := s.SelectWorker(req.GetRole(), "")
+	_, err := s.enqueueJob(ctx, j, node)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+	}
+
+	result, err := s.awaitJobResult(ctx, jobID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to await job result: %v", err)
+	}
+
+	var jobRes jobResult
+	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
+	}
+
+	return &pb.GenerateResponse{
+		OutputText: jobRes.Output,
+	}, nil
+}
+
+func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb.TranscribeResponse, error) {
+	if s.RDB == nil {
+		return nil, status.Error(codes.Internal, "Redis client not initialized")
+	}
+	jobID := generateID()
+	jobData := map[string]any{
+		"job_id":     jobID,
+		"audio_path": req.AudioPath,
+	}
+	payload, err := json.Marshal(jobData)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to marshal job: %v", err)
+	}
+
+	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{
+		Stream: s.QueueVoice,
+		Values: map[string]interface{}{"data": payload},
+	}).Err(); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to enqueue voice job: %v", err)
+	}
+
+	result, err := s.awaitJobResult(ctx, jobID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to await voice job result: %v", err)
+	}
+
+	var jobRes struct {
+		Output string `json:"output"`
+	}
+	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to unmarshal voice job result: %v", err)
+	}
+
+	return &pb.TranscribeResponse{
+		Transcript: jobRes.Output,
+	}, nil
+}
+
+func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
+	return &pb.PingReply{Msg: "pong"}, nil
 }
 
 func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
@@ -1456,7 +1589,7 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	)
 	cRetry, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
-	newAnswer, err := s.awaitResult(cRetry, retryID)
+	newAnswer, err := s.awaitJobResult(cRetry, retryID)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("self-verify retry failed", "job_id", retryID, "error", err)
 		return trimmed, combined, false, variant.Name
@@ -1837,6 +1970,7 @@ func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []
 		}
 		if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
 			reordered := make([]*pb.Document, len(docs))
+
 			for i, idx := range order {
 				if idx >= 0 && idx < len(docs) {
 					reordered[i] = docs[idx]
@@ -1869,9 +2003,12 @@ func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []
 	return docs
 }
 
-// SelectWorker selects the best worker node for a given job role and backend preference.
-// It uses the scheduler to find a node that meets the hardware and tier requirements.
 func (s *Server) SelectWorker(role, backend string) string {
+	// In performance mode, default to 'big' tier if no role is specified.
+	if role == "" && s.currentMode() == "performance" {
+		role = "big"
+	}
+
 	hwInfo := s.hardwareInfo()
 	var req scheduler.JobRequirements
 
@@ -1913,15 +2050,26 @@ func (s *Server) SelectWorker(role, backend string) string {
 
 	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
 	if err != nil {
-		logging.Logger.Sugar().Warnf("failed to select node with scheduler for role %s: %v. Falling back to role name.", role, err)
+		logging.Logger.Sugar().Warnf("failed to select node with scheduler for role %s: %v. Falling back to simple role-based worker name.", role, err)
 		// Fallback to simple role-based worker name
-		switch role {
-		case "micro":
-			return "worker_micro"
-		case "big":
-			return "worker_big"
-		default:
-			return "worker_small"
+		if role == "big" {
+			// If big is requested and fails, try small as a fallback
+			logging.Logger.Sugar().Infof("Scheduler failed for 'big' tier, attempting fallback to 'small' tier.")
+			req.AllowedTiers = []string{"small"}
+			node, err = scheduler.SelectNode(s.Registry, hwInfo, req)
+			if err != nil {
+				logging.Logger.Sugar().Warnf("fallback to 'small' tier also failed: %v. Using default worker name.", err)
+				return "worker_small"
+			}
+		} else {
+			switch role {
+			case "micro":
+				return "worker_micro"
+			case "big":
+				return "worker_big"
+			default:
+				return "worker_small"
+			}
 		}
 	}
 

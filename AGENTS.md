@@ -90,6 +90,12 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Helpers**: Use `config.GetStringWithFallback()`, `config.GetIntWithFallback()` for explicit fallbacks. Use `config.MustGetString()` for required config.
   - **Tests**: Use `viper.Reset()` and `t.Setenv()` for isolation. **Do not** use `NO_DOTENV` workaround.
   - **Reference**: See `docs/technical/guides/Config_Pattern_Comparison.md` for before/after examples.
+- **Build Configuration**: **Never hardcode build parallelism**. Use Viper-based config for `MAKE_JOBS` and `CMAKE_BUILD_PARALLEL_LEVEL`.
+  - **In Go code**: Call `config.MakeJobs()` or `config.CMakeBuildParallelLevel()` helper functions.
+  - **In shell scripts**: Use `go run ./cmd/config_helper make_jobs` to query Viper config from bash.
+  - **Default behavior**: Set to `0` for auto-detection (respects `nproc`/`sysctl` fallback).
+  - **User override**: Users configure via `.env.local`, `config.toml`, or env vars (per standard hierarchy).
+  - **Reference**: See `docs/technical/guides/Build_Configuration.md` for complete guide.
 - **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
 - **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
 - **Third-party code**: Never modify `third_party/`; propose upstream patches instead.

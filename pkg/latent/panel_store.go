@@ -438,7 +438,16 @@ func jlProjectionMatrix(sourceDim, targetDim int) [][]float32 {
 // Prune keeps at most n vectors by preferring newer and higher-scoring entries.
 // It modifies the panel in place.
 func (p *LatentPanel) Prune(n int) {
-	if n <= 0 || len(p.Vectors) <= n {
+	if n <= 0 {
+		if len(p.Vectors) == 0 {
+			return
+		}
+		p.Vectors = p.Vectors[:0]
+		p.Metadata = p.Metadata[:0]
+		p.Version++
+		return
+	}
+	if len(p.Vectors) <= n {
 		return
 	}
 	type item struct {

@@ -38,6 +38,11 @@ func Load() {
 	viper.SetDefault("GO_BINARY", "go")
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
+	
+	// Build configuration
+	viper.SetDefault("MAKE_JOBS", 0) // 0 = auto-detect (nproc)
+	viper.SetDefault("CMAKE_BUILD_PARALLEL_LEVEL", 0) // 0 = use MAKE_JOBS
+	
 	viper.SetDefault("NODE_REGISTRY_BACKEND", "file")
 	viper.SetDefault("NODE_REGISTRY_TTL_SEC", 45)
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
@@ -1007,4 +1012,21 @@ func parseCSVList(raw string) []string {
 		out = append(out, name)
 	}
 	return out
+}
+
+// MakeJobs returns the number of parallel build jobs to use.
+// Returns 0 if auto-detection should be used (nproc/sysctl).
+func MakeJobs() int {
+	return viper.GetInt("MAKE_JOBS")
+}
+
+// CMakeBuildParallelLevel returns the CMAKE_BUILD_PARALLEL_LEVEL value.
+// Returns 0 if it should match MAKE_JOBS.
+func CMakeBuildParallelLevel() int {
+	level := viper.GetInt("CMAKE_BUILD_PARALLEL_LEVEL")
+	if level == 0 {
+		// Fall back to MAKE_JOBS if not explicitly set
+		return MakeJobs()
+	}
+	return level
 }

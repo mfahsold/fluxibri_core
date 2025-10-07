@@ -46,6 +46,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	websvc "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
@@ -606,6 +608,24 @@ func main() {
 	}
 	panelBuilder := latent.NewPanelBuilder(panelStore, builderOpts...)
 
+	var webSvc *websvc.Service
+	var webTier string
+	var webOpts webresearch.Options
+	if config.WebResearchEnabled() {
+		webOpts = config.WebResearchOptions()
+		svc, err := websvc.New(webOpts, nil)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("web research init failed", "error", err)
+		} else {
+			webSvc = svc
+			webTier = strings.TrimSpace(webOpts.DefaultTier)
+			if webTier == "" {
+				webTier = "balanced"
+			}
+			logging.Logger.Sugar().Info("web research pipeline enabled for latent reasoner")
+		}
+	}
+
 	// Create server instance with panel store
 	serverInstance := &latentReasoner{
 		panelStore: panelStore,
@@ -677,7 +697,7 @@ func main() {
 	pb.RegisterLatentPanelOpsServer(server, serverInstance)
 
 	// Register LatentReasoner service (reasoning operations)
-	reasonerService, err := newLatentReasonerService(panelStore, retrieverClient)
+	reasonerService, err := newLatentReasonerService(panelStore, retrieverClient, webSvc, webTier, webOpts)
 	if err != nil {
 		logging.Logger.Sugar().Warnf("Failed to initialize LatentReasoner service: %v (continuing with LatentPanelOps only)", err)
 	} else {
