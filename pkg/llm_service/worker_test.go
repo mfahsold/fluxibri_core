@@ -21,7 +21,7 @@ func (echoSvc) Generate(_ context.Context, p string, _ GenerateOptions, cb func(
 }
 func (echoSvc) Embed(string) ([]float64, error) { return nil, nil }
 func (echoSvc) Close() error                    { return nil }
-func (echoSvc) GetLastMetrics() *TokenMetrics { return nil }
+func (echoSvc) GetLastMetrics() *TokenMetrics   { return nil }
 
 type echoSvcSignal struct{ startCh chan struct{} }
 
@@ -31,7 +31,7 @@ func (e echoSvcSignal) Generate(ctx context.Context, p string, opts GenerateOpti
 }
 func (e echoSvcSignal) Embed(s string) ([]float64, error) { return nil, nil }
 func (e echoSvcSignal) Close() error                      { return nil }
-func (e echoSvcSignal) GetLastMetrics() *TokenMetrics   { return nil }
+func (e echoSvcSignal) GetLastMetrics() *TokenMetrics     { return nil }
 
 func TestWorkerSubmit(t *testing.T) {
 	w := NewWorker(echoSvc{})

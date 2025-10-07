@@ -294,7 +294,7 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 
 func (l *llamaService) Close() error {
 	if l.model != nil {
-		c.Llama_free_model(l.model)
+		l.model.Close()
 	}
 	return nil
 }

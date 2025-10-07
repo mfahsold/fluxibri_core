@@ -37,6 +37,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/core"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/index/graph"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/ivf"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/persist"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/query"
@@ -101,6 +102,10 @@ type Store struct {
 	tauScale         float32
 	energyProfile    atomic.Value // stores energy.Profile
 	gpuEnabled       bool
+	graphFrontend    *graph.Frontend
+	graphDim         int
+	graphUseCb       bool
+	graphUseCr       bool
 
 	memvid             memvidAPI
 	memvidError        error
@@ -969,6 +974,9 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.SetEnergyProfile(storeCfg.Energy)
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
+	if err := store.initGraphFrontend(pairs); err != nil {
+		logging.Logger.Sugar().Warnw("warpstore: graph front-end init failed", "error", err)
+	}
 	if pqRef != nil {
 		store.pqRefiner = pqRef
 		store.pqCodes = pqCodes
@@ -1625,6 +1633,7 @@ func (s *Store) nearestByY(target float32, k int) []int {
 	if len(s.sortedY) == 0 {
 		return nil
 	}
+
 	n := len(s.sortedY)
 	if k > n {
 		k = n
@@ -1639,43 +1648,172 @@ func (s *Store) nearestByY(target float32, k int) []int {
 		if left < 0 && right >= n {
 			break
 		}
-		diffLeft := float32(math.MaxFloat32)
+		if left >= 0 && right < n {
+			leftDiff := target - s.sortedY[left]
+			rightDiff := s.sortedY[right] - target
+			if leftDiff <= rightDiff {
+				res = append(res, s.sortedIDs[left])
+				left--
+			} else {
+				res = append(res, s.sortedIDs[right])
+				right++
+			}
+			continue
+		}
 		if left >= 0 {
-			diffLeft = target - s.sortedY[left]
-			if diffLeft < 0 {
-				diffLeft = -diffLeft
-			}
+			res = append(res, s.sortedIDs[left])
+			left--
+			continue
 		}
-		diffRight := float32(math.MaxFloat32)
 		if right < n {
-			diffRight = s.sortedY[right] - target
-			if diffRight < 0 {
-				diffRight = -diffRight
-			}
-		}
-		if diffLeft <= diffRight {
-			if left >= 0 {
-				res = append(res, s.sortedIDs[left])
-				left--
-			} else if right < n {
-				res = append(res, s.sortedIDs[right])
-				right++
-			} else {
-				break
-			}
-		} else {
-			if right < n {
-				res = append(res, s.sortedIDs[right])
-				right++
-			} else if left >= 0 {
-				res = append(res, s.sortedIDs[left])
-				left--
-			} else {
-				break
-			}
+			res = append(res, s.sortedIDs[right])
+			right++
+			continue
 		}
 	}
 	return res
+}
+
+func (s *Store) initGraphFrontend(pairs [][2]float32) error {
+	if s == nil {
+		return nil
+	}
+	if s.cfg == nil {
+		s.graphFrontend = nil
+		s.graphDim = 0
+		s.graphUseCb = false
+		s.graphUseCr = false
+		return nil
+	}
+	mode := strings.TrimSpace(strings.ToLower(s.cfg.GraphFrontendMode))
+	if mode == "" || mode == "disabled" {
+		s.graphFrontend = nil
+		s.graphDim = 0
+		s.graphUseCb = false
+		s.graphUseCr = false
+		return nil
+	}
+	if mode != "hnsw" {
+		return fmt.Errorf("unsupported graph front-end mode: %s", s.cfg.GraphFrontendMode)
+	}
+	if len(s.indexY) == 0 {
+		s.graphFrontend = nil
+		s.graphDim = 0
+		s.graphUseCb = false
+		s.graphUseCr = false
+		return nil
+	}
+	useCb := len(s.u2) > 0 && len(pairs) == len(s.indexY)
+	useCr := len(s.u3) > 0 && len(pairs) == len(s.indexY)
+	dims := 1
+	if useCb {
+		dims++
+	}
+	if useCr {
+		dims++
+	}
+	front, err := graph.NewFrontend(dims)
+	if err != nil {
+		return err
+	}
+	vectors := make([][]float32, len(s.indexY))
+	ids := make([]int, len(s.indexY))
+	for i := range s.indexY {
+		vec := make([]float32, dims)
+		vec[0] = s.indexY[i]
+		idx := 1
+		if useCb {
+			vec[idx] = pairs[i][0]
+			idx++
+		}
+		if useCr && idx < len(vec) {
+			vec[idx] = pairs[i][1]
+		}
+		vectors[i] = vec
+		ids[i] = i
+	}
+	if err := front.Build(vectors, ids); err != nil {
+		return err
+	}
+	s.graphFrontend = front
+	s.graphDim = dims
+	s.graphUseCb = useCb
+	s.graphUseCr = useCr
+	return nil
+}
+
+func (s *Store) graphQueryVector(query []float32) []float32 {
+	if s == nil || s.graphFrontend == nil || s.graphDim == 0 {
+		return nil
+	}
+	y, cb, cr := s.projectComponents(query)
+	vec := make([]float32, s.graphDim)
+	vec[0] = y
+	idx := 1
+	if s.graphUseCb && idx < len(vec) {
+		vec[idx] = cb
+		idx++
+	}
+	if s.graphUseCr && idx < len(vec) {
+		vec[idx] = cr
+	}
+	return vec
+}
+
+func (s *Store) graphSearch(query []float32, k int) ([]int, error) {
+	if s.graphFrontend == nil {
+		return nil, fmt.Errorf("graph front-end not initialised")
+	}
+	vec := s.graphQueryVector(query)
+	if vec == nil {
+		return nil, fmt.Errorf("graph query vector unavailable")
+	}
+	profile := s.currentEnergyProfile()
+	fanout := profile.AdjustCandidateMultiplier(s.cfg.CandidateMultiplier)
+	if fanout < 1 {
+		fanout = 1
+	}
+	candidateK := k * fanout
+	if candidateK < k {
+		candidateK = k
+	}
+	if candidateK > len(s.indexY) {
+		candidateK = len(s.indexY)
+	}
+	ids, _, err := s.graphFrontend.Search(vec, candidateK)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("graph search returned no candidates")
+	}
+	unique := s.uniqueCandidates(ids, candidateK)
+	if len(unique) == 0 {
+		return nil, fmt.Errorf("graph search dedup produced no candidates")
+	}
+	return unique, nil
+}
+
+func (s *Store) uniqueCandidates(ids []int, limit int) []int {
+	if s == nil {
+		return nil
+	}
+	seen := make(map[int]struct{}, len(ids))
+	result := make([]int, 0, limit)
+	for _, id := range ids {
+		if id < 0 || id >= len(s.indexY) {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+		if limit > 0 && len(result) >= limit {
+			break
+		}
+	}
+	return result
 }
 
 func (s *Store) adaptiveYWindow(k int) int {
@@ -1889,6 +2027,23 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 		}
 		// IVF failed, fall through to linear search
 		logging.Logger.Sugar().Debugf("IVF search failed: %v, falling back to linear", err)
+	}
+
+	// Graph front-end prototype (falls back to Y-index on failure)
+	if s.graphFrontend != nil {
+		if candidates, err := s.graphSearch(query, k); err == nil && len(candidates) > 0 {
+			if len(candidates) >= k {
+				if refined, refErr := s.Refine(query, candidates, k); refErr == nil && len(refined) > 0 {
+					return refined, nil
+				}
+			} else {
+				if refined, refErr := s.Refine(query, candidates, len(candidates)); refErr == nil && len(refined) > 0 {
+					return refined, nil
+				}
+			}
+		} else if err != nil {
+			logging.Logger.Sugar().Debugw("graph search fallback", "error", err)
+		}
 	}
 
 	// Fallback: Y-only linear search (slow but accurate)
