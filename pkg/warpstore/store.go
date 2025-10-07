@@ -770,9 +770,12 @@ func DefaultBuildOptions(path string) BuildOptions {
 	if !viper.IsSet("WARP_PQ_ENABLED") && strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq" {
 		enablePQ = true
 	}
+	if !enablePQ && strings.EqualFold(storeCfg.QuantizeMode, "pq") {
+		enablePQ = true
+	}
 	pqSub := storeCfg.PQSubspaces
 	if pqSub <= 0 {
-		pqSub = 8
+		pqSub = 16
 	}
 	pqCentroids := storeCfg.PQCentroids
 	if pqCentroids <= 0 {
@@ -861,6 +864,15 @@ func parseEnvInt(key string, def int) int {
 		return n
 	}
 	return def
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func parseEnvFloat32(key string, def float32) float32 {
@@ -965,6 +977,30 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		}
 	}
 
+	storeCfg := LoadConfig()
+	if !opts.EnablePQ {
+		autoQuantize := !strings.EqualFold(storeCfg.QuantizeMode, "none")
+		threshold := storeCfg.PQAutoThreshold
+		if threshold <= 0 {
+			threshold = 100000
+		}
+		if autoQuantize && len(embeds) >= threshold {
+			opts.EnablePQ = true
+			if opts.PQSub <= 0 {
+				opts.PQSub = storeCfg.PQSubspaces
+			}
+			if opts.PQCentroids <= 0 {
+				opts.PQCentroids = storeCfg.PQCentroids
+			}
+			logging.Logger.Sugar().Infow("warpstore: auto-enabling PQ",
+				"vectors", len(embeds),
+				"threshold", threshold,
+				"mode", firstNonEmpty(storeCfg.QuantizeMode, "auto"),
+				"subspaces", opts.PQSub,
+				"centroids", opts.PQCentroids)
+		}
+	}
+
 	var (
 		pqCodes    [][]uint8
 		pqSnapshot PQSnapshot
@@ -989,7 +1025,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		dims := len(embeds[0])
 		m := opts.PQSub
 		if m <= 0 {
-			m = 8
+			m = 16
 		}
 		k := opts.PQCentroids
 		if k <= 0 {
@@ -1091,8 +1127,6 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	quantised, videoMeta := quantiseResiduals(pairs)
 	frame := layoutNV12Frame(&videoMeta, quantised)
 
-	// OPT-06: Load config early for IVF parameter computation
-	storeCfg := LoadConfig()
 	indexCfg := selectYIndexConfig(len(indexY), storeCfg)
 
 	if opts.EnableRawVectors {
@@ -2546,6 +2580,31 @@ func (s *Store) refineWithPQ(queryVec []float32, ids []int, k int) ([]int, error
 	if err != nil {
 		return nil, err
 	}
+	if len(selected) == 0 {
+		return selected, nil
+	}
+
+	if limit := s.annExactRerankLimit(); limit > 0 {
+		start := time.Now()
+		if reordered, ok := s.applyExactRerank(queryVec, selected, limit); ok {
+			if metrics.WarpANNExactRerankLatency != nil {
+				metrics.WarpANNExactRerankLatency.Observe(time.Since(start).Seconds())
+			}
+			if metrics.WarpANNExactRerankTotal != nil {
+				metrics.WarpANNExactRerankTotal.WithLabelValues("success").Inc()
+			}
+			selected = reordered
+		} else {
+			if metrics.WarpANNExactRerankTotal != nil {
+				metrics.WarpANNExactRerankTotal.WithLabelValues("fallback").Inc()
+			}
+		}
+	}
+
+	if k > 0 && k < len(selected) {
+		selected = selected[:k]
+	}
+
 	return selected, nil
 }
 
@@ -2609,6 +2668,76 @@ func (s *Store) refineWithExact(queryVec []float32, ids []int, k int) ([]int, er
 		result[i] = scored[i].id
 	}
 	return result, nil
+}
+
+func (s *Store) annExactRerankLimit() int {
+	if s == nil || s.cfg == nil {
+		return 0
+	}
+	if s.cfg.ANNExactRerankTop <= 0 {
+		return 0
+	}
+	return s.cfg.ANNExactRerankTop
+}
+
+func (s *Store) applyExactRerank(queryVec []float32, ranked []int, limit int) ([]int, bool) {
+	if limit <= 0 || len(ranked) == 0 {
+		return nil, false
+	}
+	if limit > len(ranked) {
+		limit = len(ranked)
+	}
+
+	subset := make([]int, limit)
+	copy(subset, ranked[:limit])
+
+	var (
+		refined []int
+		err     error
+	)
+	if s.HasRawVectors() {
+		refined, err = s.refineWithExact(queryVec, subset, len(subset))
+	} else {
+		refined, err = s.refineWithYCbCr(queryVec, subset, len(subset))
+	}
+	if err != nil || len(refined) == 0 {
+		return nil, false
+	}
+
+	used := make(map[int]struct{}, len(ranked))
+	out := make([]int, 0, len(ranked))
+
+	for _, id := range refined {
+		if _, ok := used[id]; ok {
+			continue
+		}
+		used[id] = struct{}{}
+		out = append(out, id)
+	}
+
+	for i := 0; i < limit; i++ {
+		id := ranked[i]
+		if _, ok := used[id]; ok {
+			continue
+		}
+		used[id] = struct{}{}
+		out = append(out, id)
+	}
+
+	for i := limit; i < len(ranked); i++ {
+		id := ranked[i]
+		if _, ok := used[id]; ok {
+			continue
+		}
+		used[id] = struct{}{}
+		out = append(out, id)
+	}
+
+	if len(out) > len(ranked) {
+		out = out[:len(ranked)]
+	}
+
+	return out, true
 }
 
 // RetrieveTokens searches and returns token IDs via the context tree.

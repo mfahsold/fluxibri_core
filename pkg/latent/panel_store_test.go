@@ -296,6 +296,37 @@ func TestPanelPruneZeroClears(t *testing.T) {
 	}
 }
 
+func TestLatentPanelApplyDecay(t *testing.T) {
+	t.Parallel()
+
+	panel := NewLatentPanel("session-decay", 4, 2)
+	if err := panel.Add([]float32{1, 2}, PanelMeta{Source: "question", Score: 1.0}); err != nil {
+		t.Fatalf("add vector: %v", err)
+	}
+	if err := panel.Add([]float32{2, 4}, PanelMeta{Source: "answer", Score: 0.5}); err != nil {
+		t.Fatalf("add vector: %v", err)
+	}
+
+	prevVersion := panel.Version
+	panel.ApplyDecay(0.5)
+
+	if panel.Version != prevVersion+1 {
+		t.Fatalf("expected version increment after decay, got %d want %d", panel.Version, prevVersion+1)
+	}
+	if got := panel.Vectors[0]; got[0] != 0.5 || got[1] != 1.0 {
+		t.Fatalf("vector[0] not decayed, got %v", got)
+	}
+	if got := panel.Vectors[1]; got[0] != 1.0 || got[1] != 2.0 {
+		t.Fatalf("vector[1] not decayed, got %v", got)
+	}
+	if score := panel.Metadata[1].Score; score >= 0.5 {
+		t.Fatalf("metadata score not decayed: %.3f", score)
+	}
+
+	panel.ApplyDecay(1.5)  // no-op
+	panel.ApplyDecay(-0.1) // no-op
+}
+
 // TestPanelStoreGetOrCreate verifies panel creation and retrieval.
 func TestPanelStoreGetOrCreate(t *testing.T) {
 	store := NewPanelStore(100)

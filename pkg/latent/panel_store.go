@@ -445,6 +445,7 @@ func (p *LatentPanel) Prune(n int) {
 		p.Vectors = p.Vectors[:0]
 		p.Metadata = p.Metadata[:0]
 		p.Version++
+		latentPanelSize.WithLabelValues(p.SessionID).Set(float64(len(p.Vectors)))
 		return
 	}
 	if len(p.Vectors) <= n {
@@ -486,6 +487,7 @@ func (p *LatentPanel) Prune(n int) {
 	p.Vectors = newV
 	p.Metadata = newM
 	p.Version++
+	latentPanelSize.WithLabelValues(p.SessionID).Set(float64(len(p.Vectors)))
 }
 
 // Export serializes the panel to a flat float32 slice for persistence (e.g., Redis).
@@ -514,6 +516,33 @@ func (p *LatentPanel) Export() []float32 {
 	}
 
 	return result
+}
+
+// ApplyDecay attenuates all vectors and metadata scores by the provided factor (0<f<1).
+// Older vectors therefore contribute less to future similarity calculations.
+func (p *LatentPanel) ApplyDecay(factor float32) {
+	if p == nil {
+		return
+	}
+	if factor <= 0 || factor >= 1 {
+		return
+	}
+	if len(p.Vectors) == 0 {
+		return
+	}
+	start := time.Now()
+	for i := range p.Vectors {
+		vec := p.Vectors[i]
+		for j := range vec {
+			vec[j] *= factor
+		}
+		p.Metadata[i].Score *= factor
+	}
+	p.Version++
+	latentPanelOpsTotal.WithLabelValues("decay").Inc()
+	if latentPanelDecayDurationSeconds != nil {
+		latentPanelDecayDurationSeconds.Observe(time.Since(start).Seconds())
+	}
 }
 
 // PanelStore manages a session-keyed LRU cache of latent panels.

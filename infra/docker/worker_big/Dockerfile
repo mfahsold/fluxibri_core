@@ -10,20 +10,28 @@ COPY ./proto ./proto
 # syntax=docker/dockerfile:1.4
 FROM golang:1.25 AS gobuild
 WORKDIR /src
+# Install Vulkan and OpenCL libraries (both runtime and dev for .so symlinks)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libvulkan1 \
+    libvulkan-dev \
+    ocl-icd-libopencl1 \
+    ocl-icd-opencl-dev \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
 COPY --from=llama-build /src/build/libllama*.a /src/build/
 COPY --from=llama-build /src/build/libggml*.a /src/build/
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
 ENV CGO_ENABLED=1 \
-    CGO_CFLAGS="-I/src/third_party/llama.cpp" \
-    CGO_LDFLAGS="-L/src/build -lllama -lggml -lggml-base -lggml-cpu -lcurl -lgomp -lstdc++ -lm -lpthread -ldl"
+    CGO_CFLAGS="-I/src/third_party/llama.cpp -I/src/third_party/llama.cpp/common -I/src/third_party/llama.cpp/ggml/include -I/src/internal/llama/hooks" \
+    CGO_LDFLAGS="-L/src/build -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lvulkan -lOpenCL -lcurl -lgomp -lstdc++ -lm -lpthread -ldl"
 ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/worker_big ./cmd/worker_big
 COPY proto ./proto
 COPY pkg ./pkg
+COPY internal ./internal
 RUN mkdir -p /usr/lib/pkgconfig && cat <<'EOF' >/usr/lib/pkgconfig/llama.pc
 prefix=/src
 libdir=${prefix}/build
@@ -32,7 +40,7 @@ includedir=${prefix}/third_party/llama.cpp
 Name: llama
 Description: Fluxibri llama static library
 Version: 0
-Libs: -L${libdir} -lllama -lggml -lggml-base -lggml-cpu -lcurl -lgomp -lstdc++ -lm -lpthread -ldl
+Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lvulkan -lOpenCL -lcurl -lgomp -lstdc++ -lm -lpthread -ldl
 Cflags: -I${includedir}/include -I${includedir}/common -I${includedir}/ggml/include
 EOF
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
@@ -40,7 +48,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+# Install runtime libraries: OpenMP for CPU parallelism, Vulkan/OpenCL for GPU acceleration
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    libvulkan1 \
+    ocl-icd-libopencl1 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /usr/lib/libfaiss* /usr/lib/

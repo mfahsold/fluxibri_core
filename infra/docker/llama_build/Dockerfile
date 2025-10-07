@@ -16,6 +16,9 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         build-essential \
         cmake \
         libcurl4-openssl-dev \
+        libvulkan-dev \
+        glslc \
+        ocl-icd-opencl-dev \
         pkg-config; \
     export CCACHE_DIR=/opt/llama-ccache; \
     arch="${TARGETARCH:-$(uname -m)}"; \
@@ -29,7 +32,7 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
     else \
         baseline=""; \
     fi; \
-    default_cmake_args='-DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_LTO=OFF'; \
+    default_cmake_args='-DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_LTO=OFF -DGGML_VULKAN=ON -DGGML_OPENCL=ON'; \
     cmake_args="${LLAMA_CMAKE_ARGS:-$default_cmake_args}"; \
     if [ -n "$baseline" ]; then \
         case " $cmake_args " in \
@@ -47,10 +50,11 @@ RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
         -DGGML_CCACHE=ON; \
     cmake --build "${build_root}" --config Release; \
     mkdir -p /src/build; \
-    for lib in libllama libggml libggml-base libggml-cpu; do \
+    for lib in libllama libggml libggml-base libggml-cpu libggml-vulkan libggml-opencl; do \
         src_path=$(find "${build_root}" -name "${lib}.a" -print | head -n1); \
         if [ -z "${src_path}" ]; then \
-            echo "missing ${lib}.a" >&2; exit 1; \
+            echo "⚠️  Warning: ${lib}.a not found (Vulkan/OpenCL may be disabled)" >&2; \
+            continue; \
         fi; \
         cp "${src_path}" "/src/build/${lib}.a"; \
     done

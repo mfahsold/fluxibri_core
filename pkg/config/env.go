@@ -210,8 +210,24 @@ func LlamaFlags() (string, string, error) {
 	if plugin := strings.TrimSpace(GetStringWithFallback("LLAMA_LTO_PLUGIN_FLAGS", GetEnvDirect("LLAMA_LTO_PLUGIN_FLAGS"))); plugin != "" && !strings.Contains(ld, plugin) {
 		ld = strings.TrimSpace(ld + " " + plugin)
 	}
+
+	// ROBUSTNESS FIX: Ensure OpenMP flags are present when OPENMP is enabled
+	// llama.cpp's CMakeLists.txt may not always add -lgomp to llama.pc Libs field,
+	// but libggml-cpu.a still contains OpenMP symbols. Add -lgomp explicitly when:
+	// 1. LLAMA_OPENMP is not explicitly set to "0"
+	// 2. -lgomp is not already present
+	// This prevents "undefined reference to GOMP_*" linker errors.
 	openmp := GetStringWithFallback("LLAMA_OPENMP", GetEnvDirect("LLAMA_OPENMP"))
-	if openmp == "0" {
+	if openmp != "0" {
+		// Add OpenMP flags if not present (llama.pc may omit them)
+		if !strings.Contains(ld, "-lgomp") {
+			ld = strings.TrimSpace(ld + " -lgomp")
+		}
+		if !strings.Contains(ld, "-fopenmp") {
+			ld = strings.TrimSpace(ld + " -fopenmp")
+		}
+	} else {
+		// Only remove if explicitly disabled
 		ld = strings.ReplaceAll(ld, "-fopenmp", "")
 		ld = strings.ReplaceAll(ld, "-lgomp", "")
 	}

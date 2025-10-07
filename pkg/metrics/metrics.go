@@ -251,6 +251,15 @@ var (
 		Name: "warp_refine_candidates_total",
 		Help: "Total candidates refined per mode",
 	}, []string{"mode"})
+	WarpANNExactRerankTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_ann_exact_rerank_total",
+		Help: "Exact rerank invocations on ANN results grouped by outcome",
+	}, []string{"result"})
+	WarpANNExactRerankLatency = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "warp_ann_exact_rerank_seconds",
+		Help:    "Latency of exact rerank passes applied to ANN candidates",
+		Buckets: []float64{1e-5, 5e-5, 1e-4, 5e-4, 1e-3, 2.5e-3, 5e-3, 1e-2, 2.5e-2, 5e-2, 0.1},
+	})
 	WarpEnergyJoules = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "warp_energy_joules_total",
 		Help: "Estimated joules consumed by Warp-Core retrieval by mode",
@@ -761,6 +770,8 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			MemvidCompactionsTotal,
 			WarpDecodeDuration,
 			WarpRefineCandidates,
+			WarpANNExactRerankTotal,
+			WarpANNExactRerankLatency,
 			WarpEnergyJoules,
 			WarpGPURefineDuration,
 			WarpGPURefineFallbacks,

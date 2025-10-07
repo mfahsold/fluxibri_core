@@ -9,8 +9,8 @@ package llm_service
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include -I${SRCDIR}/../../third_party/llama.cpp/common -I${SRCDIR}/../../third_party/llama.cpp/ggml/include -I${SRCDIR}/../../internal/llama/hooks
 #cgo pkg-config: llama
-#include "../../internal/llama/hooks/steer.h"
-#include "../../internal/llama/hooks/steer.c"
+#include "steer.h"
+#include "steer.c"
 */
 import "C"
 

@@ -1,12 +1,14 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-07
+updated: 2025-10-08
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- **Warp-Core: ANN rerank safety net** 🔁 – Added configurable `WARP_ANN_EXACT_RERANK_TOP` fallback that reorders top ANN hits with YCbCr/raw-vector distances, exposed new Prometheus metrics (`warp_ann_exact_rerank_total`, `warp_ann_exact_rerank_seconds`), tightened regression coverage, and instrumented latent panel decay/prune operations so gauges stay accurate across turns. (pkg/warpstore/config.go, pkg/warpstore/store.go, pkg/warpstore/store_test.go, pkg/metrics/metrics.go, pkg/latent/panel_store.go, pkg/latent/metrics.go, AGENTS.md)
 
 - **Observability: Latent Steering & Cascade Metrics** – Added Prometheus counters/histograms for latent steering application plus cascade attempts, escalations, completions, and failures; instrumented worker tiers and orchestrator, with regression guidance documented (see AGENTS.md).
 

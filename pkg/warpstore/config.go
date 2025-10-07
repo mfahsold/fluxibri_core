@@ -48,11 +48,14 @@ type Config struct {
 	YIndexWindow int
 
 	// PQ configuration
-	PQEnabled       bool    // WARP_PQ_ENABLED: Enable Product Quantization stage (default: false)
-	PQSubspaces     int     // WARP_PQ_M: Number of PQ subspaces (default: 8)
-	PQCentroids     int     // WARP_PQ_K: Centroids per subspace (default: 256)
-	PQUseRotation   bool    // WARP_PQ_OPQ: Enable OPQ rotation (default: false)
-	ANNRecallTarget float64 // WARP_ANN_RECALL_TARGET: Desired Recall@K baseline for ANN tuning (default: 0.95)
+	PQEnabled         bool    // WARP_PQ_ENABLED: Enable Product Quantization stage (default: false)
+	PQSubspaces       int     // WARP_PQ_M: Number of PQ subspaces (default: 16)
+	PQCentroids       int     // WARP_PQ_K: Centroids per subspace (default: 256)
+	PQUseRotation     bool    // WARP_PQ_OPQ: Enable OPQ rotation (default: false)
+	PQAutoThreshold   int     // WARP_PQ_AUTO_THRESHOLD: Minimum corpus size to auto-enable PQ (default: 100000)
+	QuantizeMode      string  // WARP_QUANTIZE: none|pq|auto (default: auto)
+	ANNRecallTarget   float64 // WARP_ANN_RECALL_TARGET: Desired Recall@K baseline for ANN tuning (default: 0.95)
+	ANNExactRerankTop int     // WARP_ANN_EXACT_RERANK_TOP: Exact rerank on top-N ANN hits (default: 50, 0=disabled)
 
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive/exact (default: ycbr)
@@ -110,10 +113,13 @@ func DefaultConfig() *Config {
 		YIndexMaxErr:               defaultYIndexMaxError,
 		YIndexWindow:               defaultYIndexWindow,
 		PQEnabled:                  false,
-		PQSubspaces:                8,
+		PQSubspaces:                16,
 		PQCentroids:                256,
 		PQUseRotation:              false,
+		PQAutoThreshold:            100000,
+		QuantizeMode:               "",
 		ANNRecallTarget:            0.95,
+		ANNExactRerankTop:          50,
 		RefinerMode:                "ycbr",
 		ExactCandidateCutoff:       defaultExactCandidateCutoff,
 		ExactKThreshold:            defaultExactKThreshold,
@@ -218,16 +224,33 @@ func LoadConfig() *Config {
 	}
 	cfg.PQSubspaces = getConfigInt("WARP_PQ_M", cfg.PQSubspaces)
 	if cfg.PQSubspaces <= 0 {
-		cfg.PQSubspaces = 8
+		cfg.PQSubspaces = 16
 	}
 	cfg.PQCentroids = getConfigInt("WARP_PQ_K", cfg.PQCentroids)
 	if cfg.PQCentroids <= 0 {
 		cfg.PQCentroids = 256
 	}
 	cfg.PQUseRotation = getConfigBool("WARP_PQ_OPQ", cfg.PQUseRotation)
+	cfg.PQAutoThreshold = getConfigInt("WARP_PQ_AUTO_THRESHOLD", cfg.PQAutoThreshold)
+	if cfg.PQAutoThreshold <= 0 {
+		cfg.PQAutoThreshold = 100000
+	}
+	cfg.QuantizeMode = strings.ToLower(strings.TrimSpace(getConfigString("WARP_QUANTIZE", cfg.QuantizeMode)))
+	switch cfg.QuantizeMode {
+	case "", "auto":
+		cfg.QuantizeMode = ""
+	case "pq", "none":
+	default:
+		log.Printf("[WARN] Invalid WARP_QUANTIZE=%s, using auto", cfg.QuantizeMode)
+		cfg.QuantizeMode = ""
+	}
 	cfg.ANNRecallTarget = getConfigFloat("WARP_ANN_RECALL_TARGET", cfg.ANNRecallTarget)
 	if cfg.ANNRecallTarget <= 0 {
 		cfg.ANNRecallTarget = 0.95
+	}
+	cfg.ANNExactRerankTop = getConfigInt("WARP_ANN_EXACT_RERANK_TOP", cfg.ANNExactRerankTop)
+	if cfg.ANNExactRerankTop < 0 {
+		cfg.ANNExactRerankTop = 0
 	}
 
 	// Energy

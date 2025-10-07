@@ -199,7 +199,7 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	opts.EnablePQ = usePQ
 	if usePQ {
 		if opts.PQSub == 0 {
-			opts.PQSub = 8
+			opts.PQSub = 16
 		}
 		if opts.PQCentroids == 0 {
 			opts.PQCentroids = 256

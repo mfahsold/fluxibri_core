@@ -23,8 +23,8 @@ func TestDefaultBuildOptions(t *testing.T) {
 		t.Error("EnableIVF should be true by default")
 	}
 
-	if opts.PQSub != 8 {
-		t.Errorf("PQSub = %d, want 8", opts.PQSub)
+	if opts.PQSub != 16 {
+		t.Errorf("PQSub = %d, want 16", opts.PQSub)
 	}
 
 	if opts.PQCentroids != 256 {
@@ -144,7 +144,7 @@ func TestBuildOptionsFieldTypes(t *testing.T) {
 		IndexPath:    "/tmp/index",
 		EnableMemvid: true,
 		EnablePQ:     false,
-		PQSub:        8,
+		PQSub:        16,
 		PQCentroids:  256,
 		PQUseRotate:  false,
 		DocMetadata:  []string{"doc1", "doc2"},

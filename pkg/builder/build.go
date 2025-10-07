@@ -6,10 +6,12 @@ package build
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,6 +44,59 @@ func waitForRegistry(host, port string, timeout time.Duration) error {
 		time.Sleep(poll)
 	}
 	return fmt.Errorf("registry %s not reachable after %s", addr, timeout)
+}
+
+// validateRegistryImages checks that core service images were pushed to registry with correct tag.
+// Returns error if any core service image is missing from registry.
+func validateRegistryImages(tag string, verbose bool) error {
+	registry := viper.GetString("REGISTRY")
+	if registry == "" {
+		registry = "localhost:5000"
+	}
+
+	// Core services that must be present
+	coreServices := []string{"fluxibri-worker_big", "fluxibri-worker_small", "fluxibri-orchestrator"}
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	var missing []string
+
+	for _, svc := range coreServices {
+		url := fmt.Sprintf("http://%s/v2/%s/tags/list", registry, svc)
+		resp, err := client.Get(url)
+		if err != nil {
+			return fmt.Errorf("registry unreachable at %s: %w", registry, err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			missing = append(missing, svc)
+			continue
+		}
+
+		var tagList struct {
+			Tags []string `json:"tags"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&tagList); err != nil {
+			return fmt.Errorf("failed to parse tags for %s: %w", svc, err)
+		}
+
+		found := false
+		for _, t := range tagList.Tags {
+			if t == tag {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, fmt.Sprintf("%s:%s", svc, tag))
+		}
+	}
+
+	if len(missing) > 0 {
+		return fmt.Errorf("images not in registry: %s", strings.Join(missing, ", "))
+	}
+
+	return nil
 }
 
 // ensureDir returns nil if the directory exists.
@@ -259,10 +314,16 @@ func Build(builder, platform string, registry, verbose bool) error {
 	envBase := filterEnv(os.Environ(), "CACHE_LOCAL")
 	envBase = append(envBase, "CACHE_DIR="+cacheDir)
 	// Respect a pre-set TAG (e.g., computed once by the installer) to keep
-	// build and compose in lockstep. Only derive from git when missing.
-	if strings.TrimSpace(viper.GetString("TAG")) == "" {
-		envBase = append(envBase, fmt.Sprintf("TAG=%s", gitShort()))
+	// build and compose in lockstep. Derive from git when missing or "auto"/"latest".
+	// This ensures dev builds always get unique git-hash tags for versioning.
+	tagValue := strings.TrimSpace(viper.GetString("TAG"))
+	if tagValue == "" || tagValue == "auto" || tagValue == "latest" {
+		tagValue = gitShort()
+		if verbose {
+			fmt.Fprintf(Stdout, "ℹ️  Using git-hash tag: %s\n", tagValue)
+		}
 	}
+	envBase = append(envBase, fmt.Sprintf("TAG=%s", tagValue))
 	// Normalise REGISTRY for local builds: ensure host:port is used when pushing
 	// to a local registry so BuildKit doesn't try port 80. Respect remote
 	// registries like ghcr.io (no port) and keep paths such as ghcr.io/user.
@@ -388,6 +449,18 @@ func Build(builder, platform string, registry, verbose bool) error {
 			if fallbackUsed {
 				fmt.Fprintln(Stdout, "ℹ️  Build succeeded after disabling local cache exports (CACHE_LOCAL=0).")
 			}
+
+			// POST-BUILD VALIDATION: Verify images were pushed to registry with correct tags
+			if verbose {
+				if err := validateRegistryImages(tagValue, verbose); err != nil {
+					fmt.Fprintf(Stderr, "⚠️  Build succeeded but image validation failed: %v\n", err)
+					fmt.Fprintln(Stderr, "    Images may be in BuildKit cache but not in registry.")
+					fmt.Fprintln(Stderr, "    This is non-fatal but may cause issues with docker-compose.")
+				} else {
+					fmt.Fprintln(Stdout, "✅ Registry validation passed - all images tagged correctly")
+				}
+			}
+
 			return nil
 		}
 
