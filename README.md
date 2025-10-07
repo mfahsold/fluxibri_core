@@ -215,10 +215,7 @@ fallback while the new store matures:
 6. **Benchmarks & rollout gates** – automate recall@K, latency, and
    tokens-per-joule tracking before promoting Warp-Core to the default path.
 
-See `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md` for the
-engineering checklist and
-`docs/plans/Warp_Core_Prototype_Conservative_Plan.md` for the companion
-rollout narrative.
+See `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md` for the consolidated implementation checklist and rollout narrative.
 
 ## Observability & Cooperative Ops
 

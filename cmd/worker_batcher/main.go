@@ -257,10 +257,8 @@ func RunE() error {
 	threads, _ := workerutil.WorkerThreadCount("WORKER_THREADS")
 	workerutil.ApplyThreadHints(threads)
 
+	// Use viper.SetDefault("REDIS_ADDR", "localhost:6379") in config.LoadAll()
 	addr := viper.GetString("REDIS_ADDR")
-	if addr == "" {
-		addr = "localhost:6379"
-	}
 	queue := viper.GetString("PROMPT_QUEUE")
 	if queue == "" {
 		queue = "prompts"

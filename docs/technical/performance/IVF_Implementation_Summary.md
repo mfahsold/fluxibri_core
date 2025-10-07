@@ -227,7 +227,7 @@ Warp-Core (3D compressed):
 
 - `SIFT1M_Benchmark_Performance_Analysis.md` - Performance killer analysis
 - `SIFT1M_Session_Summary.md` - Previous session achievements
-- `Warp_Core_Quick_Wins_Guide.md` - Original optimization plan
+- `technical/concepts/Warp_Core_Foundations_and_Implementation.md` - Consolidated optimisation guidance (supersedes the archived quick wins plan)
 
 ## 🙏 Acknowledgments
 

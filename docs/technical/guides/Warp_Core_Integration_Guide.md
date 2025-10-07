@@ -111,7 +111,7 @@ CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe
 | Phase 3 (Telemetry + Offload) | Planned | Stream `EnergyHint` via retriever, integrate Honey Badger budgets. |
 | Rollout | Planned | Feature flags, canary, dashboards, rollback scripts. |
 
-See `docs/plans/Warp_Core_MP4_GPU_Acceleration_Plan.md` for a detailed task breakdown and owners.
+See `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md` for the consolidated task breakdown and ownership map.
 
 ## 8. Rollback & Support
 

@@ -1,7 +1,7 @@
 ---
 title: Concepts Overview
 summary: Short summaries of technical concept papers.
-updated: 2026-07-11
+updated: 2025-10-07
 ---
 
 # Concepts Overview
@@ -24,8 +24,9 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
 - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
 - [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
-- [Warp-Core Architecture](Warp_Core_Architecture.md) – Go-native pipeline with GPU FFI worker pools.
-- [Warp-Core v2 – Parallele Flügel](Warp_Core_v2.md) – Concurrency upgrade with GPU pools and QoS loop.
+- [Warp-Core: Grundlagen und Umsetzung](Warp_Core_Grundlagen_Umsetzung.md) – canonical 2025-10 foundations, tuning guidance, and status.
+- [Warp-Core Architecture](Warp_Core_Architecture.md) – *(archived)* early pipeline snapshot kept for provenance.
+- [Warp-Core v2 – Parallele Flügel](Warp_Core_v2.md) – *(archived)* concurrency spike notes.
 - [Warp-Core Short Overview](Warp_Core_Short_Overview.md) – 120-word primer on the pipeline.
 - [Warp-Core Deeper Dive](Warp_Core_Deeper_Dive.md) – expanded explanation of the 120-word summary.
 - [Graph-RAG YCbCr MVP](Graph_RAG_YCbCr_Architecture.md) – compressed embeddings with Memvid storage.
@@ -36,4 +37,3 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Honey Badger Negotiator](Honey_Badger_Component.md) – power-budget auctioneer inspired by BFT logic.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
-

@@ -1,7 +1,7 @@
 ---
 title: Plans Index
-summary: Canonical index for product and project plans.
-updated: 2025-09-24
+summary: Canonical index for active product and project plans.
+updated: 2025-10-07
 ---
 
 # Plans
@@ -14,9 +14,8 @@ This index lists current planning documents. Use it as the root to discover acti
 - PRD Open Questions: plans/fluxibri_prd_questions.md
 - Initial Testing Plan: plans/initial_testing_plan.md
 - Infinite Guestbook Canvas (exploratory): plans/infinite_guestbook_canvas.md
-- Warp-Core Prototype Conservative Plan: plans/Warp_Core_Prototype_Conservative_Plan.md
-- Warp-Core Prototype Conservative Development Plan: plans/Warp_Core_Prototype_Conservative_Development_Plan.md
-- Warp-Core MP4 + GPU Refinement Plan: plans/Warp_Core_MP4_GPU_Acceleration_Plan.md
+
+Warp-Core planning content moved to [`technical/concepts/Warp_Core_Grundlagen_Umsetzung.md`](../technical/concepts/Warp_Core_Grundlagen_Umsetzung.md). Archived plan documents remain available in git history for provenance.
 
 
 Takeaway: Start here for scoped plans; see Business/Strategy for market‑level roadmaps.

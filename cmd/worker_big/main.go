@@ -278,10 +278,8 @@ func loadConfig() config {
 	if queue == "" {
 		queue = "jobs.big"
 	}
+	// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
 	endpoint := viper.GetString("LLAMA_SERVER_ENDPOINT")
-	if endpoint == "" {
-		endpoint = "http://localhost:8081"
-	}
 	return config{
 		redisAddr:     host + ":" + port,
 		redisDB:       db,

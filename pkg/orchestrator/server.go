@@ -586,10 +586,8 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 		case "llama-server", "llamaserver":
 			endpoint := strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")), "/")
 			if endpoint == "" {
+				// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
 				endpoint = strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")), "/")
-				if endpoint == "" {
-					endpoint = "http://localhost:8081"
-				}
 			}
 			if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
 				reordered := make([]*pb.Document, len(docs))

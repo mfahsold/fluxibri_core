@@ -189,10 +189,8 @@ func loadConfig(opt Options) config {
 	if path == "" && opt.AltModelEnv != "" {
 		path = viper.GetString(opt.AltModelEnv)
 	}
+	// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
 	endpoint := viper.GetString("LLAMA_SERVER_ENDPOINT")
-	if endpoint == "" {
-		endpoint = "http://localhost:8081"
-	}
 	minIdle := 500 * time.Millisecond
 	if v := strings.TrimSpace(viper.GetString("WORKER_CLAIM_MIN_IDLE_MS")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -529,7 +527,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		failureFields["dead_letter"] = true
 		jobstatus.Publish(baseCtx, rdb, j.JobID, "FAILED", failureFields)
-		
+
 		// ENHANCEMENT: Include partial output in error result for cascade escalation
 		// This allows orchestrator to use partial results when escalating to higher tier
 		errPayload, _ := json.Marshal(map[string]any{
