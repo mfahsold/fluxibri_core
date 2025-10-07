@@ -27,9 +27,18 @@ backends:
     job_queue: jobs.big
     hardware: GPU
     energy_profile: medium
+    gpu_backends:
+      - Vulkan  # Broadest compatibility: Adreno, Intel, AMD, NVIDIA
+      - OpenCL  # Adreno-optimized kernels for Qualcomm GPUs
+      - CUDA    # NVIDIA GPUs (optional, Vulkan preferred for portability)
+    features:
+      - adreno_optimized  # OpenCL matmul kernels optimized for Qualcomm Adreno
+      - vulkan_acceleration  # 2-5× CPU speedup on any Vulkan-capable GPU
     supported_architectures:
-      - x86_64-cuda
-      - arm64-cuda
+      - x86_64-vulkan
+      - arm64-vulkan
+      - arm64-adreno
+      - x86_64-cuda  # Legacy NVIDIA support
     models:
       - Qwen2.5-14B-Instruct
       - Llama-3.1-8B-Instruct
@@ -45,8 +54,13 @@ backends:
     job_queue: jobs.vllm
     hardware: GPU
     energy_profile: high
+    gpu_backends:
+      - CUDA  # NVIDIA GPUs ONLY - vLLM requires CUDA
+    features:
+      - flashinfer  # GPU kernel fusion for 29-69% latency reduction
+      - paged_attention  # vLLM's memory-efficient attention mechanism
     supported_architectures:
-      - x86_64-cuda
+      - x86_64-cuda  # NVIDIA GPUs only
     models:
       - meta-llama/Llama-3.1-8B-Instruct
       - meta-llama/Llama-3.1-70B-Instruct

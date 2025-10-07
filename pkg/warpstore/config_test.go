@@ -35,14 +35,20 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.PQEnabled {
 		t.Errorf("Expected PQEnabled=false by default")
 	}
-	if cfg.PQSubspaces != 8 {
-		t.Errorf("Expected PQSubspaces=8, got %d", cfg.PQSubspaces)
+	if cfg.PQSubspaces != 16 {
+		t.Errorf("Expected PQSubspaces=16, got %d", cfg.PQSubspaces)
 	}
 	if cfg.PQCentroids != 256 {
 		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
 	}
 	if cfg.PQUseRotation {
 		t.Errorf("Expected PQUseRotation=false by default")
+	}
+	if cfg.PQAutoThreshold != 100000 {
+		t.Errorf("Expected PQAutoThreshold=100000, got %d", cfg.PQAutoThreshold)
+	}
+	if cfg.QuantizeMode != "" {
+		t.Errorf("Expected QuantizeMode to default to auto (empty), got %q", cfg.QuantizeMode)
 	}
 	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
 		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)
@@ -105,14 +111,20 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.PQEnabled {
 		t.Errorf("Expected PQEnabled=false by default")
 	}
-	if cfg.PQSubspaces != 8 {
-		t.Errorf("Expected PQSubspaces=8, got %d", cfg.PQSubspaces)
+	if cfg.PQSubspaces != 16 {
+		t.Errorf("Expected PQSubspaces=16, got %d", cfg.PQSubspaces)
 	}
 	if cfg.PQCentroids != 256 {
 		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
 	}
 	if cfg.PQUseRotation {
 		t.Errorf("Expected PQUseRotation=false by default")
+	}
+	if cfg.PQAutoThreshold != 100000 {
+		t.Errorf("Expected PQAutoThreshold=100000, got %d", cfg.PQAutoThreshold)
+	}
+	if cfg.QuantizeMode != "" {
+		t.Errorf("Expected QuantizeMode to default to auto (empty), got %q", cfg.QuantizeMode)
 	}
 	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
 		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)

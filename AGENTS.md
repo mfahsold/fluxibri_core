@@ -71,6 +71,18 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Default behavior**: Set to `0` for auto-detection (respects `nproc`/`sysctl` fallback).
   - **User override**: Users configure via `.env.local`, `config.toml`, or env vars (per standard hierarchy).
   - **Reference**: See `docs/technical/guides/Build_Configuration.md` for complete guide.
+- **Docker Image Tagging (CRITICAL)**: **Never hardcode TAG=latest** in `.env`. Images must be versioned with git commit hash for reproducibility.
+  - **Default behavior**: `TAG` auto-derives from `git rev-parse --short HEAD` when unset, "auto", or "latest"
+  - **Override**: Set `TAG=v1.2.3` explicitly for releases or `TAG=$CI_COMMIT_SHA` in CI/CD
+  - **Validation**: `pkg/builder/build.go` validates images reached registry with correct tag post-build
+  - **Registry check**: `curl http://localhost:5000/v2/<service>/tags/list` should show git hash + "latest"
+  - **Reference**: See `CHANGELOG_docker_tagging_fix.md` for full details
+- **OpenMP Linking (ROBUSTNESS)**: `pkg/config/env.go` auto-adds `-lgomp -fopenmp` to `CGO_LDFLAGS` when OpenMP enabled.
+  - **Root cause**: llama.cpp's CMake may omit `-lgomp` from `llama.pc` despite `GGML_OPENMP=ON`
+  - **Fix**: Auto-detect and append missing OpenMP flags unless `LLAMA_OPENMP=0` explicitly set
+  - **Verification**: `go run ./cmd/llama_flags | grep lgomp` should show `-lgomp -fopenmp`
+  - **Impact**: Prevents "undefined reference to GOMP_*" linker errors
+  - **Reference**: See `CHANGELOG_vulkan_openmp_complete_fix.md`
 - **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
 - **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
 - **Third-party code**: Never modify `third_party/`; propose upstream patches instead.
@@ -82,8 +94,9 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Current Status**: Architecture complete, backend adapter interface implemented, selector logic functional, automated tests written (85% unit test pass rate).
   - **Configuration**: Backend definitions in `deploy/config/backends.yaml.example` with hardware requirements, performance metrics, constraints.
   - **Selection Criteria**: Query complexity (0.0-1.0), energy budget (mW·s), latency SLA (ms), hardware availability, feature matching (voice, structured output, air-gap).
-  - **Supported Backends** (roadmap): llama.cpp (baseline, CPU/GPU), vLLM (Phase 2, GPU with FlashInfer), SGLang (Phase 3, structured output with RadixAttention), PowerInfer (Phase 4, hybrid CPU-GPU), Tokasaurus (Phase 4, multi-GPU prefix sharing), Bitnet.cpp (Phase 4+, 1-bit ternary models for ultra-low-power).
-  - **Implementation Priority**: vLLM first (highest ROI: 29-69% latency reduction), then SGLang (6.4× throughput for structured tasks), specialized backends optional.
+  - **Supported Backends** (roadmap): llama.cpp (baseline, CPU/Vulkan-GPU/OpenCL-GPU with Adreno optimizations), vLLM (Phase 2, CUDA-GPU only with FlashInfer), SGLang (Phase 3, CUDA-GPU structured output with RadixAttention), PowerInfer (Phase 4, hybrid CPU-GPU), Tokasaurus (Phase 4, multi-GPU prefix sharing), Bitnet.cpp (Phase 4+, 1-bit ternary models for ultra-low-power).
+  - **GPU Support**: llama.cpp supports Vulkan (any GPU: Adreno, Intel, AMD, NVIDIA) and OpenCL (Adreno-optimized kernels). vLLM/SGLang require NVIDIA CUDA. For Vulkan-capable GPUs (e.g., Qualcomm Adreno), use llama.cpp with GGML_VULKAN=ON for 2-5× CPU speedup.
+  - **Implementation Priority**: llama.cpp Vulkan first (broadest GPU compatibility, 2-5× speedup), then vLLM for CUDA systems (29-69% latency reduction), then SGLang (6.4× throughput for structured tasks), specialized backends optional.
   - **Documentation**: `docs/technical/architecture/Multi_Backend_Strategy.md` (600+ lines), `docs/testing/Multi_Backend_Test_Plan.md` (21 tests).
   - **Research Foundation**: HotCarbon 2024 (energy benchmarks), FlashInfer arXiv:2407.xxxxx, SGLang arXiv:2312.07104, PowerInfer arXiv:2312.12456, Tokasaurus (Stanford), Bitnet.cpp ACL 2024.
   - **Next Steps**: (1) Complete adapter interface, (2) wire selector into orchestrator job routing, (3) integrate vLLM Docker service, (4) run full test suite, (5) benchmark vs llama.cpp baseline.

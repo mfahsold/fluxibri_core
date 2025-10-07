@@ -15,7 +15,7 @@ type BuildOptions struct {
 	// Compression
 	EnableMemvid bool     // Enable video-based residual encoding
 	EnablePQ     bool     // Enable Product Quantization
-	PQSub        int      // Number of PQ subvectors (default: 8)
+	PQSub        int      // Number of PQ subvectors (default: 16)
 	PQCentroids  int      // Centroids per subvector (default: 256)
 	PQUseRotate  bool     // Enable OPQ (Optimized PQ)
 	DocMetadata  []string // Human-readable document names
@@ -87,7 +87,7 @@ func DefaultBuildOptions(metaPath string) BuildOptions {
 		EnableMemvid: true,
 		EnableIVF:    true,
 		EnablePQ:     false,
-		PQSub:        8,
+		PQSub:        16,
 		PQCentroids:  256,
 		PQUseRotate:  false,
 		NumWorkers:   0, // Auto-detect

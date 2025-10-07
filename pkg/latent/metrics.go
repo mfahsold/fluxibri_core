@@ -69,6 +69,14 @@ var (
 		},
 	)
 
+	latentPanelDecayDurationSeconds = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "fluxibri_latent_panel_decay_duration_seconds",
+			Help:    "Duration of panel decay operations in seconds",
+			Buckets: prometheus.ExponentialBuckets(0.00001, 2, 10),
+		},
+	)
+
 	latentReasoningTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "fluxibri_latent_reasoning_total",

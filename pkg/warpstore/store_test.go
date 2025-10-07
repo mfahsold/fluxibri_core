@@ -552,6 +552,50 @@ func TestRefineFallsBackToOriginalOrderWithoutResiduals(t *testing.T) {
 	}
 }
 
+func TestRefineWithPQExactRerank(t *testing.T) {
+	store := buildPQTestStore(2)
+	queryVec := []float32{1.1}
+	ids := []int{0, 1, 2}
+
+	res, err := store.refineWithPQ(queryVec, ids, 3)
+	if err != nil {
+		t.Fatalf("refineWithPQ err: %v", err)
+	}
+	if exact, err := store.refineWithYCbCr(queryVec, []int{1, 2}, 2); err != nil {
+		t.Fatalf("refineWithYCbCr err: %v", err)
+	} else {
+		if len(exact) != 2 || exact[0] != 2 || exact[1] != 1 {
+			t.Fatalf("exact rerank subset = %v, want [2 1]", exact)
+		}
+	}
+	expected := []int{2, 1, 0}
+	if len(res) != len(expected) {
+		t.Fatalf("expected %d results, got %d (%v)", len(expected), len(res), res)
+	}
+	for i, id := range expected {
+		if res[i] != id {
+			t.Fatalf("reranked[%d]=%d, want %d (full=%v)", i, res[i], id, res)
+		}
+	}
+}
+
+func TestRefineWithPQExactRerankDisabled(t *testing.T) {
+	store := buildPQTestStore(0)
+	queryVec := []float32{1.1}
+	ids := []int{0, 1, 2}
+
+	res, err := store.refineWithPQ(queryVec, ids, 3)
+	if err != nil {
+		t.Fatalf("refineWithPQ err: %v", err)
+	}
+	expected := []int{1, 2, 0}
+	for i, id := range expected {
+		if res[i] != id {
+			t.Fatalf("without rerank[%d]=%d, want %d (full=%v)", i, res[i], id, res)
+		}
+	}
+}
+
 func TestAdjustTauAdaptive(t *testing.T) {
 	store := &Store{
 		refineThreshold: 0.15,
@@ -588,4 +632,38 @@ func equalFloat64Slices(a, b []float64) bool {
 		}
 	}
 	return true
+}
+
+func buildPQTestStore(rerankTop int) *Store {
+	refiner := &pqRefiner{
+		dims:    1,
+		m:       1,
+		k:       3,
+		subDims: 1,
+		codebooks: [][][]float32{
+			{
+				{0},
+				{1},
+				{2},
+			},
+		},
+	}
+	return &Store{
+		pqRefiner: refiner,
+		pqCodes: [][]uint8{
+			{0},
+			{1},
+			{2},
+		},
+		cfg:    &Config{ANNExactRerankTop: rerankTop},
+		mean:   []float64{0},
+		u1:     []float64{1},
+		indexY: []float32{0, 2.0, 1.0},
+		cbcrLocal: [][2]float32{
+			{0, 0},
+			{0, 0},
+			{0, 0},
+		},
+		sortedIDs: []int{0, 1, 2},
+	}
 }

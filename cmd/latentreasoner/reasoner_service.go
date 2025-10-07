@@ -473,16 +473,7 @@ func (s *latentReasonerService) applyPanelDecay(panel *latent.LatentPanel, facto
 	if panel == nil {
 		return
 	}
-	if factor <= 0 || factor >= 1 {
-		return
-	}
-	for i := range panel.Vectors {
-		vec := panel.Vectors[i]
-		for j := range vec {
-			vec[j] *= factor
-		}
-		panel.Metadata[i].Score *= factor
-	}
+	panel.ApplyDecay(factor)
 }
 
 func (s *latentReasonerService) preparePanelTurn(panel *latent.LatentPanel, req *latentpb.LatentRequest, cleanQuery string, turn int) panelPrepStats {

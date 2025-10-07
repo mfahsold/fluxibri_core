@@ -39,9 +39,11 @@ func Load() {
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("WARP_PQ_ENABLED", false)
-	viper.SetDefault("WARP_PQ_M", 8)
+	viper.SetDefault("WARP_PQ_M", 16)
 	viper.SetDefault("WARP_PQ_K", 256)
 	viper.SetDefault("WARP_PQ_OPQ", false)
+	viper.SetDefault("WARP_PQ_AUTO_THRESHOLD", 100000)
+	viper.SetDefault("WARP_QUANTIZE", "auto")
 	viper.SetDefault("WARP_ANN_RECALL_TARGET", 0.95)
 
 	// Build configuration

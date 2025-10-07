@@ -1,2 +1,2 @@
-subjectAltName=DNS:localhost,DNS:orchestrator,IP:127.0.0.1
+subjectAltName=DNS:localhost,IP:127.0.0.1
 extendedKeyUsage=serverAuth
