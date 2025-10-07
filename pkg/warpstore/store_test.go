@@ -42,6 +42,32 @@ func TestBuildAndQuery(t *testing.T) {
 	}
 }
 
+func TestGraphFrontendQuery(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set("WARP_GRAPH_FRONTEND", "hnsw")
+	viper.Set("WARP_CANDIDATE_MULTIPLIER", "2")
+	embeds := [][]float32{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_graph.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.graphFrontend == nil {
+		t.Fatalf("expected graph front-end to be initialised")
+	}
+	query := []float32{0.9, 0.1, 0}
+	res, err := store.Query(query, 2)
+	if err != nil {
+		t.Fatalf("query err: %v", err)
+	}
+	if len(res) != 2 {
+		t.Fatalf("expected 2 results, got %d (%v)", len(res), res)
+	}
+}
+
 func TestStoreStatsExposesTelemetry(t *testing.T) {
 	viper.Reset()
 	t.Cleanup(viper.Reset)

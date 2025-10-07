@@ -19,7 +19,7 @@ func (r *recordService) Generate(_ context.Context, _ string, _ GenerateOptions,
 }
 func (r *recordService) Embed(string) ([]float64, error) { r.emb++; return []float64{1}, nil }
 func (r *recordService) Close() error                    { return nil }
-func (r *recordService) GetLastMetrics() *TokenMetrics { return nil }
+func (r *recordService) GetLastMetrics() *TokenMetrics   { return nil }
 
 func TestShardServiceGenerate(t *testing.T) {
 	a := &recordService{}

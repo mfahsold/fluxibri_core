@@ -40,18 +40,70 @@ monitor_logs() {
             # Color-code by event type
             if echo "$line" | grep -qi "CASCADE INITIATED"; then
                 echo -e "${GREEN}🔀 $line${NC}"
+                # Extract initial tier and threshold
+                tier=$(echo "$line" | grep -oP 'initial_tier":\K[^,}]+' | tr -d '"' || echo "")
+                threshold=$(echo "$line" | grep -oP 'confidence_threshold":\K[^,}]+' | tr -d '"' || echo "")
+                if [ -n "$tier" ]; then
+                    echo -e "  ${CYAN}→ Starting at tier: $tier | Threshold: $threshold${NC}"
+                fi
             elif echo "$line" | grep -qi "Enqueuing to worker"; then
                 echo -e "${BLUE}📤 $line${NC}"
+                tier=$(echo "$line" | grep -oP 'tier":\K[^,}]+' | tr -d '"' || echo "")
+                attempt=$(echo "$line" | grep -oP 'attempt":\K[^,}]+' | tr -d '"' || echo "")
+                if [ -n "$tier" ]; then
+                    echo -e "  ${BLUE}→ Tier: $tier | Attempt: $attempt${NC}"
+                fi
             elif echo "$line" | grep -qi "worker tier completed"; then
                 echo -e "${GREEN}✅ $line${NC}"
+                # Extract tier completion metrics
+                tier=$(echo "$line" | grep -oP 'tier":\K[^,}]+' | tr -d '"' || echo "")
+                confidence=$(echo "$line" | grep -oP 'confidence":\K[^,}]+' | tr -d '"' || echo "")
+                latency=$(echo "$line" | grep -oP 'tier_latency_ms":\K[^,}]+' | tr -d '"' || echo "")
+                # Extract token metrics
+                prompt_tokens=$(echo "$line" | grep -oP 'prompt_tokens":\K[^,}]+' | tr -d '"' || echo "0")
+                completion_tokens=$(echo "$line" | grep -oP 'completion_tokens":\K[^,}]+' | tr -d '"' || echo "0")
+                tokens_per_sec=$(echo "$line" | grep -oP 'tokens_per_second":\K[^,}]+' | tr -d '"' || echo "0")
+                gen_ms=$(echo "$line" | grep -oP 'generation_ms":\K[^,}]+' | tr -d '"' || echo "0")
+                if [ -n "$tier" ]; then
+                    echo -e "  ${GREEN}→ Tier: $tier | Confidence: $confidence | Latency: ${latency}ms${NC}"
+                fi
+                # Show token metrics if available
+                if [ "$prompt_tokens" != "0" ] || [ "$completion_tokens" != "0" ]; then
+                    total=$((prompt_tokens + completion_tokens))
+                    echo -e "  ${YELLOW}⚡ Tokens: ${prompt_tokens}p + ${completion_tokens}c = ${total} | ${tokens_per_sec} tok/s | ${gen_ms}ms gen${NC}"
+                fi
             elif echo "$line" | grep -qi "worker tier failed"; then
                 echo -e "${RED}❌ $line${NC}"
             elif echo "$line" | grep -qi "Low confidence"; then
                 echo -e "${YELLOW}⚠️  $line${NC}"
+                current=$(echo "$line" | grep -oP 'current_tier":\K[^,}]+' | tr -d '"' || echo "")
+                next=$(echo "$line" | grep -oP 'next_tier":\K[^,}]+' | tr -d '"' || echo "")
+                gap=$(echo "$line" | grep -oP 'confidence_gap":\K[^,}]+' | tr -d '"' || echo "")
+                if [ -n "$current" ]; then
+                    echo -e "  ${YELLOW}→ Escalating: $current → $next | Gap: $gap${NC}"
+                fi
             elif echo "$line" | grep -qi "Confidence estimation"; then
                 echo -e "${CYAN}🧮 $line${NC}"
-            elif echo "$line" | grep -qi "CASCADE_COMPLETE"; then
+            elif echo "$line" | grep -qi "CASCADE.*COMPLETE"; then
                 echo -e "${GREEN}🏁 $line${NC}"
+                # Extract final metrics
+                tier=$(echo "$line" | grep -oP 'final_tier":\K[^,}]+' | tr -d '"' || echo "")
+                attempts=$(echo "$line" | grep -oP 'attempts":\K[^,}]+' | tr -d '"' || echo "")
+                latency=$(echo "$line" | grep -oP 'total_latency_ms":\K[^,}]+' | tr -d '"' || echo "")
+                confidence=$(echo "$line" | grep -oP 'final_confidence":\K[^,}]+' | tr -d '"' || echo "")
+                # Extract token metrics
+                prompt_tokens=$(echo "$line" | grep -oP 'prompt_tokens":\K[^,}]+' | tr -d '"' || echo "0")
+                completion_tokens=$(echo "$line" | grep -oP 'completion_tokens":\K[^,}]+' | tr -d '"' || echo "0")
+                total_tokens=$(echo "$line" | grep -oP 'total_tokens":\K[^,}]+' | tr -d '"' || echo "0")
+                tokens_per_sec=$(echo "$line" | grep -oP 'tokens_per_second":\K[^,}]+' | tr -d '"' || echo "0")
+                gen_ms=$(echo "$line" | grep -oP 'generation_ms":\K[^,}]+' | tr -d '"' || echo "0")
+                if [ -n "$tier" ]; then
+                    echo -e "  ${GREEN}✓ Final: $tier | Attempts: $attempts | Total Latency: ${latency}ms | Confidence: $confidence${NC}"
+                fi
+                # Show total token metrics
+                if [ "$total_tokens" != "0" ]; then
+                    echo -e "  ${YELLOW}⚡ Total Tokens: $total_tokens (${prompt_tokens}p + ${completion_tokens}c) | ${tokens_per_sec} tok/s | ${gen_ms}ms${NC}"
+                fi
                 echo "" # Blank line after cascade completion
             else
                 echo "$line"
