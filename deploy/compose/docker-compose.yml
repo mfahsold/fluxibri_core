@@ -553,6 +553,60 @@ services:
     networks:
       - fluxibri_net
 
+  # ============================================================================
+  # vLLM Service - GPU-Accelerated Inference (Phase 2)
+  # ============================================================================
+  
+  vllm:
+    profiles: ["llm", "vllm"]
+    image: vllm/vllm-openai:latest
+    container_name: vllm
+    ports:
+      - "${VLLM_PORT:-8001}:8000"
+    environment:
+      # Model configuration
+      - HF_TOKEN=${HF_TOKEN}
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN}
+      
+      # vLLM-specific settings
+      - VLLM_MODEL=${VLLM_MODEL:-meta-llama/Llama-3.1-8B-Instruct}
+      - VLLM_TENSOR_PARALLEL_SIZE=${VLLM_TENSOR_PARALLEL_SIZE:-1}
+      - VLLM_GPU_MEMORY_UTILIZATION=${VLLM_GPU_MEMORY_UTILIZATION:-0.9}
+      - VLLM_MAX_MODEL_LEN=${VLLM_MAX_MODEL_LEN:-8192}
+      - VLLM_ENFORCE_EAGER=${VLLM_ENFORCE_EAGER:-False}
+      
+      # FlashInfer integration (automatic in vLLM v0.6.0+)
+      - VLLM_ATTENTION_BACKEND=FLASHINFER
+      
+      # Logging
+      - VLLM_LOGGING_LEVEL=INFO
+    command: >
+      --model ${VLLM_MODEL:-meta-llama/Llama-3.1-8B-Instruct}
+      --host 0.0.0.0
+      --port 8000
+      --tensor-parallel-size ${VLLM_TENSOR_PARALLEL_SIZE:-1}
+      --gpu-memory-utilization ${VLLM_GPU_MEMORY_UTILIZATION:-0.9}
+      --max-model-len ${VLLM_MAX_MODEL_LEN:-8192}
+      --enforce-eager ${VLLM_ENFORCE_EAGER:-False}
+      --trust-remote-code
+      --disable-log-requests
+    volumes:
+      - ${MODEL_CACHE:-./models}:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${VLLM_GPU_COUNT:-1}
+              capabilities: [gpu]
+    networks:
+      - fluxibri_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
 
 volumes:
   redis_data:
@@ -564,3 +618,4 @@ volumes:
 networks:
   fluxibri_net:
     driver: bridge
+

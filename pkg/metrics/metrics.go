@@ -486,6 +486,33 @@ var (
 		Help:    "Time to perform k-NN search in a panel",
 		Buckets: []float64{0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01},
 	})
+	LatentSteeringApplied = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "latent_steering_applied_total",
+		Help: "Number of times latent steering vectors were successfully applied",
+	}, []string{"tier"})
+	LatentSteeringGain = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "latent_steering_gain",
+		Help:    "Distribution of steering gains applied per worker tier",
+		Buckets: []float64{0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8},
+	}, []string{"tier"})
+
+	// Worker cascade metrics
+	CascadeAttemptsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cascade_attempts_total",
+		Help: "Number of cascade attempts by worker tier",
+	}, []string{"tier"})
+	CascadeEscalationsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cascade_escalations_total",
+		Help: "Number of cascade escalations by from/to tier and reason",
+	}, []string{"from_tier", "to_tier", "reason"})
+	CascadeCompletionsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cascade_completions_total",
+		Help: "Successful cascade completions by worker tier",
+	}, []string{"tier"})
+	CascadeFailuresTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cascade_failures_total",
+		Help: "Cascade failures (timeout/error) by worker tier",
+	}, []string{"tier"})
 
 	// Warp-Core streaming PCA metrics (Oja's algorithm for Y/Cb/Cr decomposition)
 	WarpPCAUpdateDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
@@ -785,6 +812,12 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			LatentPanelSummarizeDuration,
 			LatentPanelProjectDuration,
 			LatentPanelKNNDuration,
+			LatentSteeringApplied,
+			LatentSteeringGain,
+			CascadeAttemptsTotal,
+			CascadeEscalationsTotal,
+			CascadeCompletionsTotal,
+			CascadeFailuresTotal,
 			WarpPCAUpdateDuration,
 			WarpPCAUpdatesTotal,
 			WarpPCADriftAngle,

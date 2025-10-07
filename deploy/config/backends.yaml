@@ -1,0 +1,141 @@
+# Fluxibri Multi-Backend Configuration (Production)
+# This file defines available inference backends for dynamic orchestration
+# Reference: docs/technical/architecture/Multi_Backend_Strategy.md
+
+backends:
+  # ============================================================================
+  # Phase 1: Existing llama.cpp Backends
+  # ============================================================================
+  
+  - name: llama_cpp_small
+    type: llama.cpp
+    endpoint: worker_small:9000
+    job_queue: jobs.small
+    hardware: CPU
+    energy_profile: low
+    supported_architectures:
+      - x86_64
+      - arm64
+    models:
+      - Qwen2.5-3B-Instruct
+      - SmolLM2-1.7B-Instruct
+      - Phi-3-mini-4k-instruct
+
+  - name: llama_cpp_gpu
+    type: llama.cpp
+    endpoint: worker_big:9000
+    job_queue: jobs.big
+    hardware: GPU
+    energy_profile: medium
+    supported_architectures:
+      - x86_64-cuda
+      - arm64-cuda
+    models:
+      - Qwen2.5-14B-Instruct
+      - Llama-3.1-8B-Instruct
+      - Mistral-7B-Instruct-v0.2
+
+  # ============================================================================
+  # Phase 2: vLLM GPU Backend (NEW - PRIORITY 1)
+  # ============================================================================
+  
+  - name: vllm_gpu
+    type: vllm
+    endpoint: vllm:8001
+    job_queue: jobs.vllm
+    hardware: GPU
+    energy_profile: high
+    supported_architectures:
+      - x86_64-cuda
+    models:
+      - meta-llama/Llama-3.1-8B-Instruct
+      - meta-llama/Llama-3.1-70B-Instruct
+      - mistralai/Mistral-7B-Instruct-v0.2
+      - Qwen/Qwen2.5-14B-Instruct
+      - microsoft/Phi-3-medium-4k-instruct
+
+  # ============================================================================
+  # Phase 3: SGLang Backend (Structured Output - FUTURE)
+  # ============================================================================
+  
+  # - name: sglang_gpu
+  #   type: sglang
+  #   endpoint: sglang:30000
+  #   job_queue: jobs.sglang
+  #   hardware: GPU
+  #   energy_profile: high
+  #   supported_architectures:
+  #     - x86_64-cuda
+  #   models:
+  #     - meta-llama/Llama-3.1-8B-Instruct
+  #     - mistralai/Mistral-7B-Instruct-v0.2
+
+  # ============================================================================
+  # Phase 4: Specialized Backends (OPTIONAL)
+  # ============================================================================
+
+  # PowerInfer - Hybrid CPU-GPU for consumer hardware
+  # - name: powerinfer_local
+  #   type: powerinfer
+  #   endpoint: powerinfer:9010
+  #   job_queue: jobs.powerinfer
+  #   hardware: Hybrid-CPU-GPU
+  #   energy_profile: medium
+  #   supported_architectures:
+  #     - x86_64-cuda
+  #   models:
+  #     - Llama-3.1-8B-Instruct
+
+  # Bitnet.cpp - Ultra-low-power 1-bit ternary models
+  # - name: bitnet_cpu
+  #   type: bitnet
+  #   endpoint: bitnet:9011
+  #   job_queue: jobs.bitnet
+  #   hardware: CPU
+  #   energy_profile: ultra-low
+  #   supported_architectures:
+  #     - x86_64-avx2
+  #     - arm64-neon
+  #   models:
+  #     - microsoft/bitnet-b1.58-2B
+
+# ============================================================================
+# Configuration Notes
+# ============================================================================
+#
+# ENDPOINT FORMAT:
+#   - Docker Compose service names (e.g., "vllm:8001")
+#   - For local development: "localhost:PORT"
+#
+# JOB_QUEUE:
+#   - Redis stream name for job routing
+#   - Pattern: "jobs.<backend_name>"
+#
+# HARDWARE:
+#   - CPU: CPU-only inference
+#   - GPU: CUDA/ROCM GPU acceleration
+#   - Hybrid-CPU-GPU: Split computation (PowerInfer)
+#
+# ENERGY_PROFILE:
+#   - ultra-low: < 100 mW/token (Bitnet.cpp)
+#   - low: 100-200 mW/token (llama.cpp CPU)
+#   - medium: 200-500 mW/token (llama.cpp GPU, PowerInfer)
+#   - high: > 500 mW/token (vLLM, SGLang)
+#
+# MODELS:
+#   - Hugging Face model IDs or local GGUF paths
+#   - Selector uses prefix matching (e.g., "Llama-3" matches "Llama-3.1-8B-Instruct")
+#
+# ============================================================================
+# Integration Steps
+# ============================================================================
+#
+# 1. Copy this file to deploy/config/backends.yaml
+# 2. Set BACKEND_CONFIG_PATH=deploy/config/backends.yaml in .env
+# 3. Start backends:
+#    - llama.cpp: Already running (worker_small, worker_big)
+#    - vLLM: docker compose up vllm
+#    - SGLang: docker compose up sglang (Phase 3)
+# 4. Test routing: ./fluxibri ask "test query"
+# 5. Monitor logs: ./fluxibri logs orchestrator | grep "Backend selected"
+#

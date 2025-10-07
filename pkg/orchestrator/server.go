@@ -192,6 +192,12 @@ func (s *Server) currentMode() string {
 	return "unknown"
 }
 
+// CurrentMode safely exposes the orchestrator's energy mode for consumers such
+// as tests without granting write access to the atomic value.
+func (s *Server) CurrentMode() string {
+	return s.currentMode()
+}
+
 // publishStatus publishes a status update to the client HUD.
 func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, payload map[string]any) {
 	if s.RDB == nil {

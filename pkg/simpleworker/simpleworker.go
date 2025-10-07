@@ -112,6 +112,7 @@ type config struct {
 	deadStream    string
 	stopSeqs      []string
 	claimMinIdle  time.Duration
+	tier          string
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -209,6 +210,7 @@ func loadConfig(opt Options) config {
 		deadStream:    cfgpkg.JobDeadLetterStream(),
 		stopSeqs:      cfgpkg.StreamStopSequences(),
 		claimMinIdle:  minIdle,
+		tier:          strings.TrimSpace(opt.Tier),
 	}
 }
 
@@ -377,25 +379,31 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	var steeringSvc llmservice.SteeringService
 	if advice := j.LatentAdvice; advice != nil && len(advice.Vector) > 0 {
 		if svc, ok := l.(llmservice.SteeringService); ok {
-			cfg := llmservice.SteeringConfig{
+			steerCfg := llmservice.SteeringConfig{
 				LayerStart: advice.LayerStart,
 				LayerEnd:   advice.LayerEnd,
 				Gain:       advice.Gain,
 				Vector:     advice.Vector,
 			}
-			if err := svc.ApplySteering(cfg); err != nil {
+			if err := svc.ApplySteering(steerCfg); err != nil {
 				logging.Logger.Sugar().Warnw("apply steering failed",
 					"job_id", j.JobID,
 					"error", err,
 				)
 			} else {
 				steeringSvc = svc
+				tier := cfg.tier
+				if tier == "" {
+					tier = "unknown"
+				}
+				metrics.LatentSteeringApplied.WithLabelValues(tier).Inc()
+				metrics.LatentSteeringGain.WithLabelValues(tier).Observe(float64(advice.Gain))
 				logging.Logger.Sugar().Infow("latent steering enabled",
 					"job_id", j.JobID,
-					"layer_start", cfg.LayerStart,
-					"layer_end", cfg.LayerEnd,
-					"gain", cfg.Gain,
-					"vec_dim", len(cfg.Vector),
+					"layer_start", steerCfg.LayerStart,
+					"layer_end", steerCfg.LayerEnd,
+					"gain", steerCfg.Gain,
+					"vec_dim", len(steerCfg.Vector),
 				)
 			}
 		}
@@ -782,7 +790,11 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		return ctx.Err()
 	}
 
-	useCache := viper.GetString("ENABLE_KV_CACHE") == "1"
+	cacheSetting := viper.GetString("ENABLE_KV_CACHE")
+	if cacheSetting == "" {
+		cacheSetting = strings.TrimSpace(os.Getenv("ENABLE_KV_CACHE"))
+	}
+	useCache := cacheSetting == "1"
 	var l llmservice.Service
 	if useCache {
 		l, err = ServiceNew(cfg.modelPath)

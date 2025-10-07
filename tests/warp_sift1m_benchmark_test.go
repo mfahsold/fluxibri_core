@@ -42,6 +42,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -254,13 +255,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 	// Phase 2: Query Performance
 	b.Log("Phase 2: Measuring query performance...")
 
-	// Use 75% of cores for faster benchmarking (was 50% for thermal safety)
-	// On modern systems with good cooling, 75% is safe
-	numWorkers := (runtime.GOMAXPROCS(0) * 3) / 4
+	totalCores := runtime.GOMAXPROCS(0)
+	numWorkers := int(math.Max(1, math.Round(float64(totalCores)*0.7)))
 	if numWorkers < 1 {
 		numWorkers = 1
 	}
-	b.Logf("Using %d workers (75%% of %d cores)", numWorkers, runtime.GOMAXPROCS(0))
+	b.Logf("Using %d workers (~70%% of %d cores)", numWorkers, totalCores)
 
 	type queryJob struct {
 		idx         int
@@ -334,6 +334,8 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		var firstErr error
+		var completed uint32
+		progressStride := maxInt(10, numQueries/10)
 
 		start := time.Now()
 
@@ -366,6 +368,12 @@ func benchmarkWarpSIFT1M(b *testing.B, usePQ, useAVQ, useOptimizations bool) {
 					allPrecisions[job.idx] = metrics.PrecisionAtK(job.groundTruth, results, 100)
 					allMAPs[job.idx] = metrics.MeanAveragePrecisionAtK(job.groundTruth, results, 100)
 					allNDCGs[job.idx] = metrics.NDCGAtK(job.groundTruth, results, 100)
+
+					count := atomic.AddUint32(&completed, 1)
+					if progressStride > 0 && (int(count)%progressStride == 0 || int(count) == numQueries) {
+						b.Logf("Mode %s: processed %d/%d queries (%.1f%%)",
+							modeLabel(mode), count, numQueries, (float64(count)/float64(numQueries))*100.0)
+					}
 				}
 			}()
 		}
@@ -586,4 +594,18 @@ func average(vals []float64) float64 {
 		sum += v
 	}
 	return sum / float64(len(vals))
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func modeLabel(mode string) string {
+	if strings.TrimSpace(mode) == "" {
+		return "YCBR"
+	}
+	return strings.ToUpper(mode)
 }

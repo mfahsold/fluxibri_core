@@ -34,6 +34,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
@@ -92,10 +93,18 @@ func resetGlobals(t *testing.T) {
 	})
 }
 
+func setViperString(t *testing.T, key, value string) {
+	orig := viper.GetString(key)
+	t.Cleanup(func() {
+		viper.Set(key, orig)
+	})
+	viper.Set(key, value)
+}
+
 func TestDefaultBackendMetadata(t *testing.T) {
 	resetGlobals(t)
-	os.Unsetenv("FLUXIBRI_BACKEND")
-	os.Unsetenv("NODE_BACKENDS")
+	setViperString(t, "FLUXIBRI_BACKEND", "")
+	setViperString(t, "NODE_BACKENDS", "")
 	meta := nodeMetadataFromEnv(Options{})
 	if len(meta.backends) != 1 || meta.backends[0] != "llama" {
 		t.Fatalf("expected default llama backend, got %#v", meta.backends)
@@ -104,7 +113,7 @@ func TestDefaultBackendMetadata(t *testing.T) {
 
 func TestNodeMetadataCustomBackends(t *testing.T) {
 	resetGlobals(t)
-	t.Setenv("NODE_BACKENDS", "bitnet, LLAMA ")
+	setViperString(t, "NODE_BACKENDS", "bitnet, LLAMA ")
 	meta := nodeMetadataFromEnv(Options{})
 	if len(meta.backends) != 2 {
 		t.Fatalf("expected two backends, got %#v", meta.backends)
@@ -178,17 +187,19 @@ func startBCServer(t *testing.T, srv pb.BackchannelServiceServer) (*grpc.ClientC
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
-	t.Setenv("REDIS_URL", "")
-	t.Setenv("REDIS_HOST", "host")
-	t.Setenv("REDIS_PORT", "1234")
-	t.Setenv("REDIS_DB", "2")
+	setViperString(t, "REDIS_URL", "")
+	setViperString(t, "REDIS_HOST", "host")
+	setViperString(t, "REDIS_PORT", "1234")
+	setViperString(t, "REDIS_DB", "2")
+	setViperString(t, "WORKER_THREADS", "5")
 	t.Setenv("WORKER_THREADS", "5")
-	t.Setenv("CONSUMER_NAME", "c")
-	t.Setenv("MODEL_ENV", "/m")
-	t.Setenv("QUEUE_ENV", "q")
-	opt := Options{ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "d"}
+	setViperString(t, "CONSUMER_NAME", "c")
+	setViperString(t, "MODEL_ENV", "/m")
+	setViperString(t, "QUEUE_ENV", "q")
+	setViperString(t, "NODE_TIER", "small")
+	opt := Options{ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "d", Tier: "micro"}
 	cfg := loadConfig(opt)
-	if cfg.redisAddr != "host:1234" || cfg.redisDB != 2 || cfg.threads != 5 || cfg.consumer != "c" || cfg.queue != "q" || cfg.modelPath != "/m" {
+	if cfg.redisAddr != "host:1234" || cfg.redisDB != 2 || cfg.threads != 5 || cfg.consumer != "c" || cfg.queue != "q" || cfg.modelPath != "/m" || cfg.tier != "micro" {
 		t.Fatalf("unexpected config %+v", cfg)
 	}
 }
@@ -427,7 +438,11 @@ func TestRunIntegration(t *testing.T) {
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
+	setViperString(t, "ENABLE_KV_CACHE", "1")
 	t.Setenv("ENABLE_KV_CACHE", "1")
+	if v := viper.GetString("ENABLE_KV_CACHE"); v != "1" {
+		t.Fatalf("expected ENABLE_KV_CACHE=1, got %q", v)
+	}
 
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{tokens: []string{"ok"}}, nil }
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
@@ -506,8 +521,16 @@ func TestRunModelLoadError(t *testing.T) {
 
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("NO_DOTENV", "1")
-	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
-	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	redHost := strings.Split(mr.Addr(), ":")[0]
+	redPort := strings.Split(mr.Addr(), ":")[1]
+	setViperString(t, "REDIS_HOST", redHost)
+	setViperString(t, "REDIS_PORT", redPort)
+	setViperString(t, "MODEL_ENV", "/m")
+	setViperString(t, "QUEUE_ENV", "jobs")
+	setViperString(t, "ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
+	setViperString(t, "ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
+	t.Setenv("REDIS_HOST", redHost)
+	t.Setenv("REDIS_PORT", redPort)
 	t.Setenv("MODEL_ENV", "/m")
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
@@ -566,6 +589,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 func TestRunRedisOptions(t *testing.T) {
 	resetGlobals(t)
 	th.UseTestMetrics(t)
+	viper.Reset()
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
