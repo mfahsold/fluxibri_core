@@ -48,16 +48,18 @@ type AdaptiveSearcher interface {
 
 // IndexStats captures metrics about index structure and performance.
 type IndexStats struct {
-	Mode         string  // "linear", "learned", or "quantised"
-	NumVectors   int     // Total vectors indexed
-	NumClusters  int     // Number of IVF clusters (0 for linear/learned)
-	NProbe       int     // Number of clusters probed per query (0 for linear/learned)
-	AvgCluster   float64 // Average cluster size (IVF only)
-	MinCluster   int     // Smallest cluster size (IVF only)
-	MaxCluster   int     // Largest cluster size (IVF only)
-	NumAnchors   int     // Learned index anchor count (0 otherwise)
-	MaxError     int     // Learned index positional error bound (0 otherwise)
-	SearchWindow int     // Learned index base window size (0 otherwise)
+	Mode          string        // "linear", "learned", or "quantised"
+	NumVectors    int           // Total vectors indexed
+	NumClusters   int           // Number of IVF clusters (0 for linear/learned)
+	NProbe        int           // Number of clusters probed per query (0 for linear/learned)
+	AvgCluster    float64       // Average cluster size (IVF only)
+	MinCluster    int           // Smallest cluster size (IVF only)
+	MaxCluster    int           // Largest cluster size (IVF only)
+	MaxClusterPct float64       // Largest cluster size as fraction of corpus (IVF only)
+	HeavyClusters []ClusterSkew // Clusters exceeding alert threshold (sorted desc)
+	NumAnchors    int           // Learned index anchor count (0 otherwise)
+	MaxError      int           // Learned index positional error bound (0 otherwise)
+	SearchWindow  int           // Learned index base window size (0 otherwise)
 }
 
 // linearYIndex implements simple sorted-array search for small datasets.
@@ -76,17 +78,27 @@ type quantisedYIndex struct {
 	members   [][]int         // Vector IDs per cluster
 	idToValue map[int]float32 // Reverse lookup: ID → Y-value
 	nprobe    int             // Number of clusters to probe
+	maxPct    float64
+	heavy     []ClusterSkew
 }
 
 // Config encapsulates Y-index construction parameters.
 // Use NewConfig() for safe defaults, then override as needed.
+type ClusterSkew struct {
+	Cluster  int     // Index of the cluster (0-based)
+	Size     int     // Absolute number of vectors in the cluster
+	Fraction float64 // Fraction of total vectors contained in the cluster
+}
+
 type Config struct {
-	Mode         string // "linear", "learned", or "quantised" (auto-select if empty)
-	NList        int    // IVF clusters (default: sqrt(N))
-	NProbe       int    // Clusters to probe (default: sqrt(NList))
-	MaxError     int    // Learned index positional error bound (default: 1024)
-	SearchWindow int    // Learned index base window span (default: 2048)
-	SnapshotPath string // Path to persisted Y-index snapshot (optional)
+	Mode                  string  // "linear", "learned", or "quantised" (auto-select if empty)
+	NList                 int     // IVF clusters (default: sqrt(N))
+	NProbe                int     // Clusters to probe (default: sqrt(NList))
+	MaxError              int     // Learned index positional error bound (default: 1024)
+	SearchWindow          int     // Learned index base window span (default: 2048)
+	SnapshotPath          string  // Path to persisted Y-index snapshot (optional)
+	HeavyClusterThreshold float64 // Fractional threshold (0..1) for skew warnings (default: 0.05)
+	HeavyClusterTop       int     // Number of heavy clusters to surface (default: 3)
 }
 
 // NewConfig returns a Config with safe defaults for the given dataset size.
@@ -94,9 +106,11 @@ type Config struct {
 func NewConfig(size int) *Config {
 	if size < 10000 {
 		return &Config{
-			Mode:         "linear",
-			MaxError:     defaultLearnedMaxError,
-			SearchWindow: defaultLearnedSearchWindow,
+			Mode:                  "linear",
+			MaxError:              defaultLearnedMaxError,
+			SearchWindow:          defaultLearnedSearchWindow,
+			HeavyClusterThreshold: 0.05,
+			HeavyClusterTop:       3,
 		}
 	}
 	// Use heuristic from OPT-07: NList ≈ sqrt(N)
@@ -115,11 +129,13 @@ func NewConfig(size int) *Config {
 		nprobe = nlist
 	}
 	return &Config{
-		Mode:         "quantised",
-		NList:        nlist,
-		NProbe:       nprobe,
-		MaxError:     defaultLearnedMaxError,
-		SearchWindow: defaultLearnedSearchWindow,
+		Mode:                  "quantised",
+		NList:                 nlist,
+		NProbe:                nprobe,
+		MaxError:              defaultLearnedMaxError,
+		SearchWindow:          defaultLearnedSearchWindow,
+		HeavyClusterThreshold: 0.05,
+		HeavyClusterTop:       3,
 	}
 }
 
@@ -164,7 +180,7 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 			// Fall back to linear for degenerate cases
 			return buildLinearYIndex(yValues, ids), nil
 		}
-		return buildQuantisedYIndex(yValues, ids, cfg.NList, cfg.NProbe), nil
+		return buildQuantisedYIndex(yValues, ids, cfg), nil
 	default:
 		return nil, core.WrapError(core.ErrIndexBuild,
 			"unknown index mode: "+cfg.Mode)
@@ -207,7 +223,9 @@ func buildLinearYIndex(yValues []float32, ids []int) *linearYIndex {
 }
 
 // buildQuantisedYIndex constructs an IVF index using k-means clustering.
-func buildQuantisedYIndex(yValues []float32, ids []int, nlist, nprobe int) *quantisedYIndex {
+func buildQuantisedYIndex(yValues []float32, ids []int, cfg *Config) *quantisedYIndex {
+	nlist := cfg.NList
+	nprobe := cfg.NProbe
 	if len(yValues) == 0 || nlist <= 1 {
 		return nil
 	}
@@ -294,6 +312,39 @@ func buildQuantisedYIndex(yValues []float32, ids []int, nlist, nprobe int) *quan
 		idToValue[ids[i]] = yValues[i]
 	}
 
+	total := len(ids)
+	threshold := cfg.HeavyClusterThreshold
+	if threshold <= 0 {
+		threshold = 0.05
+	}
+	top := cfg.HeavyClusterTop
+	if top <= 0 {
+		top = 3
+	}
+	heavy := make([]ClusterSkew, 0)
+	maxPct := 0.0
+	for clusterIdx, members := range memberLists {
+		sz := len(members)
+		if total == 0 {
+			continue
+		}
+		pct := float64(sz) / float64(total)
+		if pct > maxPct {
+			maxPct = pct
+		}
+		if pct >= threshold {
+			heavy = append(heavy, ClusterSkew{Cluster: clusterIdx, Size: sz, Fraction: pct})
+		}
+	}
+	if len(heavy) > 1 {
+		sort.Slice(heavy, func(i, j int) bool {
+			return heavy[i].Fraction > heavy[j].Fraction
+		})
+	}
+	if len(heavy) > top {
+		heavy = heavy[:top]
+	}
+
 	// Convert centroids to float32
 	floatCentroids := make([]float32, len(centroids))
 	for i, c := range centroids {
@@ -305,6 +356,8 @@ func buildQuantisedYIndex(yValues []float32, ids []int, nlist, nprobe int) *quan
 		members:   memberLists,
 		idToValue: idToValue,
 		nprobe:    nprobe,
+		maxPct:    maxPct,
+		heavy:     heavy,
 	}
 }
 
@@ -494,14 +547,21 @@ func (q *quantisedYIndex) Stats() IndexStats {
 	if len(q.members) > 0 {
 		avgCluster = float64(total) / float64(len(q.members))
 	}
+	if minCluster == math.MaxInt32 {
+		minCluster = 0
+	}
+	heavy := make([]ClusterSkew, len(q.heavy))
+	copy(heavy, q.heavy)
 
 	return IndexStats{
-		Mode:        "quantised",
-		NumVectors:  total,
-		NumClusters: len(q.centroids),
-		NProbe:      q.nprobe,
-		AvgCluster:  avgCluster,
-		MinCluster:  minCluster,
-		MaxCluster:  maxCluster,
+		Mode:          "quantised",
+		NumVectors:    total,
+		NumClusters:   len(q.centroids),
+		NProbe:        q.nprobe,
+		AvgCluster:    avgCluster,
+		MinCluster:    minCluster,
+		MaxCluster:    maxCluster,
+		MaxClusterPct: q.maxPct,
+		HeavyClusters: heavy,
 	}
 }

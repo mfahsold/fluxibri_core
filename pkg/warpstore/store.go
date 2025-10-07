@@ -88,24 +88,35 @@ type Store struct {
 	residualMeta  residualVideoMeta
 	residualCodec string
 
-	ivfIndex         *ivf.IVFIndex // Full-vector IVF for fast k-NN
-	refineThreshold  float32
-	tauAlpha         float32
-	candMu           sync.RWMutex
-	lastCandidates   []contexttree.Candidate
-	lastBounds       []CandidateBound
-	lastYDistances   []float32
-	lastTau          float32
-	candidateInflate int
-	tauAdaptive      bool
-	tauFloor         float32
-	tauScale         float32
-	energyProfile    atomic.Value // stores energy.Profile
-	gpuEnabled       bool
-	graphFrontend    *graph.Frontend
-	graphDim         int
-	graphUseCb       bool
-	graphUseCr       bool
+	ivfIndex                *ivf.IVFIndex // Full-vector IVF for fast k-NN
+	refineThreshold         float32
+	tauAlpha                float32
+	candMu                  sync.RWMutex
+	lastCandidates          []contexttree.Candidate
+	lastBounds              []CandidateBound
+	lastYDistances          []float32
+	lastTau                 float32
+	candidateInflate        int
+	tauAdaptive             bool
+	tauFloor                float32
+	tauScale                float32
+	energyProfile           atomic.Value // stores energy.Profile
+	energySignals           atomic.Value // stores energy.Signals
+	gpuEnabled              bool
+	signalsTTL              time.Duration
+	gpuSamplerOnce          sync.Once
+	gpuSamplerCancel        context.CancelFunc
+	gpuInFlight             int64
+	gpuScratch              *gpuScratchPool
+	gpuScratchPerOpBytes    int64
+	gpuScratchMaxConcurrent int
+	clusterAlertPct         float64
+	clusterAlertTop         int
+	clusterSkewWarned       bool
+	graphFrontend           *graph.Frontend
+	graphDim                int
+	graphUseCb              bool
+	graphUseCr              bool
 
 	memvid             memvidAPI
 	memvidError        error
@@ -189,6 +200,30 @@ func (s *Store) SetEnergyProfile(profile energy.Profile) {
 	}
 	s.energyProfile.Store(profile)
 	energy.SetCurrent(profile)
+}
+
+// UpdateEnergySignals stores the latest Honey Badger / NVML telemetry so the
+// GPU gating heuristics can react to live conditions.
+func (s *Store) UpdateEnergySignals(signals energy.Signals) {
+	if s == nil {
+		return
+	}
+	if signals.Timestamp.IsZero() {
+		signals.Timestamp = time.Now()
+	}
+	s.energySignals.Store(signals.Normalised())
+}
+
+func (s *Store) currentSignals() energy.Signals {
+	if s == nil {
+		return energy.Signals{}
+	}
+	if val := s.energySignals.Load(); val != nil {
+		if signals, ok := val.(energy.Signals); ok {
+			return signals
+		}
+	}
+	return energy.Signals{}
 }
 
 func (s *Store) startPCAMonitor() {
@@ -399,14 +434,17 @@ func (s *Store) YIndexStats() index.IndexStats {
 		if stats.SearchWindow == 0 {
 			stats.SearchWindow = s.yIndexWindow
 		}
+		s.warnClusterSkew(stats)
 		return stats
 	}
 	// Legacy fallback for the inline linear index
-	return index.IndexStats{
+	stats := index.IndexStats{
 		Mode:       "linear",
 		NumVectors: len(s.sortedY),
 		MaxError:   s.yIndexMaxErr,
 	}
+	s.warnClusterSkew(stats)
+	return stats
 }
 
 // Stats assembles high-level telemetry about the store so dashboards and
@@ -462,15 +500,136 @@ func (s *Store) Stats() core.StoreStats {
 	return stats
 }
 
-func (s *Store) shouldUseGPU() bool {
+func (s *Store) shouldUseGPU() (bool, string) {
 	if s == nil {
-		return false
+		return false, "store_nil"
 	}
 	available := s.gpuEnabled && s.memvidUsed && s.memvid != nil
 	if !available {
-		return false
+		return false, "gpu_unavailable"
 	}
-	return s.currentEnergyProfile().ShouldUseGPU(available)
+	profile := s.currentEnergyProfile()
+	signals := s.currentSignals()
+	allowed, reason := profile.ShouldUseGPUWithSignals(available, signals, s.signalsTTL)
+	if !allowed && reason == "" {
+		reason = "profile_disabled"
+	}
+	if !allowed {
+		return allowed, reason
+	}
+	limit := 0
+	if s.cfg != nil {
+		limit = s.cfg.GPUMaxInFlight
+	}
+	if s.gpuScratchMaxConcurrent > 0 && (limit == 0 || s.gpuScratchMaxConcurrent < limit) {
+		limit = s.gpuScratchMaxConcurrent
+	}
+	if limit > 0 {
+		if inflight := atomic.LoadInt64(&s.gpuInFlight); inflight >= int64(limit) {
+			if s.gpuScratchMaxConcurrent > 0 && inflight >= int64(s.gpuScratchMaxConcurrent) {
+				return false, "gpu_scratch_limit"
+			}
+			return false, "gpu_inflight_limit"
+		}
+	}
+	return true, reason
+}
+
+func (s *Store) initGPUScratchPool() {
+	if s == nil || s.cfg == nil {
+		s.gpuScratch = nil
+		s.gpuScratchPerOpBytes = 0
+		s.gpuScratchMaxConcurrent = 0
+		return
+	}
+	capMB := s.cfg.GPUScratchMB
+	if capMB <= 0 {
+		s.gpuScratch = nil
+		s.gpuScratchPerOpBytes = 0
+		s.gpuScratchMaxConcurrent = 0
+		return
+	}
+	capBytes := int64(capMB) * 1024 * 1024
+	s.gpuScratch = newGPUScratchPool("warpstore", capBytes)
+
+	perOpMB := s.cfg.GPUScratchPerOpMB
+	if perOpMB <= 0 {
+		denom := maxInt(s.cfg.GPUMaxInFlight, 1)
+		perOpMB = capMB / denom
+		if perOpMB < 64 && capMB >= 64 {
+			perOpMB = 64
+		}
+		if perOpMB <= 0 {
+			perOpMB = capMB
+		}
+	}
+	if perOpMB > capMB {
+		perOpMB = capMB
+	}
+	if perOpMB <= 0 {
+		perOpMB = capMB
+	}
+	s.gpuScratchPerOpBytes = int64(perOpMB) * 1024 * 1024
+	if perOpMB > 0 {
+		concurrency := capMB / perOpMB
+		if concurrency < 1 {
+			concurrency = 1
+		}
+		s.gpuScratchMaxConcurrent = concurrency
+	} else {
+		s.gpuScratchMaxConcurrent = 0
+	}
+}
+
+func (s *Store) acquireGPUScratch(label string) (*gpuScratchLease, bool) {
+	if s == nil || s.gpuScratch == nil {
+		return nil, true
+	}
+	bytes := s.gpuScratchPerOpBytes
+	if bytes <= 0 {
+		bytes = s.gpuScratch.capacity
+	}
+	lease, ok := s.gpuScratch.tryAcquire(bytes, label)
+	if !ok {
+		return nil, false
+	}
+	return lease, true
+}
+
+func (s *Store) warnClusterSkew(stats index.IndexStats) {
+	if s == nil {
+		return
+	}
+	metrics.WarpIVFClusterMaxPct.Set(stats.MaxClusterPct)
+	const maxHeavyMetricSlots = 5
+	limit := s.clusterAlertTop
+	if limit <= 0 || limit > maxHeavyMetricSlots {
+		limit = maxHeavyMetricSlots
+	}
+	for i := 0; i < maxHeavyMetricSlots; i++ {
+		label := strconv.Itoa(i + 1)
+		if i < len(stats.HeavyClusters) && i < limit {
+			metrics.WarpIVFClusterHeavy.WithLabelValues(label).Set(stats.HeavyClusters[i].Fraction)
+		} else {
+			metrics.WarpIVFClusterHeavy.WithLabelValues(label).Set(0)
+		}
+	}
+	if stats.Mode != "quantised" {
+		return
+	}
+	threshold := s.clusterAlertPct
+	if threshold <= 0 {
+		threshold = 0.05
+	}
+	if stats.MaxClusterPct >= threshold && !s.clusterSkewWarned {
+		logging.Logger.Sugar().Warnw(
+			"warpstore IVF cluster skew detected",
+			"max_fraction", stats.MaxClusterPct,
+			"threshold", threshold,
+			"clusters", stats.HeavyClusters,
+		)
+		s.clusterSkewWarned = true
+	}
 }
 
 type memvidAPI interface {
@@ -684,6 +843,20 @@ func parseEnvFloat32(key string, def float32) float32 {
 	}
 	if f, err := strconv.ParseFloat(v, 32); err == nil {
 		return float32(f)
+	}
+	return def
+}
+
+func parseEnvDuration(key string, def time.Duration) time.Duration {
+	v := strings.TrimSpace(viper.GetString(key))
+	if v == "" {
+		return def
+	}
+	if d, err := time.ParseDuration(v); err == nil && d > 0 {
+		return d
+	}
+	if n, err := strconv.Atoi(v); err == nil && n > 0 {
+		return time.Duration(n) * time.Millisecond
 	}
 	return def
 }
@@ -972,6 +1145,19 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.gpuEnabled = gpuEnabled
 	store.nvjpegFused = storeCfg.EnableNVJPEGFused
 	store.SetEnergyProfile(storeCfg.Energy)
+	store.clusterAlertPct = storeCfg.IVFClusterAlertPct
+	if store.clusterAlertPct <= 0 {
+		store.clusterAlertPct = 0.05
+	}
+	store.clusterAlertTop = storeCfg.IVFClusterAlertTop
+	if store.clusterAlertTop <= 0 {
+		store.clusterAlertTop = 3
+	}
+	store.signalsTTL = parseEnvDuration("WARP_GPU_SIGNAL_TTL", 5*time.Second)
+	if store.signalsTTL <= 0 {
+		store.signalsTTL = 5 * time.Second
+	}
+	store.initGPUScratchPool()
 	store.rebuildSortedIndex()
 	store.initYIndex(indexCfg)
 	if err := store.initGraphFrontend(pairs); err != nil {
@@ -1104,6 +1290,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	}
 	store.rebuildStreamingPCAFromVectors(embeds)
 	store.startPCAMonitor()
+	store.startEnergySampler()
 	return store, nil
 }
 
@@ -2890,6 +3077,7 @@ func Load(path string) (*Store, error) {
 		indexPath:        ds.IndexSnapshot,
 		indexHash:        ds.IndexHash,
 		videoHash:        ds.VideoHash,
+		memvidUsed:       ds.UseMemvid,
 		mean:             ds.Mean,
 		u1:               ds.U1,
 		u2:               ds.U2,
@@ -2959,7 +3147,22 @@ func Load(path string) (*Store, error) {
 		gpuEnabled = true
 	}
 	s.gpuEnabled = gpuEnabled
+	s.initGPUScratchPool()
 	s.SetEnergyProfile(s.cfg.Energy)
+	ttl := parseEnvDuration("WARP_GPU_SIGNAL_TTL", 5*time.Second)
+	if ttl <= 0 {
+		ttl = 5 * time.Second
+	}
+	s.signalsTTL = ttl
+	s.clusterAlertPct = s.cfg.IVFClusterAlertPct
+	if s.clusterAlertPct <= 0 {
+		s.clusterAlertPct = 0.05
+	}
+	s.clusterAlertTop = s.cfg.IVFClusterAlertTop
+	if s.clusterAlertTop <= 0 {
+		s.clusterAlertTop = 3
+	}
+	s.energySignals.Store(energy.Signals{})
 	if ds.RefineThreshold > 0 {
 		s.refineThreshold = ds.RefineThreshold
 	}
@@ -3046,6 +3249,7 @@ func Load(path string) (*Store, error) {
 		s.rebuildStreamingPCAFromVectors(vectors)
 	}
 	s.startPCAMonitor()
+	s.startEnergySampler()
 	return s, nil
 }
 

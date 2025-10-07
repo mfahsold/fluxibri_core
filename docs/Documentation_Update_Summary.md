@@ -1,7 +1,7 @@
 ---
 title: "Documentation Update Summary"
 summary: Summary of major documentation updates for October 2025
-updated: 2025-10-01
+updated: 2025-10-07
 ---
 
 # Documentation Update Summary
@@ -158,10 +158,7 @@ STRIP_SCRIPTS=true
 
 **Reranking**:
 ```bash
-RERANK_PROVIDER=rrf               # overlap, rrf, onnx, llama-server
-RRF_K=60
-ONNX_MODEL_PATH=/models/ms-marco-MiniLM-L-6-v2/model.onnx
-ONNX_BATCH_SIZE=32
+RERANK_PROVIDER=llama-server               # overlap, llama-server (WEB_RESEARCH_RERANK_PROVIDER)
 ```
 
 **Latent Reasoning**:
@@ -172,6 +169,14 @@ LATENT_DEFAULT_GAIN=0.1
 LATENT_HIDDEN_SIZE=4096
 LATENT_MAX_LAYERS=32
 ```
+
+**Warp-Core GPU Scratch Pool**:
+```bash
+WARP_GPU_MAX_INFLIGHT=4           # Upper bound for concurrent GPU refinement tasks
+WARP_GPU_SCRATCH_MB=1024          # Shared GPU scratch capacity (MB)
+WARP_GPU_SCRATCH_PER_OP_MB=0      # Optional per-query reservation (MB); 0 auto-balances capacity
+```
+Added Prometheus metrics (`warp_gpu_scratch_in_use_bytes`, `warp_gpu_scratch_high_water_bytes`, `warp_gpu_scratch_requests_total`) to monitor pool usage and documented the new defaults in the Warp-Core foundations guide.
 
 ## Documentation Gaps Addressed
 

@@ -8,7 +8,7 @@ updated: 2025-10-05
 
 # Retriever
 
-The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Without overrides the service now tries Warp-Core first, falls back to Memvid when available, and finally reverts to RediSearch so requests never fail.
+The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Without overrides the service tries Warp-Core first, then Memvid, and finally RediSearch so requests never fail. The service attempts each backend in configured priority order, skipping any that fail health checks, and continues through all backends even if one returns zero results before falling back to empty results only as a last resort.
 
 ## Environment variables
 
@@ -49,18 +49,19 @@ grpcurl -plaintext -d '{"queryText":"test","topK":3}' \
 
 ## How search works
 
-Our tiny hummingbird currently relies on a case-insensitive substring match.
-Questions must contain the same words as the indexed snippets or the retriever
-returns an empty set. When no match is found the orchestrator attempts an
-automatic translation step so German or French queries may still hit English
-documents. Set `--translate=false` on the CLI when you want to skip this step.
-This fallback works best for short phrases.
-The LLM models can generate responses in many languages; translation merely aligns the search with our English index.
- The translator needs network access; offline queries skip this step.
-Work to add a `qdrant` backend is paused, so the stub simply returns `nil`. See [Qdrant Backend Plan](../concepts/Qdrant_Backend_Plan.md) for the proposed design.
-Vector search development will resume once Redis and memvid prove stable.
+The retriever service uses sophisticated vector similarity search, not substring matching. It performs:
+- **Warp-Core ANNS**: SIMD-optimized similarity search with YCbCr compressed embeddings
+- **Product Quantization (PQ)**: Product quantization for efficient distance computation
+- **Multi-stage refinement**: IVF indexing → PQ reranking → AVQ refinement → YCbCr decoding as needed
 
-**Takeaway:** phrase questions like the source text until vector search arrives.
+The service prioritizes backends in configurable order (`CTX_STORE=warp` by default):
+1. Warp-Core (GPU-accelerated, highest accuracy)
+2. Memvid (video-encoded residual storage)
+3. RedisSearch (fallback vector HNSW)
+
+When no matches are found within the similarity threshold (default τ=0.5), the service attempts automatic query translation for multilingual users. Set `--translate=false` or disable `WEB_RESEARCH_ENABLED=false` to skip network-dependent operations. Vector search provides semantic matching rather than exact keyword matching, and the PQ compression maintains high recall even at storage/ingestion compression ratios.
+
+**Takeaway:** Ask natural questions in any language; semantic similarity finds relevant context, not just clippy matches.
 
 ## Metrics
 

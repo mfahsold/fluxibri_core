@@ -56,6 +56,21 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.YIndexWindow != defaultYIndexWindow {
 		t.Errorf("Expected YIndexWindow default %d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
 	}
+	if cfg.GPUMaxInFlight != 4 {
+		t.Errorf("Expected GPUMaxInFlight=4, got %d", cfg.GPUMaxInFlight)
+	}
+	if cfg.GPUScratchMB != 1024 {
+		t.Errorf("Expected GPUScratchMB=1024, got %d", cfg.GPUScratchMB)
+	}
+	if cfg.GPUScratchPerOpMB != 0 {
+		t.Errorf("Expected GPUScratchPerOpMB=0, got %d", cfg.GPUScratchPerOpMB)
+	}
+	if cfg.IVFClusterAlertPct != 0.05 {
+		t.Errorf("Expected IVFClusterAlertPct=0.05, got %.2f", cfg.IVFClusterAlertPct)
+	}
+	if cfg.IVFClusterAlertTop != 3 {
+		t.Errorf("Expected IVFClusterAlertTop=3, got %d", cfg.IVFClusterAlertTop)
+	}
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
@@ -73,6 +88,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_Y_INDEX_MODE", "learned")
 	viper.Set("WARP_Y_INDEX_MAX_ERROR", "256")
 	viper.Set("WARP_Y_INDEX_WINDOW", "1024")
+	viper.Set("WARP_GPU_MAX_INFLIGHT", "6")
+	viper.Set("WARP_GPU_SCRATCH_MB", "2048")
+	viper.Set("WARP_GPU_SCRATCH_PER_OP_MB", "256")
+	viper.Set("WARP_IVF_CLUSTER_ALERT_PCT", "0.10")
+	viper.Set("WARP_IVF_CLUSTER_ALERT_TOP", "4")
 
 	cfg := LoadConfig()
 
@@ -94,6 +114,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"YIndexMode", cfg.YIndexMode, "learned"},
 		{"YIndexMaxErr", cfg.YIndexMaxErr, 256},
 		{"YIndexWindow", cfg.YIndexWindow, 1024},
+		{"GPUMaxInFlight", cfg.GPUMaxInFlight, 6},
+		{"GPUScratchMB", cfg.GPUScratchMB, 2048},
+		{"GPUScratchPerOpMB", cfg.GPUScratchPerOpMB, 256},
+		{"IVFClusterAlertPct", cfg.IVFClusterAlertPct, 0.10},
+		{"IVFClusterAlertTop", cfg.IVFClusterAlertTop, 4},
 	}
 
 	for _, tt := range tests {
@@ -157,6 +182,22 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 			envValue: "0",
 			checkFunc: func(cfg *Config) bool {
 				return cfg.YIndexWindow == defaultYIndexWindow
+			},
+		},
+		{
+			name:     "Negative GPUScratchMB",
+			envKey:   "WARP_GPU_SCRATCH_MB",
+			envValue: "-128",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GPUScratchMB == 0
+			},
+		},
+		{
+			name:     "Negative GPUScratchPerOpMB",
+			envKey:   "WARP_GPU_SCRATCH_PER_OP_MB",
+			envValue: "-64",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GPUScratchPerOpMB == 0
 			},
 		},
 	}

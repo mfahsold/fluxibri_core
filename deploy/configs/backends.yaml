@@ -1,0 +1,24 @@
+backends:
+  - name: "llama_cpp_cpu"
+    type: "llama.cpp"
+    endpoint: "http://llama_server:8080"
+    job_queue: "jobs:llama_cpp"
+    hardware: "cpu"
+    energy_profile: "low"
+    supported_architectures:
+      - "gemma"
+      - "llama2"
+    models:
+      - "gemma-3n-E2B-it-Q3_K_M.gguf"
+
+  - name: "vllm_gpu_fast"
+    type: "vllm"
+    endpoint: "http://vllm_server:8000/v1"
+    job_queue: "jobs:vllm"
+    hardware: "gpu"
+    energy_profile: "high"
+    supported_architectures:
+      - "gemma"
+      - "llama3"
+    models:
+      - "meta-llama/Llama-3-8B-Instruct"

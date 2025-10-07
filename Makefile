@@ -119,8 +119,29 @@ build: deps check-llama build-only
 
 # Compile all binaries (assumes dependencies already built)
 build-only:
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go build -p=$$(nproc) -ldflags "-s -w" ./cmd/...
+	@echo "▶ Building core commands..."
+	@CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+		go build -p=$$(nproc) -ldflags "-s -w" \
+		./cmd/fluxibri \
+		./cmd/orchestrator \
+		./cmd/retriever \
+		./cmd/worker_small \
+		./cmd/worker_micro \
+		./cmd/worker_big \
+		./cmd/worker_pico \
+		./cmd/context_builder \
+		./cmd/api_server \
+		./cmd/check_llama_env \
+		./cmd/check_prereqs \
+		./cmd/embed_server
+	@echo "▶ Building optional commands (with tags)..."
+	@CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+		go build -p=$$(nproc) -ldflags "-s -w" -tags latentpb \
+		./cmd/latentreasoner 2>/dev/null || echo "⚠️  latentreasoner skipped (needs latentpb tag + deps)"
+	@CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+		go build -p=$$(nproc) -ldflags "-s -w" -tags batcherproto \
+		./cmd/worker_batcher 2>/dev/null || echo "⚠️  worker_batcher skipped (needs batcherproto tag + deps)"
+	@echo "✅ Core binaries built successfully"
 
 # Compile the main fluxibri binary
 fluxibri:
@@ -181,6 +202,10 @@ test-only:
 test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
 		go test $(GO_TEST_CONCURRENCY) -count=1 -tags smoke ./tests -run Smoke
+
+.PHONY: test-integration
+test-integration: fluxibri
+	./scripts/tests/run_integration.sh
 
 # Verify BitNet native build (optional, skips if not available)
 test-bitnet:

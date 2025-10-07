@@ -39,7 +39,6 @@ WEB_RESEARCH_ENABLED=0
 WEB_RESEARCH_ENABLED=1
 WEB_RESEARCH_PROVIDER_PRIORITY=searxng
 SEARXNG_ENDPOINT=https://your-searxng-instance.com/search
-SEARXNG_DISCOVER=0  # Disable auto-discovery of public instances
 ```
 
 **Setup Guide**: https://docs.searxng.org/admin/installation.html
@@ -77,13 +76,7 @@ BRAVE_API_KEY=your_api_key_here
 - `./fluxibri tools web-research --query "fluxibri roadmap" --tier fresh` — run a live query (requires `WEB_RESEARCH_ENABLED=1`); exits with an error if tokens or endpoints are misconfigured.
 - `./fluxibri tools web-research --dry-run --json --query "diagnostics"` — emit the dry-run payload as JSON, ideal for embedding into debugging tickets or sharing reproducible configs.
 
-## Discovery Settings
 
-```bash
-SEARXNG_DISCOVER=0  # Disable auto-discovery (recommended)
-```
-
-When enabled, Fluxibri queries `searx.space` API for active public instances. **This almost always results in rate-limited endpoints.**
 
 ## Troubleshooting
 

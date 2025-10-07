@@ -267,8 +267,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	c := execCommand("docker", upArgs...)
 	// Prefer Bake delegation for compose builds when present unless we explicitly skip builds
 	env := os.Environ()
-	// Explicitly clear MODEL_CACHE in process env to trigger compose fallback to ./models
-	env = append(env, "MODEL_CACHE=")
+	// NOTE: Do NOT clear MODEL_CACHE - it's needed for volume mounts in docker-compose.yml
+	// The .env.runtime file has the expanded path (e.g., /home/user/fluxibri-models)
+	// env = append(env, "MODEL_CACHE=")  // REMOVED - was breaking volume mounts
 	// Force container-friendly endpoints so compose services use in-cluster DNS instead of host overrides
 	env = append(env, "REDIS_URL="+buildRedisURL("redis", 6379, redisPassword), "REDIS_HOST=redis", "REDIS_RS_HOST=redis")
 	if runtimeEnv["WORKER_INSECURE"] == "1" {

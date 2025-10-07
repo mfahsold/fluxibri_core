@@ -4,6 +4,11 @@
 
 package energy
 
+import (
+	"math"
+	"time"
+)
+
 // Profile centralises the heuristics that tune Warp-Core behaviour for each
 // coarse energy/performance tier. By funnelling all mode-specific decisions
 // through this structure we avoid scattering string comparisons across the
@@ -21,6 +26,18 @@ type Profile struct {
 	// PQ screening stage to the expensive YCbCr refinement. Higher values favour
 	// recall at the cost of more GPU decodes.
 	HybridIntermediateMultiplier float64
+
+	// GPUUtilisationCap expresses the maximum GPU kernel utilisation (0..1) the
+	// profile will tolerate before falling back to CPU refinement.
+	GPUUtilisationCap float64
+
+	// SystemLoadCap expresses the normalised load average (load/cores) ceiling
+	// before the profile pauses GPU offload.
+	SystemLoadCap float64
+
+	// GPUPowerCapWatts expresses the instantaneous power draw ceiling in watts
+	// before the profile backs off GPU usage. Zero disables the check.
+	GPUPowerCapWatts float64
 
 	// PQOnlyThreshold specifies the candidate count above which the eco profile
 	// will short-circuit to PQ-only refinement. A zero value disables the switch.
@@ -41,6 +58,9 @@ func NewProfile(mode Mode) Profile {
 			Mode:                         Performance,
 			AllowGPU:                     true,
 			HybridIntermediateMultiplier: 3.5,
+			GPUUtilisationCap:            0.95,
+			SystemLoadCap:                1.15,
+			GPUPowerCapWatts:             360,
 			PQOnlyThreshold:              0,
 			ThreeStageM1:                 5.0,
 			ThreeStageM2:                 1.5,
@@ -50,6 +70,9 @@ func NewProfile(mode Mode) Profile {
 			Mode:                         Eco,
 			AllowGPU:                     false,
 			HybridIntermediateMultiplier: 2.0,
+			GPUUtilisationCap:            0.60,
+			SystemLoadCap:                0.75,
+			GPUPowerCapWatts:             220,
 			PQOnlyThreshold:              1000,
 			ThreeStageM1:                 2.5,
 			ThreeStageM2:                 3.0,
@@ -59,6 +82,9 @@ func NewProfile(mode Mode) Profile {
 			Mode:                         Balanced,
 			AllowGPU:                     true,
 			HybridIntermediateMultiplier: 3.0,
+			GPUUtilisationCap:            0.85,
+			SystemLoadCap:                0.95,
+			GPUPowerCapWatts:             300,
 			PQOnlyThreshold:              0,
 			ThreeStageM1:                 3.5,
 			ThreeStageM2:                 2.0,
@@ -98,6 +124,34 @@ func (p Profile) AdjustCandidateMultiplier(base int) int {
 // the hardware is available.
 func (p Profile) ShouldUseGPU(available bool) bool {
 	return available && p.AllowGPU
+}
+
+// ShouldUseGPUWithSignals extends the static profile check with live telemetry
+// so Warp-Core can back off when the GPU is saturated or the host is under
+// pressure. The returned string describes the reason when the decision is
+// negative.
+func (p Profile) ShouldUseGPUWithSignals(available bool, signals Signals, ttl time.Duration) (bool, string) {
+	if !available {
+		return false, "gpu_unavailable"
+	}
+	if !p.AllowGPU {
+		return false, "profile_disabled"
+	}
+	if ttl > 0 && !signals.Fresh(ttl) {
+		// No recent telemetry – fall back to static policy.
+		return true, ""
+	}
+	s := signals.Normalised()
+	if cap := clampPositive(p.GPUUtilisationCap); cap > 0 && s.GPUUtilisation >= cap {
+		return false, "gpu_util_high"
+	}
+	if cap := clampPositive(p.SystemLoadCap); cap > 0 && s.SystemLoadRatio >= cap {
+		return false, "system_load_high"
+	}
+	if cap := clampPositive(p.GPUPowerCapWatts); cap > 0 && s.GPUPowerWatts >= cap {
+		return false, "gpu_power_cap"
+	}
+	return true, ""
 }
 
 // HybridMultiplier returns the number of candidates that should proceed from
@@ -175,6 +229,13 @@ func (p Profile) CapThreads(threads, total int, explicit bool) int {
 		threads = 1
 	}
 	return threads
+}
+
+func clampPositive(v float64) float64 {
+	if v <= 0 || math.IsNaN(v) {
+		return 0
+	}
+	return v
 }
 
 // String exposes the canonical label for telemetry consumers without forcing

@@ -61,7 +61,13 @@ func BenchmarkQuantisedYIndexAdaptive(b *testing.B) {
 		nprobe   = 32
 	)
 	yValues, ids := makeQuantisedIndexDataset(dataSize)
-	idx := buildQuantisedYIndex(yValues, ids, nlist, nprobe)
+	idx := buildQuantisedYIndex(yValues, ids, &Config{
+		Mode:                  "quantised",
+		NList:                 nlist,
+		NProbe:                nprobe,
+		HeavyClusterThreshold: 0.05,
+		HeavyClusterTop:       3,
+	})
 	if idx == nil {
 		b.Fatal("failed to build quantised index")
 	}

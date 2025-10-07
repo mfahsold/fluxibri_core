@@ -15,7 +15,7 @@ This index lists current planning documents. Use it as the root to discover acti
 - Initial Testing Plan: plans/initial_testing_plan.md
 - Infinite Guestbook Canvas (exploratory): plans/infinite_guestbook_canvas.md
 
-Warp-Core planning content moved to [`technical/concepts/Warp_Core_Grundlagen_Umsetzung.md`](../technical/concepts/Warp_Core_Grundlagen_Umsetzung.md). Archived plan documents remain available in git history for provenance.
+Warp-Core planning content moved to [`technical/concepts/Warp_Core_Foundations_and_Implementation.md`](../technical/concepts/Warp_Core_Foundations_and_Implementation.md). Archived plan documents remain available in git history for provenance.
 
 
 Takeaway: Start here for scoped plans; see Business/Strategy for market‑level roadmaps.

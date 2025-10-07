@@ -9,7 +9,7 @@ importance: 9
 
 *A tiny hummingbird hovers over your keyboard, eager to share its knowledge.*
 
-Fluxibri orchestrates small language model workers on everyday hardware. The flock now folds in the Speakeasy voice pipeline so offline kiosks can whisper, translate and answer while staying energy-aware.
+Fluxibri orchestrates small language model workers on everyday hardware. The flock now folds in the voice pipeline so offline kiosks can whisper, translate and answer while staying energy-aware.
 
 This page is the canonical root for all documentation. Each area below links to its own index so you always land on the latest overview first.
 
@@ -66,7 +66,7 @@ software schedules heavy tasks when solar energy is abundant.
 - **Latest stable libraries** – Fluxibri upgrades dependencies as soon as new
   stable versions appear, falling back only when a release does not work on all
   target platforms.
-- **Voice-first kiosks** – the Speakeasy bridge adds speech-to-text, translation and friendly TTS loops to support Fluxi Kiosk and future multimodal pilots even when the network sleeps.
+- **Voice-first kiosks** – the voice services add speech-to-text, translation and friendly TTS loops to support Fluxi Kiosk and future multimodal pilots even when the network sleeps.
 
 ### 🚀 Current Major Systems (2025-10-02)
 

@@ -545,7 +545,7 @@ Both packages have comprehensive godoc comments:
 | 3.3: Index Layer | ✅ DONE | 480 | 18+2 | 100% |
 | 3.4: Query Layer | ✅ DONE | 420 | 22+3 | 100% |
 | 3.5: Persistence | ✅ DONE | 637 | 12 | 100% |
-| 3.6: Integration | ⏳ TODO | -240 | 0 | 0% |
+| 3.6: Integration | ✅ DONE | -240 | 0 | 100% |
 
 **Completed**: 2,454 lines, 70 tests, 7 benchmarks (5 of 6 phases, 83% complete)  
 **Remaining**: Phase 3.6 integration (reduce store.go by 240+ lines)

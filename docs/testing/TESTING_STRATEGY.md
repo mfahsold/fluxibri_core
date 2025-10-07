@@ -10,13 +10,42 @@ updated: 2025-10-07
 - `make test-unit` — runs pure-Go unit tests (`go test ./pkg/... ./cmd/...`) with `TEST_PROFILE=pure` by default. No Docker, GPU, or external services required.
 - `make test-race` — executes the Go race detector over the changed packages detected by `scripts/checks/go_changed_packages.sh`. Override `RACE_TEST_PACKAGES=./...` for full-suite sweeps.
 - `make test-shuffle` — reorders test execution (`go test -shuffle`) to expose order-sensitive failures. Tweak `SHUFFLE_MODE` for deterministic reproduction.
-- `make test-integration` *(planned)* — nightly pipeline target that will spin the docker-compose stack and execute the wider integration suites once the stack is scripted.
+- `make test-integration` — launches the stack via `./fluxibri up --non-interactive --quick`, runs all `-tags integration` tests, then tears the stack down (override behaviour with `FLUXIBRI_TEST_KEEP_STACK=1` during debugging).
 
 ## Notes
 
 - Quickstart (`scripts/bootstrap/quickstart.sh`) now defaults to the pure test profile during the "quick tests" phase and picks up the same CPU-concurrency logic used by the Makefile targets.
 - The Fluxibri TUI exposes **Run Unit Tests** to execute the same `make test-unit` command without leaving the interface.
 - Keep an eye on `docs/FUTURE_IDEAS.md` for the full testing roadmap (GPU profile, metrics assertions, benchmark deltas).
+
+## Integration Harness (`make test-integration`)
+
+The integration harness lives in `scripts/tests/run_integration.sh`. It enforces the canonical user journey:
+
+- Spins up the stack via `./fluxibri up --non-interactive --quick --verbose`.
+- Waits for the API server to accept requests (`/v1/chat/completions` probe).
+- Executes `go test -tags integration ${GO_TEST_PACKAGES:-./tests/...}` with CGO enabled.
+- Stops the stack with `./fluxibri down` (skip via `FLUXIBRI_TEST_KEEP_STACK=1`).
+
+All stdout/stderr is tee'd into `logs/integration_*`. Customise behaviour with:
+
+- `GO_TEST_FLAGS` / `GO_TEST_PACKAGES` — pass through to the Go invocation.
+- `FLUXIBRI_TEST_API_TIMEOUT` — seconds to wait for the API (default 90).
+- `FLUXIBRI_TEST_SKIP_UP=1` — run tests against an already running stack.
+- `WARP_BENCH_RESULTS=/path/to/results` — enable benchmark regression guard (expects `warp_query_results.csv` in that path or directory).
+- `FLUXIBRI_TEST_CHAOS=redis-bounce` — restart Redis mid-run via `scripts/tests/chaos_redis_bounce.sh` to simulate transient outages.
+
+Add this target to CI to re-use the same developer workflow.
+
+### Benchmark Regression Guard
+
+`tests/benchmarks/guard_test.go` compares fresh Warp-Core benchmark output with the canonical baselines in `docs/technical/benchmarks/warp_query_results.csv`. Export `WARP_BENCH_RESULTS` to point at either a directory containing `warp_query_results.csv` or the file itself before running `make test-integration`. The guard enforces:
+
+- ≤10 % increase in `Query_p95_us`
+- ≤15 % increase in `Energy_mJ`
+- ≤2 % drop in `Recall_at_10_pct` (never below 90 %)
+
+CI pipelines can upload freshly generated CSV artefacts and feed their path into the harness to fail fast on regressions.
 
 ## Recent reliability improvements
 

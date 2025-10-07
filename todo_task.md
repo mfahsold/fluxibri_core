@@ -1,0 +1,7 @@
+- [x] Identify key documentation files to check (README, guides, technical docs, etc.)
+- [ ] Examine code structure and recent changes to identify potential outdated areas
+- [ ] Compare documentation with actual code implementation
+- [ ] Find first outdated point and update
+- [ ] Find second outdated point and update
+- [ ] Find third outdated point and update
+- [ ] Verify updates are correct and complete

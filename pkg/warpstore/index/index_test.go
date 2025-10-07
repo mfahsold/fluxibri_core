@@ -44,6 +44,12 @@ func TestNewConfig(t *testing.T) {
 					t.Errorf("quantised config has NProbe=%d, want >0", cfg.NProbe)
 				}
 			}
+			if cfg.HeavyClusterThreshold <= 0 {
+				t.Errorf("NewConfig(%d) HeavyClusterThreshold = %f, want >0", tt.size, cfg.HeavyClusterThreshold)
+			}
+			if cfg.HeavyClusterTop <= 0 {
+				t.Errorf("NewConfig(%d) HeavyClusterTop = %d, want >0", tt.size, cfg.HeavyClusterTop)
+			}
 		})
 	}
 }
@@ -163,9 +169,11 @@ func TestBuild_QuantisedMode(t *testing.T) {
 	}
 
 	cfg := &Config{
-		Mode:   "quantised",
-		NList:  20,
-		NProbe: 5,
+		Mode:                  "quantised",
+		NList:                 20,
+		NProbe:                5,
+		HeavyClusterThreshold: 0.01,
+		HeavyClusterTop:       5,
 	}
 
 	idx, err := Build(yValues, ids, cfg)
@@ -185,6 +193,12 @@ func TestBuild_QuantisedMode(t *testing.T) {
 	}
 	if stats.NumVectors != 1000 {
 		t.Errorf("Stats().NumVectors = %d, want %d", stats.NumVectors, 1000)
+	}
+	if stats.MaxClusterPct <= 0 {
+		t.Errorf("Stats().MaxClusterPct = %f, want >0", stats.MaxClusterPct)
+	}
+	if len(stats.HeavyClusters) == 0 {
+		t.Errorf("Stats().HeavyClusters empty, want entries when threshold=0.01")
 	}
 }
 

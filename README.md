@@ -24,7 +24,7 @@ graph TB
     Orch --> Ret[📚 Retriever<br/>:9001]
     Orch --> Web[🔍 Web Research<br/>SearxNG]
     Orch --> Latent[🧠 Latent Reasoner<br/>Activation Steering]
-    Orch --> Voice[🎤 Voice Service<br/>:9002]
+    Orch --> Voice[🎤 Voice Service<br/>:59052]
 
     Ret --> Warp[⚡ Warp-Core<br/>SIMD + GPU Decode]
     Ret --> Memvid[📹 Memvid<br/>MP4/AV1 Storage]
@@ -135,9 +135,11 @@ sequenceDiagram
 - Delta storage with LSM-style compaction for high-throughput ingestion
 - CUDA/QSV/VAAPI hardware decode support
 
+
 **Advanced Reranking**
 - RRF (Reciprocal Rank Fusion) for multi-source fusion
 - ONNX cross-encoder for deep semantic scoring
+- llama-server reranking for contextual re-scoring
 - Hybrid two-stage reranking with provider selection
 
 **Production-Ready Infrastructure**
@@ -146,7 +148,7 @@ sequenceDiagram
 - Flight recorder tracing and cooperative ops monitoring
 - Comprehensive benchmarking framework with energy profiling
 
-See [Latent Reasoning System Guide](docs/technical/guides/Latent_Reasoning_System.md), [Web Research Integration](docs/technical/guides/Web_Research_Integration.md), [Reranking Integration](docs/technical/guides/Reranking_Integration.md), and [Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md) for detailed documentation.
+See [Latent Two Stage Reasoning](docs/technical/architecture/Latent_Two_Stage_Reasoning.md), [Web Research Integration](docs/technical/guides/Web_Research_Integration.md), [Reranking Integration](docs/technical/guides/Reranking_Integration.md), and [Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md) for detailed documentation.
 
 ## Warp-Core Retrieval & Performance
 
@@ -157,12 +159,14 @@ demand. A √N context tree keeps only summaries hot while the **Honey Badger**
 supervisor balances GPU time against power budgets.
 
 **🚀 Performance Achievements (2025-10-02)**
-- **8-16× faster distance computation** via SIMD optimizations (AVX-512, AVX2, ARM NEON)
-- **128× memory compression** with YCbCr + MP4 encoding
-- **100% GPU decode elimination** with Product Quantization (OPQ + AVQ)
+- **100% GPU decode elimination** with Product Quantization
+- **128× memory compression** with YCbCr + PQ encoding
 - **5,115× energy efficiency improvement** (30.7 mJ → 0.006 mJ per query)
 - **7,117 inserts/s** with streaming PCA + delta storage
+- **4.9ms query p95** with PQ optimization
 - **95% Recall@10** maintained across all optimization levels
+
+
 
 **Key Components:**
 - **SIMD Distance Dispatch** (`pkg/warpstore/distance/simd`): Runtime CPU-adaptive vectorization
@@ -221,8 +225,8 @@ See `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md` for th
 
 Fluxibri now ships guardrails for running cooperatively managed clusters instead of one-off hobby nodes.
 
-- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `pkg/healthdash` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
-- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call `fluxibri flight dump --out trace.out` to capture Go 1.25 flight recorder snapshots for post-mortems without leaving the node.
+- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `cmd/fluxibri/tui_monitor.go` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
+- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call the Go flight recorder to capture snapshots for post-mortems.
 - The lightweight `pkg/fluxicollab` hub is available to broadcast energy nudges or maintenance notices across workers; embed it inside orchestrator add-ons to keep kiosk UIs and CLI sessions aligned as the cooperative features roll out.
 - Model caches stay in lockstep through the FluxShare mount. Quickstart prepares `/mnt/fluxibri-models`, and the distributed setup docs cover Samba/NFS recipes so Pi clusters, desktop GPUs, and edge kiosks reuse the same weights.
 - Documentation itself is now part of the tooling chain: the FluxiDesk desktop app renders this repository offline, giving co-op members a consistent onboarding story.
@@ -326,11 +330,13 @@ Warp-Core notes:
 - Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`, `/v1/audio/transcriptions`
 Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally.
 
-*A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
+*A final flutter verifies the setup.* Run `bash scripts/bootstrap/quickstart.sh --prepare-only` to install prerequisites, download the test models and run the smoke test.
 
 You can also start from scratch with `fluxibri devstack --build`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
 Add `--start-model-server` to launch the demo server.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
+
+*A final flutter verifies the setup.* Run `bash scripts/bootstrap/quickstart.sh --prepare-only` to install prerequisites, download the test models and run the smoke test.
 
 ## Required Tool Versions
 
@@ -364,7 +370,7 @@ git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch amd64,arm64
 ## Updating
-Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
+Run `scripts/setup_llama_cpp.sh --force` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
 ```
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
@@ -410,19 +416,6 @@ make check-prereqs
 ```
 This ensures the compiled libraries are available and Redis is reachable (system service or container). `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
 
-### Build llama examples
-
-Run the helper to compile `llama-cli` and other examples:
-
-```bash
-scripts/build/build_llama_examples.sh
-```
-
-Once built, test a tiny model locally:
-
-```bash
-scripts/extras/run_small_model.sh
-```
 
 ### Local build flags
 

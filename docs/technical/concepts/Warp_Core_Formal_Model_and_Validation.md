@@ -120,4 +120,4 @@ refinement, adaptive τ, and memory/summarisation loops tracked above.
 The formal model aligns with pkg/warpstore: Y index in `.warp.y.bin`, residuals persisted via Memvid when enabled, and an internal context tree for √N hot state. See also:
 - docs/technical/concepts/Warp_Core_Deeper_Dive.md
 - docs/technical/concepts/Warp_Core_Memvid.md
-- docs/technical/concepts/Warp_Core_Grundlagen_Umsetzung.md
+- docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md

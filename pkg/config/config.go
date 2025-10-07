@@ -17,6 +17,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
+	"gopkg.in/yaml.v3"
 )
 
 // Load reads .env if present and prepares Viper.
@@ -922,6 +923,69 @@ func NodeTTL() time.Duration {
 // the Honey Badger scheduler. A value of 0 means "unset/ignore".
 func PowerBudget() int {
 	return getInt("POWER_BUDGET", 0)
+}
+
+// Backend represents the configuration for a single inference backend.
+type Backend struct {
+	Name                   string   `mapstructure:"name" yaml:"name"`
+	Type                   string   `mapstructure:"type" yaml:"type"`
+	Endpoint               string   `mapstructure:"endpoint" yaml:"endpoint"`
+	JobQueue               string   `mapstructure:"job_queue" yaml:"job_queue"`
+	Hardware               string   `mapstructure:"hardware" yaml:"hardware"`
+	EnergyProfile          string   `mapstructure:"energy_profile" yaml:"energy_profile"`
+	SupportedArchitectures []string `mapstructure:"supported_architectures" yaml:"supported_architectures"`
+	Models                 []string `mapstructure:"models" yaml:"models"`
+}
+
+// BackendRegistry holds the configuration for all available backends.
+type BackendRegistry struct {
+	Backends []Backend `mapstructure:"backends" yaml:"backends"`
+}
+
+// LoadBackendRegistry loads the backend configurations from the specified YAML file.
+func LoadBackendRegistry(path string) (*BackendRegistry, error) {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil, fmt.Errorf("backend registry file not found at %s: %w", path, err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read backend registry file %s: %w", path, err)
+	}
+
+	var registry BackendRegistry
+	err = yaml.Unmarshal(data, &registry)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal backend registry yaml %s: %w", path, err)
+	}
+
+	return &registry, nil
+}
+
+// LoadAndSetBackendConfig loads the backend registry and sets it in Viper.
+func LoadAndSetBackendConfig() error {
+	configPath := viper.GetString("BACKEND_CONFIG_PATH")
+	if configPath == "" {
+		// Default path relative to the project root
+		configPath = filepath.Join("deploy", "configs", "backends.yaml")
+	}
+
+	registry, err := LoadBackendRegistry(configPath)
+	if err != nil {
+		return err
+	}
+
+	viper.Set("backend_registry", registry)
+	return nil
+}
+
+// GetBackendRegistry retrieves the backend registry from Viper.
+func GetBackendRegistry() *BackendRegistry {
+	val := viper.Get("backend_registry")
+	if registry, ok := val.(*BackendRegistry); ok {
+		return registry
+	}
+	return nil
 }
 
 func parseCSVList(raw string) []string {

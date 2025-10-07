@@ -24,7 +24,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
 - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
 - [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
-- [Warp-Core: Grundlagen und Umsetzung](Warp_Core_Grundlagen_Umsetzung.md) – canonical 2025-10 foundations, tuning guidance, and status.
+- [Warp-Core Foundations and Implementation](Warp_Core_Foundations_and_Implementation.md) – canonical 2025-10 foundations, tuning guidance, and status.
 - [Warp-Core Architecture](Warp_Core_Architecture.md) – *(archived)* early pipeline snapshot kept for provenance.
 - [Warp-Core v2 – Parallele Flügel](Warp_Core_v2.md) – *(archived)* concurrency spike notes.
 - [Warp-Core Short Overview](Warp_Core_Short_Overview.md) – 120-word primer on the pipeline.
