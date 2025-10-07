@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -25,6 +26,15 @@ type CascadeResult struct {
 	TotalLatency     time.Duration
 }
 
+// CascadeHints allows upstream signals to adjust cascade routing heuristics.
+type CascadeHints struct {
+	InitialTier       string  // Override starting tier when set (micro/small/big)
+	ConfidenceDelta   float64 // Additive delta applied to base confidence threshold
+	ConfidenceFloor   float64 // Lower bound for confidence threshold (>0 to enable)
+	ConfidenceCeiling float64 // Upper bound for confidence threshold (>0 to enable)
+	LatentConfidence  float64 // Latent reasoner confidence for metrics/logging
+}
+
 // executeWorkerCascade implements FrugalGPT-style LLM cascade routing
 // Starts with complexity-matched worker tier and escalates on low confidence
 func (s *Server) executeWorkerCascade(
@@ -38,11 +48,33 @@ func (s *Server) executeWorkerCascade(
 	temperature float32,
 	adapters []string,
 	advice *workerutil.LatentAdvice,
+	hints *CascadeHints,
 ) (*CascadeResult, error) {
 
 	startTime := time.Now()
 	currentTier := complexity.WorkerTier()
 	confidenceThreshold := complexity.ConfidenceThreshold()
+	if hints != nil {
+		if hints.InitialTier != "" {
+			currentTier = hints.InitialTier
+		}
+		if hints.ConfidenceDelta != 0 {
+			confidenceThreshold += hints.ConfidenceDelta
+		}
+		if hints.ConfidenceFloor > 0 && confidenceThreshold < hints.ConfidenceFloor {
+			confidenceThreshold = hints.ConfidenceFloor
+		}
+		if hints.ConfidenceCeiling > 0 && confidenceThreshold > hints.ConfidenceCeiling {
+			confidenceThreshold = hints.ConfidenceCeiling
+		}
+	}
+	if confidenceThreshold < 0.3 {
+		confidenceThreshold = 0.3
+	}
+	if confidenceThreshold > 0.99 {
+		confidenceThreshold = 0.99
+	}
+
 	normalizeTier := func(t string) string {
 		if t == "" {
 			return "unknown"
@@ -60,9 +92,18 @@ func (s *Server) executeWorkerCascade(
 		"client_id", clientID,
 		"temperature", temperature,
 		"latent_advice", advice != nil,
+		"latent_confidence", func() float64 {
+			if hints == nil {
+				return math.NaN()
+			}
+			return hints.LatentConfidence
+		}(),
 		"max_cascade_duration_estimate", estimateCascadeDuration(complexity),
 		"query_length", len(preparedQuery),
 	)
+	if hints != nil && !math.IsNaN(hints.LatentConfidence) && metrics.CascadeLatentConfidence != nil {
+		metrics.CascadeLatentConfidence.WithLabelValues(normalizeTier(currentTier)).Observe(hints.LatentConfidence)
+	}
 
 	// Announce job to client HUD (if clientID present)
 	if clientID != "" {

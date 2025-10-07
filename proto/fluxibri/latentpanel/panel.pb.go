@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.9
 // 	protoc        v3.21.12
-// source: fluxibri/latentpanel/panel.proto
+// source: proto/fluxibri/latentpanel/panel.proto
 
 package latentpanelpb
 
@@ -57,11 +57,11 @@ func (x BuildMode) String() string {
 }
 
 func (BuildMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_fluxibri_latentpanel_panel_proto_enumTypes[0].Descriptor()
+	return file_proto_fluxibri_latentpanel_panel_proto_enumTypes[0].Descriptor()
 }
 
 func (BuildMode) Type() protoreflect.EnumType {
-	return &file_fluxibri_latentpanel_panel_proto_enumTypes[0]
+	return &file_proto_fluxibri_latentpanel_panel_proto_enumTypes[0]
 }
 
 func (x BuildMode) Number() protoreflect.EnumNumber {
@@ -70,7 +70,7 @@ func (x BuildMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BuildMode.Descriptor instead.
 func (BuildMode) EnumDescriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{0}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{0}
 }
 
 type ProjectMethod int32
@@ -106,11 +106,11 @@ func (x ProjectMethod) String() string {
 }
 
 func (ProjectMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_fluxibri_latentpanel_panel_proto_enumTypes[1].Descriptor()
+	return file_proto_fluxibri_latentpanel_panel_proto_enumTypes[1].Descriptor()
 }
 
 func (ProjectMethod) Type() protoreflect.EnumType {
-	return &file_fluxibri_latentpanel_panel_proto_enumTypes[1]
+	return &file_proto_fluxibri_latentpanel_panel_proto_enumTypes[1]
 }
 
 func (x ProjectMethod) Number() protoreflect.EnumNumber {
@@ -119,7 +119,7 @@ func (x ProjectMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProjectMethod.Descriptor instead.
 func (ProjectMethod) EnumDescriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{1}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{1}
 }
 
 type DistanceMetric int32
@@ -158,11 +158,11 @@ func (x DistanceMetric) String() string {
 }
 
 func (DistanceMetric) Descriptor() protoreflect.EnumDescriptor {
-	return file_fluxibri_latentpanel_panel_proto_enumTypes[2].Descriptor()
+	return file_proto_fluxibri_latentpanel_panel_proto_enumTypes[2].Descriptor()
 }
 
 func (DistanceMetric) Type() protoreflect.EnumType {
-	return &file_fluxibri_latentpanel_panel_proto_enumTypes[2]
+	return &file_proto_fluxibri_latentpanel_panel_proto_enumTypes[2]
 }
 
 func (x DistanceMetric) Number() protoreflect.EnumNumber {
@@ -171,7 +171,7 @@ func (x DistanceMetric) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DistanceMetric.Descriptor instead.
 func (DistanceMetric) EnumDescriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{2}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{2}
 }
 
 // BuildPanelRequest creates/updates a latent panel for a session
@@ -190,7 +190,7 @@ type BuildPanelRequest struct {
 
 func (x *BuildPanelRequest) Reset() {
 	*x = BuildPanelRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[0]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -202,7 +202,7 @@ func (x *BuildPanelRequest) String() string {
 func (*BuildPanelRequest) ProtoMessage() {}
 
 func (x *BuildPanelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[0]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -215,7 +215,7 @@ func (x *BuildPanelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildPanelRequest.ProtoReflect.Descriptor instead.
 func (*BuildPanelRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{0}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *BuildPanelRequest) GetSessionId() string {
@@ -281,7 +281,7 @@ type BuildPanelReply struct {
 
 func (x *BuildPanelReply) Reset() {
 	*x = BuildPanelReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[1]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -293,7 +293,7 @@ func (x *BuildPanelReply) String() string {
 func (*BuildPanelReply) ProtoMessage() {}
 
 func (x *BuildPanelReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[1]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -306,7 +306,7 @@ func (x *BuildPanelReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildPanelReply.ProtoReflect.Descriptor instead.
 func (*BuildPanelReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{1}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *BuildPanelReply) GetOk() bool {
@@ -362,7 +362,7 @@ type SummarizeRequest struct {
 
 func (x *SummarizeRequest) Reset() {
 	*x = SummarizeRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[2]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -374,7 +374,7 @@ func (x *SummarizeRequest) String() string {
 func (*SummarizeRequest) ProtoMessage() {}
 
 func (x *SummarizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[2]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -387,7 +387,7 @@ func (x *SummarizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeRequest.ProtoReflect.Descriptor instead.
 func (*SummarizeRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{2}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SummarizeRequest) GetSessionId() string {
@@ -415,7 +415,7 @@ type Vector struct {
 
 func (x *Vector) Reset() {
 	*x = Vector{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[3]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +427,7 @@ func (x *Vector) String() string {
 func (*Vector) ProtoMessage() {}
 
 func (x *Vector) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[3]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,7 +440,7 @@ func (x *Vector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Vector.ProtoReflect.Descriptor instead.
 func (*Vector) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{3}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Vector) GetValues() []float32 {
@@ -478,7 +478,7 @@ type SummarizeReply struct {
 
 func (x *SummarizeReply) Reset() {
 	*x = SummarizeReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[4]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +490,7 @@ func (x *SummarizeReply) String() string {
 func (*SummarizeReply) ProtoMessage() {}
 
 func (x *SummarizeReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[4]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +503,7 @@ func (x *SummarizeReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeReply.ProtoReflect.Descriptor instead.
 func (*SummarizeReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{4}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SummarizeReply) GetVectors() []*Vector {
@@ -561,7 +561,7 @@ type ProjectRequest struct {
 
 func (x *ProjectRequest) Reset() {
 	*x = ProjectRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[5]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -573,7 +573,7 @@ func (x *ProjectRequest) String() string {
 func (*ProjectRequest) ProtoMessage() {}
 
 func (x *ProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[5]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -586,7 +586,7 @@ func (x *ProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectRequest.ProtoReflect.Descriptor instead.
 func (*ProjectRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{5}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProjectRequest) GetSessionId() string {
@@ -631,7 +631,7 @@ type ProjectReply struct {
 
 func (x *ProjectReply) Reset() {
 	*x = ProjectReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[6]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +643,7 @@ func (x *ProjectReply) String() string {
 func (*ProjectReply) ProtoMessage() {}
 
 func (x *ProjectReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[6]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +656,7 @@ func (x *ProjectReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectReply.ProtoReflect.Descriptor instead.
 func (*ProjectReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{6}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProjectReply) GetProjected() []*Vector {
@@ -712,7 +712,7 @@ type ExportRequest struct {
 
 func (x *ExportRequest) Reset() {
 	*x = ExportRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[7]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -724,7 +724,7 @@ func (x *ExportRequest) String() string {
 func (*ExportRequest) ProtoMessage() {}
 
 func (x *ExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[7]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -737,7 +737,7 @@ func (x *ExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportRequest.ProtoReflect.Descriptor instead.
 func (*ExportRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{7}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ExportRequest) GetSessionId() string {
@@ -764,7 +764,7 @@ type ExportReply struct {
 
 func (x *ExportReply) Reset() {
 	*x = ExportReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[8]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -776,7 +776,7 @@ func (x *ExportReply) String() string {
 func (*ExportReply) ProtoMessage() {}
 
 func (x *ExportReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[8]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -789,7 +789,7 @@ func (x *ExportReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportReply.ProtoReflect.Descriptor instead.
 func (*ExportReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{8}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ExportReply) GetVectors() []*Vector {
@@ -819,7 +819,7 @@ type KNNRequest struct {
 
 func (x *KNNRequest) Reset() {
 	*x = KNNRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[9]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +831,7 @@ func (x *KNNRequest) String() string {
 func (*KNNRequest) ProtoMessage() {}
 
 func (x *KNNRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[9]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +844,7 @@ func (x *KNNRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KNNRequest.ProtoReflect.Descriptor instead.
 func (*KNNRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{9}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *KNNRequest) GetSessionId() string {
@@ -885,7 +885,7 @@ type KNNReply struct {
 
 func (x *KNNReply) Reset() {
 	*x = KNNReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[10]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +897,7 @@ func (x *KNNReply) String() string {
 func (*KNNReply) ProtoMessage() {}
 
 func (x *KNNReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[10]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +910,7 @@ func (x *KNNReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KNNReply.ProtoReflect.Descriptor instead.
 func (*KNNReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{10}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *KNNReply) GetNeighbors() []*VectorWithDistance {
@@ -940,7 +940,7 @@ type ClusterRequest struct {
 
 func (x *ClusterRequest) Reset() {
 	*x = ClusterRequest{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[11]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -952,7 +952,7 @@ func (x *ClusterRequest) String() string {
 func (*ClusterRequest) ProtoMessage() {}
 
 func (x *ClusterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[11]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -965,7 +965,7 @@ func (x *ClusterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClusterRequest.ProtoReflect.Descriptor instead.
 func (*ClusterRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{11}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ClusterRequest) GetSessionId() string {
@@ -1009,7 +1009,7 @@ type ClusterReply struct {
 
 func (x *ClusterReply) Reset() {
 	*x = ClusterReply{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[12]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1021,7 +1021,7 @@ func (x *ClusterReply) String() string {
 func (*ClusterReply) ProtoMessage() {}
 
 func (x *ClusterReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[12]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1034,7 +1034,7 @@ func (x *ClusterReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClusterReply.ProtoReflect.Descriptor instead.
 func (*ClusterReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{12}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ClusterReply) GetCentroids() []*Vector {
@@ -1072,6 +1072,150 @@ func (x *ClusterReply) GetClusterTimeMs() float32 {
 	return 0
 }
 
+type AnalogizeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	BaseA         *Vector                `protobuf:"bytes,2,opt,name=base_a,json=baseA,proto3" json:"base_a,omitempty"`
+	BaseB         *Vector                `protobuf:"bytes,3,opt,name=base_b,json=baseB,proto3" json:"base_b,omitempty"`
+	QueryC        *Vector                `protobuf:"bytes,4,opt,name=query_c,json=queryC,proto3" json:"query_c,omitempty"`
+	Metric        DistanceMetric         `protobuf:"varint,5,opt,name=metric,proto3,enum=fluxibri.latentpanel.DistanceMetric" json:"metric,omitempty"`
+	K             int32                  `protobuf:"varint,6,opt,name=k,proto3" json:"k,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnalogizeRequest) Reset() {
+	*x = AnalogizeRequest{}
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnalogizeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnalogizeRequest) ProtoMessage() {}
+
+func (x *AnalogizeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnalogizeRequest.ProtoReflect.Descriptor instead.
+func (*AnalogizeRequest) Descriptor() ([]byte, []int) {
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AnalogizeRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *AnalogizeRequest) GetBaseA() *Vector {
+	if x != nil {
+		return x.BaseA
+	}
+	return nil
+}
+
+func (x *AnalogizeRequest) GetBaseB() *Vector {
+	if x != nil {
+		return x.BaseB
+	}
+	return nil
+}
+
+func (x *AnalogizeRequest) GetQueryC() *Vector {
+	if x != nil {
+		return x.QueryC
+	}
+	return nil
+}
+
+func (x *AnalogizeRequest) GetMetric() DistanceMetric {
+	if x != nil {
+		return x.Metric
+	}
+	return DistanceMetric_DISTANCE_METRIC_UNSPECIFIED
+}
+
+func (x *AnalogizeRequest) GetK() int32 {
+	if x != nil {
+		return x.K
+	}
+	return 0
+}
+
+type AnalogizeReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        *Vector                `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	Neighbors     []*VectorWithDistance  `protobuf:"bytes,2,rep,name=neighbors,proto3" json:"neighbors,omitempty"`
+	SolveTimeMs   float32                `protobuf:"fixed32,3,opt,name=solve_time_ms,json=solveTimeMs,proto3" json:"solve_time_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnalogizeReply) Reset() {
+	*x = AnalogizeReply{}
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnalogizeReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnalogizeReply) ProtoMessage() {}
+
+func (x *AnalogizeReply) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnalogizeReply.ProtoReflect.Descriptor instead.
+func (*AnalogizeReply) Descriptor() ([]byte, []int) {
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AnalogizeReply) GetResult() *Vector {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *AnalogizeReply) GetNeighbors() []*VectorWithDistance {
+	if x != nil {
+		return x.Neighbors
+	}
+	return nil
+}
+
+func (x *AnalogizeReply) GetSolveTimeMs() float32 {
+	if x != nil {
+		return x.SolveTimeMs
+	}
+	return 0
+}
+
 type VectorWithDistance struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Vector        *Vector                `protobuf:"bytes,1,opt,name=vector,proto3" json:"vector,omitempty"`
@@ -1083,7 +1227,7 @@ type VectorWithDistance struct {
 
 func (x *VectorWithDistance) Reset() {
 	*x = VectorWithDistance{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[13]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1239,7 @@ func (x *VectorWithDistance) String() string {
 func (*VectorWithDistance) ProtoMessage() {}
 
 func (x *VectorWithDistance) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[13]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1252,7 @@ func (x *VectorWithDistance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VectorWithDistance.ProtoReflect.Descriptor instead.
 func (*VectorWithDistance) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{13}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *VectorWithDistance) GetVector() *Vector {
@@ -1147,7 +1291,7 @@ type PanelMetadata struct {
 
 func (x *PanelMetadata) Reset() {
 	*x = PanelMetadata{}
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[14]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1159,7 +1303,7 @@ func (x *PanelMetadata) String() string {
 func (*PanelMetadata) ProtoMessage() {}
 
 func (x *PanelMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latentpanel_panel_proto_msgTypes[14]
+	mi := &file_proto_fluxibri_latentpanel_panel_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1172,7 +1316,7 @@ func (x *PanelMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PanelMetadata.ProtoReflect.Descriptor instead.
 func (*PanelMetadata) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{14}
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PanelMetadata) GetSessionId() string {
@@ -1224,11 +1368,11 @@ func (x *PanelMetadata) GetAccessCount() int64 {
 	return 0
 }
 
-var File_fluxibri_latentpanel_panel_proto protoreflect.FileDescriptor
+var File_proto_fluxibri_latentpanel_panel_proto protoreflect.FileDescriptor
 
-const file_fluxibri_latentpanel_panel_proto_rawDesc = "" +
+const file_proto_fluxibri_latentpanel_panel_proto_rawDesc = "" +
 	"\n" +
-	" fluxibri/latentpanel/panel.proto\x12\x14fluxibri.latentpanel\"\x8e\x02\n" +
+	"&proto/fluxibri/latentpanel/panel.proto\x12\x14fluxibri.latentpanel\"\x8e\x02\n" +
 	"\x11BuildPanelRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1a\n" +
@@ -1313,7 +1457,19 @@ const file_fluxibri_latentpanel_panel_proto_rawDesc = "" +
 	"\n" +
 	"iterations\x18\x04 \x01(\x05R\n" +
 	"iterations\x12&\n" +
-	"\x0fcluster_time_ms\x18\x05 \x01(\x02R\rclusterTimeMs\"|\n" +
+	"\x0fcluster_time_ms\x18\x05 \x01(\x02R\rclusterTimeMs\"\x9e\x02\n" +
+	"\x10AnalogizeRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x123\n" +
+	"\x06base_a\x18\x02 \x01(\v2\x1c.fluxibri.latentpanel.VectorR\x05baseA\x123\n" +
+	"\x06base_b\x18\x03 \x01(\v2\x1c.fluxibri.latentpanel.VectorR\x05baseB\x125\n" +
+	"\aquery_c\x18\x04 \x01(\v2\x1c.fluxibri.latentpanel.VectorR\x06queryC\x12<\n" +
+	"\x06metric\x18\x05 \x01(\x0e2$.fluxibri.latentpanel.DistanceMetricR\x06metric\x12\f\n" +
+	"\x01k\x18\x06 \x01(\x05R\x01k\"\xb2\x01\n" +
+	"\x0eAnalogizeReply\x124\n" +
+	"\x06result\x18\x01 \x01(\v2\x1c.fluxibri.latentpanel.VectorR\x06result\x12F\n" +
+	"\tneighbors\x18\x02 \x03(\v2(.fluxibri.latentpanel.VectorWithDistanceR\tneighbors\x12\"\n" +
+	"\rsolve_time_ms\x18\x03 \x01(\x02R\vsolveTimeMs\"|\n" +
 	"\x12VectorWithDistance\x124\n" +
 	"\x06vector\x18\x01 \x01(\v2\x1c.fluxibri.latentpanel.VectorR\x06vector\x12\x1a\n" +
 	"\bdistance\x18\x02 \x01(\x02R\bdistance\x12\x14\n" +
@@ -1342,7 +1498,7 @@ const file_fluxibri_latentpanel_panel_proto_rawDesc = "" +
 	"\x1bDISTANCE_METRIC_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12DISTANCE_METRIC_L2\x10\x01\x12\x1a\n" +
 	"\x16DISTANCE_METRIC_COSINE\x10\x02\x12\x17\n" +
-	"\x13DISTANCE_METRIC_DOT\x10\x032\x9a\x04\n" +
+	"\x13DISTANCE_METRIC_DOT\x10\x032\xf7\x04\n" +
 	"\x0eLatentPanelOps\x12^\n" +
 	"\n" +
 	"BuildPanel\x12'.fluxibri.latentpanel.BuildPanelRequest\x1a%.fluxibri.latentpanel.BuildPanelReply\"\x00\x12[\n" +
@@ -1350,23 +1506,24 @@ const file_fluxibri_latentpanel_panel_proto_rawDesc = "" +
 	"\aProject\x12$.fluxibri.latentpanel.ProjectRequest\x1a\".fluxibri.latentpanel.ProjectReply\"\x00\x12R\n" +
 	"\x06Export\x12#.fluxibri.latentpanel.ExportRequest\x1a!.fluxibri.latentpanel.ExportReply\"\x00\x12I\n" +
 	"\x03KNN\x12 .fluxibri.latentpanel.KNNRequest\x1a\x1e.fluxibri.latentpanel.KNNReply\"\x00\x12U\n" +
-	"\aCluster\x12$.fluxibri.latentpanel.ClusterRequest\x1a\".fluxibri.latentpanel.ClusterReply\"\x00BLZJgithub.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel;latentpanelpbb\x06proto3"
+	"\aCluster\x12$.fluxibri.latentpanel.ClusterRequest\x1a\".fluxibri.latentpanel.ClusterReply\"\x00\x12[\n" +
+	"\tAnalogize\x12&.fluxibri.latentpanel.AnalogizeRequest\x1a$.fluxibri.latentpanel.AnalogizeReply\"\x00BLZJgithub.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel;latentpanelpbb\x06proto3"
 
 var (
-	file_fluxibri_latentpanel_panel_proto_rawDescOnce sync.Once
-	file_fluxibri_latentpanel_panel_proto_rawDescData []byte
+	file_proto_fluxibri_latentpanel_panel_proto_rawDescOnce sync.Once
+	file_proto_fluxibri_latentpanel_panel_proto_rawDescData []byte
 )
 
-func file_fluxibri_latentpanel_panel_proto_rawDescGZIP() []byte {
-	file_fluxibri_latentpanel_panel_proto_rawDescOnce.Do(func() {
-		file_fluxibri_latentpanel_panel_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_fluxibri_latentpanel_panel_proto_rawDesc), len(file_fluxibri_latentpanel_panel_proto_rawDesc)))
+func file_proto_fluxibri_latentpanel_panel_proto_rawDescGZIP() []byte {
+	file_proto_fluxibri_latentpanel_panel_proto_rawDescOnce.Do(func() {
+		file_proto_fluxibri_latentpanel_panel_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_proto_fluxibri_latentpanel_panel_proto_rawDesc), len(file_proto_fluxibri_latentpanel_panel_proto_rawDesc)))
 	})
-	return file_fluxibri_latentpanel_panel_proto_rawDescData
+	return file_proto_fluxibri_latentpanel_panel_proto_rawDescData
 }
 
-var file_fluxibri_latentpanel_panel_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_fluxibri_latentpanel_panel_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
-var file_fluxibri_latentpanel_panel_proto_goTypes = []any{
+var file_proto_fluxibri_latentpanel_panel_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_proto_fluxibri_latentpanel_panel_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_proto_fluxibri_latentpanel_panel_proto_goTypes = []any{
 	(BuildMode)(0),             // 0: fluxibri.latentpanel.BuildMode
 	(ProjectMethod)(0),         // 1: fluxibri.latentpanel.ProjectMethod
 	(DistanceMetric)(0),        // 2: fluxibri.latentpanel.DistanceMetric
@@ -1383,64 +1540,74 @@ var file_fluxibri_latentpanel_panel_proto_goTypes = []any{
 	(*KNNReply)(nil),           // 13: fluxibri.latentpanel.KNNReply
 	(*ClusterRequest)(nil),     // 14: fluxibri.latentpanel.ClusterRequest
 	(*ClusterReply)(nil),       // 15: fluxibri.latentpanel.ClusterReply
-	(*VectorWithDistance)(nil), // 16: fluxibri.latentpanel.VectorWithDistance
-	(*PanelMetadata)(nil),      // 17: fluxibri.latentpanel.PanelMetadata
-	nil,                        // 18: fluxibri.latentpanel.Vector.MetadataEntry
+	(*AnalogizeRequest)(nil),   // 16: fluxibri.latentpanel.AnalogizeRequest
+	(*AnalogizeReply)(nil),     // 17: fluxibri.latentpanel.AnalogizeReply
+	(*VectorWithDistance)(nil), // 18: fluxibri.latentpanel.VectorWithDistance
+	(*PanelMetadata)(nil),      // 19: fluxibri.latentpanel.PanelMetadata
+	nil,                        // 20: fluxibri.latentpanel.Vector.MetadataEntry
 }
-var file_fluxibri_latentpanel_panel_proto_depIdxs = []int32{
+var file_proto_fluxibri_latentpanel_panel_proto_depIdxs = []int32{
 	6,  // 0: fluxibri.latentpanel.BuildPanelRequest.vectors:type_name -> fluxibri.latentpanel.Vector
 	0,  // 1: fluxibri.latentpanel.BuildPanelRequest.mode:type_name -> fluxibri.latentpanel.BuildMode
-	18, // 2: fluxibri.latentpanel.Vector.metadata:type_name -> fluxibri.latentpanel.Vector.MetadataEntry
+	20, // 2: fluxibri.latentpanel.Vector.metadata:type_name -> fluxibri.latentpanel.Vector.MetadataEntry
 	6,  // 3: fluxibri.latentpanel.SummarizeReply.vectors:type_name -> fluxibri.latentpanel.Vector
 	1,  // 4: fluxibri.latentpanel.ProjectRequest.method:type_name -> fluxibri.latentpanel.ProjectMethod
 	6,  // 5: fluxibri.latentpanel.ProjectReply.projected:type_name -> fluxibri.latentpanel.Vector
 	6,  // 6: fluxibri.latentpanel.ExportReply.vectors:type_name -> fluxibri.latentpanel.Vector
-	17, // 7: fluxibri.latentpanel.ExportReply.metadata:type_name -> fluxibri.latentpanel.PanelMetadata
+	19, // 7: fluxibri.latentpanel.ExportReply.metadata:type_name -> fluxibri.latentpanel.PanelMetadata
 	6,  // 8: fluxibri.latentpanel.KNNRequest.query:type_name -> fluxibri.latentpanel.Vector
 	2,  // 9: fluxibri.latentpanel.KNNRequest.metric:type_name -> fluxibri.latentpanel.DistanceMetric
-	16, // 10: fluxibri.latentpanel.KNNReply.neighbors:type_name -> fluxibri.latentpanel.VectorWithDistance
+	18, // 10: fluxibri.latentpanel.KNNReply.neighbors:type_name -> fluxibri.latentpanel.VectorWithDistance
 	6,  // 11: fluxibri.latentpanel.ClusterReply.centroids:type_name -> fluxibri.latentpanel.Vector
-	6,  // 12: fluxibri.latentpanel.VectorWithDistance.vector:type_name -> fluxibri.latentpanel.Vector
-	3,  // 13: fluxibri.latentpanel.LatentPanelOps.BuildPanel:input_type -> fluxibri.latentpanel.BuildPanelRequest
-	5,  // 14: fluxibri.latentpanel.LatentPanelOps.Summarize:input_type -> fluxibri.latentpanel.SummarizeRequest
-	8,  // 15: fluxibri.latentpanel.LatentPanelOps.Project:input_type -> fluxibri.latentpanel.ProjectRequest
-	10, // 16: fluxibri.latentpanel.LatentPanelOps.Export:input_type -> fluxibri.latentpanel.ExportRequest
-	12, // 17: fluxibri.latentpanel.LatentPanelOps.KNN:input_type -> fluxibri.latentpanel.KNNRequest
-	14, // 18: fluxibri.latentpanel.LatentPanelOps.Cluster:input_type -> fluxibri.latentpanel.ClusterRequest
-	4,  // 19: fluxibri.latentpanel.LatentPanelOps.BuildPanel:output_type -> fluxibri.latentpanel.BuildPanelReply
-	7,  // 20: fluxibri.latentpanel.LatentPanelOps.Summarize:output_type -> fluxibri.latentpanel.SummarizeReply
-	9,  // 21: fluxibri.latentpanel.LatentPanelOps.Project:output_type -> fluxibri.latentpanel.ProjectReply
-	11, // 22: fluxibri.latentpanel.LatentPanelOps.Export:output_type -> fluxibri.latentpanel.ExportReply
-	13, // 23: fluxibri.latentpanel.LatentPanelOps.KNN:output_type -> fluxibri.latentpanel.KNNReply
-	15, // 24: fluxibri.latentpanel.LatentPanelOps.Cluster:output_type -> fluxibri.latentpanel.ClusterReply
-	19, // [19:25] is the sub-list for method output_type
-	13, // [13:19] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	6,  // 12: fluxibri.latentpanel.AnalogizeRequest.base_a:type_name -> fluxibri.latentpanel.Vector
+	6,  // 13: fluxibri.latentpanel.AnalogizeRequest.base_b:type_name -> fluxibri.latentpanel.Vector
+	6,  // 14: fluxibri.latentpanel.AnalogizeRequest.query_c:type_name -> fluxibri.latentpanel.Vector
+	2,  // 15: fluxibri.latentpanel.AnalogizeRequest.metric:type_name -> fluxibri.latentpanel.DistanceMetric
+	6,  // 16: fluxibri.latentpanel.AnalogizeReply.result:type_name -> fluxibri.latentpanel.Vector
+	18, // 17: fluxibri.latentpanel.AnalogizeReply.neighbors:type_name -> fluxibri.latentpanel.VectorWithDistance
+	6,  // 18: fluxibri.latentpanel.VectorWithDistance.vector:type_name -> fluxibri.latentpanel.Vector
+	3,  // 19: fluxibri.latentpanel.LatentPanelOps.BuildPanel:input_type -> fluxibri.latentpanel.BuildPanelRequest
+	5,  // 20: fluxibri.latentpanel.LatentPanelOps.Summarize:input_type -> fluxibri.latentpanel.SummarizeRequest
+	8,  // 21: fluxibri.latentpanel.LatentPanelOps.Project:input_type -> fluxibri.latentpanel.ProjectRequest
+	10, // 22: fluxibri.latentpanel.LatentPanelOps.Export:input_type -> fluxibri.latentpanel.ExportRequest
+	12, // 23: fluxibri.latentpanel.LatentPanelOps.KNN:input_type -> fluxibri.latentpanel.KNNRequest
+	14, // 24: fluxibri.latentpanel.LatentPanelOps.Cluster:input_type -> fluxibri.latentpanel.ClusterRequest
+	16, // 25: fluxibri.latentpanel.LatentPanelOps.Analogize:input_type -> fluxibri.latentpanel.AnalogizeRequest
+	4,  // 26: fluxibri.latentpanel.LatentPanelOps.BuildPanel:output_type -> fluxibri.latentpanel.BuildPanelReply
+	7,  // 27: fluxibri.latentpanel.LatentPanelOps.Summarize:output_type -> fluxibri.latentpanel.SummarizeReply
+	9,  // 28: fluxibri.latentpanel.LatentPanelOps.Project:output_type -> fluxibri.latentpanel.ProjectReply
+	11, // 29: fluxibri.latentpanel.LatentPanelOps.Export:output_type -> fluxibri.latentpanel.ExportReply
+	13, // 30: fluxibri.latentpanel.LatentPanelOps.KNN:output_type -> fluxibri.latentpanel.KNNReply
+	15, // 31: fluxibri.latentpanel.LatentPanelOps.Cluster:output_type -> fluxibri.latentpanel.ClusterReply
+	17, // 32: fluxibri.latentpanel.LatentPanelOps.Analogize:output_type -> fluxibri.latentpanel.AnalogizeReply
+	26, // [26:33] is the sub-list for method output_type
+	19, // [19:26] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
-func init() { file_fluxibri_latentpanel_panel_proto_init() }
-func file_fluxibri_latentpanel_panel_proto_init() {
-	if File_fluxibri_latentpanel_panel_proto != nil {
+func init() { file_proto_fluxibri_latentpanel_panel_proto_init() }
+func file_proto_fluxibri_latentpanel_panel_proto_init() {
+	if File_proto_fluxibri_latentpanel_panel_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_fluxibri_latentpanel_panel_proto_rawDesc), len(file_fluxibri_latentpanel_panel_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_fluxibri_latentpanel_panel_proto_rawDesc), len(file_proto_fluxibri_latentpanel_panel_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_fluxibri_latentpanel_panel_proto_goTypes,
-		DependencyIndexes: file_fluxibri_latentpanel_panel_proto_depIdxs,
-		EnumInfos:         file_fluxibri_latentpanel_panel_proto_enumTypes,
-		MessageInfos:      file_fluxibri_latentpanel_panel_proto_msgTypes,
+		GoTypes:           file_proto_fluxibri_latentpanel_panel_proto_goTypes,
+		DependencyIndexes: file_proto_fluxibri_latentpanel_panel_proto_depIdxs,
+		EnumInfos:         file_proto_fluxibri_latentpanel_panel_proto_enumTypes,
+		MessageInfos:      file_proto_fluxibri_latentpanel_panel_proto_msgTypes,
 	}.Build()
-	File_fluxibri_latentpanel_panel_proto = out.File
-	file_fluxibri_latentpanel_panel_proto_goTypes = nil
-	file_fluxibri_latentpanel_panel_proto_depIdxs = nil
+	File_proto_fluxibri_latentpanel_panel_proto = out.File
+	file_proto_fluxibri_latentpanel_panel_proto_goTypes = nil
+	file_proto_fluxibri_latentpanel_panel_proto_depIdxs = nil
 }

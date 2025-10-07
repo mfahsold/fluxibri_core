@@ -157,7 +157,7 @@ type stubBackend struct {
 	callCount int
 }
 
-func (s *stubBackend) Search(string, int) (*SearchResult, error) {
+func (s *stubBackend) Search(context.Context, string, int) (*SearchResult, error) {
 	s.callCount++
 	if s.err != nil {
 		return nil, s.err

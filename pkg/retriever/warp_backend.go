@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -48,7 +49,7 @@ func newWarpBackend() Backend {
 	return &warpBackend{store: store}
 }
 
-func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
+func (b *warpBackend) Search(ctx context.Context, query string, topK int) (*SearchResult, error) {
 	// For text queries, we need to embed them first
 	embedder, err := embedding.SelectEmbedder()
 	if err != nil {
@@ -73,7 +74,18 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 	}
 
 	// Use RetrieveTokens for context retrieval
-	tokenIDs, err := b.store.RetrieveTokens(q, topK)
+	var (
+		tokenIDs []int
+		err      error
+	)
+	if hints := warpHintsFromContext(ctx); len(hints) > 0 {
+		if warpHints := convertWarpHints(hints); warpHints != nil {
+			tokenIDs, err = b.store.RetrieveTokensWithHints(q, topK, *warpHints)
+		}
+	}
+	if tokenIDs == nil && err == nil {
+		tokenIDs, err = b.store.RetrieveTokens(q, topK)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("warp-core: retrieval failed: %w", err)
 	}
@@ -98,6 +110,37 @@ func (b *warpBackend) Search(query string, topK int) (*SearchResult, error) {
 }
 
 func (b *warpBackend) Name() string { return "warp-core" }
+
+func convertWarpHints(raw map[string]string) *warpstore.SearchHints {
+	if len(raw) == 0 {
+		return nil
+	}
+	hints := warpstore.SearchHints{}
+	if v, ok := raw["warp-probe-scale"]; ok {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && f > 0 {
+			hints.ProbeScale = f
+		}
+	}
+	if v, ok := raw["warp-candidate-multiplier"]; ok {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && f > 0 {
+			hints.CandidateMultiplier = f
+		}
+	}
+	if v, ok := raw["warp-probe-min"]; ok {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && f > 0 {
+			hints.MinProbe = int(f)
+		}
+	}
+	if v, ok := raw["warp-probe-max"]; ok {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && f > 0 {
+			hints.MaxProbe = int(f)
+		}
+	}
+	if hints.IsZero() {
+		return nil
+	}
+	return &hints
+}
 
 func (b *warpBackend) HealthCheck(ctx context.Context) error {
 	if ctx != nil && ctx.Err() != nil {

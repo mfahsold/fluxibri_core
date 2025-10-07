@@ -1,7 +1,7 @@
 ---
 title: "Latent Panel Architecture"
 summary: Session-scoped vector memory for continuous latent reasoning (Coconut LSC)
-updated: 2025-10-04
+updated: 2025-10-08
 ---
 
 # Latent Panel Architecture
@@ -231,6 +231,31 @@ panel := store.GetOrCreate(sessionID, 64, 256)
 ```
 
 **Thread-safety**: Fully thread-safe (uses RWMutex internally).
+
+---
+
+### 6. LatentPanelOps.Analogize(a, b, c)
+
+**Purpose**: Compute Word2Vec-style Analogien (`b - a + c`) direkt im Panel und optional die nächsten gespeicherten Gedanken zurückgeben.
+
+**Usage**:
+```go
+resp, _ := latentOps.Analogize(ctx, &latentpanelpb.AnalogizeRequest{
+    SessionId: sessionID,
+    BaseA:     &latentpanelpb.Vector{Values: embed("draft")},
+    BaseB:     &latentpanelpb.Vector{Values: embed("final")},
+    QueryC:    &latentpanelpb.Vector{Values: embed("new_draft")},
+    Metric:    latentpanelpb.DistanceMetric_DISTANCE_METRIC_COSINE,
+    K:         2,
+})
+latentPlan := resp.GetResult().GetValues()
+related := resp.GetNeighbors()
+```
+
+**Details**:
+- Unterstützt Kosinus (Standard), L2 und Dot-Product als Distanzmetrik für das Ranking.
+- Läuft komplett auf CPU (~100 µs für ≤64 Vektoren) und nutzt die bestehende Brute-Force-KNN-Pipeline.
+- Praktisch für Fragen wie „X verhält sich zu Y wie A zu ?“ oder um latente Transformationen (z.B. „Entwurf → finale Antwort“) auf neue Inhalte zu übertragen.
 
 ---
 
@@ -490,6 +515,18 @@ func (o *Orchestrator) HandleQuery(ctx context.Context, req *QueryRequest) (*Que
     return &QueryResponse{Answer: planResp.ShortAnswer}, nil
 }
 ```
+
+### Cascade Confidence Bridge
+
+- **Latent → Cascade hints**: The orchestrator distills each `LatentReply` into a `CascadeHints` payload (confidence deltas, tier override, floors/ceilings). High-confidence traces (-10% threshold, floor 0.65) stay on the smaller tier; low-confidence replies (+15% threshold) escalate immediately to `worker_small`/`worker_big`.
+- **Metrics**: `orchestrator_latent_confidence_ratio{tier}` exposes per-tier histograms so we can tune heuristics without spelunking through logs.
+- **Fallback discipline**: When latent confidence <0.45, the cascade starts at the safer tier and applies a tighter acceptance ceiling (≤0.98) before handing control to classic CoT.
+
+### Warp-Core Search Hinting
+
+- **Per-query probe scaling**: `computeWarpProbeScale` derives a scale factor from query complexity, keyword detection, and requested `TopK`. The value is shipped via gRPC metadata and applied inside Warp-Core’s `RetrieveTokensWithHints`.
+- **Candidate fan-out**: The same metadata carries a multiplier for IVF candidate expansion so only hard questions widen ANN search windows.
+- **Instrumentation**: `retriever_warp_probe_scale{complexity}` and `retriever_warp_candidate_multiplier{complexity}` record how often ANN knobs move, keeping Prometheus dashboards in sync with latent routing.
 
 ---
 

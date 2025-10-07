@@ -21,7 +21,7 @@ func TestNearestByYUsesModuleWhenAvailable(t *testing.T) {
 	store.yIndexModule = yIdx
 
 	// Query near value 6 should return closest IDs {2,3} (values 5 and 7).
-	got := store.nearestByY(6, 2)
+	got := store.nearestByY(6, 2, nil)
 	require.Equal(t, []int{2, 3}, got)
 }
 
@@ -30,7 +30,7 @@ func TestNearestByYFallbackWithoutModule(t *testing.T) {
 	store.sortedY = []float32{1, 3, 5, 7, 9}
 	store.sortedIDs = []int{0, 1, 2, 3, 4}
 
-	got := store.nearestByY(6, 2)
+	got := store.nearestByY(6, 2, nil)
 	require.Equal(t, []int{2, 3}, got)
 }
 
@@ -44,7 +44,7 @@ func TestInitYIndexLearnedMode(t *testing.T) {
 	require.NotNil(t, store.yIndexModule)
 	stats := store.yIndexModule.Stats()
 	require.Equal(t, "learned", stats.Mode)
-	got := store.nearestByY(6, 2)
+	got := store.nearestByY(6, 2, nil)
 	require.Equal(t, []int{2, 3}, got)
 
 	t.Run("stats exposure", func(t *testing.T) {

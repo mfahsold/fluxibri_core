@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -48,6 +49,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -489,6 +491,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		latentReply  *latentpb.LatentReply
 		latentAdvice *workerutil.LatentAdvice
 		guidance     string
+		cascadeHints *CascadeHints
 	)
 
 	if useLatent && s.LatentReasoner != nil {
@@ -518,6 +521,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 					}
 				}
 			}
+			cascadeHints = buildCascadeHints(latentReply, complexity)
 		}
 	}
 
@@ -538,6 +542,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		0,
 		nil,
 		latentAdvice,
+		cascadeHints,
 	)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
@@ -847,14 +852,68 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	return shouldUse, reason
 }
 
+func buildCascadeHints(reply *latentpb.LatentReply, complexity QueryComplexity) *CascadeHints {
+	if reply == nil {
+		return nil
+	}
+	conf := float64(reply.GetConfidence())
+	hints := &CascadeHints{
+		LatentConfidence: conf,
+	}
+	switch {
+	case conf >= 0.85:
+		hints.ConfidenceDelta = -0.1
+		hints.ConfidenceFloor = 0.65
+	case conf >= 0.6:
+		hints.ConfidenceCeiling = 0.95
+	case conf >= 0.45:
+		hints.ConfidenceDelta = 0.05
+		hints.ConfidenceCeiling = 0.96
+		if complexity == ComplexitySimple {
+			hints.InitialTier = "small"
+		}
+	default:
+		hints.ConfidenceDelta = 0.15
+		hints.ConfidenceCeiling = 0.98
+		if complexity == ComplexityComplex {
+			hints.InitialTier = "big"
+		} else {
+			hints.InitialTier = "small"
+		}
+	}
+	return hints
+}
+
 // retrieveDocumentsWithLatent performs document retrieval with latent space enhancements
 func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, topK int, allowTranslate bool, latentEmbeds []float32) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
 	if topK <= 0 {
 		topK = ctxTopK()
 	}
 	storedDocs := s.loadStoredWebDocs(ctx, query, topK)
+
+	complexity := evaluateQueryComplexity(query, len(storedDocs))
+	probeScale := computeWarpProbeScale(query, topK, complexity)
+	candidateMultiplier := computeWarpCandidateMultiplier(query, topK, complexity)
+	mdPairs := make([]string, 0, 4)
+	if probeScale > 0 {
+		mdPairs = append(mdPairs, "warp-probe-scale", fmt.Sprintf("%.2f", probeScale))
+		if metrics.RetrieverWarpProbeScale != nil {
+			metrics.RetrieverWarpProbeScale.WithLabelValues(complexity.String()).Observe(probeScale)
+		}
+	}
+	if candidateMultiplier > 0 && math.Abs(candidateMultiplier-1.0) > 1e-6 {
+		mdPairs = append(mdPairs, "warp-candidate-multiplier", fmt.Sprintf("%.2f", candidateMultiplier))
+		if metrics.RetrieverWarpCandidateMultiplier != nil {
+			metrics.RetrieverWarpCandidateMultiplier.WithLabelValues(complexity.String()).Observe(candidateMultiplier)
+		}
+	}
+
 	retrieveStart := time.Now()
 	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
+	if len(mdPairs) > 0 {
+		md := metadata.Pairs(mdPairs...)
+		c = metadata.NewOutgoingContext(c, md)
+	}
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	cancel()
 	retrieveDuration := time.Since(retrieveStart)
@@ -1077,6 +1136,64 @@ func convertWebPackToDocs(pack webresearch.ContextPack, offset int) []*pb.Docume
 		})
 	}
 	return result
+}
+
+func computeWarpProbeScale(query string, topK int, complexity QueryComplexity) float64 {
+	scale := 1.0
+	switch complexity {
+	case ComplexitySimple:
+		scale = 0.85
+	case ComplexityMedium:
+		scale = 1.0
+	case ComplexityComplex:
+		scale = 1.25
+	default:
+		scale = 1.0
+	}
+	if topK >= 10 {
+		scale += 0.05
+	}
+	if containsHeuristicKeyword(query) {
+		scale += 0.08
+	}
+	return math.Max(0.6, math.Min(scale, 1.5))
+}
+
+func computeWarpCandidateMultiplier(query string, topK int, complexity QueryComplexity) float64 {
+	mult := 1.0
+	switch complexity {
+	case ComplexitySimple:
+		mult -= 0.1
+	case ComplexityComplex:
+		mult += 0.2
+	}
+	if topK >= 8 {
+		mult += 0.05
+	}
+	if containsNumericHint(query) {
+		mult += 0.05
+	}
+	return math.Max(0.75, math.Min(mult, 1.5))
+}
+
+func containsHeuristicKeyword(query string) bool {
+	lower := strings.ToLower(query)
+	keywords := []string{"derive", "analyze", "evaluate", "proof", "algorithm", "architecture", "plan", "reason", "explain"}
+	for _, kw := range keywords {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsNumericHint(query string) bool {
+	for _, r := range query {
+		if r >= '0' && r <= '9' {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) loadStoredWebDocs(ctx context.Context, query string, limit int) []*pb.Document {
@@ -2273,9 +2390,13 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 		return "", err
 	}
 	// Add to the appropriate stream for the selected queue
+	// Include full job data in stream so workers don't need separate fetch
 	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{
 		Stream: q,
-		Values: map[string]interface{}{"job_id": j.JobID},
+		Values: map[string]interface{}{
+			"job_id": j.JobID,
+			"data":   string(data), // Add full job JSON payload
+		},
 	}).Err(); err != nil {
 		return "", err
 	}
