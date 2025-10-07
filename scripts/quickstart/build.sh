@@ -254,6 +254,19 @@ if (( build_stack )); then
   else
     flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
   fi
+  
+  # ROBUSTNESS FIX: Rebuild CLI after stack build to sync git hash
+  # Docker images embed the current git hash; CLI binary must match to find them
+  flux_log_info "Rebuilding CLI binary to sync with freshly built Docker images"
+  tag_args=()
+  if tag_list="$(qs_collect_build_tags)"; then
+    if [[ -n "$tag_list" ]]; then
+      tag_args=(-tags "$tag_list")
+    fi
+  fi
+  export CGO_ENABLED=1
+  ncpu=$(nproc 2>/dev/null || echo "4")
+  flux_run_step "Rebuilding fluxibri CLI (post-stack-build sync)" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
 fi
 
 if (( with_redis )); then

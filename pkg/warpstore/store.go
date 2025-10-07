@@ -1292,6 +1292,7 @@ func (s *Store) decodeResidualsAndScore(
 	useCb, useCr bool,
 ) (map[int][2]float32, []fusedCandidate, error) {
 	pairs, fetchErr := s.decodeResidualsWithFetcher(ctx, mode, ids, fetcher)
+	// TODO(WARP-17): fold residual fetch + distance scoring into a single pass using pooled workspaces.
 	if len(ids) == 0 {
 		return pairs, nil, fetchErr
 	}

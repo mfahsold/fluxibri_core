@@ -6,9 +6,21 @@ package query
 
 import (
 	"sort"
+	"sync"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
+
+type distanceWorkspace struct {
+	query  []float32
+	buffer []float32
+	corpus [][]float32
+	order  []int
+}
+
+var distanceWorkspacePool = sync.Pool{
+	New: func() any { return &distanceWorkspace{} },
+}
 
 // DistanceResult captures the squared L2 distance computed for a candidate id.
 type DistanceResult struct {
@@ -67,7 +79,13 @@ func ComputeDistances(cfg DistanceConfig) ([]DistanceResult, []int) {
 	}
 
 	if useSIMD {
-		queryVec := make([]float32, dims)
+		ws := distanceWorkspacePool.Get().(*distanceWorkspace)
+		defer distanceWorkspacePool.Put(ws)
+
+		if cap(ws.query) < dims {
+			ws.query = make([]float32, dims)
+		}
+		queryVec := ws.query[:dims]
 		queryVec[0] = cfg.QueryY
 		offset := 1
 		if cfg.UseCb {
@@ -78,9 +96,21 @@ func ComputeDistances(cfg DistanceConfig) ([]DistanceResult, []int) {
 			queryVec[offset] = cfg.QueryCr
 		}
 
-		buffer := make([]float32, 0, len(cfg.CandidateIDs)*dims)
-		corpus := make([][]float32, 0, len(cfg.CandidateIDs))
-		order := make([]int, 0, len(cfg.CandidateIDs))
+		requiredFloats := len(cfg.CandidateIDs) * dims
+		if cap(ws.buffer) < requiredFloats {
+			ws.buffer = make([]float32, requiredFloats)
+		}
+		buffer := ws.buffer[:0]
+
+		if cap(ws.corpus) < len(cfg.CandidateIDs) {
+			ws.corpus = make([][]float32, len(cfg.CandidateIDs))
+		}
+		corpus := ws.corpus[:0]
+
+		if cap(ws.order) < len(cfg.CandidateIDs) {
+			ws.order = make([]int, len(cfg.CandidateIDs))
+		}
+		order := ws.order[:0]
 
 		for _, id := range cfg.CandidateIDs {
 			if id < 0 || id >= len(cfg.IndexY) {
