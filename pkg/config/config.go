@@ -67,6 +67,12 @@ func Load() {
 	// Latent Reasoner (experimental)
 	viper.SetDefault("LATENT_REASONER_ENABLED", false)
 	viper.SetDefault("LATENT_REASONER_ADDR", "localhost:9105")
+	viper.SetDefault("LATENT_REASONER_ENDPOINT", "http://localhost:5001/reason")
+
+	// LLM Backend endpoints (avoid hardcoding in service code)
+	viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081")
+	viper.SetDefault("VLLM_ENDPOINT", "http://localhost:8000")
+	viper.SetDefault("REDIS_ADDR", "localhost:6379")
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -372,10 +378,8 @@ func LatentReasonerEnabled() bool { return viper.GetBool("LATENT_REASONER_ENABLE
 
 // LatentReasonerEndpoint returns the HTTP endpoint for the latent reasoner service.
 func LatentReasonerEndpoint() string {
-	if endpoint := viper.GetString("LATENT_REASONER_ENDPOINT"); endpoint != "" {
-		return endpoint
-	}
-	return "http://localhost:5001/reason" // default
+	// Use viper.SetDefault("LATENT_REASONER_ENDPOINT", "http://localhost:5001/reason") in LoadAll() instead
+	return viper.GetString("LATENT_REASONER_ENDPOINT")
 }
 
 // LatentReasonerModes returns supported reasoning modes (comma-separated).
@@ -515,9 +519,8 @@ func WebResearchOptions() webresearch.Options {
 			rerankEndpoint = fallback
 		} else if fallback := strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")); fallback != "" {
 			rerankEndpoint = fallback
-		} else {
-			rerankEndpoint = "http://localhost:8081"
 		}
+		// No hardcoded default - rely on .env LLAMA_SERVER_ENDPOINT
 	}
 	// Prefer local search endpoint in development when enabled
 	if viper.GetBool("WEB_RESEARCH_LOCAL") {

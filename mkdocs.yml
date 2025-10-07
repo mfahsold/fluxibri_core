@@ -110,6 +110,7 @@ nav:
             - Agent Routing: technical/concepts/AgentRouting.md
             - Backchannel: technical/concepts/Backchannel.md
             - Memvid Vector Store: technical/concepts/MemvidVectorStore.md
+            - "Warp-Core Foundations & Implementation": technical/concepts/Warp_Core_Foundations_and_Implementation.md
             - GPU Backends: technical/concepts/GPU_Backend_Options.md
             - GPU Backend Internals: technical/concepts/GPU_Backend.md
             - CPU/GPU Interplay: technical/concepts/CPU_GPU_Interplay.md
@@ -153,8 +154,6 @@ nav:
           - Warp-Core Formal Model & Validation: technical/concepts/Warp_Core_Formal_Model_and_Validation.md
   - Plans:
       - Overview: plans/README.md
-      - Warp-Core Prototype Conservative Plan: plans/Warp_Core_Prototype_Conservative_Plan.md
-      - Warp-Core Prototype Conservative Development Plan: plans/Warp_Core_Prototype_Conservative_Development_Plan.md
       - Fluxi Kiosk WebRTC + gRPC Integration: plans/Fluxi_Kiosk_WebRTC_gRPC_Integration_Plan.md
       - Initial Testing Plan: plans/initial_testing_plan.md
       - PRD Open Questions: plans/fluxibri_prd_questions.md

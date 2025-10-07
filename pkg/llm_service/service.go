@@ -370,16 +370,12 @@ func NewFromEnv(modelPath string) (Service, error) {
 		}
 		return NewLLama(modelPath)
 	case "vllm", "tensorrt":
+		// Use viper.SetDefault("VLLM_ENDPOINT", "http://localhost:8000") in config.LoadAll()
 		url := viper.GetString("VLLM_ENDPOINT")
-		if url == "" {
-			url = "http://localhost:8000"
-		}
 		return NewVLLM(url), nil
 	case "llama-server":
+		// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
 		url := viper.GetString("LLAMA_SERVER_ENDPOINT")
-		if url == "" {
-			url = "http://localhost:8081"
-		}
 		return NewLlamaServer(url), nil
 	default:
 		if modelPath == "" {

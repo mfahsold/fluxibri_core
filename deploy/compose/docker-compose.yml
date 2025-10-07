@@ -24,7 +24,7 @@ services:
   llama_server:
     profiles: ["llm", "single"]
     # Use fluxibri-base image which has llama-server binary installed
-    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-base:${TAG}
     container_name: llama_server
     # Run native llama-server binary with Vulkan GPU acceleration
     # Performance tuning based on Snapdragon X Elite (12 cores, Adreno X1-85 GPU)
@@ -40,14 +40,14 @@ services:
     # Expected improvement: 2.34 t/s → 3-5 t/s via better parallelism (not GPU compute)
     command: >
       /app/llama-server
-        -m ${LLAMA_SERVER_MODEL:-/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf}
+        -m ${LLAMA_SERVER_MODEL}
         --host 0.0.0.0
         --port 8080
         --embedding
         -c 8192
-        -ngl ${LLAMA_ARG_N_GPU_LAYERS:-99}
-        -mg ${LLAMA_ARG_MAIN_GPU:-0}
-        -sm ${LLAMA_ARG_SPLIT_MODE:-none}
+        -ngl ${LLAMA_ARG_N_GPU_LAYERS}
+        -mg ${LLAMA_ARG_MAIN_GPU}
+        -sm ${LLAMA_ARG_SPLIT_MODE}
         --parallel 16
         --threads-http 18
         --cont-batching
@@ -63,7 +63,7 @@ services:
     # -ngl 99               Offload all layers to Vulkan GPU (Adreno X1-85)
     # --verbose             Enable detailed logging for performance monitoring
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
       # Mount pre-built llama-server binary from host (avoids Docker build issues on ARM64)
       - ../../bin/llama-server:/app/llama-server:ro
       - ../../bin/libggml.so:/usr/local/lib/libggml.so:ro
@@ -79,13 +79,13 @@ services:
     devices:
       - /dev/dri/renderD128
     environment:
-      - LLAMA_ARG_N_GPU_LAYERS=${LLAMA_ARG_N_GPU_LAYERS:-99}
-      - LLAMA_ARG_MAIN_GPU=${LLAMA_ARG_MAIN_GPU:-0}
-      - LLAMA_ARG_SPLIT_MODE=${LLAMA_ARG_SPLIT_MODE:-none}
+      - LLAMA_ARG_N_GPU_LAYERS=${LLAMA_ARG_N_GPU_LAYERS}
+      - LLAMA_ARG_MAIN_GPU=${LLAMA_ARG_MAIN_GPU}
+      - LLAMA_ARG_SPLIT_MODE=${LLAMA_ARG_SPLIT_MODE}
       - VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
       - LD_LIBRARY_PATH=/app/lib:/usr/local/lib:/usr/lib
     ports:
-      - "${LLAMA_SERVER_HOST_PORT:-8081}:8080"
+      - "${LLAMA_SERVER_HOST_PORT}:8080"
     # healthcheck:
     #   test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
     #   interval: 10s
@@ -98,7 +98,7 @@ services:
   # Embedding gRPC server - provides embeddings for Warp-Core and worker_pico
   embed_server:
     profiles: ["embedding", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-base:${TAG}
     container_name: embed_server
     command: >
       /app/embed_server
@@ -120,7 +120,7 @@ services:
     environment:
       - EMBED_ONNX_MODEL=/models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
       - FLUXIBRI_BACKEND=onnx
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
       - LD_LIBRARY_PATH=/usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
     # depends_on:
     #   llama_server:
@@ -138,14 +138,14 @@ services:
   # worker_pico - Ultra-low latency latent space operations
   worker_pico:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-base:${TAG}
     container_name: worker_pico
     command: >
       /app/worker_pico --insecure
     env_file:
       - ../../.env
     environment:
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_URL=${REDIS_URL}
       - ORCHESTRATOR_HOST=orchestrator
       - ORCHESTRATOR_GRPC_PORT=9000
       - RETRIEVER_ADDR=retriever:9001
@@ -153,7 +153,7 @@ services:
       - EMBED_INSECURE=1
       - LATENT_PANEL_SIZE=64
       - LATENT_VECTOR_DIM=256
-      - JOB_QUEUE_PICO=${JOB_QUEUE_PICO:-jobs.pico}
+      - JOB_QUEUE_PICO=${JOB_QUEUE_PICO}
       - WORKER_INSECURE=1
     depends_on:
       - redis
@@ -181,13 +181,13 @@ services:
 
   worker_small:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-worker_small:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+        - BASE_IMAGE=${REGISTRY}/fluxibri-base:${TAG}
     container_name: worker_small
     command: ["--insecure"]
     env_file:
@@ -198,27 +198,27 @@ services:
       orchestrator:
         condition: service_healthy
     environment:
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_URL=${REDIS_URL}
       - ORCHESTRATOR_HOST=orchestrator
       - ORCHESTRATOR_GRPC_PORT=9000
       - MODEL_CACHE=/models
       - SMALL_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
       - WORKER_INSECURE=1
       - LOG_LEVEL=DEBUG
       - FLUXIBRI_LOG_LEVEL=DEBUG
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
     networks:
       - fluxibri_net
 
   worker_micro:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-worker_micro:${TAG}
     container_name: worker_micro
     command: ["--insecure"]
     depends_on:
@@ -229,25 +229,25 @@ services:
     env_file:
       - ../../.env
     environment:
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_URL=${REDIS_URL}
       - ORCHESTRATOR_HOST=orchestrator
       - ORCHESTRATOR_GRPC_PORT=9000
       - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
       - NODE_IP=127.0.0.4
       - STREAM_STOP_SEQUENCES=${STREAM_STOP_SEQUENCES:-<end_of_turn>}
       - WORKER_INSECURE=1
       - LOG_LEVEL=DEBUG
       - FLUXIBRI_LOG_LEVEL=DEBUG
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
     networks:
       - fluxibri_net
 
   orchestrator:
     profiles: ["controller", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-orchestrator:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go/orchestrator.Dockerfile
@@ -262,8 +262,8 @@ services:
     #   - "--client-ca=/app/certs/ca.crt"
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
+      - REDIS_URL=${REDIS_URL}
       - REDIS_HOST=${REDIS_HOST:-redis}
       - RETRIEVER_ADDR=retriever:9001
       - LATENT_REASONER_ADDR=latentreasoner:9105
@@ -286,9 +286,9 @@ services:
       retries: 5
       start_period: 30s
     ports:
-      - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
+      - "${ORCHESTRATOR_GRPC_PORT}:9000"
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
       - ../../.env:/.env:ro          # Mount .env for config.LoadAll()
       - ../../.env.local:/.env.local:ro  # Mount .env.local for local overrides
@@ -297,7 +297,7 @@ services:
 
   api_server:
     profiles: ["controller", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-api_server:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-api_server:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go/api_server.Dockerfile
@@ -321,7 +321,7 @@ services:
 
   worker_big:
     profiles: ["workers", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_big:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-worker_big:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go/worker_big.Dockerfile
@@ -333,8 +333,8 @@ services:
       - ../../.env
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
+      - REDIS_URL=${REDIS_URL}
       - REDIS_HOST=${REDIS_HOST:-redis}
       - ORCHESTRATOR_HOST=orchestrator
       - ORCHESTRATOR_GRPC_PORT=9000
@@ -351,7 +351,7 @@ services:
       orchestrator:
         condition: service_healthy
     volumes:
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
     networks:
       - fluxibri_net
@@ -375,14 +375,14 @@ services:
     # No healthcheck: distroless lacks health probe tools
     # Orchestrator has built-in gRPC connection retry logic (5s intervals)
     ports:
-      - "${RETRIEVER_PORT:-9001}:9001"
+      - "${RETRIEVER_PORT}:9001"
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - REDIS_URL=${REDIS_URL}
       - REDIS_RS_HOST=${REDIS_RS_HOST:-redis}
-      - REDIS_RS_PORT=${REDIS_RS_PORT:-6379}
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
-      - EMBED_GRPC_ADDR=${EMBED_GRPC_ADDR:-embed_server:8125}
+      - REDIS_RS_PORT=${REDIS_RS_PORT}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
+      - EMBED_GRPC_ADDR=${EMBED_GRPC_ADDR}
       - EMBED_INSECURE=${EMBED_INSECURE:-1}
       - CTX_STORE=${CTX_STORE:-warp}
       - WARP_STORE_PATH=context_builder/index.warp.gob
@@ -391,7 +391,7 @@ services:
 
   latentreasoner:
     profiles: ["controller", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-latentreasoner:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-latentreasoner:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go/latentreasoner.Dockerfile
@@ -414,13 +414,13 @@ services:
 
   go_worker_big:
     profiles: ["go"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-go-worker_big:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-go-worker_big:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go_worker_big/Dockerfile
     container_name: go_worker_big
     environment:
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
     depends_on:
       redis:
         condition: service_started
@@ -430,13 +430,13 @@ services:
 
   go_context_builder:
     profiles: ["go"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-go-context_builder:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-go-context_builder:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go_context_builder/Dockerfile
     container_name: go_context_builder
     environment:
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
     depends_on:
       redis:
         condition: service_started
@@ -446,13 +446,13 @@ services:
 
   go_energy_manager:
     profiles: ["go"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-go-energy_manager:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-go-energy_manager:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/go_energy_manager/Dockerfile
     container_name: go_energy_manager
     environment:
-      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      - LLAMA_SERVER_ENDPOINT=${LLAMA_SERVER_ENDPOINT}
     depends_on:
       redis:
         condition: service_started
@@ -537,7 +537,7 @@ services:
     container_name: flux-registry
     restart: unless-stopped
     ports:
-      - "${REGISTRY_PORT:-5000}:5000"
+      - "${REGISTRY_PORT}:5000"
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
     volumes:
@@ -547,7 +547,7 @@ services:
 
   context_builder:
     profiles: ["context", "single"]
-    image: ${REGISTRY:-localhost:5000}/fluxibri-context_builder:${TAG:-latest}
+    image: ${REGISTRY}/fluxibri-context_builder:${TAG}
     build:
       context: ../..
       dockerfile: infra/docker/context_builder/Dockerfile
@@ -562,7 +562,7 @@ services:
         condition: service_started  # Changed from service_healthy (distroless has no healthcheck tools)
     volumes:
       - ../../context_builder:/app/context_builder
-      - ${MODEL_CACHE:-./models}:/models
+      - ${MODEL_CACHE}:/models
     networks:
       - fluxibri_net
 
