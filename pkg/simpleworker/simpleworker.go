@@ -374,6 +374,37 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		Role:          j.Role,
 		StopSequences: cfg.stopSeqs,
 	}
+	var steeringSvc llmservice.SteeringService
+	if advice := j.LatentAdvice; advice != nil && len(advice.Vector) > 0 {
+		if svc, ok := l.(llmservice.SteeringService); ok {
+			cfg := llmservice.SteeringConfig{
+				LayerStart: advice.LayerStart,
+				LayerEnd:   advice.LayerEnd,
+				Gain:       advice.Gain,
+				Vector:     advice.Vector,
+			}
+			if err := svc.ApplySteering(cfg); err != nil {
+				logging.Logger.Sugar().Warnw("apply steering failed",
+					"job_id", j.JobID,
+					"error", err,
+				)
+			} else {
+				steeringSvc = svc
+				logging.Logger.Sugar().Infow("latent steering enabled",
+					"job_id", j.JobID,
+					"layer_start", cfg.LayerStart,
+					"layer_end", cfg.LayerEnd,
+					"gain", cfg.Gain,
+					"vec_dim", len(cfg.Vector),
+				)
+			}
+		}
+	}
+	defer func() {
+		if steeringSvc != nil {
+			steeringSvc.DisableSteering()
+		}
+	}()
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
 		if jobCtx.Err() != nil {
 			return false
@@ -1157,16 +1188,17 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 // helper types below remain unexported
 
 type job struct {
-	JobID         string   `json:"job_id"`
-	Prompt        string   `json:"prompt"`
-	Adapters      []string `json:"adapters,omitempty"`
-	Timeout       int      `json:"timeout,omitempty"`
-	PreferBackend string   `json:"prefer_backend,omitempty"`
-	MaxTokens     int      `json:"max_tokens,omitempty"`
-	Temperature   float32  `json:"temperature,omitempty"`
-	Role          string   `json:"role,omitempty"`
-	Queue         string   `json:"queue,omitempty"`
-	Attempts      int      `json:"attempts,omitempty"`
+	JobID         string                   `json:"job_id"`
+	Prompt        string                   `json:"prompt"`
+	Adapters      []string                 `json:"adapters,omitempty"`
+	Timeout       int                      `json:"timeout,omitempty"`
+	PreferBackend string                   `json:"prefer_backend,omitempty"`
+	MaxTokens     int                      `json:"max_tokens,omitempty"`
+	Temperature   float32                  `json:"temperature,omitempty"`
+	Role          string                   `json:"role,omitempty"`
+	Queue         string                   `json:"queue,omitempty"`
+	Attempts      int                      `json:"attempts,omitempty"`
+	LatentAdvice  *workerutil.LatentAdvice `json:"latent_advice,omitempty"`
 }
 
 // loraCache stores loaded adapters to avoid repeated file I/O.

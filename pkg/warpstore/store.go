@@ -765,6 +765,19 @@ func DefaultBuildOptions(path string) BuildOptions {
 	segments := clean + "_warp_segments"
 	indexPath := clean + ".warp.y.bin"
 	rawPath := clean + ".warp.raw"
+	storeCfg := LoadConfig()
+	enablePQ := storeCfg.PQEnabled
+	if !viper.IsSet("WARP_PQ_ENABLED") && strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq" {
+		enablePQ = true
+	}
+	pqSub := storeCfg.PQSubspaces
+	if pqSub <= 0 {
+		pqSub = 8
+	}
+	pqCentroids := storeCfg.PQCentroids
+	if pqCentroids <= 0 {
+		pqCentroids = 256
+	}
 	return BuildOptions{
 		MetaPath:         meta,
 		VideoPath:        video,
@@ -773,10 +786,10 @@ func DefaultBuildOptions(path string) BuildOptions {
 		EnableMemvid:     envBoolDefault("WARP_MP4_ENABLED", true),
 		WarmCache:        false,
 		EnableIVF:        envBoolDefault("WARP_IVF_ENABLED", true),
-		EnablePQ:         envBoolDefault("WARP_PQ_ENABLED", strings.ToLower(strings.TrimSpace(viper.GetString("WARP_REFINER_MODE"))) == "pq"),
-		PQSub:            parseEnvInt("WARP_PQ_M", 8),
-		PQCentroids:      parseEnvInt("WARP_PQ_K", 256),
-		PQUseRotate:      envBoolDefault("WARP_PQ_OPQ", false),
+		EnablePQ:         enablePQ,
+		PQSub:            pqSub,
+		PQCentroids:      pqCentroids,
+		PQUseRotate:      storeCfg.PQUseRotation,
 		EnableRawVectors: envBoolDefault("WARP_RAW_VECTORS_ENABLED", false),
 		RawVectorsPath:   rawPath,
 		NumWorkers:       parseEnvInt("WARP_BUILD_WORKERS", 0), // 0 = auto-detect

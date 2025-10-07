@@ -5,6 +5,7 @@
 package warpstore
 
 import (
+	"math"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -30,6 +31,21 @@ func TestDefaultConfig(t *testing.T) {
 	}
 	if cfg.YIndexWindow != defaultYIndexWindow {
 		t.Errorf("Expected YIndexWindow=%d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
+	}
+	if cfg.PQEnabled {
+		t.Errorf("Expected PQEnabled=false by default")
+	}
+	if cfg.PQSubspaces != 8 {
+		t.Errorf("Expected PQSubspaces=8, got %d", cfg.PQSubspaces)
+	}
+	if cfg.PQCentroids != 256 {
+		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
+	}
+	if cfg.PQUseRotation {
+		t.Errorf("Expected PQUseRotation=false by default")
+	}
+	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
+		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)
 	}
 }
 
@@ -86,6 +102,21 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.GraphHNSWSeed != 0 {
 		t.Errorf("Expected GraphHNSWSeed=0, got %d", cfg.GraphHNSWSeed)
 	}
+	if cfg.PQEnabled {
+		t.Errorf("Expected PQEnabled=false by default")
+	}
+	if cfg.PQSubspaces != 8 {
+		t.Errorf("Expected PQSubspaces=8, got %d", cfg.PQSubspaces)
+	}
+	if cfg.PQCentroids != 256 {
+		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
+	}
+	if cfg.PQUseRotation {
+		t.Errorf("Expected PQUseRotation=false by default")
+	}
+	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
+		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)
+	}
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
@@ -113,6 +144,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_GRAPH_HNSW_EF_CONSTRUCTION", "128")
 	viper.Set("WARP_GRAPH_HNSW_EF_SEARCH", "48")
 	viper.Set("WARP_GRAPH_HNSW_SEED", "99")
+	viper.Set("WARP_PQ_ENABLED", true)
+	viper.Set("WARP_PQ_M", "16")
+	viper.Set("WARP_PQ_K", "512")
+	viper.Set("WARP_PQ_OPQ", true)
+	viper.Set("WARP_ANN_RECALL_TARGET", "0.97")
 
 	cfg := LoadConfig()
 
@@ -144,6 +180,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"GraphHNSWEfConstruction", cfg.GraphHNSWEfConstruction, 128},
 		{"GraphHNSWEfSearch", cfg.GraphHNSWEfSearch, 48},
 		{"GraphHNSWSeed", cfg.GraphHNSWSeed, int64(99)},
+		{"PQEnabled", cfg.PQEnabled, true},
+		{"PQSubspaces", cfg.PQSubspaces, 16},
+		{"PQCentroids", cfg.PQCentroids, 512},
+		{"PQUseRotation", cfg.PQUseRotation, true},
+		{"ANNRecallTarget", cfg.ANNRecallTarget, 0.97},
 	}
 
 	for _, tt := range tests {

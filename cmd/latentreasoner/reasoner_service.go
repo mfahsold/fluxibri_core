@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
@@ -31,6 +33,7 @@ type latentReasonerService struct {
 	panelStore         *latent.PanelStore
 	modelRunner        latent.ModelRunner             // ONNX Perceiver model for latent computation (interface)
 	retriever          orchestratorpb.RetrieverClient // Warp-Core retriever client for RAG context (optional)
+	embedFunc          func(string) ([]float32, error)
 	webResearch        *websvc.Service
 	webResearchTier    string
 	webResearchOpts    webresearch.Options
@@ -64,6 +67,29 @@ func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orc
 		logging.Logger.Sugar().Info("No LATENT_REFINE_MODEL_PATH set, using lightweight latent reasoning")
 	}
 
+	var embedFunc func(string) ([]float32, error)
+	if envEmbedder, err := embedding.SelectEmbedder(); err == nil && envEmbedder != nil {
+		embedFunc = func(text string) ([]float32, error) {
+			values, err := envEmbedder.Embed(text)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]float32, len(values))
+			for i, v := range values {
+				out[i] = float32(v)
+			}
+			return out, nil
+		}
+		logging.Logger.Sugar().Infow("latent reasoner using external embedder",
+			"endpoint", envEmbedder.Endpoint,
+			"source", envEmbedder.Source,
+		)
+	} else if err != nil {
+		logging.Logger.Sugar().Warnf("latent reasoner embedder unavailable, using analytic fallback: %v", err)
+	} else {
+		logging.Logger.Sugar().Info("latent reasoner embedder not configured, using analytic fallback")
+	}
+
 	timeout := 8 * time.Second
 	if raw := strings.TrimSpace(viper.GetString("LATENT_WEBRESEARCH_TIMEOUT")); raw != "" {
 		if dur, err := time.ParseDuration(raw); err == nil && dur > 0 {
@@ -88,6 +114,7 @@ func newLatentReasonerService(panelStore *latent.PanelStore, retrieverClient orc
 		webResearchOpts:    webOpts,
 		webResearchEnabled: webSvc != nil,
 		webResearchTimeout: timeout,
+		embedFunc:          embedFunc,
 	}, nil
 }
 
@@ -131,6 +158,287 @@ func (s *latentReasonerService) panelVectorDim() int {
 		return val
 	}
 	return defaultPanelDim
+}
+
+func (s *latentReasonerService) embedTextToDim(text string, dim int) []float32 {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" || dim <= 0 {
+		return nil
+	}
+
+	if s.embedFunc != nil {
+		if vec, err := s.embedFunc(trimmed); err == nil && len(vec) > 0 {
+			projected := s.projectToPanelDim(vec, dim)
+			if len(projected) == dim {
+				return projected
+			}
+		} else if err != nil {
+			logging.Logger.Sugar().Debugw("latent embed fallback to analytic mapping",
+				"error", err,
+			)
+		}
+	}
+
+	return textToSimpleEmbedding(trimmed, dim)
+}
+
+func (s *latentReasonerService) embedBatchToDim(texts []string, dim int) [][]float32 {
+	if dim <= 0 || len(texts) == 0 {
+		return nil
+	}
+	out := make([][]float32, 0, len(texts))
+	for _, t := range texts {
+		if vec := s.embedTextToDim(t, dim); len(vec) == dim {
+			out = append(out, vec)
+		}
+	}
+	return out
+}
+
+type latentModeProfile struct {
+	name          string
+	summarySize   int
+	planLimit     int
+	fallbackSteps int
+	computeLayers int
+}
+
+func (s *latentReasonerService) collectContexts(
+	ctx context.Context,
+	cleanQuery string,
+	rawText string,
+	topK int,
+	allowWeb bool,
+	panel *latent.LatentPanel,
+) ([]string, bool, float64) {
+	explicitContexts, hasExplicit := parseExplicitContext(rawText)
+	if hasExplicit {
+		return explicitContexts, true, maxContextScore
+	}
+
+	if topK <= 0 {
+		topK = defaultContextVectorLimit
+		if topK <= 0 {
+			topK = 5
+		}
+	}
+
+	contexts, retrievalScore, err := func() ([]string, float64, error) {
+		retrieved, score, rerr := s.retrieveContext(ctx, cleanQuery, topK)
+		if rerr != nil || len(retrieved) == 0 {
+			return nil, 0, rerr
+		}
+		return retrieved, score, nil
+	}()
+
+	if err != nil || len(contexts) == 0 {
+		contexts = extractContextFromQuery(rawText)
+	}
+
+	if len(contexts) == 0 && allowWeb {
+		if webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK); len(webDocs) > 0 {
+			contexts = webDocs
+			if webScore > 0 {
+				retrievalScore = webScore
+			}
+		}
+	}
+
+	if len(contexts) > 0 {
+		filtered, semantic := s.rankContexts(cleanQuery, contexts, panel, !hasExplicit)
+		if len(filtered) > 0 {
+			contexts = filtered
+		}
+		if semantic > 0 {
+			if retrievalScore > 0 {
+				retrievalScore = (retrievalScore + float64(semantic)) / 2
+			} else {
+				retrievalScore = float64(semantic)
+			}
+		}
+	}
+
+	return contexts, hasExplicit, retrievalScore
+}
+
+func reduceLatentTrace(latents [][]float32) []float32 {
+	if len(latents) == 0 || len(latents[0]) == 0 {
+		return nil
+	}
+	dim := len(latents[0])
+	trace := make([]float32, dim)
+	for _, vec := range latents {
+		if len(vec) != dim {
+			continue
+		}
+		for i, v := range vec {
+			trace[i] += v
+		}
+	}
+	scale := float32(1.0 / float64(len(latents)))
+	for i := range trace {
+		trace[i] *= scale
+	}
+	return trace
+}
+
+func (s *latentReasonerService) runLatentMode(
+	ctx context.Context,
+	cleanQuery string,
+	contexts []string,
+	panel *latent.LatentPanel,
+	profile latentModeProfile,
+	stepsOverride int,
+	concepts []string,
+	retrievalScore float64,
+	hasExplicit bool,
+) (*latentpb.LatentReply, error) {
+	panelDim := defaultPanelDim
+	if panel != nil && panel.VectorDim > 0 {
+		panelDim = panel.VectorDim
+	}
+
+	summarySize := profile.summarySize
+	if summarySize <= 0 {
+		summarySize = defaultContextVectorLimit
+		if summarySize <= 0 {
+			summarySize = 8
+		}
+	}
+
+	var runnerInput [][]float32
+	if panel != nil && len(panel.Vectors) > 0 {
+		if summary := panel.Summarize(summarySize); len(summary) > 0 {
+			runnerInput = append(runnerInput, summary...)
+		}
+	}
+
+	if ctxVecs := s.embedBatchToDim(contexts, panelDim); len(ctxVecs) > 0 {
+		runnerInput = append(runnerInput, ctxVecs...)
+	}
+
+	if qVec := s.embedTextToDim(cleanQuery, panelDim); len(qVec) == panelDim {
+		runnerInput = append(runnerInput, qVec)
+	}
+	if len(runnerInput) == 0 {
+		runnerInput = append(runnerInput, textToSimpleEmbedding(cleanQuery, panelDim))
+	}
+
+	var (
+		refined     [][]float32
+		latentTrace []float32
+		decodeText  string
+		decodeConf  float32
+	)
+
+	if s.modelRunner != nil {
+		if out, err := s.modelRunner.Refine(ctx, runnerInput); err == nil && len(out) > 0 {
+			if profile.planLimit > 0 && len(out) > profile.planLimit {
+				out = out[:profile.planLimit]
+			}
+			refined = out
+			latentTrace = reduceLatentTrace(refined)
+
+			if text, conf, derr := s.modelRunner.Decode(ctx, refined, cleanQuery); derr == nil && strings.TrimSpace(text) != "" {
+				decodeText = strings.TrimSpace(text)
+				decodeConf = conf
+			} else if derr != nil && !errors.Is(derr, latent.ErrDecodeUnavailable) {
+				logging.Logger.Sugar().Debugw("latent decode fallback to templated answer",
+					"mode", profile.name,
+					"error", derr,
+				)
+			}
+		} else if err != nil {
+			logging.Logger.Sugar().Debugw("latent refine fallback to analytic path",
+				"mode", profile.name,
+				"error", err,
+			)
+		}
+	}
+
+	steps := profile.fallbackSteps
+	if stepsOverride > 0 {
+		steps = stepsOverride
+	}
+	if steps <= 0 {
+		steps = 4
+	}
+	computeLayers := profile.computeLayers
+	if computeLayers <= 0 {
+		computeLayers = steps
+	}
+
+	fallbackText := ""
+	encodeSteps := computeLayers
+	if encodeSteps <= 0 {
+		encodeSteps = steps
+	}
+
+	if decodeText == "" || len(latentTrace) == 0 {
+		trace, conf := latent.ComputeIntensiveReasoning(
+			cleanQuery,
+			contexts,
+			768,
+			12,
+			encodeSteps,
+		)
+		if len(trace) > 0 && len(latentTrace) == 0 {
+			latentTrace = trace
+		}
+		if decodeConf == 0 && conf > 0 {
+			decodeConf = conf
+		}
+
+		switch profile.name {
+		case "steer":
+			fallbackText = generateSteeringAnswer(cleanQuery, concepts)
+		case "ccot":
+			fallbackText = generateCCoTAnswer(cleanQuery, steps)
+		default:
+			fallbackText = generateCoconutAnswer(cleanQuery, latentTrace, steps)
+		}
+	}
+
+	latentPlan := strings.TrimSpace(decodeText)
+	if latentPlan == "" {
+		latentPlan = strings.TrimSpace(fallbackText)
+	}
+
+	if len(latentTrace) == 0 {
+		if vec := s.embedTextToDim(latentPlan, panelDim); len(vec) == panelDim {
+			latentTrace = vec
+		}
+	}
+	if len(latentTrace) == 0 {
+		latentTrace = s.embedTextToDim(cleanQuery, panelDim)
+	}
+	if len(latentTrace) == 0 {
+		latentTrace = textToSimpleEmbedding(cleanQuery, panelDim)
+	}
+
+	if len(concepts) == 0 {
+		concepts = extractKeyConcepts(cleanQuery)
+	}
+	confidence := s.computeConfidence(len(contexts), retrievalScore, latentTrace, hasExplicit)
+	if decodeConf > 0 {
+		confidence = confidence*0.7 + float64(decodeConf)*0.3
+	}
+	if confidence < 0 {
+		confidence = 0
+	} else if confidence > 1 {
+		confidence = 1
+	}
+
+	answer := composeRAGAnswer(cleanQuery, contexts, profile.name, latentPlan, concepts)
+	evidence := fmt.Sprintf("%s-mode: ctx=%d latent=%d decode_used=%t retrieval_score=%.2f trace_dim=%d",
+		profile.name, len(contexts), len(refined), strings.TrimSpace(decodeText) != "", retrievalScore, len(latentTrace))
+
+	return &latentpb.LatentReply{
+		FinalAnswer:  answer,
+		Confidence:   float32(confidence),
+		Trace:        latentTrace,
+		EvidenceNote: evidence,
+	}, nil
 }
 
 func (s *latentReasonerService) panelDecayFactor() float32 {
@@ -200,14 +508,15 @@ func (s *latentReasonerService) preparePanelTurn(panel *latent.LatentPanel, req 
 	}
 
 	if strings.TrimSpace(cleanQuery) != "" {
-		questionVec := textToSimpleEmbedding(cleanQuery, dim)
-		meta := latent.PanelMeta{
-			Source: "question",
-			Score:  questionDefaultScore,
-			Turn:   turn,
-		}
-		if s.addVectorToPanel(panel, questionVec, meta) {
-			stats.QuestionAdded = true
+		if questionVec := s.embedTextToDim(cleanQuery, dim); len(questionVec) == dim {
+			meta := latent.PanelMeta{
+				Source: "question",
+				Score:  questionDefaultScore,
+				Turn:   turn,
+			}
+			if s.addVectorToPanel(panel, questionVec, meta) {
+				stats.QuestionAdded = true
+			}
 		}
 	}
 
@@ -244,7 +553,10 @@ func (s *latentReasonerService) persistTurnArtifacts(sessionID string, panel *la
 
 	answerAdded := false
 	if answer := strings.TrimSpace(reply.GetFinalAnswer()); answer != "" {
-		answerVec := textToSimpleEmbedding(answer, panel.VectorDim)
+		answerVec := s.embedTextToDim(answer, panel.VectorDim)
+		if len(answerVec) != panel.VectorDim {
+			answerVec = textToSimpleEmbedding(answer, panel.VectorDim)
+		}
 		score := reply.GetConfidence()
 		if score <= 0 {
 			score = answerDefaultScoreFallback
@@ -296,7 +608,10 @@ func (s *latentReasonerService) addContextVectors(panel *latent.LatentPanel, con
 		if trimmed == "" {
 			continue
 		}
-		vec := textToSimpleEmbedding(trimmed, dim)
+		vec := s.embedTextToDim(trimmed, dim)
+		if len(vec) != dim {
+			continue
+		}
 		score := baseScore - float32(idx)*0.03
 		if score < minContextScore {
 			score = minContextScore
@@ -724,232 +1039,55 @@ func assessTraceQuality(trace []float32) float64 {
 
 // reasonWithSteering performs reasoning using activation steering vectors
 func (s *latentReasonerService) reasonWithSteering(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
-	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
-	// Simulate real neural network inference with matrix operations
-	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
-
-	// Fetch Warp-Core context if no explicit context provided
-	var contextDocs []string
-	var retrievalScore float64
-	if hasExplicit {
-		contextDocs = explicitContextDocs
-		logging.Logger.Sugar().Infow("Using explicit context", "num_docs", len(contextDocs))
-	} else {
-		// Retrieve from Warp-Core
-		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 5)
-		if err == nil && len(retrieved) > 0 {
-			contextDocs = retrieved
-			retrievalScore = score
-			logging.Logger.Sugar().Infow("Retrieved Warp-Core context", "num_docs", len(contextDocs), "avg_score", score)
-		} else {
-			// Fallback to legacy extraction
-			contextDocs = extractContextFromQuery(req.Text)
-		}
+	contextDocs, hasExplicit, retrievalScore := s.collectContexts(ctx, cleanQuery, req.Text, 5, true, panel)
+	profile := latentModeProfile{
+		name:          "steer",
+		summarySize:   8,
+		planLimit:     16,
+		fallbackSteps: 3,
+		computeLayers: 3,
 	}
-
-	if len(contextDocs) == 0 && !hasExplicit {
-		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
-		if len(webDocs) > 0 {
-			contextDocs = webDocs
-			if webScore > 0 {
-				retrievalScore = webScore
-			}
-		}
-	}
-
-	if len(contextDocs) == 0 && !hasExplicit {
-		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
-		if len(webDocs) > 0 {
-			contextDocs = webDocs
-			if webScore > 0 {
-				retrievalScore = webScore
-			}
-		}
-	}
-
-	if len(contextDocs) > 0 {
-		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
-		if len(filtered) > 0 {
-			contextDocs = filtered
-		}
-		if semanticScore > 0 {
-			if retrievalScore > 0 {
-				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
-			} else {
-				retrievalScore = float64(semanticScore)
-			}
-		}
-	}
-
-	trace, _ := latent.ComputeIntensiveReasoning(
-		cleanQuery,
-		contextDocs,
-		768, // Hidden dimension (transformer size)
-		12,  // Number of attention heads
-		3,   // Number of transformer layers (reduced for speed)
-	)
-
-	// Extract key concepts from query
 	concepts := extractKeyConcepts(cleanQuery)
-
-	fallback := generateSteeringAnswer(cleanQuery, concepts)
-	answer := composeRAGAnswer(cleanQuery, contextDocs, "steer", fallback, concepts)
-
-	// Calculate confidence based on retrieval quality
-	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
-
-	evidence := fmt.Sprintf("steer-mode: identified %d key concepts, %d context snippets, %d-dim latent computation with %d attention heads, retrieval_score=%.2f, confidence=%.2f",
-		len(concepts), len(contextDocs), len(trace), 12, retrievalScore, confidence)
-
-	return &latentpb.LatentReply{
-		FinalAnswer:  answer,
-		Confidence:   float32(confidence),
-		Trace:        trace,
-		EvidenceNote: evidence,
-	}, contextDocs, hasExplicit, retrievalScore, nil
+	reply, err := s.runLatentMode(ctx, cleanQuery, contextDocs, panel, profile, 0, concepts, retrievalScore, hasExplicit)
+	return reply, contextDocs, hasExplicit, retrievalScore, err
 }
 
 // reasonContinuousCoT performs continuous chain-of-thought reasoning in latent space
 func (s *latentReasonerService) reasonContinuousCoT(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
 	maxSteps := req.MaxSteps
 	if maxSteps <= 0 {
-		maxSteps = 5 // Default reasoning steps
+		maxSteps = 5
 	}
-
-	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
-	// Simulate deep transformer reasoning with multiple layers
-	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
-
-	// Fetch Warp-Core context if no explicit context provided
-	var contextDocs []string
-	var retrievalScore float64
-	if hasExplicit {
-		contextDocs = explicitContextDocs
-	} else {
-		// Retrieve from Warp-Core (more docs for complex reasoning)
-		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 7)
-		if err == nil && len(retrieved) > 0 {
-			contextDocs = retrieved
-			retrievalScore = score
-		} else {
-			contextDocs = extractContextFromQuery(req.Text)
-		}
+	contextDocs, hasExplicit, retrievalScore := s.collectContexts(ctx, cleanQuery, req.Text, 7, true, panel)
+	profile := latentModeProfile{
+		name:          "ccot",
+		summarySize:   12,
+		planLimit:     24,
+		fallbackSteps: int(maxSteps),
+		computeLayers: int(maxSteps),
 	}
-
-	if len(contextDocs) == 0 && !hasExplicit {
-		webDocs, webScore := s.fetchWebContext(ctx, cleanQuery, defaultWebResearchTopK)
-		if len(webDocs) > 0 {
-			contextDocs = webDocs
-			if webScore > 0 {
-				retrievalScore = webScore
-			}
-		}
-	}
-
-	if len(contextDocs) > 0 {
-		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
-		if len(filtered) > 0 {
-			contextDocs = filtered
-		}
-		if semanticScore > 0 {
-			if retrievalScore > 0 {
-				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
-			} else {
-				retrievalScore = float64(semanticScore)
-			}
-		}
-	}
-
-	trace, _ := latent.ComputeIntensiveReasoning(
-		cleanQuery,
-		contextDocs,
-		768,           // Hidden dimension
-		12,            // Number of attention heads
-		int(maxSteps), // Use maxSteps as number of layers for deep reasoning
-	)
-
-	fallback := generateCCoTAnswer(cleanQuery, int(maxSteps))
-	answer := composeRAGAnswer(cleanQuery, contextDocs, "ccot", fallback, extractKeyConcepts(cleanQuery))
-
-	// Calculate confidence based on retrieval quality
-	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
-
-	evidence := fmt.Sprintf("ccot-mode: %d reasoning steps, %d context snippets, %d-layer transformer, %d attention heads, trace_dim=%d, retrieval_score=%.2f, confidence=%.2f",
-		maxSteps, len(contextDocs), maxSteps, 12, len(trace), retrievalScore, confidence)
-
-	return &latentpb.LatentReply{
-		FinalAnswer:  answer,
-		Confidence:   float32(confidence),
-		Trace:        trace,
-		EvidenceNote: evidence,
-	}, contextDocs, hasExplicit, retrievalScore, nil
+	concepts := extractKeyConcepts(cleanQuery)
+	reply, err := s.runLatentMode(ctx, cleanQuery, contextDocs, panel, profile, int(maxSteps), concepts, retrievalScore, hasExplicit)
+	return reply, contextDocs, hasExplicit, retrievalScore, err
 }
 
 // reasonCoconut implements Meta's Coconut-style latent reasoning
 func (s *latentReasonerService) reasonCoconut(ctx context.Context, req *latentpb.LatentRequest, panel *latent.LatentPanel, cleanQuery string) (*latentpb.LatentReply, []string, bool, float64, error) {
-	// ========== CPU-INTENSIVE LATENT COMPUTING ==========
-	// Coconut: balanced latent reasoning with moderate depth
-	explicitContextDocs, hasExplicit := parseExplicitContext(req.Text)
-
-	// Fetch Warp-Core context if no explicit context provided
-	var contextDocs []string
-	var retrievalScore float64
-	if hasExplicit {
-		contextDocs = explicitContextDocs
-	} else {
-		// Retrieve from Warp-Core (balanced: 5-6 docs)
-		retrieved, score, err := s.retrieveContext(ctx, cleanQuery, 6)
-		if err == nil && len(retrieved) > 0 {
-			contextDocs = retrieved
-			retrievalScore = score
-		} else {
-			contextDocs = extractContextFromQuery(req.Text)
-		}
-	}
-
-	if len(contextDocs) > 0 {
-		filtered, semanticScore := s.rankContexts(cleanQuery, contextDocs, panel, !hasExplicit)
-		if len(filtered) > 0 {
-			contextDocs = filtered
-		}
-		if semanticScore > 0 {
-			if retrievalScore > 0 {
-				retrievalScore = (retrievalScore + float64(semanticScore)) / 2
-			} else {
-				retrievalScore = float64(semanticScore)
-			}
-		}
-	}
-
-	trace, _ := latent.ComputeIntensiveReasoning(
-		cleanQuery,
-		contextDocs,
-		768, // Hidden dimension
-		12,  // Number of attention heads
-		4,   // Balanced number of layers for Coconut
-	)
-
-	// Meta Coconut: balanced reasoning with continuous thought
+	contextDocs, hasExplicit, retrievalScore := s.collectContexts(ctx, cleanQuery, req.Text, 6, true, panel)
 	maxSteps := req.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = 10
 	}
-
-	fallback := generateCoconutAnswer(cleanQuery, trace, int(maxSteps))
-	answer := composeRAGAnswer(cleanQuery, contextDocs, "coconut", fallback, extractKeyConcepts(cleanQuery))
-
-	// Calculate confidence based on retrieval quality
-	confidence := s.computeConfidence(len(contextDocs), retrievalScore, trace, hasExplicit)
-
-	evidence := fmt.Sprintf("coconut-mode: %d latent iterations, %d context snippets, %d-layer transformer, %d attention heads, continuous_thought=true, trace_dim=%d, retrieval_score=%.2f, confidence=%.2f",
-		maxSteps, len(contextDocs), 4, 12, len(trace), retrievalScore, confidence)
-
-	return &latentpb.LatentReply{
-		FinalAnswer:  answer,
-		Confidence:   float32(confidence),
-		Trace:        trace,
-		EvidenceNote: evidence,
-	}, contextDocs, hasExplicit, retrievalScore, nil
+	profile := latentModeProfile{
+		name:          "coconut",
+		summarySize:   8,
+		planLimit:     16,
+		fallbackSteps: int(maxSteps),
+		computeLayers: 4,
+	}
+	concepts := extractKeyConcepts(cleanQuery)
+	reply, err := s.runLatentMode(ctx, cleanQuery, contextDocs, panel, profile, int(maxSteps), concepts, retrievalScore, hasExplicit)
+	return reply, contextDocs, hasExplicit, retrievalScore, err
 }
 
 // Helper functions

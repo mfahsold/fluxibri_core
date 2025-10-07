@@ -1899,7 +1899,8 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 	for _, p := range procs {
 		stopProcess(p)
 		if p != nil && p.cmd != nil && pidAlive(p.cmd.Process.Pid) {
-			cleanupFailed = true		}
+			cleanupFailed = true
+		}
 	}
 	if redisWasContainer {
 		fmt.Printf("Stopping redis container '%s' … ", redisContainerName)

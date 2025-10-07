@@ -47,6 +47,13 @@ type Config struct {
 	YIndexMaxErr int
 	YIndexWindow int
 
+	// PQ configuration
+	PQEnabled       bool    // WARP_PQ_ENABLED: Enable Product Quantization stage (default: false)
+	PQSubspaces     int     // WARP_PQ_M: Number of PQ subspaces (default: 8)
+	PQCentroids     int     // WARP_PQ_K: Centroids per subspace (default: 256)
+	PQUseRotation   bool    // WARP_PQ_OPQ: Enable OPQ rotation (default: false)
+	ANNRecallTarget float64 // WARP_ANN_RECALL_TARGET: Desired Recall@K baseline for ANN tuning (default: 0.95)
+
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive/exact (default: ycbr)
 	// Exact refinement overrides
@@ -102,6 +109,11 @@ func DefaultConfig() *Config {
 		YIndexMode:                 "",
 		YIndexMaxErr:               defaultYIndexMaxError,
 		YIndexWindow:               defaultYIndexWindow,
+		PQEnabled:                  false,
+		PQSubspaces:                8,
+		PQCentroids:                256,
+		PQUseRotation:              false,
+		ANNRecallTarget:            0.95,
 		RefinerMode:                "ycbr",
 		ExactCandidateCutoff:       defaultExactCandidateCutoff,
 		ExactKThreshold:            defaultExactKThreshold,
@@ -196,6 +208,26 @@ func LoadConfig() *Config {
 	cfg.ExactKThreshold = getConfigInt("WARP_EXACT_MAX_K", cfg.ExactKThreshold)
 	if cfg.ExactKThreshold <= 0 {
 		cfg.ExactKThreshold = defaultExactKThreshold
+	}
+
+	// PQ configuration (depends on refined mode)
+	cfg.PQEnabled = getConfigBool("WARP_PQ_ENABLED", cfg.PQEnabled)
+	if !viper.IsSet("WARP_PQ_ENABLED") && cfg.RefinerMode == "pq" {
+		// Preserve legacy behaviour: enable PQ automatically when refiner mode is pq
+		cfg.PQEnabled = true
+	}
+	cfg.PQSubspaces = getConfigInt("WARP_PQ_M", cfg.PQSubspaces)
+	if cfg.PQSubspaces <= 0 {
+		cfg.PQSubspaces = 8
+	}
+	cfg.PQCentroids = getConfigInt("WARP_PQ_K", cfg.PQCentroids)
+	if cfg.PQCentroids <= 0 {
+		cfg.PQCentroids = 256
+	}
+	cfg.PQUseRotation = getConfigBool("WARP_PQ_OPQ", cfg.PQUseRotation)
+	cfg.ANNRecallTarget = getConfigFloat("WARP_ANN_RECALL_TARGET", cfg.ANNRecallTarget)
+	if cfg.ANNRecallTarget <= 0 {
+		cfg.ANNRecallTarget = 0.95
 	}
 
 	// Energy

@@ -1,7 +1,7 @@
 ---
 title: "Copilot & AI Agent Instructions"
 summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-10-03
+updated: 2025-10-07
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri

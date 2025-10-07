@@ -335,6 +335,15 @@ func (r *Reasoner) Disable() {
 	logging.Logger.Sugar().Info("Latent reasoner disabled")
 }
 
+// SetDefaultGain updates the default steering gain applied when no advice overrides it.
+func (r *Reasoner) SetDefaultGain(gain float32) {
+	if gain <= 0 {
+		return
+	}
+	r.defaultGain = gain
+	logging.Logger.Sugar().Infow("Latent reasoner default gain updated", "gain", gain)
+}
+
 // IsEnabled returns whether the latent reasoner is enabled
 func (r *Reasoner) IsEnabled() bool {
 	return r.isEnabled

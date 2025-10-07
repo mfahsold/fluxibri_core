@@ -37,6 +37,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -52,17 +53,18 @@ import (
 
 // job represents a generation task to be processed by a worker.
 type job struct {
-	JobID         string   `json:"job_id"`
-	Prompt        string   `json:"prompt"`
-	Timeout       int      `json:"timeout"`
-	PreferBackend string   `json:"prefer_backend,omitempty"`
-	Role          string   `json:"role,omitempty"`
-	Attempts      int      `json:"attempts,omitempty"`
-	Temperature   float32  `json:"temperature,omitempty"`
-	Adapters      []string `json:"adapters,omitempty"`
-	Queue         string   `json:"queue,omitempty"`
-	ClientID      string   `json:"client_id,omitempty"`
-	MaxTokens     int      `json:"max_tokens,omitempty"`
+	JobID         string                   `json:"job_id"`
+	Prompt        string                   `json:"prompt"`
+	Timeout       int                      `json:"timeout"`
+	PreferBackend string                   `json:"prefer_backend,omitempty"`
+	Role          string                   `json:"role,omitempty"`
+	Attempts      int                      `json:"attempts,omitempty"`
+	Temperature   float32                  `json:"temperature,omitempty"`
+	Adapters      []string                 `json:"adapters,omitempty"`
+	Queue         string                   `json:"queue,omitempty"`
+	ClientID      string                   `json:"client_id,omitempty"`
+	MaxTokens     int                      `json:"max_tokens,omitempty"`
+	LatentAdvice  *workerutil.LatentAdvice `json:"latent_advice,omitempty"`
 }
 
 // jobResult is the payload returned by a worker.
@@ -367,6 +369,27 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		logging.Logger.Sugar().Infof("Successfully connected to latent reasoner service at %s", latentAddr)
 	}
 
+	hiddenSize := viper.GetInt("LATENT_HIDDEN_SIZE")
+	if hiddenSize <= 0 {
+		hiddenSize = 4096
+	}
+	maxLayers := viper.GetInt("LATENT_MAX_LAYERS")
+	if maxLayers <= 0 {
+		maxLayers = 32
+	}
+	s.localReasoner = NewReasoner(hiddenSize, maxLayers)
+	if gain := float32(viper.GetFloat64("LATENT_DEFAULT_GAIN")); gain > 0 {
+		s.localReasoner.SetDefaultGain(gain)
+	}
+	if vecPath := strings.TrimSpace(viper.GetString("LATENT_STEERING_VECTOR")); vecPath != "" {
+		if err := s.localReasoner.LoadSteeringVectorFromFile(vecPath); err != nil {
+			logging.Logger.Sugar().Warnw("failed to load latent steering vector",
+				"path", vecPath,
+				"error", err,
+			)
+		}
+	}
+
 	s.webResearchTier = "balanced"
 	if config.WebResearchEnabled() {
 		opts := config.WebResearchOptions()
@@ -424,43 +447,115 @@ func (s *Server) Close() {
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
-	// This is a simplified implementation for the test.
-	// A real implementation would involve more complex logic.
 	if s.RDB == nil {
-		return nil, status.Error(codes.Internal, "Redis client not initialized")
+		return nil, status.Error(codes.Internal, "redis client not initialized")
 	}
+
+	sessionID := strings.TrimSpace(req.GetSessionId())
+	if sessionID == "" {
+		sessionID = uuid.NewString()
+	}
+
+	rawQuery := strings.TrimSpace(req.GetQueryText())
+	if rawQuery == "" {
+		return nil, status.Error(codes.InvalidArgument, "query_text empty")
+	}
+
+	preparedQuery, plan := s.preprocessPrompt(ctx, rawQuery, "")
+
+	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, nil)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("document retrieval failed",
+			"query", preparedQuery,
+			"error", err,
+		)
+	}
+
+	if strings.TrimSpace(viper.GetString("RERANK_ENABLE")) == "1" && len(docs) > 1 {
+		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
+		docs = s.rerankDocs(ctx, provider, preparedQuery, docs)
+	}
+
+	complexity := evaluateQueryComplexity(preparedQuery, len(docs))
+	useLatent, latentReason := s.shouldUseLatentReasoning(preparedQuery, len(docs))
+
+	var (
+		latentReply  *latentpb.LatentReply
+		latentAdvice *workerutil.LatentAdvice
+		guidance     string
+	)
+
+	if useLatent && s.LatentReasoner != nil {
+		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("latent reasoning failed",
+				"query", preparedQuery,
+				"error", err,
+			)
+			useLatent = false
+		} else if latentReply != nil {
+			if summary := strings.TrimSpace(latentReply.GetFinalAnswer()); summary != "" {
+				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
+			}
+			if s.localReasoner != nil {
+				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs)); err == nil {
+					vec := make([]float32, len(advice.Vec))
+					copy(vec, advice.Vec)
+					if trace := latentReply.GetTrace(); len(trace) == len(vec) {
+						copy(vec, trace)
+					}
+					latentAdvice = &workerutil.LatentAdvice{
+						LayerStart: advice.LayerStart,
+						LayerEnd:   advice.LayerEnd,
+						Gain:       advice.Gain,
+						Vector:     vec,
+					}
+				}
+			}
+		}
+	}
+
+	prompt := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{
+		Plan:     plan,
+		Guidance: guidance,
+	})
 
 	jobID := generateID()
-	prompt := s.assemblePrompt(ctx, req.GetQueryText(), true, PromptOptions{})
-
-	j := job{
-		JobID:   jobID,
-		Prompt:  prompt,
-		Timeout: int(s.JobTimeout.Seconds()),
-	}
-
-	node := s.SelectWorker("small", "")
-	_, err := s.enqueueJob(ctx, j, node)
+	cascadeRes, err := s.executeWorkerCascade(
+		ctx,
+		jobID,
+		preparedQuery,
+		prompt,
+		complexity,
+		"",
+		"",
+		0,
+		nil,
+		latentAdvice,
+	)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+		return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
 	}
 
-	result, err := s.awaitJobResult(ctx, jobID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to await job result: %v", err)
+	answer := strings.TrimSpace(cascadeRes.AnswerText)
+	if answer == "" {
+		answer = "I'm sorry, I was unable to derive an answer from the available context."
 	}
 
-	var jobRes jobResult
-	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
-	}
+	logging.Logger.Sugar().Infow("query answered",
+		"session_id", sessionID,
+		"complexity", complexity.String(),
+		"use_latent", useLatent,
+		"latent_reason", latentReason,
+		"confidence", cascadeRes.Confidence,
+	)
 
-	docs, _, _, _ := s.retrieveDocumentsWithLatent(ctx, req.GetQueryText(), ctxTopK(), true, nil)
+	s.selfVerify(sessionID, answer, "", complexity.String())
 
 	return &pb.QueryResponse{
-		AnswerText:    jobRes.Output,
+		AnswerText:    answer,
 		RetrievedDocs: docs,
-		SessionId:     req.GetSessionId(),
+		SessionId:     sessionID,
 	}, nil
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -35,6 +36,7 @@ func (s *Server) executeWorkerCascade(
 	clientID string,
 	temperature float32,
 	adapters []string,
+	advice *workerutil.LatentAdvice,
 ) (*CascadeResult, error) {
 
 	startTime := time.Now()
@@ -50,6 +52,7 @@ func (s *Server) executeWorkerCascade(
 		"backend", backend,
 		"client_id", clientID,
 		"temperature", temperature,
+		"latent_advice", advice != nil,
 		"max_cascade_duration_estimate", estimateCascadeDuration(complexity),
 		"query_length", len(preparedQuery),
 	)
@@ -94,6 +97,7 @@ func (s *Server) executeWorkerCascade(
 			MaxTokens:     config.DefaultMaxTokens(),
 			Temperature:   temperature,
 			Adapters:      adapters,
+			LatentAdvice:  advice,
 		}
 
 		// Add partial context from previous attempt if escalating
