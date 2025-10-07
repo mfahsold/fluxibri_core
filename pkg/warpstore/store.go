@@ -1297,9 +1297,7 @@ func (s *Store) decodeResidualsAndScore(
 	}
 
 	seen := make(map[int]struct{}, len(ids))
-	scored := make([]fusedCandidate, 0, len(ids))
-	var missingErr error
-
+	dedup := make([]int, 0, len(ids))
 	for _, id := range ids {
 		if id < 0 || id >= len(s.indexY) {
 			continue
@@ -1308,23 +1306,32 @@ func (s *Store) decodeResidualsAndScore(
 			continue
 		}
 		seen[id] = struct{}{}
+		dedup = append(dedup, id)
+	}
 
-		dy := float64(s.indexY[id] - yq)
-		d2 := dy * dy
-		if residual, ok := pairs[id]; ok {
-			if useCb {
-				dcb := float64(residual[0] - cbq)
-				d2 += dcb * dcb
-			}
-			if useCr {
-				dcr := float64(residual[1] - crq)
-				d2 += dcr * dcr
-			}
-		} else if fetchErr == nil && missingErr == nil {
-			missingErr = fmt.Errorf("warpstore: gpu residual missing for id %d", id)
-		}
+	if len(dedup) == 0 {
+		return pairs, nil, fetchErr
+	}
 
-		scored = append(scored, fusedCandidate{id: id, distance: d2})
+	distances, missing := query.ComputeDistances(query.DistanceConfig{
+		QueryY:       yq,
+		QueryCb:      cbq,
+		QueryCr:      crq,
+		CandidateIDs: dedup,
+		IndexY:       s.indexY,
+		CbCrPairs:    pairs,
+		UseCb:        useCb,
+		UseCr:        useCr,
+	})
+
+	scored := make([]fusedCandidate, 0, len(distances))
+	for _, d := range distances {
+		scored = append(scored, fusedCandidate{id: d.ID, distance: d.Distance})
+	}
+
+	var missingErr error
+	if len(missing) > 0 {
+		missingErr = fmt.Errorf("warpstore: gpu residual missing for %d candidates (first id %d)", len(missing), missing[0])
 	}
 
 	return pairs, scored, errors.Join(fetchErr, missingErr)

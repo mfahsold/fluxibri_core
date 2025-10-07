@@ -25,8 +25,9 @@ func (d *DummyService) Generate(_ context.Context, _ string, _ llm_service.Gener
 	return nil
 }
 
-func (d *DummyService) Embed(string) ([]float64, error) { return []float64{0}, nil }
-func (d *DummyService) Close() error                    { return nil }
+func (d *DummyService) Embed(string) ([]float64, error)           { return []float64{0}, nil }
+func (d *DummyService) Close() error                              { return nil }
+func (d *DummyService) GetLastMetrics() *llm_service.TokenMetrics { return nil }
 
 // NewDummy provides an llm_service.Service implementation for tests.
 // Each call returns a distinct instance so round-robin tests work reliably.

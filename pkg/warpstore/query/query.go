@@ -131,58 +131,28 @@ func (r *Refiner) RefineYCbCr(
 		return nil, core.WrapError(core.ErrInvalidK, "k must be positive")
 	}
 
-	type pair struct {
-		id   int
-		dist float64
-	}
+	results, _ := ComputeDistances(DistanceConfig{
+		QueryY:       queryY,
+		QueryCb:      queryCb,
+		QueryCr:      queryCr,
+		CandidateIDs: candidateIDs,
+		IndexY:       indexY,
+		CbCrPairs:    cbcrPairs,
+		UseCb:        useCb,
+		UseCr:        useCr,
+	})
 
-	scored := make([]pair, 0, len(candidateIDs))
-	for _, id := range candidateIDs {
-		if id < 0 || id >= len(indexY) {
-			continue
-		}
-
-		// Y distance
-		dy := indexY[id] - queryY
-		d2 := float64(dy * dy)
-
-		// Add Cb/Cr distance if available
-		if (useCb || useCr) && cbcrPairs != nil {
-			pairCbCr, ok := cbcrPairs[id]
-			if ok {
-				if useCb {
-					dcb := pairCbCr[0] - queryCb
-					d2 += float64(dcb * dcb)
-				}
-				if useCr {
-					dcr := pairCbCr[1] - queryCr
-					d2 += float64(dcr * dcr)
-				}
-			}
-		}
-
-		scored = append(scored, pair{id: id, dist: d2})
-	}
-
-	if len(scored) == 0 {
+	if len(results) == 0 {
 		return nil, core.WrapError(core.ErrNoCandidates, "all candidates invalid")
 	}
 
-	// Sort by distance
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].dist == scored[j].dist {
-			return scored[i].id < scored[j].id
-		}
-		return scored[i].dist < scored[j].dist
-	})
-
 	// Return top-k
-	if k > len(scored) {
-		k = len(scored)
+	if k > len(results) {
+		k = len(results)
 	}
 	result := make([]int, k)
 	for i := 0; i < k; i++ {
-		result[i] = scored[i].id
+		result[i] = results[i].ID
 	}
 	return result, nil
 }
