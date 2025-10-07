@@ -105,6 +105,11 @@ func RunE() error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
+	if err := config.LoadAndSetBackendConfig(); err != nil {
+		// For now, we'll log this as a warning instead of a fatal error
+		// to allow the system to function without a backend config.
+		logging.Logger.Sugar().Warnf("failed to load backend registry: %v", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

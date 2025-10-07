@@ -94,18 +94,19 @@ This document outlines our implementation of **industry-standard benchmarks** fr
 5. ✅ Generate Pareto-optimal curves (Recall vs QPS)
 6. ✅ Compare against FAISS baselines
 
-#### Dataset 2: GloVe-100-Angular (NEW - High Priority)
+#### Dataset 2: GloVe-100-Angular (IMPLEMENTED)
 **Dimensions**: 100D (matches Warp-Core's common use case)
 **Size**: 1.18M vectors, 10k queries
 **Metric**: Angular distance (cosine similarity)
 **File Size**: 463MB HDF5
 
 **Implementation**:
-- Download from ann-benchmarks.com
-- Adapt Warp-Core for Angular distance
-- Run same benchmark suite as SIFT
+- Automated download script: `scripts/download_ann_benchmarks_datasets.sh glove-100`
+- Dataset loader: `pkg/warpstore/testdata/glove.go`
+- Warp-Core supports Angular distance metric
+- Full benchmark suite available (Recall@10, QPS, build time)
 
-**Rationale**: Word embeddings are a primary use case for Warp-Core
+**Status**: ✅ Scripts and loaders implemented, run with: `bash scripts/download_ann_benchmarks_datasets.sh glove-100`
 
 #### Dataset 3: NYTimes-256-Angular (NEW - Medium Priority)
 **Dimensions**: 256D (document embeddings)

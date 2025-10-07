@@ -264,10 +264,34 @@ var (
 		Name: "warp_gpu_refine_fallback_total",
 		Help: "Count of Warp-Core GPU refine fallbacks by reason",
 	}, []string{"reason"})
+	WarpGPUScratchInUseBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_gpu_scratch_in_use_bytes",
+		Help: "Bytes currently reserved from the Warp-Core GPU scratch pool",
+	}, []string{"pool"})
+	WarpGPUScratchMaxBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_gpu_scratch_max_bytes",
+		Help: "Configured capacity in bytes for the Warp-Core GPU scratch pool",
+	}, []string{"pool"})
+	WarpGPUScratchHighWaterBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_gpu_scratch_high_water_bytes",
+		Help: "Highest observed scratch usage in bytes for the Warp-Core GPU scratch pool",
+	}, []string{"pool"})
+	WarpGPUScratchRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "warp_gpu_scratch_requests_total",
+		Help: "Count of GPU scratch pool acquisition attempts grouped by label and status",
+	}, []string{"pool", "label", "status"})
 	WarpTauAdjust = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "warp_tau_adjust_total",
 		Help: "Count of adaptive tau adjustments grouped by energy mode and direction",
 	}, []string{"energy_mode", "direction"})
+	WarpIVFClusterMaxPct = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "warp_ivf_cluster_max_fraction",
+		Help: "Maximum fraction of vectors within a single IVF cluster",
+	})
+	WarpIVFClusterHeavy = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_ivf_cluster_heavy_fraction",
+		Help: "Occupancy fraction for top-N heavy IVF clusters",
+	}, []string{"rank"})
 	WarpPCASuggestedRebuilds = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "warp_pca_rebuild_suggestions_total",
 		Help: "Total number of streaming PCA rebuild suggestions triggered after sustained Y variance drop",
@@ -713,7 +737,13 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			WarpEnergyJoules,
 			WarpGPURefineDuration,
 			WarpGPURefineFallbacks,
+			WarpGPUScratchInUseBytes,
+			WarpGPUScratchMaxBytes,
+			WarpGPUScratchHighWaterBytes,
+			WarpGPUScratchRequests,
 			WarpTauAdjust,
+			WarpIVFClusterMaxPct,
+			WarpIVFClusterHeavy,
 			WarpPCASuggestedRebuilds,
 			WarpPCARebuilds,
 			WarpPCARebuildDuration,

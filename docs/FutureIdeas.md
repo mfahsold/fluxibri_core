@@ -209,8 +209,7 @@ Takeaway: Aligning kiosk behaviour with real surplus windows keeps the experienc
 
 ## Efficient and robust Go code
 
-- **Profile-guided optimization (PGO)** improves runtime. Go 1.22 notes that most programs see 2–14% faster execution when PGO is enabled.
-- **Closer GC metadata** in Go 1.22 reduces memory overhead by about 1% and speeds up programs 1–3%.
+
 - **Upgrade CGO builds to Go 1.22+** for improved `-trimpath` handling across architectures, simplifying Raspberry Pi setups.
 - **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures [^1] [^2]
 - **Swiss Table maps** debuted in Go 1.24 for faster map operations [^3]. ByteSizeGo explains the benefits [^4] and DoltHub details its early adoption [^5]. The Go team measured up to 60% faster map operations and a ~1.5% CPU time gain overall [^6].

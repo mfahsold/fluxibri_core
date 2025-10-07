@@ -16,7 +16,7 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 
 1. **Ingest.** Vectors traverse the store’s insert path (`store.go`): streaming PCA updates (`streaming_pca.go`), online PQ/AVQ encoders (`online_pq.go`, `avq.go`), and Memvid persistence (`residual_video.go`, `pkg/memvid`). Y components stay hot in RAM, residuals are flushed to video shards.
 2. **Coarse search.** Queries are projected to Y, then searched against the adaptive learned/IVF index (`pkg/warpstore/index/learned.go`, `pkg/warpstore/index/ivf`). Candidate expansion honours `WARP_CANDIDATE_MULTIPLIER` so refinement has enough headroom.
-3. **Decision gate.** Energy profiles (`pkg/warpstore/energy`) steer tau and GPU usage. `Store.shouldUseGPU` checks the active profile before scheduling nvJPEG/AVX paths. Load-aware throttling (NVML feedback, latency budgets) is tracked as future work; until then profiles are toggled explicitly by callers.
+3. **Decision gate.** Energy profiles (`pkg/warpstore/energy`) now combine static mode settings with live NVML telemetry and host load. `Store.shouldUseGPU` samples GPU utilisation, power draw, and the 1 min load average before deciding whether to launch nvJPEG/AVX refinements. Concurrency limits (`WARP_GPU_MAX_INFLIGHT`) guard against GPU thrash, and Honey Badger / NVML can override the signals via `Store.UpdateEnergySignals`.
    - Y-only responses (`RefinerMode=ycbr`, `refine=false`), or
    - Hybrid refinement (PQ → AVQ → GPU/Exact) when the energy/time budget allows.
 4. **Refinement.** GPU paths call `Store.RefineGPU` (nvJPEG + cuFFT) while CPU fallbacks use PQ/AVQ fast scan or raw-vector reranking (`WARP_EXACT_MAX_*`). Results feed back into panel builders and prompt routers.
@@ -33,9 +33,10 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 
 ## 4. GPU Resource Management
 
-- **Current state.** Each Faiss GPU index still instantiates its own `StandardGpuResources`, which allocates a ~1 GiB scratch arena. nvJPEG decode workers allocate buffers on demand. On busy GPUs this can trigger cudaMalloc churn or OOMs when multiple services compete for memory.
-- **Planned improvements.** The backlog tracks a shared GPU workspace with a configurable `WARP_GPU_SCRATCH_MB` cap so the retriever, Memvid decoder, and HNSW pilot can reuse buffers. Until that lands, size GPUs with at least 2 GiB headroom over the LLM footprint.
-- **Telemetry TODO.** Once the shared pool ships, expose `warp_gpu_scratch_in_use_bytes`/`max_bytes` and wire alarms into Honey Badger dashboards. For now, use `nvidia-smi --query-compute-apps=pid,name,gpu_memory_usage` to spot fragmentation.
+- **Shared scratch pool.** `WARP_GPU_SCRATCH_MB` provisions a global GPU workspace that all Warp-Core GPU stages share. `WARP_GPU_SCRATCH_PER_OP_MB` optionally pins per-query reservations; otherwise the pool auto-scales by in-flight concurrency. Acquisition failures surface as `gpu_scratch_exhausted` fallbacks so queries gracefully retry on the CPU path.
+- **Load-aware gating.** The Warp-Core retriever now runs an optional NVML sampler (`WARP_GPU_SIGNALS_ENABLED=1`) that updates `Store.shouldUseGPU` every 2 s (`WARP_GPU_SIGNALS_INTERVAL`). Signals remain valid for `WARP_GPU_SIGNAL_TTL` (default 5 s); stale telemetry falls back to the static profile. System load is derived from `/proc/loadavg` and normalised by CPU count. The maximum number of concurrent GPU refinements is capped via `WARP_GPU_MAX_INFLIGHT`.
+- **Cluster skew detection.** Quantised Y-index builds compute heavy-cluster summaries, emit warnings when any IVF list exceeds `WARP_IVF_CLUSTER_ALERT_PCT` (default 5 %), and take the top `WARP_IVF_CLUSTER_ALERT_TOP` clusters into Prometheus gauges (`warp_ivf_cluster_max_fraction`, `warp_ivf_cluster_heavy_fraction{rank}`) for dashboards.
+- **Telemetry.** Prometheus gauges `warp_gpu_scratch_in_use_bytes`, `warp_gpu_scratch_high_water_bytes`, and `warp_gpu_scratch_max_bytes` report live usage. `warp_gpu_scratch_requests_total{status}` separates successful reservations from capacity denials so dashboards can trigger alerts before CUDA allocators thrash.
 
 ## 5. Duplicate Mitigation
 
@@ -46,7 +47,7 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 ## 6. Recall ↔ Latency Governance
 
 - **Targets.** Default SLO: Recall@10 ≥ 0.85 with P90 latency ≤ 200 ms in balanced mode—track these per environment.
-- **Budget controller (planned).** Today, energy profiles alone gate GPU usage; NVML-driven load tuning and latency-aware adjustments are still outstanding. Honey Badger and Memvid already expose NVML samplers (`pkg/honeybadger/sensor`, `pkg/memvid/energy_monitor.go`) that the controller will ingest.
+- **Budget controller.** `shouldUseGPU` now considers live GPU kernel utilisation, power draw, normalised system load, and the configured concurrency ceiling (`WARP_GPU_MAX_INFLIGHT`). Honey Badger can override or enrich the signals by calling `Store.UpdateEnergySignals` with its own telemetry feed.
 - **Confidence heuristics (planned).** Δ-distance triggers for forced refinement are under design and will rely on ANN harness percentiles once implemented.
 - **Validation.** Use `tests/annharness` and `tests/warp_recall_test.go` to sweep parameter sets; log baselines in `docs/technical/performance/Warp_Core_Vector_Index_Analysis_2025-10-04.md`.
 
@@ -63,8 +64,8 @@ Fluxibri’s Warp-Core combines prompt-local context management with a latent-sp
 | --- | --- | --- |
 | Streaming PCA + Memvid encode | ✅ | Landed in Phases 1–3; see `pkg/warpstore/streaming_pca.go`, `pkg/memvid` |
 | PQ/AVQ refinement & raw rerank | ✅ | `pkg/warpstore/online_pq.go`, `pkg/warpstore/refine_strategy.go`, `WARP_EXACT_MAX_*` |
-| QoS governor with NVML | 🟡 | Energy profiles drive `Store.shouldUseGPU`; NVML feedback loop remains a follow-up |
-| GPU scratch pool (`WARP_GPU_SCRATCH_MB`) | ⛔ | Planned shared workspace + metrics (backlog follow-up) |
+| QoS governor with NVML | ✅ | NVML sampler + system load metrics gate `Store.shouldUseGPU` and honour `WARP_GPU_MAX_INFLIGHT` |
+| GPU scratch pool (`WARP_GPU_SCRATCH_MB`) | ✅ | Shared workspace with Prometheus telemetry (`warp_gpu_scratch_*`), auto-sizes per in-flight cap |
 | HNSW front-end integration | 🟡 | Prototype merger in `pkg/warpstore/index/graph/frontend.go`; production rollout needs recall sweep |
 | Duplicate analytics | 🟡 | Guardrails + metrics pending; integration tests prevent duplicate ID regressions |
 | Adaptive confidence thresholds | ⛔ | Not yet implemented; relies on future ANN harness calibration |

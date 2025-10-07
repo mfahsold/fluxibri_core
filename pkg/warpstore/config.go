@@ -57,9 +57,14 @@ type Config struct {
 	Energy energy.Profile // Derived from ENERGY_MODE (default: balanced)
 
 	// Video decode preferences
-	ForceCPUDecode     bool   // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
-	PreferredGPUDecode string // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
-	GPUProfile         string // WARP_GPU_PROFILE: pre-defined GPU profile (e.g. adreno)
+	ForceCPUDecode     bool    // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
+	PreferredGPUDecode string  // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
+	GPUProfile         string  // WARP_GPU_PROFILE: pre-defined GPU profile (e.g. adreno)
+	GPUMaxInFlight     int     // WARP_GPU_MAX_INFLIGHT: maximum concurrent GPU refinements (0 = unlimited, default: 4)
+	GPUScratchMB       int     // WARP_GPU_SCRATCH_MB: total GPU scratch workspace in MB (0 = disabled, default: 1024)
+	GPUScratchPerOpMB  int     // WARP_GPU_SCRATCH_PER_OP_MB: per-operation scratch reservation (0 = auto)
+	IVFClusterAlertPct float64 // WARP_IVF_CLUSTER_ALERT_PCT: fraction threshold for heavy IVF clusters (default: 0.05)
+	IVFClusterAlertTop int     // WARP_IVF_CLUSTER_ALERT_TOP: number of heavy clusters to expose (default: 3)
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
@@ -100,6 +105,11 @@ func DefaultConfig() *Config {
 		ForceCPUDecode:             false,
 		PreferredGPUDecode:         "",
 		GPUProfile:                 "",
+		GPUMaxInFlight:             4,
+		GPUScratchMB:               1024,
+		GPUScratchPerOpMB:          0,
+		IVFClusterAlertPct:         0.05,
+		IVFClusterAlertTop:         3,
 		ThreeStageM1:               3.5, // Balanced default
 		ThreeStageM2:               2.0, // Balanced default
 		AutoRebuildEnabled:         false,
@@ -195,6 +205,20 @@ func LoadConfig() *Config {
 	cfg.ForceCPUDecode = getConfigBool("WARP_FORCE_CPU_DECODE", cfg.ForceCPUDecode)
 	cfg.PreferredGPUDecode = strings.ToLower(getConfigString("WARP_GPU_DECODER", cfg.PreferredGPUDecode))
 	cfg.GPUProfile = strings.ToLower(getConfigString("WARP_GPU_PROFILE", cfg.GPUProfile))
+	cfg.GPUMaxInFlight = getConfigInt("WARP_GPU_MAX_INFLIGHT", cfg.GPUMaxInFlight)
+	if cfg.GPUMaxInFlight < 0 {
+		cfg.GPUMaxInFlight = 0
+	}
+	cfg.GPUScratchMB = getConfigInt("WARP_GPU_SCRATCH_MB", cfg.GPUScratchMB)
+	if cfg.GPUScratchMB < 0 {
+		cfg.GPUScratchMB = 0
+	}
+	cfg.GPUScratchPerOpMB = getConfigInt("WARP_GPU_SCRATCH_PER_OP_MB", cfg.GPUScratchPerOpMB)
+	if cfg.GPUScratchPerOpMB < 0 {
+		cfg.GPUScratchPerOpMB = 0
+	}
+	cfg.IVFClusterAlertPct = getConfigFloat("WARP_IVF_CLUSTER_ALERT_PCT", cfg.IVFClusterAlertPct)
+	cfg.IVFClusterAlertTop = getConfigInt("WARP_IVF_CLUSTER_ALERT_TOP", cfg.IVFClusterAlertTop)
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	cfg.ThreeStageM1 = getConfigFloat("WARP_THREESTAGE_M1", cfg.ThreeStageM1)

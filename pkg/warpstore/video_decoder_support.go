@@ -86,7 +86,7 @@ func (s *Store) availableGPUDecoders() map[string]video.DecodeFunc {
 	if s == nil {
 		return nil
 	}
-	if !s.currentEnergyProfile().ShouldUseGPU(s.gpuEnabled && s.memvidUsed && s.memvid != nil) {
+	if ok, _ := s.shouldUseGPU(); !ok {
 		return nil
 	}
 	if !s.gpuEnabled || !s.memvidUsed || s.memvid == nil {

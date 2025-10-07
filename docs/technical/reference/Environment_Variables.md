@@ -16,7 +16,7 @@ This document provides a complete reference for all environment variables used a
 # Environment Mode
 ENVIRONMENT=development            # development, staging, production
 FLUXIBRI_LOG_LEVEL=info           # debug, info, warn, error
-FLUXIBRI_BACKEND=llama.cpp        # llama.cpp, bitnet
+FLUXIBRI_BACKEND=llama.cpp        # llama.cpp, bitnet, llama-server, onnx, tensorrt, vllm
 
 # Paths
 MODEL_CACHE=/home/user/fluxibri-models
@@ -119,7 +119,7 @@ WARP_Y_INDEX_MAX_ERROR=1024        # Learned index positional error bound (ε). 
 WARP_Y_INDEX_WINDOW=2048           # Learned index base window span before widening (controls scan radius).
 
 # Candidate Pool Configuration (NEW: for recall optimization)
-WARP_CANDIDATE_MULTIPLIER=5        # Base IVF fan-out (performance mode +20%, eco mode -20%)
+WARP_CANDIDATE_MULTIPLIER=5        # Base IVF fan-out (increases candidate set for better recall)
 WARP_CANDIDATE_INFLATE=10          # Candidate inflation factor for hierarchical search (default: 10, was 3)
 
 # Multi-Stage Refinement (NEW: PQ + Vector refinement)
@@ -173,6 +173,9 @@ CUDA_ENABLED=true                  # Enable CUDA GPU acceleration
 CUDA_VISIBLE_DEVICES=0             # GPU device selection
 CUDA_MEM_POOL_SIZE=1G              # CUDA memory pool size
 CUDA_STREAMS=4                     # Number of CUDA streams
+WARP_GPU_MAX_INFLIGHT=4            # Maximum concurrent GPU refinement tasks (0 = unlimited)
+WARP_GPU_SCRATCH_MB=1024           # Shared GPU scratch workspace capacity (MB)
+WARP_GPU_SCRATCH_PER_OP_MB=0       # Optional per-query reservation (MB); 0 auto-distributes capacity
 
 # Hardware Decoding
 MEMVID_HWACCEL=cuda                # Hardware acceleration (cuda, vulkan, qsv, amf, vaapi)
@@ -287,7 +290,7 @@ WEB_ARCHIVE_DIR=/data/web_archive
 
 ```bash
 # Reranking Provider
-RERANK_PROVIDER=rrf               # overlap, rrf, onnx, llama-server
+WEB_RESEARCH_RERANK_PROVIDER=llama-server  # overlap, rrf, onnx, llama-server
 ```
 
 ### Reciprocal Rank Fusion (RRF)
@@ -506,13 +509,13 @@ TLS_CERT_DOMAIN=fluxibri.example.com
 ### Firewall & Ports
 
 ```bash
-# Service Ports (default)
+# Service Ports (examples)
 ORCHESTRATOR_PORT=9000
 RETRIEVER_PORT=9001
 WORKER_MICRO_PORT=9002
 WORKER_SMALL_PORT=9003
 WORKER_BIG_PORT=9004
-VOICE_SERVICE_PORT=9005
+VOICE_SERVICE_PORT=9003
 API_PORT=8100
 ```
 
@@ -672,6 +675,9 @@ FLUXSHARE_PROTOCOL=nfs            # nfs, smb
 NODE_REGISTRY_ENABLED=true
 NODE_REGISTRY_BACKEND=redis
 NODE_DISCOVERY=mdns               # mdns, static
+
+# Hardware Configuration
+HARDWARE_FILE=infra/hardware.yaml # Path to hardware inventory YAML file
 ```
 
 ### Cooperative Operations

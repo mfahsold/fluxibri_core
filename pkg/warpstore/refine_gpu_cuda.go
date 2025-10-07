@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
@@ -40,11 +41,25 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 	if len(ids) == 0 {
 		return nil, true, nil
 	}
-	if !s.shouldUseGPU() {
-		metrics.WarpGPURefineFallbacks.WithLabelValues("energy_mode").Inc()
+	if allow, reason := s.shouldUseGPU(); !allow {
+		if reason == "" {
+			reason = "energy_mode"
+		}
+		metrics.WarpGPURefineFallbacks.WithLabelValues(reason).Inc()
 		out, err := s.Refine(query, ids, k)
 		return out, false, err
 	}
+	var scratchLease *gpuScratchLease
+	if lease, ok := s.acquireGPUScratch("refine_gpu"); !ok {
+		metrics.WarpGPURefineFallbacks.WithLabelValues("gpu_scratch_exhausted").Inc()
+		out, err := s.Refine(query, ids, k)
+		return out, false, err
+	} else if lease != nil {
+		scratchLease = lease
+		defer scratchLease.Release()
+	}
+	atomic.AddInt64(&s.gpuInFlight, 1)
+	defer atomic.AddInt64(&s.gpuInFlight, -1)
 	if s.cbcrLocal == nil && !s.memvidUsed {
 		metrics.WarpGPURefineFallbacks.WithLabelValues("memvid_disabled").Inc()
 		out, err := s.Refine(query, ids, k)
