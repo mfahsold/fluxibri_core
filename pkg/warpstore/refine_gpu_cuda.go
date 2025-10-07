@@ -8,12 +8,14 @@ package warpstore
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/query"
 	"github.com/spf13/viper"
 )
 
@@ -128,32 +130,18 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, nil
 	}
 
-	type pair struct {
-		id int
-		d  float64
-	}
-	scored := make([]pair, 0, len(ids))
-	for _, id := range ids {
-		if id < 0 || id >= len(s.indexY) {
-			continue
-		}
-		dy := float64(s.indexY[id] - yq)
-		d2 := dy * dy
-		if residual, ok := cbcrPairs[id]; ok {
-			if useCb {
-				dcb := float64(residual[0] - cbq)
-				d2 += dcb * dcb
-			}
-			if useCr {
-				dcr := float64(residual[1] - crq)
-				d2 += dcr * dcr
-			}
-		} else if fetchErr == nil {
-			fetchErr = fmt.Errorf("warpstore: gpu residual missing for id %d", id)
-		}
-		scored = append(scored, pair{id: id, d: d2})
-	}
-	if len(scored) == 0 {
+	distances, missing := query.ComputeDistances(query.DistanceConfig{
+		QueryY:       yq,
+		QueryCb:      cbq,
+		QueryCr:      crq,
+		CandidateIDs: ids,
+		IndexY:       s.indexY,
+		CbCrPairs:    cbcrPairs,
+		UseCb:        useCb,
+		UseCr:        useCr,
+	})
+
+	if len(distances) == 0 {
 		metrics.WarpGPURefineFallbacks.WithLabelValues("no_candidates").Inc()
 		out, fallbackErr := s.Refine(query, ids, k)
 		if fallbackErr != nil {
@@ -165,13 +153,28 @@ func (s *Store) RefineGPU(query []float32, ids []int, k int) ([]int, bool, error
 		return out, false, fetchErr
 	}
 
-	sort.Slice(scored, func(i, j int) bool { return scored[i].d < scored[j].d })
-	if k > len(scored) {
-		k = len(scored)
+	if k > len(distances) {
+		k = len(distances)
 	}
 	out := make([]int, k)
 	for i := 0; i < k; i++ {
-		out[i] = scored[i].id
+		out[i] = distances[i].ID
+	}
+
+	var missingErr error
+	if len(missing) > 0 {
+		missingErr = fmt.Errorf("warpstore: gpu residual missing for id %d", missing[0])
+		if len(missing) > 1 {
+			missingErr = fmt.Errorf("warpstore: gpu residual missing for %d candidates (first id %d)", len(missing), missing[0])
+		}
+	}
+
+	if missingErr != nil {
+		if fetchErr != nil {
+			fetchErr = errors.Join(fetchErr, missingErr)
+		} else {
+			fetchErr = missingErr
+		}
 	}
 	return out, true, fetchErr
 }

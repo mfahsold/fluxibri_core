@@ -67,8 +67,9 @@ type stubService struct{}
 func (stubService) Generate(context.Context, string, llmservice.GenerateOptions, func(string) bool) error {
 	return nil
 }
-func (stubService) Embed(string) ([]float64, error) { return nil, nil }
-func (stubService) Close() error                    { return nil }
+func (stubService) Embed(string) ([]float64, error)          { return nil, nil }
+func (stubService) Close() error                             { return nil }
+func (stubService) GetLastMetrics() *llmservice.TokenMetrics { return nil }
 
 func init() {
 	viper.AutomaticEnv()

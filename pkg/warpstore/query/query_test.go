@@ -182,6 +182,104 @@ func TestRefiner_RefineYCbCr_MissingCbCr(t *testing.T) {
 	}
 }
 
+func TestComputeDistancesConsistency(t *testing.T) {
+	r := NewRefiner("ycbcr")
+
+	indexY := []float32{1.0, 2.0, 3.0, 4.5, 5.0}
+	cbcrPairs := map[int][2]float32{
+		0: {0.05, 0.10},
+		1: {0.20, 0.25},
+		2: {0.35, 0.40},
+		3: {0.50, 0.55},
+		4: {0.65, 0.70},
+	}
+	candidateIDs := []int{0, 1, 2, 3, 4}
+
+	queryY := float32(2.6)
+	queryCb := float32(0.3)
+	queryCr := float32(0.33)
+
+	distances, missing := ComputeDistances(DistanceConfig{
+		QueryY:       queryY,
+		QueryCb:      queryCb,
+		QueryCr:      queryCr,
+		CandidateIDs: candidateIDs,
+		IndexY:       indexY,
+		CbCrPairs:    cbcrPairs,
+		UseCb:        true,
+		UseCr:        true,
+	})
+
+	if len(distances) != len(candidateIDs) {
+		t.Fatalf("ComputeDistances returned %d results, want %d", len(distances), len(candidateIDs))
+	}
+	if len(missing) != 0 {
+		t.Fatalf("ComputeDistances reported unexpected missing data: %v", missing)
+	}
+
+	want, err := r.RefineYCbCr(
+		queryY, queryCb, queryCr,
+		candidateIDs,
+		indexY,
+		cbcrPairs,
+		true,
+		true,
+		len(candidateIDs),
+	)
+	if err != nil {
+		t.Fatalf("RefineYCbCr failed: %v", err)
+	}
+
+	for i, id := range want {
+		if distances[i].ID != id {
+			t.Errorf("ComputeDistances[%d] = %d, want %d", i, distances[i].ID, id)
+		}
+	}
+
+	// Now drop one residual to exercise missing tracking and scalar fallback.
+	incomplete := map[int][2]float32{
+		0: cbcrPairs[0],
+		1: cbcrPairs[1],
+		2: cbcrPairs[2],
+		3: cbcrPairs[3],
+		// ID 4 intentionally missing
+	}
+
+	distancesMissing, missingIDs := ComputeDistances(DistanceConfig{
+		QueryY:       queryY,
+		QueryCb:      queryCb,
+		QueryCr:      queryCr,
+		CandidateIDs: candidateIDs,
+		IndexY:       indexY,
+		CbCrPairs:    incomplete,
+		UseCb:        true,
+		UseCr:        true,
+	})
+
+	if len(missingIDs) != 1 || missingIDs[0] != 4 {
+		t.Fatalf("ComputeDistances missing IDs = %v, want [4]", missingIDs)
+	}
+
+	wantMissing, err := r.RefineYCbCr(
+		queryY, queryCb, queryCr,
+		candidateIDs,
+		indexY,
+		incomplete,
+		true,
+		true,
+		len(candidateIDs),
+	)
+	if err != nil {
+		t.Fatalf("RefineYCbCr with missing residual failed: %v", err)
+	}
+
+	for i, id := range wantMissing {
+		if distancesMissing[i].ID != id {
+			t.Errorf("ComputeDistances missing[%d] = %d, want %d", i, distancesMissing[i].ID, id)
+		}
+	}
+}
+
 func TestRefiner_RefinePQ(t *testing.T) {
 	r := NewRefiner("pq")
 

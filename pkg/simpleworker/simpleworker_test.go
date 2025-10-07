@@ -63,8 +63,9 @@ func (s *stubService) Generate(_ context.Context, _ string, _ llmservice.Generat
 	}
 	return nil
 }
-func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
-func (s *stubService) Close() error                    { return nil }
+func (s *stubService) Embed(string) ([]float64, error)          { return nil, nil }
+func (s *stubService) Close() error                             { return nil }
+func (s *stubService) GetLastMetrics() *llmservice.TokenMetrics { return nil }
 
 func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	t.Helper()
@@ -251,8 +252,9 @@ func (s slowService) Generate(_ context.Context, _ string, _ llmservice.Generate
 	}
 	return nil
 }
-func (slowService) Embed(string) ([]float64, error) { return nil, nil }
-func (slowService) Close() error                    { return nil }
+func (slowService) Embed(string) ([]float64, error)          { return nil, nil }
+func (slowService) Close() error                             { return nil }
+func (slowService) GetLastMetrics() *llmservice.TokenMetrics { return nil }
 
 func TestHandleJobTimeout(t *testing.T) {
 	resetGlobals(t)
