@@ -11,9 +11,16 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestWriteLocalEnv(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	dir := t.TempDir()
 	os.Setenv("HOME", dir)
 	t.Cleanup(func() { os.Unsetenv("HOME") })
@@ -28,23 +35,31 @@ func TestWriteLocalEnv(t *testing.T) {
 	t.Cleanup(func() { llamaFlags = LlamaFlags; writeONNXEnv = WriteONNXEnv })
 
 	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
+	testutil.AssertNoError(t, os.Chdir(dir), "change to temp directory")
 	t.Cleanup(func() { os.Chdir(cwd) })
+	logger.SectionEnd("Setup Environment")
 
-	if err := WriteLocalEnv(); err != nil {
-		t.Fatalf("write env: %v", err)
-	}
+	logger.SectionStart("Write Local Environment")
+	testutil.AssertNoError(t, WriteLocalEnv(), "write local environment files")
+	logger.SectionEnd("Write Local Environment")
+
+	logger.SectionStart("Verify Files Created")
 	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
-		t.Fatalf("missing llama_env: %v", err)
+		testutil.AssertNoError(t, err, "llama_env.sh should exist")
 	}
 	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
-		t.Fatalf("missing onnx_env: %v", err)
+		testutil.AssertNoError(t, err, "onnx_env.sh should exist")
 	}
+	logger.Success("All environment files created successfully")
+	logger.SectionEnd("Verify Files Created")
 }
 
 func TestWriteLlamaEnvTrimColon(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	dir := t.TempDir()
 	t.Setenv("PKG_CONFIG_PATH", "")
 	llamaFlags = func() (string, string, error) { return "-I.", "-L.", nil }
@@ -52,53 +67,58 @@ func TestWriteLlamaEnvTrimColon(t *testing.T) {
 
 	arch := runtime.GOARCH
 	pcDir := filepath.Join(dir, "third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
-	if err := os.MkdirAll(pcDir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
+	testutil.AssertNoError(t, os.MkdirAll(pcDir, 0o755), "create pkgconfig directory")
+
 	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
+	testutil.AssertNoError(t, os.Chdir(dir), "change to temp directory")
 	t.Cleanup(func() { os.Chdir(cwd) })
 	t.Setenv("FLUXIBRI_REPO_ROOT", dir)
+	logger.SectionEnd("Setup Test Environment")
 
-	if err := WriteLlamaEnv(); err != nil {
-		t.Fatalf("write llama env: %v", err)
-	}
+	logger.SectionStart("Write Llama Environment")
+	testutil.AssertNoError(t, WriteLlamaEnv(), "write llama environment")
+	logger.SectionEnd("Write Llama Environment")
+
+	logger.SectionStart("Verify PKG_CONFIG_PATH")
 	b, err := os.ReadFile("local_env/llama_env.sh")
-	if err != nil {
-		t.Fatalf("read env: %v", err)
-	}
+	testutil.AssertNoError(t, err, "read environment file")
+
+	content := string(b)
+	testutil.AssertTrue(t, strings.Contains(content, "PKG_CONFIG_PATH="), "PKG_CONFIG_PATH should be present")
+
 	absPC, _ := filepath.Abs(pcDir)
 	line := fmt.Sprintf("PKG_CONFIG_PATH=\"%s", absPC)
-	if !strings.Contains(string(b), "PKG_CONFIG_PATH=") {
-		t.Fatalf("missing PKG_CONFIG_PATH line")
-	}
-	if strings.Contains(string(b), line+":") {
-		t.Fatalf("trailing colon in PKG_CONFIG_PATH line: %s", b)
-	}
+	testutil.AssertFalse(t, strings.Contains(content, line+":"), "PKG_CONFIG_PATH should not have trailing colon")
+	logger.Success("PKG_CONFIG_PATH correctly trimmed")
+	logger.SectionEnd("Verify PKG_CONFIG_PATH")
 }
 
 func TestWriteLlamaEnvNoDir(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	dir := t.TempDir()
 	llamaFlags = func() (string, string, error) { return "-I.", "-L.", nil }
 	t.Cleanup(func() { llamaFlags = LlamaFlags })
 
 	cwd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("chdir: %v", err)
-	}
+	testutil.AssertNoError(t, os.Chdir(dir), "change to temp directory")
 	t.Cleanup(func() { os.Chdir(cwd) })
 	t.Setenv("FLUXIBRI_REPO_ROOT", dir)
+	logger.SectionEnd("Setup Test Environment")
 
-	if err := WriteLlamaEnv(); err != nil {
-		t.Fatalf("write llama env: %v", err)
-	}
+	logger.SectionStart("Write Llama Environment")
+	testutil.AssertNoError(t, WriteLlamaEnv(), "write llama environment")
+	logger.SectionEnd("Write Llama Environment")
+
+	logger.SectionStart("Verify No PKG_CONFIG_PATH")
 	b, err := os.ReadFile("local_env/llama_env.sh")
-	if err != nil {
-		t.Fatalf("read env: %v", err)
-	}
-	if strings.Contains(string(b), "PKG_CONFIG_PATH") {
-		t.Fatalf("unexpected PKG_CONFIG_PATH line: %s", b)
-	}
+	testutil.AssertNoError(t, err, "read environment file")
+
+	content := string(b)
+	testutil.AssertFalse(t, strings.Contains(content, "PKG_CONFIG_PATH"), "PKG_CONFIG_PATH should not be present when no directory exists")
+	logger.Success("PKG_CONFIG_PATH correctly omitted")
+	logger.SectionEnd("Verify No PKG_CONFIG_PATH")
 }

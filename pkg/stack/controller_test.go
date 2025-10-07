@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type stubBackend struct {
@@ -55,94 +57,143 @@ func (s *stubBackend) Logs(ctx context.Context, service string, follow bool) (<-
 }
 
 func TestNewControllerUnsupportedMode(t *testing.T) {
-	if _, err := New(ModeKubernetes); !errors.Is(err, ErrUnsupportedMode) {
-		t.Fatalf("expected ErrUnsupportedMode, got %v", err)
-	}
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.Step("Testing unsupported mode creation")
+	_, err := New(ModeKubernetes)
+	testutil.AssertTrue(t, errors.Is(err, ErrUnsupportedMode), "expected ErrUnsupportedMode")
+	logger.Success("Unsupported mode correctly rejected")
 }
 
 func TestControllerStartStopStatusLogsCompose(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Setup Controller with Stub Backend")
 	backend := &stubBackend{}
 	ctrl, err := New(ModeCompose, WithComposeBackend(backend))
-	if err != nil {
-		t.Fatalf("New returned error: %v", err)
-	}
+	testutil.AssertNoError(t, err, "create controller")
+	logger.Metric("controller_mode", "compose", "string")
+	logger.SectionEnd("Setup Controller with Stub Backend")
 
-	if err := ctrl.Start(context.Background(), StartOptions{}); err != nil {
-		t.Fatalf("Start returned error: %v", err)
-	}
-	if !backend.startCalled {
-		t.Fatalf("compose backend start not called")
-	}
+	logger.SectionStart("Test Start Operation")
+	err = ctrl.Start(context.Background(), StartOptions{})
+	testutil.AssertNoError(t, err, "start controller")
+	testutil.AssertTrue(t, backend.startCalled, "backend start called")
+	logger.Success("Controller started successfully")
+	logger.SectionEnd("Test Start Operation")
 
-	if err := ctrl.Stop(context.Background()); !errors.Is(err, ErrNotImplemented) {
-		// Stop currently propagates backend error; ensure stub invoked.
-		if err != nil {
-			t.Fatalf("Stop returned unexpected error: %v", err)
-		}
+	logger.SectionStart("Test Stop Operation")
+	err = ctrl.Stop(context.Background())
+	if !errors.Is(err, ErrNotImplemented) {
+		testutil.AssertNoError(t, err, "stop controller")
 	}
-	if !backend.stopCalled {
-		t.Fatalf("compose backend stop not called")
-	}
+	testutil.AssertTrue(t, backend.stopCalled, "backend stop called")
+	logger.Success("Controller stopped successfully")
+	logger.SectionEnd("Test Stop Operation")
 
+	logger.SectionStart("Test Status Operation")
 	backend.statusResp = &StackStatus{Mode: ModeCompose, Total: 1, Healthy: 1}
 	status, err := ctrl.Status(context.Background())
-	if err != nil {
-		t.Fatalf("Status returned error: %v", err)
-	}
-	if !backend.statusCalled {
-		t.Fatalf("compose backend status not called")
-	}
-	if status.Healthy != 1 {
-		t.Fatalf("expected healthy=1, got %d", status.Healthy)
-	}
+	testutil.AssertNoError(t, err, "get status")
+	testutil.AssertTrue(t, backend.statusCalled, "backend status called")
+	testutil.AssertEqual(t, 1, status.Healthy, "healthy services count")
+	logger.Metric("healthy_services", status.Healthy, "count")
+	logger.Metric("total_services", status.Total, "count")
+	logger.Success("Status retrieved successfully")
+	logger.SectionEnd("Test Status Operation")
 
+	logger.SectionStart("Test Logs Operation")
 	logs, cancel, err := ctrl.Logs(context.Background(), "orchestrator", true)
 	defer cancel()
-	if backend.logsErr != nil && !errors.Is(err, backend.logsErr) {
-		t.Fatalf("expected logs error, got %v", err)
+	if backend.logsErr != nil {
+		testutil.AssertTrue(t, errors.Is(err, backend.logsErr), "expected logs error")
+	} else {
+		testutil.AssertNoError(t, err, "get logs")
 	}
-	if !backend.logsCalled {
-		t.Fatalf("compose backend logs not called")
-	}
-	if logs == nil {
-		t.Fatalf("expected logs channel")
-	}
+	testutil.AssertTrue(t, backend.logsCalled, "backend logs called")
+	testutil.AssertNotNil(t, logs, "logs channel returned")
+	logger.Success("Logs operation completed successfully")
+	logger.SectionEnd("Test Logs Operation")
 }
 
 func TestControllerRestart(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Setup Controller for Restart")
 	backend := &stubBackend{}
 	ctrl, err := New(ModeCompose, WithComposeBackend(backend))
-	if err != nil {
-		t.Fatalf("New returned error: %v", err)
-	}
-	if err := ctrl.Restart(context.Background(), StartOptions{}); err != nil {
-		t.Fatalf("Restart returned error: %v", err)
-	}
-	if !backend.stopCalled || !backend.startCalled {
-		t.Fatalf("restart did not call stop and start")
-	}
+	testutil.AssertNoError(t, err, "create controller")
+	logger.SectionEnd("Setup Controller for Restart")
+
+	logger.SectionStart("Execute Restart Operation")
+	err = ctrl.Restart(context.Background(), StartOptions{})
+	testutil.AssertNoError(t, err, "restart controller")
+	testutil.AssertTrue(t, backend.stopCalled, "backend stop called during restart")
+	testutil.AssertTrue(t, backend.startCalled, "backend start called during restart")
+	logger.Success("Controller restarted successfully")
+	logger.SectionEnd("Execute Restart Operation")
 }
 
 func TestControllerModeMismatch(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Setup Controller with Mode Mismatch")
 	backend := &stubBackend{}
 	ctrl, err := New(ModeCompose, WithComposeBackend(backend))
-	if err != nil {
-		t.Fatalf("New returned error: %v", err)
-	}
+	testutil.AssertNoError(t, err, "create controller")
+	logger.SectionEnd("Setup Controller with Mode Mismatch")
+
+	logger.SectionStart("Test Mode Mismatch Error")
 	err = ctrl.Start(context.Background(), StartOptions{Mode: ModeBareMetal})
-	if !errors.Is(err, ErrModeMismatch) {
-		t.Fatalf("expected ErrModeMismatch, got %v", err)
-	}
+	testutil.AssertTrue(t, errors.Is(err, ErrModeMismatch), "expected ErrModeMismatch")
+	logger.Success("Mode mismatch correctly detected")
+	logger.SectionEnd("Test Mode Mismatch Error")
 }
 
 func TestStackStatusValues(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Create Stack Status")
 	status := StackStatus{
 		Services: []ServiceStatus{{Name: "orchestrator", Status: "running", Uptime: time.Minute}},
 		Mode:     ModeCompose,
 		Healthy:  1,
 		Total:    1,
 	}
-	if status.Services[0].Name != "orchestrator" {
-		t.Fatalf("unexpected service name %q", status.Services[0].Name)
-	}
+	logger.Metric("services_count", len(status.Services), "count")
+	logger.Metric("healthy_count", status.Healthy, "count")
+	logger.Metric("total_count", status.Total, "count")
+	logger.SectionEnd("Create Stack Status")
+
+	logger.SectionStart("Validate Status Values")
+	testutil.AssertEqual(t, "orchestrator", status.Services[0].Name, "service name")
+	testutil.AssertEqual(t, "running", status.Services[0].Status, "service status")
+	testutil.AssertEqual(t, time.Minute, status.Services[0].Uptime, "service uptime")
+	logger.Success("Stack status values validated")
+	logger.SectionEnd("Validate Status Values")
 }
