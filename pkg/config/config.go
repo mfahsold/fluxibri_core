@@ -38,11 +38,16 @@ func Load() {
 	viper.SetDefault("GO_BINARY", "go")
 	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
-	
+	viper.SetDefault("WARP_PQ_ENABLED", false)
+	viper.SetDefault("WARP_PQ_M", 8)
+	viper.SetDefault("WARP_PQ_K", 256)
+	viper.SetDefault("WARP_PQ_OPQ", false)
+	viper.SetDefault("WARP_ANN_RECALL_TARGET", 0.95)
+
 	// Build configuration
-	viper.SetDefault("MAKE_JOBS", 0) // 0 = auto-detect (nproc)
+	viper.SetDefault("MAKE_JOBS", 0)                  // 0 = auto-detect (nproc)
 	viper.SetDefault("CMAKE_BUILD_PARALLEL_LEVEL", 0) // 0 = use MAKE_JOBS
-	
+
 	viper.SetDefault("NODE_REGISTRY_BACKEND", "file")
 	viper.SetDefault("NODE_REGISTRY_TTL_SEC", 45)
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)

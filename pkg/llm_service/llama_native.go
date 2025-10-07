@@ -253,6 +253,19 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 	return nil
 }
 
+// ApplySteering enables activation steering for llama.cpp builds.
+func (l *llamaService) ApplySteering(cfg SteeringConfig) error {
+	if l == nil || l.model == nil || l.model.ctx == nil {
+		return fmt.Errorf("model closed")
+	}
+	return applySteering(cfg)
+}
+
+// DisableSteering disables activation steering.
+func (l *llamaService) DisableSteering() {
+	disableSteering()
+}
+
 func (l *llamaService) Embed(input string) ([]float64, error) {
 	if l.model == nil || l.model.ctx == nil {
 		return nil, fmt.Errorf("model closed")

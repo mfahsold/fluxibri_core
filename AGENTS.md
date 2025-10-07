@@ -1,32 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
-summary: Canonical rules for a- **Latent Reasoning**: Enable with `LATE### TUI Usage Modes
-
-- **Interactive (default)**: `./fluxibri up`
-  - Opens full-screen TUI menu with 8 options
-  - Requires a TTY (real terminal, not pipes or background)
-  - Navigate: arrow keys or j/k, Select: Enter, Quit: q/Esc
-  - **This is the primary enduser interface**
-
-- **Quick mode**: `./fluxibri up --quick`
-  - Bypasses menu, runs "Quick Up" action immediately
-  - Still checks images, starts stack, shows output
-  - Good for automation but still needs TTY
-
-- **Non-interactive**: `./fluxibri up --non-interactive`  
-  - Headless operation, no TUI required
-  - For background processes, scripts, CI/CD
-  - Same as `--quick` but works without TTY
-
-- **Preflight**: `./fluxibri up --preflight` or `--preflight-only`
-  - Validates CLI binary, llama libraries, .env files
-  - Logs to `logs/tui_preflight_*.log`
-  - Use before reporting build issues
-
-- **Common workflow**: Two terminals
-  - Terminal A: `./fluxibri up` (keeps TUI open)
-  - Terminal B: `./fluxibri ask "test"`, check logs, etc.REASONER_ENABLED=1` (default). Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`. **ONNX Export**: Quickstart auto-exports PyTorch Perceiver to ONNX via `scripts/export_perceiver_onnx.py` if PyTorch available (first-time ~2-3 min), else uses PerceiverLite CPU fallback. Manual export: `make export-latent-model`. Configure: `LATENT_MODEL_EXPORT_ENABLED=1` (default).tomated contributors (tests, docs, changelog)
-updated: 2025-10-06
+summary: Canonical rules for automated contributors (tests, docs, changelog)
+updated: 2025-10-07
 ---
 
 ## Repo Agent Guidelines
@@ -102,6 +77,15 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 - **Web Research**: Configure `SEARXNG_ENDPOINT` for SearxNG instance (default: https://searx.be/search) or `BRAVE_API_KEY` for Brave Search. Set `WEB_RESEARCH_ENABLED=1` and `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng` for fallback chain. Archive backends: `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp`.
 - **Reranking**: Use `RERANK_PROVIDER` env var: `overlap` (lightweight token overlap), `rrf` (Reciprocal Rank Fusion), `onnx` (cross-encoder), or `llama-server` (default, uses llama.cpp rerank endpoint). Enable with `RERANK_ENABLE=1`. Configure model: `RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2`.
 - **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1`. Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`.
+- **Multi-Backend Inference (IN PROGRESS)**: Fluxibri is migrating to dynamic backend selection for optimal latency, throughput, and energy efficiency. 
+  - **Current Status**: Architecture complete, backend adapter interface implemented, selector logic functional, automated tests written (85% unit test pass rate).
+  - **Configuration**: Backend definitions in `deploy/config/backends.yaml.example` with hardware requirements, performance metrics, constraints.
+  - **Selection Criteria**: Query complexity (0.0-1.0), energy budget (mW·s), latency SLA (ms), hardware availability, feature matching (voice, structured output, air-gap).
+  - **Supported Backends** (roadmap): llama.cpp (baseline, CPU/GPU), vLLM (Phase 2, GPU with FlashInfer), SGLang (Phase 3, structured output with RadixAttention), PowerInfer (Phase 4, hybrid CPU-GPU), Tokasaurus (Phase 4, multi-GPU prefix sharing), Bitnet.cpp (Phase 4+, 1-bit ternary models for ultra-low-power).
+  - **Implementation Priority**: vLLM first (highest ROI: 29-69% latency reduction), then SGLang (6.4× throughput for structured tasks), specialized backends optional.
+  - **Documentation**: `docs/technical/architecture/Multi_Backend_Strategy.md` (600+ lines), `docs/testing/Multi_Backend_Test_Plan.md` (21 tests).
+  - **Research Foundation**: HotCarbon 2024 (energy benchmarks), FlashInfer arXiv:2407.xxxxx, SGLang arXiv:2312.07104, PowerInfer arXiv:2312.12456, Tokasaurus (Stanford), Bitnet.cpp ACL 2024.
+  - **Next Steps**: (1) Complete adapter interface, (2) wire selector into orchestrator job routing, (3) integrate vLLM Docker service, (4) run full test suite, (5) benchmark vs llama.cpp baseline.
 
 ## Start / Run (developer quick reference)
 

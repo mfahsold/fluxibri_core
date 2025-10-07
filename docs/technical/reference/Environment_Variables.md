@@ -1,7 +1,7 @@
 ---
 title: "Environment Variable Reference"
 summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-08
+updated: 2025-10-07
 ---
 
 # Environment Variable Reference
@@ -129,9 +129,12 @@ WARP_REFINE_THRESHOLD=0.7          # Tau threshold for triggering refinement
 WARP_RAW_VECTORS_ENABLED=false     # Persist full embeddings to enable exact reranking
 
 # PQ (Product Quantization) Refinement (NEW: 8-16 bytes per vector)
-WARP_PQ_REFINEMENT=1               # Enable PQ re-ranking (huge recall boost)
-WARP_PQ_SUBSPACES=8                # Number of PQ subspaces (M=8 recommended)
-WARP_PQ_BITS=8                     # Bits per subspace (K=256 codebook = 2^8)
+WARP_PQ_ENABLED=1                  # Enable PQ stage (auto-enabled when WARP_REFINER_MODE=pq)
+WARP_PQ_M=16                       # Number of PQ subspaces (M); 16 recommended for 512-D embeddings
+WARP_PQ_K=256                      # Centroids per subspace (K); 256 = 8-bit codebooks
+WARP_PQ_OPQ=0                      # Enable OPQ rotation (set to 1 to reduce quantisation error)
+WARP_ANN_RECALL_TARGET=0.95        # Expected Recall@K used by regression harnesses and dashboards
+# Legacy aliases: WARP_PQ_REFINEMENT, WARP_PQ_SUBSPACES, WARP_PQ_BITS (prefer values above)
 
 # Vector Refinement (NEW: highest quality, higher memory)
 WARP_REFINEMENT_DIM=32             # Store partial vectors for refinement (0=disabled, 32D recommended)

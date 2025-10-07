@@ -34,6 +34,14 @@ type GenerateOptions struct {
 	StopSequences []string // Token sequences that should stop generation
 }
 
+// SteeringConfig tunes activation steering for backends that support it.
+type SteeringConfig struct {
+	LayerStart int
+	LayerEnd   int
+	Gain       float32
+	Vector     []float32
+}
+
 // Service defines the interface for all LLM backends.
 type Service interface {
 	Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error
@@ -41,6 +49,12 @@ type Service interface {
 	Close() error
 	// GetLastMetrics returns token generation metrics from the last Generate call (if available)
 	GetLastMetrics() *TokenMetrics
+}
+
+// SteeringService is implemented by backends capable of activation steering.
+type SteeringService interface {
+	ApplySteering(cfg SteeringConfig) error
+	DisableSteering()
 }
 
 // --- VLLM HTTP‐Client ---
