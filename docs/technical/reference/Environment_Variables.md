@@ -156,6 +156,10 @@ WARP_NVJPEG_FUSED=false            # Enable fused residual scoring (uses quantis
 
 # Graph Front-End Prototype
 WARP_GRAPH_FRONTEND=disabled       # Prototype ANN front-end (disabled|hnsw)
+WARP_GRAPH_HNSW_M=16               # HNSW neighbor degree (higher = quality, slower ingest)
+WARP_GRAPH_HNSW_EF_CONSTRUCTION=200 # HNSW construction breadth (efConstruction)
+WARP_GRAPH_HNSW_EF_SEARCH=64       # Base efSearch; runtime scales to >= 2×k automatically
+WARP_GRAPH_HNSW_SEED=0             # Optional deterministic seed (0 = random)
 
 # Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
 WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
@@ -468,6 +472,10 @@ API_BURST=20                       # Burst allowance
 # gRPC Server
 VOICE_SERVICE_PORT=9003
 VOICE_SERVICE_HOST=0.0.0.0
+
+# WebRTC Signaling
+VOICE_SIGNAL_ADDR=127.0.0.1:59100          # HTTP server for SDP offer/answer exchange
+VOICE_SIGNAL_URL=http://127.0.0.1:59100   # Base URL for kiosk signaling (auto-configured when VOICE_SIGNAL_ADDR set)
 
 # Whisper Model
 WHISPER_MODEL_PATH=${MODEL_CACHE}/ggml-small.en.bin

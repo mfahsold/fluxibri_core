@@ -14,10 +14,11 @@ Takeaway: Use this page to pick the right interface, find the path to its genera
 
 ## Contents
 
+This summary no longer includes "docgen" as an interface type as that capability is no longer needed.
+
 - CLI interface (Cobra)
 - HTTP APIs (OpenAI-compatible + batcher + metrics)
 - gRPC services (orchestrator, voice, llm, honeybadger)
-- Programmatic doc generation
 
 ## CLI Interface
 
@@ -25,7 +26,7 @@ Humming over keyboards, the CLI darts between tasks—precise, fast, and opinion
 
 - Entry point: `fluxibri`
 - Discoverability: `fluxibri --help`, `fluxibri <command> --help`
-- Generated reference: see `technical/reference/generated/cli/` (run the generator below)
+- Generated reference: see `technical/reference/generated/cli/`
 
 Key command groups (abbreviated):
 - `dev-up`, `dev-down`, `devstack`: local development orchestration
@@ -168,7 +169,7 @@ Protos live under `proto/fluxibri/`:
 - `latent/latent.proto` (LatentReasoner):
   - `Reason(LatentRequest) returns (LatentReply)` — latent-space reasoning worker; accepts optional Warp-Core embeddings and returns only final answer + confidence/trace
 
-Generated reference: see `technical/reference/generated/grpc/` (run the generator below). It includes RPC methods, request/response messages, and enum definitions for each service.
+Generated reference: see `technical/reference/generated/grpc/`. It includes RPC methods, request/response messages, and enum definitions for each service.
 
 ### Examples
 
@@ -193,39 +194,3 @@ The flock evolves; old branches are left gently.
 - Deprecations are announced in release notes with a grace period.
 
 Takeaway: For typed, low-latency integrations and internal comms, prefer the gRPC APIs.
-
-## Programmatic Doc Generation
-
-Wings beat; docs refresh. Keep references current with one command.
-
-Prerequisites:
-- Go toolchain installed (`go version`)
-- `protoc` available (`protoc --version`)
-
-Generators:
-- CLI: `go run ./cmd/fluxibri -- docgen cli --out docs/technical/reference/generated/cli`
-- gRPC: `scripts/generate_interface_docs.sh grpc`
-
-Proto generation (LatentReasoner)
-- Install `protoc` and Go plugins:
-  - `go install google.golang.org/protobuf/cmd/protoc-gen-go@latest`
-  - `go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest`
-- Generate stubs:
-  - `protoc -I proto --go_out=. --go-grpc_out=. proto/fluxibri/latent/latent.proto`
-- Build with `-tags=latentpb` to enable the LatentReasoner Go client once generated.
-
-Common environment knobs:
-- `API_PORT` — HTTP port for API server; defaults to `8100`
-- `VOICE_SIGNAL_URL` / `VOICE_SIGNAL_ADDR` — base URL or host:port for HTTP WebRTC signaling fallback
-- `VOICE_SERVICE_ADDR` (gRPC) — address of VoiceService (host:port)
-- `LLM_DEFAULT_MAX_TOKENS` — orchestrator default token cap when unspecified
-- `PROMETHEUS_PORT` — metrics listener (see `pkg/metrics`)
-
-Batch run:
-- `scripts/generate_interface_docs.sh all`
-
-What it does:
-- CLI generator uses Cobra’s `doc` package to emit Markdown per command
-- gRPC generator uses `protoc-gen-doc` to create Markdown per `.proto`
-
-Takeaway: Regenerate docs whenever commands or protos change to keep the reference in lockstep.

@@ -175,7 +175,7 @@ grpcurl -plaintext -d '{
   "text":"Complex reasoning query that takes time",
   "mode":"ccot",
   "max_steps":100
-}' localhost:5001 fluxibri.latent.LatentReasoner/Reason &
+}' localhost:9105 fluxibri.latent.LatentReasoner/Reason &
 
 # Terminal 3: Send SIGTERM while RPC in progress
 sleep 2

@@ -532,6 +532,9 @@ func (s *Store) shouldUseGPU() (bool, string) {
 			return false, "gpu_inflight_limit"
 		}
 	}
+	if !s.gpuScratchHasCapacity() {
+		return false, "gpu_scratch_limit"
+	}
 	return true, reason
 }
 
@@ -594,6 +597,17 @@ func (s *Store) acquireGPUScratch(label string) (*gpuScratchLease, bool) {
 		return nil, false
 	}
 	return lease, true
+}
+
+func (s *Store) gpuScratchHasCapacity() bool {
+	if s == nil || s.gpuScratch == nil {
+		return true
+	}
+	bytes := s.gpuScratchPerOpBytes
+	if bytes <= 0 {
+		bytes = s.gpuScratch.capacity
+	}
+	return s.gpuScratch.hasCapacity(bytes)
 }
 
 func (s *Store) warnClusterSkew(stats index.IndexStats) {
@@ -1888,7 +1902,7 @@ func (s *Store) initGraphFrontend(pairs [][2]float32) error {
 		s.graphUseCr = false
 		return nil
 	}
-	if mode != "hnsw" {
+	if mode != "hnsw" && mode != "linear" {
 		return fmt.Errorf("unsupported graph front-end mode: %s", s.cfg.GraphFrontendMode)
 	}
 	if len(s.indexY) == 0 {
@@ -1907,7 +1921,14 @@ func (s *Store) initGraphFrontend(pairs [][2]float32) error {
 	if useCr {
 		dims++
 	}
-	front, err := graph.NewFrontend(dims)
+	frontOpts := graph.Options{
+		Mode:               mode,
+		HNSWM:              s.cfg.GraphHNSWM,
+		HNSWEfConstruction: s.cfg.GraphHNSWEfConstruction,
+		HNSWEfSearch:       s.cfg.GraphHNSWEfSearch,
+		HNSWSeed:           s.cfg.GraphHNSWSeed,
+	}
+	front, err := graph.NewFrontend(dims, frontOpts)
 	if err != nil {
 		return err
 	}

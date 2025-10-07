@@ -25,7 +25,7 @@ func BenchmarkGraphFrontendLinear(b *testing.B) {
 		data[i] = vec
 		ids[i] = i
 	}
-	front, err := graph.NewFrontend(dims)
+	front, err := graph.NewFrontend(dims, graph.Options{Mode: "linear"})
 	if err != nil {
 		b.Fatalf("new frontend: %v", err)
 	}

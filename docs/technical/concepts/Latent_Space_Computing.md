@@ -90,7 +90,7 @@ Export(ctx, request)     // Retrieve panel state
 **Configuration**:
 ```bash
 export LATENT_REASONER_HOST=localhost
-export LATENT_REASONER_PORT=5001
+export LATENT_REASONER_PORT=9105
 export LATENT_STORE_MAX_SESSIONS=1000
 ```
 
@@ -198,7 +198,7 @@ fmt.Printf("Active sessions: %d\n", stats["total_sessions"])
 ```bash
 # Start all LSC services
 ./latentreasoner --port=5001
-./worker_micro --latent-reasoner-host=localhost:5001
+./worker_micro --latent-reasoner-host=localhost:9105
 ./worker_pico --latent-reasoner-host=localhost:5001
 
 # Configure orchestrator

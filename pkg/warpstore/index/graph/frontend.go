@@ -7,25 +7,59 @@ package graph
 import (
 	"fmt"
 	"math"
+	"sort"
 )
 
-// Frontend prototypes a graph-based ANN front-end. The current implementation is
-// intentionally simple: it stores vectors in-memory and performs linear scans.
-// This scaffolding lets us plug in an actual HNSW or DiskANN backend in a
-// follow-up without changing the store integration points.
+const (
+	modeLinear = "linear"
+	modeHNSW   = "hnsw"
+)
+
+// Options configure the graph front-end implementation.
+type Options struct {
+	Mode               string
+	HNSWM              int
+	HNSWEfSearch       int
+	HNSWEfConstruction int
+	HNSWSeed           int64
+}
+
+// Frontend provides an ANN front-end that can be backed by different graph
+// implementations (linear scan, HNSW, etc.). The struct remains small so the
+// store can embed it without incurring third-party dependencies.
 type Frontend struct {
 	dims    int
+	mode    string
+	opts    Options
 	vectors [][]float32
 	ids     []int
+	hnsw    *hnswIndex
 	built   bool
 }
 
-// NewFrontend creates a new prototype front-end.
-func NewFrontend(dims int) (*Frontend, error) {
+// NewFrontend creates a new front-end with the provided options.
+func NewFrontend(dims int, opts Options) (*Frontend, error) {
 	if dims <= 0 {
 		return nil, fmt.Errorf("graph frontend: dims must be positive")
 	}
-	return &Frontend{dims: dims}, nil
+	if opts.Mode == "" {
+		opts.Mode = modeLinear
+	}
+	switch opts.Mode {
+	case modeLinear, modeHNSW:
+	default:
+		return nil, fmt.Errorf("graph frontend: unsupported mode %q", opts.Mode)
+	}
+	if opts.HNSWM <= 0 {
+		opts.HNSWM = 16
+	}
+	if opts.HNSWEfConstruction <= 0 {
+		opts.HNSWEfConstruction = 200
+	}
+	if opts.HNSWEfSearch <= 0 {
+		opts.HNSWEfSearch = 64
+	}
+	return &Frontend{dims: dims, mode: opts.Mode, opts: opts}, nil
 }
 
 // Build ingests the provided vectors. It copies references so callers retain
@@ -50,6 +84,18 @@ func (f *Frontend) Build(vectors [][]float32, ids []int) error {
 	}
 	f.vectors = vectors
 	f.ids = ids
+	if f.mode == modeHNSW {
+		hnsw, err := newHNSWIndex(f.dims, f.opts)
+		if err != nil {
+			return err
+		}
+		for i := range vectors {
+			if err := hnsw.Add(ids[i], vectors[i]); err != nil {
+				return err
+			}
+		}
+		f.hnsw = hnsw
+	}
 	f.built = true
 	return nil
 }
@@ -70,10 +116,20 @@ func (f *Frontend) Search(query []float32, k int) ([]int, []float32, error) {
 	if k <= 0 {
 		return nil, nil, fmt.Errorf("graph frontend: invalid k %d", k)
 	}
-	if k > len(f.vectors) {
-		k = len(f.vectors)
+	switch f.mode {
+	case modeHNSW:
+		return f.searchHNSW(query, k)
+	default:
+		return f.searchLinear(query, k)
 	}
-	scores := make([]candidate, len(f.vectors))
+}
+
+func (f *Frontend) searchLinear(query []float32, k int) ([]int, []float32, error) {
+	n := len(f.vectors)
+	if k > n {
+		k = n
+	}
+	scores := make([]candidate, n)
 	for i, vec := range f.vectors {
 		var dist float32
 		for d := 0; d < f.dims; d++ {
@@ -82,7 +138,6 @@ func (f *Frontend) Search(query []float32, k int) ([]int, []float32, error) {
 		}
 		scores[i] = candidate{id: f.ids[i], distance: dist}
 	}
-	// Partial selection (nth_element)
 	selectK(scores, k)
 	resultIDs := make([]int, k)
 	resultDists := make([]float32, k)
@@ -91,6 +146,33 @@ func (f *Frontend) Search(query []float32, k int) ([]int, []float32, error) {
 		resultDists[i] = scores[i].distance
 	}
 	return resultIDs, resultDists, nil
+}
+
+func (f *Frontend) searchHNSW(query []float32, k int) ([]int, []float32, error) {
+	if f.hnsw == nil {
+		return nil, nil, fmt.Errorf("graph frontend: hnsw index not initialised")
+	}
+	ef := f.opts.HNSWEfSearch
+	if twok := k * 2; twok > ef {
+		ef = twok
+	}
+	results := f.hnsw.Search(query, ef, k)
+	if len(results) == 0 {
+		return nil, nil, fmt.Errorf("graph frontend: hnsw search returned no candidates")
+	}
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].distance < results[j].distance
+	})
+	if len(results) > k {
+		results = results[:k]
+	}
+	outIDs := make([]int, len(results))
+	outDists := make([]float32, len(results))
+	for i, res := range results {
+		outIDs[i] = res.id
+		outDists[i] = res.distance
+	}
+	return outIDs, outDists, nil
 }
 
 func selectK(data []candidate, k int) {
@@ -126,6 +208,11 @@ func partition(data []candidate, left, right int) int {
 }
 
 type candidate struct {
+	id       int
+	distance float32
+}
+
+type hnswCandidate struct {
 	id       int
 	distance float32
 }

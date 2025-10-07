@@ -37,7 +37,7 @@ func New(registry *config.BackendRegistry) (*Selector, error) {
 // This is a placeholder implementation that currently returns the first available backend.
 // Future implementations will incorporate more sophisticated logic based on job
 // requirements (e.g., model, hardware) and backend status (e.g., load, health).
-func (s *Selector) SelectBackend(job *pb.Job) (*config.Backend, error) {
+func (s *Selector) SelectBackend(job *pb.QueryRequest) (*config.Backend, error) {
 	if s.registry == nil || len(s.registry.Backends) == 0 {
 		return nil, ErrNoBackendsConfigured
 	}
@@ -46,7 +46,7 @@ func (s *Selector) SelectBackend(job *pb.Job) (*config.Backend, error) {
 	// TODO: Implement actual selection logic based on job.Model, job.HardwareRequirements, etc.
 	selectedBackend := s.registry.Backends[0]
 
-	fmt.Printf("Selected backend '%s' for job %s\n", selectedBackend.Name, job.GetId())
+	fmt.Printf("Selected backend '%s' for job %s\n", selectedBackend.Name, job.GetSessionId())
 
 	return &selectedBackend, nil
 }

@@ -71,6 +71,21 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.IVFClusterAlertTop != 3 {
 		t.Errorf("Expected IVFClusterAlertTop=3, got %d", cfg.IVFClusterAlertTop)
 	}
+	if cfg.GraphFrontendMode != "disabled" {
+		t.Errorf("Expected GraphFrontendMode=disabled, got %s", cfg.GraphFrontendMode)
+	}
+	if cfg.GraphHNSWM != 16 {
+		t.Errorf("Expected GraphHNSWM=16, got %d", cfg.GraphHNSWM)
+	}
+	if cfg.GraphHNSWEfConstruction != 200 {
+		t.Errorf("Expected GraphHNSWEfConstruction=200, got %d", cfg.GraphHNSWEfConstruction)
+	}
+	if cfg.GraphHNSWEfSearch != 64 {
+		t.Errorf("Expected GraphHNSWEfSearch=64, got %d", cfg.GraphHNSWEfSearch)
+	}
+	if cfg.GraphHNSWSeed != 0 {
+		t.Errorf("Expected GraphHNSWSeed=0, got %d", cfg.GraphHNSWSeed)
+	}
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
@@ -93,6 +108,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_GPU_SCRATCH_PER_OP_MB", "256")
 	viper.Set("WARP_IVF_CLUSTER_ALERT_PCT", "0.10")
 	viper.Set("WARP_IVF_CLUSTER_ALERT_TOP", "4")
+	viper.Set("WARP_GRAPH_FRONTEND", "hnsw")
+	viper.Set("WARP_GRAPH_HNSW_M", "12")
+	viper.Set("WARP_GRAPH_HNSW_EF_CONSTRUCTION", "128")
+	viper.Set("WARP_GRAPH_HNSW_EF_SEARCH", "48")
+	viper.Set("WARP_GRAPH_HNSW_SEED", "99")
 
 	cfg := LoadConfig()
 
@@ -119,6 +139,11 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"GPUScratchPerOpMB", cfg.GPUScratchPerOpMB, 256},
 		{"IVFClusterAlertPct", cfg.IVFClusterAlertPct, 0.10},
 		{"IVFClusterAlertTop", cfg.IVFClusterAlertTop, 4},
+		{"GraphFrontendMode", cfg.GraphFrontendMode, "hnsw"},
+		{"GraphHNSWM", cfg.GraphHNSWM, 12},
+		{"GraphHNSWEfConstruction", cfg.GraphHNSWEfConstruction, 128},
+		{"GraphHNSWEfSearch", cfg.GraphHNSWEfSearch, 48},
+		{"GraphHNSWSeed", cfg.GraphHNSWSeed, int64(99)},
 	}
 
 	for _, tt := range tests {
@@ -198,6 +223,30 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 			envValue: "-64",
 			checkFunc: func(cfg *Config) bool {
 				return cfg.GPUScratchPerOpMB == 0
+			},
+		},
+		{
+			name:     "Negative GraphHNSWM",
+			envKey:   "WARP_GRAPH_HNSW_M",
+			envValue: "-5",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GraphHNSWM == 16
+			},
+		},
+		{
+			name:     "Invalid GraphHNSWEfConstruction",
+			envKey:   "WARP_GRAPH_HNSW_EF_CONSTRUCTION",
+			envValue: "0",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GraphHNSWEfConstruction == 200
+			},
+		},
+		{
+			name:     "Invalid GraphHNSWEfSearch",
+			envKey:   "WARP_GRAPH_HNSW_EF_SEARCH",
+			envValue: "-10",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GraphHNSWEfSearch == 64
 			},
 		},
 	}

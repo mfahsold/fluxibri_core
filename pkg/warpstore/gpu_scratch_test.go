@@ -43,3 +43,21 @@ func TestGPUScratchPoolDeniedOnCapacity(t *testing.T) {
 		t.Fatalf("expected pool to be empty after release, got %d", pool.inUse)
 	}
 }
+
+func TestGPUScratchPoolHasCapacity(t *testing.T) {
+	pool := newGPUScratchPool("test", 128)
+	if !pool.hasCapacity(64) {
+		t.Fatalf("expected capacity available before reservations")
+	}
+	lease, ok := pool.tryAcquire(128, "occupy")
+	if !ok {
+		t.Fatalf("expected acquire to succeed")
+	}
+	if pool.hasCapacity(1) {
+		t.Fatalf("expected capacity check to fail when pool is full")
+	}
+	lease.Release()
+	if !pool.hasCapacity(64) {
+		t.Fatalf("expected capacity to return after release")
+	}
+}

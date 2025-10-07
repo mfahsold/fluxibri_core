@@ -78,6 +78,21 @@ func (p *gpuScratchPool) tryAcquire(bytes int64, label string) (*gpuScratchLease
 	}, true
 }
 
+func (p *gpuScratchPool) hasCapacity(bytes int64) bool {
+	if p == nil {
+		return true
+	}
+	if bytes <= 0 || p.capacity == 0 {
+		return true
+	}
+	if bytes > p.capacity {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.inUse+bytes <= p.capacity
+}
+
 func (l *gpuScratchLease) Release() {
 	if l == nil || l.pool == nil || l.closed {
 		l.closed = true

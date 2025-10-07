@@ -18,12 +18,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/rerank"
-	"github.com/mfahsold/fluxibri_core/pkg/retriever"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
 	"sort"
@@ -32,33 +29,78 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
 	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
-	"github.com/mfahsold/fluxibri_core/pkg/backends"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
-	"github.com/mfahsold/fluxibri_core/pkg/jobstatus"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
-	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
-	"github.com/mfahsold/fluxibri_core/pkg/wol"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
-
-	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 )
+
+// job represents a generation task to be processed by a worker.
+type job struct {
+	JobID         string   `json:"job_id"`
+	Prompt        string   `json:"prompt"`
+	Timeout       int      `json:"timeout"`
+	PreferBackend string   `json:"prefer_backend,omitempty"`
+	Role          string   `json:"role,omitempty"`
+	Attempts      int      `json:"attempts,omitempty"`
+	Temperature   float32  `json:"temperature,omitempty"`
+	Adapters      []string `json:"adapters,omitempty"`
+	Queue         string   `json:"queue,omitempty"`
+	ClientID      string   `json:"client_id,omitempty"`
+	MaxTokens     int      `json:"max_tokens,omitempty"`
+}
+
+// jobResult is the payload returned by a worker.
+type jobResult struct {
+	Output           string  `json:"output"`
+	PromptTokens     int     `json:"prompt_tokens"`
+	CompletionTokens int     `json:"completion_tokens"`
+	TotalTokens      int     `json:"total_tokens"`
+	TokensPerSecond  float64 `json:"tokens_per_second"`
+	GenerationMS     int64   `json:"generation_ms"`
+}
+
+// ensureConsumerGroups creates the necessary Redis consumer groups for the job queues if they don't exist.
+// This is crucial for workers to be able to pull jobs from the streams.
+func ensureConsumerGroups(rdb *redis.Client) error {
+	queues := []string{
+		config.JobQueueMicro(),
+		config.JobQueueSmall(),
+		config.JobQueueBig(),
+		config.JobQueueVoice(),
+	}
+	ctx := context.Background()
+	for _, queue := range queues {
+		if queue == "" {
+			continue
+		}
+		// MKSTREAM makes this command idempotent. If the stream doesn't exist, it's created.
+		err := rdb.XGroupCreateMkStream(ctx, queue, "worker-group", "$").Err()
+		if err != nil {
+			// If the group already exists, Redis returns a BUSYGROUP error, which we can ignore.
+			if !strings.Contains(err.Error(), "BUSYGROUP") {
+				return fmt.Errorf("failed to create consumer group for queue %s: %w", queue, err)
+			}
+			logging.Logger.Sugar().Infof("Consumer group 'worker-group' already exists for stream '%s'", queue)
+		} else {
+			logging.Logger.Sugar().Infof("Created consumer group 'worker-group' for stream '%s'", queue)
+		}
+	}
+	return nil
+}
 
 // retrieverCredsFromEnv loads TLS credentials for the retriever connection when
 // RETRIEVER_CA or RETRIEVER_CERT/RETRIEVER_KEY are set. When no credentials are
@@ -127,7 +169,36 @@ type Server struct {
 	webArchive       webresearch.Archive
 	webResearchTier  string
 	localReasoner    *Reasoner
-	backendSelector *backendselector.Selector
+	backendSelector  *backendselector.Selector
+}
+
+func (s *Server) currentMode() string {
+	if mode, ok := s.Mode.Load().(energy.Profile); ok {
+		return mode.String()
+	}
+	return "unknown"
+}
+
+// publishStatus publishes a status update to the client HUD.
+func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, payload map[string]any) {
+	if s.RDB == nil {
+		return
+	}
+	statusPayload := map[string]any{
+		"job_id":     jobID,
+		"event":      eventType,
+		"timestamp":  time.Now().UTC().Format(time.RFC3339),
+		"payload":    payload,
+	}
+	payloadBytes, err := json.Marshal(statusPayload)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("failed to marshal status payload", "error", err)
+		return
+	}
+	// Publish to a general status channel for the job
+	if err := s.RDB.Publish(ctx, "status:"+jobID, string(payloadBytes)).Err(); err != nil {
+		logging.Logger.Sugar().Warnw("failed to publish status update", "job_id", jobID, "event", eventType, "error", err)
+	}
 }
 
 // connectRedisWithRetry establishes a Redis connection with exponential backoff.
@@ -1751,6 +1822,162 @@ func (s *Server) preprocessPrompt(ctx context.Context, prompt, role string) (str
 	return canonical, plan
 }
 
+// rerankDocs reranks documents based on the configured provider.
+func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
+	if provider == "" {
+		provider = "overlap"
+	}
+	topK := ctxTopK()
+
+	switch provider {
+	case "llama-server", "llamaserver":
+		endpoint := strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")), "/")
+		if endpoint == "" {
+			endpoint = strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")), "/")
+		}
+		if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
+			reordered := make([]*pb.Document, len(docs))
+			for i, idx := range order {
+				if idx >= 0 && idx < len(docs) {
+					reordered[i] = docs[idx]
+				}
+			}
+			// Fill any nils by original order to be safe
+			pos := 0
+			for _, d := range docs {
+				if !containsDoc(reordered, d) {
+					for pos < len(reordered) && reordered[pos] != nil {
+						pos++
+					}
+					if pos < len(reordered) {
+						reordered[pos] = d
+					}
+				}
+			}
+			docs = reordered
+			if topK > 0 && len(docs) > topK {
+				docs = docs[:topK]
+			}
+		} else {
+			// Fallback to overlap on error
+			logging.Logger.Sugar().Warnf("llama-server rerank failed, falling back to overlap: %v", rerr)
+			docs = overlapRerank(ctx, query, docs, topK)
+		}
+	default:
+		docs = overlapRerank(ctx, query, docs, topK)
+	}
+	return docs
+}
+
+// SelectWorker selects the best worker node for a given job role and backend preference.
+// It uses the scheduler to find a node that meets the hardware and tier requirements.
+func (s *Server) SelectWorker(role, backend string) string {
+	hwInfo := s.hardwareInfo()
+	var req scheduler.JobRequirements
+
+	switch role {
+	case "micro":
+		req = scheduler.JobRequirements{
+			MinCores:     1,
+			MinMemoryGB:  2,
+			RequiresGPU:  false,
+			AllowedTiers: []string{"micro"},
+		}
+	case "small":
+		req = scheduler.JobRequirements{
+			MinCores:     4,
+			MinMemoryGB:  8,
+			RequiresGPU:  true,
+			AllowedTiers: []string{"small", "big"},
+		}
+	case "big":
+		req = scheduler.JobRequirements{
+			MinCores:     8,
+			MinMemoryGB:  16,
+			RequiresGPU:  true,
+			AllowedTiers: []string{"big"},
+		}
+	default:
+		// Default to small requirements if role is unknown
+		req = scheduler.JobRequirements{
+			MinCores:     4,
+			MinMemoryGB:  8,
+			RequiresGPU:  false,
+			AllowedTiers: []string{"small", "big", "micro"},
+		}
+	}
+
+	// The 'backend' parameter could be used to set PreferredModels in the future.
+	// For now, we'll just log it.
+	logging.Logger.Sugar().Infof("Selecting worker for role '%s' and backend preference '%s'", role, backend)
+
+	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("failed to select node with scheduler for role %s: %v. Falling back to role name.", role, err)
+		// Fallback to simple role-based worker name
+		switch role {
+		case "micro":
+			return "worker_micro"
+		case "big":
+			return "worker_big"
+		default:
+			return "worker_small"
+		}
+	}
+
+	logging.Logger.Sugar().Infof("Scheduler selected node '%s' for role '%s'", node, role)
+	return node
+}
+
+// selectWarmBigNode selects a warm node from the 'big' tier.
+func (s *Server) selectWarmBigNode(backend string) string {
+	hwInfo := s.hardwareInfo()
+	req := scheduler.JobRequirements{
+		MinCores:         8,
+		MinMemoryGB:      16,
+		RequiresGPU:      true,
+		AllowedTiers:     []string{"big"},
+		RequireWarmCache: true,
+	}
+
+	logging.Logger.Sugar().Infof("Selecting warm big node for backend preference '%s'", backend)
+
+	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("failed to select a warm big node: %v. Falling back to default big worker.", err)
+		return "worker_big"
+	}
+
+	logging.Logger.Sugar().Infof("Scheduler selected warm big node '%s'", node)
+	return node
+}
+
+// awaitJobResult waits for a job result to be published on its Redis channel.
+func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, error) {
+	resultKey := fmt.Sprintf("result:%s", jobID)
+	pubsub := s.RDB.Subscribe(ctx, resultKey)
+	defer pubsub.Close()
+
+	// Wait for the subscription to be confirmed.
+	if _, err := pubsub.Receive(ctx); err != nil {
+		return "", fmt.Errorf("failed to subscribe to result channel for job %s: %w", jobID, err)
+	}
+
+	logging.Logger.Sugar().Infof("Awaiting result for job %s on channel %s", jobID, resultKey)
+
+	// Wait for a message on the channel or for the context to be cancelled.
+	select {
+	case msg, ok := <-pubsub.Channel():
+		if !ok {
+			return "", fmt.Errorf("result channel for job %s closed unexpectedly", jobID)
+		}
+		logging.Logger.Sugar().Infof("Received result for job %s", jobID)
+		return msg.Payload, nil
+	case <-ctx.Done():
+		return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
+	}
+}
+
 // enqueueJob adds a job to the appropriate queue based on its characteristics and the current server configuration.
 // The function has been enhanced to support dynamic queue selection using the backend selector.
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
@@ -1760,11 +1987,8 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	// If backend selector is available, use it to determine the queue.
 	if s.backendSelector != nil {
 		// Create a dummy job proto for the selector
-		jobProto := &pb.Job{
-			Id:               j.JobID,
-			Prompt:           j.Prompt,
-			PreferredBackend: j.PreferBackend,
-			Role:             j.Role,
+		jobProto := &pb.QueryRequest{
+			QueryText: j.Prompt,
 		}
 		selectedBackend, err := s.backendSelector.SelectBackend(jobProto)
 		if err != nil {
@@ -1799,23 +2023,13 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	if err := s.RDB.Set(ctx, key, data, 0).Err(); err != nil {
 		return "", err
 	}
-	// Add to the appropriate sorted set based on the queue
-	if q == s.QueueMicro {
-		if err := s.RDB.ZAdd(ctx, "queue_micro", &redis.Z{Score: float64(time.Now().UnixNano()), Member: j.JobID}).Err(); err != nil {
-			return "", err
-		}
-	} else if q == s.QueueSmall {
-		if err := s.RDB.ZAdd(ctx, "queue_small", &redis.Z{Score: float64(time.Now().UnixNano()), Member: j.JobID}).Err(); err != nil {
-			return "", err
-		}
-	} else if q == s.QueueBig {
-		if err := s.RDB.ZAdd(ctx, "queue_big", &redis.Z{Score: float64(time.Now().UnixNano()), Member: j.JobID}).Err(); err != nil {
-			return "", err
-		}
-	} else if q == s.QueueVoice {
-		if err := s.RDB.ZAdd(ctx, "queue_voice", &redis.Z{Score: float64(time.Now().UnixNano()), Member: j.JobID}).Err(); err != nil {
-			return "", err
-		}
+	// Add to the appropriate stream for the selected queue
+	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{
+		Stream: q,
+		Values: map[string]interface{}{"job_id": j.JobID},
+	}).Err(); err != nil {
+		return "", err
 	}
-	return j.JobID, nil
+
+	return q, nil
 }

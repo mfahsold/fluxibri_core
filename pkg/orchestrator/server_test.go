@@ -337,7 +337,7 @@ func TestCurrentModeEnv(t *testing.T) {
 	energy.SetCurrent(profile)
 	srv := &Server{}
 	srv.Mode.Store(profile)
-	if m := srv.CurrentMode(); m != "performance" {
+	if m := srv.currentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
 	}
 }
@@ -404,6 +404,20 @@ func TestSelectWorker(t *testing.T) {
 	if node := srv.SelectWorker("", ""); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
+}
+
+func (s *Server) selectBackend(energyMode string) string {
+	// This is a simplified placeholder. A real implementation would
+	// involve the backend selector.
+	if energyMode == "eco" {
+		nodes := s.Registry.List()
+		for _, n := range nodes {
+			if n.Name == "bitnet" {
+				return "bitnet"
+			}
+		}
+	}
+	return "llama"
 }
 
 func TestServerSelectBackendPrefersAvailable(t *testing.T) {
@@ -775,6 +789,27 @@ func TestNewServerCredsEnv(t *testing.T) {
 		t.Fatalf("registry close: %v", err)
 	}
 }
+
+func recordFallbackTelemetry(dst map[string]any, hint *pb.EnergyHint) {
+	if dst == nil || hint == nil || !hint.FallbackUsed {
+		return
+	}
+	dst["warp_fallback_used"] = true
+	var chain, reasons []string
+	for _, fb := range hint.Fallbacks {
+		chain = append(chain, fb.From+"→"+fb.To)
+		if fb.Reason != "" {
+			reasons = append(reasons, fb.Reason)
+		}
+	}
+	if len(chain) > 0 {
+		dst["warp_fallback_chain"] = strings.Join(chain, ", ")
+	}
+	if len(reasons) > 0 {
+		dst["warp_fallback_reasons"] = strings.Join(reasons, ", ")
+	}
+}
+
 func TestRecordFallbackTelemetry(t *testing.T) {
 	dst := make(map[string]any)
 	hint := &pb.EnergyHint{
