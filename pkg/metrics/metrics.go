@@ -201,6 +201,24 @@ var (
 		Help: "Count of retriever backend fallbacks grouped by transition and reason",
 	}, []string{"from_backend", "to_backend", "reason"})
 
+	CascadeLatentConfidence = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "orchestrator_latent_confidence_ratio",
+		Help:    "Latent reasoner confidence observed before dispatching the cascade",
+		Buckets: []float64{0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 0.95, 0.99},
+	}, []string{"tier"})
+
+	RetrieverWarpProbeScale = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "retriever_warp_probe_scale",
+		Help:    "Probe scale overrides forwarded to Warp-Core per query",
+		Buckets: []float64{0.6, 0.75, 0.9, 1.0, 1.1, 1.25, 1.4, 1.5},
+	}, []string{"complexity"})
+
+	RetrieverWarpCandidateMultiplier = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "retriever_warp_candidate_multiplier",
+		Help:    "Candidate multiplier overrides forwarded to Warp-Core per query",
+		Buckets: []float64{0.7, 0.85, 1.0, 1.1, 1.25, 1.4, 1.5},
+	}, []string{"complexity"})
+
 	RetrieverSuccesses = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "retriever_backend_success_total",
 		Help: "Count of retrieval requests fulfilled by each backend",
@@ -759,6 +777,9 @@ func Start(listenAddr string, customReg *prometheus.Registry) (string, error) {
 			RetrieverZeroHits,
 			RetrieverLatencySeconds,
 			RetrieverFallbacks,
+			CascadeLatentConfidence,
+			RetrieverWarpProbeScale,
+			RetrieverWarpCandidateMultiplier,
 			RetrieverSuccesses,
 			RetrieverTranslations,
 			WebResearchGuardrailBlocks,

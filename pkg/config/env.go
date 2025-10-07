@@ -232,6 +232,14 @@ func LlamaFlags() (string, string, error) {
 		ld = strings.ReplaceAll(ld, "-lgomp", "")
 	}
 
+	// ROBUSTNESS FIX: Ensure C++ standard library is present
+	// llama.cpp's unicode.cpp requires C++ standard library symbols (operator new/delete, vtables, etc.)
+	// The library may not always be in llama.pc, so add it explicitly if missing.
+	// This prevents "undefined reference to operator new", "__cxa_*", "vtable for __cxxabiv1::*" errors.
+	if !strings.Contains(ld, "-lstdc++") {
+		ld = strings.TrimSpace(ld + " -lstdc++")
+	}
+
 	// pkg-config already provides correct library order for llama.cpp b6700+
 	// Order: -l:libllama.a -l:libggml.a ... -lstdc++ -fopenmp -lgomp
 	// DO NOT reorder - llama.cpp b6700 unicode.cpp requires this exact sequence

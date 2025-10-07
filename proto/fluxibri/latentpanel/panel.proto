@@ -14,6 +14,7 @@ service LatentPanelOps {
   rpc Export(ExportRequest) returns (ExportReply) {}
   rpc KNN(KNNRequest) returns (KNNReply) {}
   rpc Cluster(ClusterRequest) returns (ClusterReply) {}
+  rpc Analogize(AnalogizeRequest) returns (AnalogizeReply) {}
 }
 
 // BuildPanelRequest creates/updates a latent panel for a session
@@ -134,6 +135,21 @@ message ClusterReply {
   float cluster_time_ms = 5;
 }
 
+message AnalogizeRequest {
+  string session_id = 1;
+  Vector base_a = 2;
+  Vector base_b = 3;
+  Vector query_c = 4;
+  DistanceMetric metric = 5;
+  int32 k = 6;
+}
+
+message AnalogizeReply {
+  Vector result = 1;
+  repeated VectorWithDistance neighbors = 2;
+  float solve_time_ms = 3;
+}
+
 // Common types
 
 message VectorWithDistance {
@@ -151,4 +167,3 @@ message PanelMetadata {
   float memory_kb = 6;
   int64 access_count = 7;
 }
-

@@ -36,6 +36,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -307,20 +308,20 @@ func (l *latentReasoner) KNN(ctx context.Context, req *pb.KNNRequest) (*pb.KNNRe
 		dist  float32
 	}, len(panel.Vectors))
 
+	metric := req.Metric
+	if metric == pb.DistanceMetric_DISTANCE_METRIC_UNSPECIFIED {
+		metric = pb.DistanceMetric_DISTANCE_METRIC_COSINE
+	}
+
 	queryVec := req.Query.Values
 	for i, vec := range panel.Vectors {
 		distances[i].index = i
-		distances[i].dist = cosineDistance(queryVec, vec)
+		distances[i].dist = vectorDistance(metric, queryVec, vec)
 	}
 
-	// Sort by distance (ascending)
-	for i := 0; i < len(distances)-1; i++ {
-		for j := i + 1; j < len(distances); j++ {
-			if distances[i].dist > distances[j].dist {
-				distances[i], distances[j] = distances[j], distances[i]
-			}
-		}
-	}
+	sort.Slice(distances, func(i, j int) bool {
+		return distances[i].dist < distances[j].dist
+	})
 
 	// Return top-k neighbors
 	k := int(req.K)
@@ -346,6 +347,75 @@ func (l *latentReasoner) KNN(ctx context.Context, req *pb.KNNRequest) (*pb.KNNRe
 	return &pb.KNNReply{
 		Neighbors:    neighbors,
 		SearchTimeMs: float32(time.Since(start).Milliseconds()),
+	}, nil
+}
+
+func (l *latentReasoner) Analogize(ctx context.Context, req *pb.AnalogizeRequest) (*pb.AnalogizeReply, error) {
+	start := time.Now()
+
+	baseA := req.GetBaseA().GetValues()
+	baseB := req.GetBaseB().GetValues()
+	queryC := req.GetQueryC().GetValues()
+	if len(baseA) == 0 || len(baseB) == 0 || len(queryC) == 0 {
+		return &pb.AnalogizeReply{}, fmt.Errorf("analogize: vectors must not be empty")
+	}
+	if len(baseA) != len(baseB) || len(baseA) != len(queryC) {
+		return &pb.AnalogizeReply{}, fmt.Errorf("analogize: vector dimensions mismatch")
+	}
+
+	resultVec := make([]float32, len(baseA))
+	for i := range baseA {
+		resultVec[i] = baseB[i] - baseA[i] + queryC[i]
+	}
+
+	metric := req.Metric
+	if metric == pb.DistanceMetric_DISTANCE_METRIC_UNSPECIFIED {
+		metric = pb.DistanceMetric_DISTANCE_METRIC_COSINE
+	}
+
+	neighbors := make([]*pb.VectorWithDistance, 0)
+	if req.GetK() > 0 {
+		panel, err := l.panelStore.Get(req.SessionId)
+		if err != nil {
+			return &pb.AnalogizeReply{}, err
+		}
+		dists := make([]struct {
+			index int
+			dist  float32
+		}, len(panel.Vectors))
+		for i, vec := range panel.Vectors {
+			dists[i].index = i
+			dists[i].dist = vectorDistance(metric, resultVec, vec)
+		}
+		sort.Slice(dists, func(i, j int) bool {
+			return dists[i].dist < dists[j].dist
+		})
+		k := int(req.GetK())
+		if k > len(dists) {
+			k = len(dists)
+		}
+		neighbors = make([]*pb.VectorWithDistance, 0, k)
+		for i := 0; i < k; i++ {
+			idx := dists[i].index
+			neighbors = append(neighbors, &pb.VectorWithDistance{
+				Vector:   &pb.Vector{Values: panel.Vectors[idx]},
+				Distance: dists[i].dist,
+				Index:    int32(idx),
+			})
+		}
+	}
+
+	logging.Logger.Sugar().Infow("Analogize",
+		"session", req.GetSessionId(),
+		"metric", metric.String(),
+		"k", req.GetK(),
+		"latency_ms", time.Since(start).Milliseconds(),
+	)
+
+	return &pb.AnalogizeReply{
+		Result:      &pb.Vector{Values: resultVec},
+		Neighbors:   neighbors,
+		SolveTimeMs: float32(time.Since(start).Milliseconds()),
 	}, nil
 }
 
@@ -382,6 +452,20 @@ func (l *latentReasoner) Cluster(ctx context.Context, req *pb.ClusterRequest) (*
 
 // Helper functions
 
+func vectorDistance(metric pb.DistanceMetric, a, b []float32) float32 {
+	switch metric {
+	case pb.DistanceMetric_DISTANCE_METRIC_L2:
+		return l2Distance(a, b)
+	case pb.DistanceMetric_DISTANCE_METRIC_DOT:
+		// Higher dot similarity should rank earlier -> use negative dot as distance surrogate
+		return -dotProduct(a, b)
+	case pb.DistanceMetric_DISTANCE_METRIC_COSINE:
+		fallthrough
+	default:
+		return cosineDistance(a, b)
+	}
+}
+
 // cosineDistance computes cosine distance between two vectors
 func cosineDistance(a, b []float32) float32 {
 	if len(a) != len(b) {
@@ -402,6 +486,29 @@ func cosineDistance(a, b []float32) float32 {
 	// Cosine similarity to distance: (1 - similarity) / 2
 	similarity := dot / (float32(math.Sqrt(float64(normA))) * float32(math.Sqrt(float64(normB))))
 	return (1.0 - similarity) / 2.0
+}
+
+func l2Distance(a, b []float32) float32 {
+	if len(a) != len(b) {
+		return math.MaxFloat32
+	}
+	var sum float64
+	for i := range a {
+		diff := float64(a[i] - b[i])
+		sum += diff * diff
+	}
+	return float32(math.Sqrt(sum))
+}
+
+func dotProduct(a, b []float32) float32 {
+	if len(a) != len(b) {
+		return 0
+	}
+	var dot float32
+	for i := range a {
+		dot += a[i] * b[i]
+	}
+	return dot
 }
 
 // analyzeProblem provides ML-style problem analysis for confidence estimation
@@ -711,7 +818,7 @@ func main() {
 
 	logging.Logger.Sugar().Infof("Latent Reasoner server starting on %s (gRPC)", port)
 	logging.Logger.Sugar().Infof("Panel store initialized with max_sessions=%d", maxSessions)
-	logging.Logger.Sugar().Info("LatentPanelOps service ready: BuildPanel, Summarize, Project, KNN, Cluster, Export")
+	logging.Logger.Sugar().Info("LatentPanelOps service ready: BuildPanel, Summarize, Project, KNN, Cluster, Analogize, Export")
 
 	// Register reflection for grpcurl/debugging
 	reflection.Register(server)

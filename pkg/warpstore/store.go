@@ -151,6 +151,19 @@ type Store struct {
 	strategies *refinementStrategies
 }
 
+// SearchHints provide per-query overrides for ANN search parameters.
+type SearchHints struct {
+	ProbeScale          float64
+	CandidateMultiplier float64
+	MinProbe            int
+	MaxProbe            int
+}
+
+// IsZero reports whether all overrides are unset.
+func (h SearchHints) IsZero() bool {
+	return h.ProbeScale <= 0 && h.CandidateMultiplier <= 0 && h.MinProbe <= 0 && h.MaxProbe <= 0
+}
+
 // IsLoaded reports whether the store is ready to serve queries.
 // A store is considered loaded when the context tree and Y index are populated.
 func (s *Store) IsLoaded() bool {
@@ -1870,7 +1883,7 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	s.yIndex = nil
 }
 
-func (s *Store) nearestByY(target float32, k int) []int {
+func (s *Store) nearestByY(target float32, k int, hints *SearchHints) []int {
 	if s == nil || k <= 0 {
 		return nil
 	}
@@ -1879,7 +1892,7 @@ func (s *Store) nearestByY(target float32, k int) []int {
 		if adaptive, ok := s.yIndexModule.(index.AdaptiveSearcher); ok {
 			opts := index.SearchOptions{
 				Window: s.adaptiveYWindow(k),
-				NProbe: s.adaptiveYProbe(),
+				NProbe: s.adaptiveYProbe(hints),
 			}
 			return adaptive.SearchWithOptions(target, k, opts)
 		}
@@ -2099,7 +2112,7 @@ func (s *Store) adaptiveYWindow(k int) int {
 	return window
 }
 
-func (s *Store) adaptiveYProbe() int {
+func (s *Store) adaptiveYProbe(hints *SearchHints) int {
 	base := s.yIndexNProbe
 	if base <= 0 && s.cfg != nil {
 		base = s.cfg.YIndexNProbe
@@ -2111,6 +2124,9 @@ func (s *Store) adaptiveYProbe() int {
 		return 0
 	}
 	scale := s.tauScaleFactor()
+	if hints != nil && hints.ProbeScale > 0 {
+		scale *= hints.ProbeScale
+	}
 	probe := int(math.Round(float64(base) * scale))
 	if probe < 1 {
 		probe = 1
@@ -2119,10 +2135,18 @@ func (s *Store) adaptiveYProbe() int {
 	if maxProbe > 0 && probe > maxProbe {
 		probe = maxProbe
 	}
+	if hints != nil {
+		if hints.MinProbe > 0 && probe < hints.MinProbe {
+			probe = hints.MinProbe
+		}
+		if hints.MaxProbe > 0 && probe > hints.MaxProbe {
+			probe = hints.MaxProbe
+		}
+	}
 	return probe
 }
 
-func (s *Store) adaptiveIVFProbe() int {
+func (s *Store) adaptiveIVFProbe(hints *SearchHints) int {
 	if s.ivfIndex == nil {
 		return 0
 	}
@@ -2137,12 +2161,23 @@ func (s *Store) adaptiveIVFProbe() int {
 		return 0
 	}
 	scale := s.tauScaleFactor()
+	if hints != nil && hints.ProbeScale > 0 {
+		scale *= hints.ProbeScale
+	}
 	probe := int(math.Round(float64(base) * scale))
 	if probe < 4 {
 		probe = 4
 	}
 	if s.yIndexNList > 0 && probe > s.yIndexNList {
 		probe = s.yIndexNList
+	}
+	if hints != nil {
+		if hints.MinProbe > 0 && probe < hints.MinProbe {
+			probe = hints.MinProbe
+		}
+		if hints.MaxProbe > 0 && probe > hints.MaxProbe {
+			probe = hints.MaxProbe
+		}
 	}
 	return probe
 }
@@ -2243,6 +2278,14 @@ func (s *Store) projectComponentsWithResidual(query []float32) (float32, float32
 // Uses IVF (Inverted File Index) for fast approximate search on large datasets (>10k).
 // Falls back to Y-only linear search for smaller datasets.
 func (s *Store) Query(query []float32, k int) ([]int, error) {
+	return s.queryWithHints(query, k, nil)
+}
+
+func (s *Store) QueryWithHints(query []float32, k int, hints SearchHints) ([]int, error) {
+	return s.queryWithHints(query, k, &hints)
+}
+
+func (s *Store) queryWithHints(query []float32, k int, hints *SearchHints) ([]int, error) {
 	if s == nil {
 		return nil, fmt.Errorf("nil store")
 	}
@@ -2282,7 +2325,13 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 		// mode widens the pool for maximal recall.
 		profile := s.currentEnergyProfile()
 		candidateMultiplier := profile.AdjustCandidateMultiplier(s.cfg.CandidateMultiplier)
-		nProbe := s.adaptiveIVFProbe()
+		if hints != nil && hints.CandidateMultiplier > 0 {
+			candidateMultiplier = int(math.Ceil(float64(candidateMultiplier) * hints.CandidateMultiplier))
+			if candidateMultiplier < 1 {
+				candidateMultiplier = 1
+			}
+		}
+		nProbe := s.adaptiveIVFProbe(hints)
 		candidates, err := s.ivfIndex.Search(compressedQuery, k, candidateMultiplier, nProbe)
 		if err == nil && len(candidates) > 0 {
 			// Refine candidates with exact compressed distances (Y+Cb+Cr)
@@ -2311,7 +2360,7 @@ func (s *Store) Query(query []float32, k int) ([]int, error) {
 
 	// Fallback: Y-only linear search (slow but accurate)
 	yq, _, _ := s.projectComponents(query)
-	ids := s.nearestByY(yq, k)
+	ids := s.nearestByY(yq, k, hints)
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("warpstore: no candidates")
 	}
@@ -2742,6 +2791,15 @@ func (s *Store) applyExactRerank(queryVec []float32, ranked []int, limit int) ([
 
 // RetrieveTokens searches and returns token IDs via the context tree.
 func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
+	return s.retrieveTokens(query, k, nil)
+}
+
+// RetrieveTokensWithHints applies per-query search hints before retrieving tokens.
+func (s *Store) RetrieveTokensWithHints(query []float32, k int, hints SearchHints) ([]int, error) {
+	return s.retrieveTokens(query, k, &hints)
+}
+
+func (s *Store) retrieveTokens(query []float32, k int, hints *SearchHints) ([]int, error) {
 	if s.tree == nil {
 		return nil, fmt.Errorf("no context tree")
 	}
@@ -2796,7 +2854,7 @@ func (s *Store) RetrieveTokens(query []float32, k int) ([]int, error) {
 			}
 		}
 	}
-	ids, err := s.Query(query, k)
+	ids, err := s.queryWithHints(query, k, hints)
 	if err != nil {
 		if len(result) > 0 {
 			return result, nil

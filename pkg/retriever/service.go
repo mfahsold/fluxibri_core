@@ -20,6 +20,7 @@ import (
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
@@ -39,7 +40,7 @@ type SearchResult struct {
 }
 
 type Backend interface {
-	Search(query string, topK int) (*SearchResult, error)
+	Search(ctx context.Context, query string, topK int) (*SearchResult, error)
 	Name() string
 }
 
@@ -104,7 +105,7 @@ func newRedisBackend() Backend {
 	return &redisBackend{client: redisearch.NewClient(addr, idxName)}
 }
 
-func (b *redisBackend) Search(query string, topK int) (*SearchResult, error) {
+func (b *redisBackend) Search(_ context.Context, query string, topK int) (*SearchResult, error) {
 	q := redisearch.NewQuery(query).Limit(0, topK)
 	docs, _, err := b.client.Search(q)
 	if err != nil {
@@ -168,7 +169,7 @@ func newMemvidBackend() Backend {
 	return &memvidBackend{store: store}
 }
 
-func (b *memvidBackend) Search(query string, topK int) (*SearchResult, error) {
+func (b *memvidBackend) Search(_ context.Context, query string, topK int) (*SearchResult, error) {
 	texts := b.store.Search(query, topK)
 	res := make([]*pb.Document, len(texts))
 	for i, t := range texts {
@@ -325,6 +326,11 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 			topK = 5
 		}
 	}
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if hints := extractWarpHintMetadata(md); len(hints) > 0 {
+			ctx = contextWithWarpHints(ctx, hints)
+		}
+	}
 	if len(s.backends) == 0 {
 		logging.Logger.Sugar().Error("retriever service has no backends configured")
 		return nil, status.Error(codes.Internal, "retriever backend unavailable")
@@ -350,7 +356,7 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 			logging.Logger.Sugar().Warnw("retriever using unhealthy backend due to lack of fallbacks", "backend", backendName, "reason", reason)
 		}
 		start := time.Now()
-		res, err := backend.Search(req.GetQueryText(), topK)
+		res, err := backend.Search(ctx, req.GetQueryText(), topK)
 		metrics.RetrieverLatencySeconds.WithLabelValues(backendName).Observe(time.Since(start).Seconds())
 		if err != nil {
 			nextName := nextBackendName(s.backends, idx)

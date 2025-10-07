@@ -43,6 +43,10 @@ get_make_jobs() {
 }
 
 MAKE_JOBS=${MAKE_JOBS:-$(get_make_jobs)}
+# Handle 0 as auto-detect (convert to actual core count)
+if [[ "$MAKE_JOBS" == "0" || -z "$MAKE_JOBS" ]]; then
+  MAKE_JOBS=$(command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu 2>/dev/null || echo "4")
+fi
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 SHARED=0
 LTO=1
 LTO_OVERRIDE_FLAG="${LLAMA_LTO_PLUGIN_FLAGS:-}"
@@ -514,6 +518,11 @@ build_arch() {
       fi
     fi
     
+    # Handle 0 as auto-detect (CMake doesn't accept 0 as value)
+    if [[ "$cmake_parallel" == "0" || -z "$cmake_parallel" ]]; then
+      cmake_parallel=$(command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu 2>/dev/null || echo "4")
+    fi
+    
     export CMAKE_BUILD_PARALLEL_LEVEL="$cmake_parallel"
     export MAKEFLAGS="-j${cmake_parallel}"
     
@@ -524,7 +533,7 @@ build_arch() {
       -DBUILD_SHARED_LIBS=${shared_flag} \
       -DCMAKE_INSTALL_PREFIX="$install_dir" \
       -DCMAKE_BUILD_TYPE=Release
-    cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
+    cmake --build "build/$arch" --target install --config Release --parallel "$cmake_parallel"
     cmake --install "build/$arch" --prefix "$install_dir"
   popd >/dev/null
   local src

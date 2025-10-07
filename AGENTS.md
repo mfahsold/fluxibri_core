@@ -83,6 +83,12 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Verification**: `go run ./cmd/llama_flags | grep lgomp` should show `-lgomp -fopenmp`
   - **Impact**: Prevents "undefined reference to GOMP_*" linker errors
   - **Reference**: See `CHANGELOG_vulkan_openmp_complete_fix.md`
+- **C++ Standard Library Linking (CRITICAL)**: `pkg/config/env.go` auto-adds `-lstdc++` to `CGO_LDFLAGS` when missing.
+  - **Root cause**: llama.cpp's unicode.cpp uses C++ standard library (operator new/delete, vtables, exception handling) but llama.pc may omit `-lstdc++`
+  - **Fix**: Auto-detect and append `-lstdc++` to LDFLAGS if not present
+  - **Verification**: `go run ./cmd/llama_flags | grep lstdc++` should show `-lstdc++` in CGO_LDFLAGS
+  - **Impact**: Prevents "undefined reference to operator new", "__cxa_begin_catch", "vtable for __cxxabiv1::*" linker errors
+  - **Reference**: See `CHANGELOG_cpp_stdlib_linking_fix.md`
 - **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
 - **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
 - **Third-party code**: Never modify `third_party/`; propose upstream patches instead.

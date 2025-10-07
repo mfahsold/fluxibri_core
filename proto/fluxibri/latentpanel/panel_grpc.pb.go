@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             v3.21.12
-// source: fluxibri/latentpanel/panel.proto
+// source: proto/fluxibri/latentpanel/panel.proto
 
 package latentpanelpb
 
@@ -25,6 +25,7 @@ const (
 	LatentPanelOps_Export_FullMethodName     = "/fluxibri.latentpanel.LatentPanelOps/Export"
 	LatentPanelOps_KNN_FullMethodName        = "/fluxibri.latentpanel.LatentPanelOps/KNN"
 	LatentPanelOps_Cluster_FullMethodName    = "/fluxibri.latentpanel.LatentPanelOps/Cluster"
+	LatentPanelOps_Analogize_FullMethodName  = "/fluxibri.latentpanel.LatentPanelOps/Analogize"
 )
 
 // LatentPanelOpsClient is the client API for LatentPanelOps service.
@@ -41,6 +42,7 @@ type LatentPanelOpsClient interface {
 	Export(ctx context.Context, in *ExportRequest, opts ...grpc.CallOption) (*ExportReply, error)
 	KNN(ctx context.Context, in *KNNRequest, opts ...grpc.CallOption) (*KNNReply, error)
 	Cluster(ctx context.Context, in *ClusterRequest, opts ...grpc.CallOption) (*ClusterReply, error)
+	Analogize(ctx context.Context, in *AnalogizeRequest, opts ...grpc.CallOption) (*AnalogizeReply, error)
 }
 
 type latentPanelOpsClient struct {
@@ -111,6 +113,16 @@ func (c *latentPanelOpsClient) Cluster(ctx context.Context, in *ClusterRequest, 
 	return out, nil
 }
 
+func (c *latentPanelOpsClient) Analogize(ctx context.Context, in *AnalogizeRequest, opts ...grpc.CallOption) (*AnalogizeReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AnalogizeReply)
+	err := c.cc.Invoke(ctx, LatentPanelOps_Analogize_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LatentPanelOpsServer is the server API for LatentPanelOps service.
 // All implementations must embed UnimplementedLatentPanelOpsServer
 // for forward compatibility.
@@ -125,6 +137,7 @@ type LatentPanelOpsServer interface {
 	Export(context.Context, *ExportRequest) (*ExportReply, error)
 	KNN(context.Context, *KNNRequest) (*KNNReply, error)
 	Cluster(context.Context, *ClusterRequest) (*ClusterReply, error)
+	Analogize(context.Context, *AnalogizeRequest) (*AnalogizeReply, error)
 	mustEmbedUnimplementedLatentPanelOpsServer()
 }
 
@@ -152,6 +165,9 @@ func (UnimplementedLatentPanelOpsServer) KNN(context.Context, *KNNRequest) (*KNN
 }
 func (UnimplementedLatentPanelOpsServer) Cluster(context.Context, *ClusterRequest) (*ClusterReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Cluster not implemented")
+}
+func (UnimplementedLatentPanelOpsServer) Analogize(context.Context, *AnalogizeRequest) (*AnalogizeReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Analogize not implemented")
 }
 func (UnimplementedLatentPanelOpsServer) mustEmbedUnimplementedLatentPanelOpsServer() {}
 func (UnimplementedLatentPanelOpsServer) testEmbeddedByValue()                        {}
@@ -282,6 +298,24 @@ func _LatentPanelOps_Cluster_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LatentPanelOps_Analogize_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AnalogizeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LatentPanelOpsServer).Analogize(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LatentPanelOps_Analogize_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LatentPanelOpsServer).Analogize(ctx, req.(*AnalogizeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LatentPanelOps_ServiceDesc is the grpc.ServiceDesc for LatentPanelOps service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -313,7 +347,11 @@ var LatentPanelOps_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "Cluster",
 			Handler:    _LatentPanelOps_Cluster_Handler,
 		},
+		{
+			MethodName: "Analogize",
+			Handler:    _LatentPanelOps_Analogize_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/latentpanel/panel.proto",
+	Metadata: "proto/fluxibri/latentpanel/panel.proto",
 }
