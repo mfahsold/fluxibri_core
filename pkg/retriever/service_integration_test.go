@@ -19,10 +19,16 @@ import (
 	"github.com/gomodule/redigo/redis"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func startRedis(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Redis Binary")
 	bin := os.Getenv("REDIS_SERVER_BIN")
 	if bin == "" {
 		if _, err := exec.LookPath("redis-stack-server"); err == nil {
@@ -34,11 +40,11 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	if _, err := exec.LookPath(bin); err != nil {
 		t.Skipf("redis-server not found: %v", err)
 	}
+	logger.SectionEnd("Setup Redis Binary")
 
+	logger.SectionStart("Start Redis Server")
 	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen")
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 
@@ -50,9 +56,7 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		"--save", "",
 		"--appendonly", "no",
 	)
-	if err := cmd.Start(); err != nil {
-		t.Skipf("start redis: %v", err)
-	}
+	testutil.AssertNoError(t, cmd.Start(), "start redis")
 
 	cleanup = func() {
 		_ = cmd.Process.Kill()
@@ -60,6 +64,9 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	}
 
 	addr = fmt.Sprintf("127.0.0.1:%d", port)
+	logger.SectionEnd("Start Redis Server")
+
+	logger.SectionStart("Wait for Redis Ready")
 	ready := false
 	for i := 0; i < 50; i++ {
 		c, err := redis.Dial("tcp", addr)
@@ -74,56 +81,65 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		cleanup()
 		t.Skip("redis-server not ready")
 	}
+	logger.SectionEnd("Wait for Redis Ready")
 
+	logger.SectionStart("Verify RediSearch")
 	c, err := redis.Dial("tcp", addr)
-	if err != nil {
-		cleanup()
-		t.Fatalf("redis dial: %v", err)
-	}
+	testutil.AssertNoError(t, err, "redis dial")
 	defer c.Close()
 	if _, err := c.Do("FT._LIST"); err != nil {
 		cleanup()
 		if strings.Contains(err.Error(), "unknown command") {
 			t.Skip("RediSearch module not available; skipping integration test")
 		}
-		t.Fatalf("redis RediSearch probe failed: %v", err)
+		testutil.AssertNoError(t, err, "redis RediSearch probe")
 	}
+	logger.Success("Redis server with RediSearch started successfully")
+	logger.SectionEnd("Verify RediSearch")
 
 	return addr, cleanup
 }
 
 func TestRetrieveLive(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Start Redis Server")
 	addr, cleanup := startRedis(t)
 	if cleanup != nil {
 		defer cleanup()
 	}
+	logger.SectionEnd("Start Redis Server")
 
+	logger.SectionStart("Setup RediSearch Index")
 	index := "test_idx"
 	client := redisearch.NewClient(addr, index)
 	_ = client.Drop()
 	schema := redisearch.NewSchema(redisearch.DefaultOptions).
 		AddField(redisearch.NewTextField("text")).
 		AddField(redisearch.NewTextField("title"))
-	if err := client.CreateIndex(schema); err != nil {
-		t.Fatalf("create index: %v", err)
-	}
+	testutil.AssertNoError(t, client.CreateIndex(schema), "create index")
+	logger.SectionEnd("Setup RediSearch Index")
+
+	logger.SectionStart("Index Test Document")
 	doc := redisearch.NewDocument("d1", 1.0).
 		Set("text", "hello world").
 		Set("title", "greeting")
-	if err := client.IndexOptions(redisearch.DefaultIndexingOptions, doc); err != nil {
-		t.Fatalf("index doc: %v", err)
-	}
+	testutil.AssertNoError(t, client.IndexOptions(redisearch.DefaultIndexingOptions, doc), "index doc")
+	logger.SectionEnd("Index Test Document")
 
+	logger.SectionStart("Perform Retrieval")
 	svc := &Service{backends: []Backend{&redisBackend{client: client}}}
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hello", TopK: 1})
-	if err != nil {
-		t.Fatalf("Retrieve: %v", err)
-	}
-	if len(resp.GetResults()) != 1 {
-		t.Fatalf("expected 1 result got %d", len(resp.GetResults()))
-	}
+	testutil.AssertNoError(t, err, "Retrieve")
+	testutil.AssertEqual(t, 1, len(resp.GetResults()), "expected 1 result")
+	logger.SectionEnd("Perform Retrieval")
+
+	logger.SectionStart("Verify Result")
 	r := resp.GetResults()[0]
-	if r.GetDocId() != "d1" || r.GetContent() != "hello world" {
-		t.Fatalf("unexpected doc %+v", r)
-	}
+	testutil.AssertEqual(t, "d1", r.GetDocId(), "document ID")
+	testutil.AssertEqual(t, "hello world", r.GetContent(), "document content")
+	logger.Success("Live retrieval test completed successfully")
+	logger.SectionEnd("Verify Result")
 }

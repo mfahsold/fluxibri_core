@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type cacheEntry struct {

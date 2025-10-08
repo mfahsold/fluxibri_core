@@ -7,9 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestGOBSerializer_SaveLoad(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup GOB Serializer")
 	s := NewGOBSerializer()
 
 	// Create test data
@@ -26,88 +33,113 @@ func TestGOBSerializer_SaveLoad(t *testing.T) {
 		TauFloor:        0.12,
 		TauScale:        1.5,
 	}
+	logger.SectionEnd("Setup GOB Serializer")
 
+	logger.SectionStart("Save to Temp File")
 	// Save to temp file
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "test.warp.gob")
 
-	if err := s.Save(data, path); err != nil {
-		t.Fatalf("Save failed: %v", err)
-	}
+	testutil.AssertNoError(t, s.Save(data, path), "Save operation")
+	logger.SectionEnd("Save to Temp File")
 
+	logger.SectionStart("Verify File Creation")
 	// Verify file exists
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		t.Fatal("Save did not create file")
+		testutil.AssertNoError(t, err, "file should exist after save")
 	}
+	logger.SectionEnd("Verify File Creation")
 
+	logger.SectionStart("Load Data Back")
 	// Load back
 	loaded, err := s.Load(path)
-	if err != nil {
-		t.Fatalf("Load failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Load operation")
+	logger.SectionEnd("Load Data Back")
 
+	logger.SectionStart("Verify Loaded Data")
 	// Verify data
-	if len(loaded.Mean) != len(data.Mean) {
-		t.Errorf("Mean length = %d, want %d", len(loaded.Mean), len(data.Mean))
-	}
-	if len(loaded.IndexY) != len(data.IndexY) {
-		t.Errorf("IndexY length = %d, want %d", len(loaded.IndexY), len(data.IndexY))
-	}
-	if loaded.Count != data.Count {
-		t.Errorf("Count = %d, want %d", loaded.Count, data.Count)
-	}
-	if loaded.RefineThreshold != data.RefineThreshold {
-		t.Errorf("RefineThreshold = %f, want %f", loaded.RefineThreshold, data.RefineThreshold)
-	}
+	testutil.AssertEqual(t, len(data.Mean), len(loaded.Mean), "Mean length")
+	testutil.AssertEqual(t, len(data.IndexY), len(loaded.IndexY), "IndexY length")
+	testutil.AssertEqual(t, data.Count, loaded.Count, "Count")
+	testutil.AssertEqual(t, data.RefineThreshold, loaded.RefineThreshold, "RefineThreshold")
+	logger.Success("GOB serializer save/load works correctly")
+	logger.SectionEnd("Verify Loaded Data")
 }
 
 func TestGOBSerializer_SaveNilData(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup GOB Serializer")
 	s := NewGOBSerializer()
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "nil.gob")
+	logger.SectionEnd("Setup GOB Serializer")
 
+	logger.SectionStart("Test Save Nil Data")
 	err := s.Save(nil, path)
-	if err == nil {
-		t.Fatal("Save(nil) should return error")
-	}
+	testutil.AssertError(t, err, "Save(nil) should return error")
 	// Error message should contain "nil store data"
-	if err.Error() != "nil store data: warpstore: invalid path" {
-		t.Errorf("Expected 'nil store data' error, got: %v", err)
-	}
+	testutil.AssertTrue(t, err.Error() == "nil store data: warpstore: invalid path", "expected 'nil store data' error")
+	logger.Success("GOB serializer correctly rejects nil data")
+	logger.SectionEnd("Test Save Nil Data")
 }
 
 func TestGOBSerializer_SaveEmptyPath(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup GOB Serializer")
 	s := NewGOBSerializer()
 	data := &StoreData{Count: 1}
+	logger.SectionEnd("Setup GOB Serializer")
 
+	logger.SectionStart("Test Save with Empty Path")
 	err := s.Save(data, "")
-	if err == nil {
-		t.Fatal("Save with empty path should return error")
-	}
+	testutil.AssertError(t, err, "Save with empty path should return error")
+	logger.Success("GOB serializer correctly rejects empty path")
+	logger.SectionEnd("Test Save with Empty Path")
 }
 
 func TestGOBSerializer_LoadNonExistent(t *testing.T) {
-	s := NewGOBSerializer()
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
 
+	logger.SectionStart("Setup GOB Serializer")
+	s := NewGOBSerializer()
+	logger.SectionEnd("Setup GOB Serializer")
+
+	logger.SectionStart("Test Load Nonexistent File")
 	_, err := s.Load("/nonexistent/path.gob")
-	if err == nil {
-		t.Fatal("Load of nonexistent file should return error")
-	}
+	testutil.AssertError(t, err, "Load of nonexistent file should return error")
+	logger.Success("GOB serializer correctly handles nonexistent files")
+	logger.SectionEnd("Test Load Nonexistent File")
 }
 
 func TestGOBSerializer_Version(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Version")
 	s := NewGOBSerializer()
 	version := s.Version()
 
-	if version == "" {
-		t.Error("Version should not be empty")
-	}
-	if version != "v1.0" {
-		t.Errorf("Version = %q, want %q", version, "v1.0")
-	}
+	testutil.AssertNotEqual(t, "", version, "Version should not be empty")
+	testutil.AssertEqual(t, "v1.0", version, "Version")
+	logger.Success("GOB serializer version is correct")
+	logger.SectionEnd("Test Version")
 }
 
 func TestGOBSerializer_WithPQ(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup GOB Serializer with PQ")
 	s := NewGOBSerializer()
 
 	// Create data with PQ
@@ -127,167 +159,178 @@ func TestGOBSerializer_WithPQ(t *testing.T) {
 
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "pq.gob")
+	logger.SectionEnd("Setup GOB Serializer with PQ")
 
+	logger.SectionStart("Save with PQ")
 	// Save
-	if err := s.Save(data, path); err != nil {
-		t.Fatalf("Save with PQ failed: %v", err)
-	}
+	testutil.AssertNoError(t, s.Save(data, path), "Save with PQ")
+	logger.SectionEnd("Save with PQ")
 
+	logger.SectionStart("Load with PQ")
 	// Load
 	loaded, err := s.Load(path)
-	if err != nil {
-		t.Fatalf("Load with PQ failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Load with PQ")
+	logger.SectionEnd("Load with PQ")
 
+	logger.SectionStart("Verify PQ Data")
 	// Verify PQ data
-	if !loaded.PQEnabled {
-		t.Error("PQEnabled should be true")
-	}
-	if loaded.PQM != data.PQM {
-		t.Errorf("PQM = %d, want %d", loaded.PQM, data.PQM)
-	}
-	if loaded.PQK != data.PQK {
-		t.Errorf("PQK = %d, want %d", loaded.PQK, data.PQK)
-	}
-	if len(loaded.PQCodes) != len(data.PQCodes) {
-		t.Errorf("PQCodes length = %d, want %d", len(loaded.PQCodes), len(data.PQCodes))
-	}
+	testutil.AssertTrue(t, loaded.PQEnabled, "PQEnabled should be true")
+	testutil.AssertEqual(t, data.PQM, loaded.PQM, "PQM")
+	testutil.AssertEqual(t, data.PQK, loaded.PQK, "PQK")
+	testutil.AssertEqual(t, len(data.PQCodes), len(loaded.PQCodes), "PQCodes length")
+	logger.Success("GOB serializer PQ functionality works correctly")
+	logger.SectionEnd("Verify PQ Data")
 }
 
 func TestWriteIndexSnapshot(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Data")
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "index.bin")
 
 	indexY := []float32{0.5, 1.5, 2.5, 3.5}
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Write Index Snapshot")
 	// Write snapshot
 	hash, err := writeIndexSnapshot(path, indexY)
-	if err != nil {
-		t.Fatalf("writeIndexSnapshot failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "writeIndexSnapshot")
+	testutil.AssertNotEqual(t, "", hash, "Hash should not be empty")
+	logger.SectionEnd("Write Index Snapshot")
 
-	if hash == "" {
-		t.Error("Hash should not be empty")
-	}
-
+	logger.SectionStart("Verify File Creation")
 	// Verify file exists
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		t.Fatal("writeIndexSnapshot did not create file")
+		testutil.AssertNoError(t, err, "file should exist after writeIndexSnapshot")
 	}
+	logger.SectionEnd("Verify File Creation")
 
+	logger.SectionStart("Verify Snapshot")
 	// Verify snapshot
-	if err := verifyIndexSnapshot(path, hash, len(indexY)); err != nil {
-		t.Errorf("verifyIndexSnapshot failed: %v", err)
-	}
+	testutil.AssertNoError(t, verifyIndexSnapshot(path, hash, len(indexY)), "verifyIndexSnapshot")
+	logger.Success("Index snapshot write/verify works correctly")
+	logger.SectionEnd("Verify Snapshot")
 }
 
 func TestVerifyIndexSnapshot_WrongHash(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Data")
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "index.bin")
 
 	indexY := []float32{0.5, 1.5, 2.5}
 	hash, err := writeIndexSnapshot(path, indexY)
-	if err != nil {
-		t.Fatalf("writeIndexSnapshot failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "writeIndexSnapshot")
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Test Wrong Hash Verification")
 	// Verify with wrong hash
 	wrongHash := hash[:len(hash)-2] + "00"
 	err = verifyIndexSnapshot(path, wrongHash, len(indexY))
-	if err == nil {
-		t.Error("verifyIndexSnapshot should fail with wrong hash")
-	}
+	testutil.AssertError(t, err, "verifyIndexSnapshot should fail with wrong hash")
+	logger.Success("Index snapshot correctly rejects wrong hash")
+	logger.SectionEnd("Test Wrong Hash Verification")
 }
 
 func TestComputeFileHash(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test File")
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "test.txt")
 
 	// Create test file
-	if err := os.WriteFile(path, []byte("hello world"), 0o644); err != nil {
-		t.Fatalf("WriteFile failed: %v", err)
-	}
+	testutil.AssertNoError(t, os.WriteFile(path, []byte("hello world"), 0o644), "WriteFile")
+	logger.SectionEnd("Setup Test File")
 
+	logger.SectionStart("Compute First Hash")
 	// Compute hash
 	hash1, err := computeFileHash(path)
-	if err != nil {
-		t.Fatalf("computeFileHash failed: %v", err)
-	}
-	if hash1 == "" {
-		t.Error("Hash should not be empty")
-	}
+	testutil.AssertNoError(t, err, "computeFileHash")
+	testutil.AssertNotEqual(t, "", hash1, "Hash should not be empty")
+	logger.SectionEnd("Compute First Hash")
 
+	logger.SectionStart("Compute Second Hash")
 	// Compute again (should be identical)
 	hash2, err := computeFileHash(path)
-	if err != nil {
-		t.Fatalf("computeFileHash failed: %v", err)
-	}
-	if hash1 != hash2 {
-		t.Errorf("Hash mismatch: %s != %s", hash1, hash2)
-	}
+	testutil.AssertNoError(t, err, "computeFileHash second call")
+	testutil.AssertEqual(t, hash1, hash2, "Hash should be identical")
+	logger.Success("File hash computation works correctly")
+	logger.SectionEnd("Compute Second Hash")
 }
 
 func TestComputeSegmentHash(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Segment Directory")
 	tmpDir := t.TempDir()
 	segDir := filepath.Join(tmpDir, "segments")
 
 	// Create segment directory
-	if err := os.MkdirAll(segDir, 0o755); err != nil {
-		t.Fatalf("MkdirAll failed: %v", err)
-	}
+	testutil.AssertNoError(t, os.MkdirAll(segDir, 0o755), "MkdirAll")
 
 	// Create test files
-	if err := os.WriteFile(filepath.Join(segDir, "seg1.txt"), []byte("segment 1"), 0o644); err != nil {
-		t.Fatalf("WriteFile failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(segDir, "seg2.txt"), []byte("segment 2"), 0o644); err != nil {
-		t.Fatalf("WriteFile failed: %v", err)
-	}
+	testutil.AssertNoError(t, os.WriteFile(filepath.Join(segDir, "seg1.txt"), []byte("segment 1"), 0o644), "WriteFile seg1")
+	testutil.AssertNoError(t, os.WriteFile(filepath.Join(segDir, "seg2.txt"), []byte("segment 2"), 0o644), "WriteFile seg2")
+	logger.SectionEnd("Setup Segment Directory")
 
+	logger.SectionStart("Compute First Hash")
 	// Compute hash
 	hash1, err := computeSegmentHash(segDir)
-	if err != nil {
-		t.Fatalf("computeSegmentHash failed: %v", err)
-	}
-	if hash1 == "" {
-		t.Error("Hash should not be empty")
-	}
+	testutil.AssertNoError(t, err, "computeSegmentHash")
+	testutil.AssertNotEqual(t, "", hash1, "Hash should not be empty")
+	logger.SectionEnd("Compute First Hash")
 
+	logger.SectionStart("Compute Second Hash")
 	// Compute again (should be identical)
 	hash2, err := computeSegmentHash(segDir)
-	if err != nil {
-		t.Fatalf("computeSegmentHash failed: %v", err)
-	}
-	if hash1 != hash2 {
-		t.Errorf("Hash mismatch: %s != %s", hash1, hash2)
-	}
+	testutil.AssertNoError(t, err, "computeSegmentHash second call")
+	testutil.AssertEqual(t, hash1, hash2, "Hash should be identical")
+	logger.Success("Segment hash computation works correctly")
+	logger.SectionEnd("Compute Second Hash")
 }
 
 func TestComputeSegmentHash_EmptyDir(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Empty Directory")
 	tmpDir := t.TempDir()
 	segDir := filepath.Join(tmpDir, "empty")
 
 	// Create empty directory
-	if err := os.MkdirAll(segDir, 0o755); err != nil {
-		t.Fatalf("MkdirAll failed: %v", err)
-	}
+	testutil.AssertNoError(t, os.MkdirAll(segDir, 0o755), "MkdirAll")
+	logger.SectionEnd("Setup Empty Directory")
 
+	logger.SectionStart("Compute Hash for Empty Directory")
 	// Compute hash (should succeed with empty hash)
 	hash, err := computeSegmentHash(segDir)
-	if err != nil {
-		t.Fatalf("computeSegmentHash failed: %v", err)
-	}
-	if hash == "" {
-		t.Error("Hash should not be empty even for empty directory")
-	}
+	testutil.AssertNoError(t, err, "computeSegmentHash for empty directory")
+	testutil.AssertNotEqual(t, "", hash, "Hash should not be empty even for empty directory")
+	logger.Success("Empty directory hash computation works correctly")
+	logger.SectionEnd("Compute Hash for Empty Directory")
 }
 
 func TestComputeSegmentHash_NonExistent(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Nonexistent Directory")
 	hash, err := computeSegmentHash("/nonexistent/segments")
-	if err != nil {
-		t.Fatalf("computeSegmentHash should not fail for nonexistent dir: %v", err)
-	}
-	if hash != "" {
-		t.Error("Hash should be empty for nonexistent directory")
-	}
+	testutil.AssertNoError(t, err, "computeSegmentHash should not fail for nonexistent dir")
+	testutil.AssertEqual(t, "", hash, "Hash should be empty for nonexistent directory")
+	logger.Success("Nonexistent directory hash computation works correctly")
+	logger.SectionEnd("Test Nonexistent Directory")
 }

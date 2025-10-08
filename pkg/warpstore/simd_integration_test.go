@@ -7,10 +7,16 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // TestSIMDIntegration_PQ validates SIMD distance computation in OnlinePQ.
 func TestSIMDIntegration_PQ(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup OnlinePQ")
 	dims := 128
 	m := 8              // 8 subquantizers
 	subDims := dims / m // 16 dimensions per subquantizer
@@ -34,7 +40,9 @@ func TestSIMDIntegration_PQ(t *testing.T) {
 			}
 		}
 	}
+	logger.SectionEnd("Setup OnlinePQ")
 
+	logger.SectionStart("Setup Test Data")
 	// Test query
 	query := make([]float32, dims)
 	for i := range query {
@@ -46,27 +54,37 @@ func TestSIMDIntegration_PQ(t *testing.T) {
 	for i := range codes {
 		codes[i] = uint8(i * 10)
 	}
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Compute SIMD Distance")
 	// Compute distance with SIMD-backed l2DistanceSquared
 	dist, err := opq.AsymmetricDistance(query, codes)
-	if err != nil {
-		t.Fatalf("AsymmetricDistance failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "AsymmetricDistance computation")
+	testutil.AssertTrue(t, dist >= 0, "distance should be non-negative")
+	logger.SectionEnd("Compute SIMD Distance")
 
-	if dist < 0 {
-		t.Errorf("Distance should be non-negative, got %f", dist)
-	}
-
+	logger.SectionStart("Verify SIMD Backend")
 	// Verify SIMD backend is active
 	if !simd.IsSIMD() {
+		logger.SectionStart("SIMD Status")
 		t.Logf("Running with fallback (generic), SIMD not detected on this CPU")
+		logger.SectionEnd("SIMD Status")
 	} else {
+		logger.SectionStart("SIMD Status")
 		t.Logf("SIMD backend: %s", simd.DetectedBackend())
+		logger.SectionEnd("SIMD Status")
 	}
+	logger.Success("PQ SIMD integration test completed")
+	logger.SectionEnd("Verify SIMD Backend")
 }
 
 // TestSIMDIntegration_AVQ validates SIMD distance computation in AVQ.
 func TestSIMDIntegration_AVQ(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup AVQ")
 	dims := 128
 	levels := 256
 
@@ -86,7 +104,9 @@ func TestSIMDIntegration_AVQ(t *testing.T) {
 		avq.minVals[i] = -10.0
 		avq.maxVals[i] = 10.0
 	}
+	logger.SectionEnd("Setup AVQ")
 
+	logger.SectionStart("Setup Test Data")
 	// Test query
 	query := make([]float32, dims)
 	for i := range query {
@@ -98,24 +118,27 @@ func TestSIMDIntegration_AVQ(t *testing.T) {
 	for i := range codes {
 		codes[i] = uint8((i * 7) % levels)
 	}
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Compute SIMD Distance")
 	// Compute distance with SIMD-backed EuclideanDistance
 	dist, err := avq.AsymmetricDistance(query, codes)
-	if err != nil {
-		t.Fatalf("AsymmetricDistance failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "AsymmetricDistance computation")
+	testutil.AssertTrue(t, dist >= 0, "distance should be non-negative")
+	logger.SectionEnd("Compute SIMD Distance")
 
-	if dist < 0 {
-		t.Errorf("Distance should be non-negative, got %f", dist)
-	}
-
+	logger.SectionStart("Verify SIMD Backend")
 	// Verify SIMD backend
 	backend := simd.DetectedBackend()
 	t.Logf("AVQ SIMD backend: %s", backend)
 
 	if backend != "Generic" {
+		logger.SectionStart("SIMD Acceleration")
 		t.Logf("✓ SIMD acceleration active")
+		logger.SectionEnd("SIMD Acceleration")
 	}
+	logger.Success("AVQ SIMD integration test completed")
+	logger.SectionEnd("Verify SIMD Backend")
 }
 
 // BenchmarkSIMDIntegration_PQ benchmarks PQ with SIMD.
