@@ -13,9 +13,15 @@ import (
 	"testing"
 
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestPhiModelLoads(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	RequireLlamaEnv(t)
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -42,10 +48,12 @@ func TestPhiModelLoads(t *testing.T) {
 	if len(raw) < 1024 {
 		t.Skipf("Phi test model appears corrupt (decoded to only %d bytes)", len(raw))
 	}
+	logger.SectionEnd("Setup Test Environment")
 
+	logger.SectionStart("Load Model")
 	modelPath := filepath.Join(t.TempDir(), "phi.gguf")
 	if err := os.WriteFile(modelPath, raw, 0o644); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "write model file")
 	}
 
 	svc, err := llmservice.NewLLama(modelPath)
@@ -54,6 +62,7 @@ func TestPhiModelLoads(t *testing.T) {
 		t.Skipf("Phi model incompatible with current llama.cpp (expected for stub models): %v", err)
 	}
 	defer svc.Close()
-
-	t.Logf("Successfully loaded Phi test model (%d KB)", len(raw)/1024)
+	logger.Metric("model_size_kb", float64(len(raw)/1024), "KB")
+	logger.Success("Successfully loaded Phi test model")
+	logger.SectionEnd("Load Model")
 }

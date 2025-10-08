@@ -20,6 +20,7 @@ import (
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -53,15 +54,15 @@ func startOrch(t *testing.T) (string, func()) {
 	}
 	redisC, err := testcontainers.GenericContainer(ctx, req)
 	if err != nil {
-		t.Fatalf("redis container: %v", err)
+		testutil.AssertNoError(t, err, "redis container")
 	}
 	host, err := redisC.Host(ctx)
 	if err != nil {
-		t.Fatalf("redis host: %v", err)
+		testutil.AssertNoError(t, err, "redis host")
 	}
 	port, err := redisC.MappedPort(ctx, "6379/tcp")
 	if err != nil {
-		t.Fatalf("redis port: %v", err)
+		testutil.AssertNoError(t, err, "redis port")
 	}
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port.Port())
@@ -69,7 +70,7 @@ func startOrch(t *testing.T) (string, func()) {
 	t.Setenv("FLUXIBRI_MAX_WAIT", "60s")
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("retriever listen: %v", err)
+		testutil.AssertNoError(t, err, "retriever listen")
 	}
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
@@ -82,16 +83,16 @@ func startOrch(t *testing.T) (string, func()) {
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("listen: %v", err)
+		testutil.AssertNoError(t, err, "listen")
 	}
 	gSrv := grpc.NewServer()
 	nrSvc, err := noderegistry.NewService()
 	if err != nil {
-		t.Fatalf("node registry service: %v", err)
+		testutil.AssertNoError(t, err, "node registry service")
 	}
 	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		testutil.AssertNoError(t, err, "NewServer")
 	}
 	pb.RegisterLLMServiceServer(gSrv, srv)
 	pb.RegisterNodeRegistryServer(gSrv, nrSvc)
@@ -112,6 +113,11 @@ func startOrch(t *testing.T) (string, func()) {
 }
 
 func TestSmokeStartupShutdown(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -127,23 +133,26 @@ func TestSmokeStartupShutdown(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	logger.SectionEnd("Setup Test Environment")
+
+	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 10*time.Second); err != nil {
-		t.Fatalf("orchestrator not ready: %v", err)
+		testutil.AssertNoError(t, err, "orchestrator not ready")
 	}
 	if err := ensureTestWorker(addr, "worker_micro", config.JobQueueMicro()); err != nil {
-		t.Fatalf("register worker: %v", err)
+		testutil.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
-		t.Fatalf("worker not registered: %v", err)
+		testutil.AssertNoError(t, err, "worker not registered")
 	}
 	if err := waitForQueueGroup(config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
-		t.Fatalf("queue group not ready: %v", err)
+		testutil.AssertNoError(t, err, "queue group not ready")
 	}
+	logger.SectionEnd("Wait for Services")
 
+	logger.SectionStart("Execute Test Request")
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
+	testutil.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	done := make(chan error, 1)
@@ -159,14 +168,14 @@ func TestSmokeStartupShutdown(t *testing.T) {
 		if perr := <-done; perr != nil {
 			t.Logf("complete job error: %v", perr)
 		}
-		t.Fatalf("generate: %v", err)
+		testutil.AssertNoError(t, err, "generate request")
 	}
 	if perr := <-done; perr != nil {
-		t.Fatalf("complete job: %v", perr)
+		testutil.AssertNoError(t, perr, "complete job")
 	}
-	if resp.GetOutputText() != "ok" {
-		t.Fatalf("unexpected output %q", resp.GetOutputText())
-	}
+	testutil.AssertEqual(t, "ok", resp.GetOutputText(), "response output text")
+	logger.Success("Smoke startup test completed successfully")
+	logger.SectionEnd("Execute Test Request")
 }
 
 func logQueueDepths(t *testing.T, queues ...string) {

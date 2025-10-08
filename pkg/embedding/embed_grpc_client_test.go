@@ -14,6 +14,7 @@ import (
 	"time"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -40,9 +41,7 @@ func (s *testServer) BatchEncode(ctx context.Context, req *embeddingpb.BatchEmbe
 func startTestGRPC(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen on TCP")
 	gs := grpc.NewServer(grpc.Creds(insecure.NewCredentials()))
 	embeddingpb.RegisterEmbeddingServer(gs, &testServer{})
 	go func() { _ = gs.Serve(lis) }()

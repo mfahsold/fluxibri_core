@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // generateTestEmbeddings creates synthetic embeddings for testing.
@@ -53,69 +54,64 @@ func generateTestEmbeddings(n, dim int) [][]float32 {
 //
 // This is a smoke test ensuring all APIs work together correctly.
 func TestWarpCoreIntegration(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Generate Test Data")
 	// Create test embeddings
 	embeds := generateTestEmbeddings(1000, 384)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "warp.gob")
+	logger.SectionEnd("Generate Test Data")
 
+	logger.SectionStart("Build WARP Store")
 	// Build store
 	opts := warpstore.DefaultBuildOptions(path)
 	opts.EnableMemvid = false // Disable for faster test
 	store, err := warpstore.BuildWithOptions(opts, embeds)
-	if err != nil {
-		t.Fatalf("build failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "build WARP store with test embeddings")
+	logger.SectionEnd("Build WARP Store")
 
+	logger.SectionStart("Query Store")
 	// Test query
 	query := generateTestEmbeddings(1, 384)[0]
 	ids, err := store.Query(query, 10)
-	if err != nil {
-		t.Fatalf("query failed: %v", err)
-	}
-	if len(ids) == 0 {
-		t.Fatalf("expected results, got none")
-	}
-	t.Logf("Query returned %d results", len(ids))
+	testutil.AssertNoError(t, err, "query WARP store")
+	testutil.AssertTrue(t, len(ids) > 0, "query should return at least one result")
+	logger.Metric("query_results", len(ids), "count")
+	logger.SectionEnd("Query Store")
 
+	logger.SectionStart("Refine Results")
 	// Test refinement
 	refined, err := store.Refine(query, ids, 5)
-	if err != nil {
-		t.Fatalf("refine failed: %v", err)
-	}
-	if len(refined) != 5 {
-		t.Fatalf("expected 5 refined results, got %d", len(refined))
-	}
-	t.Logf("Refinement returned %d results", len(refined))
+	testutil.AssertNoError(t, err, "refine query results")
+	testutil.AssertEqual(t, 5, len(refined), "refinement should return exactly 5 results")
+	logger.SectionEnd("Refine Results")
 
+	logger.SectionStart("Retrieve Tokens")
 	// Test token retrieval
 	tokens, err := store.RetrieveTokens(query, 20)
-	if err != nil {
-		t.Fatalf("retrieve tokens failed: %v", err)
-	}
-	if len(tokens) == 0 {
-		t.Fatalf("expected token results, got none")
-	}
-	t.Logf("Token retrieval returned %d chunks", len(tokens))
+	testutil.AssertNoError(t, err, "retrieve tokens from store")
+	testutil.AssertTrue(t, len(tokens) > 0, "token retrieval should return at least one chunk")
+	logger.Metric("token_chunks", len(tokens), "count")
+	logger.SectionEnd("Retrieve Tokens")
 
+	logger.SectionStart("Save and Load Store")
 	// Test save/load cycle
 	if err := store.Save(); err != nil {
-		t.Fatalf("save failed: %v", err)
+		testutil.AssertNoError(t, err, "save WARP store to disk")
 	}
 
 	store2, err := warpstore.Load(path)
-	if err != nil {
-		t.Fatalf("load failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "load WARP store from disk")
 
 	// Verify loaded store works
 	ids2, err := store2.Query(query, 10)
-	if err != nil {
-		t.Fatalf("query on loaded store failed: %v", err)
-	}
-	if len(ids2) != len(ids) {
-		t.Fatalf("loaded store returned different results: %d vs %d", len(ids2), len(ids))
-	}
-	t.Logf("Save/load cycle successful")
+	testutil.AssertNoError(t, err, "query loaded WARP store")
+	testutil.AssertEqual(t, len(ids), len(ids2), "loaded store should return same number of results")
+	logger.Success("WARP-Core integration test completed successfully")
+	logger.SectionEnd("Save and Load Store")
 }
 
 // TestWarpCoreBackwardsCompatibility tests graceful fallback behavior.

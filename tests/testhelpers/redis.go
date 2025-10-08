@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -34,7 +35,7 @@ func StartRedis(t *testing.T) (addr string, cleanup func()) {
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("listen: %v", err)
+		testutil.AssertNoError(t, err, "listen")
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()

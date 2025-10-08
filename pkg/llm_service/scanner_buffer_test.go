@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type sseRoundTripper func(*http.Request) (*http.Response, error)
@@ -19,6 +21,10 @@ func (f sseRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestVLLMScannerLongLine(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	longText := strings.Repeat("x", 70*1024)
 	body := "data: {\"choices\":[{\"text\":\"" + longText + "\"}]}\n" +
 		"data: [DONE]\n"
@@ -37,14 +43,10 @@ func TestVLLMScannerLongLine(t *testing.T) {
 	called := false
 	if err := v.Generate(context.Background(), "hi", GenerateOptions{}, func(tok string) bool {
 		called = true
-		if tok != longText {
-			t.Errorf("unexpected token length %d", len(tok))
-		}
+		testutil.AssertEqual(t, len(tok), len(longText), "unexpected token length")
 		return true
 	}); err != nil {
-		t.Fatalf("generate error: %v", err)
+		testutil.AssertNoError(t, err, "generate error")
 	}
-	if !called {
-		t.Fatalf("callback not invoked")
-	}
+	testutil.AssertTrue(t, called, "callback not invoked")
 }

@@ -29,9 +29,7 @@ func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) 
 	t.Setenv("NODE_REGISTRY_BACKEND", "file")
 	s := grpc.NewServer()
 	svc, err := NewService()
-	if err != nil {
-		t.Fatalf("new service: %v", err)
-	}
+	testutil.AssertNoError(t, err, "create new service")
 	pb.RegisterNodeRegistryServer(s, svc)
 	go func() {
 		_ = s.Serve(l)
@@ -40,9 +38,7 @@ func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) 
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return l.Dial()
 	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatalf("failed to dial bufnet: %v", err)
-	}
+	testutil.AssertNoError(t, err, "dial bufnet")
 	cleanup := func() {
 		conn.Close()
 		s.Stop()
@@ -235,7 +231,7 @@ func TestServiceHardwareInfoAndDelete(t *testing.T) {
 	got, err := client.GetHardwareInfo(context.Background(), &pb.GetHardwareInfoRequest{Name: "n1"})
 	testutil.AssertNoError(t, err, "get hardware info")
 	testutil.AssertEqual(t, int32(4), got.GetCores(), "hardware cores")
-	testutil.AssertEqual(t, float32(8), got.GetMemoryGb(), "hardware memory")
+	testutil.AssertEqual(t, int32(8), got.GetMemoryGb(), "hardware memory")
 	testutil.AssertTrue(t, got.GetHasGpu(), "hardware has GPU")
 	logger.Success("Hardware info retrieved correctly")
 	logger.SectionEnd("Get Hardware Info")
@@ -248,7 +244,7 @@ func TestServiceHardwareInfoAndDelete(t *testing.T) {
 	li, ok := list.GetInfo()["n1"]
 	testutil.AssertTrue(t, ok, "hardware entry should exist")
 	testutil.AssertEqual(t, int32(4), li.GetCores(), "listed hardware cores")
-	testutil.AssertEqual(t, float32(8), li.GetMemoryGb(), "listed hardware memory")
+	testutil.AssertEqual(t, int32(8), li.GetMemoryGb(), "listed hardware memory")
 	testutil.AssertTrue(t, li.GetHasGpu(), "listed hardware has GPU")
 	logger.Success("Hardware info listing verified")
 	logger.SectionEnd("List Hardware Info")

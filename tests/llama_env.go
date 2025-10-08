@@ -15,6 +15,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // RequireLlamaLib ensures libllama.a exists or skips the test.
@@ -92,13 +93,13 @@ func RequireLlamaEnv(t *testing.T) {
 	}
 
 	if err := os.Setenv("CGO_CFLAGS", cflags); err != nil {
-		t.Fatalf("set CGO_CFLAGS: %v", err)
+		testutil.AssertNoError(t, err, "set CGO_CFLAGS")
 	}
 	if err := os.Setenv("CGO_CXXFLAGS", cflags); err != nil {
-		t.Fatalf("set CGO_CXXFLAGS: %v", err)
+		testutil.AssertNoError(t, err, "set CGO_CXXFLAGS")
 	}
 	if err := os.Setenv("CGO_LDFLAGS", ldflags); err != nil {
-		t.Fatalf("set CGO_LDFLAGS: %v", err)
+		testutil.AssertNoError(t, err, "set CGO_LDFLAGS")
 	}
 
 	flags := os.Getenv("CGO_LDFLAGS")
@@ -122,14 +123,14 @@ func buildArchive(t *testing.T, dir, name string) {
 	base := strings.TrimSuffix(name, filepath.Ext(name))
 	src := filepath.Join(dir, base+".c")
 	if err := os.WriteFile(src, []byte("void "+base+"(){}"), 0o644); err != nil {
-		t.Fatalf("write %s src: %v", name, err)
+		testutil.AssertNoError(t, err, "write %s src", name)
 	}
 	obj := filepath.Join(dir, base+".o")
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", src, "-o", obj).CombinedOutput(); err != nil {
-		t.Fatalf("gcc %s: %v %s", name, err, out)
+		testutil.AssertNoError(t, err, "gcc %s: %s", name, out)
 	}
 	lib := filepath.Join(dir, name)
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", lib, obj).CombinedOutput(); err != nil {
-		t.Fatalf("ar %s: %v %s", name, err, out)
+		testutil.AssertNoError(t, err, "ar %s: %s", name, out)
 	}
 }

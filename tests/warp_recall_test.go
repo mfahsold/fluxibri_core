@@ -14,10 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"strings"
+
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
-	"strings"
 )
 
 type recallBenchmarkConfig struct {
@@ -65,6 +67,11 @@ func TestWarpRecallAt10Regression(t *testing.T) {
 }
 
 func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Benchmark Setup")
 	t.Helper()
 
 	if testing.Short() {
@@ -72,7 +79,7 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 	}
 
 	if err := config.LoadAll(); err != nil {
-		t.Fatalf("config.LoadAll failed: %v", err)
+		testutil.AssertNoError(t, err, "load configuration for recall benchmark")
 	}
 	requireWarpRecallEnv(t)
 
@@ -93,6 +100,13 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 		noise = 0.25
 	}
 
+	logger.Metric("vectors", cfg.NumVectors, "count")
+	logger.Metric("dimensions", cfg.Dims, "count")
+	logger.Metric("clusters", numClusters, "count")
+	logger.Metric("noise", noise, "float")
+	logger.SectionEnd("Benchmark Setup")
+
+	logger.SectionStart("Vector Generation")
 	t.Logf("[%s] Generating %d vectors (%d dims, %d clusters, noise=%.2f)", name, cfg.NumVectors, cfg.Dims, numClusters, noise)
 	rng := rand.New(rand.NewSource(cfg.Seed))
 	clusterCenters := make([][]float32, numClusters)
@@ -120,7 +134,9 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 		}
 	}
 	t.Logf("[%s] Generating vectors: %d/%d (100.0%%)", name, cfg.NumVectors, cfg.NumVectors)
+	logger.SectionEnd("Vector Generation")
 
+	logger.SectionStart("Store Building")
 	tmpDir := t.TempDir()
 	warpPath := filepath.Join(tmpDir, "warp.gob")
 	opts := warpstore.DefaultBuildOptions(warpPath)
@@ -130,10 +146,12 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 	}
 	store, err := warpstore.BuildWithOptions(opts, vectors)
 	if err != nil {
-		t.Fatalf("[%s] failed to build store: %v", name, err)
+		testutil.AssertNoError(t, err, "build WARP store with vectors")
 	}
 	defer os.RemoveAll(tmpDir)
+	logger.SectionEnd("Store Building")
 
+	logger.SectionStart("Query Generation")
 	t.Logf("[%s] Running %d queries (k=%d)", name, cfg.NumQueries, cfg.K)
 	queries := make([][]float32, cfg.NumQueries)
 	for i := 0; i < cfg.NumQueries; i++ {
@@ -144,7 +162,9 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 			queries[i][j] = clusterCenters[clusterIdx][j] + perturb
 		}
 	}
+	logger.SectionEnd("Query Generation")
 
+	logger.SectionStart("Query Execution")
 	var totalRecall float64
 	var totalLatency time.Duration
 	recallScores := make([]float64, 0, cfg.NumQueries)
@@ -174,7 +194,7 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 		start := time.Now()
 		results, err := store.Query(query, cfg.K)
 		if err != nil {
-			t.Fatalf("[%s] query failed: %v", name, err)
+			testutil.AssertNoError(t, err, "execute query on WARP store")
 		}
 		latency := time.Since(start)
 		totalLatency += latency
@@ -195,7 +215,9 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 		}
 	}
 	t.Logf("[%s] Query progress: %d/%d (100.0%%)", name, cfg.NumQueries, cfg.NumQueries)
+	logger.SectionEnd("Query Execution")
 
+	logger.SectionStart("Results Analysis")
 	avgRecall := totalRecall / float64(len(recallScores))
 	avgLatency := time.Duration(0)
 	if len(recallScores) > 0 {
@@ -219,6 +241,14 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 	minRecall := recallScores[0]
 	maxRecall := recallScores[len(recallScores)-1]
 
+	logger.Metric("average_recall", avgRecall, "ratio")
+	logger.Metric("p50_recall", p50Recall, "ratio")
+	logger.Metric("p95_recall", p95Recall, "ratio")
+	logger.Metric("min_recall", minRecall, "ratio")
+	logger.Metric("max_recall", maxRecall, "ratio")
+	logger.Metric("average_latency", avgLatency, "duration")
+	logger.Metric("qps", qps, "queries/sec")
+
 	t.Logf("\n=== %s (k=%d) ===", name, cfg.K)
 	t.Logf("Average Recall: %.4f", avgRecall)
 	t.Logf("Recall p50: %.4f", p50Recall)
@@ -230,11 +260,11 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 	t.Logf("QPS: %.1f", qps)
 
 	if avgRecall < cfg.TargetRecall {
-		t.Errorf("FAIL [%s]: Average recall@%d = %.4f is below target %.2f", name, cfg.K, avgRecall, cfg.TargetRecall)
-		t.Logf("Tune WARP_Y_INDEX_NPROBE or WARP_CANDIDATE_MULTIPLIER to recover recall.")
+		testutil.AssertTrue(t, avgRecall >= cfg.TargetRecall, "average recall@%d = %.4f should meet target %.2f", cfg.K, avgRecall, cfg.TargetRecall)
 	} else {
-		t.Logf("SUCCESS [%s]: Recall@%d = %.4f exceeds target %.2f", name, cfg.K, avgRecall, cfg.TargetRecall)
+		logger.Success("Recall benchmark passed with average recall %.4f exceeding target %.2f", avgRecall, cfg.TargetRecall)
 	}
+	logger.SectionEnd("Results Analysis")
 }
 
 func requireWarpRecallEnv(t *testing.T) {
@@ -251,7 +281,7 @@ func requireWarpRecallEnv(t *testing.T) {
 	}
 	for _, key := range requiredKeys {
 		if value := strings.TrimSpace(viper.GetString(key)); value == "" {
-			t.Fatalf("environment variable %s must be set for recall benchmark", key)
+			testutil.AssertTrue(t, value != "", "environment variable %s must be set for recall benchmark", key)
 		}
 	}
 }

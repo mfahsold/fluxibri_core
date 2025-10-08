@@ -8,6 +8,7 @@ package tests
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
@@ -23,6 +25,11 @@ import (
 
 // TestKeepaliveTimeout verifies that connections drop after the ping timeout.
 func TestSmokeKeepaliveTimeout(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Setup")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test in CI environment")
 	}
@@ -44,22 +51,26 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 
 	t.Setenv("NO_DOTENV", "1")
 	config.Load()
+	logger.SectionEnd("Test Setup")
 
+	logger.SectionStart("Service Startup")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		t.Fatalf("orchestrator not ready: %v", err)
+		testutil.AssertNoError(t, err, "wait for orchestrator to be ready")
 	}
 	if err := ensureTestWorker(addr, "worker_keepalive", config.JobQueueMicro()); err != nil {
-		t.Fatalf("register worker: %v", err)
+		testutil.AssertNoError(t, err, "register test worker")
 	}
 	if err := waitForWorkers(addr, "worker_keepalive"); err != nil {
-		t.Fatalf("worker not registered: %v", err)
+		testutil.AssertNoError(t, err, "wait for worker to be registered")
 	}
+	logger.SectionEnd("Service Startup")
 
+	logger.SectionStart("Connection Establishment")
 	conn, err := grpc.Dial(addr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: time.Second, Timeout: time.Second, PermitWithoutStream: true}))
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		testutil.AssertNoError(t, err, "establish gRPC connection to orchestrator")
 	}
 	defer conn.Close()
 
@@ -67,22 +78,24 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	for conn.GetState() != connectivity.Ready {
 		if !conn.WaitForStateChange(ctxReady, conn.GetState()) {
 			cancelReady()
-			t.Fatalf("connection not ready: %v", ctxReady.Err())
+			testutil.AssertNoError(t, ctxReady.Err(), "wait for connection to become ready")
 		}
 	}
 	cancelReady()
+	logger.SectionEnd("Connection Establishment")
 
+	logger.SectionStart("Keepalive Timeout Test")
 	cleanup()
 	cleanup = nil
 
 	ctxChange, cancelChange := context.WithTimeout(context.Background(), 3*time.Second)
 	if !conn.WaitForStateChange(ctxChange, connectivity.Ready) {
 		cancelChange()
-		t.Fatalf("connection state unchanged: %v", conn.GetState())
+		testutil.AssertNoError(t, fmt.Errorf("connection state unchanged: %v", conn.GetState()), "wait for connection state change after cleanup")
 	}
 	cancelChange()
 	st := conn.GetState()
-	if st != connectivity.TransientFailure && st != connectivity.Shutdown && st != connectivity.Idle {
-		t.Fatalf("unexpected state %v", st)
-	}
+	testutil.AssertTrue(t, st == connectivity.TransientFailure || st == connectivity.Shutdown || st == connectivity.Idle, "connection should be in failed state after keepalive timeout, got: %v", st)
+	logger.Success("Keepalive timeout test completed successfully")
+	logger.SectionEnd("Keepalive Timeout Test")
 }

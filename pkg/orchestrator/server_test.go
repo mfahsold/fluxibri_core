@@ -10,6 +10,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"math"
 	"math/big"
 	"net"
 	"os"
@@ -375,7 +376,11 @@ func TestCurrentModeEnv(t *testing.T) {
 }
 
 func TestAskCreatesSession(t *testing.T) {
-	t.Skip("integration test - requires full Server infrastructure (LatentConn, BackendSelector, etc.)")
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	logGoroutines(t, "TestAskCreatesSession start")
 	t.Cleanup(func() { logGoroutines(t, "TestAskCreatesSession cleanup") })
 	mr := miniredis.RunT(t)
@@ -412,14 +417,15 @@ func TestAskCreatesSession(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 	}()
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	resp, err := srv.Ask(context.Background(), &pb.QueryRequest{QueryText: "Hallo"})
-	if err != nil {
-		t.Fatalf("Ask: %v", err)
-	}
+	testutil.AssertNoError(t, err, "Ask call should succeed")
 	<-done
-	if resp.GetSessionId() == "" {
-		t.Fatalf("expected session id in response")
-	}
+	testutil.AssertTrue(t, resp.GetSessionId() != "", "expected session id in response")
+	logger.Success("Session created successfully")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestSelectWorker(t *testing.T) {
@@ -438,10 +444,10 @@ func TestSelectWorker(t *testing.T) {
 	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "big"})
 	reg.UpdateHeartbeat("worker_big")
 	hw := &pb.HardwareInfo{Cores: 16, MemoryGb: 64, HasGpu: true}
-	if payload, err := json.Marshal(hw); err == nil {
-		reg.SetHardwareInfo("worker_big", payload)
+	if payload, err := json.Marshal(hw); err != nil {
+		testutil.AssertNoError(t, err, "marshal hardware info")
 	} else {
-		t.Fatalf("marshal hardware info: %v", err)
+		reg.SetHardwareInfo("worker_big", payload)
 	}
 
 	srv := &Server{Registry: reg, RDB: testRedisClient}
@@ -493,22 +499,22 @@ func TestServerSelectBackendPrefersAvailable(t *testing.T) {
 }
 
 func TestGenerateForwardsOptions(t *testing.T) {
-	t.Skip("integration test - requires full Server infrastructure (LatentConn, BackendSelector, etc.)")
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	logGoroutines(t, "TestGenerateForwardsOptions start")
 	t.Cleanup(func() { logGoroutines(t, "TestGenerateForwardsOptions cleanup") })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	if err := rdb.Del(context.Background(), "jobs.small").Err(); err != nil {
-		t.Fatalf("flush jobs.small: %v", err)
-	}
+	testutil.AssertNoError(t, rdb.Del(context.Background(), "jobs.small").Err(), "flush jobs.small")
 	defer func() { _ = rdb.Close() }()
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer func() { _ = reg.Close() }()
-	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "small", WarmCache: true}); err != nil {
-		t.Fatalf("register: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "small", WarmCache: true}), "register worker")
 	reg.UpdateHeartbeat("worker_small")
 	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
 
@@ -558,32 +564,29 @@ func TestGenerateForwardsOptions(t *testing.T) {
 		}
 		t.Log("job watcher deadline reached before enqueue observed")
 	}()
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	req := &pb.GenerateRequest{Prompt: "hello", MaxTokens: 42, Temperature: 0.7, Role: "critic"}
 	resp, err := srv.Generate(context.Background(), req)
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	if resp.GetOutputText() != "ok" {
-		t.Fatalf("unexpected response %q", resp.GetOutputText())
-	}
+	testutil.AssertNoError(t, err, "Generate call should succeed")
+	testutil.AssertEqual(t, "ok", resp.GetOutputText(), "response output")
+
 	queued, ok := <-jobCh
-	if !ok {
-		t.Fatalf("job not captured")
-	}
-	if queued.MaxTokens != 42 {
-		t.Fatalf("max tokens not forwarded: %+v", queued)
-	}
-	if diff := float64(queued.Temperature) - 0.7; diff < -0.001 || diff > 0.001 {
-		t.Fatalf("temperature not forwarded: %v", queued.Temperature)
-	}
-	if queued.Role != "critic" {
-		t.Fatalf("role not forwarded: %q", queued.Role)
-	}
+	testutil.AssertTrue(t, ok, "job should be captured")
+	testutil.AssertEqual(t, 42, queued.MaxTokens, "max tokens forwarded")
+	testutil.AssertTrue(t, math.Abs(float64(queued.Temperature)-0.7) < 0.001, "temperature forwarded")
+	testutil.AssertEqual(t, "critic", queued.Role, "role forwarded")
+	logger.Success("Options forwarded correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
-	t.Skip("integration test - requires full Server infrastructure (LatentConn, BackendSelector, etc.)")
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("LLM_DEFAULT_MAX_TOKENS", "160")
 	config.Load()
@@ -595,9 +598,7 @@ func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer func() { _ = reg.Close() }()
-	if err := reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
-		t.Fatalf("register: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Register("worker_small", "127.0.0.1", "00:11:22:33:44:55", noderegistry.NodeOptions{}), "register worker")
 	reg.UpdateHeartbeat("worker_small")
 	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
 
@@ -642,25 +643,27 @@ func TestGenerateAppliesDefaultMaxTokens(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 	}()
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	req := &pb.GenerateRequest{Prompt: "keep it short"}
 	resp, err := srv.Generate(context.Background(), req)
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-	if resp.GetOutputText() != "short" {
-		t.Fatalf("unexpected response %q", resp.GetOutputText())
-	}
+	testutil.AssertNoError(t, err, "Generate call should succeed")
+	testutil.AssertEqual(t, "short", resp.GetOutputText(), "response output")
+
 	queued, ok := <-jobCh
-	if !ok {
-		t.Fatalf("job not captured")
-	}
-	if queued.MaxTokens != 160 {
-		t.Fatalf("default max tokens not applied: %+v", queued)
-	}
+	testutil.AssertTrue(t, ok, "job should be captured")
+	testutil.AssertEqual(t, 160, queued.MaxTokens, "default max tokens applied")
+	logger.Success("Default max tokens applied correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	// Use global test infrastructure
 	cleanRedisForTest(t)
 
@@ -668,12 +671,8 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	t.Cleanup(func() { reg.Close() })
 
-	if err := reg.Register("worker_small", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}); err != nil {
-		t.Fatalf("register small node: %v", err)
-	}
-	if err := reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
-		t.Fatalf("register big node: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Register("worker_small", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}), "register small node")
+	testutil.AssertNoError(t, reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{}), "register big node")
 	reg.UpdateHeartbeat("worker_small")
 	reg.UpdateHeartbeat("worker_big")
 	_ = reg.SetHardwareInfo("worker_small", []byte(`{"cpu_count":2}`))
@@ -681,12 +680,8 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	_ = reg.SetHardwareInfo("worker_big", pbInfo)
 
 	ctx := context.Background()
-	if err := workerregistry.Register(ctx, testRedisClient, "worker_small", workerregistry.Worker{}, 0); err != nil {
-		t.Fatalf("register small: %v", err)
-	}
-	if err := workerregistry.Register(ctx, testRedisClient, "worker_big", workerregistry.Worker{}, 0); err != nil {
-		t.Fatalf("register big: %v", err)
-	}
+	testutil.AssertNoError(t, workerregistry.Register(ctx, testRedisClient, "worker_small", workerregistry.Worker{}, 0), "register small worker")
+	testutil.AssertNoError(t, workerregistry.Register(ctx, testRedisClient, "worker_big", workerregistry.Worker{}, 0), "register big worker")
 	for i := 0; i < 5; i++ {
 		_ = workerregistry.IncActiveJobs(ctx, testRedisClient, "worker_big")
 	}
@@ -694,9 +689,13 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 	srv := &Server{Registry: reg, RDB: testRedisClient}
 	t.Setenv("ENERGY_MODE", "performance")
 	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
-	if node := srv.SelectWorker("big", ""); node != "worker_small" {
-		t.Fatalf("expected worker_small fallback, got %s", node)
-	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	node := srv.SelectWorker("big", "")
+	testutil.AssertEqual(t, "worker_small", node, "worker selection with GPU busy fallback")
+	logger.Success("GPU busy fallback works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestHardwareInfoParse(t *testing.T) {

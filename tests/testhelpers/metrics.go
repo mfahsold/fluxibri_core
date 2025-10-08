@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // UseTestMetrics replaces metrics.StartServer with httptest.NewServer and
@@ -43,7 +44,7 @@ func WaitForMetricsAddr(t *testing.T) string {
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatal("timeout waiting for metrics addr")
+			testutil.AssertTrue(t, false, "timeout waiting for metrics addr")
 		case <-ticker.C:
 		}
 	}

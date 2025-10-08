@@ -29,6 +29,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // BenchmarkConfig holds test parameters
@@ -553,6 +554,10 @@ func BenchmarkWarpQuery(b *testing.B) {
 
 // TestWarpEndToEnd validates A/B comparison
 func TestWarpEndToEnd(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	// Baseline configuration
 	baselineCfg := BenchmarkConfig{
 		Dims:       256,
@@ -575,54 +580,62 @@ func TestWarpEndToEnd(t *testing.T) {
 		UsePQ:        true,
 	}
 
+	logger.SectionStart("Baseline Performance Test")
 	t.Run("baseline", func(t *testing.T) {
+		logger.SectionStart("Baseline Insert Benchmark")
 		insertResult, err := runInsertBenchmark(baselineCfg)
-		if err != nil {
-			t.Fatalf("baseline insert failed: %v", err)
-		}
+		testutil.AssertNoError(t, err, "baseline insert benchmark execution")
 
+		logger.SectionEnd("Baseline Insert Benchmark")
+
+		logger.SectionStart("Baseline Query Benchmark")
 		queryResult, err := runQueryBenchmark(baselineCfg)
-		if err != nil {
-			t.Fatalf("baseline query failed: %v", err)
-		}
+		testutil.AssertNoError(t, err, "baseline query benchmark execution")
 
-		t.Logf("Baseline Insert: %.0f inserts/s, p95=%v",
-			insertResult.InsertThroughput, insertResult.InsertP95Latency)
-		t.Logf("Baseline Query: p95=%v, GPU decodes=%.0f, energy=%.3f mJ",
-			queryResult.QueryP95Latency, queryResult.GPUDecodesPerQuery, queryResult.EnergyPerQuery*1000)
+		logger.SectionEnd("Baseline Query Benchmark")
+
+		logger.Metric("baseline_insert_throughput", insertResult.InsertThroughput, "inserts/s")
+		logger.Metric("baseline_insert_p95", float64(insertResult.InsertP95Latency.Milliseconds()), "ms")
+		logger.Metric("baseline_query_p95", float64(queryResult.QueryP95Latency.Milliseconds()), "ms")
+		logger.Metric("baseline_gpu_decodes", queryResult.GPUDecodesPerQuery, "decodes")
+		logger.Metric("baseline_energy", queryResult.EnergyPerQuery*1000, "mJ")
+
+		logger.Success("Baseline benchmarks completed successfully")
 	})
+	logger.SectionEnd("Baseline Performance Test")
 
+	logger.SectionStart("Optimized Performance Test")
 	t.Run("optimized", func(t *testing.T) {
+		logger.SectionStart("Optimized Insert Benchmark")
 		insertResult, err := runInsertBenchmark(optimizedCfg)
-		if err != nil {
-			t.Fatalf("optimized insert failed: %v", err)
-		}
+		testutil.AssertNoError(t, err, "optimized insert benchmark execution")
 
+		logger.SectionEnd("Optimized Insert Benchmark")
+
+		logger.SectionStart("Optimized Query Benchmark")
 		queryResult, err := runQueryBenchmark(optimizedCfg)
-		if err != nil {
-			t.Fatalf("optimized query failed: %v", err)
-		}
+		testutil.AssertNoError(t, err, "optimized query benchmark execution")
 
-		t.Logf("Optimized Insert: %.0f inserts/s, p95=%v, compression=%.0f×",
-			insertResult.InsertThroughput, insertResult.InsertP95Latency, insertResult.CompressionRatio)
-		t.Logf("Optimized Query: p95=%v, GPU decodes=%.0f, energy=%.3f mJ, QPS=%.0f",
-			queryResult.QueryP95Latency, queryResult.GPUDecodesPerQuery, queryResult.EnergyPerQuery*1000, queryResult.QueriesPerSecond)
+		logger.SectionEnd("Optimized Query Benchmark")
 
+		logger.Metric("optimized_insert_throughput", insertResult.InsertThroughput, "inserts/s")
+		logger.Metric("optimized_insert_p95", float64(insertResult.InsertP95Latency.Milliseconds()), "ms")
+		logger.Metric("optimized_compression_ratio", insertResult.CompressionRatio, "x")
+		logger.Metric("optimized_query_p95", float64(queryResult.QueryP95Latency.Milliseconds()), "ms")
+		logger.Metric("optimized_gpu_decodes", queryResult.GPUDecodesPerQuery, "decodes")
+		logger.Metric("optimized_energy", queryResult.EnergyPerQuery*1000, "mJ")
+		logger.Metric("optimized_qps", queryResult.QueriesPerSecond, "qps")
+
+		logger.SectionStart("Target Validation")
 		// Validate targets
-		if insertResult.InsertThroughput < 3000 {
-			t.Errorf("Insert throughput below target: %.0f < 3000", insertResult.InsertThroughput)
-		}
-		if queryResult.QueryP95Latency > 20*time.Millisecond {
-			t.Errorf("Query p95 latency above target: %v > 20ms", queryResult.QueryP95Latency)
-		}
-		if queryResult.GPUDecodesPerQuery > 10 {
-			t.Errorf("GPU decodes above target: %.0f > 10", queryResult.GPUDecodesPerQuery)
-		}
-		if queryResult.EnergyPerQuery > 0.001 {
-			t.Errorf("Energy per query above target: %.3f mJ > 1.0 mJ", queryResult.EnergyPerQuery*1000)
-		}
-		if queryResult.Accuracy < 0.90 {
-			t.Errorf("Recall below target: %.2f < 0.90", queryResult.Accuracy)
-		}
+		testutil.AssertTrue(t, insertResult.InsertThroughput >= 3000, "insert throughput meets target: %.0f >= 3000", insertResult.InsertThroughput)
+		testutil.AssertTrue(t, queryResult.QueryP95Latency <= 20*time.Millisecond, "query p95 latency meets target: %v <= 20ms", queryResult.QueryP95Latency)
+		testutil.AssertTrue(t, queryResult.GPUDecodesPerQuery <= 10, "GPU decodes meet target: %.0f <= 10", queryResult.GPUDecodesPerQuery)
+		testutil.AssertTrue(t, queryResult.EnergyPerQuery <= 0.001, "energy per query meets target: %.3f mJ <= 1.0 mJ", queryResult.EnergyPerQuery*1000)
+		testutil.AssertTrue(t, queryResult.Accuracy >= 0.90, "recall meets target: %.2f >= 0.90", queryResult.Accuracy)
+
+		logger.Success("All performance targets validated successfully")
+		logger.SectionEnd("Target Validation")
 	})
+	logger.SectionEnd("Optimized Performance Test")
 }

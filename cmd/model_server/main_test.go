@@ -12,12 +12,17 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestGenerate(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("listen: %v", err)
+		testutil.AssertNoError(t, err, "listen")
 	}
 	srv := grpc.NewServer()
 	pb.RegisterLLMServiceServer(srv, server{})
@@ -26,16 +31,14 @@ func TestGenerate(t *testing.T) {
 
 	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		testutil.AssertNoError(t, err, "dial")
 	}
 	defer func() { _ = conn.Close() }()
 
 	client := pb.NewLLMServiceClient(conn)
 	resp, err := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
 	if err != nil {
-		t.Fatalf("generate: %v", err)
+		testutil.AssertNoError(t, err, "generate")
 	}
-	if resp.GetOutputText() != "ok" {
-		t.Fatalf("unexpected output %q", resp.GetOutputText())
-	}
+	testutil.AssertEqual(t, resp.GetOutputText(), "ok", "unexpected output")
 }

@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type benchMetrics struct {
@@ -94,6 +96,11 @@ const (
 )
 
 func TestBenchmarkRegressionGuard(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Benchmark Environment")
 	dir := os.Getenv("WARP_BENCH_RESULTS")
 	if dir == "" {
 		t.Skip("WARP_BENCH_RESULTS not set; skipping benchmark regression guard")
@@ -103,38 +110,49 @@ func TestBenchmarkRegressionGuard(t *testing.T) {
 		newPath = filepath.Join(dir, "warp_query_results.csv")
 	}
 	basePath := filepath.Join("docs", "technical", "benchmarks", "warp_query_results.csv")
+	logger.SectionEnd("Setup Benchmark Environment")
 
+	logger.SectionStart("Parse Benchmark Data")
 	baseline, err := parseBenchmarks(basePath)
-	if err != nil {
-		t.Fatalf("parse baseline: %v", err)
-	}
-	current, err := parseBenchmarks(newPath)
-	if err != nil {
-		t.Fatalf("parse results: %v", err)
-	}
-	if len(current) == 0 {
-		t.Fatalf("no benchmark rows found in %s", newPath)
-	}
+	testutil.AssertNoError(t, err, "parse baseline benchmarks")
 
+	current, err := parseBenchmarks(newPath)
+	testutil.AssertNoError(t, err, "parse current benchmark results")
+
+	testutil.AssertTrue(t, len(current) > 0, "no benchmark rows found in %s", newPath)
+	logger.Metric("baseline_configs", float64(len(baseline)), "configs")
+	logger.Metric("current_configs", float64(len(current)), "configs")
+	logger.SectionEnd("Parse Benchmark Data")
+
+	logger.SectionStart("Validate Regression Guards")
+	regressions := 0
 	for config, cur := range current {
 		base, ok := lookupResult(baseline, config)
 		if !ok {
 			t.Logf("config %q missing in baseline; skipping comparison", config)
 			continue
 		}
+
 		latencyThreshold := base.QueryP95 * (1 + maxLatencyRegression)
 		if cur.QueryP95 > latencyThreshold {
-			t.Fatalf("latency regression for %s: baseline %.2fµs, current %.2fµs (max allowed %.2fµs)", config, base.QueryP95, cur.QueryP95, latencyThreshold)
+			testutil.AssertTrue(t, false, "latency regression for %s: baseline %.2fµs, current %.2fµs (max allowed %.2fµs)", config, base.QueryP95, cur.QueryP95, latencyThreshold)
 		}
+
 		if cur.Energy > base.Energy*(1+maxEnergyRegression) {
-			t.Fatalf("energy regression for %s: baseline %.3fmJ, current %.3fmJ", config, base.Energy, cur.Energy)
+			testutil.AssertTrue(t, false, "energy regression for %s: baseline %.3fmJ, current %.3fmJ", config, base.Energy, cur.Energy)
 		}
+
 		recallFloor := base.Recall10 * (1 - maxRecallDrop)
 		if recallFloor < minRecallFloor {
 			recallFloor = minRecallFloor
 		}
 		if cur.Recall10 < recallFloor {
-			t.Fatalf("recall regression for %s: baseline %.2f%%, current %.2f%% (min acceptable %.2f%%)", config, base.Recall10, cur.Recall10, recallFloor)
+			testutil.AssertTrue(t, false, "recall regression for %s: baseline %.2f%%, current %.2f%% (min acceptable %.2f%%)", config, base.Recall10, cur.Recall10, recallFloor)
 		}
+
+		regressions++
 	}
+	logger.Metric("configs_validated", float64(regressions), "configs")
+	logger.Success("All benchmark regression guards passed")
+	logger.SectionEnd("Validate Regression Guards")
 }

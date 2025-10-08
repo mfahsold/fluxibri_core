@@ -7,6 +7,7 @@ package warpstore
 import (
 	"testing"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 )
 
@@ -28,16 +29,23 @@ func TestComputeIVFParams_AutoMode(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			logger := testutil.NewLogger(t)
+			perf := testutil.NewPerformanceTracker(t)
+			defer func() { logger.Summary(); perf.Report() }()
+
+			logger.SectionStart("Compute Parameters")
 			params := ComputeIVFParams(tt.n, cfg)
+			logger.SectionEnd("Compute Parameters")
 
-			if params.NList != tt.expectedNList {
-				t.Errorf("NList: expected %d, got %d", tt.expectedNList, params.NList)
-			}
+			logger.SectionStart("Validate NList")
+			testutil.AssertEqual(t, tt.expectedNList, params.NList, "NList parameter")
+			logger.SectionEnd("Validate NList")
 
-			if params.NProbe < tt.expectedRange[0] || params.NProbe > tt.expectedRange[1] {
-				t.Errorf("NProbe: expected in range [%d, %d], got %d",
-					tt.expectedRange[0], tt.expectedRange[1], params.NProbe)
-			}
+			logger.SectionStart("Validate NProbe Range")
+			testutil.AssertTrue(t, params.NProbe >= tt.expectedRange[0] && params.NProbe <= tt.expectedRange[1], 
+				"NProbe in expected range [%d, %d], got %d", tt.expectedRange[0], tt.expectedRange[1], params.NProbe)
+			logger.Success("IVF parameters computed correctly")
+			logger.SectionEnd("Validate NProbe Range")
 		})
 	}
 }

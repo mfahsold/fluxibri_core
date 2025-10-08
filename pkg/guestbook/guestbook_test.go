@@ -8,9 +8,14 @@ import (
 	"testing"
 
 	"github.com/valyala/fasthttp"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestAddEntryRejectsDuplicate(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	store := NewMemoryStore()
 	handler := AddEntryHandler(store)
 
@@ -24,9 +29,7 @@ func TestAddEntryRejectsDuplicate(t *testing.T) {
 	var ctx fasthttp.RequestCtx
 	ctx.Init(req, nil, nil)
 	handler(&ctx)
-	if ctx.Response.StatusCode() != fasthttp.StatusCreated {
-		t.Fatalf("expected 201, got %d", ctx.Response.StatusCode())
-	}
+	testutil.AssertEqual(t, ctx.Response.StatusCode(), fasthttp.StatusCreated, "expected 201 status")
 
 	req2 := fasthttp.AcquireRequest()
 	req2.Header.SetMethod("POST")
@@ -36,7 +39,5 @@ func TestAddEntryRejectsDuplicate(t *testing.T) {
 	var ctx2 fasthttp.RequestCtx
 	ctx2.Init(req2, nil, nil)
 	handler(&ctx2)
-	if ctx2.Response.StatusCode() != fasthttp.StatusConflict {
-		t.Fatalf("expected 409, got %d", ctx2.Response.StatusCode())
-	}
+	testutil.AssertEqual(t, ctx2.Response.StatusCode(), fasthttp.StatusConflict, "expected 409 status")
 }

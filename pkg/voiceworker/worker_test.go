@@ -15,6 +15,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type testPipeline struct {
@@ -29,6 +30,11 @@ func (p *testPipeline) Process(ctx context.Context, job voice.Job) (voice.Result
 }
 
 func TestRunProcessesJob(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Redis")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	hostPort := strings.Split(mr.Addr(), ":")
@@ -42,9 +48,13 @@ func TestRunProcessesJob(t *testing.T) {
 	defer func() {
 		_ = rdb.Close()
 	}()
+	logger.SectionEnd("Setup Redis")
 
+	logger.SectionStart("Initialize Pipeline")
 	pipe := &testPipeline{result: voice.Result{Transcript: "hello world"}}
+	logger.SectionEnd("Initialize Pipeline")
 
+	logger.SectionStart("Start Worker")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -64,53 +74,50 @@ func TestRunProcessesJob(t *testing.T) {
 
 	select {
 	case <-ready:
+		logger.Success("Worker became ready")
 	case <-time.After(time.Second):
-		t.Fatal("worker did not become ready")
+		testutil.AssertTrue(t, false, "worker became ready within timeout")
 	}
+	logger.SectionEnd("Start Worker")
 
+	logger.SectionStart("Submit Job")
 	job := voice.Job{JobID: "voice-1", AudioPath: "sample.wav"}
 	payload, _ := json.Marshal(job)
 	msgID, err := rdb.XAdd(context.Background(), &redis.XAddArgs{
 		Stream: "jobs.voice",
 		Values: map[string]any{"data": string(payload)},
 	}).Result()
-	if err != nil {
-		t.Fatalf("XAdd: %v", err)
-	}
-	if msgID == "" {
-		t.Fatal("XAdd returned empty message ID")
-	}
+	testutil.AssertNoError(t, err, "XAdd job to stream")
+	testutil.AssertTrue(t, msgID != "", "XAdd returned valid message ID")
+	logger.SectionEnd("Submit Job")
 
+	logger.SectionStart("Wait for Result")
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		n, err := rdb.LLen(context.Background(), "result:voice-1").Result()
 		if err == nil && n > 0 {
 			cancel()
 			err := <-done
-			if err != context.Canceled && err != nil {
-				t.Fatalf("Run finished with error: %v", err)
-			}
+			testutil.AssertTrue(t, err == context.Canceled || err == nil, "worker finished cleanly")
+
 			res, err := rdb.LPop(context.Background(), "result:voice-1").Result()
-			if err != nil {
-				t.Fatalf("LPop: %v", err)
-			}
+			testutil.AssertNoError(t, err, "LPop result")
+
 			var out map[string]any
-			if json.Unmarshal([]byte(res), &out) != nil {
-				t.Fatalf("invalid JSON in result: %s", res)
-			}
-			if out["output"] != "hello world" {
-				t.Fatalf("unexpected output %v", out)
-			}
-			if pipe.calls != 1 {
-				t.Fatalf("expected pipeline to be called once, got %d", pipe.calls)
-			}
+			testutil.AssertNoError(t, json.Unmarshal([]byte(res), &out), "result is valid JSON")
+
+			testutil.AssertEqual(t, "hello world", out["output"], "transcript output")
+			testutil.AssertEqual(t, 1, pipe.calls, "pipeline call count")
+
+			logger.Success("Job processed successfully")
+			logger.SectionEnd("Wait for Result")
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
 	cancel()
 	if err := <-done; err != context.Canceled && err != nil {
-		t.Fatalf("Run finished with error: %v", err)
+		testutil.AssertNoError(t, err, "worker finished without error")
 	}
-	t.Fatalf("timed out waiting for result (pipeline calls=%d)", pipe.calls)
+	testutil.AssertTrue(t, false, "result received within timeout (pipeline calls=%d)", pipe.calls)
 }

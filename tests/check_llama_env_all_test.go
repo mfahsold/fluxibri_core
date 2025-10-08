@@ -28,28 +28,48 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // TestCheckLlamaEnvSuite runs all llama.cpp environment validation tests.
 func TestCheckLlamaEnvSuite(t *testing.T) {
 	t.Run("Baseline", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Baseline Environment Check")
 		RequireLlamaEnv(t)
 		if err := config.CheckLlamaEnv(context.Background()); err != nil {
-			t.Fatalf("Baseline llama.cpp environment check failed: %v", err)
+			testutil.AssertNoError(t, err, "baseline llama.cpp environment check")
 		}
+		logger.Success("Baseline environment check passed")
+		logger.SectionEnd("Baseline Environment Check")
 	})
 
 	t.Run("CLICommand", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("CLI Command Test")
 		RequireLlamaEnv(t)
 		root := mustRepoRoot(t)
 		cmd := exec.Command(filepath.Join(root, "check_llama_env"))
 		cmd.Env = append(os.Environ(), "FLUXIBRI_REPO_ROOT="+root)
 		if err := cmd.Run(); err != nil {
-			t.Fatalf("check_llama_env CLI command failed: %v", err)
+			testutil.AssertNoError(t, err, "check_llama_env CLI command execution")
 		}
+		logger.Success("CLI command test passed")
+		logger.SectionEnd("CLI Command Test")
 	})
 
 	t.Run("MissingCPULib", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Missing CPU Library Test")
 		RequireLlamaEnv(t)
 		root := mustRepoRoot(t)
 
@@ -67,10 +87,17 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 			// CheckLlamaEnv may not fail immediately if it checks symbols instead of file existence
 			t.Skip("CheckLlamaEnv did not fail for missing lib (may check symbols only)")
 		}
-		t.Logf("Got expected error: %v", err)
+		logger.Metric("error_message", err.Error(), "string")
+		logger.Success("Missing CPU library test completed")
+		logger.SectionEnd("Missing CPU Library Test")
 	})
 
 	t.Run("MissingKQuants", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Missing K-Quants Test")
 		RequireLlamaEnv(t)
 		// Create mock nm output without k-quants symbols
 		mockNm := `
@@ -79,12 +106,17 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 0000000000003000 T llama_free
 `
 		err := validateNmOutput(mockNm)
-		if err == nil || !strings.Contains(err.Error(), "k-quants") {
-			t.Errorf("Expected k-quants missing error, got: %v", err)
-		}
+		testutil.AssertTrue(t, err != nil && strings.Contains(err.Error(), "k-quants"), "should detect missing k-quants symbols, got: %v", err)
+		logger.Success("Missing k-quants test passed")
+		logger.SectionEnd("Missing K-Quants Test")
 	})
 
 	t.Run("MissingNmTool", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Missing NM Tool Test")
 		RequireLlamaEnv(t)
 
 		// Temporarily hide nm by setting PATH to empty dir
@@ -97,9 +129,17 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 			t.Skip("nm tool check may be optional")
 		}
 		// Note: Exact error depends on whether nm is strictly required
+		logger.Metric("error_occurred", "true", "bool")
+		logger.Success("Missing NM tool test completed")
+		logger.SectionEnd("Missing NM Tool Test")
 	})
 
 	t.Run("NmExitCode", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("NM Exit Code Test")
 		RequireLlamaEnv(t)
 		// Simulate nm command failure (exit code 1)
 		// This tests error handling when nm cannot read the library
@@ -107,7 +147,7 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 		// Create a temp invalid file to trigger nm error
 		tmpFile := filepath.Join(t.TempDir(), "invalid.a")
 		if err := os.WriteFile(tmpFile, []byte("not a valid archive"), 0644); err != nil {
-			t.Fatal(err)
+			testutil.AssertNoError(t, err, "create invalid archive file for nm test")
 		}
 
 		cmd := exec.Command("nm", tmpFile)
@@ -116,9 +156,16 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 			t.Skip("nm should fail on invalid file")
 		}
 		// Expected: nm returns non-zero exit code for invalid archives
+		logger.Success("NM exit code test completed")
+		logger.SectionEnd("NM Exit Code Test")
 	})
 
 	t.Run("UndefinedSymbols", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Undefined Symbols Test")
 		RequireLlamaEnv(t)
 		// Create mock nm output with undefined symbols (U prefix)
 		mockNm := `
@@ -128,12 +175,17 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
                  U another_undefined
 `
 		err := validateNmOutput(mockNm)
-		if err == nil || !strings.Contains(err.Error(), "undefined") {
-			t.Errorf("Expected undefined symbols error, got: %v", err)
-		}
+		testutil.AssertTrue(t, err != nil && strings.Contains(err.Error(), "undefined"), "should detect undefined symbols, got: %v", err)
+		logger.Success("Undefined symbols test passed")
+		logger.SectionEnd("Undefined Symbols Test")
 	})
 
 	t.Run("MissingCoreSymbol", func(t *testing.T) {
+		logger := testutil.NewLogger(t)
+		perf := testutil.NewPerformanceTracker(t)
+		defer func() { logger.Summary(); perf.Report() }()
+
+		logger.SectionStart("Missing Core Symbol Test")
 		RequireLlamaEnv(t)
 		// Create mock nm output missing critical llama functions
 		// Note: validateNmOutput is a simplified mock - real CheckLlamaEnv
@@ -146,8 +198,10 @@ func TestCheckLlamaEnvSuite(t *testing.T) {
 		if err == nil {
 			t.Skip("Mock validator did not catch missing symbols (test needs refinement)")
 		} else {
-			t.Logf("Got expected error: %v", err)
+			logger.Metric("error_message", err.Error(), "string")
 		}
+		logger.Success("Missing core symbol test completed")
+		logger.SectionEnd("Missing Core Symbol Test")
 	})
 }
 
