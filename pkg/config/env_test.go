@@ -8,9 +8,16 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestLoadEnvDefaults(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	t.Setenv("NO_DOTENV", "")
 	envLoaded = false
 	writeLocalEnv = func() error {
@@ -21,51 +28,65 @@ func TestLoadEnvDefaults(t *testing.T) {
 	}
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=1.2.3.4"), 0o644)
+	testutil.AssertNoError(t, os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=1.2.3.4"), 0o644), "write .env file")
 	cwd, _ := os.Getwd()
-	os.Chdir(dir)
-	defer os.Chdir(cwd)
+	testutil.AssertNoError(t, os.Chdir(dir), "change directory")
+	defer func() {
+		os.Chdir(cwd)
+	}()
 	t.Setenv("REDIS_HOST", "")
 	t.Setenv("REDIS_PORT", "")
-	if err := LoadEnv(); err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if os.Getenv("REDIS_HOST") != "1.2.3.4" {
-		t.Fatalf("host not set")
-	}
-	if os.Getenv("REDIS_PORT") != "6379" {
-		t.Fatalf("default missing")
-	}
-	if os.Getenv("CTX_STORE") != "warp" {
-		t.Fatalf("ctx_store default missing")
-	}
+	logger.SectionEnd("Setup Test Environment")
+
+	logger.SectionStart("Load Environment")
+	testutil.AssertNoError(t, LoadEnv(), "load environment")
+	logger.SectionEnd("Load Environment")
+
+	logger.SectionStart("Verify Environment Variables")
+	testutil.AssertEqual(t, "1.2.3.4", os.Getenv("REDIS_HOST"), "REDIS_HOST")
+	testutil.AssertEqual(t, "6379", os.Getenv("REDIS_PORT"), "REDIS_PORT default")
+	testutil.AssertEqual(t, "warp", os.Getenv("CTX_STORE"), "CTX_STORE default")
+	logger.SectionEnd("Verify Environment Variables")
+
+	logger.SectionStart("Verify Local Environment Files")
 	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
-		t.Fatalf("llama_env not written: %v", err)
+		testutil.AssertNoError(t, err, "llama_env.sh should exist")
 	}
 	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
-		t.Fatalf("onnx_env not written: %v", err)
+		testutil.AssertNoError(t, err, "onnx_env.sh should exist")
 	}
+	logger.Success("Environment loading with defaults works correctly")
+	logger.SectionEnd("Verify Local Environment Files")
 }
 
 func TestLoadEnvNoFile(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Environment")
 	t.Setenv("NO_DOTENV", "")
 	envLoaded = false
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	cwd, _ := os.Getwd()
-	os.Chdir(dir)
-	defer os.Chdir(cwd)
+	testutil.AssertNoError(t, os.Chdir(dir), "change directory")
+	defer func() {
+		os.Chdir(cwd)
+	}()
 
 	os.Unsetenv("REDIS_HOST")
 	os.Unsetenv("REDIS_PORT")
-	if err := LoadEnv(); err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if os.Getenv("REDIS_HOST") != "localhost" {
-		t.Fatalf("default host missing: %s", os.Getenv("REDIS_HOST"))
-	}
-	if os.Getenv("REDIS_PORT") != "6379" {
-		t.Fatalf("default port missing: %s", os.Getenv("REDIS_PORT"))
-	}
+	logger.SectionEnd("Setup Test Environment")
+
+	logger.SectionStart("Load Environment")
+	testutil.AssertNoError(t, LoadEnv(), "load environment")
+	logger.SectionEnd("Load Environment")
+
+	logger.SectionStart("Verify Default Values")
+	testutil.AssertEqual(t, "localhost", os.Getenv("REDIS_HOST"), "default REDIS_HOST")
+	testutil.AssertEqual(t, "6379", os.Getenv("REDIS_PORT"), "default REDIS_PORT")
+	logger.Success("Environment loading without file uses defaults correctly")
+	logger.SectionEnd("Verify Default Values")
 }

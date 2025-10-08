@@ -293,6 +293,10 @@ services:
       SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
       MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
       BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+      NODE_REGISTRY_BACKEND: ${NODE_REGISTRY_BACKEND:-redis}
+      RETRIEVER_CA: ${RETRIEVER_CA:-/app/certs/ca.crt}
+      RETRIEVER_CERT: ${RETRIEVER_CERT:-/app/certs/worker.crt}
+      RETRIEVER_KEY: ${RETRIEVER_KEY:-/app/certs/worker.key}
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
     depends_on:
@@ -306,9 +310,9 @@ services:
         - /bin/grpc_health_probe
         - -addr=:9000
         - -tls
-        - -tls_ca_cert=/app/certs/ca.crt
-        - -tls_client_cert=/app/certs/worker.crt
-        - -tls_client_key=/app/certs/worker.key
+        - -tls-ca-cert=/app/certs/ca.crt
+        - -tls-client-cert=/app/certs/worker.crt
+        - -tls-client-key=/app/certs/worker.key
         - -tls_server_name=orchestrator
       interval: 10s
       timeout: 5s
@@ -433,9 +437,9 @@ services:
         - /bin/grpc_health_probe
         - -addr=:9001
         - -tls
-        - -tls_ca_cert=/app/certs/ca.crt
-        - -tls_client_cert=/app/certs/worker.crt
-        - -tls_client_key=/app/certs/worker.key
+        - -tls-ca-cert=/app/certs/ca.crt
+        - -tls-client-cert=/app/certs/worker.crt
+        - -tls-client-key=/app/certs/worker.key
         - -tls_server_name=retriever
       interval: 10s
       timeout: 5s
@@ -468,9 +472,9 @@ services:
         - /bin/grpc_health_probe
         - -addr=:9105
         - -tls
-        - -tls_ca_cert=/app/certs/ca.crt
-        - -tls_client_cert=/app/certs/worker.crt
-        - -tls_client_key=/app/certs/worker.key
+        - -tls-ca-cert=/app/certs/ca.crt
+        - -tls-client-cert=/app/certs/worker.crt
+        - -tls-client-key=/app/certs/worker.key
         - -tls_server_name=latentreasoner
       interval: 10s
       timeout: 5s

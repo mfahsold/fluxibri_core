@@ -14,6 +14,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/mfahsold/fluxibri_core/tests"
 
 	"github.com/spf13/cobra"
@@ -30,15 +31,29 @@ func unsetPathVars(t *testing.T) {
 }
 
 func TestEnvPathExpand(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	unsetPathVars(t)
 	t.Setenv("HOME", "/home/test")
 	t.Setenv("FOO", "$HOME/bar")
-	if got := envPath("FOO"); got != "/home/test/bar" {
-		t.Fatalf("envPath expand failed: %s", got)
-	}
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Path Expansion")
+	got := envPath("FOO")
+	testutil.AssertEqual(t, "/home/test/bar", got, "expanded path")
+	logger.Success("Path expansion works correctly")
+	logger.SectionEnd("Test Path Expansion")
 }
 
 func TestTargetPathDefault(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	cache := t.TempDir()
@@ -46,14 +61,22 @@ func TestTargetPathDefault(t *testing.T) {
 	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Target Path")
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(cache, "m.gguf")
-	if got != want {
-		t.Fatalf("targetPath=%s want %s", got, want)
-	}
+	testutil.AssertEqual(t, want, got, "target path")
+	logger.Success("Default target path computed correctly")
+	logger.SectionEnd("Test Target Path")
 }
 
 func TestTargetPathHome(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	t.Setenv("MODEL_CACHE", "")
@@ -62,49 +85,75 @@ func TestTargetPathHome(t *testing.T) {
 	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Target Path")
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(home, "fluxibri-models", "m.gguf")
-	if got != want {
-		t.Fatalf("targetPath=%s want %s", got, want)
-	}
+	testutil.AssertEqual(t, want, got, "target path")
+	logger.Success("Home-based target path computed correctly")
+	logger.SectionEnd("Test Target Path")
 }
 
 func TestTargetPathAlias(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
 	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Target Path")
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
-	if got != "/opt/phi3.gguf" {
-		t.Fatalf("alias not used: %s", got)
-	}
+	testutil.AssertEqual(t, "/opt/phi3.gguf", got, "target path with alias")
+	logger.Success("Alias-based target path resolved correctly")
+	logger.SectionEnd("Test Target Path")
 }
 
 func TestRunMissingRepo(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	cmd := &cobra.Command{}
 	noDotenv = true
 	t.Setenv("NO_DOTENV", "1")
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Run")
 	err := run(cmd, nil)
-	if err == nil {
-		t.Fatal("expected error")
-	}
+	testutil.AssertError(t, err, "expected error for missing repo")
+	logger.Success("Error correctly returned for missing repository")
+	logger.SectionEnd("Test Run")
 }
 
 func TestDownloadPermissionMessage(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	tmp := t.TempDir()
 	cache := filepath.Join(tmp, "cache")
 	if err := os.Mkdir(cache, 0o555); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "create cache directory")
 	}
+	logger.SectionEnd("Setup Environment")
 
+	logger.SectionStart("Setup Mocks")
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
@@ -121,20 +170,24 @@ func TestDownloadPermissionMessage(t *testing.T) {
 	noDotenv = true
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	t.Setenv("MODEL_CACHE", cache)
+	logger.SectionEnd("Setup Mocks")
+
+	logger.SectionStart("Test Download")
 	err := run(&cobra.Command{}, nil)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if !errors.Is(err, os.ErrPermission) {
-		t.Fatalf("permission not propagated: %v", err)
-	}
+	testutil.AssertError(t, err, "expected permission error")
+	testutil.AssertTrue(t, errors.Is(err, os.ErrPermission), "permission error propagated")
 	want := "open " + filepath.Join(cache, "m.gguf") + ": permission denied: set MODEL_CACHE to a writable directory"
-	if err.Error() != want {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	testutil.AssertEqual(t, want, err.Error(), "error message")
+	logger.Success("Permission error handled correctly")
+	logger.SectionEnd("Test Download")
 }
 
 func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	unsetPathVars(t)
 	oldPull := pull
@@ -150,16 +203,22 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 	t.Setenv("NO_DOTENV", "1")
 	doDownload = false
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Run")
 	err := run(&cobra.Command{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if called {
-		t.Fatal("download triggered without flag")
-	}
+	testutil.AssertNoError(t, err, "run without download flag")
+	testutil.AssertFalse(t, called, "download should not be triggered")
+	logger.Success("Download correctly skipped without flag")
+	logger.SectionEnd("Test Run")
 }
 
 func TestRunDownloadsWithFlag(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	unsetPathVars(t)
 	oldPull := pull
@@ -177,16 +236,22 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	dest := filepath.Join(t.TempDir(), "m.gguf")
 	t.Setenv("SMALL_MODEL_PATH", dest)
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Run")
 	err := run(&cobra.Command{}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !called {
-		t.Fatal("download not triggered")
-	}
+	testutil.AssertNoError(t, err, "run with download flag")
+	testutil.AssertTrue(t, called, "download should be triggered")
+	logger.Success("Download correctly triggered with flag")
+	logger.SectionEnd("Test Run")
 }
 
 func TestDownloadNestedResolvePath(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	unsetPathVars(t)
 	oldPull := pull
@@ -205,16 +270,24 @@ func TestDownloadNestedResolvePath(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "phi-3-mini-4k-instruct", "cpu-int4-rtn-block-32", "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
 	t.Setenv("ONNX_MODEL_REPO", repo)
 	t.Setenv("ONNX_MODEL_PATH", dest)
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Download")
 	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {
-		t.Fatalf("download failed: %v", err)
+		testutil.AssertNoError(t, err, "download operation")
 	}
 	want := repo + "/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"
-	if gotSrc != want {
-		t.Fatalf("src mismatch: got %q want %q", gotSrc, want)
-	}
+	testutil.AssertEqual(t, want, gotSrc, "source URL")
+	logger.Success("Nested resolve path computed correctly")
+	logger.SectionEnd("Test Download")
 }
 
 func TestDownloadNestedResolveRepoPrefix(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaLib(t)
 	unsetPathVars(t)
 	oldPull := pull
@@ -233,11 +306,14 @@ func TestDownloadNestedResolveRepoPrefix(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "phi-3-mini-4k-instruct", "cpu-int4-rtn-block-32", "phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx")
 	t.Setenv("ONNX_MODEL_REPO", repo)
 	t.Setenv("ONNX_MODEL_PATH", dest)
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Test Download")
 	if err := download("ONNX_MODEL_REPO", "ONNX_MODEL_PATH"); err != nil {
-		t.Fatalf("download failed: %v", err)
+		testutil.AssertNoError(t, err, "download operation")
 	}
 	want := repo + "/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"
-	if gotSrc != want {
-		t.Fatalf("src mismatch: got %q want %q", gotSrc, want)
-	}
+	testutil.AssertEqual(t, want, gotSrc, "source URL")
+	logger.Success("Nested resolve repo prefix computed correctly")
+	logger.SectionEnd("Test Download")
 }

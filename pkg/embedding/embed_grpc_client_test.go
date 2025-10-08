@@ -49,19 +49,24 @@ func startTestGRPC(t *testing.T) (addr string, cleanup func()) {
 }
 
 func TestSelectEmbedderPrefersGRPC(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup GRPC Server")
 	addr, stop := startTestGRPC(t)
 	defer stop()
 	t.Setenv("EMBED_GRPC_ADDR", addr)
 	t.Setenv("EMBED_INSECURE", "1")
+	logger.SectionEnd("Setup GRPC Server")
 
+	logger.SectionStart("Select Embedder")
 	emb, err := SelectEmbedder()
-	if err != nil {
-		t.Fatalf("select: %v", err)
-	}
-	if emb == nil || emb.Embed == nil {
-		t.Fatal("nil embedder")
-	}
+	testutil.AssertNoError(t, err, "select embedder")
+	testutil.AssertTrue(t, emb != nil && emb.Embed != nil, "embedder is not nil")
+	logger.SectionEnd("Select Embedder")
 
+	logger.SectionStart("Test Embedding")
 	// Small timeout to avoid hanging tests
 	done := make(chan struct{})
 	var vec []float64
@@ -72,20 +77,20 @@ func TestSelectEmbedderPrefersGRPC(t *testing.T) {
 	}()
 	select {
 	case <-done:
+		logger.Success("Embedding completed within timeout")
 	case <-time.After(3 * time.Second):
-		t.Fatal("embed timeout")
+		testutil.AssertTrue(t, false, "embed completed within timeout")
 	}
 
-	if e != nil {
-		t.Fatalf("embed: %v", e)
-	}
-	if len(vec) != 3 {
-		t.Fatalf("want 3 dims, got %d", len(vec))
-	}
-	if vec[0] != 3 || vec[1] != 4 || vec[2] != 5 {
-		t.Fatalf("unexpected vector: %#v", vec)
-	}
-	if got := os.Getenv("EMBED_GRPC_ADDR"); got != addr {
-		t.Fatalf("env not propagated: %q != %q", got, addr)
-	}
+	testutil.AssertNoError(t, e, "embed operation")
+	testutil.AssertEqual(t, 3, len(vec), "vector dimensions")
+	testutil.AssertEqual(t, 3.0, vec[0], "first vector component")
+	testutil.AssertEqual(t, 4.0, vec[1], "second vector component")
+	testutil.AssertEqual(t, 5.0, vec[2], "third vector component")
+	logger.SectionEnd("Test Embedding")
+
+	logger.SectionStart("Validate Environment")
+	testutil.AssertEqual(t, addr, os.Getenv("EMBED_GRPC_ADDR"), "environment variable propagation")
+	logger.Success("All validations passed")
+	logger.SectionEnd("Validate Environment")
 }

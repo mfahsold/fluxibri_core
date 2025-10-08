@@ -195,6 +195,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	runtimeEnv["RETRIEVER_ADDR"] = "retriever:9001"
 	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
 	runtimeEnv["LLAMA_SERVER_ENDPOINT"] = "http://llama_server:8080"
+	if strings.TrimSpace(runtimeEnv["NODE_REGISTRY_BACKEND"]) == "" {
+		runtimeEnv["NODE_REGISTRY_BACKEND"] = "redis"
+	}
 
 	// Map host certificate paths to container volume paths.
 	setContainerCertPath := func(envKey, fallback string) {
@@ -221,6 +224,18 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	setContainerCertPath("TLS_CERT", "worker.crt")
 	setContainerCertPath("TLS_KEY", "worker.key")
 	setContainerCertPath("CA_CERT", "ca.crt")
+	if strings.TrimSpace(runtimeEnv["RETRIEVER_CA"]) == "" && strings.TrimSpace(runtimeEnv["GRPC_CA_FILE"]) != "" {
+		runtimeEnv["RETRIEVER_CA"] = runtimeEnv["GRPC_CA_FILE"]
+	}
+	if strings.TrimSpace(runtimeEnv["RETRIEVER_CERT"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) != "" {
+		runtimeEnv["RETRIEVER_CERT"] = runtimeEnv["TLS_CERT"]
+	}
+	if strings.TrimSpace(runtimeEnv["RETRIEVER_KEY"]) == "" && strings.TrimSpace(runtimeEnv["TLS_KEY"]) != "" {
+		runtimeEnv["RETRIEVER_KEY"] = runtimeEnv["TLS_KEY"]
+	}
+	setContainerCertPath("RETRIEVER_CA", "ca.crt")
+	setContainerCertPath("RETRIEVER_CERT", "worker.crt")
+	setContainerCertPath("RETRIEVER_KEY", "worker.key")
 
 	if strings.TrimSpace(runtimeEnv["GRPC_CERT_FILE"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) == "" {
 		runtimeEnv["WORKER_INSECURE"] = "1"
@@ -316,6 +331,28 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	c := execCommand("docker", upArgs...)
 	// Prefer Bake delegation for compose builds when present unless we explicitly skip builds
 	env := os.Environ()
+	setEnv := func(key, value string) {
+		prefix := key + "="
+		replaced := false
+		for i, kv := range env {
+			if strings.HasPrefix(kv, prefix) {
+				if value == "" {
+					// remove entry while preserving order
+					env = append(env[:i], env[i+1:]...)
+				} else {
+					env[i] = prefix + value
+				}
+				replaced = true
+				break
+			}
+		}
+		if !replaced && value != "" {
+			env = append(env, prefix+value)
+		}
+	}
+	for _, key := range []string{"GRPC_CERT_FILE", "GRPC_KEY_FILE", "GRPC_CA_FILE", "TLS_CERT", "TLS_KEY", "CA_CERT", "NODE_REGISTRY_BACKEND", "RETRIEVER_CA", "RETRIEVER_CERT", "RETRIEVER_KEY"} {
+		setEnv(key, runtimeEnv[key])
+	}
 	// NOTE: Do NOT clear MODEL_CACHE - it's needed for volume mounts in docker-compose.yml
 	// The .env.runtime file has the expanded path (e.g., /home/user/fluxibri-models)
 	// env = append(env, "MODEL_CACHE=")  // REMOVED - was breaking volume mounts

@@ -118,7 +118,7 @@ bad_obj:
 	reg := New(path)
 	nodes := reg.List()
 	testutil.AssertEqual(t, 2, len(nodes), "should load only valid nodes")
-	
+
 	names := make(map[string]bool)
 	for _, n := range nodes {
 		names[n.Name] = true
@@ -170,7 +170,7 @@ func TestHeartbeat(t *testing.T) {
 	time.Sleep(10 * time.Millisecond)
 	updated := reg.UpdateHeartbeat("n1")
 	testutil.AssertTrue(t, updated, "heartbeat update should succeed")
-	
+
 	newNodes := reg.List()
 	newTime := newNodes[0].LastSeen
 	testutil.AssertTrue(t, newTime > old, "timestamp should be updated after heartbeat")
@@ -194,10 +194,10 @@ func TestActiveSince(t *testing.T) {
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
 	defer reg.Close()
-	
+
 	err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{})
 	testutil.AssertNoError(t, err, "should register n1")
-	
+
 	err = reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", NodeOptions{})
 	testutil.AssertNoError(t, err, "should register n2")
 	logger.Success("Test nodes registered")
@@ -224,10 +224,10 @@ func TestLoadLogsInvalidIP(t *testing.T) {
 	yaml := []byte("bad:\n  ip: 999.1.1.1\n  mac: 00:11:22:33:44:55\n")
 	err := os.WriteFile(path, yaml, 0o644)
 	testutil.AssertNoError(t, err, "should write invalid IP YAML")
-	
+
 	err = logging.Init("debug")
 	testutil.AssertNoError(t, err, "should initialize logging")
-	
+
 	var buf bytes.Buffer
 	encCfg := zap.NewProductionEncoderConfig()
 	encCfg.TimeKey = "timestamp"
@@ -264,10 +264,10 @@ func TestLoadLogsInvalidMAC(t *testing.T) {
 	yaml := []byte("bad:\n  ip: 192.168.0.2\n  mac: invalid\n")
 	err := os.WriteFile(path, yaml, 0o644)
 	testutil.AssertNoError(t, err, "should write invalid MAC YAML")
-	
+
 	err = logging.Init("debug")
 	testutil.AssertNoError(t, err, "should initialize logging")
-	
+
 	var buf bytes.Buffer
 	encCfg := zap.NewProductionEncoderConfig()
 	encCfg.TimeKey = "timestamp"
@@ -307,7 +307,7 @@ func TestWatcherReload(t *testing.T) {
 
 	err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", NodeOptions{})
 	testutil.AssertNoError(t, err, "should register n1")
-	
+
 	list := reg.List()
 	testutil.AssertEqual(t, 1, len(list), "should have one node initially")
 	testutil.AssertEqual(t, "n1", list[0].Name, "initial node should be n1")
@@ -415,7 +415,7 @@ func TestLoadRemovesMissingNodes(t *testing.T) {
 	yaml1 := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\nn2:\n  ip: 192.168.0.3\n  mac: 00:11:22:33:44:55\n")
 	err := os.WriteFile(path, yaml1, 0o644)
 	testutil.AssertNoError(t, err, "should write initial YAML")
-	
+
 	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry), hwInfo: make(map[string][]byte)}
 	reg.load()
 	testutil.AssertEqual(t, 2, len(reg.List()), "should load 2 initial nodes")
@@ -427,7 +427,7 @@ func TestLoadRemovesMissingNodes(t *testing.T) {
 	yaml2 := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\n")
 	err = os.WriteFile(path, yaml2, 0o644)
 	testutil.AssertNoError(t, err, "should write updated YAML")
-	
+
 	reg.load()
 	nodes := reg.List()
 	testutil.AssertEqual(t, 1, len(nodes), "should have only 1 node after reload")

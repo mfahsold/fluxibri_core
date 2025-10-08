@@ -8,29 +8,37 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 )
 
 func TestGetStringWithFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Viper")
 	viper.Reset()
 	defer viper.Reset()
+	logger.SectionEnd("Setup Viper")
 
+	logger.SectionStart("Test Fallback for Missing Key")
 	// Test fallback when key not set
-	if got := GetStringWithFallback("MISSING_KEY", "default"); got != "default" {
-		t.Errorf("expected 'default', got %q", got)
-	}
+	testutil.AssertEqual(t, "default", GetStringWithFallback("MISSING_KEY", "default"), "fallback for missing key")
+	logger.SectionEnd("Test Fallback for Missing Key")
 
+	logger.SectionStart("Test Viper Value Precedence")
 	// Test viper value takes precedence
 	viper.Set("SOME_KEY", "viper-value")
-	if got := GetStringWithFallback("SOME_KEY", "default"); got != "viper-value" {
-		t.Errorf("expected 'viper-value', got %q", got)
-	}
+	testutil.AssertEqual(t, "viper-value", GetStringWithFallback("SOME_KEY", "default"), "viper value precedence")
+	logger.SectionEnd("Test Viper Value Precedence")
 
+	logger.SectionStart("Test Empty String Fallback")
 	// Test empty string returns fallback
 	viper.Set("EMPTY_KEY", "")
-	if got := GetStringWithFallback("EMPTY_KEY", "default"); got != "default" {
-		t.Errorf("expected 'default' for empty value, got %q", got)
-	}
+	testutil.AssertEqual(t, "default", GetStringWithFallback("EMPTY_KEY", "default"), "empty string fallback")
+	logger.Success("String with fallback functionality works correctly")
+	logger.SectionEnd("Test Empty String Fallback")
 }
 
 func TestMustGetString(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestGenerate(t *testing.T) {

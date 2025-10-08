@@ -7,8 +7,8 @@ package guestbook
 import (
 	"testing"
 
-	"github.com/valyala/fasthttp"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/valyala/fasthttp"
 )
 
 func TestAddEntryRejectsDuplicate(t *testing.T) {

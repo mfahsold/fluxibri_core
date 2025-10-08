@@ -10,8 +10,8 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/redis/go-redis/v9"
 )
 
 func TestRedisStoreSetGetWithTTL(t *testing.T) {
