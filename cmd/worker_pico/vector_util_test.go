@@ -1,8 +1,18 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+)
 
 func TestParseWarpDocID(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Parse Warp Doc ID Test Cases")
 	cases := []struct {
 		docID  string
 		wantID int
@@ -15,20 +25,22 @@ func TestParseWarpDocID(t *testing.T) {
 		{"notwarp", 0, false},
 		{"", 0, false},
 	}
+	logger.Metric("test_cases_count", len(cases), "count")
 
-	for _, tc := range cases {
+	for i, tc := range cases {
+		logger.SectionStart(fmt.Sprintf("Test Case %d", i+1))
 		got, err := parseWarpDocID(tc.docID)
 		if tc.ok {
-			if err != nil {
-				t.Fatalf("parseWarpDocID(%q) unexpected error: %v", tc.docID, err)
-			}
-			if got != tc.wantID {
-				t.Fatalf("parseWarpDocID(%q) got %d, want %d", tc.docID, got, tc.wantID)
-			}
-			continue
+			testutil.AssertNoError(t, err, "parseWarpDocID should succeed")
+			testutil.AssertEqual(t, tc.wantID, got, "parsed ID should match expected")
+			logger.Success("Successfully parsed warp doc ID")
+		} else {
+			testutil.AssertError(t, err, "parseWarpDocID should fail")
+			logger.Success("Correctly rejected invalid warp doc ID input")
 		}
-		if err == nil {
-			t.Fatalf("parseWarpDocID(%q) expected error", tc.docID)
-		}
+		logger.SectionEnd(fmt.Sprintf("Test Case %d", i+1))
 	}
+
+	logger.Success("All warp doc ID parsing test cases passed")
+	logger.SectionEnd("Parse Warp Doc ID Test Cases")
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/lora"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	testutil "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func init() {
@@ -36,7 +37,11 @@ func letterVec(text string) []float32 {
 }
 
 func TestSelectWeightsWithMemvid(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
 
+	logger.SectionStart("Memvid Weight Selection Setup")
 	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -47,35 +52,32 @@ func TestSelectWeightsWithMemvid(t *testing.T) {
 	testhelpers.EnsureTool(t, ff)
 
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "apple.txt"), []byte("apple pie"), 0o644); err != nil {
-		t.Fatalf("setup apple: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "banana.txt"), []byte("banana bread"), 0o644); err != nil {
-		t.Fatalf("setup banana: %v", err)
-	}
+	err := os.WriteFile(filepath.Join(dir, "apple.txt"), []byte("apple pie"), 0o644)
+	testutil.AssertNoError(t, err, "setting up apple file")
+	err = os.WriteFile(filepath.Join(dir, "banana.txt"), []byte("banana bread"), 0o644)
+	testutil.AssertNoError(t, err, "setting up banana file")
 	// Seed the index with a numeric token so vector queries yield non-zero results
-	if err := os.WriteFile(filepath.Join(dir, "seed.txt"), []byte("1 0"), 0o644); err != nil {
-		t.Fatalf("setup seed: %v", err)
-	}
+	err = os.WriteFile(filepath.Join(dir, "seed.txt"), []byte("1 0"), 0o644)
+	testutil.AssertNoError(t, err, "setting up seed file")
+	logger.SectionEnd("Memvid Weight Selection Setup")
 
+	logger.SectionStart("Memvid Weight Selection Execution")
 	s := memvid.NewStore(dir, filepath.Join(dir, "index.mp4"))
-	if err := s.Build(); err != nil {
-		t.Fatalf("build failed: %v", err)
-	}
+	err = s.Build()
+	testutil.AssertNoError(t, err, "building memvid store")
 	s2 := memvid.NewStore(dir, filepath.Join(dir, "index.mp4"))
-	if err := s2.Load(); err != nil {
-		t.Fatalf("load failed: %v", err)
-	}
+	err = s2.Load()
+	testutil.AssertNoError(t, err, "loading memvid store")
 
 	target := letterVec("apple")
 	cand1 := letterVec("apple")
 	cand2 := letterVec("banana")
 
 	weights := lora.SelectWeights(target, s2, [][]float32{cand1, cand2})
-	if len(weights) != 2 {
-		t.Fatalf("expected 2 weights, got %d", len(weights))
-	}
-	if weights[0] < weights[1] {
-		t.Fatalf("apple weight smaller than banana: %v", weights)
-	}
+	testutil.AssertEqual(t, len(weights), 2, "expected 2 weights")
+	testutil.AssertTrue(t, weights[0] >= weights[1], "apple weight should be greater than or equal to banana weight")
+	logger.Metric("apple_weight", weights[0], "weight")
+	logger.Metric("banana_weight", weights[1], "weight")
+	logger.Success("Weight selection completed successfully")
+	logger.SectionEnd("Memvid Weight Selection Execution")
 }

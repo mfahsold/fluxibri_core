@@ -13,17 +13,29 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestLLMServiceLinks(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Build Environment")
 	RequireLlamaEnv(t)
+	logger.SectionEnd("Setup Build Environment")
+
+	logger.SectionStart("Compile LLM Service Package")
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "test", "-c", "./pkg/llm_service")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("compile: %v\n%s", err, out)
-	}
+	testutil.AssertNoError(t, err, "compilation should succeed")
+	logger.SectionEnd("Compile LLM Service Package")
+
+	logger.SectionStart("Check Linker Resolution")
 	if bytes.Contains(out, []byte("undefined")) && strings.Contains(string(out), "ggml") {
-		t.Fatalf("linker unresolved ggml symbols:\n%s", out)
+		testutil.AssertFalse(t, true, "linker unresolved ggml symbols: %s", out)
 	}
+	logger.Success("LLM service linking test passed - no unresolved ggml symbols")
+	logger.SectionEnd("Check Linker Resolution")
 }

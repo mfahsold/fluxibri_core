@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type echoSvc struct{}
@@ -34,54 +36,90 @@ func (e echoSvcSignal) Close() error                      { return nil }
 func (e echoSvcSignal) GetLastMetrics() *TokenMetrics     { return nil }
 
 func TestWorkerSubmit(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create and Start Worker")
 	w := NewWorker(echoSvc{})
 	w.Start()
+	logger.SectionEnd("Create and Start Worker")
+
+	logger.SectionStart("Submit Work to Worker")
 	res := w.Submit("hi there")
-	if res != "hi there " {
-		t.Fatalf("unexpected result: %q", res)
-	}
+	testutil.AssertEqual(t, res, "hi there ", "worker should return echoed result")
+	logger.Success("Worker processed submission correctly")
+	logger.SectionEnd("Submit Work to Worker")
+
+	logger.SectionStart("Stop Worker")
 	w.Stop()
-	// Stop already waits for shutdown, so Wait should return immediately
 	w.Wait()
+	logger.Success("Worker stopped cleanly")
+	logger.SectionEnd("Stop Worker")
 }
 
 func TestWorkerStop(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create Worker with Signal Service")
 	startCh := make(chan struct{})
 	w := NewWorker(echoSvcSignal{startCh: startCh})
 	w.Start()
+	logger.SectionEnd("Create Worker with Signal Service")
 
+	logger.SectionStart("Submit Work and Stop Worker")
 	done := make(chan string)
 	go func() { done <- w.Submit("bye") }()
 	<-startCh
 	w.Stop()
+	logger.SectionEnd("Submit Work and Stop Worker")
 
+	logger.SectionStart("Verify Result Returned")
 	select {
 	case res := <-done:
-		if res != "bye " {
-			t.Fatalf("unexpected result: %q", res)
-		}
+		testutil.AssertEqual(t, res, "bye ", "worker should return result after stop")
+		logger.Success("Worker returned result correctly after stop")
 	case <-time.After(10 * time.Millisecond):
-		t.Fatalf("worker did not return result")
+		testutil.AssertTrue(t, false, "worker should return result within timeout")
 	}
+	logger.SectionEnd("Verify Result Returned")
 
+	logger.SectionStart("Verify Worker Goroutine Exits")
 	waitDone := make(chan struct{})
 	go func() { w.Wait(); close(waitDone) }()
 	select {
 	case <-waitDone:
+		logger.Success("Worker goroutine exited cleanly")
 	case <-time.After(50 * time.Millisecond):
-		t.Fatalf("worker goroutine did not exit")
+		testutil.AssertTrue(t, false, "worker goroutine should exit within timeout")
 	}
+	logger.SectionEnd("Verify Worker Goroutine Exits")
 }
 
 func TestWorkerStopWithoutStart(t *testing.T) {
-	w := NewWorker(echoSvc{})
-	w.Stop()
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
 
+	logger.SectionStart("Create Worker Without Starting")
+	w := NewWorker(echoSvc{})
+	logger.SectionEnd("Create Worker Without Starting")
+
+	logger.SectionStart("Stop Worker Without Start")
+	w.Stop()
+	logger.Success("Worker stopped without error")
+	logger.SectionEnd("Stop Worker Without Start")
+
+	logger.SectionStart("Verify Worker Goroutine Exits")
 	waitDone := make(chan struct{})
 	go func() { w.Wait(); close(waitDone) }()
 	select {
 	case <-waitDone:
+		logger.Success("Worker goroutine exited cleanly")
 	case <-time.After(50 * time.Millisecond):
-		t.Fatalf("worker goroutine did not exit")
+		testutil.AssertTrue(t, false, "worker goroutine should exit within timeout")
 	}
+	logger.SectionEnd("Verify Worker Goroutine Exits")
 }

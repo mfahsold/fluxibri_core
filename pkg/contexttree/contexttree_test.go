@@ -5,10 +5,22 @@
 package contexttree
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
+
+func flattenLeaves(hc *HierarchicalContext) []int {
+	var ordered []int
+	for _, leaf := range hc.Leaves {
+		if leaf == nil {
+			continue
+		}
+		ordered = append(ordered, leaf.Tokens...)
+	}
+	return ordered
+}
 
 func TestBuildAndRetrieve(t *testing.T) {
 	logger := testutil.NewLogger(t)
@@ -68,6 +80,52 @@ func TestBuildAndRetrieve(t *testing.T) {
 	logger.Metric("path_length", len(cands[0].Path), "count")
 	logger.Success("Candidate paths validated")
 	logger.SectionEnd("Validate Candidate Paths")
+}
+
+func TestBuildTreeOrdersTokensByY(t *testing.T) {
+	tokens := []int{3, 1, 2, 0}
+	y := []float32{0: 0, 1: 10, 2: -5, 3: 3}
+
+	hc := BuildTree(tokens, y)
+	order := flattenLeaves(hc)
+
+	expected := []int{2, 0, 3, 1} // sorted by Y (-5,0,3,10)
+	if !reflect.DeepEqual(order, expected) {
+		t.Fatalf("unexpected leaf order: got %v want %v", order, expected)
+	}
+}
+
+func TestInsertTokenMaintainsOrderingAndUpdatesSummary(t *testing.T) {
+	tokens := []int{0, 2, 4, 6}
+	y := []float32{0: 0, 2: 2, 4: 4, 6: 6}
+
+	hc := BuildTree(tokens, y)
+	hc.InsertToken(3, 3)
+
+	order := flattenLeaves(hc)
+	expected := []int{0, 2, 3, 4, 6}
+	if !reflect.DeepEqual(order, expected) {
+		t.Fatalf("InsertToken produced wrong ordering: got %v want %v", order, expected)
+	}
+
+	retrieved := hc.Retrieve(3)
+	found := false
+	for _, tok := range retrieved {
+		if tok == 3 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Retrieve did not include inserted token: %v", retrieved)
+	}
+
+	if hc.Root == nil || len(hc.Root.Summary) == 0 {
+		t.Fatalf("root summary missing after insert: %#v", hc.Root)
+	}
+	if got := hc.Root.Summary[0]; got < 2.9 || got > 3.1 {
+		t.Fatalf("root summary not updated, got %.2f want approx 3.0", got)
+	}
 }
 
 type stubSummaryCache struct {

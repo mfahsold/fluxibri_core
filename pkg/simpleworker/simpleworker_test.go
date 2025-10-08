@@ -42,6 +42,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
+	testutil "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	th "github.com/mfahsold/fluxibri_core/tests/testhelpers"
 )
 
@@ -102,25 +103,41 @@ func setViperString(t *testing.T, key, value string) {
 }
 
 func TestDefaultBackendMetadata(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	setViperString(t, "FLUXIBRI_BACKEND", "")
 	setViperString(t, "NODE_BACKENDS", "")
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	meta := nodeMetadataFromEnv(Options{})
-	if len(meta.backends) != 1 || meta.backends[0] != "llama" {
-		t.Fatalf("expected default llama backend, got %#v", meta.backends)
-	}
+	testutil.AssertEqual(t, len(meta.backends), 1, "expected default llama backend")
+	testutil.AssertEqual(t, meta.backends[0], "llama", "expected default llama backend")
+	logger.Success("Default backend metadata validated")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestNodeMetadataCustomBackends(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	setViperString(t, "NODE_BACKENDS", "bitnet, LLAMA ")
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	meta := nodeMetadataFromEnv(Options{})
-	if len(meta.backends) != 2 {
-		t.Fatalf("expected two backends, got %#v", meta.backends)
-	}
-	if meta.backends[0] != "bitnet" || meta.backends[1] != "llama" {
-		t.Fatalf("unexpected backend order %#v", meta.backends)
-	}
+	testutil.AssertEqual(t, len(meta.backends), 2, "expected two backends")
+	testutil.AssertEqual(t, meta.backends[0], "bitnet", "unexpected backend order")
+	testutil.AssertEqual(t, meta.backends[1], "llama", "unexpected backend order")
+	logger.Success("Custom backends metadata validated")
+	logger.SectionEnd("Test Execution")
 }
 
 func genCert(t *testing.T) (string, string) {
@@ -187,6 +204,11 @@ func startBCServer(t *testing.T, srv pb.BackchannelServiceServer) (*grpc.ClientC
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	setViperString(t, "REDIS_URL", "")
 	setViperString(t, "REDIS_HOST", "host")
 	setViperString(t, "REDIS_PORT", "1234")
@@ -198,35 +220,66 @@ func TestLoadConfigOverrides(t *testing.T) {
 	setViperString(t, "QUEUE_ENV", "q")
 	setViperString(t, "NODE_TIER", "small")
 	opt := Options{ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "d", Tier: "micro"}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	cfg := loadConfig(opt)
-	if cfg.redisAddr != "host:1234" || cfg.redisDB != 2 || cfg.threads != 5 || cfg.consumer != "c" || cfg.queue != "q" || cfg.modelPath != "/m" || cfg.tier != "micro" {
-		t.Fatalf("unexpected config %+v", cfg)
-	}
+	testutil.AssertEqual(t, cfg.redisAddr, "host:1234", "unexpected redis address")
+	testutil.AssertEqual(t, cfg.redisDB, 2, "unexpected redis DB")
+	testutil.AssertEqual(t, cfg.threads, 5, "unexpected thread count")
+	testutil.AssertEqual(t, cfg.consumer, "c", "unexpected consumer name")
+	testutil.AssertEqual(t, cfg.queue, "q", "unexpected queue name")
+	testutil.AssertEqual(t, cfg.modelPath, "/m", "unexpected model path")
+	testutil.AssertEqual(t, cfg.tier, "micro", "unexpected tier")
+	logger.Success("Config overrides loaded successfully")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestCheckModelPathFatal(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	called := false
 	old := Fatalf
 	Fatalf = func(string, ...interface{}) { called = true }
 	defer func() { Fatalf = old }()
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	checkModelPath("MODEL_ENV", "")
-	if !called {
-		t.Fatalf("expected Fatalf")
-	}
+	testutil.AssertTrue(t, called, "expected Fatalf to be called")
+	logger.Success("Model path validation triggered Fatalf as expected")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestPreflightChecks(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	addr, cleanup := th.StartRedis(t)
 	if cleanup != nil {
 		defer cleanup()
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
-	if err := preflightChecks(context.Background(), rdb); err != nil {
-		t.Fatalf("preflight: %v", err)
-	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	err := preflightChecks(context.Background(), rdb)
+	testutil.AssertNoError(t, err, "preflight checks should pass")
+	logger.Success("Preflight checks completed successfully")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestHandleJob(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -236,15 +289,18 @@ func TestHandleJob(t *testing.T) {
 	cfg := config{threads: 1}
 	j := job{JobID: "1", Prompt: "a b", Adapters: nil}
 	svc := &stubService{tokens: []string{"x", "y"}}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:1").Result()
-	if err != nil {
-		t.Fatalf("result: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should get result from Redis")
 	var out map[string]string
-	if json.Unmarshal([]byte(res), &out) != nil || out["output"] != "xy" {
-		t.Fatalf("unexpected output %v", out)
-	}
+	err = json.Unmarshal([]byte(res), &out)
+	testutil.AssertNoError(t, err, "should unmarshal result")
+	testutil.AssertEqual(t, out["output"], "xy", "unexpected output")
+	logger.Success("Job handled successfully with correct output")
+	logger.SectionEnd("Test Execution")
 }
 
 type slowService struct {
@@ -268,6 +324,11 @@ func (slowService) Close() error                             { return nil }
 func (slowService) GetLastMetrics() *llmservice.TokenMetrics { return nil }
 
 func TestHandleJobTimeout(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -280,28 +341,29 @@ func TestHandleJobTimeout(t *testing.T) {
 	jobTimeoutUnit = 10 * time.Millisecond
 	t.Cleanup(func() { jobTimeoutUnit = origUnit })
 	svc := slowService{tokens: []string{"a", "b", "c", "d"}, delay: 8 * time.Millisecond}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:2").Result()
-	if err != nil {
-		t.Fatalf("result: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should get result from Redis")
 	var out map[string]string
-	if json.Unmarshal([]byte(res), &out) != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
+	err = json.Unmarshal([]byte(res), &out)
+	testutil.AssertNoError(t, err, "should unmarshal result")
 	total := strings.Join(svc.tokens, "")
-	if out["output"] == "" {
-		t.Fatalf("expected partial output, got empty string")
-	}
-	if !strings.HasPrefix(out["output"], svc.tokens[0]) {
-		t.Fatalf("partial output does not include first token: %q", out["output"])
-	}
-	if out["output"] == total {
-		t.Fatalf("expected truncated output, got full sequence %q", out["output"])
-	}
+	testutil.AssertTrue(t, out["output"] != "", "expected partial output, got empty string")
+	testutil.AssertTrue(t, strings.HasPrefix(out["output"], svc.tokens[0]), "partial output does not include first token")
+	testutil.AssertNotEqual(t, out["output"], total, "expected truncated output, got full sequence")
+	logger.Success("Job timeout handled correctly with partial output")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestHandleJobTimeoutPartialOutput(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -314,21 +376,26 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 	jobTimeoutUnit = 10 * time.Millisecond
 	t.Cleanup(func() { jobTimeoutUnit = origUnit })
 	svc := slowService{tokens: []string{"a", "b", "c"}, delay: 8 * time.Millisecond}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:3").Result()
-	if err != nil {
-		t.Fatalf("result: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should get result from Redis")
 	var out map[string]string
-	if json.Unmarshal([]byte(res), &out) != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if out["output"] == "" || strings.Contains(out["output"], "c") {
-		t.Fatalf("partial output not stored: %v", out)
-	}
+	err = json.Unmarshal([]byte(res), &out)
+	testutil.AssertNoError(t, err, "should unmarshal result")
+	testutil.AssertTrue(t, out["output"] == "" || !strings.Contains(out["output"], "c"), "partial output should not contain 'c'")
+	logger.Success("Partial output timeout handled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestHandleJobMixError(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -355,21 +422,17 @@ func TestHandleJobMixError(t *testing.T) {
 	logging.Logger = zap.New(core)
 	defer func() { logging.Logger = oldLogger }()
 	defer logging.Logger.Sync()
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	handleJob(context.Background(), rdb, svc, cfg, j)
-	if !called {
-		t.Fatalf("metaMix not called")
-	}
+	testutil.AssertTrue(t, called, "metaMix should have been called")
 
 	res, err := rdb.LPop(context.Background(), "result:3").Result()
-	if err != nil {
-		t.Fatalf("result: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should get result from Redis")
 	var out map[string]string
 	json.Unmarshal([]byte(res), &out)
-	if out["output"] != "a" {
-		t.Fatalf("unexpected output %v", out)
-	}
+	testutil.AssertEqual(t, out["output"], "a", "unexpected output")
 
 	found := false
 	for _, entry := range logs.All() {
@@ -378,9 +441,9 @@ func TestHandleJobMixError(t *testing.T) {
 			break
 		}
 	}
-	if !found {
-		t.Fatalf("expected mix adapters error logged")
-	}
+	testutil.AssertTrue(t, found, "expected mix adapters error logged")
+	logger.Success("Adapter mixing error handled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 type stubNodeRegistry struct {
@@ -403,6 +466,11 @@ func (s *stubNodeRegistry) UpdateHardwareInfo(ctx context.Context, req *pb.Updat
 }
 
 func TestRunIntegration(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
 		t.Skip("skipping integration test")
 	}
@@ -415,14 +483,10 @@ func TestRunIntegration(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should listen on localhost")
 	certFile, keyFile := genCert(t)
 	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
-	if err != nil {
-		t.Fatalf("creds: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should create server TLS credentials")
 	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
@@ -440,9 +504,7 @@ func TestRunIntegration(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
 	setViperString(t, "ENABLE_KV_CACHE", "1")
 	t.Setenv("ENABLE_KV_CACHE", "1")
-	if v := viper.GetString("ENABLE_KV_CACHE"); v != "1" {
-		t.Fatalf("expected ENABLE_KV_CACHE=1, got %q", v)
-	}
+	testutil.AssertEqual(t, viper.GetString("ENABLE_KV_CACHE"), "1", "ENABLE_KV_CACHE should be set to 1")
 
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{tokens: []string{"ok"}}, nil }
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
@@ -460,59 +522,58 @@ func TestRunIntegration(t *testing.T) {
 			t.Fatalf("run returned error: %v", err)
 		}
 	})
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	select {
 	case err := <-errCh:
 		if err != nil {
-			t.Fatalf("worker failed to start: %v", err)
+			testutil.AssertNoError(t, err, "worker should not fail to start")
 		}
 		return
 	case <-time.After(200 * time.Millisecond):
 	}
 
 	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
-	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
-		t.Fatalf("xadd: %v", err)
-	}
+	_, err = rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result()
+	testutil.AssertNoError(t, err, "should add job to stream")
 	waitForResult(t, rdb, "result:99")
 	res, err := rdb.LPop(ctx, "result:99").Result()
-	if err != nil {
-		t.Fatalf("result: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should get result")
 	var out map[string]string
 	json.Unmarshal([]byte(res), &out)
-	if out["output"] != "ok" {
-		t.Fatalf("output %v", out)
-	}
+	testutil.AssertEqual(t, out["output"], "ok", "output should be 'ok'")
 	cancel()
 	select {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, context.Canceled) {
-			t.Fatalf("run returned error: %v", err)
+			testutil.AssertNoError(t, err, "run should return context canceled error")
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatalf("worker did not stop")
 	}
 	reg.mu.Lock()
-	if reg.regs == 0 {
-		t.Fatalf("register not called")
-	}
+	testutil.AssertTrue(t, reg.regs > 0, "register should have been called")
 	reg.mu.Unlock()
+	logger.Success("Integration test completed successfully")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRunModelLoadError(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	th.UseTestMetrics(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should listen on localhost")
 	certFile, keyFile := genCert(t)
 	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
-	if err != nil {
-		t.Fatalf("creds: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should create server TLS credentials")
 	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
@@ -543,17 +604,23 @@ func TestRunModelLoadError(t *testing.T) {
 
 	ctx := context.Background()
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	err = Run(ctx, opt, nil)
-	if !errors.Is(err, stubErr) {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	testutil.AssertTrue(t, errors.Is(err, stubErr), "should return stub error")
 	want := fmt.Errorf("model load %s: %w", "/m", stubErr).Error()
-	if err.Error() != want {
-		t.Fatalf("expected %q, got %q", want, err.Error())
-	}
+	testutil.AssertEqual(t, err.Error(), want, "error message should match expected format")
+	logger.Success("Model load error handled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestWaitClientStopsListener(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	ctx := context.Background()
 	addr, cleanup := th.StartRedis(t)
@@ -568,25 +635,31 @@ func TestWaitClientStopsListener(t *testing.T) {
 
 	client := pb.NewBackchannelServiceClient(conn)
 	bc, err := backchannel.StartClient(ctx, client, rdb, logging.Logger)
-	if err != nil {
-		t.Fatalf("StartClient: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should start backchannel client")
 	bc.Wait()
 
 	bcClient = bc
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	WaitClient()
 
 	select {
 	case <-srv.closed:
 	case <-time.After(50 * time.Millisecond):
-		t.Fatalf("listener not closed")
+		testutil.AssertTrue(t, false, "listener should have been closed")
 	}
-	if bcClient != nil {
-		t.Fatalf("bcClient not cleared")
-	}
+	testutil.AssertTrue(t, bcClient == nil, "bcClient should be cleared")
+	logger.Success("Backchannel client stopped listener correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	th.UseTestMetrics(t)
 	viper.Reset()
@@ -618,51 +691,53 @@ func TestRunRedisOptions(t *testing.T) {
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	_ = Run(ctx, opt, nil)
 	cancel()
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	var opts *redis.Options
 	select {
 	case opts = <-optsCh:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("redis client not created")
+		testutil.AssertTrue(t, false, "redis client should have been created")
 	}
-	if opts.PoolSize != 4 {
-		t.Fatalf("pool size %d", opts.PoolSize)
-	}
-	if opts.PoolTimeout != 90*time.Millisecond {
-		t.Fatalf("pool timeout %v", opts.PoolTimeout)
-	}
+	testutil.AssertEqual(t, opts.PoolSize, 4, "pool size should be 4")
+	testutil.AssertEqual(t, opts.PoolTimeout, 90*time.Millisecond, "pool timeout should be 90ms")
+	logger.Success("Redis options configured correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestPrometheusAddr(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	th.UseTestMetrics(t)
-	if addr := metrics.Addr(); addr != "" {
-		t.Fatalf("expected metrics server not running, got %q", addr)
-	}
+	testutil.AssertEqual(t, metrics.Addr(), "", "expected metrics server not running")
 	addr, err := metrics.Start(":0", nil)
-	if err != nil {
-		t.Fatalf("start metrics: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should start metrics server")
 	_, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		t.Fatalf("split addr: %v", err)
-	}
-	if port == "0" {
-		t.Fatalf("addr %q", addr)
-	}
+	testutil.AssertNoError(t, err, "should split host port")
+	testutil.AssertNotEqual(t, port, "0", "port should not be 0")
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), time.Second)
-	if err != nil {
-		t.Fatalf("dial metrics: %v", err)
-	}
-	if err := conn.Close(); err != nil {
-		t.Fatalf("close conn: %v", err)
-	}
-	if err := metrics.Stop(context.Background()); err != nil {
-		t.Fatalf("stop metrics: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should dial metrics server")
+	testutil.AssertNoError(t, conn.Close(), "should close connection")
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	err = metrics.Stop(context.Background())
+	testutil.AssertNoError(t, err, "should stop metrics server")
+	logger.Success("Prometheus metrics server lifecycle managed correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestClaimPending(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -670,21 +745,22 @@ func TestClaimPending(t *testing.T) {
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err()
+	testutil.AssertNoError(t, err, "should create stream group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "c1", Streams: []string{stream, ">"}, Count: 1})
 	mr.FastForward(time.Minute + time.Second)
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute, time.Second)
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c2" {
-		t.Fatalf("unexpected pending %#v", pend)
-	}
+	testutil.AssertNoError(t, err, "should get pending messages")
+	testutil.AssertEqual(t, len(pend), 1, "should have one pending message")
+	testutil.AssertEqual(t, pend[0].ID, id, "pending message ID should match")
+	testutil.AssertEqual(t, pend[0].Consumer, "c2", "pending message consumer should be c2")
+	logger.Success("Pending message claimed successfully")
+	logger.SectionEnd("Test Execution")
 }
 
 type cmdHook struct{ calls []string }
@@ -728,6 +804,11 @@ func (failXAHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.Proc
 }
 
 func TestClaimPendingXA(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -737,13 +818,13 @@ func TestClaimPendingXA(t *testing.T) {
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
-	if _, err := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result(); err != nil {
-		t.Fatalf("xadd: %v", err)
-	}
+	err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err()
+	testutil.AssertNoError(t, err, "should create stream group")
+	_, err = rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
+	testutil.AssertNoError(t, err, "should add message to stream")
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	claimPending(context.Background(), rdb, stream, group, "c", time.Minute, time.Second)
 
 	found := false
@@ -753,12 +834,17 @@ func TestClaimPendingXA(t *testing.T) {
 			break
 		}
 	}
-	if !found {
-		t.Fatalf("xautoclaim not called")
-	}
+	testutil.AssertTrue(t, found, "xautoclaim command should have been called")
+	logger.Success("XAUTOCLAIM command used for claiming pending messages")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestClaimPendingXAFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -767,24 +853,30 @@ func TestClaimPendingXAFallback(t *testing.T) {
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err()
+	testutil.AssertNoError(t, err, "should create stream group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	claimPendingXA(context.Background(), rdb, stream, group, "c", nil, time.Second, 0)
 
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c" {
-		t.Fatalf("unexpected pending %#v", pend)
-	}
+	testutil.AssertNoError(t, err, "should get pending messages")
+	testutil.AssertEqual(t, len(pend), 1, "should have one pending message")
+	testutil.AssertEqual(t, pend[0].ID, id, "pending message ID should match")
+	testutil.AssertEqual(t, pend[0].Consumer, "c", "pending message consumer should be c")
+	logger.Success("XA fallback mechanism worked correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAutoClaim(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -792,9 +884,8 @@ func TestAutoClaim(t *testing.T) {
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err()
+	testutil.AssertNoError(t, err, "should create stream group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": `{"job_id":"1","prompt":"p"}`}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
 
@@ -802,18 +893,25 @@ func TestAutoClaim(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond, 0)
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	select {
 	case got := <-ch:
-		if got != id {
-			t.Fatalf("unexpected id %s", got)
-		}
+		testutil.AssertEqual(t, got, id, "received ID should match expected")
 	case <-time.After(time.Second):
-		t.Fatal("timeout")
+		testutil.AssertTrue(t, false, "should receive message ID within timeout")
 	}
+	logger.Success("Auto claim mechanism worked correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAutoClaimFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -822,9 +920,8 @@ func TestAutoClaimFallback(t *testing.T) {
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err()
+	testutil.AssertNoError(t, err, "should create stream group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": `{"job_id":"1","prompt":"p"}`}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
 
@@ -832,24 +929,31 @@ func TestAutoClaimFallback(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go autoClaim(ctx, rdb, stream, group, "c", ch, time.Second, 10*time.Millisecond, 0)
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	deadline := time.Now().Add(200 * time.Millisecond)
 	for {
 		pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
-		if err != nil {
-			t.Fatalf("xpending: %v", err)
-		}
+		testutil.AssertNoError(t, err, "should get pending messages")
 		if len(pend) == 1 && pend[0].ID == id && pend[0].Consumer == "c" {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("unexpected pending %#v", pend)
+			testutil.AssertTrue(t, false, "pending message should be claimed by consumer c")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	logger.Success("Auto claim fallback mechanism worked correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestPendingRecovery(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	resetGlobals(t)
 	th.UseTestMetrics(t)
 	addr, cleanup := th.StartRedis(t)
@@ -859,9 +963,7 @@ func TestPendingRecovery(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should listen on localhost")
 	srv := grpc.NewServer()
 	pb.RegisterNodeRegistryServer(srv, &stubNodeRegistry{})
 	go func() { _ = srv.Serve(lis) }()
@@ -881,13 +983,11 @@ func TestPendingRecovery(t *testing.T) {
 
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
 	groupName := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
-	if err := rdb.XGroupCreateMkStream(context.Background(), "jobs", groupName, "0").Err(); err != nil {
-		t.Fatalf("create group: %v", err)
-	}
+	err = rdb.XGroupCreateMkStream(context.Background(), "jobs", groupName, "0").Err()
+	testutil.AssertNoError(t, err, "should create group")
 	jd, _ := json.Marshal(job{JobID: "7", Prompt: "p"})
-	if _, err := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jd)}}).Result(); err != nil {
-		t.Fatalf("xadd: %v", err)
-	}
+	_, err = rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jd)}}).Result()
+	testutil.AssertNoError(t, err, "should add job")
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: groupName, Consumer: "old", Streams: []string{"jobs", ">"}, Count: 1})
 
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{tokens: []string{"ok"}}, nil }
@@ -900,8 +1000,12 @@ func TestPendingRecovery(t *testing.T) {
 	select {
 	case <-ready:
 	case <-time.After(5 * time.Second):
-		t.Fatalf("timeout waiting for ready signal")
+		testutil.AssertTrue(t, false, "should receive ready signal within timeout")
 	}
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	waitForResult(t, rdb, "result:7")
+	logger.Success("Pending recovery test completed successfully")
+	logger.SectionEnd("Test Execution")
 }

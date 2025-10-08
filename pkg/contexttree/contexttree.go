@@ -34,6 +34,8 @@ type HierarchicalContext struct {
 
 	tokenIndex map[int]*LeafBlock
 	cache      SummaryCache
+	blockSize  int
+	nextNodeID int
 }
 
 func pathFor(node *SummaryNode) []int {
@@ -66,46 +68,53 @@ type Candidate struct {
 // reconstructed on demand as outlined in the implementation plan.
 func BuildTree(tokens []int, yValues []float32) *HierarchicalContext {
 	if len(tokens) == 0 {
-		return &HierarchicalContext{}
+		return &HierarchicalContext{blockSize: 1, nextNodeID: 1}
 	}
 	blockSize := int(math.Ceil(math.Sqrt(float64(len(tokens)))))
 	if blockSize <= 0 {
 		blockSize = 1
 	}
-	hc := &HierarchicalContext{tokenIndex: make(map[int]*LeafBlock, len(tokens))}
+	ordered := orderTokensByY(tokens, yValues)
+	hc := &HierarchicalContext{
+		tokenIndex: make(map[int]*LeafBlock, len(tokens)),
+		blockSize:  blockSize,
+		nextNodeID: 1,
+	}
 	leafCap := int(math.Ceil(float64(len(tokens)) / float64(blockSize)))
 	leaves := make([]*LeafBlock, 0, leafCap)
 	root := &SummaryNode{ID: 0}
 	children := make([]*SummaryNode, 0, leafCap)
 	var totalSum float32
 	var totalCount int
-	for start, blockID := 0, 0; start < len(tokens); start, blockID = start+blockSize, blockID+1 {
+	for start := 0; start < len(ordered); start += blockSize {
 		end := start + blockSize
-		if end > len(tokens) {
+		if end > len(ordered) {
 			end = len(tokens)
 		}
-		blockTokens := append([]int(nil), tokens[start:end]...)
+		blockTokens := append([]int(nil), ordered[start:end]...)
 		leaf := &LeafBlock{Tokens: blockTokens}
 		leafY := make([]float32, 0, len(blockTokens))
-		var leafSum float32
-		var leafCount int
+		sum, count := float32(0), 0
 		for _, tok := range blockTokens {
 			hc.tokenIndex[tok] = leaf
 			if tok >= 0 && tok < len(yValues) {
 				val := yValues[tok]
 				leafY = append(leafY, val)
-				leafSum += val
-				leafCount++
+				sum += val
+				count++
+			} else {
+				leafY = append(leafY, missingYSentinel)
 			}
 		}
 		leaf.Y = leafY
 		leaves = append(leaves, leaf)
-		child := &SummaryNode{ID: blockID + 1, Parent: root, Leaf: leaf}
-		if leafCount > 0 {
-			mean := leafSum / float32(leafCount)
+		child := &SummaryNode{ID: hc.nextNodeID, Parent: root, Leaf: leaf}
+		hc.nextNodeID++
+		if count > 0 {
+			mean := sum / float32(count)
 			child.Summary = []float32{mean}
-			totalSum += leafSum
-			totalCount += leafCount
+			totalSum += sum
+			totalCount += count
 		}
 		children = append(children, child)
 	}
@@ -116,6 +125,43 @@ func BuildTree(tokens []int, yValues []float32) *HierarchicalContext {
 	hc.Root = root
 	hc.Leaves = leaves
 	return hc
+}
+
+const missingYSentinel = math.MaxFloat32
+
+func orderTokensByY(tokens []int, yValues []float32) []int {
+	type entry struct {
+		token     int
+		y         float32
+		hasY      bool
+		origIndex int
+	}
+	entries := make([]entry, len(tokens))
+	for i, tok := range tokens {
+		ent := entry{token: tok, origIndex: i}
+		if tok >= 0 && tok < len(yValues) {
+			ent.y = yValues[tok]
+			ent.hasY = true
+		}
+		entries[i] = ent
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].hasY && entries[j].hasY {
+			if entries[i].y == entries[j].y {
+				return entries[i].token < entries[j].token
+			}
+			return entries[i].y < entries[j].y
+		}
+		if entries[i].hasY != entries[j].hasY {
+			return entries[i].hasY
+		}
+		return entries[i].origIndex < entries[j].origIndex
+	})
+	out := make([]int, len(tokens))
+	for i, ent := range entries {
+		out[i] = ent.token
+	}
+	return out
 }
 
 // Retrieve returns the token block associated with the provided token ID. When
@@ -232,4 +278,275 @@ func (hc *HierarchicalContext) Candidates(queryY float32, limit int, threshold f
 		candidates = append(candidates, cand)
 	}
 	return candidates
+}
+
+// InsertToken inserts a new token into the context tree, maintaining Y-ordered
+// leaf blocks and refreshing summaries. When the target leaf exceeds the
+// configured capacity it is split to keep search costs bounded.
+func (hc *HierarchicalContext) InsertToken(token int, y float32) {
+	if hc == nil {
+		return
+	}
+	if hc.tokenIndex == nil {
+		hc.tokenIndex = make(map[int]*LeafBlock)
+	}
+	if hc.blockSize <= 0 {
+		hc.blockSize = 1
+	}
+	if hc.Root == nil {
+		leaf := &LeafBlock{
+			Tokens: []int{token},
+			Y:      []float32{y},
+		}
+		hc.Leaves = []*LeafBlock{leaf}
+		hc.Root = &SummaryNode{
+			ID:       0,
+			Children: []*SummaryNode{},
+			Summary:  []float32{y},
+		}
+		child := &SummaryNode{
+			ID:      1,
+			Parent:  hc.Root,
+			Leaf:    leaf,
+			Summary: []float32{y},
+		}
+		hc.Root.Children = []*SummaryNode{child}
+		hc.nextNodeID = 2
+		hc.tokenIndex[token] = leaf
+		if hc.cache != nil {
+			_ = hc.cache.SetLeafTokens(child.ID, append([]int(nil), leaf.Tokens...))
+			_ = hc.cache.SetSummary(child.ID, append([]float32(nil), child.Summary...))
+		}
+		return
+	}
+
+	targetNode := hc.closestLeaf(y)
+	if targetNode == nil || targetNode.Leaf == nil {
+		return
+	}
+	leaf := targetNode.Leaf
+	insertIdx := sort.Search(len(leaf.Y), func(i int) bool {
+		return leaf.Y[i] >= y
+	})
+	if insertIdx > len(leaf.Y) {
+		insertIdx = len(leaf.Y)
+	}
+	leaf.Tokens = insertAtInt(leaf.Tokens, insertIdx, token)
+	leaf.Y = insertAtFloat(leaf.Y, insertIdx, y)
+	hc.tokenIndex[token] = leaf
+	targetNode.Summary = computeLeafSummary(leaf)
+	if hc.cache != nil {
+		_ = hc.cache.SetLeafTokens(targetNode.ID, append([]int(nil), leaf.Tokens...))
+		_ = hc.cache.SetSummary(targetNode.ID, append([]float32(nil), targetNode.Summary...))
+	}
+
+	if len(leaf.Tokens) > hc.splitThreshold() {
+		hc.splitLeaf(targetNode)
+	}
+	hc.recomputeRootSummary()
+}
+
+func (hc *HierarchicalContext) closestLeaf(y float32) *SummaryNode {
+	if hc.Root == nil || len(hc.Root.Children) == 0 {
+		return nil
+	}
+	var best *SummaryNode
+	bestDiff := float32(math.MaxFloat32)
+	for _, child := range hc.Root.Children {
+		if child == nil || child.Leaf == nil {
+			continue
+		}
+		mean := meanFromSummary(child)
+		diff := float32(math.Abs(float64(y - mean)))
+		if best == nil || diff < bestDiff {
+			best = child
+			bestDiff = diff
+		}
+	}
+	return best
+}
+
+func (hc *HierarchicalContext) splitThreshold() int {
+	max := hc.blockSize
+	if max <= 0 {
+		max = 1
+	}
+	return max * 2
+}
+
+func (hc *HierarchicalContext) splitLeaf(node *SummaryNode) {
+	if node == nil || node.Leaf == nil || hc.Root == nil {
+		return
+	}
+	leaf := node.Leaf
+	if len(leaf.Tokens) < 2 {
+		return
+	}
+	mid := len(leaf.Tokens) / 2
+	leftTokens := append([]int(nil), leaf.Tokens[:mid]...)
+	leftY := append([]float32(nil), leaf.Y[:mid]...)
+	rightTokens := append([]int(nil), leaf.Tokens[mid:]...)
+	rightY := append([]float32(nil), leaf.Y[mid:]...)
+
+	leaf.Tokens = leftTokens
+	leaf.Y = leftY
+
+	newLeaf := &LeafBlock{
+		Tokens: rightTokens,
+		Y:      rightY,
+	}
+	for _, tok := range rightTokens {
+		hc.tokenIndex[tok] = newLeaf
+	}
+	newNode := &SummaryNode{
+		ID:      hc.nextNodeID,
+		Parent:  hc.Root,
+		Leaf:    newLeaf,
+		Summary: computeLeafSummary(newLeaf),
+	}
+	hc.nextNodeID++
+
+	idx := hc.childIndex(node)
+	if idx < 0 {
+		hc.Root.Children = append(hc.Root.Children, newNode)
+	} else {
+		hc.Root.Children = insertAtNode(hc.Root.Children, idx+1, newNode)
+	}
+	if idx >= 0 && idx < len(hc.Leaves) {
+		hc.Leaves[idx] = leaf
+		hc.Leaves = insertAtLeaf(hc.Leaves, idx+1, newLeaf)
+	} else {
+		hc.Leaves = append(hc.Leaves, newLeaf)
+	}
+	node.Summary = computeLeafSummary(leaf)
+	if hc.cache != nil {
+		_ = hc.cache.SetLeafTokens(node.ID, append([]int(nil), leaf.Tokens...))
+		_ = hc.cache.SetSummary(node.ID, append([]float32(nil), node.Summary...))
+		_ = hc.cache.SetLeafTokens(newNode.ID, append([]int(nil), newLeaf.Tokens...))
+		if len(newNode.Summary) > 0 {
+			_ = hc.cache.SetSummary(newNode.ID, append([]float32(nil), newNode.Summary...))
+		}
+	}
+}
+
+func (hc *HierarchicalContext) recomputeRootSummary() {
+	if hc.Root == nil {
+		return
+	}
+	var total float32
+	var count int
+	for _, child := range hc.Root.Children {
+		if child == nil || child.Leaf == nil {
+			continue
+		}
+		sum, leafCount := leafSumCount(child.Leaf)
+		if leafCount == 0 {
+			continue
+		}
+		total += sum
+		count += leafCount
+	}
+	if count > 0 {
+		avg := total / float32(count)
+		if len(hc.Root.Summary) == 0 {
+			hc.Root.Summary = []float32{avg}
+		} else {
+			hc.Root.Summary[0] = avg
+		}
+	} else {
+		hc.Root.Summary = nil
+	}
+}
+
+func (hc *HierarchicalContext) childIndex(node *SummaryNode) int {
+	for i, child := range hc.Root.Children {
+		if child == node {
+			return i
+		}
+	}
+	return -1
+}
+
+func insertAtInt(values []int, idx, value int) []int {
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(values) {
+		return append(values, value)
+	}
+	values = append(values, 0)
+	copy(values[idx+1:], values[idx:])
+	values[idx] = value
+	return values
+}
+
+func insertAtFloat(values []float32, idx int, value float32) []float32 {
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(values) {
+		return append(values, value)
+	}
+	values = append(values, 0)
+	copy(values[idx+1:], values[idx:])
+	values[idx] = value
+	return values
+}
+
+func insertAtNode(nodes []*SummaryNode, idx int, node *SummaryNode) []*SummaryNode {
+	if idx < 0 || idx >= len(nodes) {
+		return append(nodes, node)
+	}
+	nodes = append(nodes, nil)
+	copy(nodes[idx+1:], nodes[idx:])
+	nodes[idx] = node
+	return nodes
+}
+
+func insertAtLeaf(leaves []*LeafBlock, idx int, leaf *LeafBlock) []*LeafBlock {
+	if idx < 0 || idx >= len(leaves) {
+		return append(leaves, leaf)
+	}
+	leaves = append(leaves, nil)
+	copy(leaves[idx+1:], leaves[idx:])
+	leaves[idx] = leaf
+	return leaves
+}
+
+func computeLeafSummary(leaf *LeafBlock) []float32 {
+	sum, count := leafSumCount(leaf)
+	if count == 0 {
+		return nil
+	}
+	return []float32{sum / float32(count)}
+}
+
+func meanFromSummary(node *SummaryNode) float32 {
+	if node == nil {
+		return missingYSentinel
+	}
+	if len(node.Summary) > 0 {
+		return node.Summary[0]
+	}
+	sum, count := leafSumCount(node.Leaf)
+	if count == 0 {
+		return missingYSentinel
+	}
+	return sum / float32(count)
+}
+
+func leafSumCount(leaf *LeafBlock) (float32, int) {
+	if leaf == nil || len(leaf.Y) == 0 {
+		return 0, 0
+	}
+	var sum float32
+	var count int
+	for _, v := range leaf.Y {
+		if v == missingYSentinel {
+			continue
+		}
+		sum += v
+		count++
+	}
+	return sum, count
 }

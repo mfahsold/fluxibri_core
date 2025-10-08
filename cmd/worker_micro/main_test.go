@@ -16,10 +16,16 @@ import (
 
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	viper "github.com/spf13/viper"
 )
 
 func TestCheckModelPathEmpty(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("PROM_PORT", "0")
 	called := false
 	simpleworker.Fatalf = func(string, ...interface{}) { called = true }
@@ -27,10 +33,13 @@ func TestCheckModelPathEmpty(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	opt := simpleworker.Options{Name: "worker_micro", ModelEnv: "BAD_ENV"}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	_ = simpleworker.Run(ctx, opt, nil) // expects Fatalf
-	if !called {
-		t.Fatal("fatalf not triggered")
-	}
+	testutil.AssertTrue(t, called, "fatalf function called")
+	logger.Success("Model path validation works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 type stubService struct{}
@@ -53,6 +62,11 @@ func init() {
 }
 
 func TestRunCancelled(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	t.Setenv("PROM_PORT", "0")
@@ -66,19 +80,31 @@ func TestRunCancelled(t *testing.T) {
 		QueueEnv:     "JOB_QUEUE_MICRO",
 		DefaultQueue: "jobs.micro",
 	}
-	if err := simpleworker.Run(ctx, opt, nil); !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected context canceled, got %v", err)
-	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	err := simpleworker.Run(ctx, opt, nil)
+	testutil.AssertTrue(t, errors.Is(err, context.Canceled), "context cancellation handled")
+	logger.Success("Run cancelled correctly on context cancellation")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRunERequiresTLS(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("NO_DOTENV", "1")
 	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
 	os.Args = []string{"worker_micro"}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	err := RunE()
-	if err == nil {
-		t.Fatal("expected tls error")
-	}
+	testutil.AssertNotNil(t, err, "TLS error expected")
+	logger.Success("TLS requirement enforced correctly")
+	logger.SectionEnd("Test Execution")
 }

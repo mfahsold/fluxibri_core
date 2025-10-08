@@ -12,7 +12,7 @@ import (
 
 	json "github.com/goccy/go-json"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
+	promtestutil "github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/spf13/viper"
 
@@ -23,6 +23,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type mockConn struct {
@@ -60,23 +61,37 @@ func newTestService(reply interface{}, err error) (*Service, *mockConn) {
 }
 
 func TestRetrieveDefaultTopK(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup test service")
 	svc, conn := newTestService([]interface{}{int64(0)}, nil)
+	logger.SectionEnd("Setup test service")
+
+	logger.SectionStart("Test retrieve with default topK")
 	_, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi"})
-	if err != nil {
-		t.Fatalf("Retrieve error: %v", err)
-	}
-	if conn.cmd != "FT.SEARCH" {
-		t.Fatalf("unexpected command %s", conn.cmd)
-	}
-	if len(conn.args) < 5 {
-		t.Fatalf("expected args length >=5 got %v", conn.args)
-	}
-	if conn.args[2] != "LIMIT" || conn.args[3] != 0 || conn.args[4] != 5 {
-		t.Fatalf("expected LIMIT 0 5, got %v", conn.args)
-	}
+	testutil.AssertNoError(t, err, "retrieve should not error")
+	logger.SectionEnd("Test retrieve with default topK")
+
+	logger.SectionStart("Verify Redis command")
+	testutil.AssertEqual(t, "FT.SEARCH", conn.cmd, "expected FT.SEARCH command")
+	testutil.AssertTrue(t, len(conn.args) >= 5, "expected args length >=5")
+	testutil.AssertEqual(t, "LIMIT", conn.args[2], "expected LIMIT keyword")
+	testutil.AssertEqual(t, 0, conn.args[3], "expected LIMIT offset 0")
+	testutil.AssertEqual(t, 5, conn.args[4], "expected LIMIT count 5")
+	logger.Metric("command", conn.cmd, "redis_command")
+	logger.Metric("args_count", len(conn.args), "arguments")
+	logger.Success("Default topK retrieval working correctly")
+	logger.SectionEnd("Verify Redis command")
 }
 
 func TestRetrieveMapsDocuments(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup test data and service")
 	reply := []interface{}{
 		int64(1),
 		[]byte("d1"),
@@ -87,67 +102,95 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	}
 	metrics.RetrieverSuccesses.Reset()
 	svc, _ := newTestService(reply, nil)
+	logger.SectionEnd("Setup test data and service")
+
+	logger.SectionStart("Test document retrieval and mapping")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err != nil {
-		t.Fatalf("Retrieve error: %v", err)
-	}
-	if len(resp.GetResults()) != 1 {
-		t.Fatalf("expected 1 result got %v", resp.GetResults())
-	}
+	testutil.AssertNoError(t, err, "retrieve should not error")
+	testutil.AssertEqual(t, 1, len(resp.GetResults()), "expected 1 result")
 	doc := resp.GetResults()[0]
-	if doc.GetDocId() != "d1" || doc.GetContent() != "hello" {
-		t.Fatalf("unexpected doc %+v", doc)
-	}
+	testutil.AssertEqual(t, "d1", doc.GetDocId(), "document ID should match")
+	testutil.AssertEqual(t, "hello", doc.GetContent(), "document content should match")
+	logger.SectionEnd("Test document retrieval and mapping")
+
+	logger.SectionStart("Verify metadata parsing")
 	var meta map[string]interface{}
-	if err := json.Unmarshal([]byte(doc.GetMetadata()), &meta); err != nil {
-		t.Fatalf("unmarshal metadata: %v", err)
-	}
-	if meta["text"] != "hello" || meta["title"] != "doc" {
-		t.Fatalf("unexpected metadata %v", meta)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
-		t.Fatalf("expected success metric == 1, got %v", got)
-	}
+	err = json.Unmarshal([]byte(doc.GetMetadata()), &meta)
+	testutil.AssertNoError(t, err, "metadata should unmarshal correctly")
+	testutil.AssertEqual(t, "hello", meta["text"], "text metadata should match")
+	testutil.AssertEqual(t, "doc", meta["title"], "title metadata should match")
+	logger.SectionEnd("Verify metadata parsing")
+
+	logger.SectionStart("Verify metrics")
+	successMetric := promtestutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch"))
+	testutil.AssertEqual(t, 1.0, successMetric, "success metric should be 1")
+	logger.Metric("results_count", len(resp.GetResults()), "documents")
+	logger.Metric("success_metric", successMetric, "metric_value")
+	logger.Success("Document mapping and metrics working correctly")
+	logger.SectionEnd("Verify metrics")
 }
 
 func TestRetrieveZeroResultsIncrementsMetric(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset metrics")
 	metrics.RetrieverZeroHits.Reset()
 	metrics.RetrieverLatencySeconds.Reset()
+	logger.SectionEnd("Reset metrics")
+
+	logger.SectionStart("Create test service")
 	svc, _ := newTestService([]interface{}{int64(0)}, nil)
+	logger.SectionEnd("Create test service")
+
+	logger.SectionStart("Retrieve with zero results")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 2})
-	if err != nil {
-		t.Fatalf("Retrieve error: %v", err)
-	}
-	if resp == nil {
-		t.Fatalf("expected response, got nil")
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch")); got != 1 {
-		t.Fatalf("expected zero-hit counter == 1, got %v", got)
-	}
+	testutil.AssertNoError(t, err, "retrieve should not error")
+	testutil.AssertNotNil(t, resp, "response should not be nil")
+	logger.SectionEnd("Retrieve with zero results")
+
+	logger.SectionStart("Verify zero-hit metric")
+	zeroHitsMetric := promtestutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch"))
+	testutil.AssertEqual(t, 1.0, zeroHitsMetric, "zero-hit metric should be 1")
+	logger.Metric("zero_hits_metric", zeroHitsMetric, "count")
+	logger.SectionEnd("Verify zero-hit metric")
+
+	logger.SectionStart("Verify latency histogram")
 	metric := &dto.Metric{}
 	obs := metrics.RetrieverLatencySeconds.WithLabelValues("redissearch")
 	hist, ok := obs.(prometheus.Metric)
-	if !ok {
-		t.Fatalf("latency observer does not implement prometheus.Metric")
-	}
-	if err := hist.Write(metric); err != nil {
-		t.Fatalf("write histogram: %v", err)
-	}
-	if count := metric.GetHistogram().GetSampleCount(); count != 1 {
-		t.Fatalf("expected latency sample count 1, got %d", count)
-	}
+	testutil.AssertTrue(t, ok, "latency observer should implement prometheus.Metric")
+	err = hist.Write(metric)
+	testutil.AssertNoError(t, err, "histogram write should not error")
+	sampleCount := metric.GetHistogram().GetSampleCount()
+	testutil.AssertEqual(t, uint64(1), sampleCount, "latency sample count should be 1")
+	logger.Metric("latency_samples", sampleCount, "count")
+	logger.Success("Zero results metrics working correctly")
+	logger.SectionEnd("Verify latency histogram")
 }
 
 func TestRetrieveSearchError(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create test service with error")
 	svc, _ := newTestService(nil, errors.New("boom"))
+	logger.SectionEnd("Create test service with error")
+
+	logger.SectionStart("Attempt retrieve with error")
 	_, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err == nil {
-		t.Fatalf("expected error")
-	}
+	testutil.AssertNotNil(t, err, "expected error from retrieve")
+	logger.SectionEnd("Attempt retrieve with error")
+
+	logger.SectionStart("Verify error type")
 	st, ok := status.FromError(err)
-	if !ok || st.Code() != codes.Internal {
-		t.Fatalf("expected internal status, got %v", err)
-	}
+	testutil.AssertTrue(t, ok, "error should be a gRPC status")
+	testutil.AssertEqual(t, codes.Internal, st.Code(), "error should be internal status")
+	logger.Metric("error_code", int(st.Code()), "grpc_code")
+	logger.Success("Search error handling working correctly")
+	logger.SectionEnd("Verify error type")
 }
 
 type stubBackend struct {
@@ -180,116 +223,179 @@ func (h *healthStubBackend) HealthCheck(context.Context) error {
 }
 
 func TestRetrieveAnnotatesFallbackEnergy(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset fallback metrics")
 	metrics.RetrieverFallbacks.Reset()
+	logger.SectionEnd("Reset fallback metrics")
+
+	logger.SectionStart("Create stub backends")
 	first := &stubBackend{name: "warp-core", result: &SearchResult{Documents: nil, Energy: &pb.EnergyHint{Mode: "balanced", Detail: "tau=0.30"}}}
 	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "result"}}}}
 	svc := &Service{backends: []Backend{first, second}, health: make(map[string]backendHealth)}
+	logger.Metric("backends_count", 2, "count")
+	logger.SectionEnd("Create stub backends")
 
+	logger.SectionStart("Perform retrieve with fallback")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err != nil {
-		t.Fatalf("retrieve err: %v", err)
-	}
-	if first.callCount != 1 || second.callCount != 1 {
-		t.Fatalf("expected both backends to be invoked, got warp=%d redis=%d", first.callCount, second.callCount)
-	}
-	if resp.Energy == nil {
-		t.Fatalf("expected energy hint to be populated")
-	}
-	if resp.Energy.GetMode() != "balanced" {
-		t.Fatalf("unexpected mode: %s", resp.Energy.GetMode())
-	}
+	testutil.AssertNoError(t, err, "retrieve should succeed")
+	logger.SectionEnd("Perform retrieve with fallback")
+
+	logger.SectionStart("Verify backend calls")
+	testutil.AssertEqual(t, 1, first.callCount, "first backend should be called once")
+	testutil.AssertEqual(t, 1, second.callCount, "second backend should be called once")
+	logger.Metric("first_backend_calls", first.callCount, "count")
+	logger.Metric("second_backend_calls", second.callCount, "count")
+	logger.SectionEnd("Verify backend calls")
+
+	logger.SectionStart("Verify energy hint population")
+	testutil.AssertNotNil(t, resp.Energy, "energy hint should be populated")
+	testutil.AssertEqual(t, "balanced", resp.Energy.GetMode(), "energy mode should match")
+	logger.SectionEnd("Verify energy hint population")
+
+	logger.SectionStart("Verify fallback detail")
 	detail := resp.Energy.GetDetail()
-	if !strings.Contains(detail, "fallback:warp-core->redissearch reason=zero_results") {
-		t.Fatalf("expected fallback detail, got %q", detail)
-	}
-	if !strings.Contains(detail, "tau=0.30") {
-		t.Fatalf("expected original detail to persist, got %q", detail)
-	}
-	if !resp.Energy.GetFallbackUsed() {
-		t.Fatalf("expected fallback flag to be set")
-	}
+	testutil.AssertTrue(t, strings.Contains(detail, "fallback:warp-core->redissearch reason=zero_results"), "detail should contain fallback info")
+	testutil.AssertTrue(t, strings.Contains(detail, "tau=0.30"), "detail should preserve original tau value")
+	logger.SectionEnd("Verify fallback detail")
+
+	logger.SectionStart("Verify fallback flags")
+	testutil.AssertTrue(t, resp.Energy.GetFallbackUsed(), "fallback used flag should be set")
+	logger.SectionEnd("Verify fallback flags")
+
+	logger.SectionStart("Verify fallback trace")
 	fallbacks := resp.Energy.GetFallbacks()
-	if len(fallbacks) != 1 {
-		t.Fatalf("expected one fallback trace, got %d", len(fallbacks))
-	}
-	if fb := fallbacks[0]; fb.GetFrom() != "warp-core" || fb.GetTo() != "redissearch" || fb.GetReason() != "zero_results" {
-		t.Fatalf("unexpected fallback trace: %+v", fb)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "zero_results")); got != 1 {
-		t.Fatalf("expected fallback metric increment, got %v", got)
-	}
+	testutil.AssertEqual(t, 1, len(fallbacks), "should have one fallback trace")
+	fb := fallbacks[0]
+	testutil.AssertEqual(t, "warp-core", fb.GetFrom(), "fallback from should match")
+	testutil.AssertEqual(t, "redissearch", fb.GetTo(), "fallback to should match")
+	testutil.AssertEqual(t, "zero_results", fb.GetReason(), "fallback reason should match")
+	logger.Metric("fallback_traces", len(fallbacks), "count")
+	logger.SectionEnd("Verify fallback trace")
+
+	logger.SectionStart("Verify fallback metric")
+	fallbackMetric := promtestutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "zero_results"))
+	testutil.AssertEqual(t, 1.0, fallbackMetric, "fallback metric should be incremented")
+	logger.Metric("fallback_metric", fallbackMetric, "count")
+	logger.Success("Fallback energy annotation working correctly")
+	logger.SectionEnd("Verify fallback metric")
 }
 
 func TestRetrieveFallbackOnErrorAnnotatesEnergy(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset fallback metrics")
 	metrics.RetrieverFallbacks.Reset()
+	logger.SectionEnd("Reset fallback metrics")
+
+	logger.SectionStart("Create stub backends with error")
 	first := &stubBackend{name: "warp-core", err: errors.New("boom")}
 	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "result"}}}}
 	svc := &Service{backends: []Backend{first, second}}
+	logger.SectionEnd("Create stub backends with error")
 
+	logger.SectionStart("Perform retrieve with error fallback")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err != nil {
-		t.Fatalf("retrieve err: %v", err)
-	}
-	if resp.Energy == nil {
-		t.Fatalf("expected energy hint to be populated")
-	}
-	if detail := resp.Energy.GetDetail(); !strings.Contains(detail, "fallback:warp-core->redissearch reason=error") {
-		t.Fatalf("expected error fallback detail, got %q", detail)
-	}
-	if !resp.Energy.GetFallbackUsed() {
-		t.Fatalf("expected fallback flag on error path")
-	}
+	testutil.AssertNoError(t, err, "retrieve should succeed despite first backend error")
+	logger.SectionEnd("Perform retrieve with error fallback")
+
+	logger.SectionStart("Verify energy hint population")
+	testutil.AssertNotNil(t, resp.Energy, "energy hint should be populated")
+	logger.SectionEnd("Verify energy hint population")
+
+	logger.SectionStart("Verify error fallback detail")
+	detail := resp.Energy.GetDetail()
+	testutil.AssertTrue(t, strings.Contains(detail, "fallback:warp-core->redissearch reason=error"), "detail should contain error fallback info")
+	logger.SectionEnd("Verify error fallback detail")
+
+	logger.SectionStart("Verify fallback flags")
+	testutil.AssertTrue(t, resp.Energy.GetFallbackUsed(), "fallback used flag should be set")
+	logger.SectionEnd("Verify fallback flags")
+
+	logger.SectionStart("Verify error fallback trace")
 	fallbacks := resp.Energy.GetFallbacks()
-	if len(fallbacks) != 1 {
-		t.Fatalf("expected one fallback trace on error, got %d", len(fallbacks))
-	}
-	if fb := fallbacks[0]; fb.GetReason() != "error" {
-		t.Fatalf("expected fallback reason 'error', got %q", fb.GetReason())
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "error")); got != 1 {
-		t.Fatalf("expected error fallback metric increment, got %v", got)
-	}
+	testutil.AssertEqual(t, 1, len(fallbacks), "should have one fallback trace")
+	fb := fallbacks[0]
+	testutil.AssertEqual(t, "error", fb.GetReason(), "fallback reason should be error")
+	logger.Metric("fallback_traces", len(fallbacks), "count")
+	logger.SectionEnd("Verify error fallback trace")
+
+	logger.SectionStart("Verify error fallback metric")
+	fallbackMetric := promtestutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "error"))
+	testutil.AssertEqual(t, 1.0, fallbackMetric, "error fallback metric should be incremented")
+	logger.Metric("error_fallback_metric", fallbackMetric, "count")
+	logger.Success("Error fallback energy annotation working correctly")
+	logger.SectionEnd("Verify error fallback metric")
 }
 
 func TestRetrieveSkipsUnhealthyBackend(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset metrics")
 	metrics.RetrieverFallbacks.Reset()
 	metrics.RetrieverSuccesses.Reset()
+	logger.SectionEnd("Reset metrics")
+
+	logger.SectionStart("Create backends with health check")
 	first := &healthStubBackend{stubBackend: &stubBackend{name: "warp-core"}, healthErr: errors.New("probe failed")}
 	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "redis:1", Content: "ok"}}}}
 	svc := &Service{backends: []Backend{first, second}, health: make(map[string]backendHealth)}
 	svc.setBackendHealth("warp-core", false, "probe failed")
+	logger.SectionEnd("Create backends with health check")
+
+	logger.SectionStart("Perform retrieve with unhealthy backend")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hello", TopK: 1})
-	if err != nil {
-		t.Fatalf("retrieve returned error: %v", err)
-	}
-	if resp == nil || len(resp.GetResults()) != 1 {
-		t.Fatalf("expected fallback result, got %#v", resp)
-	}
-	if first.callCount != 0 {
-		t.Fatalf("expected unhealthy backend to be skipped, callCount=%d", first.callCount)
-	}
-	if second.callCount != 1 {
-		t.Fatalf("expected fallback backend to be invoked once, callCount=%d", second.callCount)
-	}
-	if !resp.Energy.GetFallbackUsed() {
-		t.Fatalf("expected fallback flag for skipped backend")
-	}
+	testutil.AssertNoError(t, err, "retrieve should succeed")
+	testutil.AssertNotNil(t, resp, "response should not be nil")
+	testutil.AssertEqual(t, 1, len(resp.GetResults()), "should have one result")
+	logger.SectionEnd("Perform retrieve with unhealthy backend")
+
+	logger.SectionStart("Verify unhealthy backend skipped")
+	testutil.AssertEqual(t, 0, first.callCount, "unhealthy backend should not be called")
+	testutil.AssertEqual(t, 1, second.callCount, "healthy backend should be called once")
+	logger.Metric("unhealthy_calls", first.callCount, "count")
+	logger.Metric("healthy_calls", second.callCount, "count")
+	logger.SectionEnd("Verify unhealthy backend skipped")
+
+	logger.SectionStart("Verify fallback flags")
+	testutil.AssertTrue(t, resp.Energy.GetFallbackUsed(), "fallback flag should be set")
+	logger.SectionEnd("Verify fallback flags")
+
+	logger.SectionStart("Verify health fallback trace")
 	fallbacks := resp.Energy.GetFallbacks()
-	if len(fallbacks) != 1 {
-		t.Fatalf("expected single fallback trace, got %d", len(fallbacks))
-	}
-	if fb := fallbacks[0]; fb.GetFrom() != "warp-core" || fb.GetTo() != "redissearch" || fb.GetReason() != "health:probe failed" {
-		t.Fatalf("unexpected fallback trace: %+v", fb)
-	}
-	if detail := resp.Energy.GetDetail(); !strings.Contains(detail, "reason=health:probe failed") {
-		t.Fatalf("expected health fallback detail, got %q", detail)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "health")); got != 1 {
-		t.Fatalf("expected health fallback metric increment, got %v", got)
-	}
+	testutil.AssertEqual(t, 1, len(fallbacks), "should have one fallback trace")
+	fb := fallbacks[0]
+	testutil.AssertEqual(t, "warp-core", fb.GetFrom(), "fallback from should match")
+	testutil.AssertEqual(t, "redissearch", fb.GetTo(), "fallback to should match")
+	testutil.AssertEqual(t, "health:probe failed", fb.GetReason(), "fallback reason should include health error")
+	logger.Metric("fallback_traces", len(fallbacks), "count")
+	logger.SectionEnd("Verify health fallback trace")
+
+	logger.SectionStart("Verify health fallback detail")
+	detail := resp.Energy.GetDetail()
+	testutil.AssertTrue(t, strings.Contains(detail, "reason=health:probe failed"), "detail should contain health reason")
+	logger.SectionEnd("Verify health fallback detail")
+
+	logger.SectionStart("Verify health fallback metric")
+	fallbackMetric := promtestutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp-core", "redissearch", "health"))
+	testutil.AssertEqual(t, 1.0, fallbackMetric, "health fallback metric should be incremented")
+	logger.Metric("health_fallback_metric", fallbackMetric, "count")
+	logger.Success("Unhealthy backend skipping working correctly")
+	logger.SectionEnd("Verify health fallback metric")
 }
 
 func TestNewServicePrefersWarpByDefault(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup environment")
 	t.Setenv("CTX_STORE", "")
 	called := make([]string, 0, 3)
 	origWarp, origMemvid, origRedis, origQdrant := warpBackendFactory, memvidBackendFactory, redisBackendFactory, qdrantBackendFactory
@@ -313,22 +419,33 @@ func TestNewServicePrefersWarpByDefault(t *testing.T) {
 		warpBackendFactory, memvidBackendFactory = origWarp, origMemvid
 		redisBackendFactory, qdrantBackendFactory = origRedis, origQdrant
 	})
+	logger.SectionEnd("Setup environment")
+
+	logger.SectionStart("Create service with default preferences")
 	svc := NewService()
-	if len(svc.backends) == 0 {
-		t.Fatal("expected at least one backend")
-	}
-	if got := svc.backends[0].Name(); got != "memvid" {
-		t.Fatalf("expected memvid backend first, got %s", got)
-	}
-	if len(called) < 2 || called[0] != "warp" || called[1] != "memvid" {
-		t.Fatalf("unexpected call order %v", called)
-	}
-	if len(svc.backends) < 2 || svc.backends[1].Name() != "redissearch" {
-		t.Fatalf("expected redissearch fallback, got %#v", svc.backends)
-	}
+	testutil.AssertTrue(t, len(svc.backends) > 0, "expected at least one backend")
+	logger.SectionEnd("Create service with default preferences")
+
+	logger.SectionStart("Verify backend preference order")
+	testutil.AssertEqual(t, "memvid", svc.backends[0].Name(), "first backend should be memvid")
+	testutil.AssertTrue(t, len(called) >= 2, "expected at least two factory calls")
+	testutil.AssertEqual(t, "warp", called[0], "first call should be warp")
+	testutil.AssertEqual(t, "memvid", called[1], "second call should be memvid")
+	testutil.AssertTrue(t, len(svc.backends) >= 2, "expected at least two backends")
+	testutil.AssertEqual(t, "redissearch", svc.backends[1].Name(), "second backend should be redissearch")
+	logger.Metric("backend_count", len(svc.backends), "count")
+	logger.Metric("factory_calls", len(called), "count")
+	logger.SectionEnd("Verify backend preference order")
+
+	logger.Success("Warp-core default preference working correctly")
 }
 
 func TestNewServiceHonoursWarpPreference(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup environment with warp preference")
 	t.Setenv("CTX_STORE", "warp")
 	called := make([]string, 0, 3)
 	origWarp, origMemvid, origRedis := warpBackendFactory, memvidBackendFactory, redisBackendFactory
@@ -347,19 +464,30 @@ func TestNewServiceHonoursWarpPreference(t *testing.T) {
 	t.Cleanup(func() {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
+	logger.SectionEnd("Setup environment with warp preference")
+
+	logger.SectionStart("Create service with warp preference")
 	svc := NewService()
-	if len(svc.backends) == 0 {
-		t.Fatal("expected at least one backend")
-	}
-	if got := svc.backends[0].Name(); got != "warp" {
-		t.Fatalf("expected warp backend, got %s", got)
-	}
-	if len(called) == 0 || called[0] != "warp" {
-		t.Fatalf("expected warp first, order: %v", called)
-	}
+	testutil.AssertTrue(t, len(svc.backends) > 0, "expected at least one backend")
+	logger.SectionEnd("Create service with warp preference")
+
+	logger.SectionStart("Verify warp backend preference")
+	testutil.AssertEqual(t, "warp", svc.backends[0].Name(), "first backend should be warp")
+	testutil.AssertTrue(t, len(called) > 0, "expected at least one factory call")
+	testutil.AssertEqual(t, "warp", called[0], "first call should be warp")
+	logger.Metric("backend_count", len(svc.backends), "count")
+	logger.Metric("factory_calls", len(called), "count")
+	logger.SectionEnd("Verify warp backend preference")
+
+	logger.Success("Warp preference honored correctly")
 }
 
 func TestNewServiceRespectsRedisPreference(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup viper config for redis preference")
 	// Save and restore viper state
 	origStore := viper.GetString("CTX_STORE")
 	defer viper.Set("CTX_STORE", origStore)
@@ -382,19 +510,30 @@ func TestNewServiceRespectsRedisPreference(t *testing.T) {
 	t.Cleanup(func() {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
+	logger.SectionEnd("Setup viper config for redis preference")
+
+	logger.SectionStart("Create service with redis preference")
 	svc := NewService()
-	if len(svc.backends) == 0 {
-		t.Fatal("expected at least one backend")
-	}
-	if got := svc.backends[0].Name(); got != "redissearch" {
-		t.Fatalf("expected redis backend, got %s", got)
-	}
-	if len(called) != 1 || called[0] != "redis" {
-		t.Fatalf("expected redis factory only, calls: %v", called)
-	}
+	testutil.AssertTrue(t, len(svc.backends) > 0, "expected at least one backend")
+	logger.SectionEnd("Create service with redis preference")
+
+	logger.SectionStart("Verify redis backend preference")
+	testutil.AssertEqual(t, "redissearch", svc.backends[0].Name(), "first backend should be redissearch")
+	testutil.AssertEqual(t, 1, len(called), "expected exactly one factory call")
+	testutil.AssertEqual(t, "redis", called[0], "only redis factory should be called")
+	logger.Metric("backend_count", len(svc.backends), "count")
+	logger.Metric("factory_calls", len(called), "count")
+	logger.SectionEnd("Verify redis backend preference")
+
+	logger.Success("Redis preference respected correctly")
 }
 
 func TestNewServiceFallsBackWhenFactoriesFail(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup viper config for warp preference with failing factories")
 	// Save and restore viper state
 	origStore := viper.GetString("CTX_STORE")
 	defer viper.Set("CTX_STORE", origStore)
@@ -407,66 +546,115 @@ func TestNewServiceFallsBackWhenFactoriesFail(t *testing.T) {
 	t.Cleanup(func() {
 		warpBackendFactory, memvidBackendFactory, redisBackendFactory = origWarp, origMemvid, origRedis
 	})
+	logger.SectionEnd("Setup viper config for warp preference with failing factories")
+
+	logger.SectionStart("Create service with failing factories")
 	svc := NewService()
-	if len(svc.backends) == 0 {
-		t.Fatal("expected fallback backend, got nil")
-	}
-	if got := svc.backends[0].Name(); got != "redissearch" {
-		t.Fatalf("expected redissearch fallback, got %s", got)
-	}
+	testutil.AssertTrue(t, len(svc.backends) > 0, "expected fallback backend, got nil")
+	logger.SectionEnd("Create service with failing factories")
+
+	logger.SectionStart("Verify fallback to redissearch")
+	testutil.AssertEqual(t, "redissearch", svc.backends[0].Name(), "expected redissearch fallback")
+	logger.Metric("backend_count", len(svc.backends), "count")
+	logger.SectionEnd("Verify fallback to redissearch")
+
+	logger.Success("Factory failure fallback working correctly")
 }
 
 func TestRetrieveFallsBackToNextBackendOnZeroHits(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset metrics")
 	metrics.RetrieverZeroHits.Reset()
 	metrics.RetrieverFallbacks.Reset()
 	metrics.RetrieverSuccesses.Reset()
+	logger.SectionEnd("Reset metrics")
+
+	logger.SectionStart("Create backends with zero results and fallback")
 	first := &stubBackend{name: "warp"}
 	second := &stubBackend{name: "redissearch", result: &SearchResult{
 		Documents: []*pb.Document{{DocId: "1", Content: "hi"}},
 	}}
 	svc := &Service{backends: []Backend{first, second}}
+	logger.SectionEnd("Create backends with zero results and fallback")
+
+	logger.SectionStart("Perform retrieve with zero hits fallback")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(resp.GetResults()) != 1 {
-		t.Fatalf("expected fallback result, got %#v", resp.GetResults())
-	}
-	if first.callCount != 1 || second.callCount != 1 {
-		t.Fatalf("unexpected call counts warp=%d redis=%d", first.callCount, second.callCount)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch")); got != 0 {
-		t.Fatalf("expected zero-hit metric untouched for fallback success, got %v", got)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "zero_results")); got != 1 {
-		t.Fatalf("expected fallback metric to record zero-results hop, got %v", got)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
-		t.Fatalf("expected success metric for redissearch, got %v", got)
-	}
+	testutil.AssertNoError(t, err, "retrieve should succeed")
+	testutil.AssertEqual(t, 1, len(resp.GetResults()), "expected fallback result")
+	logger.SectionEnd("Perform retrieve with zero hits fallback")
+
+	logger.SectionStart("Verify backend call counts")
+	testutil.AssertEqual(t, 1, first.callCount, "first backend should be called once")
+	testutil.AssertEqual(t, 1, second.callCount, "second backend should be called once")
+	logger.Metric("first_backend_calls", first.callCount, "count")
+	logger.Metric("second_backend_calls", second.callCount, "count")
+	logger.SectionEnd("Verify backend call counts")
+
+	logger.SectionStart("Verify zero hits metric untouched")
+	zeroHitsMetric := promtestutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch"))
+	testutil.AssertEqual(t, 0.0, zeroHitsMetric, "zero-hit metric should be untouched for fallback success")
+	logger.Metric("zero_hits_metric", zeroHitsMetric, "count")
+	logger.SectionEnd("Verify zero hits metric untouched")
+
+	logger.SectionStart("Verify fallback metric")
+	fallbackMetric := promtestutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "zero_results"))
+	testutil.AssertEqual(t, 1.0, fallbackMetric, "fallback metric should record zero-results hop")
+	logger.Metric("fallback_metric", fallbackMetric, "count")
+	logger.SectionEnd("Verify fallback metric")
+
+	logger.SectionStart("Verify success metric")
+	successMetric := promtestutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch"))
+	testutil.AssertEqual(t, 1.0, successMetric, "success metric should be incremented for redissearch")
+	logger.Metric("success_metric", successMetric, "count")
+	logger.SectionEnd("Verify success metric")
+
+	logger.Success("Zero hits fallback working correctly")
 }
 
 func TestRetrieveFallsBackOnError(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset metrics")
 	metrics.RetrieverZeroHits.Reset()
 	metrics.RetrieverFallbacks.Reset()
 	metrics.RetrieverSuccesses.Reset()
+	logger.SectionEnd("Reset metrics")
+
+	logger.SectionStart("Create backends with error and fallback")
 	first := &stubBackend{name: "warp", err: errors.New("boom")}
 	second := &stubBackend{name: "redissearch", result: &SearchResult{Documents: []*pb.Document{{DocId: "1"}}}}
 	svc := &Service{backends: []Backend{first, second}}
+	logger.SectionEnd("Create backends with error and fallback")
+
+	logger.SectionStart("Perform retrieve with error fallback")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(resp.GetResults()) != 1 {
-		t.Fatalf("expected fallback result, got %#v", resp.GetResults())
-	}
-	if first.callCount != 1 || second.callCount != 1 {
-		t.Fatalf("unexpected call counts warp=%d redis=%d", first.callCount, second.callCount)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "error")); got != 1 {
-		t.Fatalf("expected fallback metric to record error hop, got %v", got)
-	}
-	if got := testutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch")); got != 1 {
-		t.Fatalf("expected success metric for redissearch, got %v", got)
-	}
+	testutil.AssertNoError(t, err, "retrieve should succeed despite first backend error")
+	testutil.AssertEqual(t, 1, len(resp.GetResults()), "expected fallback result")
+	logger.SectionEnd("Perform retrieve with error fallback")
+
+	logger.SectionStart("Verify backend call counts")
+	testutil.AssertEqual(t, 1, first.callCount, "first backend should be called once")
+	testutil.AssertEqual(t, 1, second.callCount, "second backend should be called once")
+	logger.Metric("first_backend_calls", first.callCount, "count")
+	logger.Metric("second_backend_calls", second.callCount, "count")
+	logger.SectionEnd("Verify backend call counts")
+
+	logger.SectionStart("Verify error fallback metric")
+	fallbackMetric := promtestutil.ToFloat64(metrics.RetrieverFallbacks.WithLabelValues("warp", "redissearch", "error"))
+	testutil.AssertEqual(t, 1.0, fallbackMetric, "fallback metric should record error hop")
+	logger.Metric("error_fallback_metric", fallbackMetric, "count")
+	logger.SectionEnd("Verify error fallback metric")
+
+	logger.SectionStart("Verify success metric")
+	successMetric := promtestutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch"))
+	testutil.AssertEqual(t, 1.0, successMetric, "success metric should be incremented for redissearch")
+	logger.Metric("success_metric", successMetric, "count")
+	logger.SectionEnd("Verify success metric")
+
+	logger.Success("Error fallback working correctly")
 }

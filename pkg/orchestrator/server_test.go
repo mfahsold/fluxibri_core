@@ -29,6 +29,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )
@@ -157,9 +158,7 @@ func miniredisAsyncPushResult(t *testing.T, mr *miniredis.Miniredis, jobID strin
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "generate RSA key")
 	tmpl := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		NotBefore:    time.Now().Add(-time.Hour),
@@ -170,9 +169,7 @@ func genCert(t *testing.T) (string, string) {
 		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "create certificate")
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	dir := t.TempDir()
@@ -215,105 +212,137 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 }
 
 func TestAssemblePrompt(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &Server{
 		Retriever:   stubRetriever{results: []string{"alpha", "beta"}},
 		RetrTimeout: time.Second,
 	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	out := srv.assemblePrompt(context.Background(), "foo {bar}", true, PromptOptions{})
 	exp := "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
-	if out != exp {
-		t.Fatalf("unexpected prompt: %q", out)
-	}
+	testutil.AssertEqual(t, exp, out, "assembled prompt")
+	logger.Success("Prompt assembled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAssemblePromptOverride(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	srv := &Server{
 		Retriever:   stubRetriever{results: []string{"alpha"}},
 		RetrTimeout: time.Second,
 	}
 	opts := PromptOptions{PromptTemplate: "Override"}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	out := srv.assemblePrompt(context.Background(), "bar", true, opts)
-	if out != "Override" {
-		t.Fatalf("unexpected prompt: %q", out)
-	}
-	if strings.Contains(out, "Answer precisely") {
-		t.Fatalf("default text present")
-	}
+	testutil.AssertEqual(t, "Override", out, "override prompt")
+	testutil.AssertFalse(t, strings.Contains(out, "Answer precisely"), "default text should be omitted")
+	logger.Success("Override prompt assembled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestSelectFocusSentencesUsesQueryTokens(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("FOCUS_MODE_MAX_SENTENCES", "2")
 	query := "Explain solar battery efficiency improvements"
 	text := "General introduction. Solar panel efficiency improves with MPPT controllers. Battery thermal management prevents losses."
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	sentences := selectFocusSentences(query, text)
-	if len(sentences) != 2 {
-		t.Fatalf("expected 2 sentences, got %d", len(sentences))
-	}
-	if !strings.Contains(sentences[0], "Solar panel efficiency") {
-		t.Fatalf("expected solar efficiency sentence first, got %q", sentences[0])
-	}
-	if !strings.Contains(sentences[1], "Battery thermal management") {
-		t.Fatalf("expected battery management sentence second, got %q", sentences[1])
-	}
+	testutil.AssertEqual(t, 2, len(sentences), "number of sentences")
+	testutil.AssertTrue(t, strings.Contains(sentences[0], "Solar panel efficiency"), "first sentence contains solar efficiency")
+	testutil.AssertTrue(t, strings.Contains(sentences[1], "Battery thermal management"), "second sentence contains battery management")
+	logger.Success("Focus sentences selected correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRenderPromptFromDocsFocusMode(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("FOCUS_MODE_SENTENCES", "1")
 	t.Setenv("FOCUS_MODE_MAX_SENTENCES", "1")
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &Server{}
 	docs := []*pb.Document{{DocId: "doc1", Content: "Intro sentence. Solar energy efficiency improves with better storage."}}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	prompt := srv.renderPromptFromDocs("Explain solar energy efficiency", docs, PromptOptions{})
-	if !strings.Contains(prompt, "Solar energy efficiency improves with better storage.") {
-		t.Fatalf("focus mode sentence missing in prompt: %q", prompt)
-	}
-	if strings.Contains(prompt, "Intro sentence.") {
-		t.Fatalf("expected intro sentence trimmed, got %q", prompt)
-	}
+	testutil.AssertTrue(t, strings.Contains(prompt, "Solar energy efficiency improves with better storage."), "focus mode sentence present")
+	testutil.AssertFalse(t, strings.Contains(prompt, "Intro sentence."), "intro sentence trimmed")
+	logger.Success("Focus mode prompt rendered correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAssemblePromptTranslate(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	oldTranslate := translate
 	defer func() { translate = oldTranslate }()
 	called := false
 	translate = func(text string) (string, error) {
 		called = true
-		if text != "Frage" {
-			t.Fatalf("unexpected input %s", text)
-		}
+		testutil.AssertEqual(t, "Frage", text, "translate input")
 		return "question", nil
 	}
 	tr := &translatingRetriever{}
 	srv := &Server{Retriever: tr, RetrTimeout: time.Second}
 	os.Unsetenv("SYSTEM_PROMPT")
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	out := srv.assemblePrompt(context.Background(), "Frage", true, PromptOptions{})
 	exp := "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
-	if out != exp {
-		t.Fatalf("prompt %q", out)
-	}
-	if !called {
-		t.Fatalf("translate not called")
-	}
-	if len(tr.queries) != 2 {
-		t.Fatalf("expected 2 queries, got %d", len(tr.queries))
-	}
+	testutil.AssertEqual(t, exp, out, "translated prompt")
+	testutil.AssertTrue(t, called, "translate function called")
+	testutil.AssertEqual(t, 2, len(tr.queries), "number of queries")
+	logger.Success("Translation prompt assembled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAssemblePromptTemplate(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &Server{
 		Retriever:   stubRetriever{results: []string{"alpha"}},
 		RetrTimeout: time.Second,
 	}
 	opts := PromptOptions{PromptTemplate: "T: {prompt} + {context}"}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	out := srv.assemblePrompt(context.Background(), "bar", false, opts)
-	if out != "T: bar + alpha" {
-		t.Fatalf("unexpected prompt: %q", out)
-	}
-	if strings.Contains(out, "Answer precisely") {
-		t.Fatalf("default text should be omitted")
-	}
+	testutil.AssertEqual(t, "T: bar + alpha", out, "templated prompt")
+	testutil.AssertFalse(t, strings.Contains(out, "Answer precisely"), "default text omitted")
+	logger.Success("Template prompt assembled correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestTranscribeEnqueuesVoiceJob(t *testing.T) {
@@ -325,6 +354,11 @@ func TestAskReturnsAnswerAndDocs(t *testing.T) {
 }
 
 func TestCurrentModeEnv(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("ENERGY_MODE", "performance")
 	prev := energy.Current()
 	t.Cleanup(func() { energy.SetCurrent(prev) })
@@ -332,9 +366,12 @@ func TestCurrentModeEnv(t *testing.T) {
 	energy.SetCurrent(profile)
 	srv := &Server{}
 	srv.Mode.Store(profile)
-	if m := srv.currentMode(); m != "performance" {
-		t.Fatalf("mode %s", m)
-	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	testutil.AssertEqual(t, "performance", srv.currentMode(), "current mode")
+	logger.Success("Current mode retrieved correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAskCreatesSession(t *testing.T) {
@@ -386,6 +423,11 @@ func TestAskCreatesSession(t *testing.T) {
 }
 
 func TestSelectWorker(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	// Use global test infrastructure
 	cleanRedisForTest(t)
 
@@ -395,14 +437,22 @@ func TestSelectWorker(t *testing.T) {
 
 	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{Tier: "big"})
 	reg.UpdateHeartbeat("worker_big")
+	hw := &pb.HardwareInfo{Cores: 16, MemoryGb: 64, HasGpu: true}
+	if payload, err := json.Marshal(hw); err == nil {
+		reg.SetHardwareInfo("worker_big", payload)
+	} else {
+		t.Fatalf("marshal hardware info: %v", err)
+	}
 
 	srv := &Server{Registry: reg, RDB: testRedisClient}
 	t.Setenv("ENERGY_MODE", "performance")
 	srv.Mode.Store(energy.ParseProfile(os.Getenv("ENERGY_MODE")))
+	logger.SectionEnd("Setup Phase")
 
-	if node := srv.SelectWorker("", ""); node != "worker_big" {
-		t.Fatalf("expected worker_big, got %s", node)
-	}
+	logger.SectionStart("Test Execution")
+	testutil.AssertEqual(t, "worker_big", srv.SelectWorker("", ""), "selected worker")
+	logger.Success("Worker selected correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func (s *Server) selectBackend(energyMode string) string {
@@ -420,6 +470,11 @@ func (s *Server) selectBackend(energyMode string) string {
 }
 
 func TestServerSelectBackendPrefersAvailable(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	reg.Register("llama", "192.168.0.10", "AA:BB:CC:DD:EE:10", noderegistry.NodeOptions{Backends: []string{"llama"}})
@@ -427,16 +482,14 @@ func TestServerSelectBackendPrefersAvailable(t *testing.T) {
 	reg.UpdateHeartbeat("llama")
 	reg.UpdateHeartbeat("bitnet")
 	srv := &Server{Registry: reg}
-	if backend := srv.selectBackend("eco"); backend != "bitnet" {
-		t.Fatalf("expected bitnet, got %s", backend)
-	}
-	if err := reg.Delete("bitnet"); err != nil {
-		t.Fatalf("delete: %v", err)
-	}
-	backend := srv.selectBackend("eco")
-	if backend != "llama" {
-		t.Fatalf("expected fallback to llama, got %s", backend)
-	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
+	testutil.AssertEqual(t, "bitnet", srv.selectBackend("eco"), "preferred backend")
+	testutil.AssertNoError(t, reg.Delete("bitnet"), "delete bitnet node")
+	testutil.AssertEqual(t, "llama", srv.selectBackend("eco"), "fallback backend")
+	logger.Success("Backend selection with fallback works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestGenerateForwardsOptions(t *testing.T) {
@@ -647,6 +700,11 @@ func TestServerSelectWorkerGPUBusyFallback(t *testing.T) {
 }
 
 func TestHardwareInfoParse(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	// Use global test infrastructure
 	cleanRedisForTest(t)
 
@@ -654,43 +712,42 @@ func TestHardwareInfoParse(t *testing.T) {
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	t.Cleanup(func() { reg.Close() })
 
-	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{}); err != nil {
-		t.Fatalf("register n1: %v", err)
-	}
-	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{}); err != nil {
-		t.Fatalf("register n2: %v", err)
-	}
+	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF", noderegistry.NodeOptions{})
+	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55", noderegistry.NodeOptions{})
 
-	if !reg.SetHardwareInfo("n1", []byte(`{"cpu_count":4,"total_memory_gb":8,"gpu":["GPU"]}`)) {
-		t.Fatalf("set hardware info n1 failed")
-	}
+	testutil.AssertTrue(t, reg.SetHardwareInfo("n1", []byte(`{"cpu_count":4,"total_memory_gb":8,"gpu":["GPU"]}`)), "set hardware info n1")
 	pbInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: true})
-	if !reg.SetHardwareInfo("n2", pbInfo) {
-		t.Fatalf("set hardware info n2 failed")
-	}
+	testutil.AssertTrue(t, reg.SetHardwareInfo("n2", pbInfo), "set hardware info n2")
 
 	srv := &Server{Registry: reg, RDB: testRedisClient}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	info := srv.hardwareInfo()
-	if len(info) != 2 {
-		t.Fatalf("expected 2 entries, got %d", len(info))
-	}
+	testutil.AssertEqual(t, 2, len(info), "number of hardware info entries")
+
 	hw, ok := info["n1"]
-	if !ok {
-		t.Fatalf("expected info for n1")
-	}
-	if hw.Cores != 4 || hw.MemoryGB != 8 || !hw.HasGPU {
-		t.Fatalf("unexpected info %+v", hw)
-	}
+	testutil.AssertTrue(t, ok, "hardware info for n1 exists")
+	testutil.AssertEqual(t, 4, hw.Cores, "n1 cores")
+	testutil.AssertEqual(t, 8, hw.MemoryGB, "n1 memory")
+	testutil.AssertTrue(t, hw.HasGPU, "n1 has GPU")
+
 	hw2, ok := info["n2"]
-	if !ok {
-		t.Fatalf("expected info for n2")
-	}
-	if hw2.Cores != 2 || hw2.MemoryGB != 4 || !hw2.HasGPU {
-		t.Fatalf("unexpected info n2 %+v", hw2)
-	}
+	testutil.AssertTrue(t, ok, "hardware info for n2 exists")
+	testutil.AssertEqual(t, 2, hw2.Cores, "n2 cores")
+	testutil.AssertEqual(t, 4, hw2.MemoryGB, "n2 memory")
+	testutil.AssertTrue(t, hw2.HasGPU, "n2 has GPU")
+
+	logger.Success("Hardware info parsed correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestNewServerPoolOptions(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
@@ -698,9 +755,7 @@ func TestNewServerPoolOptions(t *testing.T) {
 	t.Setenv("REDIS_HOST", mr.Host())
 	t.Setenv("REDIS_PORT", mr.Port())
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen for retriever")
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
 	go rSrv.Serve(rLis)
@@ -710,31 +765,32 @@ func TestNewServerPoolOptions(t *testing.T) {
 	t.Setenv("REDIS_POOL_TIMEOUT_MS", "200")
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	srv, err := NewServer(reg, nil)
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
-	if srv.RDB.Options().PoolSize != 7 {
-		t.Fatalf("pool size %d", srv.RDB.Options().PoolSize)
-	}
-	if srv.RDB.Options().PoolTimeout != 200*time.Millisecond {
-		t.Fatalf("pool timeout %v", srv.RDB.Options().PoolTimeout)
-	}
+	testutil.AssertNoError(t, err, "create new server")
+	testutil.AssertEqual(t, 7, srv.RDB.Options().PoolSize, "pool size")
+	testutil.AssertEqual(t, 200*time.Millisecond, srv.RDB.Options().PoolTimeout, "pool timeout")
+
 	srv.Close()
-	if err := reg.Close(); err != nil {
-		t.Fatalf("registry close: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Close(), "close registry")
+	logger.Success("Server created with correct pool options")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestNewServerRedisURL(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	mr.RequireAuth("pw")
 	t.Setenv("REDIS_URL", "redis://:pw@"+mr.Addr()+"/3")
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen for retriever")
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
 	go func() { _ = rSrv.Serve(rLis) }()
@@ -742,20 +798,26 @@ func TestNewServerRedisURL(t *testing.T) {
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	srv, err := NewServer(reg, nil)
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
-	if srv.RDB.Options().DB != 3 || srv.RDB.Options().Password != "pw" {
-		t.Fatalf("parsed %#v", srv.RDB.Options())
-	}
+	testutil.AssertNoError(t, err, "create new server")
+	testutil.AssertEqual(t, 3, srv.RDB.Options().DB, "Redis database")
+	testutil.AssertEqual(t, "pw", srv.RDB.Options().Password, "Redis password")
+
 	srv.Close()
-	if err := reg.Close(); err != nil {
-		t.Fatalf("registry close: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Close(), "close registry")
+	logger.Success("Server created with correct Redis URL parsing")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestNewServerCredsEnv(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -764,13 +826,9 @@ func TestNewServerCredsEnv(t *testing.T) {
 
 	certFile, keyFile := genCert(t)
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen for retriever")
 	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
-	if err != nil {
-		t.Fatalf("server creds: %v", err)
-	}
+	testutil.AssertNoError(t, err, "create server credentials")
 	rSrv := grpc.NewServer(grpc.Creds(creds))
 	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
 	go rSrv.Serve(rLis)
@@ -781,14 +839,16 @@ func TestNewServerCredsEnv(t *testing.T) {
 
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	srv, err := NewServer(reg, nil)
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
+	testutil.AssertNoError(t, err, "create new server with TLS")
+
 	srv.Close()
-	if err := reg.Close(); err != nil {
-		t.Fatalf("registry close: %v", err)
-	}
+	testutil.AssertNoError(t, reg.Close(), "close registry")
+	logger.Success("Server created with TLS credentials")
+	logger.SectionEnd("Test Execution")
 }
 
 func recordFallbackTelemetry(dst map[string]any, hint *pb.EnergyHint) {
@@ -812,6 +872,11 @@ func recordFallbackTelemetry(dst map[string]any, hint *pb.EnergyHint) {
 }
 
 func TestRecordFallbackTelemetry(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	dst := make(map[string]any)
 	hint := &pb.EnergyHint{
 		FallbackUsed: true,
@@ -820,25 +885,40 @@ func TestRecordFallbackTelemetry(t *testing.T) {
 			{From: "memvid", To: "redissearch", Reason: "health"},
 		},
 	}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	recordFallbackTelemetry(dst, hint)
-	if v, ok := dst["warp_fallback_used"].(bool); !ok || !v {
-		t.Fatalf("expected warp_fallback_used true, got %#v", dst["warp_fallback_used"])
-	}
+
+	fallbackUsed, ok := dst["warp_fallback_used"].(bool)
+	testutil.AssertTrue(t, ok, "warp_fallback_used key exists")
+	testutil.AssertTrue(t, fallbackUsed, "warp_fallback_used is true")
+
 	chain, ok := dst["warp_fallback_chain"].(string)
-	if !ok || !strings.Contains(chain, "warp-core→memvid") || !strings.Contains(chain, "memvid→redissearch") {
-		t.Fatalf("unexpected chain %q", chain)
-	}
+	testutil.AssertTrue(t, ok, "warp_fallback_chain key exists")
+	testutil.AssertTrue(t, strings.Contains(chain, "warp-core→memvid"), "chain contains first fallback")
+	testutil.AssertTrue(t, strings.Contains(chain, "memvid→redissearch"), "chain contains second fallback")
+
 	reasons, ok := dst["warp_fallback_reasons"].(string)
-	if !ok || !strings.Contains(reasons, "zero_results") || !strings.Contains(reasons, "health") {
-		t.Fatalf("unexpected reasons %q", reasons)
-	}
+	testutil.AssertTrue(t, ok, "warp_fallback_reasons key exists")
+	testutil.AssertTrue(t, strings.Contains(reasons, "zero_results"), "reasons contain first reason")
+	testutil.AssertTrue(t, strings.Contains(reasons, "health"), "reasons contain second reason")
+
+	logger.Success("Fallback telemetry recorded correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRecordFallbackTelemetryIgnoresEmpty(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Execution")
 	recordFallbackTelemetry(nil, nil)
 	dst := make(map[string]any)
 	recordFallbackTelemetry(dst, &pb.EnergyHint{})
-	if _, ok := dst["warp_fallback_used"]; ok {
-		t.Fatalf("expected no fallback keys for inactive hint")
-	}
+	_, ok := dst["warp_fallback_used"]
+	testutil.AssertFalse(t, ok, "no fallback keys for inactive hint")
+	logger.Success("Empty hint telemetry ignored correctly")
+	logger.SectionEnd("Test Execution")
 }

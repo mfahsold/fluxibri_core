@@ -78,7 +78,6 @@ func (m *pcaRebuildMonitor) stop() {
 	cancel := m.cancel
 	done := m.done
 	m.cancel = nil
-	m.done = nil
 	m.mu.Unlock()
 
 	if cancel != nil {
@@ -87,6 +86,12 @@ func (m *pcaRebuildMonitor) stop() {
 	if done != nil {
 		<-done
 	}
+
+	m.mu.Lock()
+	if m.done == done {
+		m.done = nil
+	}
+	m.mu.Unlock()
 }
 
 func (m *pcaRebuildMonitor) updateSource(src pcaSource) {
@@ -102,11 +107,13 @@ func (m *pcaRebuildMonitor) loop(ctx context.Context) {
 	ticker := time.NewTicker(m.interval)
 	defer func() {
 		ticker.Stop()
+		var done chan struct{}
 		m.mu.Lock()
-		if m.done != nil {
-			close(m.done)
-		}
+		done = m.done
 		m.mu.Unlock()
+		if done != nil {
+			close(done)
+		}
 	}()
 
 	for {

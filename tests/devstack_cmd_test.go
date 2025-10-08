@@ -14,47 +14,56 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestFluxibriDevstackDryRun(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Devstack Dry Run Setup")
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
 	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "getting repository root")
+	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
 	binDir := filepath.Join(tmp, "bin")
-	if err := os.Mkdir(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Mkdir(binDir, 0o755)
+	testutil.AssertNoError(t, err, "creating bin directory")
+	logger.Metric("bin_dir", binDir, "path")
+
 	logFile := filepath.Join(tmp, "bash.log")
+	logger.Metric("log_file", logFile, "path")
 
 	stub := func(name, content string) {
-		if err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755); err != nil {
-			t.Fatalf("stub %s: %v", name, err)
-		}
+		err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755)
+		testutil.AssertNoError(t, err, "creating stub for "+name)
 	}
 
 	stub("bash", "#!/bin/sh\necho \"$@\" >> \""+logFile+"\"\nexit 0\n")
 	realGo, err := exec.LookPath(config.GoBinary())
-	if err != nil {
-		t.Fatalf("find go: %v", err)
-	}
+	testutil.AssertNoError(t, err, "finding go binary")
+
 	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo+" \"$@\"\n")
 	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
 	}
+	logger.Metric("tools_stubbed", fmt.Sprintf("%v", tools), "list")
 
 	model := filepath.Join(tmp, "model.gguf")
-	if err := os.WriteFile(model, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	err = os.WriteFile(model, []byte("x"), 0o644)
+	testutil.AssertNoError(t, err, "creating model file")
+	logger.Success("Test environment setup complete")
 
+	logger.SectionEnd("Devstack Dry Run Setup")
+
+	logger.SectionStart("Devstack Dry Run Execution")
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	cleanup := testhelpers.WithPath(t, binDir)
@@ -65,43 +74,50 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		"CGO_ENABLED=1",
 	)
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("devstack: %v\n%s", err, out)
-	}
-	if !strings.Contains(string(out), "dry run complete") {
-		t.Fatalf("unexpected output: %s", out)
-	}
+	testutil.AssertNoError(t, err, "running devstack dry run")
+	logger.Metric("command_output", string(out), "text")
+
+	testutil.AssertTrue(t, strings.Contains(string(out), "dry run complete"), "dry run completed successfully")
+
 	data, err := os.ReadFile(logFile)
-	if err != nil {
-		t.Fatalf("read log: %v", err)
-	}
-	if !strings.Contains(string(data), "scripts/setup_llama_cpp.sh") {
-		t.Fatalf("setup_llama_cpp.sh not invoked, log: %s", data)
-	}
+	testutil.AssertNoError(t, err, "reading bash log")
+	logData := string(data)
+	logger.Metric("bash_log", logData, "text")
+
+	testutil.AssertTrue(t, strings.Contains(logData, "scripts/setup_llama_cpp.sh"), "setup_llama_cpp.sh was invoked")
+	logger.Success("Devstack dry run executed successfully")
+
+	logger.SectionEnd("Devstack Dry Run Execution")
 }
 
 func TestFluxibriDevstackModelCache(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Devstack Model Cache Setup")
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
 	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "getting repository root")
+	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
 	binDir := filepath.Join(tmp, "bin")
-	if err := os.Mkdir(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Mkdir(binDir, 0o755)
+	testutil.AssertNoError(t, err, "creating bin directory")
+	logger.Metric("bin_dir", binDir, "path")
+
 	bashLog := filepath.Join(tmp, "bash.log")
 	mountLog := filepath.Join(tmp, "mount.log")
+	logger.Metric("bash_log", bashLog, "path")
+	logger.Metric("mount_log", mountLog, "path")
 
 	stub := func(name, content string) {
-		if err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755); err != nil {
-			t.Fatalf("stub %s: %v", name, err)
-		}
+		err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755)
+		testutil.AssertNoError(t, err, "creating stub for "+name)
 	}
 
 	stub("bash", fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\n", bashLog))
@@ -113,28 +129,27 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		stub(tname, "#!/bin/sh\nexit 0\n")
 	}
 	realGo2, err := exec.LookPath(config.GoBinary())
-	if err != nil {
-		t.Fatalf("find go: %v", err)
-	}
+	testutil.AssertNoError(t, err, "finding go binary")
 	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
 
 	cleanup := testhelpers.WithPath(t, binDir)
 	defer cleanup()
 
 	model := filepath.Join(tmp, "model.gguf")
-	if err := os.WriteFile(model, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	err = os.WriteFile(model, []byte("x"), 0o644)
+	testutil.AssertNoError(t, err, "creating model file")
 
 	cacheDir := filepath.Join(tmp, "cache")
-	if err := os.Mkdir(cacheDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Mkdir(cacheDir, 0o755)
+	testutil.AssertNoError(t, err, "creating cache directory")
+
 	os.Setenv("MODEL_CACHE_SERVER", filepath.Join(tmp, "remote"))
 	os.Setenv("MODEL_CACHE", cacheDir)
 	defer os.Unsetenv("MODEL_CACHE_SERVER")
 	defer os.Unsetenv("MODEL_CACHE")
+	logger.SectionEnd("Devstack Model Cache Setup")
 
+	logger.SectionStart("Devstack Model Cache Execution")
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
@@ -142,18 +157,15 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("devstack: %v\n%s", err, out)
-	}
+	_, err = cmd.CombinedOutput()
+	testutil.AssertNoError(t, err, "running devstack command")
+
 	data, err := os.ReadFile(bashLog)
-	if err != nil {
-		t.Fatalf("read log: %v", err)
-	}
-	if !strings.Contains(string(data), "scripts/mount_model_cache.sh") {
-		t.Fatalf("mount script not invoked, log: %s", data)
-	}
-	if _, err := os.Stat(filepath.Join(cacheDir, ".mounted")); err != nil {
-		t.Fatalf("cache not mounted: %v", err)
-	}
+	testutil.AssertNoError(t, err, "reading bash log")
+	testutil.AssertTrue(t, strings.Contains(string(data), "scripts/mount_model_cache.sh"), "mount script should be invoked")
+
+	_, err = os.Stat(filepath.Join(cacheDir, ".mounted"))
+	testutil.AssertNoError(t, err, "cache should be mounted")
+	logger.Success("Model cache devstack test completed successfully")
+	logger.SectionEnd("Devstack Model Cache Execution")
 }

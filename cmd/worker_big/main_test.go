@@ -21,12 +21,18 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service" // alias avoids "unused/undefined" errors
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	th "github.com/mfahsold/fluxibri_core/tests/testhelpers"
 	"github.com/redis/go-redis/v9"
 	viper "github.com/spf13/viper"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
+)
+
+var (
+	_ = testutil.NewLogger
+	_ = testutil.NewPerformanceTracker
 )
 
 type stubRetriever struct{ docs []string }
@@ -44,22 +50,39 @@ func (s stubRetriever) Retrieve(
 }
 
 func TestRequestContext(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	stub := stubRetriever{docs: []string{"a", "b"}}
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	out := requestContext(context.Background(), stub, "foo", 2)
-	if len(out) != 2 || out[0] != "a" || out[1] != "b" {
-		t.Fatalf("unexpected output %v", out)
-	}
+	testutil.AssertEqual(t, 2, len(out), "output length")
+	testutil.AssertEqual(t, "a", out[0], "first document")
+	testutil.AssertEqual(t, "b", out[1], "second document")
+	logger.Success("Request context retrieved correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestCheckModelPathEmpty(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	called := false
 	fatalf = func(format string, args ...interface{}) { called = true }
 	defer func() { fatalf = log.Fatalf }()
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	checkModelPath("")
-	if !called {
-		t.Fatal("fatalf not triggered")
-	}
+	testutil.AssertTrue(t, called, "fatalf function called")
+	logger.Success("Model path validation works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 type stubService struct{}
@@ -82,6 +105,11 @@ func init() {
 }
 
 func TestRunCancelled(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	th.UseTestMetrics(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -91,13 +119,21 @@ func TestRunCancelled(t *testing.T) {
 	os.Setenv("BIG_MODEL_PATH", "dummy")
 	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { serviceNew = llmservice.NewFromEnv }()
+	logger.SectionEnd("Setup Phase")
 
-	if err := run(ctx, nil, nil); !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected context canceled, got %v", err)
-	}
+	logger.SectionStart("Test Execution")
+	err := run(ctx, nil, nil)
+	testutil.AssertTrue(t, errors.Is(err, context.Canceled), "context cancellation handled")
+	logger.Success("Run cancelled correctly on context cancellation")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	th.UseTestMetrics(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -130,83 +166,97 @@ func TestRunRedisOptions(t *testing.T) {
 		close(done)
 	}()
 	<-ready
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	addr := th.WaitForMetricsAddr(t)
-	if strings.HasSuffix(addr, ":0") {
-		t.Fatalf("unexpected addr %q", addr)
-	}
+	testutil.AssertFalse(t, strings.HasSuffix(addr, ":0"), "metrics address assigned")
+
 	var opts *redis.Options
 	select {
 	case opts = <-optsCh:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("redis client not created")
+		testutil.AssertTrue(t, false, "redis client created within timeout")
 	}
 	cancel()
 	<-done
 
-	if opts == nil {
-		t.Fatalf("redis client not created")
-	}
-	if opts.PoolSize != 6 {
-		t.Fatalf("pool size %d", opts.PoolSize)
-	}
-	if opts.PoolTimeout != 180*time.Millisecond {
-		t.Fatalf("pool timeout %v", opts.PoolTimeout)
-	}
+	testutil.AssertNotNil(t, opts, "redis options received")
+	testutil.AssertEqual(t, 6, opts.PoolSize, "pool size")
+	testutil.AssertEqual(t, 180*time.Millisecond, opts.PoolTimeout, "pool timeout")
+	logger.Success("Redis options configured correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestClaimPending(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	testutil.AssertNoError(t, rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(), "create consumer group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "c1", Streams: []string{stream, ">"}, Count: 1})
 	mr.FastForward(time.Minute + time.Second)
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Test Execution")
 	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute, time.Second)
 	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c2" {
-		t.Fatalf("unexpected pending %#v", pend)
-	}
+	testutil.AssertNoError(t, err, "get pending messages")
+	testutil.AssertEqual(t, 1, len(pend), "pending messages count")
+	testutil.AssertEqual(t, id, pend[0].ID, "message ID")
+	testutil.AssertEqual(t, "c2", pend[0].Consumer, "consumer name")
+	logger.Success("Pending messages claimed correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestAutoClaim(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 
 	stream := "jobs"
 	group := "g"
-	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
-		t.Fatalf("group: %v", err)
-	}
+	testutil.AssertNoError(t, rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(), "create consumer group")
 	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
 	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
 
 	ch := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	go autoClaim(ctx, rdb, stream, group, "c2", ch, time.Second, 10*time.Millisecond)
 
 	select {
 	case got := <-ch:
-		if got != id {
-			t.Fatalf("unexpected id %s", got)
-		}
+		testutil.AssertEqual(t, id, got, "claimed message ID")
 	case <-time.After(time.Second):
-		t.Fatal("timeout")
+		testutil.AssertTrue(t, false, "message claimed within timeout")
 	}
+	logger.Success("Auto claim functionality works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestRunERequiresTLS(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("BIG_MODEL_PATH", "dummy")
 	t.Setenv("NO_DOTENV", "1")
@@ -218,16 +268,22 @@ func TestRunERequiresTLS(t *testing.T) {
 	var buf bytes.Buffer
 	log.SetOutput(&buf)
 	defer log.SetOutput(os.Stderr)
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	err := RunE()
-	if err == nil {
-		t.Fatal("expected tls error")
-	}
-	if strings.Contains(buf.String(), "prometheus exporter") {
-		t.Fatal("metrics exporter started")
-	}
+	testutil.AssertNotNil(t, err, "TLS error expected")
+	testutil.AssertFalse(t, strings.Contains(buf.String(), "prometheus exporter"), "metrics exporter not started")
+	logger.Success("TLS requirement enforced correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestPrometheusAddrLogged(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	th.UseTestMetrics(t)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -256,10 +312,11 @@ func TestPrometheusAddrLogged(t *testing.T) {
 		close(done)
 	}()
 	<-ready
+	logger.SectionEnd("Setup Phase")
+
+	logger.SectionStart("Test Execution")
 	addr := th.WaitForMetricsAddr(t)
-	if strings.HasSuffix(addr, ":0") {
-		t.Fatalf("unexpected addr %q", addr)
-	}
+	testutil.AssertFalse(t, strings.HasSuffix(addr, ":0"), "metrics address assigned")
 	cancel()
 	<-done
 
@@ -270,23 +327,26 @@ func TestPrometheusAddrLogged(t *testing.T) {
 			break
 		}
 	}
-	if !found {
-		t.Fatalf("prometheus exporter address not logged")
-	}
+	testutil.AssertTrue(t, found, "prometheus exporter address logged")
+	logger.Success("Prometheus address logging works correctly")
+	logger.SectionEnd("Test Execution")
 }
 
 func TestLoadConfigThreadsFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Execution")
 	t.Setenv("ENERGY_MODE", "performance")
 	t.Setenv("WORKER_THREADS", "")
 	cfg := loadConfig()
-	if cfg.threads != runtime.NumCPU() {
-		t.Fatalf("threads fallback: want %d got %d", runtime.NumCPU(), cfg.threads)
-	}
+	testutil.AssertEqual(t, runtime.NumCPU(), cfg.threads, "threads fallback to CPU count")
 
 	t.Setenv("WORKER_THREADS", "5")
 	t.Setenv("ENERGY_MODE", "")
 	cfg = loadConfig()
-	if cfg.threads != 5 {
-		t.Fatalf("threads override: want 5 got %d", cfg.threads)
-	}
+	testutil.AssertEqual(t, 5, cfg.threads, "threads override to specified value")
+	logger.Success("Thread configuration fallback works correctly")
+	logger.SectionEnd("Test Execution")
 }

@@ -92,6 +92,7 @@ type Store struct {
 	refineThreshold         float32
 	tauAlpha                float32
 	candMu                  sync.RWMutex
+	updateMu                sync.Mutex
 	lastCandidates          []contexttree.Candidate
 	lastBounds              []CandidateBound
 	lastYDistances          []float32
@@ -1834,6 +1835,57 @@ func (s *Store) rebuildSortedIndex() {
 	s.sortedY = sy
 }
 
+func (s *Store) materialiseCbCrLocalLocked(count int) error {
+	if s == nil {
+		return fmt.Errorf("warpstore: nil store")
+	}
+	if s.cbcrLocal != nil {
+		if len(s.cbcrLocal) >= count {
+			return nil
+		}
+		resized := make([][2]float32, count)
+		copy(resized, s.cbcrLocal)
+		s.cbcrLocal = resized
+		return nil
+	}
+	if len(s.cbcrQuant) == 0 || s.residualMeta.Count < count {
+		return fmt.Errorf("warpstore: quantised residuals unavailable")
+	}
+	pairs := make([][2]float32, count)
+	for i := 0; i < count; i++ {
+		pair, err := decodeResidualBytes(s.cbcrQuant, i, s.residualMeta)
+		if err != nil {
+			return err
+		}
+		pairs[i] = pair
+	}
+	s.cbcrLocal = pairs
+	return nil
+}
+
+func (s *Store) compressForIVF(y, cb, cr float32) []float32 {
+	dim := 1
+	useCb := len(s.u2) > 0
+	useCr := len(s.u3) > 0
+	if useCb {
+		dim++
+	}
+	if useCr {
+		dim++
+	}
+	vec := make([]float32, dim)
+	vec[0] = y
+	idx := 1
+	if useCb {
+		vec[idx] = cb
+		idx++
+	}
+	if useCr {
+		vec[idx] = cr
+	}
+	return vec
+}
+
 func (s *Store) initYIndex(cfg yIndexConfig) {
 	if s == nil {
 		return
@@ -2850,52 +2902,66 @@ func (s *Store) retrieveTokens(query []float32, k int, hints *SearchHints) ([]in
 			result = append(result, tok)
 			seen[tok] = struct{}{}
 			if len(result) == k {
-				return result, nil
+				break
 			}
 		}
-	}
-	ids, err := s.queryWithHints(query, k, hints)
-	if err != nil {
-		if len(result) > 0 {
-			return result, nil
+		if len(result) == k {
+			break
 		}
-		return nil, err
 	}
-	for _, id := range ids {
-		block := s.tree.Retrieve(id)
-		if len(block) == 0 {
-			continue
+
+	if len(result) < k {
+		ids, err := s.queryWithHints(query, k, hints)
+		if err != nil {
+			if len(result) > 0 {
+				goto refineResults
+			}
+			return nil, err
 		}
-		added := make([]int, 0, len(block))
-		for _, tok := range block {
-			if _, ok := seen[tok]; ok {
+		for _, id := range ids {
+			block := s.tree.Retrieve(id)
+			if len(block) == 0 {
 				continue
 			}
-			result = append(result, tok)
-			added = append(added, tok)
-			seen[tok] = struct{}{}
+			added := make([]int, 0, len(block))
+			for _, tok := range block {
+				if _, ok := seen[tok]; ok {
+					continue
+				}
+				result = append(result, tok)
+				added = append(added, tok)
+				seen[tok] = struct{}{}
+				if len(result) == k {
+					break
+				}
+			}
+			if len(added) > 0 {
+				distance := float32(math.Abs(float64(yq - s.indexY[id])))
+				fallbackCand := contexttree.Candidate{
+					LeafID:   id,
+					Tokens:   append([]int(nil), added...),
+					MeanY:    s.indexY[id],
+					Distance: distance,
+				}
+				if s.refineThreshold > 0 {
+					budget := queryResidual + s.residualFor(id)
+					if distance+budget > s.refineThreshold {
+						fallbackCand.ShouldRefine = true
+					}
+				}
+				s.appendFallbackCandidate(fallbackCand, queryResidual)
+			}
 			if len(result) == k {
 				break
 			}
 		}
-		if len(added) > 0 {
-			distance := float32(math.Abs(float64(yq - s.indexY[id])))
-			fallbackCand := contexttree.Candidate{
-				LeafID:   id,
-				Tokens:   append([]int(nil), added...),
-				MeanY:    s.indexY[id],
-				Distance: distance,
-			}
-			if s.refineThreshold > 0 {
-				budget := queryResidual + s.residualFor(id)
-				if distance+budget > s.refineThreshold {
-					fallbackCand.ShouldRefine = true
-				}
-			}
-			s.appendFallbackCandidate(fallbackCand, queryResidual)
-		}
-		if len(result) == k {
-			return result, nil
+	}
+
+refineResults:
+	if len(result) > 1 {
+		candidates := append([]int(nil), result...)
+		if refined, err := s.Refine(query, candidates, len(candidates)); err == nil && len(refined) == len(result) {
+			result = refined
 		}
 	}
 	return result, nil
@@ -3117,6 +3183,119 @@ func (s *Store) maxResidualForTokens(tokens []int) float32 {
 		}
 	}
 	return max
+}
+
+// AddEmbedding appends a single embedding to the live store, updating indexes,
+// caches, and refinement metadata so subsequent queries can return the new ID.
+// Dynamic updates currently require memvid to be disabled because residual
+// video segments cannot be mutated incrementally.
+func (s *Store) AddEmbedding(vec []float32, metadata string) (int, error) {
+	if s == nil {
+		return -1, fmt.Errorf("warpstore: nil store")
+	}
+	if len(vec) == 0 {
+		return -1, fmt.Errorf("warpstore: empty embedding")
+	}
+	if s.memvidUsed {
+		return -1, fmt.Errorf("warpstore: dynamic updates require memvid disabled")
+	}
+	if s.HasRawVectors() {
+		return -1, fmt.Errorf("warpstore: dynamic updates unsupported when raw vectors are persisted")
+	}
+	if len(s.mean) == 0 {
+		return -1, fmt.Errorf("warpstore: PCA basis not initialised")
+	}
+	if len(s.mean) != len(vec) {
+		return -1, fmt.Errorf("warpstore: embedding dimension mismatch (got %d want %d)", len(vec), len(s.mean))
+	}
+
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+
+	newID := len(s.indexY)
+
+	if s.cbcrLocal == nil {
+		if err := s.materialiseCbCrLocalLocked(newID); err != nil {
+			return -1, fmt.Errorf("warpstore: residuals unavailable for dynamic update: %w", err)
+		}
+	}
+
+	y, cb, cr, residual := s.projectComponentsWithResidual(vec)
+
+	s.indexY = append(s.indexY, y)
+	s.residuals = append(s.residuals, residual)
+
+	if s.cbcrLocal != nil {
+		s.cbcrLocal = append(s.cbcrLocal, [2]float32{cb, cr})
+	}
+	s.cbcrQuant = nil
+	s.residualMeta.Count = len(s.cbcrLocal)
+
+	if s.cbcrCache != nil {
+		s.cacheMu.Lock()
+		s.cbcrCache.Put(newID, [2]float32{cb, cr})
+		s.cacheMu.Unlock()
+	}
+
+	if len(s.docMetadata) <= newID {
+		for len(s.docMetadata) < newID {
+			s.docMetadata = append(s.docMetadata, "")
+		}
+		s.docMetadata = append(s.docMetadata, metadata)
+	} else {
+		s.docMetadata[newID] = metadata
+	}
+
+	if s.pqRefiner != nil && len(vec) >= s.pqRefiner.dims {
+		if code, err := s.pqRefiner.Encode(vec); err == nil {
+			s.pqCodes = append(s.pqCodes, code)
+		} else {
+			logging.Logger.Sugar().Debugw("warpstore add embedding pq encode failed", "error", err)
+			s.pqCodes = append(s.pqCodes, nil)
+		}
+	} else if len(s.pqCodes) > 0 {
+		s.pqCodes = append(s.pqCodes, nil)
+	}
+
+	s.avqMu.Lock()
+	s.avqCodes = nil
+	s.avqMean = nil
+	s.avqScale = nil
+	s.avqMu.Unlock()
+	s.threeStageRefiner = nil
+
+	if s.ivfIndex != nil {
+		compressed := s.compressForIVF(y, cb, cr)
+		if err := s.ivfIndex.Add(newID, compressed); err != nil {
+			logging.Logger.Sugar().Debugw("warpstore add embedding ivf update failed", "error", err)
+		}
+	}
+
+	s.rebuildSortedIndex()
+	s.initYIndex(yIndexConfig{
+		Mode:   s.yIndexMode,
+		NList:  s.yIndexNList,
+		NProbe: s.yIndexNProbe,
+		MaxErr: s.yIndexMaxErr,
+		Window: s.yIndexWindow,
+	})
+
+	if s.tree != nil {
+		s.tree.InsertToken(newID, y)
+	}
+
+	s.graphFrontend = nil
+	s.graphDim = 0
+	s.graphUseCb = false
+	s.graphUseCr = false
+
+	if updater, ok := s.pcaTracker.(interface{ Update([]float32) error }); ok && updater != nil {
+		if err := updater.Update(vec); err != nil {
+			logging.Logger.Sugar().Debugw("warpstore add embedding streaming PCA update failed", "error", err)
+		}
+	}
+
+	return newID, nil
 }
 
 // SetRefineThreshold updates the similarity threshold that determines when a

@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -80,6 +81,7 @@ func TestStoreStatsExposesTelemetry(t *testing.T) {
 	dir := t.TempDir()
 	opts := DefaultBuildOptions(filepath.Join(dir, "warp_stats.gob"))
 	opts.EnableMemvid = false
+	opts.PQSub = 4
 	store, err := BuildWithOptions(opts, embeds)
 	if err != nil {
 		t.Fatalf("build err: %v", err)
@@ -594,6 +596,128 @@ func TestRefineWithPQExactRerankDisabled(t *testing.T) {
 			t.Fatalf("without rerank[%d]=%d, want %d (full=%v)", i, res[i], id, res)
 		}
 	}
+}
+
+func TestRetrieveTokensAppliesRefineOrdering(t *testing.T) {
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_refine_order.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, [][]float32{
+		{0, 0},
+		{0, 1},
+		{1, 0},
+	})
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+
+	if len(store.tree.Leaves) == 0 || len(store.tree.Leaves[0].Tokens) < 2 {
+		t.Fatalf("expected at least two tokens in first leaf")
+	}
+	leaf := store.tree.Leaves[0]
+	leaf.Tokens[0], leaf.Tokens[1] = leaf.Tokens[1], leaf.Tokens[0]
+	if len(leaf.Y) >= 2 {
+		leaf.Y[0], leaf.Y[1] = leaf.Y[1], leaf.Y[0]
+	}
+
+	query := []float32{0, 0.9}
+	result, err := store.RetrieveTokens(query, 2)
+	if err != nil {
+		t.Fatalf("retrieve tokens err: %v", err)
+	}
+	if len(result) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(result))
+	}
+
+	distances := make([]float64, len(result))
+	for i, id := range result {
+		vec := store.Decode(id)
+		if len(vec) != len(query) {
+			t.Fatalf("decoded vector length mismatch (%d vs %d)", len(vec), len(query))
+		}
+		var d float64
+		for j := range vec {
+			diff := float64(query[j] - vec[j])
+			d += diff * diff
+		}
+		distances[i] = d
+	}
+	if !sort.Float64sAreSorted(distances) {
+		t.Fatalf("distances not sorted ascending: %v (ids=%v)", distances, result)
+	}
+}
+
+func TestAddEmbeddingUpdatesIndexes(t *testing.T) {
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_add_embed.gob"))
+	opts.EnableMemvid = false
+	opts.EnablePQ = true
+	opts.PQSub = 1
+	store, err := BuildWithOptions(opts, [][]float32{
+		{0, 0, 0},
+		{1, 0, 0},
+		{0, 1, 0},
+	})
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if !store.HasAVQ() {
+		t.Fatalf("expected store to have AVQ data after build")
+	}
+
+	newVec := []float32{2, 0, 0}
+	newID, err := store.AddEmbedding(newVec, "new-doc")
+	if err != nil {
+		t.Fatalf("AddEmbedding err: %v", err)
+	}
+	if newID != 3 {
+		t.Fatalf("expected new id 3, got %d", newID)
+	}
+
+	yExp, cbExp, crExp := store.projectComponents(newVec)
+	if diff := math.Abs(float64(store.indexY[newID] - yExp)); diff > 1e-4 {
+		t.Fatalf("indexY mismatch: got %.6f want %.6f (diff %.6f)", store.indexY[newID], yExp, diff)
+	}
+	if len(store.cbcrLocal) <= newID {
+		t.Fatalf("cbcrLocal not updated for new id")
+	}
+	pair := store.cbcrLocal[newID]
+	if diff := math.Abs(float64(pair[0] - cbExp)); diff > 1e-4 {
+		t.Fatalf("cb mismatch: got %.6f want %.6f (diff %.6f)", pair[0], cbExp, diff)
+	}
+	if diff := math.Abs(float64(pair[1] - crExp)); diff > 1e-4 {
+		t.Fatalf("cr mismatch: got %.6f want %.6f (diff %.6f)", pair[1], crExp, diff)
+	}
+
+	if store.docMetadata[newID] != "new-doc" {
+		t.Fatalf("doc metadata not recorded, got %q", store.docMetadata[newID])
+	}
+
+	block := store.tree.Retrieve(newID)
+	found := false
+	for _, tok := range block {
+		if tok == newID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("context tree missing new token in block %v", block)
+	}
+
+	if store.HasAVQ() {
+		t.Fatalf("expected AVQ to be disabled after dynamic update")
+	}
+	if len(store.pqCodes) != len(store.indexY) {
+		t.Fatalf("pqCodes length mismatch after update")
+	}
+	if store.graphFrontend != nil {
+		t.Fatalf("graph front-end should be reset after dynamic addition")
+	}
+	if len(store.sortedIDs) != len(store.indexY) {
+		t.Fatalf("sorted index not rebuilt")
+	}
+
 }
 
 func TestAdjustTauAdaptive(t *testing.T) {

@@ -46,6 +46,10 @@ func (s *stubLatentClient) Cluster(context.Context, *pb.ClusterRequest, ...grpc.
 	return nil, errors.New("not implemented")
 }
 
+func (s *stubLatentClient) Analogize(context.Context, *pb.AnalogizeRequest, ...grpc.CallOption) (*pb.AnalogizeReply, error) {
+	return nil, errors.New("not implemented")
+}
+
 type stubRunner struct {
 	refineReturn [][]float32
 	refineErr    error

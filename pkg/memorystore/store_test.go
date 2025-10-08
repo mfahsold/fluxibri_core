@@ -9,20 +9,37 @@ import (
 	"time"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestStoreAddLookup(t *testing.T) {
-	s := New(10 * time.Millisecond)
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create Memory Store")
+	ttl := 10 * time.Millisecond
+	s := New(ttl)
+	logger.Metric("store_ttl", ttl, "duration")
+	logger.SectionEnd("Create Memory Store")
+
+	logger.SectionStart("Add Documents to Store")
 	docs := []*pb.Document{{DocId: "1", Content: "a"}, {DocId: "2", Content: "b"}}
-	if err := s.Add("q", docs); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
+	testutil.AssertNoError(t, s.Add("q", docs), "adding documents should succeed")
+	logger.Metric("documents_added", len(docs), "count")
+	logger.SectionEnd("Add Documents to Store")
+
+	logger.SectionStart("Lookup Documents")
 	res, err := s.Lookup("q", 1)
-	if err != nil || len(res) != 1 || res[0].DocId != "1" {
-		t.Fatalf("Lookup: %#v %v", res, err)
-	}
+	testutil.AssertNoError(t, err, "lookup should succeed")
+	testutil.AssertLen(t, res, 1, "should return exactly 1 document")
+	testutil.AssertEqual(t, res[0].DocId, "1", "document ID should match")
+	logger.SectionEnd("Lookup Documents")
+
+	logger.SectionStart("Test Document Expiration")
 	time.Sleep(15 * time.Millisecond)
-	if r, _ := s.Lookup("q", 2); r != nil {
-		t.Fatalf("expected expiration")
-	}
+	r, _ := s.Lookup("q", 2)
+	testutil.AssertNil(t, r, "documents should expire after TTL")
+	logger.Success("Memory store add/lookup/expiration working correctly")
+	logger.SectionEnd("Test Document Expiration")
 }

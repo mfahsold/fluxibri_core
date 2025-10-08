@@ -8,28 +8,54 @@ import (
 	"os"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestInit(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test logger initialization")
 	err := InitWithFormat("debug", "json")
-	require.NoError(t, err)
-	require.NotNil(t, Logger)
+	testutil.AssertNoError(t, err, "logger initialization")
+	testutil.AssertNotNil(t, Logger, "logger instance created")
+	logger.Success("Logger initialized successfully")
+	logger.SectionEnd("Test logger initialization")
 }
 
 func TestInitWithFile(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test file logger initialization")
 	err := InitWithFileFormat("debug", "test.log", "json")
-	require.NoError(t, err)
-	require.NotNil(t, Logger)
+	testutil.AssertNoError(t, err, "file logger initialization")
+	testutil.AssertNotNil(t, Logger, "file logger instance created")
 	_ = Logger.Sync()
 	os.Remove("test.log")
+	logger.Success("File logger initialized and cleaned up")
+	logger.SectionEnd("Test file logger initialization")
 }
+
 func TestInitFromEnv(t *testing.T) {
-	require.NoError(t, os.Setenv("LOG_LEVEL", "debug"))
-	require.NoError(t, os.Setenv("LOG_FORMAT", "json"))
-	t.Cleanup(func() { require.NoError(t, os.Unsetenv("LOG_LEVEL")) })
-	t.Cleanup(func() { require.NoError(t, os.Unsetenv("LOG_FORMAT")) })
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup environment variables")
+	testutil.AssertNoError(t, os.Setenv("LOG_LEVEL", "debug"), "set LOG_LEVEL")
+	testutil.AssertNoError(t, os.Setenv("LOG_FORMAT", "json"), "set LOG_FORMAT")
+	t.Cleanup(func() { testutil.AssertNoError(t, os.Unsetenv("LOG_LEVEL"), "cleanup LOG_LEVEL") })
+	t.Cleanup(func() { testutil.AssertNoError(t, os.Unsetenv("LOG_FORMAT"), "cleanup LOG_FORMAT") })
+	logger.Success("Environment variables configured")
+	logger.SectionEnd("Setup environment variables")
+
+	logger.SectionStart("Test environment-based initialization")
 	err := InitFromEnv("info")
-	require.NoError(t, err)
-	require.NotNil(t, Logger)
+	testutil.AssertNoError(t, err, "environment logger initialization")
+	testutil.AssertNotNil(t, Logger, "environment logger instance created")
+	logger.Success("Environment-based logger initialized")
+	logger.SectionEnd("Test environment-based initialization")
 }

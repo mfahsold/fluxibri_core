@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -19,6 +21,11 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestSharedHTTPClient(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Mock HTTP Transport")
 	called := 0
 	oldClient := client
 	client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -31,22 +38,28 @@ func TestSharedHTTPClient(t *testing.T) {
 		}, nil
 	})}
 	defer func() { client = oldClient }()
+	logger.SectionEnd("Setup Mock HTTP Transport")
 
+	logger.SectionStart("Test VLLM Service Generation")
 	v := NewVLLM("http://example.com").(*vllmService)
 	ctx := context.Background()
-	if err := v.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
-		t.Fatalf("vllm generate: %v", err)
-	}
+	err := v.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true })
+	testutil.AssertNoError(t, err, "VLLM generate should succeed")
+	logger.SectionEnd("Test VLLM Service Generation")
 
+	logger.SectionStart("Test Llama Server Generation")
 	l := NewLlamaServer("http://example.com").(*llamaServerService)
-	if err := l.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true }); err != nil {
-		t.Fatalf("llama generate: %v", err)
-	}
-	if _, err := l.Embed("hi"); err != nil {
-		t.Fatalf("llama embed: %v", err)
-	}
+	err = l.Generate(ctx, "hi", GenerateOptions{}, func(string) bool { return true })
+	testutil.AssertNoError(t, err, "Llama generate should succeed")
+	logger.SectionEnd("Test Llama Server Generation")
 
-	if called != 3 {
-		t.Fatalf("expected 3 requests via shared client, got %d", called)
-	}
+	logger.SectionStart("Test Llama Server Embedding")
+	_, err = l.Embed("hi")
+	testutil.AssertNoError(t, err, "Llama embed should succeed")
+	logger.SectionEnd("Test Llama Server Embedding")
+
+	logger.SectionStart("Verify Shared Client Usage")
+	testutil.AssertEqual(t, called, 3, "should make exactly 3 requests via shared client")
+	logger.Success("HTTP client correctly shared between services")
+	logger.SectionEnd("Verify Shared Client Usage")
 }
