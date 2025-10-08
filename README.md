@@ -1,182 +1,29 @@
 ---
 title: Fluxibri Core
 summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-10-05
+updated: 2025-09-27
 ---
 
 # Fluxibri Core
 
 Fluxibri Core is the open-source (AGPL-3.0-or-later) foundation of the Fluxibri platform. It provides the essential services for orchestrating language models, managing data, and enabling real-time voice interaction. This repository contains the gRPC/Protobuf definitions, orchestrator, STT/TTS services, WebRTC ingest, and reference server implementations.
 
-As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the [AGPL Compliance Primer](docs/compliance/AGPL_Compliance_Primer.md).
+As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the "How to Comply" guide in our documentation.
 
 For commercial use cases, UI libraries, and domain-specific integrations, please see the `fluxi-integrations` repository, which is available under a separate commercial license.
 
 ## Architecture Overview
 
-### System Architecture
+<img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />
 
-```mermaid
-graph TB
-    User[👤 User/Application] --> API[🌐 API Server<br/>:8100]
-    API --> Orch[🎯 Honey Badger<br/>Orchestrator<br/>:9000]
-
-    Orch --> Ret[📚 Retriever<br/>:9001]
-    Orch --> Web[🔍 Web Research<br/>SearxNG]
-    Orch --> Latent[🧠 Latent Reasoner<br/>Activation Steering]
-    Orch --> Voice[🎤 Voice Service<br/>:59052]
-
-    Ret --> Warp[⚡ Warp-Core<br/>SIMD + GPU Decode]
-    Ret --> Memvid[📹 Memvid<br/>MP4/AV1 Storage]
-    Ret --> Redis[(💾 Redis<br/>Fallback)]
-
-    Web --> Extract[📄 Content<br/>Extractor]
-    Web --> Search[🔎 SearxNG<br/>Meta-Search]
-
-    Orch --> Rerank[📊 Reranker<br/>RRF/ONNX/Overlap]
-    Rerank --> Workers[⚙️ Workers<br/>Pico/Micro/Small/Big/Voice]
-
-    Workers --> LLM[🤖 LLM Engine<br/>llama.cpp]
-    Latent -.steering.-> LLM
-    Voice --> STT[🎵 Whisper.cpp<br/>STT]
-    Voice --> TTS[🗣️ Piper<br/>TTS]
-
-    style Warp fill:#f9f,stroke:#333,stroke-width:2px
-    style Latent fill:#ff9,stroke:#333,stroke-width:2px
-    style Web fill:#9f9,stroke:#333,stroke-width:2px
-    style Voice fill:#f99,stroke:#333,stroke-width:2px
-    style Rerank fill:#9ff,stroke:#333,stroke-width:2px
-```
-
-### Data Flow
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant API
-    participant Orchestrator
-    participant Retriever
-    participant WebResearch
-    participant Reranker
-    participant LatentReasoner
-    participant Worker
-    participant Voice
-
-    User->>API: POST /v1/chat/completions
-    API->>Orchestrator: Ask(query)
-
-    par Parallel Retrieval
-        Orchestrator->>Retriever: Retrieve(query, k=10)
-        Retriever->>Retriever: Warp-Core SIMD Search
-        Retriever-->>Orchestrator: Local documents
-    and Web Search (if triggered)
-        Orchestrator->>WebResearch: Search(query)
-        WebResearch->>WebResearch: SearxNG + Extract
-        WebResearch-->>Orchestrator: Web results
-    end
-
-    Orchestrator->>Reranker: Rerank(query, docs)
-    Reranker->>Reranker: RRF/ONNX Scoring
-    Reranker-->>Orchestrator: Top-K ranked
-
-    Orchestrator->>LatentReasoner: Advise(query)
-    LatentReasoner-->>Orchestrator: Steering advice
-
-    Orchestrator->>Worker: Generate(prompt + steering)
-    Worker->>Worker: Apply steering to layers
-    Worker-->>Orchestrator: Response tokens (stream)
-    Orchestrator-->>API: Stream response
-    API-->>User: SSE events
-
-    Note over Voice: WebRTC STT/TTS Pipeline
-    User->>Voice: WebRTC Audio Stream
-    Voice->>STT: Whisper.cpp Transcription
-    Voice->>TTS: Piper Synthesis
-    Voice-->>User: Audio Response
-```
-
-### Key Features
-
-**🚀 Current Major Systems**
-
-**Warp-Core Retrieval** (`pkg/warpstore`)
-- SIMD-optimized vector store with YCbCr compression and √N tree indexing
-- GPU-accelerated refinement with NV12 MP4 frame storage
-- SIFT1M benchmarking with 23 ANN-Benchmarks compatible metrics
-- 8-16× faster distance computation, 128× memory compression
-
-**Latent Space Computing** (`pkg/latent`)
-- Continuous reasoning in hidden-state space (LSC-01)
-- Vector-based thinking with panel stores and k-NN navigation
-- 50-80% token reduction while maintaining accuracy
-- Johnson-Lindenstrauss projection and clustering
-
-**Voice Services** (`pkg/voice*`)
-- WebRTC-enabled STT/TTS pipeline with Whisper.cpp and Piper TTS
-- Silero VAD for streaming voice activity detection
-- Multi-language support with LibreTranslate integration
-- Real-time audio processing with <1.5s P90 latency
-
-**Web Research** (`pkg/webresearch`)
-- Privacy-respecting metasearch with Brave/SearxNG (WEB-01)
-- Intelligent content extraction with readability algorithms
-- Focus-mode integration for sentence-level ranking
-- Citation metadata and planner tooling
-
-**Honey Badger Orchestrator** (`pkg/orchestrator`)
-- Energy-aware scheduler with latent reasoning and prompt preprocessing
-- Multi-worker coordination (pico/micro/small/big/voice tiers)
-- Power budget management with NVML/Level Zero telemetry
-- Session continuity with Redis-backed conversation memory
-
-**Memvid** (`pkg/memvid`)
-- Hardware-accelerated video encoding for embedding storage
-- NV12 frame encoding with MP4/AV1 container support
-- Delta storage with LSM-style compaction for high-throughput ingestion
-- CUDA/QSV/VAAPI hardware decode support
-
-
-**Advanced Reranking**
-- RRF (Reciprocal Rank Fusion) for multi-source fusion
-- ONNX cross-encoder for deep semantic scoring
-- llama-server reranking for contextual re-scoring
-- Hybrid two-stage reranking with provider selection
-
-**Production-Ready Infrastructure**
-- gRPC-based microservices with health monitoring
-- Redis backbone with result caching and session memory
-- Flight recorder tracing and cooperative ops monitoring
-- Comprehensive benchmarking framework with energy profiling
-
-See [Latent Two Stage Reasoning](docs/technical/architecture/Latent_Two_Stage_Reasoning.md), [Web Research Integration](docs/technical/guides/Web_Research_Integration.md), [Reranking Integration](docs/technical/guides/Reranking_Integration.md), and [Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md) for detailed documentation.
-
-## Warp-Core Retrieval & Performance
+## Warp-Core Retrieval
 
 *A brief wingbeat reveals the engine inside.* Fluxibri stores embeddings in a
 compressed **Warp-Core**: PCA splits each vector into a single Y channel and two
 Cb/Cr residuals. The residuals live as MP4 frames so the GPU can decode them on
 demand. A √N context tree keeps only summaries hot while the **Honey Badger**
-supervisor balances GPU time against power budgets.
-
-**🚀 Performance Achievements (2025-10-02)**
-- **100% GPU decode elimination** with Product Quantization
-- **128× memory compression** with YCbCr + PQ encoding
-- **5,115× energy efficiency improvement** (30.7 mJ → 0.006 mJ per query)
-- **7,117 inserts/s** with streaming PCA + delta storage
-- **4.9ms query p95** with PQ optimization
-- **95% Recall@10** maintained across all optimization levels
-
-
-
-**Key Components:**
-- **SIMD Distance Dispatch** (`pkg/warpstore/distance/simd`): Runtime CPU-adaptive vectorization
-- **Object Pooling** (`pkg/warpstore/pools`): Zero-allocation hot paths for PCA and vectors
-- **LRU CbCr Cache** (`pkg/warpstore/cache`): Bounded memory usage with 18× reduction
-- **SIFT1M Benchmarking** (`scripts/download_sift1m.sh`): Real-world ANN evaluation with 23 metrics
-- **Online Product Quantization** (`pkg/warpstore/online_pq`): Incremental codebook updates
-- **Anisotropic Vector Quantization** (`pkg/warpstore/avq`): Per-dimension scale optimization
-
-Read the [Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
+supervisor balances GPU time against power budgets. Read the
+[Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
 for details. For rollout steps and build tags, consult the
 [Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md).
 For a hands-on hardware decode probe (CUDA), see
@@ -219,14 +66,17 @@ fallback while the new store matures:
 6. **Benchmarks & rollout gates** – automate recall@K, latency, and
    tokens-per-joule tracking before promoting Warp-Core to the default path.
 
-See `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md` for the consolidated implementation checklist and rollout narrative.
+See `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md` for the
+engineering checklist and
+`docs/plans/Warp_Core_Prototype_Conservative_Plan.md` for the companion
+rollout narrative.
 
 ## Observability & Cooperative Ops
 
 Fluxibri now ships guardrails for running cooperatively managed clusters instead of one-off hobby nodes.
 
-- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `cmd/fluxibri/tui_monitor.go` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
-- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call the Go flight recorder to capture snapshots for post-mortems.
+- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `pkg/healthdash` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
+- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call `fluxibri flight dump --out trace.out` to capture Go 1.25 flight recorder snapshots for post-mortems without leaving the node.
 - The lightweight `pkg/fluxicollab` hub is available to broadcast energy nudges or maintenance notices across workers; embed it inside orchestrator add-ons to keep kiosk UIs and CLI sessions aligned as the cooperative features roll out.
 - Model caches stay in lockstep through the FluxShare mount. Quickstart prepares `/mnt/fluxibri-models`, and the distributed setup docs cover Samba/NFS recipes so Pi clusters, desktop GPUs, and edge kiosks reuse the same weights.
 - Documentation itself is now part of the tooling chain: the FluxiDesk desktop app renders this repository offline, giving co-op members a consistent onboarding story.
@@ -246,12 +96,10 @@ Fluxibri now ships guardrails for running cooperatively managed clusters instead
 - Easiest interactive path (Go vorhanden):
   - `go run ./cmd/fluxibri up`
 - Ein-Kommando-Start inklusive Preflight und Quick Up:
-  - `make tui-preflight` schreibt Ergebnisse nach `logs/tui_preflight_*.log`
   - `go run ./cmd/fluxibri up --preflight --quick`
   - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
 
 Nutze `--preflight-only`, wenn du nur die Vorbereitung fahren möchtest, oder `--quick`, um das Menü zu überspringen und direkt den Quick-Up-Flug zu starten.
-Fehlschläge verlinken direkt auf `./scripts/quickstart.sh --prepare-only` bzw. `--build-only`, damit du fehlende Artefakte schnell nachziehen kannst.
 
 Standard ist jetzt eine schlanke Delegation: `scripts/quickstart.sh` führt zuerst `scripts/doctor.sh` aus und nutzt anschließend Dev‑Container (falls vorhanden) oder Makefile‑Tasks. Fehlen grundlegende Tools, fällt Quickstart auf die integrierte Pipeline mit automatischer Installation zurück (inkl. Go‑Toolchain, C/C++‑Buildtools, Redis, ffmpeg, libcurl, Git/LFS). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet; andernfalls startet Quickstart optional einen Container und setzt `REDIS_PORT` in `.env.local`.
 
@@ -330,13 +178,11 @@ Warp-Core notes:
 - Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`, `/v1/audio/transcriptions`
 Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally.
 
-*A final flutter verifies the setup.* Run `bash scripts/bootstrap/quickstart.sh --prepare-only` to install prerequisites, download the test models and run the smoke test.
+*A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
 
 You can also start from scratch with `fluxibri devstack --build`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
 Add `--start-model-server` to launch the demo server.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
-
-*A final flutter verifies the setup.* Run `bash scripts/bootstrap/quickstart.sh --prepare-only` to install prerequisites, download the test models and run the smoke test.
 
 ## Required Tool Versions
 
@@ -344,7 +190,6 @@ Run `git submodule sync --recursive` if you see path errors after switching bran
 
 | Tool | Version | Docs |
 | ---- | ------- | ---- |
-| **Go** | **≥1.25.0** | [Go Programming Language](https://golang.org/) |
 | GCC | ≥11 | [GNU GCC](https://gcc.gnu.org/)|
 | Clang | ≥15 | [Clang](https://clang.llvm.org/) |
 | CMake | ≥3.18 | [CMake](https://cmake.org/) |
@@ -370,7 +215,7 @@ git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch amd64,arm64
 ## Updating
-Run `scripts/setup_llama_cpp.sh --force` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
+Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
 ```
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
@@ -416,6 +261,32 @@ make check-prereqs
 ```
 This ensures the compiled libraries are available and Redis is reachable (system service or container). `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
 
+### Build llama examples
+
+Run the helper to compile `llama-cli` and other examples:
+
+```bash
+scripts/build/build_llama_examples.sh
+```
+
+Once built, test a tiny model locally:
+
+```bash
+scripts/extras/run_small_model.sh
+```
+
+### Testing
+
+Fluxibri uses a comprehensive test strategy described in [docs/technical/tests/Strategy.md](docs/technical/tests/Strategy.md).
+
+Quick reference:
+- Run fast tests: `make test-quick`
+- Run integration tests: `make test-integration`
+- Run smoke tests: `make test-smoke`
+- Run all tests: `make test`
+- Check test coverage: `make cover`
+
+For CI integrations, see our [Test Strategy Document](docs/technical/tests/Strategy.md#ci-integration).
 
 ### Local build flags
 
@@ -425,7 +296,6 @@ All Go commands must enable the Llama backend. Use `CGO_ENABLED=1` and the `llam
 CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri
 CGO_ENABLED=1 go test -tags llama ./...
 ```
-
 
 ### Troubleshooting failing tests
 
@@ -441,15 +311,15 @@ export BUILDX_BAKE_ENTITLEMENTS_FS=0
 
 Missing tools such as `ffmpeg`, `docker` or `pkg-config` also cause failures. Run `./fluxibri install --yes` or see
 [Check Prerequisites](docs/technical/guides/Check_Prerequisites.md) for the full list.
-The default `go test ./...` run focuses on fast unit coverage (no ffmpeg builds, no Docker side-effects).
-Use the new smoke harness when you need the full end-to-end checks:
+
+The test suite is organized into categories with different execution times and dependencies. Use the appropriate make targets for your needs:
 
 ```bash
-./scripts/test_smoke.sh           # runs `-tags smoke` and memvid integration suites
-go test -tags memvid_integration ./pkg/memvid   # mp4/ffmpeg pipeline only
+make test-quick     # Fast unit tests (<1s each, no CGO dependencies)
+make test-integration  # Component integration tests (<10s each)
+make test-smoke      # End-to-end smoke tests (may take longer)
 ```
 
-`scripts/test_smoke.sh` wraps the previously slow buildx + ffmpeg flows so CI and developers can opt in explicitly.
 If gRPC TLS errors appear, generate certificates with `scripts/ops/setup_tls.sh` (see [Environment](docs/technical/guides/Environment.md#grpc-server)).
 
 More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).
