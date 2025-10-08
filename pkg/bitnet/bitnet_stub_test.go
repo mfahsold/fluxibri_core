@@ -6,21 +6,35 @@
 
 package bitnet
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+)
 
 // With the native BitNet backend disabled (no -tags=bitnet), the stub should
 // report ErrUnavailable from all entry points.
 func TestStubUnavailable(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test BitNet Init Without Backend")
 	ctx, err := Init("/does/not/matter")
-	if err == nil || err != ErrUnavailable || ctx != nil {
-		t.Fatalf("expected ErrUnavailable and nil ctx, got ctx=%v err=%v", ctx, err)
-	}
+	testutil.AssertError(t, err, "expected error from Init without BitNet backend")
+	testutil.AssertEqual(t, err, ErrUnavailable, "expected ErrUnavailable from Init")
+	testutil.AssertNil(t, ctx, "expected nil context from Init")
+	logger.SectionEnd("Test BitNet Init Without Backend")
 
+	logger.SectionStart("Test BitNet Generate Without Backend")
 	var c Context
-	if err := c.Generate("prompt", func(string) bool { return true }); err != ErrUnavailable {
-		t.Fatalf("expected ErrUnavailable from Generate, got %v", err)
-	}
+	err = c.Generate("prompt", func(string) bool { return true })
+	testutil.AssertEqual(t, err, ErrUnavailable, "expected ErrUnavailable from Generate")
+	logger.SectionEnd("Test BitNet Generate Without Backend")
 
+	logger.SectionStart("Test BitNet Close")
 	// Close should be a no-op
 	c.Close()
+	logger.Success("BitNet stub correctly returns ErrUnavailable for all operations")
+	logger.SectionEnd("Test BitNet Close")
 }

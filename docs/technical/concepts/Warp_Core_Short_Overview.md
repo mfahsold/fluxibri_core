@@ -1,7 +1,7 @@
 ---
 title: "Warp-Core Short Overview"
 summary: "120-word introduction to the Warp-Core pipeline"
-updated: 2025-10-14
+updated: 2025-10-15
 ---
 
 *A swift hummingbird glimpses the warp core in a single breath.*
@@ -16,6 +16,8 @@ Fluxibri’s Warp‑Core compresses each 1 536‑D embedding into a YCbCr‑li
 * Memvid persists Cb and Cr after a 4:2:0 DCT step; nvJPEG and cuFFT revive them only when refinement is needed.
 * The √N context tree caches hot summaries and leaves the bulk on disk, keeping RAM low even for millions of vectors.
 * Honey Badger reads NVML sensors and balances quality against watt budgets via multiplicative weights.
+* Incremental updates flow through the √N context tree: new tokens are inserted in Y order, leaves split when they grow past capacity, and `Store.AddEmbedding` refreshes Y-index, PQ codes, and caches after appending vectors (dynamic adds remain memvid-off today).
+* Retrieval now re-runs refinement on the returned `k` candidates so final IDs respect full YCbCr (or exact) distances even when leaf order differs from distance order.
 
 ### Alignment with Latent Space Computing
 

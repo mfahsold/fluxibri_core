@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -73,33 +74,47 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 }
 
 func TestEnsureIndexIdempotent(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Start Redis Server")
 	addr, cleanup := startRedis(t)
 	if cleanup != nil {
 		defer cleanup()
 	}
+	logger.Metric("redis_addr", addr, "address")
+	logger.SectionEnd("Start Redis Server")
 
+	logger.SectionStart("Create Redis Client")
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	ctx := context.Background()
+	logger.SectionEnd("Create Redis Client")
 
+	logger.SectionStart("Check RediSearch Availability")
 	if err := rdb.Do(ctx, "FT._LIST").Err(); err != nil {
-		t.Skipf("rediSearch not available: %v", err)
+		testutil.AssertNoError(t, err, "RediSearch should be available")
 	}
+	logger.SectionEnd("Check RediSearch Availability")
 
-	if err := EnsureIndex(ctx, rdb, "emb_idx"); err != nil {
-		t.Fatalf("ensure1: %v", err)
-	}
-	if err := EnsureIndex(ctx, rdb, "emb_idx"); err != nil {
-		t.Fatalf("ensure2: %v", err)
-	}
+	logger.SectionStart("Ensure Index First Time")
+	err := EnsureIndex(ctx, rdb, "emb_idx")
+	testutil.AssertNoError(t, err, "first ensure index should succeed")
+	logger.SectionEnd("Ensure Index First Time")
 
+	logger.SectionStart("Ensure Index Second Time (Idempotent)")
+	err = EnsureIndex(ctx, rdb, "emb_idx")
+	testutil.AssertNoError(t, err, "second ensure index should succeed (idempotent)")
+	logger.SectionEnd("Ensure Index Second Time (Idempotent)")
+
+	logger.SectionStart("Verify Index Structure")
 	res, err := rdb.Do(ctx, "FT.INFO", "emb_idx").Result()
-	if err != nil {
-		t.Fatalf("info: %v", err)
-	}
+	testutil.AssertNoError(t, err, "FT.INFO should succeed")
 	vals, err := InfoToMap(res)
-	if err != nil {
-		t.Fatalf("parse info: %v", err)
-	}
+	testutil.AssertNoError(t, err, "parsing FT.INFO should succeed")
+	logger.SectionEnd("Verify Index Structure")
+
+	logger.SectionStart("Extract and Validate Fields")
 	fields := map[string]struct{}{}
 	addField := func(v any) {
 		if parts, ok := v.([]any); ok {
@@ -161,10 +176,12 @@ func TestEnsureIndexIdempotent(t *testing.T) {
 			}
 		}
 	}
-	if _, ok := fields["text"]; !ok {
-		t.Fatalf("missing text field: %v", fields)
-	}
-	if _, ok := fields["content"]; !ok {
-		t.Fatalf("missing content field: %v", fields)
-	}
+	testutil.AssertTrue(t, len(fields) > 0, "should have some fields in index")
+	_, hasText := fields["text"]
+	testutil.AssertTrue(t, hasText, "index should have text field")
+	_, hasContent := fields["content"]
+	testutil.AssertTrue(t, hasContent, "index should have content field")
+	logger.Metric("index_fields_found", len(fields), "count")
+	logger.Success("Redis index creation and idempotency working correctly")
+	logger.SectionEnd("Extract and Validate Fields")
 }

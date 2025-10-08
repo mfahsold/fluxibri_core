@@ -14,9 +14,15 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestDownloadModelsEnvPermission(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Download Models Permission Setup")
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
@@ -24,28 +30,30 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	testhelpers.UnsetAliases(t)
 
 	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "getting repository root")
+	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
-	if err := os.Chmod(tmp, 0o777); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Chmod(tmp, 0o777)
+	testutil.AssertNoError(t, err, "setting temp directory permissions")
+
 	gocache := filepath.Join(tmp, "gocache")
-	if err := os.Mkdir(gocache, 0o777); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Mkdir(gocache, 0o777)
+	testutil.AssertNoError(t, err, "creating gocache directory")
+
 	cache := filepath.Join(tmp, "cache")
-	if err := os.Mkdir(cache, 0o555); err != nil {
-		t.Fatal(err)
-	}
+	err = os.Mkdir(cache, 0o555)
+	testutil.AssertNoError(t, err, "creating cache directory with read-only permissions")
 
 	src := filepath.Join(tmp, "src.gguf")
-	if err := os.WriteFile(src, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	err = os.WriteFile(src, []byte("x"), 0o644)
+	testutil.AssertNoError(t, err, "creating source model file")
 
+	logger.Success("Test environment setup complete")
+
+	logger.SectionEnd("Download Models Permission Setup")
+
+	logger.SectionStart("Download Models Permission Test")
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/download_models_env", "--no-dotenv", "--download")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
@@ -56,10 +64,11 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
 	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatalf("expected failure\n%s", out)
-	}
-	if !strings.Contains(string(out), "permission denied: set MODEL_CACHE to a writable directory") {
-		t.Fatalf("unexpected output: %s", out)
-	}
+	testutil.AssertError(t, err, "expected command to fail due to permissions")
+	logger.Metric("command_output", string(out), "text")
+
+	testutil.AssertTrue(t, strings.Contains(string(out), "permission denied: set MODEL_CACHE to a writable directory"), "correct permission denied message")
+	logger.Success("Permission check working correctly")
+
+	logger.SectionEnd("Download Models Permission Test")
 }

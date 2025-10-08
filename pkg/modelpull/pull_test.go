@@ -65,7 +65,7 @@ func TestModelURL(t *testing.T) {
 		logger.Metric("input_path", tt.path, "string")
 		logger.Metric("registry", tt.registry, "string")
 		logger.Metric("expected_url", tt.want, "string")
-		logger.Success(fmt.Sprintf("Test case %d passed", i+1))
+		logger.Success("Test case %d passed", i+1)
 		logger.SectionEnd(fmt.Sprintf("Test Case %d", i+1))
 	}
 	logger.SectionEnd("Test Model URL Generation")

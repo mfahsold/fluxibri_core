@@ -16,9 +16,15 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	testutil "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestSmokeRedisStartScript(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Redis Start Script Setup")
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
@@ -32,52 +38,48 @@ func TestSmokeRedisStartScript(t *testing.T) {
 	_ = exec.Command("bash", "-c", "docker ps -aq --filter name=^redis-test- | xargs -r docker rm -f").Run()
 
 	repoRoot, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "getting repository root")
+	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
 	conf := filepath.Join(tmp, "redis.conf")
 	data, err := os.ReadFile(filepath.Join(repoRoot, "redis.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(conf, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "reading redis config")
+	err = os.WriteFile(conf, data, 0o644)
+	testutil.AssertNoError(t, err, "writing redis config")
 
 	name := "redis-test-" + strings.ReplaceAll(t.Name(), "/", "-")
 	port, err := portutil.GetFreePort()
-	if err != nil {
-		t.Fatalf("get free port: %v", err)
-	}
+	testutil.AssertNoError(t, err, "getting free port")
+	logger.Metric("redis_port", port, "port")
+	logger.Metric("container_name", name, "name")
+
 	env := append(os.Environ(),
 		"REDIS_CONF="+conf,
 		"REDIS_CONTAINER_NAME="+name,
 	)
+	logger.SectionEnd("Redis Start Script Setup")
 
+	logger.SectionStart("Redis Start Script Execution")
 	cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), "scripts/start_redis_stack.sh", fmt.Sprintf("%d", port))
 	cmd.Dir = repoRoot
 	cmd.Env = env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("start_redis_stack.sh: %v\n%s", err, out)
-	}
+	out, err := cmd.CombinedOutput()
+	testutil.AssertNoError(t, err, "starting redis stack")
+
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() })
 
 	wait := exec.Command(testhelpers.EnsureTool(t, "bash"), "scripts/wait_for_redis.sh")
 	wait.Dir = repoRoot
 	wait.Env = env
-	if out, err := wait.CombinedOutput(); err != nil {
-		t.Fatalf("wait_for_redis.sh: %v\n%s", err, out)
-	}
+	out, err = wait.CombinedOutput()
+	testutil.AssertNoError(t, err, "waiting for redis")
 
 	ping := exec.Command("docker", "exec", name, "redis-cli", "ping")
-	out, err := ping.CombinedOutput()
-	if err != nil {
-		t.Fatalf("redis ping: %v\n%s", err, out)
-	}
+	out, err = ping.CombinedOutput()
+	testutil.AssertNoError(t, err, "pinging redis")
 	s := strings.TrimSpace(string(out))
-	if s != "PONG" && !strings.Contains(s, "NOAUTH") {
-		t.Fatalf("unexpected ping output: %s", out)
-	}
+	testutil.AssertTrue(t, s == "PONG" || strings.Contains(s, "NOAUTH"), "redis ping should return PONG or NOAUTH")
+	logger.Success("Redis start script test completed successfully")
+	logger.SectionEnd("Redis Start Script Execution")
 }

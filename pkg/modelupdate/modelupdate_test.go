@@ -11,10 +11,16 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 )
 
 func TestLoadEnv(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Save Original Viper State")
 	// Save and restore viper state
 	origSmallRepo := viper.GetString("SMALL_MODEL_REPO")
 	origSmallPath := viper.GetString("SMALL_MODEL_PATH")
@@ -42,7 +48,9 @@ func TestLoadEnv(t *testing.T) {
 		viper.Set("ONNX_MODEL_PATH", origOnnxPath)
 		viper.Set("ONNX_MODEL_SHA256", origOnnxSHA)
 	}()
+	logger.SectionEnd("Save Original Viper State")
 
+	logger.SectionStart("Configure Test Environment")
 	viper.Set("SMALL_MODEL_REPO", "repo1")
 	viper.Set("SMALL_MODEL_PATH", "/tmp/m1")
 	viper.Set("SMALL_MODEL_SHA256", "abc")
@@ -55,43 +63,68 @@ func TestLoadEnv(t *testing.T) {
 	viper.Set("ONNX_MODEL_REPO", "")
 	viper.Set("ONNX_MODEL_PATH", "")
 	viper.Set("ONNX_MODEL_SHA256", "")
+	logger.SectionEnd("Configure Test Environment")
 
+	logger.SectionStart("Load Models from Environment")
 	models, err := Load()
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if len(models) != 1 {
-		t.Fatalf("expected 1 model, got %d", len(models))
-	}
+	testutil.AssertNoError(t, err, "loading models should succeed")
+	testutil.AssertLen(t, models, 1, "should load exactly one model")
+	logger.Metric("models_loaded", len(models), "count")
+	logger.SectionEnd("Load Models from Environment")
+
+	logger.SectionStart("Validate Loaded Model")
 	expectedSrc := "repo1/resolve/main/m1"
-	if models[0].Name != "small" || models[0].Src != expectedSrc || models[0].Path != "/tmp/m1" || models[0].SHA256 != "abc" {
-		t.Fatalf("unexpected model %+v", models[0])
-	}
+	model := models[0]
+	testutil.AssertEqual(t, model.Name, "small", "model name should be 'small'")
+	testutil.AssertEqual(t, model.Src, expectedSrc, "model source should match expected")
+	testutil.AssertEqual(t, model.Path, "/tmp/m1", "model path should match")
+	testutil.AssertEqual(t, model.SHA256, "abc", "model SHA256 should match")
+	logger.Success("Environment-based model loading working correctly")
+	logger.SectionEnd("Validate Loaded Model")
 }
 
 func TestLoadYAML(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create Test YAML File")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "models.yaml")
 	data := []byte("- name: test\n  src: r\n  path: /tmp/x\n  sha256: deadbeef")
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
+	err := os.WriteFile(path, data, 0644)
+	testutil.AssertNoError(t, err, "should write test YAML file")
+	logger.SectionEnd("Create Test YAML File")
 
+	logger.SectionStart("Configure Viper for YAML File")
 	// Save and restore viper state
 	origModelsFile := viper.GetString("MODELS_FILE")
-	defer viper.Set("MODELS_FILE", origModelsFile)
+	defer func() { viper.Set("MODELS_FILE", origModelsFile) }()
 
 	viper.Set("MODELS_FILE", path)
+	logger.SectionEnd("Configure Viper for YAML File")
+
+	logger.SectionStart("Load Models from YAML")
 	models, err := Load()
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if len(models) != 1 || models[0].Name != "test" || models[0].SHA256 != "deadbeef" {
-		t.Fatalf("unexpected models %+v", models)
-	}
+	testutil.AssertNoError(t, err, "loading models from YAML should succeed")
+	testutil.AssertLen(t, models, 1, "should load exactly one model from YAML")
+	logger.Metric("yaml_models_loaded", len(models), "count")
+	logger.SectionEnd("Load Models from YAML")
+
+	logger.SectionStart("Validate YAML Model")
+	model := models[0]
+	testutil.AssertEqual(t, model.Name, "test", "YAML model name should be 'test'")
+	testutil.AssertEqual(t, model.SHA256, "deadbeef", "YAML model SHA256 should match")
+	logger.Success("YAML-based model loading working correctly")
+	logger.SectionEnd("Validate YAML Model")
 }
 
 func TestNormalizeSource(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Define Normalization Test Cases")
 	tests := []struct {
 		name string
 		repo string
@@ -107,32 +140,48 @@ func TestNormalizeSource(t *testing.T) {
 		{"phi3_basic", "microsoft/Phi-3-mini-4k-instruct-onnx", "/tmp/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"},
 		{"phi3_resolve_prefix", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32", "/tmp/phi-3-mini-4k-instruct/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx", "microsoft/Phi-3-mini-4k-instruct-onnx/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32/phi3-mini-4k-instruct-cpu-int4-rtn-block-32.onnx"},
 	}
+	logger.Metric("test_cases", len(tests), "count")
+	logger.SectionEnd("Define Normalization Test Cases")
+
+	logger.SectionStart("Run Normalization Tests")
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got := NormalizeSource(tc.repo, tc.path)
-			if got != tc.want {
-				t.Fatalf("NormalizeSource(%q,%q)=%q want %q", tc.repo, tc.path, got, tc.want)
-			}
+			testutil.AssertEqual(t, got, tc.want, "NormalizeSource(%q,%q) should match expected", tc.repo, tc.path)
 		})
 	}
+	logger.Success("Source normalization working correctly for all test cases")
+	logger.SectionEnd("Run Normalization Tests")
 }
 
 func TestUpdateAll(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Files and Server")
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "m.gguf")
 	srcFile := filepath.Join(dir, "src.gguf")
-	if err := os.WriteFile(srcFile, []byte("hello"), 0644); err != nil {
-		t.Fatalf("write src: %v", err)
-	}
+	err := os.WriteFile(srcFile, []byte("hello"), 0644)
+	testutil.AssertNoError(t, err, "should write source file")
 	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
 	defer srv.Close()
+	logger.SectionEnd("Setup Test Files and Server")
+
+	logger.SectionStart("Create Model Configuration")
 	m := Model{Src: srv.URL + "/src.gguf", Path: modelPath, SHA256: ""}
+	logger.SectionEnd("Create Model Configuration")
+
+	logger.SectionStart("Update All Models")
 	st := UpdateAll([]Model{m}, "", false)[modelPath]
-	if st.Error != "" {
-		t.Fatalf("unexpected error: %v", st.Error)
-	}
+	testutil.AssertEqual(t, st.Error, "", "model update should succeed without error")
+	logger.SectionEnd("Update All Models")
+
+	logger.SectionStart("Verify File Content")
 	data, err := os.ReadFile(modelPath)
-	if err != nil || string(data) != "hello" {
-		t.Fatalf("file not updated: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should read updated model file")
+	testutil.AssertEqual(t, string(data), "hello", "model file should contain expected content")
+	logger.Success("Model update and file download working correctly")
+	logger.SectionEnd("Verify File Content")
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
-	"github.com/stretchr/testify/require"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type archiveMock struct {
@@ -24,13 +24,24 @@ func (a archiveMock) Search(context.Context, string, int) ([]webresearch.Documen
 }
 
 func TestMultiArchiveSearchFallback(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup multi-archive with fallback")
 	primary := archiveMock{}
 	secondary := archiveMock{docs: []webresearch.Document{{Title: "fallback"}}}
 	multi := NewMultiArchive(primary, secondary)
-	require.NotNil(t, multi)
+	testutil.AssertNotNil(t, multi, "multi-archive created")
+	logger.Success("Multi-archive setup complete")
+	logger.SectionEnd("Setup multi-archive with fallback")
 
+	logger.SectionStart("Test search fallback behavior")
 	docs, err := multi.Search(context.Background(), "query", 5)
-	require.NoError(t, err)
-	require.Len(t, docs, 1)
-	require.Equal(t, "fallback", docs[0].Title)
+	testutil.AssertNoError(t, err, "search operation")
+	testutil.AssertEqual(t, 1, len(docs), "document count")
+	testutil.AssertEqual(t, "fallback", docs[0].Title, "fallback document title")
+	logger.Metric("documents_returned", len(docs), "count")
+	logger.Success("Fallback search behavior validated")
+	logger.SectionEnd("Test search fallback behavior")
 }

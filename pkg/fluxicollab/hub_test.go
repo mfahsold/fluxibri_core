@@ -4,28 +4,43 @@
 
 package fluxicollab
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+)
 
 func TestHubBroadcast(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create Hub and Subscribers")
 	h := NewHub()
 	c1, cancel1 := h.Subscribe("a")
 	c2, _ := h.Subscribe("b")
-	if n := h.Subscribers(); n != 2 {
-		t.Fatalf("expected 2 subs, got %d", n)
-	}
+	subscribers := h.Subscribers()
+	testutil.AssertEqual(t, subscribers, 2, "should have 2 subscribers initially")
+	logger.SectionEnd("Create Hub and Subscribers")
+
+	logger.SectionStart("Test Broadcast to All Subscribers")
 	h.Broadcast("hi")
-	if msg := <-c1; msg != "hi" {
-		t.Fatalf("unexpected message %q", msg)
-	}
-	if msg := <-c2; msg != "hi" {
-		t.Fatalf("unexpected message %q", msg)
-	}
+	msg1 := <-c1
+	testutil.AssertEqual(t, msg1, "hi", "first subscriber should receive broadcast message")
+	msg2 := <-c2
+	testutil.AssertEqual(t, msg2, "hi", "second subscriber should receive broadcast message")
+	logger.SectionEnd("Test Broadcast to All Subscribers")
+
+	logger.SectionStart("Test Subscriber Cancellation")
 	cancel1()
-	if n := h.Subscribers(); n != 1 {
-		t.Fatalf("expected 1 sub, got %d", n)
-	}
+	subscribers = h.Subscribers()
+	testutil.AssertEqual(t, subscribers, 1, "should have 1 subscriber after cancellation")
+	logger.SectionEnd("Test Subscriber Cancellation")
+
+	logger.SectionStart("Test Broadcast After Cancellation")
 	h.Broadcast("bye")
-	if msg := <-c2; msg != "bye" {
-		t.Fatalf("unexpected message %q", msg)
-	}
+	msg2 = <-c2
+	testutil.AssertEqual(t, msg2, "bye", "remaining subscriber should receive broadcast message")
+	logger.Success("Hub broadcasting and subscription management working correctly")
+	logger.SectionEnd("Test Broadcast After Cancellation")
 }

@@ -6,22 +6,42 @@
 
 package memvid
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+)
 
 func TestHNSWDistanceMetric(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Create HNSW Metrics")
 	hL2 := newHNSWMetric(2, "L2")
 	hCos := newHNSWMetric(2, "COSINE")
+	logger.Metric("vector_dimension", 2, "dimensions")
+	logger.SectionEnd("Create HNSW Metrics")
 
+	logger.SectionStart("Add Test Vectors")
 	hL2.Add(0, []float64{50, 0})
 	hL2.Add(1, []float64{0, 1})
 	hCos.Add(0, []float64{50, 0})
 	hCos.Add(1, []float64{0, 1})
+	logger.Metric("vectors_added", 2, "per_metric")
+	logger.SectionEnd("Add Test Vectors")
 
+	logger.SectionStart("Test L2 Distance Search")
 	q := []float64{5, 0}
-	if id := hL2.Search(q, 1)[0]; id != 1 {
-		t.Fatalf("L2 expected doc 1 got %d", id)
-	}
-	if id := hCos.Search(q, 1)[0]; id != 0 {
-		t.Fatalf("COSINE expected doc 0 got %d", id)
-	}
+	l2Result := hL2.Search(q, 1)[0]
+	testutil.AssertEqual(t, l2Result, 1, "L2 distance should return closest vector ID")
+	logger.Metric("l2_search_result", l2Result, "vector_id")
+	logger.SectionEnd("Test L2 Distance Search")
+
+	logger.SectionStart("Test Cosine Distance Search")
+	cosResult := hCos.Search(q, 1)[0]
+	testutil.AssertEqual(t, cosResult, 0, "cosine distance should return closest vector ID")
+	logger.Metric("cosine_search_result", cosResult, "vector_id")
+	logger.Success("HNSW distance metrics working correctly")
+	logger.SectionEnd("Test Cosine Distance Search")
 }

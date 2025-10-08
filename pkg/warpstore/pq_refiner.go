@@ -114,3 +114,32 @@ func (pr *pqRefiner) applyRotation(vec []float32) []float32 {
 	}
 	return rotated
 }
+
+func (pr *pqRefiner) Encode(vec []float32) ([]uint8, error) {
+	if pr == nil {
+		return nil, fmt.Errorf("warpstore: nil pq refiner")
+	}
+	if len(vec) < pr.dims {
+		return nil, fmt.Errorf("warpstore: vector dims %d < %d", len(vec), pr.dims)
+	}
+	if pr.k > 256 {
+		return nil, fmt.Errorf("warpstore: pq centroid count %d exceeds uint8 capacity", pr.k)
+	}
+	tables, err := pr.distanceTables(vec)
+	if err != nil {
+		return nil, err
+	}
+	codes := make([]uint8, pr.m)
+	for i := 0; i < pr.m; i++ {
+		minIdx := 0
+		minVal := tables[i][0]
+		for j := 1; j < pr.k; j++ {
+			if tables[i][j] < minVal {
+				minVal = tables[i][j]
+				minIdx = j
+			}
+		}
+		codes[i] = uint8(minIdx)
+	}
+	return codes, nil
+}

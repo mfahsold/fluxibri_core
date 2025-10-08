@@ -9,27 +9,37 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestRunEnvInfo(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Run Env Info Test Setup")
 	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("pipe: %v", err)
-	}
+	testutil.AssertNoError(t, err, "creating pipe for stdout capture")
 	defer r.Close()
+
 	old := os.Stdout
 	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = old })
 	defer w.Close()
 
+	logger.SectionEnd("Run Env Info Test Setup")
+
+	logger.SectionStart("Run Env Info Execution")
 	runEnvInfo(nil, nil)
 	w.Close()
 	outBytes, _ := io.ReadAll(r)
 	out := string(outBytes)
-	if !strings.Contains(out, "go version") {
-		t.Fatalf("missing go version: %q", out)
-	}
-	if !strings.Contains(out, "os release") {
-		t.Fatalf("missing os release: %q", out)
-	}
+	logger.Metric("envinfo_output", out, "text")
+
+	testutil.AssertTrue(t, strings.Contains(out, "go version"), "output should contain go version")
+	testutil.AssertTrue(t, strings.Contains(out, "os release"), "output should contain os release")
+	logger.Success("Environment info contains expected information")
+
+	logger.SectionEnd("Run Env Info Execution")
 }
