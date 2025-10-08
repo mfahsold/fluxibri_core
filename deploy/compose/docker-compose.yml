@@ -440,7 +440,7 @@ services:
         - -tls-ca-cert=/app/certs/ca.crt
         - -tls-client-cert=/app/certs/worker.crt
         - -tls-client-key=/app/certs/worker.key
-        - -tls_server_name=retriever
+        - -tls-server-name=retriever
       interval: 10s
       timeout: 5s
       retries: 5
@@ -475,7 +475,7 @@ services:
         - -tls-ca-cert=/app/certs/ca.crt
         - -tls-client-cert=/app/certs/worker.crt
         - -tls-client-key=/app/certs/worker.key
-        - -tls_server_name=latentreasoner
+        - -tls-server-name=latentreasoner
       interval: 10s
       timeout: 5s
       retries: 5
