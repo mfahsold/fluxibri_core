@@ -25,6 +25,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -43,9 +44,7 @@ func startScheduler(t *testing.T) (addr string, cleanup func()) {
 	t.Setenv("REDIS_PORT", mr.Port())
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("retriever listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should listen for retriever")
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, stubRetriever{})
 	go rSrv.Serve(rLis)
@@ -56,15 +55,11 @@ func startScheduler(t *testing.T) (addr string, cleanup func()) {
 	config.Load()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should listen for orchestrator")
 	gSrv := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
 	srv, err := NewServer(nrSvc.Registry(), nil)
-	if err != nil {
-		t.Fatalf("NewServer: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should create new server")
 	pb.RegisterLLMServiceServer(gSrv, srv)
 	pb.RegisterNodeRegistryServer(gSrv, nrSvc)
 	go gSrv.Serve(lis)
@@ -82,6 +77,11 @@ func startScheduler(t *testing.T) (addr string, cleanup func()) {
 }
 
 func TestSchedulerStreamIntegration(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Scheduler")
 	addr, cleanup := startScheduler(t)
 	defer cleanup()
 
@@ -89,26 +89,27 @@ func TestSchedulerStreamIntegration(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_HOST", host)
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("PROM_PORT", "0")
+	logger.SectionEnd("Setup Scheduler")
 
+	logger.SectionStart("Load Test Model")
 	_, file, _, _ := runtime.Caller(0)
 	repoRoot := filepath.Dir(filepath.Dir(file))
 	b64Path := filepath.Join(repoRoot, "tests", "onnx_data", "trivial.onnx.b64")
 	data, err := os.ReadFile(b64Path)
-	if err != nil {
-		t.Fatalf("read model: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should read model file")
+
 	raw, err := base64.StdEncoding.DecodeString(string(data))
-	if err != nil {
-		t.Fatalf("decode model: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should decode model data")
+
 	modelPath := filepath.Join(t.TempDir(), "trivial.onnx")
-	if err := os.WriteFile(modelPath, raw, 0o644); err != nil {
-		t.Fatalf("write model: %v", err)
-	}
+	err = os.WriteFile(modelPath, raw, 0o644)
+	testutil.AssertNoError(t, err, "should write model file")
 
 	t.Setenv("SMALL_MODEL_PATH", modelPath)
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
+	logger.SectionEnd("Load Test Model")
 
+	logger.SectionStart("Start Worker")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ready := make(chan struct{})
@@ -121,39 +122,36 @@ func TestSchedulerStreamIntegration(t *testing.T) {
 			DefaultQueue: "jobs.small",
 		}
 		if err := simpleworker.Run(ctx, opt, ready); err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("worker: %v", err)
+			logger.Error("Worker failed: %v", err)
 		}
 	}()
 
 	<-ready
+	logger.SectionEnd("Start Worker")
 
+	logger.SectionStart("Test Streaming Generation")
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should dial orchestrator")
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
 
 	stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hello world"})
-	if err != nil {
-		t.Fatalf("generate stream: %v", err)
-	}
+	testutil.AssertNoError(t, err, "should create generate stream")
+
 	var tokens []string
 	for {
 		resp, err := stream.Recv()
 		if err == io.EOF {
 			break
 		}
-		if err != nil {
-			t.Fatalf("recv: %v", err)
-		}
+		testutil.AssertNoError(t, err, "should receive stream response")
 		tokens = append(tokens, resp.GetOutputText())
 		if resp.GetEos() {
 			break
 		}
 	}
 	want := []string{"hello ", "world ", ""}
-	if !reflect.DeepEqual(tokens, want) {
-		t.Fatalf("unexpected tokens %q", tokens)
-	}
+	testutil.AssertEqual(t, want, tokens, "tokens should match expected sequence")
+	logger.Success("Streaming generation test completed successfully")
+	logger.SectionEnd("Test Streaming Generation")
 }

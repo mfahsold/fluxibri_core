@@ -15,7 +15,8 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	"github.com/mfahsold/fluxibri_core/tests/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type embedRequest struct {
@@ -36,34 +37,39 @@ func fakeEmbeddingFor(text string) []float32 {
 }
 
 func TestWarpContextBuilderEndToEnd(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Data")
 	docsDir := t.TempDir()
 	sample := "Immanuel Kant described the categorical imperative and laid the groundwork for modern ethics."
 	if err := os.WriteFile(filepath.Join(docsDir, "kant.txt"), []byte(sample), 0o644); err != nil {
-		t.Fatalf("write sample doc: %v", err)
+		testutil.AssertNoError(t, err, "write sample document")
 	}
 
 	persistPath := filepath.Join(docsDir, "index.json")
 	warpPath := filepath.Join(docsDir, "index.warp.gob")
+	logger.SectionEnd("Setup Test Data")
 
+	logger.SectionStart("Setup Mock Embedding Server")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("unexpected method: %s", r.Method)
-		}
-		if r.URL.Path != "/embed" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
+		testutil.AssertEqual(t, http.MethodPost, r.Method, "HTTP method should be POST")
+		testutil.AssertEqual(t, "/embed", r.URL.Path, "request path should be /embed")
 		defer r.Body.Close()
 		var req embedRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode request: %v", err)
+			testutil.AssertNoError(t, err, "decode embedding request")
 		}
 		resp := embedResponse{Vector: fakeEmbeddingFor(req.Text)}
 		if err := json.NewEncoder(w).Encode(resp); err != nil {
-			t.Fatalf("encode response: %v", err)
+			testutil.AssertNoError(t, err, "encode embedding response")
 		}
 	}))
 	defer srv.Close()
+	logger.SectionEnd("Setup Mock Embedding Server")
 
+	logger.SectionStart("Configure Environment")
 	t.Setenv("PHI_MINI_ENDPOINT", srv.URL)
 	t.Setenv("CTX_DOC_DIR", docsDir)
 	t.Setenv("CTX_PERSIST_PATH", persistPath)
@@ -72,43 +78,39 @@ func TestWarpContextBuilderEndToEnd(t *testing.T) {
 	t.Setenv("WARP_DISABLE_MEMVID", "1")
 	t.Setenv("WARP_WARM_CACHE", "1")
 	t.Setenv("WARP_PATH", warpPath)
+	logger.SectionEnd("Configure Environment")
 
+	logger.SectionStart("Run Context Builder")
 	goBin := testhelpers.EnsureTool(t, "go")
 	cmd := exec.Command(goBin, "run", "./cmd/context_builder")
 	output, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("context builder run: %v\n%s", err, string(output))
-	}
+	testutil.AssertNoError(t, err, "run context builder command, output: %s", string(output))
+	logger.SectionEnd("Run Context Builder")
 
+	logger.SectionStart("Load and Query WARP Store")
 	store, err := warpstore.Load(warpPath)
-	if err != nil {
-		t.Fatalf("load warp store: %v", err)
-	}
+	testutil.AssertNoError(t, err, "load WARP store from built index")
 
 	queryVec := fakeEmbeddingFor("Kant ethics")
 	ids, err := store.Query(queryVec, 1)
-	if err != nil {
-		t.Fatalf("warp query: %v", err)
-	}
-	if len(ids) == 0 {
-		t.Fatalf("warp query returned no candidates")
-	}
+	testutil.AssertNoError(t, err, "query WARP store")
+	testutil.AssertTrue(t, len(ids) > 0, "WARP query should return at least one candidate")
+	logger.SectionEnd("Load and Query WARP Store")
 
+	logger.SectionStart("Validate Results")
 	indexBytes, err := os.ReadFile(persistPath)
-	if err != nil {
-		t.Fatalf("read index: %v", err)
-	}
+	testutil.AssertNoError(t, err, "read persisted index file")
+
 	var index struct {
 		Docs []string `json:"docs"`
 	}
 	if err := json.Unmarshal(indexBytes, &index); err != nil {
-		t.Fatalf("decode index: %v", err)
+		testutil.AssertNoError(t, err, "decode index JSON")
 	}
-	if ids[0] < 0 || ids[0] >= len(index.Docs) {
-		t.Fatalf("invalid snippet id %d (total %d)", ids[0], len(index.Docs))
-	}
+	testutil.AssertTrue(t, ids[0] >= 0 && ids[0] < len(index.Docs), "snippet ID %d should be valid (total docs: %d)", ids[0], len(index.Docs))
+
 	snippet := index.Docs[ids[0]]
-	if !strings.Contains(strings.ToLower(snippet), "kant") {
-		t.Fatalf("expected snippet to reference Kant, got: %q", snippet)
-	}
+	testutil.AssertTrue(t, strings.Contains(strings.ToLower(snippet), "kant"), "retrieved snippet should reference Kant, got: %q", snippet)
+	logger.Success("WARP context builder end-to-end test completed successfully")
+	logger.SectionEnd("Validate Results")
 }

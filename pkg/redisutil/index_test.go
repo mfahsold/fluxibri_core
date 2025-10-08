@@ -32,9 +32,7 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	}
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	testutil.AssertNoError(t, err, "listen on TCP")
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
 

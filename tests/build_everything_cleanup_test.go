@@ -13,19 +13,25 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestBuildEverythingCleanup(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Phase")
 	tmpDir := t.TempDir()
 	logFile := filepath.Join(tmpDir, "docker.log")
 	dockerPath := filepath.Join(tmpDir, "docker")
 	if err := os.WriteFile(dockerPath, []byte("#!/usr/bin/env bash\necho \"$@\" >> \""+logFile+"\"\n"), 0o755); err != nil {
-		t.Fatalf("write docker stub: %v", err)
+		testutil.AssertNoError(t, err, "write docker stub script")
 	}
 
 	stub := func(name, content string) {
 		if err := os.WriteFile(filepath.Join(tmpDir, name), []byte(content), 0o755); err != nil {
-			t.Fatalf("stub %s: %v", name, err)
+			testutil.AssertNoError(t, err, "stub %s tool", name)
 		}
 	}
 	realMktemp := testhelpers.EnsureTool(t, "mktemp")
@@ -34,7 +40,9 @@ func TestBuildEverythingCleanup(t *testing.T) {
 	stub("mktemp", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realMktemp))
 	stub("rm", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realRm))
 	stub("bash", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realBash))
+	logger.SectionEnd("Setup Phase")
 
+	logger.SectionStart("Execute Cleanup Test")
 	script := `cleanup(){
   [[ ${REGISTRY_STARTED:-0} -eq 1 ]] && docker rm -f flux-registry >/dev/null || true
 }
@@ -51,13 +59,12 @@ exit 1
 	out, _ := cmd.CombinedOutput()
 	conf := strings.TrimSpace(string(out))
 	if _, err := os.Stat(conf); !os.IsNotExist(err) {
-		t.Errorf("config file not removed: %v", err)
+		testutil.AssertTrue(t, os.IsNotExist(err), "config file should be removed by cleanup, but stat error: %v", err)
 	}
 	data, err := os.ReadFile(logFile)
-	if err != nil {
-		t.Fatalf("read log: %v", err)
-	}
-	if !strings.Contains(string(data), "rm -f flux-registry") {
-		t.Errorf("cleanup not executed, log: %s", data)
-	}
+	testutil.AssertNoError(t, err, "read docker command log")
+
+	testutil.AssertTrue(t, strings.Contains(string(data), "rm -f flux-registry"), "cleanup should execute docker rm command, log: %s", data)
+	logger.Success("Build cleanup test completed successfully")
+	logger.SectionEnd("Execute Cleanup Test")
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type modelSpec struct {
@@ -62,18 +63,21 @@ func startModelSync(specs []modelSpec, registry string, interval time.Duration) 
 func digest(t *testing.T, path string) string {
 	t.Helper()
 	f, err := os.Open(path)
-	if err != nil {
-		t.Fatalf("open %s: %v", path, err)
-	}
+	testutil.AssertNoError(t, err, "open file for digest calculation: %s", path)
 	defer f.Close()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		t.Fatalf("hash %s: %v", path, err)
+		testutil.AssertNoError(t, err, "calculate SHA256 hash for file: %s", path)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 func TestModelSyncLoop(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Server")
 	data := []byte("alpha")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write(data)
@@ -83,16 +87,23 @@ func TestModelSyncLoop(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "m.gguf")
 	specs := []modelSpec{{name: "test", repo: srv.URL, path: dest}}
+	logger.SectionEnd("Setup Test Server")
 
+	logger.SectionStart("Start Model Sync")
 	cancel := startModelSync(specs, "", 20*time.Millisecond)
 	defer cancel()
+	logger.SectionEnd("Start Model Sync")
 
+	logger.SectionStart("Wait for First Sync")
 	waitForMetric(t, metrics.ModelSyncs.WithLabelValues("test"), 1, time.Second)
 	first := digest(t, dest)
+	logger.SectionEnd("Wait for First Sync")
 
+	logger.SectionStart("Update Model and Wait for Sync")
 	data = []byte("beta")
 	waitForMetric(t, metrics.ModelSyncs.WithLabelValues("test"), 2, time.Second)
-	if d := digest(t, dest); d == first {
-		t.Fatalf("digest not updated")
-	}
+	second := digest(t, dest)
+	testutil.AssertTrue(t, second != first, "model digest should be updated after sync")
+	logger.Success("Model sync loop test completed successfully")
+	logger.SectionEnd("Update Model and Wait for Sync")
 }

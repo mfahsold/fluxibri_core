@@ -79,7 +79,7 @@ func TestWakeWatcherFile(t *testing.T) {
 		logger.Metric("timestamp_delta", delta, "duration")
 		logger.Success("Wake event received and validated")
 	case <-time.After(500 * time.Millisecond):
-		t.Fatalf("timeout waiting for wake event")
+		testutil.AssertTrue(t, false, "should receive wake event within timeout")
 	}
 	logger.SectionEnd("Wait for Wake Event")
 

@@ -1,4 +1,1 @@
-n1:
-    cores: 4
-    has_gpu: true
-    memory_gb: 8
+{}

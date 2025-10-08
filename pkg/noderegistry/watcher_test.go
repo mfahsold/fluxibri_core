@@ -60,7 +60,7 @@ func TestWatcherReflectsFileChanges(t *testing.T) {
 			break
 		}
 		if time.Now().After(wait) {
-			t.Fatalf("timeout waiting for nodes update, got %v", list)
+			testutil.AssertTrue(t, false, "should receive nodes update within timeout")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -81,7 +81,7 @@ func TestWatcherReflectsFileChanges(t *testing.T) {
 			break
 		}
 		if time.Now().After(wait) {
-			t.Fatalf("timeout waiting for hardware update, got %v", info)
+			testutil.AssertTrue(t, false, "should receive hardware update within timeout")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

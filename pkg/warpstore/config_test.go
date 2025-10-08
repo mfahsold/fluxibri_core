@@ -8,130 +8,83 @@ import (
 	"math"
 	"testing"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 )
 
 func TestDefaultConfig(t *testing.T) {
-	cfg := DefaultConfig()
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
 
-	if cfg.CandidateMultiplier != 5 {
-		t.Errorf("Expected CandidateMultiplier=5, got %d", cfg.CandidateMultiplier)
-	}
-	if cfg.TauFloor != 0.12 {
-		t.Errorf("Expected TauFloor=0.12, got %.2f", cfg.TauFloor)
-	}
-	if cfg.CbCrCacheSize != 10000 {
-		t.Errorf("Expected CbCrCacheSize=10000, got %d", cfg.CbCrCacheSize)
-	}
-	if cfg.LogLevel != "INFO" {
-		t.Errorf("Expected LogLevel=INFO, got %s", cfg.LogLevel)
-	}
-	if cfg.YIndexMaxErr != defaultYIndexMaxError {
-		t.Errorf("Expected YIndexMaxErr=%d, got %d", defaultYIndexMaxError, cfg.YIndexMaxErr)
-	}
-	if cfg.YIndexWindow != defaultYIndexWindow {
-		t.Errorf("Expected YIndexWindow=%d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
-	}
-	if cfg.PQEnabled {
-		t.Errorf("Expected PQEnabled=false by default")
-	}
-	if cfg.PQSubspaces != 16 {
-		t.Errorf("Expected PQSubspaces=16, got %d", cfg.PQSubspaces)
-	}
-	if cfg.PQCentroids != 256 {
-		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
-	}
-	if cfg.PQUseRotation {
-		t.Errorf("Expected PQUseRotation=false by default")
-	}
-	if cfg.PQAutoThreshold != 100000 {
-		t.Errorf("Expected PQAutoThreshold=100000, got %d", cfg.PQAutoThreshold)
-	}
-	if cfg.QuantizeMode != "" {
-		t.Errorf("Expected QuantizeMode to default to auto (empty), got %q", cfg.QuantizeMode)
-	}
-	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
-		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)
-	}
+	logger.SectionStart("Load Default Configuration")
+	cfg := DefaultConfig()
+	logger.Success("Default configuration loaded")
+	logger.SectionEnd("Load Default Configuration")
+
+	logger.SectionStart("Validate Default Values")
+	testutil.AssertEqual(t, 5, cfg.CandidateMultiplier, "CandidateMultiplier should default to 5")
+	testutil.AssertEqual(t, 0.12, cfg.TauFloor, "TauFloor should default to 0.12")
+	testutil.AssertEqual(t, 10000, cfg.CbCrCacheSize, "CbCrCacheSize should default to 10000")
+	testutil.AssertEqual(t, "INFO", cfg.LogLevel, "LogLevel should default to INFO")
+	testutil.AssertEqual(t, defaultYIndexMaxError, cfg.YIndexMaxErr, "YIndexMaxErr should match default")
+	testutil.AssertEqual(t, defaultYIndexWindow, cfg.YIndexWindow, "YIndexWindow should match default")
+	testutil.AssertFalse(t, cfg.PQEnabled, "PQEnabled should default to false")
+	testutil.AssertEqual(t, 16, cfg.PQSubspaces, "PQSubspaces should default to 16")
+	testutil.AssertEqual(t, 256, cfg.PQCentroids, "PQCentroids should default to 256")
+	testutil.AssertFalse(t, cfg.PQUseRotation, "PQUseRotation should default to false")
+	testutil.AssertEqual(t, 100000, cfg.PQAutoThreshold, "PQAutoThreshold should default to 100000")
+	testutil.AssertEqual(t, "", cfg.QuantizeMode, "QuantizeMode should default to empty (auto)")
+	testutil.AssertTrue(t, math.Abs(cfg.ANNRecallTarget-0.95) < 1e-6, "ANNRecallTarget should default to 0.95")
+	logger.Success("All default configuration values validated")
+	logger.SectionEnd("Validate Default Values")
 }
 
 func TestLoadConfig_Defaults(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Reset and Load Configuration")
 	resetWarpConfig(t)
-
 	cfg := LoadConfig()
+	logger.Success("Configuration loaded with defaults")
+	logger.SectionEnd("Reset and Load Configuration")
 
-	if cfg.CandidateMultiplier != 5 {
-		t.Errorf("Expected default CandidateMultiplier=5, got %d", cfg.CandidateMultiplier)
-	}
-	if cfg.RefinerMode != "ycbr" {
-		t.Errorf("Expected default RefinerMode=ycbr, got %s", cfg.RefinerMode)
-	}
-	if cfg.ForceCPUDecode {
-		t.Errorf("Expected ForceCPUDecode to default to false")
-	}
-	if cfg.YIndexMode != "" {
-		t.Errorf("Expected YIndexMode empty, got %s", cfg.YIndexMode)
-	}
-	if cfg.YIndexMaxErr != defaultYIndexMaxError {
-		t.Errorf("Expected YIndexMaxErr default %d, got %d", defaultYIndexMaxError, cfg.YIndexMaxErr)
-	}
-	if cfg.YIndexWindow != defaultYIndexWindow {
-		t.Errorf("Expected YIndexWindow default %d, got %d", defaultYIndexWindow, cfg.YIndexWindow)
-	}
-	if cfg.GPUMaxInFlight != 4 {
-		t.Errorf("Expected GPUMaxInFlight=4, got %d", cfg.GPUMaxInFlight)
-	}
-	if cfg.GPUScratchMB != 1024 {
-		t.Errorf("Expected GPUScratchMB=1024, got %d", cfg.GPUScratchMB)
-	}
-	if cfg.GPUScratchPerOpMB != 0 {
-		t.Errorf("Expected GPUScratchPerOpMB=0, got %d", cfg.GPUScratchPerOpMB)
-	}
-	if cfg.IVFClusterAlertPct != 0.05 {
-		t.Errorf("Expected IVFClusterAlertPct=0.05, got %.2f", cfg.IVFClusterAlertPct)
-	}
-	if cfg.IVFClusterAlertTop != 3 {
-		t.Errorf("Expected IVFClusterAlertTop=3, got %d", cfg.IVFClusterAlertTop)
-	}
-	if cfg.GraphFrontendMode != "disabled" {
-		t.Errorf("Expected GraphFrontendMode=disabled, got %s", cfg.GraphFrontendMode)
-	}
-	if cfg.GraphHNSWM != 16 {
-		t.Errorf("Expected GraphHNSWM=16, got %d", cfg.GraphHNSWM)
-	}
-	if cfg.GraphHNSWEfConstruction != 200 {
-		t.Errorf("Expected GraphHNSWEfConstruction=200, got %d", cfg.GraphHNSWEfConstruction)
-	}
-	if cfg.GraphHNSWEfSearch != 64 {
-		t.Errorf("Expected GraphHNSWEfSearch=64, got %d", cfg.GraphHNSWEfSearch)
-	}
-	if cfg.GraphHNSWSeed != 0 {
-		t.Errorf("Expected GraphHNSWSeed=0, got %d", cfg.GraphHNSWSeed)
-	}
-	if cfg.PQEnabled {
-		t.Errorf("Expected PQEnabled=false by default")
-	}
-	if cfg.PQSubspaces != 16 {
-		t.Errorf("Expected PQSubspaces=16, got %d", cfg.PQSubspaces)
-	}
-	if cfg.PQCentroids != 256 {
-		t.Errorf("Expected PQCentroids=256, got %d", cfg.PQCentroids)
-	}
-	if cfg.PQUseRotation {
-		t.Errorf("Expected PQUseRotation=false by default")
-	}
-	if cfg.PQAutoThreshold != 100000 {
-		t.Errorf("Expected PQAutoThreshold=100000, got %d", cfg.PQAutoThreshold)
-	}
-	if cfg.QuantizeMode != "" {
-		t.Errorf("Expected QuantizeMode to default to auto (empty), got %q", cfg.QuantizeMode)
-	}
-	if math.Abs(cfg.ANNRecallTarget-0.95) > 1e-6 {
-		t.Errorf("Expected ANNRecallTarget=0.95, got %.2f", cfg.ANNRecallTarget)
-	}
+	logger.SectionStart("Validate Default Configuration Values")
+	testutil.AssertEqual(t, 5, cfg.CandidateMultiplier, "CandidateMultiplier should default to 5")
+	testutil.AssertEqual(t, "ycbr", cfg.RefinerMode, "RefinerMode should default to ycbr")
+	testutil.AssertFalse(t, cfg.ForceCPUDecode, "ForceCPUDecode should default to false")
+	testutil.AssertEqual(t, "", cfg.YIndexMode, "YIndexMode should default to empty")
+	testutil.AssertEqual(t, defaultYIndexMaxError, cfg.YIndexMaxErr, "YIndexMaxErr should match default")
+	testutil.AssertEqual(t, defaultYIndexWindow, cfg.YIndexWindow, "YIndexWindow should match default")
+	testutil.AssertEqual(t, 4, cfg.GPUMaxInFlight, "GPUMaxInFlight should default to 4")
+	testutil.AssertEqual(t, 1024, cfg.GPUScratchMB, "GPUScratchMB should default to 1024")
+	testutil.AssertEqual(t, 0, cfg.GPUScratchPerOpMB, "GPUScratchPerOpMB should default to 0")
+	testutil.AssertEqual(t, 0.05, cfg.IVFClusterAlertPct, "IVFClusterAlertPct should default to 0.05")
+	testutil.AssertEqual(t, 3, cfg.IVFClusterAlertTop, "IVFClusterAlertTop should default to 3")
+	testutil.AssertEqual(t, "disabled", cfg.GraphFrontendMode, "GraphFrontendMode should default to disabled")
+	testutil.AssertEqual(t, 16, cfg.GraphHNSWM, "GraphHNSWM should default to 16")
+	testutil.AssertEqual(t, 200, cfg.GraphHNSWEfConstruction, "GraphHNSWEfConstruction should default to 200")
+	testutil.AssertEqual(t, 64, cfg.GraphHNSWEfSearch, "GraphHNSWEfSearch should default to 64")
+	testutil.AssertEqual(t, int64(0), cfg.GraphHNSWSeed, "GraphHNSWSeed should default to 0")
+	testutil.AssertFalse(t, cfg.PQEnabled, "PQEnabled should default to false")
+	testutil.AssertEqual(t, 16, cfg.PQSubspaces, "PQSubspaces should default to 16")
+	testutil.AssertEqual(t, 256, cfg.PQCentroids, "PQCentroids should default to 256")
+	testutil.AssertFalse(t, cfg.PQUseRotation, "PQUseRotation should default to false")
+	testutil.AssertEqual(t, 100000, cfg.PQAutoThreshold, "PQAutoThreshold should default to 100000")
+	testutil.AssertEqual(t, "", cfg.QuantizeMode, "QuantizeMode should default to empty (auto)")
+	testutil.AssertTrue(t, math.Abs(cfg.ANNRecallTarget-0.95) < 1e-6, "ANNRecallTarget should default to 0.95")
+	logger.Success("All default configuration values validated")
+	logger.SectionEnd("Validate Default Configuration Values")
 }
 
 func TestLoadConfig_EnvOverrides(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment Overrides")
 	resetWarpConfig(t)
 	viper.Set("WARP_CANDIDATE_MULTIPLIER", "10")
 	viper.Set("WARP_TAU_FLOOR", "0.20")
@@ -161,9 +114,15 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_PQ_K", "512")
 	viper.Set("WARP_PQ_OPQ", true)
 	viper.Set("WARP_ANN_RECALL_TARGET", "0.97")
+	logger.Success("Environment variables set for testing overrides")
+	logger.SectionEnd("Setup Environment Overrides")
 
+	logger.SectionStart("Load Configuration with Overrides")
 	cfg := LoadConfig()
+	logger.Success("Configuration loaded with environment overrides")
+	logger.SectionEnd("Load Configuration with Overrides")
 
+	logger.SectionStart("Validate Environment Overrides")
 	tests := []struct {
 		name     string
 		got      interface{}
@@ -200,13 +159,18 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if tt.got != tt.expected {
-			t.Errorf("%s: expected %v, got %v", tt.name, tt.expected, tt.got)
-		}
+		testutil.AssertEqual(t, tt.expected, tt.got, "%s should match expected value", tt.name)
 	}
+	logger.Success("All environment overrides validated")
+	logger.SectionEnd("Validate Environment Overrides")
 }
 
 func TestLoadConfig_InvalidValues(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Test Invalid Configuration Values")
 	tests := []struct {
 		name      string
 		envKey    string
@@ -310,29 +274,33 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 			viper.Set(tt.envKey, tt.envValue)
 
 			cfg := LoadConfig()
-			if !tt.checkFunc(cfg) {
-				t.Errorf("%s: invalid value not handled correctly", tt.name)
-			}
+			testutil.AssertTrue(t, tt.checkFunc(cfg), "%s: invalid value not handled correctly", tt.name)
 		})
 	}
+	logger.Success("All invalid value handling tests passed")
+	logger.SectionEnd("Test Invalid Configuration Values")
 }
 
 func TestLoadConfig_IVFOverrides(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup IVF Configuration Overrides")
 	resetWarpConfig(t)
 	viper.Set("WARP_Y_INDEX_NLIST", "2000")
 	viper.Set("WARP_Y_INDEX_NPROBE", "256")
+	logger.Success("IVF configuration overrides set")
+	logger.SectionEnd("Setup IVF Configuration Overrides")
 
+	logger.SectionStart("Load and Validate IVF Configuration")
 	cfg := LoadConfig()
 
-	if cfg.YIndexNList != 2000 {
-		t.Errorf("Expected YIndexNList=2000, got %d", cfg.YIndexNList)
-	}
-	if cfg.YIndexNProbe != 256 {
-		t.Errorf("Expected YIndexNProbe=256, got %d", cfg.YIndexNProbe)
-	}
-	if cfg.YIndexMode != "" {
-		t.Errorf("Expected YIndexMode to remain empty when not set, got %s", cfg.YIndexMode)
-	}
+	testutil.AssertEqual(t, 2000, cfg.YIndexNList, "YIndexNList should be overridden to 2000")
+	testutil.AssertEqual(t, 256, cfg.YIndexNProbe, "YIndexNProbe should be overridden to 256")
+	testutil.AssertEqual(t, "", cfg.YIndexMode, "YIndexMode should remain empty when not explicitly set")
+	logger.Success("IVF configuration overrides validated")
+	logger.SectionEnd("Load and Validate IVF Configuration")
 }
 
 // Helper: reset Viper between tests to avoid leakage

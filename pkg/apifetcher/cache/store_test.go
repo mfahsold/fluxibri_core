@@ -11,9 +11,14 @@ import (
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestRedisStoreSetGetWithTTL(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	cli := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -23,18 +28,16 @@ func TestRedisStoreSetGetWithTTL(t *testing.T) {
 	key := "k"
 	val := []byte("v")
 	if err := s.Set(ctx, key, val, 10*time.Millisecond); err != nil {
-		t.Fatalf("set: %v", err)
+		testutil.AssertNoError(t, err, "set")
 	}
 	got, err := s.Get(ctx, key)
 	if err != nil {
-		t.Fatalf("get: %v", err)
+		testutil.AssertNoError(t, err, "get")
 	}
-	if string(got) != string(val) {
-		t.Fatalf("got %q, want %q", got, val)
-	}
+	testutil.AssertEqual(t, string(got), string(val), "value mismatch")
 	// expire (advance miniredis clock)
 	mr.FastForward(20 * time.Millisecond)
 	if _, err := s.Get(ctx, key); err == nil {
-		t.Fatalf("expected missing key after TTL")
+		testutil.AssertTrue(t, false, "expected missing key after TTL")
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -56,6 +57,11 @@ func apiURL() string {
 }
 
 func TestChatCompletionsContract(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Prepare Chat Request")
 	req := chatRequest{
 		Model: "default",
 		Messages: []chatMessage{
@@ -65,34 +71,31 @@ func TestChatCompletionsContract(t *testing.T) {
 		Temperature: 0,
 	}
 	body, err := json.Marshal(req)
-	if err != nil {
-		t.Fatalf("marshal request: %v", err)
-	}
+	testutil.AssertNoError(t, err, "marshal request")
+	logger.SectionEnd("Prepare Chat Request")
+
+	logger.SectionStart("Execute HTTP Request")
 	httpClient := &http.Client{Timeout: 20 * time.Second}
 	resp, err := httpClient.Post(apiURL(), "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("chat completions request failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "chat completions request failed")
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("unexpected status %s", resp.Status)
-	}
+
+	testutil.AssertEqual(t, http.StatusOK, resp.StatusCode, "expected status OK, got %s", resp.Status)
+	logger.SectionEnd("Execute HTTP Request")
+
+	logger.SectionStart("Validate Response")
 	var payload chatResponse
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if payload.ID == "" {
-		t.Fatalf("missing response id")
-	}
-	if payload.Model == "" {
-		t.Fatalf("missing model in response")
-	}
-	if len(payload.Choices) == 0 {
-		t.Fatalf("expected at least one choice")
-	}
-	if payload.Choices[0].Message.Content == "" {
-		t.Fatalf("empty message content in choice")
-	}
+	testutil.AssertNoError(t, json.NewDecoder(resp.Body).Decode(&payload), "decode response")
+
+	testutil.AssertTrue(t, payload.ID != "", "missing response id")
+	testutil.AssertTrue(t, payload.Model != "", "missing model in response")
+	testutil.AssertTrue(t, len(payload.Choices) > 0, "expected at least one choice")
+	testutil.AssertTrue(t, payload.Choices[0].Message.Content != "", "empty message content in choice")
+
+	logger.Metric("response_id_length", float64(len(payload.ID)), "chars")
+	logger.Metric("response_choices", float64(len(payload.Choices)), "choices")
+	logger.Success("Chat completions contract validated successfully")
+	logger.SectionEnd("Validate Response")
 }
 
 func llmAddr() string {
@@ -108,19 +111,26 @@ func llmAddr() string {
 }
 
 func TestLLMPingContract(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Establish gRPC Connection")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	conn, err := grpc.DialContext(ctx, llmAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
-	if err != nil {
-		t.Fatalf("dial orchestrator: %v", err)
-	}
+	testutil.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
+	logger.SectionEnd("Establish gRPC Connection")
+
+	logger.SectionStart("Execute Ping Request")
 	client := pb.NewLLMServiceClient(conn)
 	resp, err := client.Ping(context.Background(), &pb.PingRequest{})
-	if err != nil {
-		t.Fatalf("ping: %v", err)
-	}
-	if resp.GetMsg() == "" {
-		t.Fatalf("empty ping reply")
-	}
+	testutil.AssertNoError(t, err, "ping request")
+
+	testutil.AssertTrue(t, resp.GetMsg() != "", "empty ping reply")
+
+	logger.Metric("ping_response_length", float64(len(resp.GetMsg())), "chars")
+	logger.Success("LLM ping contract validated successfully")
+	logger.SectionEnd("Execute Ping Request")
 }

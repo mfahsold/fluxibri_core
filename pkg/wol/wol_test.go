@@ -8,18 +8,28 @@ import (
 	"encoding/hex"
 	"net"
 	"testing"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestSendMagicPacketInvalid(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	if err := SendMagicPacket("xx:yy", "127.0.0.1", 9); err == nil {
-		t.Fatalf("expected error for invalid MAC")
+		testutil.AssertTrue(t, false, "expected error for invalid MAC")
 	}
 }
 
 func TestSendMagicPacket(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
 	l, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 0})
 	if err != nil {
-		t.Fatalf("listen: %v", err)
+		testutil.AssertNoError(t, err, "listen")
 	}
 	defer l.Close()
 	port := l.LocalAddr().(*net.UDPAddr).Port
@@ -35,22 +45,17 @@ func TestSendMagicPacket(t *testing.T) {
 	}()
 	err = SendMagicPacket("AA:BB:CC:DD:EE:FF", "127.0.0.1", port)
 	if err != nil {
-		t.Fatalf("send: %v", err)
+		testutil.AssertNoError(t, err, "send")
 	}
 	pkt := <-recv
-	if len(pkt) != 6+16*6 {
-		t.Fatalf("wrong length %d", len(pkt))
-	}
+	testutil.AssertEqual(t, len(pkt), 6+16*6, "wrong packet length")
 	for i := 0; i < 6; i++ {
-		if pkt[i] != 0xff {
-			t.Fatalf("prefix byte %d = %02x", i, pkt[i])
-		}
+		testutil.AssertEqual(t, pkt[i], byte(0xff), "prefix byte mismatch")
 	}
 	mac, _ := hex.DecodeString("aabbccddeeff")
 	for i := 0; i < 16; i++ {
 		start := 6 + i*len(mac)
-		if got := pkt[start : start+len(mac)]; string(got) != string(mac) {
-			t.Fatalf("mac repeat %d mismatch", i)
-		}
+		got := pkt[start : start+len(mac)]
+		testutil.AssertEqual(t, string(got), string(mac), "mac repeat mismatch")
 	}
 }

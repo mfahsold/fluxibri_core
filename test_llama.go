@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm"
+	fluxitestutil "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
@@ -41,9 +42,7 @@ func startTestServer(t *testing.T) (*grpc.ClientConn, func()) {
 	go func() { _ = s.Serve(l) }()
 	dialer := func(context.Context, string) (net.Conn, error) { return l.Dial() }
 	conn, err := grpc.DialContext(context.Background(), "bufnet", grpc.WithContextDialer(dialer), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
+	fluxitestutil.AssertNoError(t, err, "grpc dial should succeed")
 	cleanup := func() {
 		conn.Close()
 		s.Stop()
@@ -53,31 +52,34 @@ func startTestServer(t *testing.T) (*grpc.ClientConn, func()) {
 }
 
 func TestGenerate(t *testing.T) {
+	logger := fluxitestutil.NewLogger(t)
+	perf := fluxitestutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Test Server")
 	conn, cleanup := startTestServer(t)
 	defer cleanup()
+	logger.SectionEnd("Setup Test Server")
+
+	logger.SectionStart("Test LLM Generation")
 	client := pb.NewLLMServiceClient(conn)
 	stream, err := client.Generate(context.Background(), &pb.LLMRequest{JobId: "1", Prompt: "hello world"})
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
+	fluxitestutil.AssertNoError(t, err, "Generate RPC call should succeed")
+
 	var tokens []string
 	for {
 		resp, err := stream.Recv()
 		if err == io.EOF {
 			break
 		}
-		if err != nil {
-			t.Fatalf("recv: %v", err)
-		}
+		fluxitestutil.AssertNoError(t, err, "recv should not error")
 		tokens = append(tokens, resp.GetContent())
 	}
 	expected := []string{"hello", "world"}
-	if len(tokens) != len(expected) {
-		t.Fatalf("len mismatch: %v", tokens)
-	}
+	fluxitestutil.AssertEqual(t, len(expected), len(tokens), "token count should match expected")
 	for i, v := range expected {
-		if tokens[i] != v {
-			t.Fatalf("got %v want %v", tokens, expected)
-		}
+		fluxitestutil.AssertEqual(t, v, tokens[i], "token content should match expected")
 	}
+	logger.Success("LLM generation test completed successfully")
+	logger.SectionEnd("Test LLM Generation")
 }

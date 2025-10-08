@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
+	promtestutil "github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 // waitForMetric polls metric until it reaches want or timeout expires.
@@ -21,12 +22,12 @@ func waitForMetric(t *testing.T, metric prometheus.Counter, want float64, timeou
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if testutil.ToFloat64(metric) >= want {
+		if promtestutil.ToFloat64(metric) >= want {
 			return
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("metric %v did not reach %v", metric.Desc(), want)
+			testutil.AssertTrue(t, false, "metric %v did not reach %v within timeout", metric.Desc(), want)
 		case <-ticker.C:
 		}
 	}

@@ -5,10 +5,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/mfahsold/fluxibri_core/tests/annharness"
 )
 
 func TestExternalANNBaselines(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("ANN Harness Setup")
 	cfg := annharness.LoadConfigFromEnv()
 	if !cfg.Enabled() {
 		t.Skip("external ANN harness disabled; set ANN_* env vars to enable")
@@ -22,12 +28,14 @@ func TestExternalANNBaselines(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), totalTimeout)
 	defer cancel()
+	logger.SectionEnd("ANN Harness Setup")
 
+	logger.SectionStart("Run ANN Harness")
 	results, err := annharness.Run(ctx, cfg)
-	if err != nil {
-		t.Fatalf("ann harness failed: %v", err)
-	}
+	testutil.AssertNoError(t, err, "run ANN harness")
+	logger.SectionEnd("Run ANN Harness")
 
+	logger.SectionStart("Process Results")
 	for _, res := range results {
 		status := "ok"
 		if res.Err != nil {
@@ -35,4 +43,6 @@ func TestExternalANNBaselines(t *testing.T) {
 		}
 		t.Logf("%s: %s (%.2fs)\n%s", res.Name, status, res.Duration.Seconds(), res.Output)
 	}
+	logger.Success("ANN harness test completed successfully")
+	logger.SectionEnd("Process Results")
 }

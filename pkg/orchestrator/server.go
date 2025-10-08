@@ -655,6 +655,145 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	}, nil
 }
 
+func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+	if s.RDB == nil {
+		return status.Error(codes.Internal, "redis client not initialized")
+	}
+
+	ctx, cancel := context.WithCancel(stream.Context())
+	defer cancel()
+
+	jobID := generateID()
+	j := job{
+		JobID:       jobID,
+		Prompt:      req.GetPrompt(),
+		Timeout:     int(s.JobTimeout.Seconds()),
+		MaxTokens:   int(req.GetMaxTokens()),
+		Temperature: req.GetTemperature(),
+		Role:        req.GetRole(),
+	}
+	if j.MaxTokens == 0 {
+		j.MaxTokens = config.DefaultMaxTokens()
+	}
+
+	node := s.SelectWorker(req.GetRole(), "")
+	if _, err := s.enqueueJob(ctx, j, node); err != nil {
+		return status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+	}
+
+	streamKey := fmt.Sprintf("stream:%s", jobID)
+	tokenSub := s.RDB.Subscribe(ctx, streamKey)
+
+	// Ensure the subscription is active before we start reading.
+	if _, err := tokenSub.Receive(ctx); err != nil {
+		tokenSub.Close()
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return status.Errorf(codes.Canceled, "token subscription cancelled: %v", err)
+		}
+		return status.Errorf(codes.Internal, "token subscription failed: %v", err)
+	}
+
+	tokenChan := make(chan string)
+	tokenErr := make(chan error, 1)
+
+	go func() {
+		defer close(tokenChan)
+		defer tokenSub.Close()
+
+		for {
+			select {
+			case <-ctx.Done():
+				tokenErr <- ctx.Err()
+				return
+			case msg, ok := <-tokenSub.Channel():
+				if !ok {
+					tokenErr <- nil
+					return
+				}
+				if msg.Payload == "" {
+					continue
+				}
+				select {
+				case tokenChan <- msg.Payload:
+				case <-ctx.Done():
+					tokenErr <- ctx.Err()
+					return
+				}
+			}
+		}
+	}()
+
+	resultKey := fmt.Sprintf("result:%s", jobID)
+	resultChan := make(chan string, 1)
+	resultErr := make(chan error, 1)
+
+	go func() {
+		defer close(resultChan)
+		for {
+			res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
+			if err == redis.Nil {
+				if ctx.Err() != nil {
+					resultErr <- ctx.Err()
+					return
+				}
+				continue
+			}
+			if err != nil {
+				resultErr <- err
+				return
+			}
+			if len(res) < 2 {
+				continue
+			}
+			resultChan <- res[1]
+			return
+		}
+	}()
+
+	tokenErrCh := tokenErr
+	resultErrCh := resultErr
+	for {
+		select {
+		case <-ctx.Done():
+			return status.Errorf(codes.Canceled, "request cancelled: %v", ctx.Err())
+		case token, ok := <-tokenChan:
+			if !ok {
+				tokenChan = nil
+				continue
+			}
+			if err := stream.Send(&pb.GenerateResponse{OutputText: token}); err != nil {
+				return err
+			}
+		case err := <-tokenErrCh:
+			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+				return status.Errorf(codes.Internal, "token stream error: %v", err)
+			}
+			tokenErrCh = nil
+		case payload, ok := <-resultChan:
+			if !ok {
+				resultChan = nil
+				continue
+			}
+			var jobRes jobResult
+			if err := json.Unmarshal([]byte(payload), &jobRes); err != nil {
+				return status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
+			}
+			if err := stream.Send(&pb.GenerateResponse{
+				OutputText: jobRes.Output,
+				Eos:        true,
+			}); err != nil {
+				return err
+			}
+			return nil
+		case err := <-resultErrCh:
+			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+				return status.Errorf(codes.Internal, "result stream error: %v", err)
+			}
+			resultErrCh = nil
+		}
+	}
+}
+
 func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb.TranscribeResponse, error) {
 	if s.RDB == nil {
 		return nil, status.Error(codes.Internal, "Redis client not initialized")
@@ -2475,26 +2614,27 @@ func (s *Server) selectWarmBigNode(backend string) string {
 // awaitJobResult waits for a job result to be published on its Redis channel.
 func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, error) {
 	resultKey := fmt.Sprintf("result:%s", jobID)
-	pubsub := s.RDB.Subscribe(ctx, resultKey)
-	defer pubsub.Close()
+	logging.Logger.Sugar().Infof("Awaiting result for job %s on list %s", jobID, resultKey)
 
-	// Wait for the subscription to be confirmed.
-	if _, err := pubsub.Receive(ctx); err != nil {
-		return "", fmt.Errorf("failed to subscribe to result channel for job %s: %w", jobID, err)
-	}
-
-	logging.Logger.Sugar().Infof("Awaiting result for job %s on channel %s", jobID, resultKey)
-
-	// Wait for a message on the channel or for the context to be cancelled.
-	select {
-	case msg, ok := <-pubsub.Channel():
-		if !ok {
-			return "", fmt.Errorf("result channel for job %s closed unexpectedly", jobID)
+	for {
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
+		}
+		res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
+		if err == redis.Nil {
+			continue
+		}
+		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, err)
+			}
+			return "", fmt.Errorf("failed to fetch result for job %s: %w", jobID, err)
+		}
+		if len(res) < 2 {
+			continue
 		}
 		logging.Logger.Sugar().Infof("Received result for job %s", jobID)
-		return msg.Payload, nil
-	case <-ctx.Done():
-		return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
+		return res[1], nil
 	}
 }
 

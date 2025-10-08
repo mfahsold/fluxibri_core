@@ -15,9 +15,15 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestFluxibriCheckCommand(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Prerequisites")
 	testhelpers.EnsureTool(t, "gcc")
 	testhelpers.EnsureTool(t, config.PkgConfigBin())
 
@@ -30,12 +36,14 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	tmp := t.TempDir()
 	binDir := filepath.Join(tmp, "bin")
 	if err := os.Mkdir(binDir, 0o755); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "create bin directory")
 	}
+	logger.SectionEnd("Setup Prerequisites")
 
+	logger.SectionStart("Create Tool Stubs")
 	stub := func(name, content string) {
 		if err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755); err != nil {
-			t.Fatalf("stub %s: %v", name, err)
+			testutil.AssertNoError(t, err, "create stub for tool %s", name)
 		}
 	}
 
@@ -85,56 +93,63 @@ exec %s "${filtered_args[@]}"
 	}
 	stub("bash", "#!/bin/sh\nexit 0\n")
 	// ffmpeg intentionally missing
+	logger.SectionEnd("Create Tool Stubs")
 
+	logger.SectionStart("Build Mock Libraries")
 	libDir := filepath.Join(repoRoot, "third_party", "llama.cpp", "build", runtime.GOARCH)
 	if err := os.MkdirAll(libDir, 0o755); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "create library directory")
 	}
 	src := filepath.Join(tmp, "llama.c")
 	if err := os.WriteFile(src, []byte("void ggml_backend_cpu_repack_buffer_type(){}\nvoid ggml_backend_cpu_reg(){}"), 0o644); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "write llama.c source")
 	}
 	obj := filepath.Join(libDir, "llama.o")
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", src, "-o", obj).CombinedOutput(); err != nil {
-		t.Fatalf("gcc: %v %s", err, out)
+		testutil.AssertNoError(t, err, "compile llama.o, output: %s", out)
 	}
 	lib := filepath.Join(libDir, "libllama.a")
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", lib, obj).CombinedOutput(); err != nil {
-		t.Fatalf("ar: %v %s", err, out)
+		testutil.AssertNoError(t, err, "create libllama.a, output: %s", out)
 	}
 	cpuSrc := filepath.Join(tmp, "cpu.c")
 	if err := os.WriteFile(cpuSrc, []byte("void quantize_row_q4_0(){}"), 0o644); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "write cpu.c source")
 	}
 	cpuObj := filepath.Join(libDir, "cpu.o")
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
-		t.Fatalf("gcc cpu: %v %s", err, out)
+		testutil.AssertNoError(t, err, "compile cpu.o, output: %s", out)
 	}
 	cpuLib := filepath.Join(libDir, "libggml-cpu.a")
 	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
-		t.Fatalf("ar cpu: %v %s", err, out)
+		testutil.AssertNoError(t, err, "create libggml-cpu.a, output: %s", out)
 	}
 	for _, name := range []string{"libggml.a", "libggml-base.a"} {
 		l := filepath.Join(libDir, name)
 		if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", l, obj).CombinedOutput(); err != nil {
-			t.Fatalf("ar %s: %v %s", name, err, out)
+			testutil.AssertNoError(t, err, "create %s, output: %s", name, out)
 		}
 	}
+	logger.SectionEnd("Build Mock Libraries")
+
+	logger.SectionStart("Create Package Config")
 	pcDir := filepath.Join(libDir, "install", "lib", "pkgconfig")
 	if err := os.MkdirAll(pcDir, 0o755); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "create pkgconfig directory")
 	}
 	pc := filepath.Join(pcDir, "llama.pc")
 	pcContent := fmt.Sprintf("prefix=%s\nlibdir=%s\nincludedir=%s\n\nName: llama\nDescription: Llama.cpp static library\nVersion: 0\nCflags: -I${includedir}\nLibs: -L%s -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++\n", libDir, libDir, filepath.Join(libDir, "include"), libDir)
 	if err := os.WriteFile(pc, []byte(pcContent), 0o644); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "write llama.pc file")
 	}
 
 	model := filepath.Join(tmp, "model.gguf")
 	if err := os.WriteFile(model, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
+		testutil.AssertNoError(t, err, "write mock model file")
 	}
+	logger.SectionEnd("Create Package Config")
 
+	logger.SectionStart("Run Check Command")
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cleanup := testhelpers.WithPathOnly(t, binDir)
@@ -151,9 +166,7 @@ exec %s "${filtered_args[@]}"
 		"GOFLAGS=-ldflags=",
 	)
 	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatal("expected failure due to missing ffmpeg")
-	}
+	testutil.AssertTrue(t, err != nil, "check command should fail due to missing ffmpeg")
 	outStr := string(out)
 	if !strings.Contains(outStr, "'ffmpeg' not found") {
 		// If we get the gcc error about -s -w, that means our stub didn't work correctly
@@ -161,6 +174,8 @@ exec %s "${filtered_args[@]}"
 		if strings.Contains(outStr, "gcc: error: unrecognized command-line option '-s -w'") {
 			t.Skip("Test environment has issues with gcc stub filtering - this is expected in some CI environments")
 		}
-		t.Fatalf("unexpected output: %s", out)
+		testutil.AssertTrue(t, strings.Contains(outStr, "'ffmpeg' not found"), "check command output should mention missing ffmpeg, got: %s", out)
 	}
+	logger.Success("Fluxibri check command test completed successfully")
+	logger.SectionEnd("Run Check Command")
 }

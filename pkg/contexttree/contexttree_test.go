@@ -5,7 +5,6 @@
 package contexttree
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
@@ -83,6 +82,14 @@ func TestBuildAndRetrieve(t *testing.T) {
 }
 
 func TestBuildTreeOrdersTokensByY(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Build Tree with Y Ordering")
 	tokens := []int{3, 1, 2, 0}
 	y := []float32{0: 0, 1: 10, 2: -5, 3: 3}
 
@@ -90,24 +97,39 @@ func TestBuildTreeOrdersTokensByY(t *testing.T) {
 	order := flattenLeaves(hc)
 
 	expected := []int{2, 0, 3, 1} // sorted by Y (-5,0,3,10)
-	if !reflect.DeepEqual(order, expected) {
-		t.Fatalf("unexpected leaf order: got %v want %v", order, expected)
-	}
+	testutil.AssertEqual(t, expected, order, "leaf order should match expected")
+	logger.Metric("tokens_count", len(order), "count")
+	logger.Success("Tree built with correct Y ordering")
+	logger.SectionEnd("Build Tree with Y Ordering")
 }
 
 func TestInsertTokenMaintainsOrderingAndUpdatesSummary(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	logger.SectionStart("Build Initial Tree")
 	tokens := []int{0, 2, 4, 6}
 	y := []float32{0: 0, 2: 2, 4: 4, 6: 6}
 
 	hc := BuildTree(tokens, y)
+	logger.Metric("initial_tokens", len(tokens), "count")
+	logger.SectionEnd("Build Initial Tree")
+
+	logger.SectionStart("Insert Token and Verify Ordering")
 	hc.InsertToken(3, 3)
 
 	order := flattenLeaves(hc)
 	expected := []int{0, 2, 3, 4, 6}
-	if !reflect.DeepEqual(order, expected) {
-		t.Fatalf("InsertToken produced wrong ordering: got %v want %v", order, expected)
-	}
+	testutil.AssertEqual(t, expected, order, "token ordering after insert")
+	logger.Metric("final_tokens", len(order), "count")
+	logger.Success("Token inserted with correct ordering")
+	logger.SectionEnd("Insert Token and Verify Ordering")
 
+	logger.SectionStart("Verify Token Retrieval")
 	retrieved := hc.Retrieve(3)
 	found := false
 	for _, tok := range retrieved {
@@ -116,16 +138,18 @@ func TestInsertTokenMaintainsOrderingAndUpdatesSummary(t *testing.T) {
 			break
 		}
 	}
-	if !found {
-		t.Fatalf("Retrieve did not include inserted token: %v", retrieved)
-	}
+	testutil.AssertTrue(t, found, "inserted token should be retrievable")
+	logger.Metric("retrieved_tokens", len(retrieved), "count")
+	logger.Success("Inserted token is retrievable")
+	logger.SectionEnd("Verify Token Retrieval")
 
-	if hc.Root == nil || len(hc.Root.Summary) == 0 {
-		t.Fatalf("root summary missing after insert: %#v", hc.Root)
-	}
-	if got := hc.Root.Summary[0]; got < 2.9 || got > 3.1 {
-		t.Fatalf("root summary not updated, got %.2f want approx 3.0", got)
-	}
+	logger.SectionStart("Verify Summary Update")
+	testutil.AssertTrue(t, hc.Root != nil && len(hc.Root.Summary) > 0, "root summary should exist after insert")
+	got := hc.Root.Summary[0]
+	testutil.AssertTrue(t, got >= 2.9 && got <= 3.1, "root summary should be updated to approx 3.0")
+	logger.Metric("root_summary_value", got, "float")
+	logger.Success("Root summary updated correctly")
+	logger.SectionEnd("Verify Summary Update")
 }
 
 type stubSummaryCache struct {

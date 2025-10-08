@@ -46,10 +46,10 @@ collect:
 		case v := <-ch:
 			got = append(got, v)
 		case <-deadline:
-			t.Fatalf("timeout waiting for scheduled tasks, got %v", got)
 			break collect
 		}
 	}
+	testutil.AssertEqual(t, len(got), 2, "should collect exactly 2 task results")
 	logger.Metric("tasks_completed", len(got), "count")
 	logger.SectionEnd("Execute Tasks")
 

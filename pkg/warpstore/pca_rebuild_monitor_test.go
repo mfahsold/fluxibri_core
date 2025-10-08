@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 type fakePCA struct {
@@ -32,6 +34,11 @@ func (f *fakePCA) setSuggest(v bool) {
 }
 
 func TestPCARebuildMonitorTriggersOnceWithCooldown(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Monitor")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -46,15 +53,25 @@ func TestPCARebuildMonitorTriggersOnceWithCooldown(t *testing.T) {
 		src.setSuggest(false)
 	})
 	monitor.start(ctx)
+	logger.SectionEnd("Setup Monitor")
+
+	logger.SectionStart("Wait for Trigger")
 	time.Sleep(30 * time.Millisecond)
 	monitor.stop()
+	logger.SectionEnd("Wait for Trigger")
 
-	if count != 1 {
-		t.Fatalf("expected single trigger, got %d", count)
-	}
+	logger.SectionStart("Validate Results")
+	testutil.AssertEqual(t, 1, count, "trigger count")
+	logger.Success("Monitor triggered exactly once as expected")
+	logger.SectionEnd("Validate Results")
 }
 
 func TestPCARebuildMonitorUpdateSource(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Monitor")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -70,14 +87,20 @@ func TestPCARebuildMonitorUpdateSource(t *testing.T) {
 		mu.Unlock()
 	})
 	monitor.start(ctx)
+	logger.SectionEnd("Setup Monitor")
 
+	logger.SectionStart("Update Source")
 	time.Sleep(20 * time.Millisecond)
 	monitor.updateSource(second)
+	logger.SectionEnd("Update Source")
 
+	logger.SectionStart("Wait for Trigger")
 	time.Sleep(30 * time.Millisecond)
 	monitor.stop()
+	logger.SectionEnd("Wait for Trigger")
 
-	if count == 0 {
-		t.Fatalf("expected trigger after swapping source")
-	}
+	logger.SectionStart("Validate Results")
+	testutil.AssertTrue(t, count > 0, "expected trigger after swapping source")
+	logger.Success("Source update triggered rebuild as expected")
+	logger.SectionEnd("Validate Results")
 }

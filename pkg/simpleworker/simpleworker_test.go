@@ -81,7 +81,7 @@ func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("timeout waiting for %s", key)
+			testutil.AssertTrue(t, false, "timeout waiting for %s", key)
 		case <-ticker.C:
 		}
 	}
@@ -143,9 +143,7 @@ func TestNodeMetadataCustomBackends(t *testing.T) {
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "should generate RSA key")
 	tmpl := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		NotBefore:    time.Now().Add(-time.Hour),
@@ -156,9 +154,7 @@ func genCert(t *testing.T) (string, string) {
 		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
-	if err != nil {
-		t.Fatal(err)
-	}
+	testutil.AssertNoError(t, err, "should create certificate")
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	dir := t.TempDir()
@@ -192,9 +188,7 @@ func startBCServer(t *testing.T, srv pb.BackchannelServiceServer) (*grpc.ClientC
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return l.Dial()
 	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
+	testutil.AssertNoError(t, err, "grpc dial should succeed")
 	cleanup := func() {
 		conn.Close()
 		s.Stop()
@@ -519,7 +513,7 @@ func TestRunIntegration(t *testing.T) {
 	t.Cleanup(func() {
 		cancel()
 		if err := <-errCh; err != nil && !errors.Is(err, context.Canceled) {
-			t.Fatalf("run returned error: %v", err)
+			testutil.AssertNoError(t, err, "run should not return unexpected error")
 		}
 	})
 	logger.SectionEnd("Setup Phase")
@@ -550,7 +544,7 @@ func TestRunIntegration(t *testing.T) {
 			testutil.AssertNoError(t, err, "run should return context canceled error")
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatalf("worker did not stop")
+		testutil.AssertTrue(t, false, "worker should have stopped within timeout")
 	}
 	reg.mu.Lock()
 	testutil.AssertTrue(t, reg.regs > 0, "register should have been called")

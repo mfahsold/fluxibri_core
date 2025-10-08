@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/spf13/viper"
 	"golang.org/x/term"
 )
@@ -66,6 +67,7 @@ func runCheck(strict, verbose bool) error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
+	config.NormalizeModelEnv()
 	missing := false
 	msgs := []string{}
 	errf := func(msg string) {
@@ -110,19 +112,35 @@ func runCheck(strict, verbose bool) error {
 		need(t)
 	}
 
-	checkModel := func(name string) {
-		p := strings.TrimSpace(viper.GetString(name))
-		if p == "" {
-			errf(name + " not set")
-			return
+	modelMissing := map[string]string{}
+	modelKeys := []string{"SMALL_MODEL_PATH"}
+	if strings.TrimSpace(viper.GetString("BIG_MODEL_PATH")) != "" {
+		modelKeys = append(modelKeys, "BIG_MODEL_PATH")
+	}
+	for _, key := range modelKeys {
+		path, missingFile, perr := modelPathForCheck(key)
+		if perr != nil {
+			errf(perr.Error())
 		}
-		if _, err := os.Stat(p); err != nil {
-			errf(fmt.Sprintf("%s path '%s' missing", name, p))
+		if missingFile && perr == nil {
+			modelMissing[key] = path
 		}
 	}
-	checkModel("SMALL_MODEL_PATH")
-	if viper.GetString("BIG_MODEL_PATH") != "" {
-		checkModel("BIG_MODEL_PATH")
+	if len(modelMissing) > 0 {
+		if err := downloadMissingModels(modelMissing); err != nil {
+			fmt.Fprintf(os.Stderr, "⚠️  automatic model download failed: %v\n", err)
+		}
+		recheck := map[string]string{}
+		for key, path := range modelMissing {
+			if info, err := os.Stat(path); err == nil && !info.IsDir() {
+				continue
+			}
+			recheck[key] = path
+		}
+		modelMissing = recheck
+	}
+	for key, path := range modelMissing {
+		errf(fmt.Sprintf("%s path '%s' missing", key, path))
 	}
 
 	if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
@@ -173,6 +191,75 @@ func runCheck(strict, verbose bool) error {
 	}
 	if !missing && verbose {
 		fmt.Println("Environment OK")
+	}
+	return nil
+}
+
+func modelPathForCheck(key string) (string, bool, error) {
+	raw := strings.TrimSpace(viper.GetString(key))
+	if raw == "" {
+		return "", false, fmt.Errorf("%s not set", key)
+	}
+	path := os.ExpandEnv(raw)
+	info, err := os.Stat(path)
+	if err == nil {
+		if info.IsDir() {
+			return path, true, fmt.Errorf("%s path '%s' is a directory", key, path)
+		}
+		return path, false, nil
+	}
+	if os.IsNotExist(err) {
+		return path, true, nil
+	}
+	return path, true, fmt.Errorf("%s path '%s' check failed: %v", key, path, err)
+}
+
+func downloadMissingModels(missing map[string]string) error {
+	if len(missing) == 0 {
+		return nil
+	}
+	models, err := modelupdate.Load()
+	if err != nil {
+		return err
+	}
+	want := map[string]struct{}{}
+	for _, p := range missing {
+		if p == "" {
+			continue
+		}
+		want[filepath.Clean(p)] = struct{}{}
+	}
+	subset := make([]modelupdate.Model, 0, len(models))
+	for _, m := range models {
+		clean := strings.TrimSpace(m.Path)
+		if clean == "" {
+			continue
+		}
+		expanded := filepath.Clean(os.ExpandEnv(clean))
+		if len(want) == 0 {
+			subset = append(subset, m)
+			continue
+		}
+		if _, ok := want[expanded]; ok {
+			subset = append(subset, m)
+		}
+	}
+	if len(subset) == 0 {
+		if len(models) == 0 {
+			return fmt.Errorf("no model repositories configured (set *_MODEL_REPO or *_MODEL_SRC)")
+		}
+		subset = models
+	}
+	fmt.Fprintln(os.Stderr, "ℹ️  downloading missing model weights …")
+	status := modelupdate.EnsureAll(subset, viper.GetString("MODEL_REGISTRY"), viper.GetBool("VERIFY_MODEL_HEADER"))
+	errs := []string{}
+	for path, st := range status {
+		if st.Error != "" {
+			errs = append(errs, fmt.Sprintf("%s: %s", path, st.Error))
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
 	return nil
 }
