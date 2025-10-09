@@ -63,14 +63,15 @@ docker compose ps
 ./fluxibri logs
 ```
 
-### Long-Term Fix (TODO)
+### Long-Term Fix ✅ COMPLETED
 
-Per `AGENTS.md` guidelines, Quickstart should automatically:
-1. Set `TAG=$(git rev-parse --short HEAD)` in `.env.local` during build
-2. Validate TAG matches git commit post-build
-3. Never allow `TAG=latest` in production
+Per `AGENTS.md` guidelines, Quickstart now automatically:
 
-See `BUGFIX_docker_tag_mismatch.md` for implementation checklist.
+1. ✅ Sets `TAG=$(git rev-parse --short HEAD)` when TAG is unset, "auto", or "latest" (2025-10-07)
+2. ✅ Validates TAG matches git commit during build in `pkg/builder/build.go`
+3. ✅ Never allows `TAG=latest` to override git-derived tags
+
+See `CHANGELOG_docker_tagging_fix.md` for full implementation details.
 
 ---
 

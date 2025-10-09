@@ -26,7 +26,9 @@ flux_silence_mise
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(flux_repo_root)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
-DEFAULT_LLAMA_REV="5f7e166cbf7b9ca928c7fad990098ef32358ac75"
+# Use Fluxibri's custom Vulkan-patched branch (based on b6719, fixes Ubuntu 24.04)
+# This branch includes the fix for VK_HEADER_VERSION 275 with vk::detail namespace.
+DEFAULT_LLAMA_REV="fluxibri-vulkan-ubuntu2404-fix"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 
@@ -533,6 +535,7 @@ build_arch() {
     export CMAKE_BUILD_PARALLEL_LEVEL="$cmake_parallel"
     export MAKEFLAGS="-j${cmake_parallel}"
     
+    echo "▶ Configuring CMake for $arch ..."
     cmake -S . -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \
@@ -540,7 +543,11 @@ build_arch() {
       -DBUILD_SHARED_LIBS=${shared_flag} \
       -DCMAKE_INSTALL_PREFIX="$install_dir" \
       -DCMAKE_BUILD_TYPE=Release
+    
+    echo "▶ Building llama.cpp libraries for $arch (parallel=$cmake_parallel) ..."
     cmake --build "build/$arch" --target install --config Release --parallel "$cmake_parallel"
+    
+    echo "▶ Installing llama.cpp to $install_dir ..."
     cmake --install "build/$arch" --prefix "$install_dir"
   popd >/dev/null
   local src

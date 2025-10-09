@@ -113,7 +113,8 @@ flux_run_step() {
     return 0
   fi
   
-  # Check if FLUX_VERBOSE mode is enabled for live output streaming
+  # Check if FLUX_VERBOSE mode is enabled for full live output streaming
+  # In this mode, all output goes directly to stdout/stderr (no progress parsing)
   if [[ "${FLUX_VERBOSE:-0}" == "1" || "${VERBOSE:-0}" == "1" ]]; then
     # Live streaming mode: show all output in real-time
     local had_errexit=0
@@ -136,7 +137,7 @@ flux_run_step() {
     fi
     return "$rc"
   else
-    # Original quiet mode with timer
+    # Smart streaming mode: show progress indicators while preserving log
     local had_errexit=0
     case $- in
       *e*) had_errexit=1; set +e ;;
@@ -144,29 +145,92 @@ flux_run_step() {
 
     local output_log
     output_log=$(mktemp)
+    local last_line=""
+    local show_progress=0
 
-    ( "$@" >"$output_log" 2>&1 ) &
+    # Run command and capture output
+    "$@" >"$output_log" 2>&1 &
     local pid=$!
     
+    # Monitor progress with intelligent line extraction
     while kill -0 "$pid" 2>/dev/null; do
       local elapsed=$(( $(date +%s) - start_ts ))
-      printf '\r   Elapsed: %ss ' "$elapsed"
-      sleep 1
+      
+      # Try to extract latest meaningful line from output
+      if [[ -s "$output_log" ]]; then
+        # Get last few non-empty lines and pick the most informative one
+        local new_line
+        new_line=$(tail -n 5 "$output_log" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 1 | tr -d '\r' | sed 's/\x1b\[[0-9;]*m//g' || true)
+        
+        if [[ -n "$new_line" && "$new_line" != "$last_line" ]]; then
+          last_line="$new_line"
+          show_progress=1
+          
+          # Parse and display progress indicators
+          # CMake: [ 45%] Building CXX object ...
+          if [[ "$new_line" =~ \[\ *([0-9]+)%\] ]]; then
+            local pct="${BASH_REMATCH[1]}"
+            local rest
+            rest=$(echo "$new_line" | sed 's/\[.*%\] //' | cut -c1-55)
+            printf '\r   [%3s%%] %-55s' "$pct" "$rest"
+            show_progress=0
+          # Docker buildx: #7 [api_server 3/8] RUN ...
+          elif [[ "$new_line" =~ \#[0-9]+\ \[([^]]+)\ ([0-9]+)/([0-9]+)\] ]]; then
+            local target="${BASH_REMATCH[1]}"
+            local cur="${BASH_REMATCH[2]}"
+            local tot="${BASH_REMATCH[3]}"
+            printf '\r   [%s: %s/%s] Building...       ' "$target" "$cur" "$tot"
+            show_progress=0
+          # Go build: # github.com/mfahsold/fluxibri_core/pkg/...
+          elif [[ "$new_line" =~ ^#\ github\.com/mfahsold/fluxibri_core/ ]]; then
+            local pkg
+            pkg=$(echo "$new_line" | sed 's/^# //' | sed 's|github.com/mfahsold/fluxibri_core/||' | cut -c1-55)
+            printf '\r   Compiling: %-55s' "$pkg"
+            show_progress=0
+          # Generic progress: (150/200) or Building target xyz
+          elif [[ "$new_line" =~ \(([0-9]+)/([0-9]+)\) ]]; then
+            local cur="${BASH_REMATCH[1]}"
+            local tot="${BASH_REMATCH[2]}"
+            local pct=$(( cur * 100 / tot ))
+            local rest
+            rest=$(echo "$new_line" | sed 's/(.*)//' | cut -c1-45)
+            printf '\r   [%3d%%] %s/%s %s       ' "$pct" "$cur" "$tot" "$rest"
+            show_progress=0
+          elif [[ "$new_line" =~ (Building|Compiling|Linking|Installing|Configuring|Running) ]]; then
+            local action
+            action=$(echo "$new_line" | grep -oE '(Building|Compiling|Linking|Installing|Configuring|Running)' | head -n1)
+            local target
+            target=$(echo "$new_line" | cut -c1-60)
+            printf '\r   %s...%-60s' "$action" "                    "
+            printf '\r   %-70s' "$target"
+            show_progress=0
+          fi
+        fi
+      fi
+      
+      # Fallback: show simple elapsed timer if no progress line detected
+      if (( show_progress )); then
+        printf '\r   ⏱  %ss           ' "$elapsed"
+      fi
+      
+      sleep 0.5
     done
 
     wait "$pid"; local rc=$?
+    
     if (( had_errexit )); then
       set -e
     fi
     
     local dur=$(( $(date +%s) - start_ts ))
+    printf '\r'
     if (( rc == 0 )); then
-      printf '\r   done in %ss\n' "$dur"
+      printf '   ✅ done in %ss                                        \n' "$dur"
     else
-      printf '\r   failed in %ss\n' "$dur"
+      printf '   ❌ failed in %ss                                      \n' "$dur"
       if [[ -s "$output_log" ]]; then
-        flux_log_error "Command failed. Tailing last 10 lines of output:"
-        tail -n 10 "$output_log" >&2
+        flux_log_error "Command failed. Tailing last 20 lines of output:"
+        tail -n 20 "$output_log" >&2
       fi
     fi
     

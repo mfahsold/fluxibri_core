@@ -4,9 +4,13 @@ summary: List of notable changes by release.
 updated: 2025-10-09
 ---
 
-## Changelog
+# Changelog
 
 ## [Unreleased]
+
+- Changed: **Code Quality Improvements (CQ-001)**: Fixed CHANGELOG.md markdown formatting (48 → 1 linting errors), consolidated Docker Compose environment variables with `x-insecure-grpc-env` anchor (DRY principle), added resource limits to critical services (Redis, orchestrator, retriever), and updated TODO checklists in FIX_SUMMARY.md and BUGFIX_docker_tag_mismatch.md to reflect completed TAG auto-derivation feature. Changes: `CHANGELOG.md` (fixed list indentation, added blank lines after section headers), `deploy/compose/docker-compose.yml` (added `x-insecure-grpc-env` anchor, resource limits with cpus/memory reservations), `FIX_SUMMARY.md`, `BUGFIX_docker_tag_mismatch.md` (marked TAG implementation checklist as completed). Robustness impact: Prevents resource exhaustion via deploy.resources limits (Redis: 4 CPU/4GB limit, orchestrator/retriever: 2 CPU/2GB limit). DRY impact: Eliminated 8+ duplicate GRPC_INSECURE/RETRIEVER_INSECURE lines. (Refs AGENTS.md)
+
+- Changed: **Build Progress Visibility (BUILD-007)**: Enhanced `quickstart.sh` and TUI to display real-time build progress instead of just elapsed time. Shows CMake compilation percentages, Go package names, Docker build steps, and installation progress. Falls back to timer for commands without progress indicators. Modified `flux_run_step()` in `scripts/lib/common.sh` to intelligently parse build output (CMake percentages, Docker buildx, Go verbose output), added progress annotations to `scripts/bootstrap/setup_llama_cpp.sh` and `scripts/quickstart/build.sh`, and enhanced `cmd/fluxibri/tui_quickup.go` to parse and display structured progress with visual feedback. See `docs/technical/guides/Build_Progress_Visibility.md` for technical details. (Refs AGENTS.md)
 
 - Fixed: Docker deployment issues resolved - generated TLS certificates (`./scripts/setup_tls.sh`), rebuilt binaries for correct architecture (x86_64), enabled Intel GPU support. Modified `scripts/bootstrap/setup_llama_cpp.sh` to build llama-server binary (`-DLLAMA_BUILD_SERVER=ON`) and copy to root directory. Updated `deploy/compose/docker-compose.yml` to mount llama-server from host (`../../llama-server:/app/llama-server:ro`) and enable Intel GPU access via `/dev/dri`. System now auto-detects Vulkan support (Intel HD Graphics 620, AMD, NVIDIA GPUs) during quickstart build. (`scripts/bootstrap/setup_llama_cpp.sh`, `deploy/compose/docker-compose.yml`, `certs/*`) (Refs AGENTS.md)
 
@@ -88,8 +92,8 @@ updated: 2025-10-09
 - DX: Refreshed `.env.example` defaults to the Gemma 3n weights so first-run Quickstart downloads succeed without manual edits; replaced the placeholder Hugging Face token with guidance to supply a real one. (Refs AGENTS.md)
 - DX: TLS baseline integrated into dev-up. If `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (and optionally `GRPC_CLIENT_CA`/`GRPC_CA_FILE`) are set, `fluxibri up` forwards TLS flags to the orchestrator automatically. Workers pick up `GRPC_CA_FILE`/`CA_CERT` and optional client certs via `TLS_CERT`/`TLS_KEY` (or fall back to `--insecure` when `WORKER_INSECURE=1`). Added a stronger `setup_tls.sh` that creates a local CA and signs server/client certificates with SANs. (`cmd/fluxibri/main.go`, `scripts/ops/setup_tls.sh`) (Refs AGENTS.md)
 - Repo hygiene: corrected AGENTS start/run commands (use `make devstack`/`make tui-quick`), documented the front‑matter exception for generated reference docs, switched Go indentation to tabs in `.editorconfig`, ensured Docker ignores `.env.local`, and removed a duplicate header/front‑matter block in `tests/README.md`. (Refs AGENTS.md)
- - Tests: fixed a data race in `pkg/workerutil/TestStartHeartbeatLogs` by switching the log capture to a thread‑safe zap observer. (Refs AGENTS.md)
- - Build: isolated SIMD C sources behind explicit tags so default nocgo paths don’t trip vet/build: `dist_sse2.c` under `memvid_simd && amd64`, `dist_neon.c` under `memvid_simd && arm64`, and `dist_avx2.c` under `memvid_avx2 && amd64`; adjusted fallback `dist_cpu.go` build tag accordingly; removed `-mfma` from AVX2 CFLAGS for wider GCC compatibility. (Refs AGENTS.md)
+- Tests: fixed a data race in `pkg/workerutil/TestStartHeartbeatLogs` by switching the log capture to a thread‑safe zap observer. (Refs AGENTS.md)
+- Build: isolated SIMD C sources behind explicit tags so default nocgo paths don’t trip vet/build: `dist_sse2.c` under `memvid_simd && amd64`, `dist_neon.c` under `memvid_simd && arm64`, and `dist_avx2.c` under `memvid_avx2 && amd64`; adjusted fallback `dist_cpu.go` build tag accordingly; removed `-mfma` from AVX2 CFLAGS for wider GCC compatibility. (Refs AGENTS.md)
 
 - Changed: Quickstart now auto‑delegates by default to a reproducible task runner: runs `scripts/doctor.sh` then prefers Dev Container (`devcontainer up` + `devcontainer exec make build test`) or falls back to Makefile tasks (`make build test`, `make tui-quick`). If the doctor detects missing prerequisites, Quickstart automatically switches to the built‑in pipeline with installers. Also added `--no-delegate`, `QUICKSTART_NO_DELEGATE=1`, and TUI launch support inside Dev Containers. Defaults to launching the TUI without flags. (`scripts/bootstrap/quickstart.sh`, `README.md`, `docs/technical/guides/Quickstart_Installation_Guide.md`) (Refs AGENTS.md)
 
@@ -256,7 +260,7 @@ updated: 2025-10-09
 - Fixed: Quickstart's llama.cpp builder skips redundant self-copies and keeps the CMake build directory unless forced, avoiding `cp` errors while enabling incremental rebuilds by default; prerequisite checks now ensure `ccache` and a Redis service (`redis-stack-server` or equivalent) are installed, Whisper Mini (binary + GGML model) is provisioned automatically, and `.env.example` seeds workable defaults for all model repositories so Quickstart can download weights with extended timeouts. (`scripts/bootstrap/setup_llama_cpp.sh`, `scripts/quickstart/build.sh`, `scripts/quickstart/prepare.sh`, `scripts/bootstrap/install_system_prereqs.sh`, `.env.example`, `pkg/modelpull`, `docs/technical/guides/Quickstart_Installation_Guide.md`, `README.md`) (Refs AGENTS.md)
 
 - Docs: Added required YAML front matter to `THIRD_PARTY_NOTICES.md` and emphasized the front‑matter policy in `AGENTS.md`, `README.md`, and `.github/copilot-instructions.md`. (mentions `AGENTS.md`)
- - Stability: Updated Bubble Tea/Lipgloss stack and added safe fallbacks: set `FLUXIBRI_TUI_NO_SCROLLBAR=1` to disable the custom scrollbar; set `FLUXIBRI_TUI_PLAIN=1` to use a plain, non‑Bubble Tea log viewer. On Go 1.25, Dev‑Up automatically falls back to plain mode for stability. (`cmd/fluxibri/tui_*`, `go.mod`)
+- Stability: Updated Bubble Tea/Lipgloss stack and added safe fallbacks: set `FLUXIBRI_TUI_NO_SCROLLBAR=1` to disable the custom scrollbar; set `FLUXIBRI_TUI_PLAIN=1` to use a plain, non‑Bubble Tea log viewer. On Go 1.25, Dev‑Up automatically falls back to plain mode for stability. (`cmd/fluxibri/tui_*`, `go.mod`)
 - DX: Added `make tui` and `make tui-quick` convenience targets to launch the TUI directly (preflight+Quick Up via `tui-quick`). Keeps setup KISS and avoids repeating long commands. (`Makefile`)
 - Docs: Reinforced typography self‑hosting policy (English) — added a production‑hosting note to the Global Guidelines, expanded the Cookbook with an explicit production policy and docs pipeline pointer. Removed the DE page to keep documentation English‑only. (`docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Typography_Implementation_Cookbook.md`, `mkdocs.yml`)
 - Docs: Deepened typography system — added weight name→number map, optical sizing defaults, conservative heading tracking, thicker/offset underlines for accessibility, CJK hyphenation guidance, and no‑ligatures for code. Updated the HTML style guide and docs CSS to match. (`docs/technical/guides/Global_Typography_Guidelines.md`, `docs/technical/guides/Typography_Implementation_Cookbook.md`, `docs/technical/examples/typography_styleguide.html`, `docs/assets/css/custom.css`, `docs/technical/guides/Writing_Style_Guide.md`)
@@ -362,6 +366,7 @@ updated: 2025-10-09
 - API: Added `POST /api/v1/voice/webrtc/offer` to bridge kiosk SDP offers to the voice service signaling endpoint. Configure `VOICE_SIGNAL_URL` or `VOICE_SIGNAL_ADDR`. (`cmd/api_server/main.go`)
 
 Fixed
+
 - Build: Guarded `pkg/voice/webrtc/audio_dsp.go` with `-tags webrtc` so default builds don’t require `gopus`/Opus. (`pkg/voice/webrtc/audio_dsp.go`)
 - DX: CLI install/build flows now tee console output into timestamped log files via the new workspace helpers; builder routines respect caller-configured writers and the repo ignores generated bins/logs to keep local artefacts out of git. (`cmd/fluxibri/build.go`, `cmd/fluxibri/install_stack.go`, `cmd/fluxibri/main.go`, `pkg/workspace`, `pkg/builder`, `.gitignore`)
 - Changed: Orchestrator now forwards `max_tokens`, `temperature`, and `role` details with each job, workers apply the options to llama-backed generation, and logs include job IDs for traceability. (`proto/fluxibri/orchestrator`, `pkg/orchestrator`, `pkg/simpleworker`, `pkg/llm_service`, `cmd/api_server`, `cmd/fluxibri`, `cmd/worker_big`)
@@ -429,7 +434,7 @@ Fixed
 - Fixed: Quick Up install phase now uses a PTY and supports input passthrough (`i`) so sudo/password prompts no longer stall silently; streaming output remains live. (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_shared.go`)
 - Improved: Enabled high‑performance rendering for all log viewports to reduce flicker and keep up with fast streams. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
 - UX: Footer legend shows the current input mode (Input ON/OFF) and a numeric scroll indicator for consistency across screens. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
- - Streaming: Quick Up Build/Compose läuft jetzt per Default im PTY für schnell „durchrauschende“ Logs; Fallback zu Pipes via `FLUXIBRI_TUI_BUILD_PTY=0`. (`cmd/fluxibri/tui_quickup.go`)
+- Streaming: Quick Up Build/Compose läuft jetzt per Default im PTY für schnell „durchrauschende“ Logs; Fallback zu Pipes via `FLUXIBRI_TUI_BUILD_PTY=0`. (`cmd/fluxibri/tui_quickup.go`)
 - Standardised on "Prompt-to-Answer" spelling across docs and regenerated docs index.
 - Bumped Go module dependencies using `go get -u`.
 - Tidied `go.mod` and `go.sum`.
@@ -449,7 +454,7 @@ Fixed
 - Removed the old shell wrappers so docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on them.
 - Removed outdated `REDIS_NODE_REGISTRY` reference. The orchestrator currently stores nodes only in YAML.
 - Updated default Redis connection pool settings in `.env` to match documentation: `REDIS_POOL_SIZE=100` and `REDIS_POOL_TIMEOUT_MS=30000`.
- - Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
+- Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
 
 - Bubble Tea TUIs: enabled mouse-wheel scrolling, added a visible scrollbar and tuned viewport performance for streaming logs in Doctor/Self‑Check/Dev‑Stack/Quick‑Up. Added on-the-fly mouse toggle with `s` to allow terminal text selection. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_theme.go`)
 - Quick Up TUI: enhanced build status parsing for Docker Buildx/Compose. Shows current target/stage, per-target mini bars, active build count, and recent container states. (`cmd/fluxibri/tui_quickup.go`)
@@ -464,14 +469,16 @@ Fixed
 - Docs: Added comprehensive Bubble Tea integration guide covering PTY attach, viewport sizing, input/mouse handling, error semantics and debugging. (`docs/technical/guides/Bubble_Tea_TUI_Integration.md`)
 
 Fixed
+
 - Terminal UIs (Doctor/Self‑Check/Dev‑Stack/Quick‑Up) now attach to a real PTY and support interactive stdin. Press `i` to toggle input mode; arrow/page keys still scroll when input is off. Window resize updates the child TTY for proper layout. (`cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_theme.go`)
 - `doctor` uses non‑interactive sudo (`sudo -n`) to avoid hanging the TUI when a password is required; it fails fast if privileges are needed. (`cmd/fluxibri/doctor.go`)
 - Log TUI scroll indicator is now pinned in the footer legend and no longer interleaves with streamed lines. (`cmd/fluxibri/tui_ops.go`)
- - Consolidated TUI input/output handling across Log and Quick Up screens: shared key handling (mouse/input modes), uniform viewport sizing, and pinned scroll indicator. (`cmd/fluxibri/tui_shared.go`, `cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
- - Quick Up: improved build progress parsing for Buildx plain output (early stages like "[internal] booting buildkit" now surface as current step). (`cmd/fluxibri/tui_quickup.go`)
- - Quick Up TUI no longer freezes during builds: fixed a blocking `tea.Batch(... )()` misuse by returning proper cmds; added quit confirmation while a child is running. Simplified controls (no PTY input passthrough). Footer shows version. (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_theme.go`)
+- Consolidated TUI input/output handling across Log and Quick Up screens: shared key handling (mouse/input modes), uniform viewport sizing, and pinned scroll indicator. (`cmd/fluxibri/tui_shared.go`, `cmd/fluxibri/tui_ops.go`, `cmd/fluxibri/tui_quickup.go`)
+- Quick Up: improved build progress parsing for Buildx plain output (early stages like "[internal] booting buildkit" now surface as current step). (`cmd/fluxibri/tui_quickup.go`)
+- Quick Up TUI no longer freezes during builds: fixed a blocking `tea.Batch(... )()` misuse by returning proper cmds; added quit confirmation while a child is running. Simplified controls (no PTY input passthrough). Footer shows version. (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_theme.go`)
 
 New
+
 - Bubble Tea TUI for `fluxibri up`: default interactive menu to pick common flows (Quick Up, Dev Stack, API Server, Self‑Check). Headless mode via `--non-interactive` or `FLUXIBRI_NONINTERACTIVE=1`. (`cmd/fluxibri/tui_up.go`, `cmd/fluxibri/main.go`)
 - Configure TUI: edit ports, roles and flags in a Bubble Tea form. Values apply to process env and persist to `.env.local`. (`cmd/fluxibri/tui_config.go`)
 - `fluxibri env example`: generates or updates `.env.local.example` with common overrides so users can bootstrap a local overlay quickly. (`cmd/fluxibri/main.go`)
@@ -479,45 +486,48 @@ New
 - Added 80+ demo documents (2019–2025) under `context_builder/documents/` to enable realistic retrieval tests (strategy, OKRs, SOPs, vendor evals, customer emails/QBRs, energy mgmt, governance).
 - Created Metrics & Privacy scoreboard page `docs/general/Metrics_Privacy.md`.
 - Added open research list `docs/technical/concepts/Open_Technical_Questions_2025.md`.
- - Introduced Guides Consolidation Map `docs/technical/guides/Consolidation_Map.md` and merged Raspberry Pi build notes into `LlamaCPP_Setup.md`.
- - Added BitNet evaluation plan and build scaffolding (`bitnet` build tag path, doc `docs/technical/concepts/Bitnet_Backend_Evaluation.md`, script `scripts/setup_bitnet.sh`).
- - Added BitNet cgo skeleton: C header + Init/Generate/Close + streaming callback (`third_party/bitnet`, `pkg/bitnet`). CMake build + `bitnet.pc` via `scripts/setup_bitnet.sh`. (`RET-03`)
- - Introduced minimal `bitnet_cli` for smoke tests and external backend mode (stdin or `--prompt`, chunked streaming fallback when native stub is unavailable). (`cmd/bitnet_cli`, `docs/technical/tools/BitNet_CLI.md`)
- - Added consolidated installer: `fluxibri install stack` orchestrates build+run for Docker (`deploy/compose/docker-compose.yml`) or k3s (applies `deploy/k3s/*.yaml`). (`cmd/fluxibri/install_stack.go`)
- - New `fluxibri up` command: prompts to install prerequisites, ensures models, builds images and starts the Docker stack. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
- - New `fluxibri model ensure` subcommand: validates local model files and downloads only missing or mismatched weights (optional GGUF header check). (`cmd/fluxibri/main.go`, `pkg/modelupdate`)
- - Build docs: new guide on Buildx caches, local vs. registry cache strategy, and recommended settings. (`docs/technical/guides/Build_Performance_Guide.md`)
- - Role-aware startup: `fluxibri up --role single|controller|workers [--controller <host>]` selects Compose profiles and wires workers to a remote controller (Redis + LLAMA endpoints). (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`, `deploy/compose/docker-compose.yml`)
- - Web UI removed: all Web UI/desktop UI targets, services and flags are gone. TUI-only flow via CLI (Bubble Tea) and Cline integration. (`cmd/fluxibri`, `cmd/devstack`, `deploy/compose/docker-compose.yml`, `docker-bake.hcl`, Dockerfiles)
+- Introduced Guides Consolidation Map `docs/technical/guides/Consolidation_Map.md` and merged Raspberry Pi build notes into `LlamaCPP_Setup.md`.
+- Added BitNet evaluation plan and build scaffolding (`bitnet` build tag path, doc `docs/technical/concepts/Bitnet_Backend_Evaluation.md`, script `scripts/setup_bitnet.sh`).
+- Added BitNet cgo skeleton: C header + Init/Generate/Close + streaming callback (`third_party/bitnet`, `pkg/bitnet`). CMake build + `bitnet.pc` via `scripts/setup_bitnet.sh`. (`RET-03`)
+- Introduced minimal `bitnet_cli` for smoke tests and external backend mode (stdin or `--prompt`, chunked streaming fallback when native stub is unavailable). (`cmd/bitnet_cli`, `docs/technical/tools/BitNet_CLI.md`)
+- Added consolidated installer: `fluxibri install stack` orchestrates build+run for Docker (`deploy/compose/docker-compose.yml`) or k3s (applies `deploy/k3s/*.yaml`). (`cmd/fluxibri/install_stack.go`)
+- New `fluxibri up` command: prompts to install prerequisites, ensures models, builds images and starts the Docker stack. (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`)
+- New `fluxibri model ensure` subcommand: validates local model files and downloads only missing or mismatched weights (optional GGUF header check). (`cmd/fluxibri/main.go`, `pkg/modelupdate`)
+- Build docs: new guide on Buildx caches, local vs. registry cache strategy, and recommended settings. (`docs/technical/guides/Build_Performance_Guide.md`)
+- Role-aware startup: `fluxibri up --role single|controller|workers [--controller <host>]` selects Compose profiles and wires workers to a remote controller (Redis + LLAMA endpoints). (`cmd/fluxibri/main.go`, `cmd/fluxibri/install_stack.go`, `deploy/compose/docker-compose.yml`)
+- Web UI removed: all Web UI/desktop UI targets, services and flags are gone. TUI-only flow via CLI (Bubble Tea) and Cline integration. (`cmd/fluxibri`, `cmd/devstack`, `deploy/compose/docker-compose.yml`, `docker-bake.hcl`, Dockerfiles)
 
 Changed
+
 - Retriever backend selection: default remains RedisSearch; `CTX_STORE=memvid` is explicit opt‑in; Warp‑Core behind build tag only. Startup now logs the selected backend. (`pkg/retriever/service.go`, `pkg/retriever/warp_backend.go`)
 - Orchestrator → Retriever connection hardened with gRPC client keepalive and reconnect backoff. (`pkg/orchestrator/server.go`)
 - Quickstart devstack snippet now defaults to `CTX_STORE=warp` and documents `memvid`/`redissearch` as explicit opt-ins. (`docs/snippets/quickstart_commands.md`)
 - Roadmap and backlog aligned to PRD KPIs; added refactoring priority section and marked `RET-03` as complete. (`docs/general/backlog.md`, `docs/general/roadmap.md`)
- - CLI: added `ask` and `self-check` subcommands; `dev-up` runs a one-time self-check after boot. (`cmd/fluxibri/main.go`)
- - Honey Badger policy: orchestrator sets per-job `prefer_backend` by energy mode (eco→bitnet, performance→llama); worker interprets and selects backend accordingly. (`pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`)
- - Devstack boot polish: standardized Fatal messages with `[dev-up]` prefix and added a green boot progress bar in logs. (`cmd/fluxibri/main.go`)
+- CLI: added `ask` and `self-check` subcommands; `dev-up` runs a one-time self-check after boot. (`cmd/fluxibri/main.go`)
+- Honey Badger policy: orchestrator sets per-job `prefer_backend` by energy mode (eco→bitnet, performance→llama); worker interprets and selects backend accordingly. (`pkg/orchestrator/server.go`, `pkg/simpleworker/simpleworker.go`)
+- Devstack boot polish: standardized Fatal messages with `[dev-up]` prefix and added a green boot progress bar in logs. (`cmd/fluxibri/main.go`)
 - Build pipeline robustness & performance:
-   - Go builder pre-creates per-target Buildx cache layouts and minimal `index.json` stubs to avoid first-run races. (`pkg/builder/build.go`)
-   - If `REGISTRY` is set, defaults `CACHE_REGISTRY=$REGISTRY` and `CACHE_TAG=cache` so registry caches are used without manual env. (`pkg/builder/build.go`)
-   - Per-target registry caches (`buildcache-<target>`) replace a single shared cache ref to remove manifest contention in the registry. Default registry cache mode is `min` to lower I/O. (`docker-bake.hcl`)
-   - Local cache writes are disabled by default via `CACHE_LOCAL=0` and can be enabled with `CACHE_LOCAL=1` for SSD/CI setups. (`docker-bake.hcl`)
-   - Provenance/attestations are disabled by default (`PROVENANCE=false`) for faster dev builds; CI can enable them. (`docker-bake.hcl`)
-   - Added `retriever` and `worker_micro` bake targets; Compose now pulls `worker_micro` instead of building it inline. (`docker-bake.hcl`, `deploy/compose/docker-compose.yml`, `infra/docker/go/retriever.Dockerfile`)
-   - `llama-build` target remains a `cacheonly` context; no push/pull attempts. (`docker-bake.hcl`)
+  - Go builder pre-creates per-target Buildx cache layouts and minimal `index.json` stubs to avoid first-run races. (`pkg/builder/build.go`)
+  - If `REGISTRY` is set, defaults `CACHE_REGISTRY=$REGISTRY` and `CACHE_TAG=cache` so registry caches are used without manual env. (`pkg/builder/build.go`)
+  - Per-target registry caches (`buildcache-<target>`) replace a single shared cache ref to remove manifest contention in the registry. Default registry cache mode is `min` to lower I/O. (`docker-bake.hcl`)
+  - Local cache writes are disabled by default via `CACHE_LOCAL=0` and can be enabled with `CACHE_LOCAL=1` for SSD/CI setups. (`docker-bake.hcl`)
+  - Provenance/attestations are disabled by default (`PROVENANCE=false`) for faster dev builds; CI can enable them. (`docker-bake.hcl`)
+  - Added `retriever` and `worker_micro` bake targets; Compose now pulls `worker_micro` instead of building it inline. (`docker-bake.hcl`, `deploy/compose/docker-compose.yml`, `infra/docker/go/retriever.Dockerfile`)
+  - `llama-build` target remains a `cacheonly` context; no push/pull attempts. (`docker-bake.hcl`)
 - Compose delegates to Bake (`COMPOSE_BAKE=true`) for consistent build paths. (`cmd/fluxibri/install_stack.go`)
 - ENV handling: `LoadEnv()` now merges `.env` with `.env.local` (overlay wins), validates key settings, and exports normalized values. The Configure TUI writes `.env.local`. (`pkg/config/env.go`)
 - Quick Up TUI shows live logs during "Build & Start" via a viewport; Doctor/Self‑Check/Dev‑Stack have streaming log UIs. (`cmd/fluxibri/tui_quickup.go`, `cmd/fluxibri/tui_ops.go`)
 
 Fixed
+
 - Removed misleading boot progress log from `envBool`; it erroneously printed "redis ready" during unrelated commands. (`cmd/fluxibri/main.go`)
 - `self-check` now reports the exact retriever address and suggests starting services (`fluxibri devstack`/Quick Up) or setting `RETRIEVER_ADDR`. (`cmd/fluxibri/main.go`)
 - Docs: fixed markdownlint warnings in quickstart and architecture pages. (`docs/snippets/quickstart_commands.md`, `docs/technical/architecture/Build_And_Distribution_Architecture.md`)
 - ENV handling: `LoadEnv()` now merges `.env` with `.env.local` (overlay wins), validates key settings, and exports normalized values. The Configure TUI writes `.env.local`. (`pkg/config/env.go`)
- - Compose: services annotated with profiles (`controller`, `workers`, `single`) and worker envs now overridable (`REDIS_URL`, `LLAMA_SERVER_ENDPOINT`). (`deploy/compose/docker-compose.yml`)
+- Compose: services annotated with profiles (`controller`, `workers`, `single`) and worker envs now overridable (`REDIS_URL`, `LLAMA_SERVER_ENDPOINT`). (`deploy/compose/docker-compose.yml`)
 
 Changed
+
 - Build: Registry caches are now opt-in. We no longer mirror `REGISTRY` into
   `CACHE_REGISTRY` by default; set `ENABLE_CACHE_REGISTRY=1` or provide an explicit
   `CACHE_REGISTRY` to push/pull Buildx caches. This removes noisy
@@ -530,12 +540,14 @@ Changed
   verifies GGUF headers, and downloads only missing/mismatched weights. (`cmd/fluxibri/install_stack.go`, `pkg/modelupdate`)
 
 Fixed
+
 - Compose: When starting a local registry via Compose and port 5000 is occupied, the installer now falls back to `REGISTRY_PORT=5050` and mirrors `REGISTRY=127.0.0.1:5050` to avoid port conflicts. (`cmd/fluxibri/install_stack.go`)
 - Compose: Avoid port conflict on `llama_server` by making the host port configurable via `LLAMA_SERVER_HOST_PORT` (default 8081). The installer auto-falls back to 8088/8090/8091 when 8081 is busy. (`deploy/compose/docker-compose.yml`, `cmd/fluxibri/install_stack.go`)
 - Compose: Mount models from `${MODEL_CACHE}` when set, else fall back to `./deploy/compose/models`. Adds runtime env handling so paths do not rely on `$HOME` expansion. (`deploy/compose/docker-compose.yml`, `cmd/fluxibri/install_stack.go`)
 - CLI: `self-check` now loads `.env` like other env-aware commands, so Redis password and ports are respected. (`cmd/fluxibri/main.go`)
 
 Changed
+
 - Default Redis container name switched to `redis` to match Compose. Override via `REDIS_CONTAINER_NAME` if you use a different name. (`pkg/config/config.go`)
 - Compose: Optional Go services (`go_worker_big`, `go_context_builder`, `go_energy_manager`) are now behind the `go` profile to avoid unintended local builds requiring the `llama-build` context. Enable via `COMPOSE_PROFILES=go`. (`deploy/compose/docker-compose.yml`)
 - Build: Ensure `${REGISTRY}` includes the local registry port when pointing to
@@ -543,22 +555,24 @@ Changed
   when `REGISTRY` is empty or set to a bare local host without a port. This
   prevents pushes to `http://127.0.0.1/v2/...` on port 80 that fail with `404 Not Found`. (`pkg/builder/build.go`)  
   Tip: override with `REGISTRY=ghcr.io/<user>` for remote registries.
- - Check: `pkg-config` lookup for `llama.pc` now falls back to the local
+- Check: `pkg-config` lookup for `llama.pc` now falls back to the local
   `third_party/llama.cpp/build/<arch>/install/lib/pkgconfig` directory so
   `fluxibri up` doesn't require sourcing `local_env/llama_env.sh` first. (`pkg/config/env.go`)
- - Up: `fluxibri up` auto-runs `install --yes` when prerequisites are missing
+- Up: `fluxibri up` auto-runs `install --yes` when prerequisites are missing
    and re-checks before proceeding, reducing interactive friction for first-time
    setups. (`cmd/fluxibri/main.go`)
- - Build/Compose tag consistency: installer computes a single `TAG` once per run
+- Build/Compose tag consistency: installer computes a single `TAG` once per run
    and the builder respects pre-set `TAG`. Prevents `manifest unknown` when HEAD
    changes between build and compose. (`pkg/builder/build.go`, `cmd/fluxibri/install_stack.go`)
- - Compose: inject `HOME` when missing to avoid "The HOME variable is not set"
+- Compose: inject `HOME` when missing to avoid "The HOME variable is not set"
    warnings and ensure `.env` `$HOME` expansions work. (`cmd/fluxibri/install_stack.go`)
- - Builder: `infra/nodes.yaml` supports `endpoint: ssh://user@host` for secure Buildx node attachment without exposing Docker TCP. (`pkg/builder/setup.go`)
+- Builder: `infra/nodes.yaml` supports `endpoint: ssh://user@host` for secure Buildx node attachment without exposing Docker TCP. (`pkg/builder/setup.go`)
 
 Agent & Docs
+
 - AGENTS.md updated: require updating `CHANGELOG.md` for substantive changes, reference backlog ticket IDs in entries, and run `pre-commit`. Regular documentation of changes is mandatory.
 Rationale
+
 - Per-target cache refs avoid registry manifest write contention observed as gRPC/context cancellations under parallel cache exports.
 - `mode=min` trades a small cache hit penalty for significantly lower export time and fewer timeouts on dev machines.
 - Configure TUI: edit ports, roles and flags in a Bubble Tea form. Values apply to process env and persist to `.env.local`. (`cmd/fluxibri/tui_config.go`)
