@@ -56,6 +56,7 @@ services:
     profiles: ["llm", "single"]
     # Use fluxibri-base image which has llama-server binary installed
     image: ${REGISTRY}/fluxibri-base:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: llama_server
     # Run native llama-server binary with Vulkan GPU acceleration
     # Performance tuning based on Snapdragon X Elite (12 cores, Adreno X1-85 GPU)
@@ -200,6 +201,7 @@ services:
   embed_server:
     profiles: ["embedding", "single"]
     image: ${REGISTRY}/fluxibri-base:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: embed_server
     command: >
       /app/embed_server
@@ -246,6 +248,7 @@ services:
   worker_pico:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-base:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: worker_pico
     command: >
       /app/worker_pico
@@ -266,10 +269,14 @@ services:
       LATENT_VECTOR_DIM: "256"
       JOB_QUEUE_PICO: ${JOB_QUEUE_PICO}
     depends_on:
-      - redis
-      - orchestrator
-      - retriever
-      - embed_server
+      redis:
+        condition: service_healthy
+      orchestrator:
+        condition: service_started
+      retriever:
+        condition: service_started
+      embed_server:
+        condition: service_started
     volumes:
       - ../../certs:/app/certs:ro
       # Mount pre-built worker_pico binary
@@ -292,6 +299,7 @@ services:
   worker_small:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-worker_small:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -307,7 +315,7 @@ services:
       redis:
         condition: service_healthy
       orchestrator:
-        condition: service_healthy
+        condition: service_started
     environment:
       <<: *tls-env
       REDIS_URL: ${REDIS_URL}
@@ -334,6 +342,7 @@ services:
   worker_micro:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-worker_micro:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: worker_micro
     command:
       - "--tls-cert=/app/certs/worker.crt"
@@ -343,7 +352,7 @@ services:
       redis:
         condition: service_healthy
       orchestrator:
-        condition: service_healthy
+        condition: service_started
     environment:
       <<: *tls-env
       REDIS_URL: ${REDIS_URL}
@@ -368,6 +377,7 @@ services:
   orchestrator:
     profiles: ["controller", "single"]
     image: ${REGISTRY}/fluxibri-orchestrator:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go/orchestrator.Dockerfile
@@ -435,6 +445,7 @@ services:
   api_server:
     profiles: ["controller", "single"]
     image: ${REGISTRY}/fluxibri-api_server:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go/api_server.Dockerfile
@@ -458,6 +469,7 @@ services:
   worker_big:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-worker_big:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go/worker_big.Dockerfile
@@ -490,7 +502,7 @@ services:
       redis:
         condition: service_healthy
       orchestrator:
-        condition: service_healthy
+        condition: service_started
     volumes:
       - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
@@ -500,6 +512,7 @@ services:
   retriever:
     profiles: ["controller", "single"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: retriever
     command: ["/app/retriever"]
     working_dir: /data
@@ -563,6 +576,7 @@ services:
   latentreasoner:
     profiles: ["controller", "single"]
     image: ${REGISTRY}/fluxibri-latentreasoner:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go/latentreasoner.Dockerfile
@@ -600,6 +614,7 @@ services:
   go_worker_big:
     profiles: ["go"]
     image: ${REGISTRY}/fluxibri-go-worker_big:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go_worker_big/Dockerfile
@@ -618,6 +633,7 @@ services:
   go_context_builder:
     profiles: ["go"]
     image: ${REGISTRY}/fluxibri-go-context_builder:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go_context_builder/Dockerfile
@@ -636,6 +652,7 @@ services:
   go_energy_manager:
     profiles: ["go"]
     image: ${REGISTRY}/fluxibri-go-energy_manager:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/go_energy_manager/Dockerfile
@@ -740,6 +757,7 @@ services:
   context_builder:
     profiles: ["context", "single"]
     image: ${REGISTRY}/fluxibri-context_builder:${TAG}
+    pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     build:
       context: ../..
       dockerfile: infra/docker/context_builder/Dockerfile
