@@ -1,7 +1,7 @@
 ---
 title: "Build & Distribution Architecture"
 summary: "From source to artefacts with quickstart, caches, and runtime targets"
-updated: 2025-09-25
+updated: 2025-10-09
 ---
 A hummingbird maps the currents; caches are its thermals.
 
@@ -23,6 +23,7 @@ flowchart LR
     SRC[Source code]
     QS[quickstart.sh]
     CLI[fluxibri CLI]
+    TUI[fluxibri up (quick tests)]
     PRE[fluxibri up --preflight]
     LOGS[(logs/tui_preflight_*.log)]
     BK[Docker Buildx / Bake]
@@ -41,6 +42,8 @@ flowchart LR
 
   SRC --> QS
   QS --> CLI
+  CLI --> TUI
+  TUI --> CLI
   CLI --> BK
   QS --> PRE
   PRE --> LOGS
@@ -58,7 +61,8 @@ Key decisions
 - Local cache optional: controlled via `CACHE_LOCAL=0/1` (default off) to avoid heavy disk I/O on dev laptops.
 - `llama-build` as cache context only: never pushes/pulls; referenced via `contexts = { llama-build = "target:llama-build" }`.
 - Compose delegates to Bake (`COMPOSE_BAKE=true`) to unify builds.
-- Quickstart normalises `.env`, builds llama.cpp, and runs `fluxibri up --preflight`, writing diagnostics to `logs/tui_preflight_*.log` so the main stack starts only after dependencies pass.
+- Quickstart normalises `.env`, builds llama.cpp, and runs `fluxibri up --preflight`, writing diagnostics to `logs/tui_preflight_*.log` so the main stack starts only after dependencies pass. The same environment loader (`config.LoadAll()`) powers Quickstart, the CLI, and the TUI, ensuring `.env`, `.env.local`, `config.toml`, and runtime overrides resolve in the documented precedence.
+- The TUI’s **Run Unit Tests** action runs the Changed-only quick suite (`make test-quick` + stamp cache), matching Quickstart’s incremental phase and keeping the edit ➝ verify loop consistent whether you stay in the terminal or the Bubble Tea UI.
 
 Distributed considerations (PRD alignment)
 
