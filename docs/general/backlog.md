@@ -71,3 +71,53 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.
 
 *Takeaway: keep the flock focused on the work that delivers value this quarter, and let the archive capture everything else.*
+
+## P1 - Test Infrastructure Enhancements (Next Sprint)
+
+### Table-Test Guidance Documentation
+**Priority**: P1 | **Effort**: 2-3 hours | **Owner**: Unassigned
+
+Add canonical table-test example to Migration_Guide.md following Uber/Google best practices:
+- `give`/`want` naming convention
+- Parallel execution with `tt := tt` capture
+- Example migration from basic to table-driven tests
+- Edge cases: error handling, complex assertions
+
+**Files**: `docs/technical/tests/Migration_Guide.md`
+
+### Golden Files & Test Data Pattern
+**Priority**: P1 | **Effort**: 3-4 hours | **Owner**: Unassigned
+
+Document test data management patterns in Strategy.md:
+- `testdata/*.golden` convention for expected outputs  
+- `TestMain` pattern for shared expensive fixtures (DB setup)
+- Deterministic seeds for generated test data
+- `-update` flag pattern for regenerating golden files
+
+**Files**: `docs/technical/tests/Strategy.md`
+
+### Mock & Stub Best Practices
+**Priority**: P1 | **Effort**: 4-5 hours | **Owner**: Unassigned
+
+Create comprehensive best practices document:
+- Interface-based fakes vs gomock (prefer fakes for <5 methods)
+- Goroutine safety in tests (worker lifecycle patterns)
+- Test isolation (t.TempDir(), t.Cleanup(), t.Setenv())
+- When to use mocks vs integration tests
+
+**Files**: `docs/technical/tests/Best_Practices.md` (new)
+
+## P2 - Advanced Tooling (Backlog)
+
+### AST-based Migration Script
+**Priority**: P2 | **Effort**: 1-2 days | **Owner**: Unassigned
+
+Replace regex-based `migrate_tests.sh` with go/ast parsing:
+- Handle multiline function signatures
+- Support Go 1.18+ generics (`func Test[T any]`)
+- Correctly migrate nested `t.Run()` calls in table tests
+- Preserve code formatting and comments
+
+**Files**: `scripts/migrate_tests.sh`
+**Research**: https://pkg.go.dev/go/ast, https://pkg.go.dev/golang.org/x/tools/go/ast/astutil
+

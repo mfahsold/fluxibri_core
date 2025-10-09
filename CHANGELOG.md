@@ -8,6 +8,8 @@ updated: 2025-10-08
 
 ## [Unreleased]
 
+- Added: P0 Test Infrastructure Enhancements - parallel test execution support via `testutil.EnableParallel()`, goroutine leak detection with `testutil.VerifyNoGoroutineLeaks()` (go.uber.org/goleak), and strict unit test timing enforcement (ENFORCE_TIMING=1 fails tests >1s). (`pkg/testutil/parallel.go`, `pkg/testutil/goroutines.go`, `pkg/testutil/testutil.go`) (Refs AGENTS.md, strategic analysis findings)
+
 - Changed: Implemented formal testing strategy with test categories (unit/integration/smoke), standardized test utilities, and comprehensive documentation. Added `pkg/testutil` with `RunOnly`, `RequiresCGO`, `RequiresLlama`, and timing helpers; updated Makefile to default `test-quick` to `-tags unit`; migrated `pkg/config` tests with build tags and `testutil.RunOnly` calls; created `docs/technical/tests/Strategy.md` and `Migration_Guide.md` with examples; added `scripts/test_runner.sh` and `scripts/analyze_test_timing.sh` helper scripts. (`pkg/testutil/*`, `pkg/config/*_test.go`, `Makefile`, `README.md`, `docs/technical/tests/*`, `scripts/*`) (Refs AGENTS.md)
 
 - Changed: Node registry entries now advertise supported inference backends, workers derive the list from the new `NODE_BACKENDS` env var, and the orchestrator selects the best available backend per energy mode while avoiding incompatible nodes. (`pkg/backends`, `pkg/noderegistry/*`, `pkg/simpleworker/*`, `pkg/orchestrator/*`, `cmd/orchestrator/main_test.go`, `tests/smoke_helpers.go`, docs) (Refs AGENTS.md)
@@ -53,6 +55,8 @@ updated: 2025-10-08
 - Tests: Quickstart's quick-test phase and `make test-quick` now share the changed-only stamp cache; delegated runs export `QUICK_TEST_FORCE=1` whenever `--force-tests` is active so the suite reruns on demand. (`scripts/bootstrap/quickstart.sh`, `scripts/quickstart/test_quick.sh`, `Makefile`) (Refs AGENTS.md)
 - Tests: `testutil.TestingTimeReporter` now asserts `Run` support before wrapping subtests, fixing compilation with Go 1.25+. (`pkg/testutil/testutil.go`) (Refs AGENTS.md)
 - Config: Updated `.env` with the Gemma 3n model defaults, enabled the gRPC backchannel, voice/WebRTC pipeline switches, and default flight recorder traces for local quickstart runs. (Refs AGENTS.md)
+- Config: `RetrieverAddr` now honours the 9001 default again and the environment guide documents Viper's full precedence chain. (`pkg/config/config.go`, `pkg/config/config_test.go`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
+- Scripts: Fixed quickstart prepare failure when optional model entries are absent by handling empty grep results without aborting. (`scripts/quickstart/prepare.sh`) (Refs AGENTS.md)
 - Docs: Logged the repository analysis follow-up with scheduler weighting and Warp-Core regression progress. (`docs/general/status/repo_analysis_2025-07-22.md`) (Refs AGENTS.md)
 
 - Docs: Expanded the PRD with a cooperative long-range vision, highlighted new HealthDash/Flight Recorder tooling, and refreshed both READMEs to explain FluxShare, FluxiDesk, and upcoming broadcast hubs. (Refs AGENTS.md)
