@@ -184,6 +184,10 @@ You can also start from scratch with `fluxibri devstack --build`. This command b
 Add `--start-model-server` to launch the demo server.
 Run `git submodule sync --recursive` if you see path errors after switching branches.
 
+### Configuration precedence
+
+Fluxibri loads configuration via `config.LoadAll()`, which applies defaults, `.env`, `.env.local`, any `config.toml`, and process overrides in that order before Viper resolves lookups. The exact merge order (with examples) is documented in [Environment.md](docs/technical/guides/Environment.md#configuration-precedence).
+
 ## Required Tool Versions
 
 *Tiny feathers check our tools.* Verify these minimum versions before you start:
@@ -285,6 +289,7 @@ Quick reference:
 - Run smoke tests: `make test-smoke`
 - Run all tests: `make test`
 - Check test coverage: `make cover`
+- Run from the TUI: `fluxibri up` → **Run Unit Tests** (executes `make test-quick` with the changed-only profile)
 
 For CI integrations, see our [Test Strategy Document](docs/technical/tests/Strategy.md#ci-integration).
 

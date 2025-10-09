@@ -1,7 +1,7 @@
 ---
 title: "Testing Strategy Starter"
 summary: Quick reference for running the verification, unit, and extended test profiles
-updated: 2025-10-07
+updated: 2025-10-09
 ---
 
 ## Current Scope
@@ -15,7 +15,7 @@ updated: 2025-10-07
 ## Notes
 
 - Quickstart (`scripts/bootstrap/quickstart.sh`) now defaults to the pure test profile during the "quick tests" phase and picks up the same CPU-concurrency logic used by the Makefile targets.
-- The Fluxibri TUI exposes **Run Unit Tests** to execute the same `make test-unit` command without leaving the interface.
+- The Fluxibri TUI exposes **Run Unit Tests** and now delegates to `make test-quick` (changed-only profile) so you can trigger the incremental suite from the menu.
 - Keep an eye on `docs/FUTURE_IDEAS.md` for the full testing roadmap (GPU profile, metrics assertions, benchmark deltas).
 
 ## Integration Harness (`make test-integration`)
