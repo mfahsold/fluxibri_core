@@ -1,5 +1,5 @@
 ---
-title: "Warp-Core Phase 3.1 Implementation Notes"
+title: "Warp-Core WARP-3.1 Implementation Notes"
 summary: Core interfaces and types for modular architecture
 updated: 2025-10-03
 ---

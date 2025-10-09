@@ -8,7 +8,7 @@ updated: 2025-10-03
 
 ## Executive Summary
 
-**Status:** SIMD distance functions already implemented and integrated in key hot paths (Phase 1, OPT-01).
+**Status:** SIMD distance functions already implemented and integrated in key hot paths (WARP-1, OPT-01).
 
 **Current Coverage:**
 - ✅ **PQ Distance Computation** (`online_pq.go`) - SIMD enabled

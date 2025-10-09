@@ -19,7 +19,7 @@ updated: 2025-10-03
 | **Build Time** | ~5 min | <3 min | ~2 min |
 
 **Status Update (2025-10-03):**
-- ✅ Phase 1 COMPLETED (OPT-04-08): Buffer pooling, Config, IVF params, Benchmark metrics
+- ✅ WARP-1 COMPLETED (OPT-04-08): Buffer pooling, Config, IVF params, Benchmark metrics
 - ✅ Phase 2 COMPLETED (OPT-09): Parallel k-means, Build benchmarks, Dataset loaders, SIMD audit
 - 🔄 Phase 3 STARTED (Phase 3.1): Core interfaces, options, errors created. All tests passing.
 - LRU-Cache bereits implementiert (18× Memory-Reduktion)

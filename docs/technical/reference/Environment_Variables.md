@@ -1,755 +1,415 @@
 ---
-title: "Environment Variable Reference"
-summary: Complete reference for all Fluxibri environment variables and configuration options
-updated: 2025-10-08
+title: "Environment Variables Reference"
+summary: Single source of truth for all Fluxibri environment variables
+updated: 2025-10-09
+importance: 10
 ---
 
-# Environment Variable Reference
+# Environment Variables Reference
 
-This document provides a complete reference for all environment variables used across Fluxibri services. Variables are organized by subsystem.
+*A single hummingbird's guide to all configuration variables.*
 
-## Core Configuration
+This document is the **single source of truth** for all Fluxibri environment variables. Use this as your reference instead of scattered examples across other documentation.
 
-### General Settings
+## Configuration Loading
 
-```bash
-# Environment Mode
-ENVIRONMENT=development            # development, staging, production
-FLUXIBRI_LOG_LEVEL=info           # debug, info, warn, error
-FLUXIBRI_BACKEND=llama.cpp        # llama.cpp, bitnet, llama-server, onnx, tensorrt, vllm
+Fluxibri uses a hierarchical configuration system:
+1. **Environment variables** (highest priority)
+2. `.env.local` file
+3. `.env` file
+4. Built-in defaults
 
-# Paths
-MODEL_CACHE=/home/user/fluxibri-models
-FLUXIBRI_HOME=/home/user/.fluxibri
-```
+Use `config.LoadAll()` in Go code for proper loading.
 
-### Redis Configuration
+## Core System Variables
 
-```bash
-# Connection
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=                    # Optional password
-REDIS_DB=0                         # Database number (0-15)
-REDIS_CONTAINER_NAME=redis-stack  # For compose mode
+### Basic Configuration
 
-# Pool Settings
-REDIS_POOL_SIZE=50                 # Connection pool size
-REDIS_POOL_TIMEOUT_MS=2000        # Pool timeout in milliseconds
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FLUXIBRI_LOG_LEVEL` | `info` | Global log level (debug, info, warn, error) |
+| `FLUXIBRI_LOG_FORMAT` | `text` | Log format (text, json) |
+| `FLUXIBRI_CONFIG_PATH` | `.` | Path to configuration files |
 
-# Sentinel (optional)
-REDIS_SENTINEL_ENABLED=false
-REDIS_SENTINEL_MASTER=mymaster
-REDIS_SENTINEL_ADDRS=localhost:26379,localhost:26380
-```
+### Development Mode
 
-## LLM Configuration
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FLUXIBRI_DEV_MODE` | `false` | Enable development features |
+| `FLUXIBRI_DEBUG` | `false` | Enable debug logging |
+| `FLUXIBRI_TRACE` | `false` | Enable trace logging |
+
+## Model Configuration
 
 ### Model Paths
 
-```bash
-# Primary Models
-MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
-SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
-BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
-LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
-QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
-CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
-CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MODEL_CACHE` | `$HOME/fluxibri-models` | Base directory for model storage |
+| `SMALL_MODEL_REPO` | `lm-kit/phi-3.5-mini-3.8b-instruct-gguf` | Small model repository |
+| `MICRO_MODEL_REPO` | `TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF` | Micro model repository |
+| `BIG_MODEL_REPO` | `microsoft/Phi-3-medium-4k-instruct-gguf` | Big model repository |
 
-# Model Repositories (Hugging Face)
-MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
-SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
-BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
-LLAMA31_MODEL_REPO=bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
-QWEN25_MODEL_REPO=bartowski/Qwen2.5-7B-Instruct-GGUF
-CODER_MODEL_REPO=bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
-CODER_ALT_MODEL_REPO=TheBloke/deepseek-coder-6.7B-instruct-GGUF
+### Model Files
 
-# Embedding Model
-EMBEDDING_MODEL_PATH=${MODEL_CACHE}/bge-small-en-v1.5-q8_0.gguf
-EMBEDDING_DIM=384
-```
-
-### Inference Settings
-
-```bash
-# Context and Generation
-MAX_CONTEXT_LENGTH=4096
-MAX_TOKENS=512
-TEMPERATURE=0.7
-TOP_P=0.95
-TOP_K=40
-REPEAT_PENALTY=1.1
-
-# Performance
-N_THREADS=8                        # CPU threads
-N_GPU_LAYERS=32                    # GPU offload layers
-BATCH_SIZE=512                     # Batch size for prompt processing
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SMALL_MODEL_PATH` | `${MODEL_CACHE}/small.gguf` | Path to small model file |
+| `MICRO_MODEL_PATH` | `${MODEL_CACHE}/micro.gguf` | Path to micro model file |
+| `BIG_MODEL_PATH` | `${MODEL_CACHE}/big.gguf` | Path to big model file |
 
 ### Hugging Face
 
-```bash
-# Authentication
-HF_TOKEN=hf_xxxxxxxxxxxxx          # Required for gated models
-HUGGINGFACE_TOKEN=${HF_TOKEN}     # Alternate name
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HF_TOKEN` | `` | Hugging Face API token |
+| `HUGGINGFACE_TOKEN` | `${HF_TOKEN}` | Alternative token variable |
+| `HF_HUB_DOWNLOAD_TIMEOUT` | `900` | Download timeout in seconds |
 
-# Downloads
-HF_HUB_CACHE=${MODEL_CACHE}       # Cache directory
-HF_HUB_OFFLINE=false              # Offline mode
-```
+## Worker Configuration
 
-## Retrieval & Search
+### Worker Selection
 
-### Warp-Core
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WORKER_THREADS` | `0` (auto) | Number of worker threads (0 = auto-detect) |
+| `WORKER_NAME` | `hostname` | Worker identifier |
+| `WORKER_MAX_RETRIES` | `3` | Maximum job retry attempts |
+| `WORKER_CLAIM_MIN_IDLE_MS` | `500` | Minimum idle time before retry |
 
-```bash
-# Backend Selection
-CTX_STORE=warp                     # redis, memvid, warp, hybrid
+### Worker Types
 
-# Store Configuration
-WARP_STORE_PATH=context_builder/warp.gob  # Primary Warp metadata file (auto-derived).
-WARP_MEMVID_PATH=context_builder/warp.mp4 # Residual video container (auto-derived).
-WARP_SEGMENT_DIR=context_builder/warp_segments  # Residual segment directory (auto-derived).
-WARP_Y_INDEX_PATH=context_builder/warp.y.bin    # Serialized Y-index snapshot (auto-derived).
-WARP_MP4_ENABLED=true              # Enable MemVid MP4 storage for residuals
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MICRO_MODEL_PATH` | `` | Micro worker model path |
+| `SMALL_MODEL_PATH` | `` | Small worker model path |
+| `BIG_MODEL_PATH` | `` | Big worker model path |
 
-# PCA Dimensionality (NEW: configurable for recall tuning)
-WARP_PCA_COMPONENTS=8              # Number of PCA components (3=fastest, 8=balanced, 16=best quality)
+## Backend Configuration
 
-# IVF Index Configuration (NEW: for coarse search)
-WARP_IVF_ENABLED=true              # Enable IVF index for >10k vectors (100× speedup)
-WARP_Y_INDEX_MODE=quantised        # linear, quantised, ivfpq
-WARP_Y_INDEX_NLIST=400             # Number of clusters for quantized index (tuned for mid-size corpora)
-WARP_Y_INDEX_NPROBE=400            # Search scope: how many clusters to probe (higher = better recall, default: max(32, NLIST/8))
-WARP_Y_INDEX_MAX_ERROR=1024        # Learned index positional error bound (ε). Lower = tighter anchor spacing.
-WARP_Y_INDEX_WINDOW=2048           # Learned index base window span before widening (controls scan radius).
+### Backend Selection
 
-# Candidate Pool Configuration (NEW: for recall optimization)
-WARP_CANDIDATE_MULTIPLIER=25       # Base IVF fan-out (tuned for high recall in ANN benchmarks)
-WARP_CANDIDATE_INFLATE=16          # Candidate inflation factor for hierarchical search (higher = more fallback headroom)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FLUXIBRI_BACKEND` | `llama.cpp` | Default backend (llama.cpp, vllm, sglang) |
+| `ENABLE_BACKEND_SELECTOR` | `0` | Enable intelligent backend selection |
+| `BACKEND_SELECTION_MODE` | `auto` | Selection mode (auto, manual, performance, energy) |
+| `DEFAULT_BACKEND` | `llama.cpp` | Fallback backend |
 
-# Multi-Stage Refinement (NEW: PQ + Vector refinement)
-WARP_REFINEMENT_MODE=ycbr          # ycbr_only|pq_only|pq_then_ycbr|vector_only|vector_then_pq
-WARP_REFINE_ENABLED=true           # Enable GPU-accelerated refinement (requires CUDA)
-WARP_REFINE_THRESHOLD=0.7          # Tau threshold for triggering refinement
-WARP_RAW_VECTORS_ENABLED=false     # Persist full embeddings to enable exact reranking
+### vLLM Backend
 
-# PQ (Product Quantization) Refinement (NEW: 8-16 bytes per vector)
-WARP_PQ_ENABLED=0                  # Disable PQ stage by default (prefer full YCbCr refinement for top recall)
-WARP_PQ_M=16                       # Number of PQ subspaces (M); 16 recommended for 512-D embeddings
-WARP_PQ_K=256                      # Centroids per subspace (K); 256 = 8-bit codebooks
-WARP_PQ_OPQ=0                      # Enable OPQ rotation (set to 1 to reduce quantisation error)
-WARP_ANN_RECALL_TARGET=0.95        # Expected Recall@K used by regression harnesses and dashboards
-# Legacy aliases: WARP_PQ_REFINEMENT, WARP_PQ_SUBSPACES, WARP_PQ_BITS (prefer values above)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VLLM_MODEL` | `mistralai/Mistral-7B-Instruct-v0.2` | vLLM model repository |
+| `VLLM_PORT` | `8000` | vLLM server port |
+| `VLLM_ENDPOINT` | `http://localhost:8000` | vLLM server URL |
+| `VLLM_GPU_MEMORY` | `0.9` | GPU memory utilization (0.0-1.0) |
 
-# Vector Refinement (NEW: highest quality, higher memory)
-WARP_REFINEMENT_DIM=32             # Store partial vectors for refinement (0=disabled, 32D recommended)
-WARP_REFINEMENT_MULT=2             # Candidate inflation multiplier for vector refinement
-WARP_EXACT_MAX_CANDIDATES=128      # Prefer exact rerank when candidate set ≤ this size
-WARP_EXACT_MAX_K=32                # Prefer exact rerank when requested k ≤ this bound
+### SGLang Backend
 
-# Adaptive Tau & Energy Management
-WARP_TAU_ADAPTIVE=true             # Enable dynamic threshold adjustment
-WARP_PCA_AUTOREBUILD=false         # Enable streaming PCA monitor to log rebuild suggestions
-WARP_PCA_CHECK_SECONDS=60          # Poll interval for PCA variance checks (seconds)
-WARP_PCA_MIN_MINUTES=15            # Minutes variance must stay below floor before signalling
-WARP_PCA_COOLDOWN_MINUTES=180      # Cooldown before re-emitting rebuild suggestion (minutes)
-WARP_TAU_ALPHA=0.3                 # Smoothing factor for tau updates (0.0-1.0)
-WARP_TAU_FLOOR=0.12                # Minimum refinement threshold
-WARP_TAU_CEILING=0.8               # Maximum refinement threshold
-WARP_TAU_SCALE=1.5                 # Dynamic threshold scaling factor
-WARP_ADAPT_TAU=true                # Legacy alias for WARP_TAU_ADAPTIVE
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SGLANG_MODEL` | `meta-llama/Llama-3.1-8B-Instruct` | SGLang model repository |
+| `SGLANG_PORT` | `30000` | SGLang server port |
+| `SGLANG_ENDPOINT` | `http://localhost:30000` | SGLang server URL |
 
-# GPU Decode Optimisation
-WARP_NVJPEG_FUSED=false            # Enable fused residual scoring (uses quantised NV12 atlas; works with CUDA or Adreno/Vulkan profiles)
+## Warp-Core Configuration
 
-# Graph Front-End Prototype
-WARP_GRAPH_FRONTEND=disabled       # Prototype ANN front-end (disabled|hnsw)
-WARP_GRAPH_HNSW_M=16               # HNSW neighbor degree (higher = quality, slower ingest)
-WARP_GRAPH_HNSW_EF_CONSTRUCTION=200 # HNSW construction breadth (efConstruction)
-WARP_GRAPH_HNSW_EF_SEARCH=64       # Base efSearch; runtime scales to >= 2×k automatically
-WARP_GRAPH_HNSW_SEED=0             # Optional deterministic seed (0 = random)
+### Core Settings
 
-# Compression Settings (legacy, now mostly handled by PQ/Vector refinement)
-WARP_RESIDUAL_CODEC=h264           # Video codec for residuals (h264, hevc, av1)
-WARP_RESIDUAL_QUALITY=18           # MP4 quality (10-51, lower = better compression)
-WARP_RESIDUAL_DOWNSAMPLE=4:2:0     # Chroma subsampling (4:2:0, 4:2:2, 4:4:4)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WARP_STORE_PATH` | `$HOME/.fluxibri/warp.gob` | Warp-Core store file path |
+| `WARP_LOG_LEVEL` | `info` | Warp-Core logging level |
+| `WARP_USE_MODULAR` | `0` | Enable modular architecture |
 
-# Context Tree
-CTX_TREE_FANOUT=100                # Tree branching factor (affects √N calculation)
-CTX_CACHE_ENABLED=true             # Enable Redis-backed context cache
-CTX_CACHE_TTL=1h                   # Context cache TTL
-CTX_CACHE_REDIS=true               # Use Redis for context cache
+### Performance Tuning
 
-# GPU Acceleration
-CUDA_ENABLED=true                  # Enable CUDA GPU acceleration
-CUDA_VISIBLE_DEVICES=0             # GPU device selection
-CUDA_MEM_POOL_SIZE=1G              # CUDA memory pool size
-CUDA_STREAMS=4                     # Number of CUDA streams
-WARP_GPU_MAX_INFLIGHT=4            # Maximum concurrent GPU refinement tasks (0 = unlimited)
-WARP_GPU_SCRATCH_MB=1024           # Shared GPU scratch workspace capacity (MB)
-WARP_GPU_SCRATCH_PER_OP_MB=0       # Optional per-query reservation (MB); 0 auto-distributes capacity
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WARP_CANDIDATE_MULTIPLIER` | `5` | IVF candidate multiplier |
+| `WARP_TAU_FLOOR` | `0.12` | Minimum adaptive threshold |
+| `WARP_TAU_SCALE` | `1.5` | Adaptive threshold scaling |
+| `WARP_CBCR_CACHE_SIZE` | `10000` | CbCr cache size |
 
-# Hardware Decoding
-MEMVID_HWACCEL=cuda                # Hardware acceleration (cuda, vulkan, qsv, amf, vaapi)
-MEMVID_CUDA_DEVICE=0               # CUDA device for video decode
-MEMVID_FASTSTART=true              # Enable fast start for MP4
-MEMVID_INTRA_ONLY=true             # Intra-only frames for random access
+### Memory Optimization
 
-# Caching & Memory
-WARP_CACHE_TTL=30m                 # Residual cache TTL
-WARP_CACHE_SIZE_MB=512             # Maximum cache size in MB
-WARP_WARM_CACHE=true               # Warm cache on startup
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WARP_MEMVID_CRF` | `23` | Video encoding quality (0-51) |
+| `WARP_MEMVID_PRESET` | `medium` | Encoding speed preset |
+| `WARP_MAX_LATENCY_MS` | `120` | Maximum acceptable latency |
+| `WARP_MIN_RESULTS` | `1` | Minimum results threshold |
 
-### Embedding Service
+### GPU Settings
 
-```bash
-EMBED_GRPC_ADDR=127.0.0.1:8125     # Preferred gRPC embedding endpoint
-EMBED_INSECURE=0                   # Set to 1 to force plaintext (dev override)
-EMBED_CA_FILE=certs/embed_ca.crt   # CA bundle for TLS verification
-EMBED_TLS_CERT=certs/embed.crt     # Client certificate when mutual TLS is required
-EMBED_TLS_KEY=certs/embed.key      # Client key for mutual TLS
-EMBED_ONNX_MODEL=${ONNX_MODEL_PATH}  # Override ONNX embedding model consumed by cmd/embed_server
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WARP_ENABLE_GPU` | `0` | Enable GPU acceleration |
+| `WARP_GPU_DECODE` | `0` | Enable GPU video decoding |
+| `WARP_REFINE_INFLATE` | `3` | Refinement candidate multiplier |
 
-# Energy Management
-ENERGY_MODE=balanced               # eco, balanced, performance, custom
-WARP_ENERGY_BUDGET=100             # Power budget for Warp-Core operations (watts)
-WARP_GPU_REFINE_THRESHOLD=0.2      # Threshold for GPU vs CPU refinement
+## Redis Configuration
 
-# Monitoring & Debug
-WARP_METRICS_ENABLED=true          # Enable Prometheus metrics
-WARP_DEBUG_VERBOSE=false           # Verbose debug logging
-WARP_LOG_SLOW_QUERIES=true         # Log queries slower than threshold
-WARP_SLOW_QUERY_THRESHOLD=200ms    # Slow query threshold
-```
+### Connection
 
-### RedisSearch (Legacy/Fallback)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `REDIS_HOST` | `localhost` | Redis server hostname |
+| `REDIS_PORT` | `6379` | Redis server port |
+| `REDIS_PASSWORD` | `` | Redis authentication password |
+| `REDIS_DB` | `0` | Redis database number |
 
-```bash
-# Index Configuration
-REDIS_INDEX_NAME=fluxibri_contexts
-REDIS_VECTOR_ALGORITHM=FLAT       # FLAT, HNSW
-REDIS_VECTOR_DIM=384              # Match embedding model
-REDIS_HNSW_M=16                   # HNSW parameter
-REDIS_HNSW_EF_CONSTRUCTION=200   # HNSW build quality
-```
+### Streams
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `JOB_STREAM` | `jobs.small` | Job stream name |
+| `JOB_DEAD_STREAM` | `jobs.dead` | Dead letter queue stream |
+| `CHAT_STREAM` | `chat.messages` | Chat message stream |
+
+## Voice Services
+
+### WebRTC
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VOICE_WEBRTC_ENABLED` | `false` | Enable WebRTC support |
+| `VOICE_SIGNAL_ADDR` | `:59100` | Signaling server address |
+| `VOICE_SIGNAL_URL` | `http://localhost:59100` | Signaling server URL |
+
+### TTS (Piper)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PIPER_BIN` | `` | Path to Piper binary |
+| `PIPER_MODEL_PATH` | `` | Path to Piper model |
+| `PIPER_VOICE` | `en_US-amy-medium` | Voice to use |
+
+### STT (Whisper)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WHISPER_BIN` | `` | Path to Whisper binary |
+| `WHISPER_MODEL_PATH` | `` | Path to Whisper model |
+| `SILERO_VAD_MODEL_PATH` | `` | Path to VAD model |
 
 ## Web Research
 
-### SearxNG Client
+### Provider Configuration
 
-```bash
-# Instance Configuration
-SEARXNG_BASE_URL=https://searx.work
-SEARXNG_API_KEY=                   # Optional API key
-SEARXNG_TIMEOUT=10s
-SEARXNG_USER_AGENT=FluxibriWebResearch/1.0
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WEB_RESEARCH_ENABLED` | `0` | Enable web research |
+| `WEB_RESEARCH_PROVIDER_PRIORITY` | `brave,searxng` | Provider priority order |
+| `WEB_RESEARCH_DEFAULT_TIER` | `balanced` | Quality tier (cheap, balanced, max_fidelity) |
 
-# Request Limits
-SEARXNG_MAX_RESULTS=20
-SEARXNG_RATE_LIMIT=100ms          # Min delay between requests
-SEARXNG_RETRY_ATTEMPTS=3
-SEARXNG_RETRY_DELAY=1s
+### Brave Search
 
-# Search Defaults
-SEARXNG_DEFAULT_LANGUAGE=en
-SEARXNG_DEFAULT_COUNTRY=US
-SEARXNG_SAFE_SEARCH=1             # 0=off, 1=moderate, 2=strict
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BRAVE_API_KEY` | `` | Brave Search API key |
+| `BRAVE_ENDPOINT` | `https://api.search.brave.com/res/v1/web/search` | API endpoint |
+| `BRAVE_DEFAULT_LANGUAGE` | `en` | Default search language |
+| `BRAVE_DEFAULT_COUNTRY` | `US` | Default search country |
 
-# Startup Demo (Dev Up) — Local Endpoint & Fallbacks
-SEARXNG_ENDPOINT=                 # If empty, Dev Up will point the startup demo to a local endpoint
-SEARXNG_FALLBACKS=                # CSV list of public instances tried in order if the primary fails
-SEARXNG_DISCOVER=1                # Append a few public instances discovered via searx.space (set 0 to disable)
-WEB_RESEARCH_LOCAL=1              # Start local Go search endpoint (cmd/search_endpoint) for the demo
-SEARCH_ENDPOINT_PORT=8077         # Port for the local endpoint
-WEB_RESEARCH_DEBUG=0              # Print attempted endpoints during the startup demo when set to 1
-```
+### SearxNG
 
-### Content Extraction
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SEARXNG_ENDPOINT` | `https://searx.be/search` | SearxNG instance URL |
+| `SEARXNG_API_KEY` | `` | Optional API key |
 
-```bash
-# Extraction Limits
-MAX_CONTENT_LENGTH=50000          # Max content size (bytes)
-EXTRACTION_TIMEOUT=5s
-MIN_TEXT_RATIO=0.1                # Min text-to-tag ratio
+### Reranking
 
-# Security Settings
-STRIP_SCRIPTS=true                 # Remove JavaScript
-STRIP_STYLES=true                  # Remove CSS
-STRIP_IMAGES=false                 # Keep images
-STRIP_LINKS=false                  # Keep links
-
-# Allowed URL Schemes
-ALLOWED_URL_SCHEMES=http,https,ftp
-```
-
-### Web Research Service
-
-```bash
-# Integration
-WEB_RESEARCH_TIER=small           # micro, small, big
-WEB_RESEARCH_ENABLED=true
-WEB_RESEARCH_CACHE_TTL=3600       # Cache TTL in seconds
-
-# Archive
-WEB_ARCHIVE_ENABLED=true
-WEB_ARCHIVE_DIR=/data/web_archive
-```
-
-## Reranking
-
-### Provider Selection
-
-```bash
-# Reranking Provider
-WEB_RESEARCH_RERANK_PROVIDER=llama-server  # overlap, rrf, onnx, llama-server
-```
-
-### Reciprocal Rank Fusion (RRF)
-
-```bash
-RRF_K=60                           # RRF constant (40-100)
-RRF_WEIGHTS=0.7,0.3               # Source weights (local, web)
-```
-
-### ONNX Cross-Encoder
-
-```bash
-# Model Configuration
-ONNX_MODEL_PATH=/models/ms-marco-MiniLM-L-6-v2/model.onnx
-ONNX_MAX_SEQ_LENGTH=512
-ONNX_BATCH_SIZE=32
-
-# Scoring
-ONNX_SCORE_THRESHOLD=0.0          # Min score to keep
-ONNX_NORMALIZE_SCORES=true        # Normalize to [0,1]
-
-# Performance
-ONNX_TIMEOUT=5s
-ONNX_USE_GPU=true                 # Require GPU support
-```
-
-### Llama-Server Reranking
-
-```bash
-LLAMA_RERANK_ENDPOINT=http://localhost:8080/rerank
-LLAMA_RERANK_TIMEOUT=10s
-LLAMA_RERANK_MAX_DOCS=50
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RERANK_ENABLE` | `0` | Enable reranking |
+| `RERANK_PROVIDER` | `llama-server` | Reranking provider (overlap, rrf, onnx, llama-server) |
+| `RANKER_MODEL_NAME` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | ONNX model name |
 
 ## Latent Reasoning
 
 ### Core Settings
 
-```bash
-# Enable System
-USE_LATENT_REASONING=true
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LATENT_REASONER_ENABLED` | `0` | Enable latent reasoning |
+| `LATENT_REASONER_ADDR` | `localhost:9105` | Latent reasoner address |
+| `LATENT_MODEL_PROVIDER` | `cpu` | Model provider (cpu, cuda, tensorrt) |
 
-# Steering Vector
-LATENT_STEERING_VECTOR=/models/cot_steering_vector.bin
+### Steering Vectors
 
-# Steering Parameters
-LATENT_DEFAULT_GAIN=0.1           # Steering strength (0.0-1.0)
-LATENT_MIN_LAYER=16               # First steering layer
-LATENT_MAX_LAYER=31               # Last steering layer
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LATENT_STEERING_PATH` | `/models/cot_steering_vector.bin` | Steering vector path |
+| `LATENT_STEERING_ENABLED` | `0` | Enable steering vectors |
+| `LATENT_STEERING_WEIGHT` | `1.0` | Steering weight multiplier |
 
-### Model Configuration
+## Orchestrator Configuration
 
-```bash
-# Model Dimensions (must match your model)
-LATENT_HIDDEN_SIZE=4096           # 7B: 4096, 13B: 5120, 70B: 8192
-LATENT_MAX_LAYERS=32              # 7B: 32, 13B: 40, 70B: 80
-```
+### Core Settings
 
-### Latent Model Runner (worker_micro)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ORCHESTRATOR_HOST` | `localhost` | Orchestrator hostname |
+| `ORCHESTRATOR_PORT` | `9000` | Orchestrator port |
+| `ORCHESTRATOR_GRPC_PORT` | `9001` | gRPC server port |
 
-```bash
-# Hugging Face repository and download target
-LATENT_MODEL_REPO=deepmind/language-perceiver
-LATENT_MODEL_PATH=${MODEL_CACHE}/latent/perceiver/model.onnx
-WORKER_MICRO_LATENT_MODEL=${LATENT_MODEL_PATH}
-LATENT_DECODE_MODEL_PATH=
+### Job Management
 
-# Runtime configuration
-LATENT_MODEL_PROVIDER=cpu          # cpu|cuda|tensorrt (requires matching build)
-LATENT_MODEL_THREADS=0             # override intra-op threads (0 = runtime default)
-LATENT_MODEL_LATENT_SIZE=32        # expected latent array length from the model
-LATENT_MODEL_VECTOR_DIM=256        # input vector dimension expected by the model
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `JOB_TIMEOUT_AUTO` | `1` | Enable automatic timeout calculation |
+| `JOB_TIMEOUT_SEC` | `300` | Default job timeout |
+| `WORKER_TARGET_TPS` | `15` | Target tokens per second |
 
-# Tensor names (override when your ONNX graph differs from defaults)
-LATENT_MODEL_PANEL_INPUT=panel
-LATENT_MODEL_LATENT_OUTPUT=latent
-LATENT_MODEL_DECODE_INPUT=latent
-LATENT_MODEL_DECODE_OUTPUT=short_answer
-LATENT_MODEL_DECODE_QUESTION=      # optional question tensor name
-```
+### Session Management
 
-### Debug & Monitoring
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SESSION_MEMORY_ENABLED` | `0` | Enable session memory |
+| `SESSION_MEMORY_MAX_SENTENCES` | `100` | Maximum sentences per session |
+| `SESSION_MEMORY_TTL_SEC` | `86400` | Session memory TTL |
 
-```bash
-LATENT_DEBUG=true
-LATENT_LOG_ADVICE=true            # Log steering decisions
-LATENT_METRICS_ENABLED=true
-```
-
-## Services
-
-### Orchestrator
-
-```bash
-# gRPC Server
-ORCHESTRATOR_PORT=9000
-ORCHESTRATOR_HOST=0.0.0.0
-ORCHESTRATOR_MAX_WORKERS=10
-
-# Retrieval
-RETRIEVER_ADDR=localhost:9001
-RETRIEVER_TIMEOUT=5s
-TOP_K_DOCUMENTS=10
-
-# Worker Selection
-SCHEDULER_STRATEGY=dynamic        # static, dynamic, auction
-ENERGY_MODE=balanced              # economy, balanced, performance
-```
-
-### Retriever
-
-```bash
-# gRPC Server
-RETRIEVER_PORT=9001
-RETRIEVER_HOST=0.0.0.0
-
-# Backends
-CTX_STORE=warp                    # redis, warp, hybrid
-FALLBACK_TO_REDIS=true           # Fall back if Warp fails
-```
-
-### Latent Reasoner
-
-```bash
-# gRPC Server
-LATENT_REASONER_PORT=5001
-LATENT_STORE_MAX_SESSIONS=1000         # Maximum latent panel sessions cached in memory
-
-# Retriever integration (optional)
-RETRIEVER_ENDPOINT=localhost:5004      # Warp-Core retriever target; set to "disabled" to skip
-RETRIEVER_INSECURE=true                # Accept insecure gRPC when running locally (true|1)
-
-# Graceful shutdown
-LATENT_REASONER_GRACEFUL_STOP_SEC=10   # Seconds to wait before forcing stop after SIGINT/SIGTERM
-```
-
-### Workers
-
-```bash
-# Worker Tiers
-WORKER_TIER=small                  # micro, small, big
-WORKER_ID=worker-small-001
-WORKER_POOL_SIZE=4
-
-# Model Loading
-WORKER_MODEL_PATH=${SMALL_MODEL_PATH}
-WORKER_WARMUP_ON_START=true       # Preload model
-
-# Resource Limits
-WORKER_MAX_MEMORY_MB=8192
-WORKER_MAX_GPU_MEMORY_MB=4096
-```
-
-### API Server
-
-```bash
-# HTTP Server
-API_PORT=8100
-API_HOST=0.0.0.0
-API_BASE_PATH=/v1
-
-# OpenAI Compatibility
-OPENAI_API_BASE=http://localhost:8100/v1
-OPENAI_API_KEY=                   # Optional (not enforced locally)
-
-# Rate Limiting
-API_RATE_LIMIT=100                # Requests per minute
-API_BURST=20                       # Burst allowance
-```
-
-### Voice Service
-
-```bash
-# gRPC Server
-VOICE_SERVICE_PORT=9003
-VOICE_SERVICE_HOST=0.0.0.0
-
-# WebRTC Signaling
-VOICE_SIGNAL_ADDR=127.0.0.1:59100          # HTTP server for SDP offer/answer exchange
-VOICE_SIGNAL_URL=http://127.0.0.1:59100   # Base URL for kiosk signaling (auto-configured when VOICE_SIGNAL_ADDR set)
-
-# Whisper Model
-WHISPER_MODEL_PATH=${MODEL_CACHE}/ggml-small.en.bin
-WHISPER_LANGUAGE=en
-
-# TTS (optional)
-TTS_ENABLED=false
-TTS_MODEL_PATH=${MODEL_CACHE}/tts_model.onnx
-```
-
-## Networking & Security
+## Network Configuration
 
 ### gRPC
 
-```bash
-# TLS Configuration
-GRPC_CERT_FILE=/path/to/server.crt
-GRPC_KEY_FILE=/path/to/server.key
-GRPC_CA_FILE=/path/to/ca.crt
-WORKER_INSECURE=false             # Skip TLS verification (dev only)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GRPC_INSECURE` | `0` | Disable TLS for gRPC |
+| `GRPC_CERT_FILE` | `` | TLS certificate file |
+| `GRPC_KEY_FILE` | `` | TLS private key file |
+| `GRPC_CA_FILE` | `` | TLS CA certificate file |
 
-# Connection Settings
-GRPC_MAX_RECV_MSG_SIZE=10485760  # 10MB
-GRPC_MAX_SEND_MSG_SIZE=10485760  # 10MB
-GRPC_KEEPALIVE_TIME=30s
-GRPC_KEEPALIVE_TIMEOUT=10s
-```
+### HTTP/API
 
-### TLS (HTTP)
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `API_HOST` | `localhost` | API server hostname |
+| `API_PORT` | `8100` | API server port |
+| `API_CORS_ENABLED` | `1` | Enable CORS |
 
-```bash
-TLS_ENABLED=true
-TLS_CERT=/path/to/server.crt
-TLS_KEY=/path/to/server.key
-TLS_AUTO_CERT=false               # Use Let's Encrypt
-TLS_CERT_DOMAIN=fluxibri.example.com
-```
-
-### Firewall & Ports
-
-```bash
-# Service Ports (examples)
-ORCHESTRATOR_PORT=9000
-RETRIEVER_PORT=9001
-WORKER_MICRO_PORT=9002
-WORKER_SMALL_PORT=9003
-WORKER_BIG_PORT=9004
-VOICE_SERVICE_PORT=9003
-API_PORT=8100
-```
-
-## Monitoring & Observability
+## Monitoring
 
 ### Prometheus
 
-```bash
-# Metrics Export
-PROM_PORT=9090                     # Prometheus metrics port
-PROM_ENABLED=true
-PROM_PATH=/metrics
-```
-
-### Logging
-
-```bash
-# Log Configuration
-FLUXIBRI_LOG_LEVEL=info           # debug, info, warn, error
-FLUXIBRI_LOG_FORMAT=json          # json, text
-FLUXIBRI_LOG_FILE=/var/log/fluxibri/service.log
-FLUXIBRI_LOG_ROTATE=true
-
-# Component Logging
-RETRIEVER_LOG_LEVEL=debug
-ORCHESTRATOR_LOG_LEVEL=info
-WORKER_LOG_LEVEL=warn
-```
-
-### Tracing
-
-```bash
-# OpenTelemetry
-OTEL_ENABLED=true
-OTEL_EXPORTER=otlp                # otlp, jaeger, zipkin
-OTEL_ENDPOINT=localhost:4317
-OTEL_SERVICE_NAME=fluxibri
-
-# Flight Recorder
-ENABLE_FLIGHT_RECORDER=true
-FLIGHT_RECORDER_DURATION=30s
-FLIGHT_RECORDER_PATH=/tmp/traces
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PROMETHEUS_ENABLED` | `1` | Enable Prometheus metrics |
+| `PROMETHEUS_PORT` | `8000` | Prometheus metrics port |
+| `PROMETHEUS_PATH` | `/metrics` | Metrics endpoint path |
 
 ### Health Checks
 
-```bash
-# Health Endpoints
-HEALTH_CHECK_ENABLED=true
-HEALTH_CHECK_PORT=8080
-HEALTH_CHECK_PATH=/health
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HEALTH_CHECK_ENABLED` | `1` | Enable health checks |
+| `HEALTH_CHECK_PATH` | `/health` | Health check endpoint |
+| `HEALTH_CHECK_INTERVAL` | `30s` | Health check interval |
 
-## Development & Testing
+## Build Configuration
 
-### Build Configuration
+### Go Build
 
-```bash
-# CGO for llama.cpp
-CGO_ENABLED=1
-PKG_CONFIG_PATH=/path/to/llama.cpp/install/lib/pkgconfig
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GO_BUILD_TAGS` | `` | Additional build tags |
+| `GO_BUILD_RACE` | `0` | Enable race detection |
+| `CGO_ENABLED` | `1` | Enable CGO |
 
-# Build Tags
-BUILD_TAGS=llama,warp_core,latentpb
+### Llama.cpp Build
 
-# Cross-Compilation
-GOOS=linux
-GOARCH=arm64
-LLAMA_ARM_BASELINE=armv8-a        # ARM architecture baseline
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LLAMA_ARM_BASELINE` | `armv8-a` | ARM CPU baseline |
+| `LLAMA_LTO` | `1` (x86), `0` (ARM) | Enable LTO |
+| `LLAMA_OPENMP` | `1` | Enable OpenMP |
+| `LLAMA_VULKAN` | `1` | Enable Vulkan |
+
+### Docker Build
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DOCKER_BUILDKIT` | `1` | Enable BuildKit |
+| `KO_DOCKER_REPO` | `ko.local` | Ko repository |
+| `REGISTRY_HOST` | `127.0.0.1` | Registry hostname |
+| `REGISTRY_PORT` | `5000` | Registry port |
+
+## Development Variables
 
 ### Testing
 
-```bash
-# Test Configuration
-TEST_REDIS_HOST=localhost
-TEST_REDIS_PORT=6380              # Use separate DB for tests
-TEST_MODEL_PATH=${MODEL_CACHE}/test-model-q4.gguf
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `TEST_ENV` | `0` | Enable test environment |
+| `TEST_REDIS_URL` | `redis://localhost:6379` | Test Redis URL |
+| `TEST_TIMEOUT` | `30s` | Test timeout |
 
-# Integration Tests
-RUN_INTEGRATION_TESTS=true
-INTEGRATION_TEST_TIMEOUT=300s
+### Debugging
 
-# Smoke Tests
-RUN_SMOKE_TESTS=true
-SMOKE_TEST_QUICK=true             # Skip heavy tests
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DEBUG_HTTP` | `0` | Enable HTTP request debugging |
+| `DEBUG_GRPC` | `0` | Enable gRPC debugging |
+| `DEBUG_WORKER` | `0` | Enable worker debugging |
 
-### TUI & CLI
+## Deprecated Variables
 
-```bash
-# TUI Configuration
-FLUXIBRI_NONINTERACTIVE=false     # Headless mode
-FLUXIBRI_TUI_DEBUG=true          # TUI debug logs
-FLUXIBRI_TUI_NO_ALTSCREEN=false  # Keep output on main screen
+> **Note:** These variables are deprecated and will be removed in future versions.
 
-# Preflight
-FLUXIBRI_SKIP_PREFLIGHT=false
-FLUXIBRI_PREFLIGHT_ONLY=false
-```
+| Variable | Replacement | Deprecation Date |
+|----------|-------------|------------------|
+| `FLUXIBRI_LOG` | `FLUXIBRI_LOG_LEVEL` | 2025-10-01 |
+| `WORKER_INSECURE` | `GRPC_INSECURE` | 2025-10-01 |
+| `REDIS_URL` | `REDIS_HOST` + `REDIS_PORT` | 2025-10-01 |
 
-## Docker & Compose
+## Usage Examples
 
-### Compose Configuration
+### Basic Setup
 
 ```bash
-# Compose Files
-COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml
-COMPOSE_PROJECT_NAME=fluxibri
+# Essential variables
+export HF_TOKEN="hf_your_token_here"
+export MODEL_CACHE="$HOME/fluxibri-models"
+export FLUXIBRI_LOG_LEVEL="info"
 
-# Build Args
-DOCKER_BUILDKIT=1
-BUILDKIT_PROGRESS=plain
-
-# Registry
-REGISTRY_URL=registry.example.com
-REGISTRY_USER=fluxibri
-REGISTRY_PASSWORD=
+# Start Fluxibri
+./fluxibri up
 ```
 
-### Container Settings
+### Development Mode
 
 ```bash
-# Resource Limits
-CONTAINER_MEMORY_LIMIT=8g
-CONTAINER_CPU_LIMIT=4
+# Enable development features
+export FLUXIBRI_DEV_MODE="1"
+export FLUXIBRI_DEBUG="1"
+export FLUXIBRI_LOG_LEVEL="debug"
 
-# Volumes
-FLUXIBRI_DATA_DIR=/data/fluxibri
-FLUXIBRI_LOGS_DIR=/var/log/fluxibri
-FLUXIBRI_MODELS_DIR=/models
+# Use local models
+export SMALL_MODEL_PATH="/path/to/local/model.gguf"
+export FLUXIBRI_BACKEND="llama.cpp"
 ```
 
-## Advanced Features
-
-### Energy Management
+### Production Mode
 
 ```bash
-# Energy Mode
-ENERGY_MODE=balanced              # economy, balanced, performance
-
-# Honey Badger
-HONEY_BADGER_ENABLED=true
-HONEY_BADGER_POWER_BUDGET=100    # Watts
-HONEY_BADGER_STRATEGY=dynamic
+# Production settings
+export FLUXIBRI_LOG_LEVEL="warn"
+export FLUXIBRI_LOG_FORMAT="json"
+export GRPC_INSECURE="0"
+export GRPC_CERT_FILE="/path/to/cert.pem"
+export GRPC_KEY_FILE="/path/to/key.pem"
 ```
 
-### Distributed Setup
+## Related Documentation
 
-```bash
-# FluxShare Network
-FLUXSHARE_ENABLED=true
-FLUXSHARE_MOUNT=/mnt/fluxibri-models
-FLUXSHARE_PROTOCOL=nfs            # nfs, smb
+- **[Configuration System Guide](../guides/Configuration_System.md)** - How to use the configuration system
+- **[Commands Reference](../reference/Commands.md)** - CLI commands and patterns
+- **[Setup Decision Tree](../guides/Setup_Decision_Tree.md)** - Choose the right setup approach
+- **[Troubleshooting Guide](../guides/Troubleshooting_Consolidated.md)** - Common configuration issues
 
-# Node Registry
-NODE_REGISTRY_ENABLED=true
-NODE_REGISTRY_BACKEND=redis
-NODE_DISCOVERY=mdns               # mdns, static
+---
 
-# Hardware Configuration
-HARDWARE_FILE=infra/hardware.yaml # Path to hardware inventory YAML file
-```
-
-### Cooperative Operations
-
-```bash
-# FluxiCollab
-FLUXICOLLAB_ENABLED=true
-FLUXICOLLAB_HUB_ADDR=localhost:9100
-
-# Maintenance Mode
-MAINTENANCE_MODE=false
-MAINTENANCE_MESSAGE="Scheduled maintenance in progress"
-```
-
-## Migration & Compatibility
-
-### Legacy Variables (Deprecated)
-
-```bash
-# Old → New
-OLD_REDIS_ADDR → REDIS_HOST:REDIS_PORT
-OLD_MODEL_DIR → MODEL_CACHE
-OLD_LOG_LEVEL → FLUXIBRI_LOG_LEVEL
-```
-
-### Version-Specific
-
-```bash
-# Feature Flags
-ENABLE_WARP_CORE=true             # v0.9+
-ENABLE_WEB_RESEARCH=true          # v0.10+
-ENABLE_LATENT_REASONING=true      # v0.11+
-```
-
-## References
-
-- [Quickstart Guide](../technical/guides/Quickstart_Installation_Guide.md)
-- [Environment Setup](../technical/guides/Environment.md)
-- [Web Research Integration](../technical/guides/Web_Research_Integration.md)
-- [Reranking Integration](../technical/guides/Reranking_Integration.md)
-- [Latent Reasoning System](../technical/guides/Latent_Reasoning_System.md)
-
-## Validation
-
-Check your configuration:
-
-```bash
-# Validate environment
-fluxibri validate-env
-
-# Check prerequisites
-make check-prereqs
-
-# Test configuration
-fluxibri self-check
-```
+*This environment variables reference is the single source of truth. If you find conflicting information elsewhere, this document takes precedence.*

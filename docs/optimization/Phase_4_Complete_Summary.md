@@ -1,5 +1,5 @@
 ---
-title: "Phase 4 Complete Summary"
+title: "WARP-4 Complete Summary"
 summary: Two-stage PQ → YCbCr hybrid refinement fully implemented and integrated
 updated: 2025-10-03
 ---

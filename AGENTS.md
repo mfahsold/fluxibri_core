@@ -165,7 +165,7 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Automated update** (recommended): `./scripts/update_third_parties.sh --dependency llama.cpp`
   - **Manual update**: `cd third_party/llama.cpp && git fetch --tags && git checkout $(git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -1) && cd ../.. && git add third_party/llama.cpp`
   - **Rebuild llama libraries**: Automated by update script; manual: `./scripts/quickstart.sh --force-build --prebuild-all` (required after llama.cpp updates)
-  - **Policy**: Always use latest stable `bXXXX` tagged release (not master branch) for production stability
+  - **Policy**: Always use latest stable `bYYYY` tagged release (not master branch) for production stability
   - **Note**: After updating llama.cpp, document the version change in CHANGELOG.md with rationale
   - **Rollback**: Automatic on test failures (update script handles this); manual: `cd third_party/llama.cpp && git checkout <previous_tag>`
 

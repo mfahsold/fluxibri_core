@@ -32,6 +32,7 @@ Key beginner documents:
 - [Model Candidate Shortlist](Model_Candidate_Shortlist.md)
 - [Cline Integration Guide](Cline_Integration_Guide.md)
 - [API Documentation](../reference/API_Documentation.md) — complete API reference for gRPC services and REST endpoints
+- [Configuration System](Configuration_System.md) — comprehensive guide to Fluxibri's enhanced configuration system with type safety and validation
 
 -Handy CLI commands:
 

@@ -1,5 +1,5 @@
 ---
-title: "Warp-Core Phase 3.2 & 3.5 Implementation Notes"
+title: "Warp-Core WARP-3.2 & WARP-3.5 Implementation Notes"
 summary: Compression and Persistence layer extraction
 updated: 2025-10-03
 ---

@@ -259,14 +259,13 @@ WARP_BUILD_WORKERS=0 go test ...
 # SIFT-128-Euclidean (Already downloaded)
 # Location: testdata/sift/
 
-# GloVe-100-Angular (TODO)
-wget http://ann-benchmarks.com/glove-100-angular.hdf5 -O testdata/glove-100-angular.hdf5
+# GloVe-100-Angular (IMPLEMENTED)
 
-# NYTimes-256-Angular (TODO)
-wget http://ann-benchmarks.com/nytimes-256-angular.hdf5 -O testdata/nytimes-256-angular.hdf5
+# NYTimes-256-Angular (NEW - Medium Priority)
+# Implementation: Same as GloVe
 
-# Fashion-MNIST-784-Euclidean (TODO)
-wget http://ann-benchmarks.com/fashion-mnist-784-euclidean.hdf5 -O testdata/fashion-mnist-784-euclidean.hdf5
+# Fashion-MNIST-784-Euclidean (NEW - Low Priority)
+# Implementation: Same as GloVe
 ```
 
 ## References

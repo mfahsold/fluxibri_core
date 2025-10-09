@@ -1,10 +1,10 @@
 ---
-title: "Warp-Core Phase 5 Implementation Summary"
+title: "WARP-5 Implementation Summary"
 summary: Complete three-stage PQ → AVQ → YCbCr refinement with energy-aware multipliers
 updated: 2025-10-03
 ---
 
-# Warp-Core Phase 5 Implementation Summary
+# WARP-5 Implementation Summary
 
 ## Executive Summary
 

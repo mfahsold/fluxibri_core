@@ -297,10 +297,10 @@ Enable detailed logging:
 
 ```bash
 FLUXIBRI_LOG_LEVEL=debug
-
-# Web research specific logging
 WEB_RESEARCH_DEBUG=true
 ```
+
+> **Full Configuration**: See [Environment Variables Reference](../../reference/Environment_Variables.md) for complete FLUXIBRI_LOG_LEVEL options and other logging settings.
 
 ## Advanced Topics
 

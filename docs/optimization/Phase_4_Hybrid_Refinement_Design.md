@@ -1,5 +1,5 @@
 ---
-title: "Phase 4: Hybrid Refinement Design"
+title: "WARP-4: Hybrid Refinement Design"
 summary: Archived design notes for Phase 4 hybrid refinement
 updated: 2025-10-06
 ---

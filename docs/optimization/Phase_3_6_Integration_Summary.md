@@ -1,5 +1,5 @@
 ---
-title: "Phase 3.6 Integration Summary"
+title: "WARP-3.6 Integration Summary"
 summary: Detailed report on modular component integration into store.go
 updated: 2025-10-03
 ---
