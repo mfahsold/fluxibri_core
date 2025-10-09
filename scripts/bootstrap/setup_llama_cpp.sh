@@ -299,6 +299,7 @@ build_arch() {
     -DLLAMA_BUILD_EXAMPLES=OFF
     -DLLAMA_BUILD_TESTS=OFF
     -DLLAMA_BUILD_TOOLS=OFF
+    -DLLAMA_BUILD_SERVER=ON
     -DLLAMA_BUILD_COMMON=ON
     -DLLAMA_CURL=ON
     -DBUILD_SHARED_LIBS=${shared_flag}
@@ -600,6 +601,18 @@ build_arch() {
   if command -v ranlib >/dev/null; then
     ranlib "$build_dir/libllama.a"
   fi
+  
+  # Copy llama-server binary if built
+  local server_bin="$LLAMA_DIR/build/$arch/bin/llama-server"
+  if [[ -f "$server_bin" ]]; then
+    echo "▶ Copying llama-server binary to root directory" >&2
+    copy_if_different "$server_bin" "$ROOT/llama-server"
+    chmod +x "$ROOT/llama-server"
+    echo "✅ llama-server binary ready at $ROOT/llama-server" >&2
+  else
+    echo "ℹ️  llama-server binary not found (not built or LLAMA_BUILD_SERVER=OFF)" >&2
+  fi
+  
   cache_hash=""
   [[ -f "$cache_file" ]] && cache_hash=$(sha256sum "$cache_file" | awk '{print $1}')
   echo "$rev $flags_hash $cache_hash" > "$stamp"

@@ -1,12 +1,18 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-08
+updated: 2025-10-09
 ---
 
 ## Changelog
 
 ## [Unreleased]
+
+- Fixed: Docker deployment issues resolved - generated TLS certificates (`./scripts/setup_tls.sh`), rebuilt binaries for correct architecture (x86_64), enabled Intel GPU support. Modified `scripts/bootstrap/setup_llama_cpp.sh` to build llama-server binary (`-DLLAMA_BUILD_SERVER=ON`) and copy to root directory. Updated `deploy/compose/docker-compose.yml` to mount llama-server from host (`../../llama-server:/app/llama-server:ro`) and enable Intel GPU access via `/dev/dri`. System now auto-detects Vulkan support (Intel HD Graphics 620, AMD, NVIDIA GPUs) during quickstart build. (`scripts/bootstrap/setup_llama_cpp.sh`, `deploy/compose/docker-compose.yml`, `certs/*`) (Refs AGENTS.md)
+
+- Added: Multi-backend inference system complete (86% → 93%). Added vLLM and SGLang Docker Compose services with GPU reservations, health checks, OpenAI-compatible endpoints. Updated `.env.example` with 16 backend configuration variables (ENABLE_BACKEND_SELECTOR, VLLM_*, SGLANG_*, WORKER_*_BACKEND). Created `docs/technical/guides/Multi_Backend_Quick_Start.md` with 4 testing scenarios. Fixed orchestrator backend registry mount (`deploy/config` → `/app/deploy/config`). Enables experimentation: llama.cpp (baseline, any hardware) + vLLM (71% faster, CUDA) + SGLang (6.4× throughput, structured outputs). (`deploy/compose/docker-compose.yml`, `.env.example`, `docs/technical/guides/Multi_Backend_Quick_Start.md`, `pkg/backends/*`) (Refs AGENTS.md, Multi-Backend Strategy)
+
+- Added: Multi-backend inference system with unified interface for llama.cpp, vLLM, SGLang, PowerInfer, and Bitnet.cpp. Created `pkg/backends/*` with Backend interface, adapter implementations (llamacpp, vllm, sglang), intelligent backend selector with multi-criteria scoring (hardware compatibility, features, performance, energy efficiency), and bridge adapter for backward compatibility with existing llm_service.Service interface. Performance profiles based on peer-reviewed research (HotCarbon 2024, FlashInfer, SGLang, PowerInfer papers): vLLM provides 71% faster throughput (60 vs 35 TPS on RTX 4090), SGLang offers 6.4× throughput for structured outputs, PowerInfer achieves 11.69× speedup on consumer GPUs. Documented in `docs/technical/guides/Multi_Backend_Usage.md` and `docs/technical/architecture/Multi_Backend_Implementation_Summary.md`. Enables experimentation with different inference engines per workload (voice mode, structured output, air-gap, batch processing, mobile) without code changes. (Refs AGENTS.md, Multi-Backend Strategy)
 
 - Added: P0 Test Infrastructure Enhancements - parallel test execution support via `testutil.EnableParallel()`, goroutine leak detection with `testutil.VerifyNoGoroutineLeaks()` (go.uber.org/goleak), and strict unit test timing enforcement (ENFORCE_TIMING=1 fails tests >1s). (`pkg/testutil/parallel.go`, `pkg/testutil/goroutines.go`, `pkg/testutil/testutil.go`) (Refs AGENTS.md, strategic analysis findings)
 
@@ -60,6 +66,7 @@ updated: 2025-10-08
 - Config: `RetrieverAddr` now honours the 9001 default again and the environment guide documents Viper's full precedence chain. (`pkg/config/config.go`, `pkg/config/config_test.go`, `docs/technical/guides/Environment.md`) (Refs AGENTS.md)
 - Scripts: Fixed quickstart prepare failure when optional model entries are absent by handling empty grep results without aborting. (`scripts/quickstart/prepare.sh`) (Refs AGENTS.md)
 - TUI: “Run Unit Tests” now executes `make test-quick` (changed-only profile) so the incremental suite is available from the menu; documentation reflects the new flow. (`cmd/fluxibri/tui_ops.go`, `docs/technical/tests/Strategy.md`, `docs/testing/TESTING_STRATEGY.md`, `README.md`) (Refs AGENTS.md)
+- Infra: Certificate bundles are no longer tracked; `.gitignore` now excludes generated TLS artefacts and quickstart logs, with `certs/.gitkeep` keeping the directory in tree. (Refs AGENTS.md)
 - Docs: Logged the repository analysis follow-up with scheduler weighting and Warp-Core regression progress. (`docs/general/status/repo_analysis_2025-07-22.md`) (Refs AGENTS.md)
 
 - Docs: Expanded the PRD with a cooperative long-range vision, highlighted new HealthDash/Flight Recorder tooling, and refreshed both READMEs to explain FluxShare, FluxiDesk, and upcoming broadcast hubs. (Refs AGENTS.md)

@@ -206,6 +206,11 @@ cmd/**/local_env/
 cmd/**/redis_data/
 pkg/**/local_env/
 scripts/build/
+logs/
+certs/*.crt
+certs/*.key
+certs/*.srl
+!certs/.gitkeep
 
 # Benchmark datasets (download via scripts/download_sift1m.sh)
 testdata/sift/
