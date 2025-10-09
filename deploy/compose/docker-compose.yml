@@ -402,6 +402,7 @@ services:
     volumes:
       - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
+      - ../../deploy/config:/app/deploy/config:ro
       # NOTE: .env files provided via --env-file flag (not volume mounts)
       # The CLI passes --env-file deploy/compose/.env.runtime to docker compose
     networks:
