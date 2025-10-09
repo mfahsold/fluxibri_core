@@ -420,16 +420,22 @@ build_arch() {
   fi
 
   # ── OpenCL GPU support (Adreno optimizations) ───────────────────────────────
+  # Note: OpenCL is primarily for ARM/Adreno GPUs. On x86_64, Vulkan is preferred for Intel/AMD GPUs.
+  # Disable OpenCL on x86_64 due to upstream llama.cpp kernel issues (missing mul_mv_id_q8_0_f32.cl)
   local opencl_available=0
-  if [[ -f /usr/lib/aarch64-linux-gnu/libOpenCL.so.1 ]] || [[ -f /usr/lib/x86_64-linux-gnu/libOpenCL.so.1 ]]; then
-    echo "▶ OpenCL library detected" >&2
-    opencl_available=1
-  elif [[ -d /usr/include/CL ]]; then
-    echo "▶ OpenCL headers detected" >&2
-    opencl_available=1
-  elif command -v clinfo >/dev/null 2>&1; then
-    echo "▶ OpenCL detected (clinfo found)" >&2
-    opencl_available=1
+  if [[ "$arch" == "arm64" ]]; then
+    if [[ -f /usr/lib/aarch64-linux-gnu/libOpenCL.so.1 ]]; then
+      echo "▶ OpenCL library detected (ARM64)" >&2
+      opencl_available=1
+    elif [[ -d /usr/include/CL ]]; then
+      echo "▶ OpenCL headers detected (ARM64)" >&2
+      opencl_available=1
+    elif command -v clinfo >/dev/null 2>&1; then
+      echo "▶ OpenCL detected (clinfo found on ARM64)" >&2
+      opencl_available=1
+    fi
+  else
+    echo "ℹ️  OpenCL disabled on x86_64 (Vulkan is preferred for Intel/AMD GPUs)" >&2
   fi
 
   if (( opencl_available )); then
