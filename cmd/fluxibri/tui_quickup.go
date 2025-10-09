@@ -420,6 +420,46 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if strings.HasPrefix(ts, "=> ") {
 				m.lastStep = strings.TrimSpace(strings.TrimPrefix(ts, "=> "))
 			}
+
+			// Parse CMake progress: [ 45%] Building CXX object ...
+			if strings.Contains(ts, "%]") {
+				if i := strings.Index(ts, "["); i != -1 {
+					if j := strings.Index(ts[i:], "%]"); j > 0 {
+						pctStr := strings.TrimSpace(ts[i+1 : i+j])
+						if pct, err := strconv.Atoi(pctStr); err == nil && pct >= 0 && pct <= 100 {
+							// Extract target description
+							rest := ts[i+j+2:]
+							rest = strings.TrimSpace(rest)
+							if len(rest) > 60 {
+								rest = rest[:60] + "..."
+							}
+							m.lastStep = fmt.Sprintf("CMake [%d%%] %s", pct, rest)
+							m.progCur = pct
+							m.progTot = 100
+						}
+					}
+				}
+			}
+
+			// Parse Go build verbose output: # github.com/mfahsold/fluxibri_core/pkg/...
+			if strings.HasPrefix(ts, "# github.com/mfahsold/fluxibri_core/") {
+				pkg := strings.TrimPrefix(ts, "# github.com/mfahsold/fluxibri_core/")
+				pkg = strings.TrimPrefix(pkg, "pkg/")
+				pkg = strings.TrimPrefix(pkg, "cmd/")
+				if len(pkg) > 50 {
+					pkg = pkg[:50] + "..."
+				}
+				m.lastStep = fmt.Sprintf("Compiling: %s", pkg)
+			}
+
+			// Parse step announcements from build scripts: "▶ Configuring CMake ...", "▶ Building llama.cpp ..."
+			if strings.HasPrefix(ts, "▶ ") {
+				stepDesc := strings.TrimPrefix(ts, "▶ ")
+				stepDesc = strings.TrimSuffix(stepDesc, " ...")
+				stepDesc = strings.TrimSuffix(stepDesc, "...")
+				m.lastStep = stepDesc
+			}
+
 			// buildx plain lines often start with "#<id> [target x/y] ..." or "#<id> CACHED/DONE"
 			if strings.HasPrefix(ts, "#") {
 				fields := strings.Fields(ts)

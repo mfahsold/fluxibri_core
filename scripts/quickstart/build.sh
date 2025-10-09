@@ -202,7 +202,8 @@ if (( skip_cli == 0 )); then
     export CGO_ENABLED=1
     # Use parallel builds: -p=$(nproc) enables parallel package compilation
     ncpu=$(nproc 2>/dev/null || echo "4")
-    flux_run_step "Building fluxibri CLI" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+    echo "▶ Compiling Go packages with $ncpu parallel workers ..."
+    flux_run_step "Building fluxibri CLI" "$go_bin" build -v -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi
@@ -266,7 +267,8 @@ if (( build_stack )); then
   fi
   export CGO_ENABLED=1
   ncpu=$(nproc 2>/dev/null || echo "4")
-  flux_run_step "Rebuilding fluxibri CLI (post-stack-build sync)" "$go_bin" build -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+  echo "▶ Recompiling Go packages with $ncpu parallel workers ..."
+  flux_run_step "Rebuilding fluxibri CLI (post-stack-build sync)" "$go_bin" build -v -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
 fi
 
 if (( with_redis )); then

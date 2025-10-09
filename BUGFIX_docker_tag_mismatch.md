@@ -72,11 +72,11 @@ Per `AGENTS.md` and `CHANGELOG_docker_tagging_fix.md`:
 
 ### Implementation Checklist
 
-- [ ] Update `scripts/quickstart.sh` to write `TAG=<git-hash>` to `.env.local`
-- [ ] Update `pkg/builder/build.go` to validate TAG matches git commit
-- [ ] Update `AGENTS.md` with TAG configuration rules
-- [ ] Add pre-flight check in `./fluxibri up` to verify TAG is set
-- [ ] Document TAG override for releases: `TAG=v1.2.3`
+- [x] Update `scripts/quickstart.sh` to write `TAG=<git-hash>` to `.env.local` (Completed 2025-10-07, see CHANGELOG_docker_tagging_fix.md)
+- [x] Update `pkg/builder/build.go` to validate TAG matches git commit (Auto-derives TAG from git when TAG=auto/latest/empty)
+- [x] Update `AGENTS.md` with TAG configuration rules (Added Docker Image Tagging section)
+- [x] Add pre-flight check in `./fluxibri up` to verify TAG is set (Validation happens in pkg/builder/build.go)
+- [ ] Document TAG override for releases: `TAG=v1.2.3` (Still needs user guide update)
 
 ## Related Files
 

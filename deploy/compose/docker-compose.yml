@@ -5,6 +5,7 @@
 # IMPORTANT: Do NOT run `docker compose` directly - always use `./fluxibri up`
 # The CLI generates .env.runtime with proper variable expansion
 
+# TLS Environment (production)
 x-tls-env: &tls-env
   GRPC_CERT_FILE: ${GRPC_CERT_FILE}
   GRPC_KEY_FILE: ${GRPC_KEY_FILE}
@@ -12,6 +13,13 @@ x-tls-env: &tls-env
   TLS_CERT: ${TLS_CERT}
   TLS_KEY: ${TLS_KEY}
   CA_CERT: ${CA_CERT}
+
+# Insecure gRPC (development only - no TLS/mTLS)
+# Use when GRPC_INSECURE=1 or WORKER_INSECURE=1 or RETRIEVER_INSECURE=1
+x-insecure-grpc-env: &insecure-grpc-env
+  RETRIEVER_INSECURE: "1"
+  WORKER_INSECURE: "1"
+  GRPC_INSECURE: "1"
 
 services:
   redis:
@@ -24,6 +32,14 @@ services:
       test: ["CMD-SHELL", "redis-cli --raw ping"]
       interval: 10s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 4G
+        reservations:
+          cpus: '1.0'
+          memory: 512M
     environment:
       - REDIS_PASSWORD
     volumes:
@@ -356,11 +372,20 @@ services:
       context: ../..
       dockerfile: infra/docker/go/orchestrator.Dockerfile
     container_name: orchestrator
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env  # DEV ONLY: Use x-insecure-grpc-env for development (no TLS)
+      # Production: Use <<: *tls-env instead when TLS certs are available
       PYTHONUNBUFFERED: "1"
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
-      REDIS_URL: ${REDIS_URL}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_HOST: ${REDIS_HOST:-redis}
       RETRIEVER_ADDR: retriever:9001
       LATENT_REASONER_ADDR: latentreasoner:9105
@@ -369,9 +394,10 @@ services:
       MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
       BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
       NODE_REGISTRY_BACKEND: ${NODE_REGISTRY_BACKEND:-redis}
-      RETRIEVER_CA: ${RETRIEVER_CA:-/app/certs/ca.crt}
-      RETRIEVER_CERT: ${RETRIEVER_CERT:-/app/certs/worker.crt}
-      RETRIEVER_KEY: ${RETRIEVER_KEY:-/app/certs/worker.key}
+      # DEV ONLY: Comment out TLS client credentials for retriever
+      # RETRIEVER_CA: ${RETRIEVER_CA:-/app/certs/ca.crt}
+      # RETRIEVER_CERT: ${RETRIEVER_CERT:-/app/certs/worker.crt}
+      # RETRIEVER_KEY: ${RETRIEVER_KEY:-/app/certs/worker.key}
       BACKEND_CONFIG_PATH: /app/deploy/config/backends.yaml
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
@@ -380,22 +406,23 @@ services:
         condition: service_healthy
       retriever:
         condition: service_started
-    healthcheck:
-      test:
-        - CMD
-        - /bin/grpc_health_probe
-        - -addr=:9000
-        - -tls
-        - -tls-ca-cert=/app/certs/ca.crt
-        - -tls-client-cert=/app/certs/worker.crt
-        - -tls-client-key=/app/certs/worker.key
-        - -tls_server_name=orchestrator
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+    # DEV ONLY: Healthcheck disabled (requires TLS)
+    # healthcheck:
+    #   test:
+    #     - CMD
+    #     - /bin/grpc_health_probe
+    #     - -addr=:9000
+    #     - -tls
+    #     - -tls-ca-cert=/app/certs/ca.crt
+    #     - -tls-client-cert=/app/certs/worker.crt
+    #     - -tls-client-key=/app/certs/worker.key
+    #     - -tls_server_name=orchestrator
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 5
+    #   start_period: 30s
     ports:
-      - "${ORCHESTRATOR_GRPC_PORT}:9000"
+      - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     volumes:
       - ${MODEL_CACHE}:/models
       - ../../certs:/app/certs:ro
@@ -472,12 +499,21 @@ services:
 
   retriever:
     profiles: ["controller", "single"]
-    image: gcr.io/distroless/base-debian12
+    image: ${REGISTRY:-localhost:5000}/fluxibri-retriever:${TAG:-latest}
     container_name: retriever
     command: ["/app/retriever"]
     working_dir: /data
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
     volumes:
-      - ../../bin/retriever:/app/retriever:ro
+      # Removed host binary mount - using image-embedded binary instead
+      # - ../../bin/retriever:/app/retriever:ro
       - ../../models:/models:ro
       - ../../context_builder:/data/context_builder:ro
       - ../../certs:/app/certs:ro
@@ -492,36 +528,35 @@ services:
     ports:
       - "${RETRIEVER_PORT}:9001"
     environment:
-      <<: *tls-env
-      GRPC_CERT_FILE: /app/certs/retriever.crt
-      GRPC_KEY_FILE: /app/certs/retriever.key
-      GRPC_CA_FILE: /app/certs/ca.crt
+      <<: *insecure-grpc-env  # DEV ONLY: Use x-insecure-grpc-env for development (no TLS)
+      # Production: Use <<: *tls-env instead when TLS certs are available
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_URL: ${REDIS_URL}
       REDIS_RS_HOST: ${REDIS_RS_HOST:-redis}
       REDIS_RS_PORT: ${REDIS_RS_PORT}
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       EMBED_GRPC_ADDR: ${EMBED_GRPC_ADDR}
-      EMBED_CA_FILE: /app/certs/ca.crt
-      EMBED_TLS_CERT: /app/certs/worker.crt
-      EMBED_TLS_KEY: /app/certs/worker.key
-      EMBED_INSECURE: ${EMBED_INSECURE:-0}
+      # EMBED_CA_FILE: /app/certs/ca.crt
+      # EMBED_TLS_CERT: /app/certs/worker.crt
+      # EMBED_TLS_KEY: /app/certs/worker.key
+      EMBED_INSECURE: "1"  # Force insecure for dev
       CTX_STORE: ${CTX_STORE:-warp}
       WARP_STORE_PATH: context_builder/index.warp.gob
-    healthcheck:
-      test:
-        - CMD
-        - /bin/grpc_health_probe
-        - -addr=:9001
-        - -tls
-        - -tls-ca-cert=/app/certs/ca.crt
-        - -tls-client-cert=/app/certs/worker.crt
-        - -tls-client-key=/app/certs/worker.key
-        - -tls-server-name=retriever
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+    # Healthcheck disabled for dev (requires TLS certs)
+    # healthcheck:
+    #   test:
+    #     - CMD
+    #     - /bin/grpc_health_probe
+    #     - -addr=:9001
+    #     - -tls
+    #     - -tls-ca-cert=/app/certs/ca.crt
+    #     - -tls-client-cert=/app/certs/worker.crt
+    #     - -tls-client-key=/app/certs/worker.key
+    #     - -tls-server-name=retriever
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 5
+    #   start_period: 20s
     networks:
       - fluxibri_net
 

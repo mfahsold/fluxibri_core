@@ -1917,6 +1917,11 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 
 // runSelfCheck verifies Redis, Retriever health and Orchestrator ping.
 func runSelfCheck() error {
+	// Load config (including .env, .env.local, config.toml) before checking services
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
 	start := time.Now()
 	var redOK, retrOK, orchOK bool
 	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
