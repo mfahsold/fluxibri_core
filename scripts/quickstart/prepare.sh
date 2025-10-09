@@ -70,6 +70,79 @@ if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
   echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
 fi
 
+# Helper function to write/update env vars in .env.local
+# Used by Docker config functions below
+ensure_env_local_var() {
+  local key="$1" val="$2"
+  [[ -z "$key" || -z "$val" ]] && return 0
+  if grep -q "^${key}=" .env.local 2>/dev/null; then
+    sed -i.bak "s|^${key}=.*|${key}=${val}|" .env.local || true
+    rm -f .env.local.bak 2>/dev/null || true
+  else
+    printf '%s=%s\n' "$key" "$val" >> .env.local
+  fi
+  export "$key=$val"
+}
+
+# Ensure TAG is set to current git commit hash (CRITICAL for Docker image resolution)
+# Per AGENTS.md and CHANGELOG_docker_tagging_fix.md: Never use TAG=latest
+ensure_docker_tag() {
+  local current_tag
+  current_tag=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+  if [[ "$current_tag" == "unknown" ]]; then
+    flux_log_warn "Could not determine git commit hash; TAG will remain unset"
+    return 1
+  fi
+  
+  # Always update TAG to current commit (may have changed since last run)
+  if grep -q '^TAG=' .env.local 2>/dev/null; then
+    sed -i.bak "s|^TAG=.*|TAG=${current_tag}|" .env.local || true
+    rm -f .env.local.bak 2>/dev/null || true
+  else
+    printf 'TAG=%s\n' "$current_tag" >> .env.local
+  fi
+  export TAG="$current_tag"
+  flux_log_info "Docker TAG set to git commit: $current_tag"
+}
+
+# Ensure REGISTRY is set for local development (localhost:5000)
+# Can be overridden in .env.local for production (ghcr.io, etc.)
+ensure_docker_registry() {
+  local registry="${REGISTRY:-localhost:5000}"
+  if ! grep -q '^REGISTRY=' .env.local 2>/dev/null; then
+    printf 'REGISTRY=%s\n' "$registry" >> .env.local
+    export REGISTRY="$registry"
+    flux_log_info "Docker REGISTRY set to: $registry"
+  fi
+}
+
+# Ensure MODEL_CACHE has expanded absolute path (no $HOME or shell variables)
+# Docker Compose cannot handle unexpanded shell variables in volume mounts
+ensure_model_cache_absolute() {
+  # Read MODEL_CACHE from environment (already loaded and expanded by flux_load_dotenv)
+  local model_cache="${MODEL_CACHE:-}"
+  if [[ -z "$model_cache" ]]; then
+    flux_log_warn "MODEL_CACHE not set in .env - skipping expansion"
+    return 0
+  fi
+  
+  # MODEL_CACHE is already expanded by bash when we sourced .env
+  # But Docker Compose reads .env directly and can't expand $HOME
+  # So we MUST write the expanded value to .env.local to override .env
+  ensure_env_local_var MODEL_CACHE "$model_cache"
+  flux_log_info "MODEL_CACHE set in .env.local: $model_cache"
+  
+  # Ensure directory exists
+  if [[ ! -d "$model_cache" ]]; then
+    mkdir -p "$model_cache" 2>/dev/null || flux_log_warn "Could not create MODEL_CACHE directory: $model_cache"
+  fi
+}
+
+# Run Docker configuration setup
+ensure_docker_tag
+ensure_docker_registry
+ensure_model_cache_absolute
+
 normalize_persist_model_paths() {
   # Persist absolute paths into .env.local when .env contains unexpanded /fluxibri-models prefixed entries
   local -a vars=(
@@ -265,18 +338,6 @@ migrate_legacy_model_paths() {
   if (( updated )); then
     flux_log_info "Removed legacy TinyLlama overrides from .env.local so new Gemma defaults apply"
   fi
-}
-
-ensure_env_local_var() {
-  local key="$1" val="$2"
-  [[ -z "$key" || -z "$val" ]] && return 0
-  if grep -q "^${key}=" .env.local 2>/dev/null; then
-    sed -i.bak "s|^${key}=.*|${key}=${val}|" .env.local || true
-    rm -f .env.local.bak 2>/dev/null || true
-  else
-    printf '%s=%s\n' "$key" "$val" >> .env.local
-  fi
-  export "$key=$val"
 }
 
 ensure_tls_bundle() {

@@ -53,6 +53,7 @@ Both `make test-quick` and `scripts/quickstart/test_quick.sh` now share a stamp 
 
 - Quickstart runs the curated package list derived from the stamp and mirrors the same behavior when it delegates to `make build test`.
 - Direct `make test-quick` invocations respect the stamp as well; override with `QUICK_TEST_FORCE=1` or switch profiles via `QUICKSTART_TEST_MODE=full|core` when you need a broader sweep.
+- The Fluxibri TUI (`fluxibri up → Run Unit Tests`) now delegates to `make test-quick` with `QUICKSTART_TEST_MODE=changed`, so you can launch the incremental suite without leaving the interface.
 
 This alignment keeps local and delegated workflows consistent and shortens edit ➝ verify cycles.
 

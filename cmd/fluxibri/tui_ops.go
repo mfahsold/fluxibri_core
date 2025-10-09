@@ -589,11 +589,14 @@ func runBootstrapWorkerTUI() error {
 }
 
 func runUnitTestsTUI() error {
-	env := map[string]string{}
+	env := map[string]string{
+		"QUICKSTART_TEST_MODE": "changed",
+	}
+	// Honour explicit TEST_PROFILE overrides; default to pure when unset.
 	if os.Getenv("TEST_PROFILE") == "" {
 		env["TEST_PROFILE"] = "pure"
 	}
-	return runCommandTUI("Unit Tests (pure profile)", []string{"make", "test-unit"}, env)
+	return runCommandTUI("Quick Tests (changed-only)", []string{"make", "test-quick"}, env)
 }
 
 func runWarpIngestTUI() error {
