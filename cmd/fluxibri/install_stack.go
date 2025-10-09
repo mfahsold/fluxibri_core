@@ -914,6 +914,20 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				downCmd.Stdout = io.Discard
 				downCmd.Stderr = logger.Stderr()
 				_ = downCmd.Run() // Best-effort; ignore errors if nothing to stop
+
+				// CRITICAL: Pull fresh :latest images from registry after tagging
+				// Docker Compose aggressively caches image SHA256s, so we must
+				// explicitly pull to get the newly tagged images.
+				if verbose {
+					logger.Println("[up] Pulling fresh :latest images from registry…")
+				}
+				pullCmd := execCommand("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "pull", "--ignore-pull-failures")
+				pullCmd.Stdout = io.Discard
+				pullCmd.Stderr = logger.Stderr()
+				if err := pullCmd.Run(); err != nil {
+					logger.Printf("[up] Warning: Some images failed to pull: %v\n", err)
+					// Continue anyway - we'll use what's available
+				}
 			}
 
 			if verbose {
