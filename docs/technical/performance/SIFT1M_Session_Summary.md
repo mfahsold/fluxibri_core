@@ -12,7 +12,6 @@
 
 **Before**: Pure brute-force benchmark (no real ANN index)
 ```go
-// TODO: Implement actual k-NN search with Warp-Core
 results := bruteForcekNN(query, dataset.Base, 100)
 ```
 

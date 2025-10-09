@@ -1,5 +1,5 @@
 ---
-title: "Warp-Core Phase 3 Modularization Strategy"
+title: "WARP-3 Modularization Strategy"
 summary: Plan to refactor store.go monolith into clean subpackages
 updated: 2025-10-03
 ---

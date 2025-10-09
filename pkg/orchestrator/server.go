@@ -78,7 +78,7 @@ type jobResult struct {
 	CompletionTokens int     `json:"completion_tokens"`
 	TotalTokens      int     `json:"total_tokens"`
 	TokensPerSecond  float64 `json:"tokens_per_second"`
-	GenerationMS     int64   `json:"generation_ms"`
+	GenerationMS     float64 `json:"generation_ms"` // Changed from int64 to match llm_service.TokenMetrics
 }
 
 // ensureConsumerGroups creates the necessary Redis consumer groups for the job queues if they don't exist.
@@ -2641,36 +2641,39 @@ func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, erro
 // enqueueJob adds a job to the appropriate queue based on its characteristics and the current server configuration.
 // The function has been enhanced to support dynamic queue selection using the backend selector.
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
-	// Default queue
-	q := s.QueueSmall
+	// CRITICAL FIX: Use j.Role (tier) directly to determine queue.
+	// This ensures queue matches the tier even when SelectWorker falls back to wrong node.
+	// Addresses bug where tier="big" but node="worker_small" caused jobs to land in wrong queue.
+	q := s.QueueSmall // default
 
-	// If backend selector is available, use it to determine the queue.
-	if s.backendSelector != nil {
-		// Create a dummy job proto for the selector
-		jobProto := &pb.QueryRequest{
-			QueryText: j.Prompt,
-		}
-		selectedBackend, err := s.backendSelector.SelectBackend(jobProto)
-		if err != nil {
-			logging.Logger.Sugar().Warnf("backend selection failed for job %s: %v. Falling back to default queues.", j.JobID, err)
-			// Fallback to old logic if selector fails
-			if node == "worker_micro" {
-				q = s.QueueMicro
-			} else if node == "worker_big" {
-				q = s.QueueBig
-			}
-		} else {
-			q = selectedBackend.JobQueue
-			logging.Logger.Sugar().Infof("Backend '%s' selected for job %s, using queue '%s'", selectedBackend.Name, j.JobID, q)
-		}
-	} else {
-		// Fallback to old logic if selector is not initialized
-		if node == "worker_micro" {
+	// Primary: Use job role (tier) to determine queue
+	tier := strings.ToLower(strings.TrimSpace(j.Role))
+	switch tier {
+	case "micro":
+		q = s.QueueMicro
+	case "small":
+		q = s.QueueSmall
+	case "big":
+		q = s.QueueBig
+	case "voice":
+		q = s.QueueVoice
+	default:
+		// Fallback to node-based routing if tier is unknown
+		if strings.Contains(strings.ToLower(node), "micro") {
 			q = s.QueueMicro
-		} else if node == "worker_big" {
+		} else if strings.Contains(strings.ToLower(node), "big") {
 			q = s.QueueBig
+		} else if strings.Contains(strings.ToLower(node), "voice") {
+			q = s.QueueVoice
 		}
 	}
+
+	logging.Logger.Sugar().Infow("enqueue job routing",
+		"job_id", j.JobID,
+		"role_tier", j.Role,
+		"selected_node", node,
+		"queue", q,
+	)
 
 	j.Queue = q
 	data, err := json.Marshal(j)

@@ -99,6 +99,8 @@ services:
       - ${MODEL_CACHE}:/models
       # Mount pre-built llama-server binary (built by quickstart.sh or scripts/setup_llama_cpp.sh)
       - ../../llama-server:/app/llama-server:ro
+      # Mount llama.cpp shared libraries required by llama-server
+      - ../../third_party/llama.cpp/build/bin:/app/lib:ro
       # Intel/AMD Vulkan GPU access (auto-detected by setup_llama_cpp.sh)
       - /dev/dri:/dev/dri
     devices:
@@ -206,14 +208,14 @@ services:
     command: >
       /app/embed_server
         --addr 0.0.0.0:8125
-        --cert /app/certs/embed_server.crt
-        --key /app/certs/embed_server.key
-        --ca /app/certs/ca.crt
+        --insecure
         --model /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
     volumes:
       - ../../models:/models
       # Mount pre-built embed_server binary (built by quickstart.sh or make)
       - ../../embed_server:/app/embed_server:ro
+      # Mount TLS certificates
+      - ../../certs:/app/certs:ro
       # Mount ONNX Runtime 1.23.0 (latest stable, API v22 support)
       - /usr/local/lib/libonnxruntime.so.1.23.0:/usr/local/lib/libonnxruntime.so.1.23.0:ro
       - /usr/local/lib/libonnxruntime.so.1:/usr/local/lib/libonnxruntime.so.1:ro
@@ -223,7 +225,7 @@ services:
       - /usr/lib/aarch64-linux-gnu:/usr/lib/aarch64-linux-gnu:ro
       - /lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu:ro
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env
       EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
       FLUXIBRI_BACKEND: onnx
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
@@ -308,23 +310,23 @@ services:
         - BASE_IMAGE=${REGISTRY}/fluxibri-base:${TAG}
     container_name: worker_small
     command:
-      - "--tls-cert=/app/certs/worker.crt"
-      - "--tls-key=/app/certs/worker.key"
-      - "--ca-cert=/app/certs/ca.crt"
+      - "--insecure"
     depends_on:
       redis:
         condition: service_healthy
       orchestrator:
         condition: service_started
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env
       REDIS_URL: ${REDIS_URL}
       ORCHESTRATOR_HOST: orchestrator
       ORCHESTRATOR_GRPC_PORT: "9000"
+      JOB_QUEUE_SMALL: ${JOB_QUEUE_SMALL}
       MODEL_CACHE: /models
       SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
       MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
       PHI3_PATH: /models/phi3/q4_0/phi3-q4_0.gguf
+      NODE_MODELS: "phi-3.5-mini,phi-3,tinyllama-1.1b"  # Models available on this worker
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
       STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
@@ -345,20 +347,20 @@ services:
     pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
     container_name: worker_micro
     command:
-      - "--tls-cert=/app/certs/worker.crt"
-      - "--tls-key=/app/certs/worker.key"
-      - "--ca-cert=/app/certs/ca.crt"
+      - "--insecure"
     depends_on:
       redis:
         condition: service_healthy
       orchestrator:
         condition: service_started
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env
       REDIS_URL: ${REDIS_URL}
       ORCHESTRATOR_HOST: orchestrator
       ORCHESTRATOR_GRPC_PORT: "9000"
+      JOB_QUEUE_MICRO: ${JOB_QUEUE_MICRO}
       MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+      NODE_MODELS: "tinyllama-1.1b"  # Models available on this micro worker
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
       NODE_IP: 127.0.0.4
@@ -477,11 +479,9 @@ services:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
     container_name: worker_big
     command:
-      - "--tls-cert=/app/certs/worker.crt"
-      - "--tls-key=/app/certs/worker.key"
-      - "--ca-cert=/app/certs/ca.crt"
+      - "--insecure"
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env
       PYTHONUNBUFFERED: "1"
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
@@ -489,15 +489,19 @@ services:
       REDIS_HOST: ${REDIS_HOST:-redis}
       ORCHESTRATOR_HOST: orchestrator
       ORCHESTRATOR_GRPC_PORT: "9000"
+      JOB_QUEUE_BIG: ${JOB_QUEUE_BIG}
       MODEL_CACHE: /models
       SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
       MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
       BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+      NODE_MODELS: "mistral-7b,phi-3.5-mini,tinyllama-1.1b"  # Models available on this big worker
       NODE_IP: 127.0.0.3
       STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
       EMBED_CA_FILE: /app/certs/ca.crt
       EMBED_TLS_CERT: /app/certs/worker.crt
       EMBED_TLS_KEY: /app/certs/worker.key
+      LOG_LEVEL: DEBUG
+      FLUXIBRI_LOG_LEVEL: DEBUG
     depends_on:
       redis:
         condition: service_healthy

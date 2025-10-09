@@ -634,8 +634,19 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	// job times out
 	saveCtx, cancelSave := context.WithTimeout(baseCtx, 2*time.Second)
 	defer cancelSave()
-	if err := rdb.RPush(saveCtx, "result:"+j.JobID, string(res)).Err(); err != nil {
-		logging.Logger.Sugar().Errorf("rpush: %v", err)
+	resultKey := "result:" + j.JobID
+	logging.Logger.Sugar().Debugw("storing result",
+		"job_id", j.JobID,
+		"result_key", resultKey,
+		"result_bytes", len(res),
+	)
+	if err := rdb.RPush(saveCtx, resultKey, string(res)).Err(); err != nil {
+		logging.Logger.Sugar().Errorf("rpush failed: %v", err)
+	} else {
+		logging.Logger.Sugar().Infow("result stored successfully",
+			"job_id", j.JobID,
+			"result_key", resultKey,
+		)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
 	durationMs := time.Since(start).Milliseconds()

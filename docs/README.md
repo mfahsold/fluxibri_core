@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-10-02
+updated: 2025-10-09
 importance: 9
 ---
 
@@ -16,13 +16,18 @@ This page is the canonical root for all documentation. Each area below links to 
 Start with the [Quickstart section](../README.md#quickstart) in the repository root to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
 This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
-The root [README](../README.md) holds the canonical steps for preparing, building and starting Fluxibri on amd64 and arm64.
-The CLI now loads configuration via a lightweight `config` package based on Viper. Use `config.DocsRoot()` to obtain this path programmatically.
-All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
-For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/strategy/Fluxibri_Business_Vision.md).
-For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
-The core imagery is outlined in the [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md)).
-All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
+
+## Key Information Sources
+
+- **Repository Root README** ([../README.md](../README.md)) - Canonical steps for preparing, building and starting Fluxibri on amd64 and arm64
+- **Configuration System** - The CLI loads configuration via a lightweight `config` package based on Viper. Use `config.DocsRoot()` to obtain this path programmatically
+- **Business Planning** - All business planning lives in `docs/business`, repository no longer has a separate `private_docs` area
+- **Strategy Overview** - [Fluxibri Business Vision](business/strategy/Fluxibri_Business_Vision.md)
+- **Writing Standards** - [Writing Style Guide](technical/guides/Writing_Style_Guide.md) for consistent tone
+- **Brand Guidelines** - [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md))
+- **Language Policy** - All documents, unless explicit translations of outreach or marketing material, **must be written in English**
+## Documentation Access
+
 The docs render beautifully in the **FluxiDesk desktop app**. Start it from the project root:
 
 ```bash
@@ -46,6 +51,16 @@ The Material theme powers both views, so colours and menus match. See
 [Technical Onboarding](onboarding/Collaborator_Onboarding.md) if you run into
 issues with the toolchain.
 
+## New Diátaxis Structure
+
+As of Oct 2025, we're implementing a Diátaxis-organized documentation system:
+
+- **[How-to Guides](how-to/)** - Operational task completion for daily work
+- **[Reference](reference/)** - Technical specifications and specs
+- **[Explanation](explanation/)** - Big picture understanding
+
+See [Documentation Diátaxis Strategy](technical/guides/Documentation_Diataxis_Strategy.md) for the complete plan.
+
 ## What is Fluxibri?
 
 Fluxibri is a local‑first LLM stack that aims for low maintenance and minimal
@@ -68,13 +83,9 @@ software schedules heavy tasks when solar energy is abundant.
   target platforms.
 - **Voice-first kiosks** – the voice services add speech-to-text, translation and friendly TTS loops to support Fluxi Kiosk and future multimodal pilots even when the network sleeps.
 
-### 🚀 Current Major Systems (2025-10-02)
+### 🚀 Current Major Systems (2025-10-09)
 
-**Warp-Core Retrieval** (`pkg/warpstore`)
-- SIMD-optimized vector store with YCbCr compression and √N tree indexing
-- GPU-accelerated refinement with NV12 MP4 frame storage
-- SIFT1M benchmarking with 23 ANN-Benchmarks compatible metrics
-- 8-16× faster distance computation, 128× memory compression
+**[Warp-Core Retrieval](technical/concepts/Warp_Core_Short_Overview.md)** (`pkg/warpstore`)
 
 **Latent Space Computing** (`pkg/latent`)
 - Continuous reasoning in hidden-state space (LSC-01)
@@ -105,6 +116,13 @@ software schedules heavy tasks when solar energy is abundant.
 - NV12 frame encoding with MP4/AV1 container support
 - Delta storage with LSM-style compaction for high-throughput ingestion
 - CUDA/QSV/VAAPI hardware decode support
+
+**Enhanced Configuration System** (`pkg/config`)
+- Structured configuration with type safety and validation
+- Comprehensive error reporting with actionable suggestions
+- Backward compatibility with existing string-based access
+- Auto-generated documentation from struct definitions
+- Environment variable mapping with nested configuration support
 
 ### Cooperative Features
 
@@ -239,7 +257,7 @@ request. Open tasks are listed in that folder.
 
 **🚀 Current Major Systems**
 
-- **[Warp-Core Retrieval](technical/concepts/Warp_Core_Short_Overview.md)** - SIMD-optimized vector store with YCbCr compression
+- **[Warp-Core Retrieval](technical/concepts/Warp_Core_Short_Overview.md)** - See linked reference for comprehensive system overview
 - **[Latent Space Computing](technical/concepts/Latent_Space_Computing.md)** - Vector-based reasoning in hidden-state space
 - **[Latent Panel](technical/concepts/Latent_Panel.md)** - Session-scoped vector memory with LRU caching
 - **[Warp-Core Performance](technical/concepts/Warp_Core_Performance.md)** - Benchmarking and optimization details

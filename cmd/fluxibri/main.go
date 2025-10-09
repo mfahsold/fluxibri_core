@@ -1977,22 +1977,43 @@ func runSelfCheck() error {
 		}
 	}
 	fmt.Println("• Using orchestrator address:", orchAddr)
-	oc, err := dialOrchestrator(orchAddr)
-	if err != nil {
-		return fmt.Errorf("✖ orchestrator dial: %w", err)
+
+	// Retry logic for orchestrator ping - it may take time to start up
+	maxRetries := 10
+	retryDelay := 2 * time.Second
+	var lastErr error
+
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		// For self-check, always use insecure credentials since orchestrator runs without TLS in dev mode
+		oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}))
+		if err != nil {
+			lastErr = fmt.Errorf("✖ orchestrator dial: %w", err)
+		} else {
+			defer func() {
+				_ = oc.Close()
+			}()
+			cl := pb.NewLLMServiceClient(oc)
+			pc, cancelP := context.WithTimeout(context.Background(), 5*time.Second)
+			_, err = cl.Ping(pc, &pb.PingRequest{})
+			cancelP()
+			if err != nil {
+				lastErr = fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+			} else {
+				orchOK = true
+				fmt.Printf("✔ Orchestrator reachable (attempt %d/%d)\n", attempt, maxRetries)
+				break
+			}
+		}
+
+		if attempt < maxRetries {
+			fmt.Printf("• Orchestrator not ready, retrying in %v... (%d/%d)\n", retryDelay, attempt, maxRetries)
+			time.Sleep(retryDelay)
+		}
 	}
-	defer func() {
-		_ = oc.Close()
-	}()
-	cl := pb.NewLLMServiceClient(oc)
-	pc, cancelP := context.WithTimeout(context.Background(), 5*time.Second)
-	_, err = cl.Ping(pc, &pb.PingRequest{})
-	cancelP()
-	if err != nil {
-		return fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+
+	if !orchOK {
+		return lastErr
 	}
-	orchOK = true
-	fmt.Println("✔ Orchestrator reachable")
 
 	// Summary footer
 	elapsed := time.Since(start)

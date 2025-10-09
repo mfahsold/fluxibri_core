@@ -24,14 +24,14 @@ This plan connects the latest Warp-Core review (GPU offloading, adaptive refinem
 
 1. **Distance helper pooling _(Owner: Warp-Core)_**
    - ✅ `distanceWorkspacePool` reuses SIMD buffers to trim per-query allocations.
-   - 🔄 TODO: apply similar pooling inside `decodeResidualsAndScore`/NVJPEG fast path and collapse the double iteration into a single pass.
+   - 🔄 PENDING: apply similar pooling inside `decodeResidualsAndScore`/NVJPEG fast path and collapse the double iteration into a single pass.
 
 2. **User-facing QA scaffolding _(Owner: Platform QA)_**
    - ✅ `TestWarpStoreUserFlow_SIFT1M` exercises ingest → save → load → query, plus metadata and token lookups.
-   - 🔄 TODO: add Memvid segment assertions (using lightweight fixture) and an eco-mode run to cover PQ-only shortcuts.
+   - 🔄 PENDING: add Memvid segment assertions (using lightweight fixture) and an eco-mode run to cover PQ-only shortcuts.
 
 3. **Hotspot traceability _(Owner: Warp-Core PM)_**
-   - 🔄 Ensure backlog items (`WARP-17`, `WARP-18`, `WARP-20`, `WARP-21`) link back to this plan; reference it in upcoming changelog/PR templates for visibility.
+   - 🔄 PENDING: Ensure backlog items (`WARP-17`, `WARP-18`, `WARP-20`, `WARP-21`) link back to this plan; reference it in upcoming changelog/PR templates for visibility.
 
 ## Next Optimization Targets
 

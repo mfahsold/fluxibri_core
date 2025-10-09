@@ -542,7 +542,7 @@ Wenn `401 Unauthorized` bei `huggingface-cli whoami` oder während des Model-Dow
 - Alte Tokens löschen und neu anmelden:
   - `rm -f ~/.huggingface/token ~/.cache/huggingface/token 2>/dev/null || true`
   - Interaktiv ersetzen: `hf auth login` (empfohlen)
-  - Nicht‑interaktiv: `hf auth login --token hf_XXXX --add-to-git-credential`
+  - Nicht‑interaktiv: `hf auth login --token hf_your_token_here --add-to-git-credential`
   - Prüfen: `hf auth whoami` (oder `huggingface-cli whoami`)
 
 - Umgebungsvariablen setzen (Quelle der Wahrheit für Quickstart/Go‑Tools):

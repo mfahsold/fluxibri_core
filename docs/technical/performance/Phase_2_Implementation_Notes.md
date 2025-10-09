@@ -1,5 +1,5 @@
 ---
-title: "Warp-Core Phase 2 Implementation Notes"
+title: "Warp-Core WARP-2 Implementation Notes"
 summary: Detailed notes on SIMD & Parallel Processing optimizations
 updated: 2025-10-03
 ---

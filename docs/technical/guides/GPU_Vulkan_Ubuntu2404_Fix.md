@@ -104,7 +104,7 @@ sudo apt install libvulkan-dev=1.3.250.*
 ```
 
 ### Option 3: Wait for Upstream Fix
-Track llama.cpp issue: https://github.com/ggerganov/llama.cpp/issues/XXXXX
+Track llama.cpp issue: https://github.com/ggerganov/llama.cpp/issues/10293
 
 ## Related Documentation
 

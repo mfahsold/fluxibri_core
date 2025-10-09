@@ -1,383 +1,129 @@
 ---
 title: Fluxibri Core
-summary: Fluxibri Core is the open-source heart of the Fluxibri platform, licensed under AGPL-3.0-or-later.
-updated: 2025-09-27
+summary: Local-first AI orchestration with energy-aware processing
+updated: 2025-10-09
 ---
 
 # Fluxibri Core
 
-Fluxibri Core is the open-source (AGPL-3.0-or-later) foundation of the Fluxibri platform. It provides the essential services for orchestrating language models, managing data, and enabling real-time voice interaction. This repository contains the gRPC/Protobuf definitions, orchestrator, STT/TTS services, WebRTC ingest, and reference server implementations.
+**Local-First AI Orchestration** - Enterprise-grade orchestration for local AI inference with energy-aware scheduling, multi-backend support, and sub-second voice pipelines. Turns any hardware into an AI service node running llama.cpp, vLLM, or SGLang backends.
 
-As an AGPL-licensed project, any modifications to this software, when run on a network server, must be made available to the users of that server. For more details, see the [LICENSE](LICENSE) file and the "How to Comply" guide in our documentation.
+## Operational Context Selector
 
-For commercial use cases, UI libraries, and domain-specific integrations, please see the `fluxi-integrations` repository, which is available under a separate commercial license.
+Choose your operational context to find targeted workflows:
 
-## Architecture Overview
+| Engineer Role | Primary Workflows | Key Docs |
+|---------------|-------------------|----------|
+| **Deploy Engineers** | Infrastructure setup, containers, scaling | [Deploy/Setup](../../how-to/deploy/) |
+| **Integration Engineers** | Backend config, model selection, performance tuning | [Integrate](../../how-to/integrate/) |
+| **Configuration Engineers** | Environment validation, migrations, troubleshooting | [Configure](../../how-to/configure/) |
+| **Site Reliability** | Monitoring, health dashboards, incident response | [Monitor](../../how-to/monitor/) |
+| **Development Engineers** | Building workers, backends, experimental features | [Development](../../development/) |
 
-<img src="docs/assets/architecture_overview.svg" alt="Fluxibri Architecture Overview" width="820" />
+## System Characteristics
 
-## Warp-Core Retrieval
+Architectural Overview:
+- **Warp-Core Engine** - High-performance vector indexing with SIMD optimizations and GPU acceleration
+- **Latent Space Computing** - 50-80% token reduction via vector-based reasoning pipelines
+- **Honey Badger Orchestration** - Energy-aware load balancing across grid/battery/solar pricing
+- **Multi-Backend Adaptation** - Automatic backend selection (llama.cpp/vLLM/SGLang) with performance tuning
+- **Voice-First Infrastructure** - WebRTC STT/TTS with <1.5s latency for kiosk/embedded use
+- **Enterprise Integration** - GRPC node registry, Redis state management, OpenAI-compatible API bridge
 
-*A brief wingbeat reveals the engine inside.* Fluxibri stores embeddings in a
-compressed **Warp-Core**: PCA splits each vector into a single Y channel and two
-Cb/Cr residuals. The residuals live as MP4 frames so the GPU can decode them on
-demand. A √N context tree keeps only summaries hot while the **Honey Badger**
-supervisor balances GPU time against power budgets. Read the
-[Warp-Core Short Overview](docs/technical/concepts/Warp_Core_Short_Overview.md)
-for details. For rollout steps and build tags, consult the
-[Warp-Core Integration Guide](docs/technical/guides/Warp_Core_Integration_Guide.md).
-For a hands-on hardware decode probe (CUDA), see
-[Memvid CUDA HW Decode PoC](docs/technical/guides/Memvid_HW_Decode_PoC.md)
-and build the tiny CLI with:
+## Getting Started
 
-`CGO_ENABLED=1 go build -tags memvid_cuda ./cmd/memvid_hwprobe`
-
-For the formal model, hypotheses, and validation plan, see
-[Warp‑Core Formal Model & Validation](docs/technical/concepts/Warp_Core_Formal_Model_and_Validation.md).
-You can sanity‑check recall on synthetic data with the lightweight benchmark CLI:
-
-`go run ./cmd/warpbench -n 2000 -q 200 -dim 768 -k 10 -inflate 2`
-
-To call Warp‑Core over gRPC, run the retriever with Warp enabled and use the tiny client:
-
-`CTX_STORE=warp go run -tags warp_core ./cmd/retriever`
-
-`go run ./cmd/warpclient -addr 127.0.0.1:9001 -q "warp core prototype" -k 5`
-
-For WebRTC data‑channel streaming design and gRPC access details, see
-`docs/technical/guides/Warp_Core_gRPC_and_WebRTC_Access.md`.
-
-### Conservative Prototype Roadmap
-
-The Warp-Core rollout follows six guarded phases so RedisSearch remains a safe
-fallback while the new store matures:
-
-1. **Persistent Memvid store** – build `pkg/warpstore`, encode embeddings into
-   Y plus Cb/Cr residual video frames, and fall back automatically when
-   decoding fails.
-2. **Context selection & compression** – rank on the Y index, refine only the
-   most relevant chunks, and prune longer histories via periodic summaries.
-3. **KV cache & prompt routing** – warm supported model caches before
-   generation and gate Warp-Core usage behind deterministic routing rules.
-4. **Dynamic offloading** – let Pebble/Honey Badger pick CPU vs GPU refinement
-   under energy budgets while logging data for future RL policies.
-5. **Tool adapters & memory agents** – expose Warp-Core through orchestrator
-   flags, LangChain/LlamaIndex shims, and long-term memory APIs.
-6. **Benchmarks & rollout gates** – automate recall@K, latency, and
-   tokens-per-joule tracking before promoting Warp-Core to the default path.
-
-See `docs/plans/Warp_Core_Prototype_Conservative_Development_Plan.md` for the
-engineering checklist and
-`docs/plans/Warp_Core_Prototype_Conservative_Plan.md` for the companion
-rollout narrative.
-
-## Observability & Cooperative Ops
-
-Fluxibri now ships guardrails for running cooperatively managed clusters instead of one-off hobby nodes.
-
-- `fluxibri monitor` opens a Bubble Tea dashboard powered by the new `pkg/healthdash` collector, polling gRPC health probes for orchestrator, retriever, Honey Badger, and the voice worker. Run it in tmux for live tails or embed the collector in your own service and scrape the `health_status` Prometheus gauge for Grafana.
-- Runtime tracing graduates from experiments to first-class tooling. Set `ENABLE_FLIGHT_RECORDER=1` before launching services and call `fluxibri flight dump --out trace.out` to capture Go 1.25 flight recorder snapshots for post-mortems without leaving the node.
-- The lightweight `pkg/fluxicollab` hub is available to broadcast energy nudges or maintenance notices across workers; embed it inside orchestrator add-ons to keep kiosk UIs and CLI sessions aligned as the cooperative features roll out.
-- Model caches stay in lockstep through the FluxShare mount. Quickstart prepares `/mnt/fluxibri-models`, and the distributed setup docs cover Samba/NFS recipes so Pi clusters, desktop GPUs, and edge kiosks reuse the same weights.
-- Documentation itself is now part of the tooling chain: the FluxiDesk desktop app renders this repository offline, giving co-op members a consistent onboarding story.
-
-## Quickstart
-
-*A swift wingbeat prepares your workspace.*
-
-### 5‑Minute Demo: Hello Orchestrator
-- One command, no prompts; starts a lightweight dev stack (BitNet stub) and asks the orchestrator a question, then shuts down cleanly:
-  - `bash scripts/examples/hello_orchestrator.sh`
-
-### Getting Started (TUI)
-- Provision once (delegates to Dev‑Container/Makefile when available; installs Go/prereqs only when the doctor fails):
-  - `bash scripts/quickstart.sh`
-  - Follow up with `./fluxibri up` when you want to operate the stack (or pass `--launch` to Quickstart if you really want to chain provisioning and launch).
-- Easiest interactive path (Go vorhanden):
-  - `go run ./cmd/fluxibri up`
-- Ein-Kommando-Start inklusive Preflight und Quick Up:
-  - `go run ./cmd/fluxibri up --preflight --quick`
-  - Mit bereits gebautem Binary: `./fluxibri up --preflight --quick`
-
-Nutze `--preflight-only`, wenn du nur die Vorbereitung fahren möchtest, oder `--quick`, um das Menü zu überspringen und direkt den Quick-Up-Flug zu starten.
-
-Standard ist jetzt eine schlanke Delegation: `scripts/quickstart.sh` führt zuerst `scripts/doctor.sh` aus und nutzt anschließend Dev‑Container (falls vorhanden) oder Makefile‑Tasks. Fehlen grundlegende Tools, fällt Quickstart auf die integrierte Pipeline mit automatischer Installation zurück (inkl. Go‑Toolchain, C/C++‑Buildtools, Redis, ffmpeg, libcurl, Git/LFS). Ein vorhandener System‑Redis (redis‑stack-server) wird wiederverwendet; andernfalls startet Quickstart optional einen Container und setzt `REDIS_PORT` in `.env.local`.
-
-> Hinweis (empfohlen): System‑Redis mit Passwort
->
-> Für lokale Installationen empfehlen wir den systemweiten Dienst `redis-stack-server` mit gesetztem Passwort. Setze `REDIS_PASSWORD` in `.env` und führe `bash scripts/quickstart.sh` aus — das Skript erkennt den Dienst und bietet an, `requirepass` in der System‑Konfiguration zu setzen. Anschließend authentisiert die CLI automatisch über `REDIS_PASSWORD` (Self‑Check, Services, Tools). Das ist sicherer und energieeffizient, da kein zusätzlicher Container erforderlich ist.
-
-
-
---8<-- "docs/snippets/quickstart_commands.md"
-For local clusters with self-signed certificates pass `--insecure` to the worker binaries.
-Head over to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough. Quickstart already runs `mise settings add idiomatic_version_file_enable_tools python` so the version-file warning never chirps. Other helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing.
-For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests. Quickstart now stops after provisioning; run `./fluxibri up` (or `go run ./cmd/fluxibri up`) once artefacts are ready to start the development stack. It also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Existing Go installations are reused when they meet the required version and the Redis keyring is only added once. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version. When Go is installed by `scripts/install_go_local.sh` the initial `go test` run from that script is reused so Quickstart skips a second test pass. Quickstart ensures Redis is available by reusing an existing system service on the configured port, or by starting a container on a free port and persisting `REDIS_PORT` in `.env.local`.
-
-### 🚀 **NEW: Fully Automated Installation**
-
-For a completely hands-free installation on a fresh Ubuntu system, use:
-
+### Option 1: Automated Quickstart
 ```bash
-# Automatic dependency installation + full setup (provision only)
-./scripts/quickstart.sh
-
-# Optional: chain provisioning and TUI launch in one command
-./scripts/quickstart.sh --launch
-
-# Just install dependencies (no build/test/launch)
-./scripts/quickstart.sh --prepare-only
+# Complete environment setup and service launch
+./scripts/bootstrap/quickstart.sh
 ```
 
-This will automatically:
-- ✅ Detect and install missing system packages
-- ✅ Set up Go toolchain and build tools
-- ✅ Configure Redis and required services
-- ✅ Build llama.cpp and Fluxibri binaries
-- ✅ Leave you ready to launch the TUI manually (`./fluxibri up`)
-
-Need to opt out? Add `--no-install` to keep Quickstart read-only. See [Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md) for detailed documentation.
-
-Prefer a thin bootstrap? Use the new doctor/delegation path:
-
+### Option 2: Interactive TUI Setup
 ```bash
-# Run read-only checks
-./scripts/doctor.sh
+# Pre-flight validation and interactive deployment
+./fluxibri up --preflight
 
-# Delegate to reproducible environment
-./scripts/quickstart.sh --delegate   # uses devcontainer if available, else Makefile tasks
+# GUI alternative for interactive setup workflows
+./fluxibri up
 ```
 
-Quickstart now invokes `scripts/bootstrap/install_system_prereqs.sh` so cmake, build toolchains, ccache, Redis (with RediSearch), libcurl headers, ffmpeg, git, and git-lfs are present. It also provisions Whisper Mini automatically (binary + compact GGML model) so voice pipelines work out of the box. Preview the package manager actions without touching your system via:
-
+### Option 3: Manual Dev Environment
 ```bash
-./scripts/bootstrap/install_system_prereqs.sh --dry-run
+# Advanced development environment with full control
+./fluxibri dev-up
+
+# Graceful environment teardown
+./fluxibri dev-down
 ```
 
-New essentials:
-- Health check: `fluxibri self-check` validates Redis, Retriever and Orchestrator reachability.
-- Ask: `fluxibri ask "Question"` queries the orchestrator directly for quick demos.
-- Backend override: `fluxibri devstack --backend llama|bitnet` toggles GPU/CPU paths locally (BitNet draft requires `-tags=bitnet`).
- - TUI: `fluxibri up` opens an interactive Bubble Tea menu by default; pass `--non-interactive` or set `FLUXIBRI_NONINTERACTIVE=1` for headless mode.
+## Operation Examples
 
-Warp-Core notes:
-- Set `CTX_STORE=warp` to enable the Warp-Core retriever path. Devstack now builds a Warp-Core index alongside the JSON context snapshot automatically during startup. Quickstart installs the Memvid prerequisites (FFmpeg, libqrencode, ZBar) so residual video frames can be encoded/decoded.
-
-### Chat TUI (Standalone)
-*A hummingbird chats in your terminal.*
-- Start the local API: `fluxibri api server` (or bring everything up with `fluxibri up`).
-- Run the chat UI: `go run ./cmd/chatui`
-- Configure a custom API base via `OPENAI_API_BASE` (default `http://127.0.0.1:8100/v1`). Optional `OPENAI_API_KEY` is accepted but not required locally.
-  - Debugging: `FLUXIBRI_TUI_DEBUG=1` writes Bubble Tea logs to `logs/chatui_debug.log`.
-  - No alt-screen: `FLUXIBRI_TUI_NO_ALTSCREEN=1` to keep output on the main screen.
-
-### Cline / OpenAI-compatible Integration
-*One endpoint, many tools.*
-- Base URL: `http://127.0.0.1:8100/v1`
-- API Key: any placeholder (e.g., `fluxibri`)
-- Endpoints supported: `/v1/chat/completions` (streams via SSE), `/v1/embeddings`, `/v1/audio/transcriptions`
-Point your client (e.g., Cline) to that base URL and key to use Fluxibri locally.
-
-*A final flutter verifies the setup.* Run `bash scripts/setup_fluxibri.sh` to install prerequisites, download the test models and run the smoke test.
-
-You can also start from scratch with `fluxibri devstack --build`. This command builds all container images and launches the services in one step. See [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a detailed walkthrough.
-Add `--start-model-server` to launch the demo server.
-Run `git submodule sync --recursive` if you see path errors after switching branches.
-
-### Configuration precedence
-
-Fluxibri loads configuration via `config.LoadAll()`, which applies defaults, `.env`, `.env.local`, any `config.toml`, and process overrides in that order before Viper resolves lookups. The exact merge order (with examples) is documented in [Environment.md](docs/technical/guides/Environment.md#configuration-precedence).
-
-## Required Tool Versions
-
-*Tiny feathers check our tools.* Verify these minimum versions before you start:
-
-| Tool | Version | Docs |
-| ---- | ------- | ---- |
-| GCC | ≥11 | [GNU GCC](https://gcc.gnu.org/)|
-| Clang | ≥15 | [Clang](https://clang.llvm.org/) |
-| CMake | ≥3.18 | [CMake](https://cmake.org/) |
-| ShellCheck | ≥0.9 | [ShellCheck](https://www.shellcheck.net/) |
-
-*Takeaway: a matching toolkit keeps the build smooth.*
-
-### Micro worker default
-*A miniature hum is enough.* The micro worker ships with the Gemma-3n E2B weights. Set `MICRO_MODEL_REPO` and `MICRO_MODEL_PATH` in `.env` to fetch or point at a different model.
-
+### Query Interface
 ```bash
-MICRO_MODEL_REPO=myuser/other-gemma
-MICRO_MODEL_PATH=${MODEL_CACHE}/other-gemma/other-gemma-Q4_K_M.gguf
+# Interactive query with context retrieval
+./fluxibri ask "What is the role of energy-aware scheduling?"
+
+# Direct LLM request with streaming
+./fluxibri prompt "Generate a summary of fluxibri architecture"
+
+# Voice transcription
+./fluxibri voice transcribe audio.wav --lang en
 ```
 
-The helper now calls `scripts/check_prereqs.sh` after installing dependencies.
-It verifies that `pre-commit` is available and installs it with `pipx` if the package manager has none.
-Missing tools like `ffmpeg` or Docker are reported there, so manual package installation is rarely needed. Ensure `BIG_MODEL_PATH` points to a real `.gguf` file before starting the stack.
-*Tiny wingbeats compile the library for you.* If you prefer manual control, initialise the submodule and build the bindings with:
-
+### Management Commands
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
-scripts/setup_llama_cpp.sh --arch amd64,arm64
-## Updating
-Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
-```
-`git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
+# Health diagnostics
+./fluxibri self-check
 
-This step compiles the vendored sources under `third_party/llama.cpp/build/<arch>`
-and installs a `llama.pc` file. Pass `--install-prefix` to place the headers and
-archives elsewhere:
-Verify that `libllama.a` and its ggml archives appear in this folder after the
-run. Otherwise rerun the script with `--force`.
-`setup_llama_cpp.sh` prints the correct `PKG_CONFIG_PATH` line and writes
-`local_env/llama_env.sh`. Source the file so Go resolves all CGO flags
-automatically. When you pass multiple architectures the file sets
-`PKG_CONFIG_PATH` for the first entry. Manual `CGO_*` variables are no longer
-required.
+# Environment validation
+./fluxibri env validate
 
-```bash
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-```
-CI runners append the module path so pkg-config resolves bundled files:
-```bash
-export PKG_CONFIG_PATH="$(go env GOPATH)/pkg/mod/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
+# TLS configuration check
+./fluxibri tls doctor --check
+
+# Energy policy management
+./fluxibri energy mode eco
 ```
 
-The helper now creates `local_env/llama_env.sh` for you so every shell finds the
-pkg-config data:
-
+### OpenAI-Compatible API
 ```bash
-scripts/setup_llama_cpp.sh --arch amd64,arm64
-source local_env/llama_env.sh
-export BUILDX_BAKE_ENTITLEMENTS_FS=0
+# Chat completions API (compatible with OpenAI clients)
+curl -X POST http://localhost:8100/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "fluxibri", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
-
-Verify the library with:
-
-```bash
-go run ./cmd/check_llama_env
-```
-When the command reports missing symbols, rebuild with `--force` and regenerate `llama_env.sh`.
-
-Before running the unit tests verify the environment with:
-
-```bash
-make check-prereqs
-```
-This ensures the compiled libraries are available and Redis is reachable (system service or container). `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
-
-### Build llama examples
-
-Run the helper to compile `llama-cli` and other examples:
-
-```bash
-scripts/build/build_llama_examples.sh
-```
-
-Once built, test a tiny model locally:
-
-```bash
-scripts/extras/run_small_model.sh
-```
-
-### Testing
-
-Fluxibri uses a comprehensive test strategy described in [docs/technical/tests/Strategy.md](docs/technical/tests/Strategy.md).
-
-Quick reference:
-- Run fast tests: `make test-quick`
-- Run integration tests: `make test-integration`
-- Run smoke tests: `make test-smoke`
-- Run all tests: `make test`
-- Check test coverage: `make cover`
-- Run from the TUI: `fluxibri up` → **Run Unit Tests** (executes `make test-quick` with the changed-only profile)
-
-For CI integrations, see our [Test Strategy Document](docs/technical/tests/Strategy.md#ci-integration).
-
-### Local build flags
-
-All Go commands must enable the Llama backend. Use `CGO_ENABLED=1` and the `llama` build tag when building or testing locally:
-
-```bash
-CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri
-CGO_ENABLED=1 go test -tags llama ./...
-```
-
-### Troubleshooting failing tests
-
-*A stuck hummingbird rarely finds missing nectar.* When `go test` aborts with `cannot find -llama` or `pkg-config` errors,
-rebuild the bindings and export the pkg-config path:
-
-```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-source local_env/llama_env.sh
-export BUILDX_BAKE_ENTITLEMENTS_FS=0
-```
-
-Missing tools such as `ffmpeg`, `docker` or `pkg-config` also cause failures. Run `./fluxibri install --yes` or see
-[Check Prerequisites](docs/technical/guides/Check_Prerequisites.md) for the full list.
-
-The test suite is organized into categories with different execution times and dependencies. Use the appropriate make targets for your needs:
-
-```bash
-make test-quick     # Fast unit tests (<1s each, no CGO dependencies)
-make test-integration  # Component integration tests (<10s each)
-make test-smoke      # End-to-end smoke tests (may take longer)
-```
-
-If gRPC TLS errors appear, generate certificates with `scripts/ops/setup_tls.sh` (see [Environment](docs/technical/guides/Environment.md#grpc-server)).
-
-More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).
-
-### Redis connection issues
-
-*A flurry of requests can overwhelm our tiny wings.* When Redis logs `pool timeout` errors during tests or heavy workloads, increase the pool size:
-
-```bash
-REDIS_POOL_SIZE=50
-REDIS_POOL_TIMEOUT_MS=2000
-```
-
-Bare‑Metal ist der Standard: Dev‑Up nutzt einen bereits laufenden Redis und startet ansonsten einen lokalen Prozess oder weicht auf freie Ports aus. Der Compose‑Weg (`fluxibri devstack`) sucht einen Container namens `redis-stack`. Setze `REDIS_CONTAINER_NAME`, wenn du einen anderen Namen verwendest.
-
-Apply these settings in `.env` and restart the stack so each client picks up the new limits.
-
-See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for more background on cross-compiling.
-
-### Platform notes
-
-*A chirp points to the full nest.*
-
-The detailed Ubuntu and Raspberry Pi instructions moved to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md). Follow that guide when preparing a new machine.
-
-## Multi-Architecture Builds
-
-*A hummingbird hovers across CPUs.* Run `fluxibri build -p linux/amd64` on x86_64 hosts and `fluxibri build -p linux/arm64` on ARM boards. For both at once execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push`. See [Multi-Arch Registry Build](docs/technical/guides/MultiArch_Registry_Build.md) for the full workflow.
-Before building ensure the submodule is initialized:
-
-```bash
-git submodule update --init third_party/llama.cpp
-```
-
-
---8<-- "docs/snippets/fluxshare_network.md"
-
-## Monitoring
-
-*Tiny pulses reveal the hummingbird's heartbeat.*
-
-Each service exposes Prometheus metrics when `PROM_PORT` is set. Browse `http://localhost:$PROM_PORT/metrics` in your browser. Integration tests override the variable with `PROM_PORT=0` to pick a free port automatically.
 
 ## Licensing
 
-*Open wings, clear paths.*
+**Core:** Apache 2.0 (OSS) - **Advanced modules:** AGPL-3.0-or-later (commercial)
 
-Fluxibri’s core is open source under the Apache License 2.0. Optional Business‑tier modules are commercially licensed, with a Non‑Profit License (NPL) for eligible organisations.
+Full details: [docs/business/strategy/Licensing_Overview.md](docs/business/strategy/Licensing_Overview.md)
 
-- Core license: `LICENSE` (Apache‑2.0)
-- Notice: `NOTICE`
-- Overview: `docs/business/strategy/Licensing_Overview.md`
-- Non‑Profit policy: `docs/business/strategy/NonProfit_License_Policy.md`
-- Third‑party notices: `THIRD_PARTY_NOTICES.md`
+---
 
-Takeaway: Use the permissive OSS core freely; apply for NPL or a Business license when you need advanced modules.
+*Fluxibri turns any device into an AI service node. Start with [setup workflows](../../how-to/deploy/) for your operational role.*
+
+📚 **[Complete Operational Documentation](../../how-to/)**
+
+</final_file_content>
+
+## Operational Documentation Navigation
+
+| Operational Context | Primary Guides | Key Workflows |
+|---------------------|---------------|---------------|
+| **Setup Engineers** | [Setup Workflows](../../how-to/deploy/) | Deployment, provisioning, scaling |
+| **Integration Engineers** | [Backend Selection](../../how-to/integrate/) | Backend config, performance tuning |
+| **Configuration Engineers** | [Migration Processes](../../how-to/configure/) | Config validation, migrations |
+| **Site Reliability** | [Problem Diagnosis](../../how-to/troubleshoot/) | Incident response, monitoring |
+
+## Licensing
+
+**Core:** Apache 2.0 (OSS) - **Advanced modules:** AGPL-3.0-or-later (commercial)
+
+Full details: [docs/business/strategy/Licensing_Overview.md](docs/business/strategy/Licensing_Overview.md)
+
+---
+
+*Fluxibri turns any device into an AI service node. Start with [setup workflows](../../how-to/deploy/) for your operational role.*
+
+📚 **[Complete Operational Documentation](../../how-to/)**

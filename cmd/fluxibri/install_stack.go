@@ -170,6 +170,15 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		"TLS_CERT",
 		"TLS_KEY",
 		"CA_CERT",
+		"JOB_QUEUE_MICRO",
+		"JOB_QUEUE_SMALL",
+		"JOB_QUEUE_BIG",
+		"JOB_QUEUE_PICO",
+		// Model paths for workers
+		"MICRO_MODEL_PATH",
+		"SMALL_MODEL_PATH",
+		"BIG_MODEL_PATH",
+		"VOICE_MODEL_PATH",
 	}
 	for _, key := range criticalVars {
 		// Get from viper (respects .env, .env.local, env vars)

@@ -254,7 +254,7 @@ store.nProbe = params.NProbe
 
 ---
 
-## 🚀 SIMD Implementation (Phase 2)
+## 🚀 SIMD Implementation (WARP-2)
 
 ### Distance Dispatcher Pattern
 
