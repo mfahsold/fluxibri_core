@@ -289,7 +289,7 @@ func RetrieverAddr() string {
 		return addr
 	}
 	host := getString("RETRIEVER_HOST", "localhost")
-	port := getInt("RETRIEVER_PORT", 9100)
+	port := getInt("RETRIEVER_PORT", 9001)
 	return fmt.Sprintf("%s:%d", host, port)
 }
 

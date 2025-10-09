@@ -41,6 +41,22 @@ Once the Go CLI invokes `config.LoadAll()`, shell scripts no longer need to
 `source .env` directly. The helper relies on `godotenv` to populate the
 environment for you.
 
+### Configuration precedence
+
+`config.LoadAll()` combines every supported source before Viper hands out
+values. The precedence from lowest to highest is:
+
+1. Built-in defaults (`pkg/config/config.go`, `pkg/config/env.go`).
+2. `.env`, then `.env.local` – merged and normalised by `LoadEnv`.
+3. Existing process environment variables (runtime overrides, CI exports, `dev-up`).
+4. Optional `config.toml` in the repository root.
+5. A final `viper.AutomaticEnv()` pass, so environment variables (including the
+   sanitised `.env` values) win over TOML entries when both exist.
+
+Leave a key out of `.env` if you want the shared `config.toml` value to surface.
+Always reach for `config.GetStringWithFallback()` and its siblings instead of
+`os.Getenv` so every call site respects the same ordering.
+
 ### Simple helper
 
 *A single flutter fetches the right value.*

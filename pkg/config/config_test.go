@@ -77,6 +77,15 @@ func TestApplyCGOEnv(t *testing.T) {
 	}
 }
 
+func TestRetrieverAddrDefault(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := RetrieverAddr(); got != "localhost:9001" {
+		t.Fatalf("retriever addr %s", got)
+	}
+}
+
 func TestLoadConfigFile(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

@@ -127,7 +127,10 @@ sanitize_env_local_empty_overrides() {
   )
   local key base has_empty=0 removed=()
   for key in "${keys[@]}"; do
-    base="$(grep -E "^${key}=" .env 2>/dev/null | sed -E "s/^${key}=//")"
+    local base=""
+    if base_line=$(grep -E "^${key}=" .env 2>/dev/null); then
+      base="${base_line#${key}=}"
+    fi
     if grep -q -E "^${key}=(\"\"|)$" .env.local 2>/dev/null; then
       if [[ -n "$base" ]]; then
         # Remove the empty override to let .env value apply

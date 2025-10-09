@@ -70,11 +70,21 @@ func NewTimer(t *testing.T, name string) *Timer {
 }
 
 // Stop the timer and log the elapsed time
+// For unit tests, enforces <1s limit when ENFORCE_TIMING=1
 func (timer *Timer) Stop() time.Duration {
 	elapsed := time.Since(timer.start)
-	if elapsed > 5*time.Second {
+
+	// Check timing enforcement for unit tests
+	category := os.Getenv("TEST_CATEGORY")
+	enforceStr := os.Getenv("ENFORCE_TIMING")
+	enforce := enforceStr == "1" || enforceStr == "true"
+
+	if category == "unit" && enforce && elapsed > time.Second {
+		timer.t.Errorf("UNIT TEST TOO SLOW [%s]: %v (limit: 1s)", timer.name, elapsed)
+	} else if elapsed > 5*time.Second {
 		timer.t.Logf("SLOW TEST [%s]: %v", timer.name, elapsed)
 	}
+
 	return elapsed
 }
 
