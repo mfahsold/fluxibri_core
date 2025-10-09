@@ -80,15 +80,10 @@ services:
     # --verbose             Enable detailed logging for performance monitoring
     volumes:
       - ${MODEL_CACHE}:/models
-      # Mount pre-built llama-server binary from host (avoids Docker build issues on ARM64)
-      - ../../bin/llama-server:/app/llama-server:ro
-      - ../../bin/libggml.so:/usr/local/lib/libggml.so:ro
-      - ../../bin/libggml-base.so:/usr/local/lib/libggml-base.so:ro
-      - ../../bin/libggml-cpu.so:/usr/local/lib/libggml-cpu.so:ro
-      - ../../bin/libggml-vulkan.so:/usr/local/lib/libggml-vulkan.so:ro
-      - ../../bin/libllama.so:/usr/local/lib/libllama.so:ro
-      - ../../bin/libmtmd.so:/usr/local/lib/libmtmd.so:ro
-      # Mount Vulkan ICD and GPU device access for Adreno X1-85
+      # Note: llama-server binary and libraries should be built INTO the Docker image,
+      # not mounted from host. Host mounts break portability and cause permission issues.
+      # TODO: Update base image to include llama-server binary (see infra/docker/base/Dockerfile)
+      # Vulkan GPU access for Adreno X1-85
       - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro
       - /usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:/usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:ro
       - /dev/dri:/dev/dri
@@ -102,6 +97,90 @@ services:
       - LD_LIBRARY_PATH=/app/lib:/usr/local/lib:/usr/lib
     ports:
       - "${LLAMA_SERVER_HOST_PORT}:8080"
+    networks:
+      - fluxibri_net
+
+  # vLLM backend server - High-performance NVIDIA CUDA inference
+  # Provides 71% faster throughput (60 vs 35 TPS on RTX 4090)
+  # OpenAI-compatible API for drop-in replacement
+  vllm_server:
+    profiles: ["backends", "vllm"]
+    image: vllm/vllm-openai:latest
+    container_name: vllm_server
+    command: >
+      --model ${VLLM_MODEL:-mistralai/Mistral-7B-Instruct-v0.2}
+      --host 0.0.0.0
+      --port 8000
+      --gpu-memory-utilization ${VLLM_GPU_MEMORY:-0.9}
+      --max-model-len ${VLLM_MAX_MODEL_LEN:-8192}
+      --tensor-parallel-size ${VLLM_TENSOR_PARALLEL:-1}
+      --dtype ${VLLM_DTYPE:-auto}
+      --enable-chunked-prefill
+      --enable-prefix-caching
+    environment:
+      - CUDA_VISIBLE_DEVICES=${VLLM_CUDA_DEVICES:-0}
+      - HF_TOKEN=${HF_TOKEN}
+      - VLLM_ATTENTION_BACKEND=${VLLM_ATTENTION_BACKEND:-FLASH_ATTN}
+    volumes:
+      - ${MODEL_CACHE}:/models
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    ports:
+      - "${VLLM_PORT:-8000}:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${VLLM_GPU_COUNT:-1}
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks:
+      - fluxibri_net
+
+  # SGLang backend server - Best-in-class structured output
+  # Provides 6.4× throughput improvement for structured tasks
+  # RadixAttention for KV-cache reuse across requests
+  sglang_server:
+    profiles: ["backends", "sglang"]
+    image: lmsysorg/sglang:latest
+    container_name: sglang_server
+    command: >
+      python3 -m sglang.launch_server
+      --model-path ${SGLANG_MODEL:-meta-llama/Llama-3.1-8B-Instruct}
+      --host 0.0.0.0
+      --port 30000
+      --mem-fraction-static ${SGLANG_MEM_FRACTION:-0.85}
+      --tp ${SGLANG_TENSOR_PARALLEL:-1}
+      --context-length ${SGLANG_CONTEXT_LENGTH:-8192}
+      --enable-torch-compile
+      --enable-flashinfer
+    environment:
+      - CUDA_VISIBLE_DEVICES=${SGLANG_CUDA_DEVICES:-0}
+      - HF_TOKEN=${HF_TOKEN}
+      - TOKENIZERS_PARALLELISM=false
+    volumes:
+      - ${MODEL_CACHE}:/models
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    ports:
+      - "${SGLANG_PORT:-30000}:30000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${SGLANG_GPU_COUNT:-1}
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:30000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
     networks:
       - fluxibri_net
 
@@ -119,8 +198,8 @@ services:
         --model /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
     volumes:
       - ../../models:/models
-      # Mount pre-built embed_server binary
-      - ../../bin/embed_server:/app/embed_server:ro
+      # Mount pre-built embed_server binary (built by quickstart.sh or make)
+      - ../../embed_server:/app/embed_server:ro
       # Mount ONNX Runtime 1.23.0 (latest stable, API v22 support)
       - /usr/local/lib/libonnxruntime.so.1.23.0:/usr/local/lib/libonnxruntime.so.1.23.0:ro
       - /usr/local/lib/libonnxruntime.so.1:/usr/local/lib/libonnxruntime.so.1:ro
