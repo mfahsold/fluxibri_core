@@ -1,7 +1,7 @@
 ---
 title: Pipeline Architecture
 summary: Overview of clients, orchestrator control plane, retrieval tier, and workers.
-updated: 2025-09-25
+updated: 2025-10-09
 ---
 
 *Tiny wings now choreograph the whole flock, not just a single worker hop.*
@@ -23,6 +23,7 @@ flowchart LR
         sched[Scheduler & use-case policy]
         node[(NodeRegistry gRPC)]
         honey[(Honey Badger negotiator)]
+        phiStub[phi-mini embed stub\n(auto-start)]
     end
 
     subgraph RetrievalTier[Retrieval tier]
@@ -53,6 +54,8 @@ flowchart LR
     sched --> orch
     orch --> node
     node --> orch
+    orch --> phiStub
+    phiStub --> retr
     orch -.-> honey
     honey -.-> orch
 
@@ -86,7 +89,9 @@ flowchart LR
 - **Orchestrator (`LLMService`)** accepts gRPC and HTTP requests from the CLI, TUI, kiosk, and third-party clients. It decorates prompts, collects metrics, and owns the job life cycle.
 - **Scheduler & policies** combine use-case rules (voice, science, default) with energy modes (`eco`, `balanced`, `performance`). Hardware data from the NodeRegistry plus active-job counts from Redis guide the final choice.
 - **NodeRegistry** is a gRPC service backed by YAML files. Workers register, heartbeat, and publish hardware info; the orchestrator watches the files so changes land without restarts.
+- **NodeRegistry (redis-backed option)** When `NODE_REGISTRY_BACKEND=redis`, the orchestrator mirrors registrations into Redis hashes so multi-node clusters avoid sharing YAML files. The existing YAML mode stays the default for single-host setups.
 - **Honey Badger** (optional today) exposes an energy budget API. When enabled the orchestrator asks it for approval before queueing power-hungry jobs.
+- **phi-mini embed stub** spins up automatically (Quickstart, `fluxibri up`, dev stack) whenever `CTX_STORE=warp` and no external embed endpoint is configured. It provides fast local embeddings so Warp-Core warmups succeed even without network connectivity.
 
 ## Retrieval Tier
 
@@ -104,3 +109,9 @@ flowchart LR
 ## Takeaway
 
 Requests enter through the orchestrator, which retrieves context, consults the NodeRegistry and scheduler, and pushes jobs onto Redis streams. Workers pop jobs, run local models, stream tokens back, and persist final answers so clients can collect results with minimal round-trips.
+
+## Configuration & Tooling Hooks
+
+- Configuration flows through `config.LoadAll()`, which merges defaults, `.env`, `.env.local`, optional `config.toml`, and runtime overrides before Viper serves values. See [Environment.md](../guides/Environment.md#configuration-precedence) for the exact order.
+- Quickstart, Dev Up, and the TUI share the same incremental quick-test strategy (`make test-quick` + stamps) so environment checks stay lightweight across CLI and UI workflows.
+- When `fluxibri up` launches “Run Unit Tests”, it now leverages the Changed-only quick suite, keeping the feedback loop aligned with the automated quickstart pipeline.
