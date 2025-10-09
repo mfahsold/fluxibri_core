@@ -80,12 +80,9 @@ services:
     # --verbose             Enable detailed logging for performance monitoring
     volumes:
       - ${MODEL_CACHE}:/models
-      # Note: llama-server binary and libraries should be built INTO the Docker image,
-      # not mounted from host. Host mounts break portability and cause permission issues.
-      # TODO: Update base image to include llama-server binary (see infra/docker/base/Dockerfile)
-      # Vulkan GPU access for Adreno X1-85
-      - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro
-      - /usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:/usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so:ro
+      # Mount pre-built llama-server binary (built by quickstart.sh or scripts/setup_llama_cpp.sh)
+      - ../../llama-server:/app/llama-server:ro
+      # Intel/AMD Vulkan GPU access (auto-detected by setup_llama_cpp.sh)
       - /dev/dri:/dev/dri
     devices:
       - /dev/dri/renderD128
@@ -93,7 +90,6 @@ services:
       - LLAMA_ARG_N_GPU_LAYERS=${LLAMA_ARG_N_GPU_LAYERS}
       - LLAMA_ARG_MAIN_GPU=${LLAMA_ARG_MAIN_GPU}
       - LLAMA_ARG_SPLIT_MODE=${LLAMA_ARG_SPLIT_MODE}
-      - VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
       - LD_LIBRARY_PATH=/app/lib:/usr/local/lib:/usr/lib
     ports:
       - "${LLAMA_SERVER_HOST_PORT}:8080"
@@ -376,6 +372,7 @@ services:
       RETRIEVER_CA: ${RETRIEVER_CA:-/app/certs/ca.crt}
       RETRIEVER_CERT: ${RETRIEVER_CERT:-/app/certs/worker.crt}
       RETRIEVER_KEY: ${RETRIEVER_KEY:-/app/certs/worker.key}
+      BACKEND_CONFIG_PATH: /app/deploy/config/backends.yaml
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
     depends_on:
