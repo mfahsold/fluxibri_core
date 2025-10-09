@@ -768,7 +768,9 @@ if (( run_prepare )); then
 fi
 
 # GPU detection and automatic setup (after prepare phase)
-if (( run_prepare )) && [[ "${QUICKSTART_SKIP_GPU_SETUP:-0}" != "1" ]]; then
+# TODO: Implement scripts/detect_gpu.sh for automatic GPU detection
+# For now, GPU support (Vulkan/OpenCL) is auto-detected by setup_llama_cpp.sh
+if false && (( run_prepare )) && [[ "${QUICKSTART_SKIP_GPU_SETUP:-0}" != "1" ]]; then
   flux_log_info "🔍 Detecting GPU hardware..."
   
   # Run detection (ignore exit code, capture output)
