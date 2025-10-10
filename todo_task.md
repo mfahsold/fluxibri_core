@@ -18,6 +18,12 @@ e# Documentation Diátaxis Strategy Implementation
 - [x] **DRY Principle Implementation**: Eliminated redundancy while maintaining functionality
 - [x] **Single Source of Truth**: Operational procedures centralized in new Diátaxis structure
 
+### Diátaxis File Classification ✅ **IN PROGRESS** (Priority Tier 2 - Week 5-6)
+- [x] Moved `System_Requirements.md` to `docs/technical/reference/` (setup prerequisites)
+- [x] Moved `Build_Best_Practices.md` to `docs/technical/reference/` (build practices/settings)
+- [x] Moved `Build_Configuration.md` to `docs/technical/reference/` (configuration options)
+- [x] Moved `Worker_Cascade_Architecture.md` to `docs/technical/explanation/` (system mechanics)
+
 ### Documentation Artifacts ✅ COMPLETED
 - [x] Created `docs/technical/guides/Documentation_Diataxis_Strategy.md` as single authoritative strategy document
 - [x] Consolidated and eliminated conflicting strategy documents

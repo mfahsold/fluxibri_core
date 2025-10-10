@@ -8,17 +8,17 @@ updated: 2025-10-09
 
 **Local-First AI Orchestration** - Enterprise-grade orchestration for local AI inference with energy-aware scheduling, multi-backend support, and sub-second voice pipelines. Turns any hardware into an AI service node running llama.cpp, vLLM, or SGLang backends.
 
-## Operational Context Selector
+## Operational Contexts
 
-Choose your operational context to find targeted workflows:
+Choose your operational focus area:
 
-| Engineer Role | Primary Workflows | Key Docs |
-|---------------|-------------------|----------|
-| **Deploy Engineers** | Infrastructure setup, containers, scaling | [Deploy/Setup](../../how-to/deploy/) |
-| **Integration Engineers** | Backend config, model selection, performance tuning | [Integrate](../../how-to/integrate/) |
-| **Configuration Engineers** | Environment validation, migrations, troubleshooting | [Configure](../../how-to/configure/) |
-| **Site Reliability** | Monitoring, health dashboards, incident response | [Monitor](../../how-to/monitor/) |
-| **Development Engineers** | Building workers, backends, experimental features | [Development](../../development/) |
+| Role | Responsibilities |
+|------|------------------|
+| **Deploy Engineers** | Infrastructure setup, containers, scaling |
+| **Integration Engineers** | Backend config, model selection, performance tuning |
+| **Configuration Engineers** | Environment validation, migrations, troubleshooting |
+| **Site Reliability** | Monitoring, health dashboards, incident response |
+| **Development Engineers** | Building workers, backends, experimental features |
 
 ## System Characteristics
 

@@ -227,7 +227,7 @@ services:
     environment:
       <<: *insecure-grpc-env
       EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized_quantized.onnx
-      FLUXIBRI_BACKEND: onnx
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       LD_LIBRARY_PATH: /usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
       EMBED_CA_FILE: /app/certs/ca.crt
@@ -260,8 +260,8 @@ services:
     environment:
       <<: *tls-env
       REDIS_URL: ${REDIS_URL}
-      ORCHESTRATOR_HOST: orchestrator
-      ORCHESTRATOR_GRPC_PORT: "9000"
+      ORCHESTRATOR_HOST: ${ORCHESTRATOR_HOST}
+      ORCHESTRATOR_GRPC_PORT: ${ORCHESTRATOR_GRPC_PORT}
       RETRIEVER_ADDR: retriever:9001
       EMBED_GRPC_ADDR: embed_server:8125
       EMBED_CA_FILE: /app/certs/ca.crt
@@ -319,17 +319,17 @@ services:
     environment:
       <<: *insecure-grpc-env
       REDIS_URL: ${REDIS_URL}
-      ORCHESTRATOR_HOST: orchestrator
-      ORCHESTRATOR_GRPC_PORT: "9000"
+      ORCHESTRATOR_HOST: ${ORCHESTRATOR_HOST}
+      ORCHESTRATOR_GRPC_PORT: ${ORCHESTRATOR_GRPC_PORT}
       JOB_QUEUE_SMALL: ${JOB_QUEUE_SMALL}
       MODEL_CACHE: /models
-      SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
-      MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
-      PHI3_PATH: /models/phi3/q4_0/phi3-q4_0.gguf
+      SMALL_MODEL_PATH: ${SMALL_MODEL_PATH}
+      MICRO_MODEL_PATH: ${MICRO_MODEL_PATH}
+      PHI3_PATH: ${PHI3_PATH}
       NODE_MODELS: "phi-3.5-mini,phi-3,tinyllama-1.1b"  # Models available on this worker
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
-      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
-      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
+      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES}
       EMBED_CA_FILE: /app/certs/ca.crt
       EMBED_TLS_CERT: /app/certs/worker.crt
       EMBED_TLS_KEY: /app/certs/worker.key
@@ -356,15 +356,15 @@ services:
     environment:
       <<: *insecure-grpc-env
       REDIS_URL: ${REDIS_URL}
-      ORCHESTRATOR_HOST: orchestrator
-      ORCHESTRATOR_GRPC_PORT: "9000"
+      ORCHESTRATOR_HOST: ${ORCHESTRATOR_HOST}
+      ORCHESTRATOR_GRPC_PORT: ${ORCHESTRATOR_GRPC_PORT}
       JOB_QUEUE_MICRO: ${JOB_QUEUE_MICRO}
-      MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+      MICRO_MODEL_PATH: ${MICRO_MODEL_PATH}
       NODE_MODELS: "tinyllama-1.1b"  # Models available on this micro worker
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
-      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
       NODE_IP: 127.0.0.4
-      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES}
       EMBED_CA_FILE: /app/certs/ca.crt
       EMBED_TLS_CERT: /app/certs/worker.crt
       EMBED_TLS_KEY: /app/certs/worker.key
@@ -397,20 +397,20 @@ services:
       # Production: Use <<: *tls-env instead when TLS certs are available
       PYTHONUNBUFFERED: "1"
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_URL: ${REDIS_URL}
+      REDIS_HOST: ${REDIS_HOST}
       RETRIEVER_ADDR: retriever:9001
       LATENT_REASONER_ADDR: latentreasoner:9105
       MODEL_CACHE: /models
-      SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
-      MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
-      BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
-      NODE_REGISTRY_BACKEND: ${NODE_REGISTRY_BACKEND:-redis}
+      SMALL_MODEL_PATH: ${SMALL_MODEL_PATH}
+      MICRO_MODEL_PATH: ${MICRO_MODEL_PATH}
+      BIG_MODEL_PATH: ${BIG_MODEL_PATH}
+      NODE_REGISTRY_BACKEND: ${NODE_REGISTRY_BACKEND}
       # DEV ONLY: Comment out TLS client credentials for retriever
       # RETRIEVER_CA: ${RETRIEVER_CA:-/app/certs/ca.crt}
       # RETRIEVER_CERT: ${RETRIEVER_CERT:-/app/certs/worker.crt}
       # RETRIEVER_KEY: ${RETRIEVER_KEY:-/app/certs/worker.key}
-      BACKEND_CONFIG_PATH: /app/deploy/config/backends.yaml
+      BACKEND_CONFIG_PATH: ${BACKEND_CONFIG_PATH}
       LOG_LEVEL: DEBUG
       FLUXIBRI_LOG_LEVEL: DEBUG
     depends_on:
@@ -454,7 +454,7 @@ services:
     container_name: api_server
     environment:
       <<: *tls-env
-      ORCHESTRATOR_ADDR: orchestrator:9000
+      ORCHESTRATOR_ADDR: ${ORCHESTRATOR_ADDR}
     depends_on:
       orchestrator:
         condition: service_started
@@ -484,19 +484,19 @@ services:
       <<: *insecure-grpc-env
       PYTHONUNBUFFERED: "1"
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
-      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-llama-server}
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
       REDIS_URL: ${REDIS_URL}
-      REDIS_HOST: ${REDIS_HOST:-redis}
-      ORCHESTRATOR_HOST: orchestrator
-      ORCHESTRATOR_GRPC_PORT: "9000"
+      REDIS_HOST: ${REDIS_HOST}
+      ORCHESTRATOR_HOST: ${ORCHESTRATOR_HOST}
+      ORCHESTRATOR_GRPC_PORT: ${ORCHESTRATOR_GRPC_PORT}
       JOB_QUEUE_BIG: ${JOB_QUEUE_BIG}
       MODEL_CACHE: /models
-      SMALL_MODEL_PATH: /models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
-      MICRO_MODEL_PATH: /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
-      BIG_MODEL_PATH: /models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+      SMALL_MODEL_PATH: ${SMALL_MODEL_PATH}
+      MICRO_MODEL_PATH: ${MICRO_MODEL_PATH}
+      BIG_MODEL_PATH: ${BIG_MODEL_PATH}
       NODE_MODELS: "mistral-7b,phi-3.5-mini,tinyllama-1.1b"  # Models available on this big worker
       NODE_IP: 127.0.0.3
-      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES:-<end_of_turn>}
+      STREAM_STOP_SEQUENCES: ${STREAM_STOP_SEQUENCES}
       EMBED_CA_FILE: /app/certs/ca.crt
       EMBED_TLS_CERT: /app/certs/worker.crt
       EMBED_TLS_KEY: /app/certs/worker.key
