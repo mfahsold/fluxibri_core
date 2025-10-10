@@ -141,51 +141,94 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 
-	// Propagate critical env vars from .env to runtime env
-	criticalVars := []string{
-		"REDIS_PASSWORD",
+	// Propagate ALL environment variables from .env to runtime env
+	// This ensures docker-compose gets the same config as the Go application
+	// Read .env file and copy all non-comment, non-empty lines
+	// Do multiple passes to handle variable references (e.g., ${MODEL_CACHE})
+	if envData, err := os.ReadFile(".env"); err == nil {
+		// First pass: collect all raw values
+		rawEnv := make(map[string]string)
+		for _, line := range strings.Split(string(envData), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			// Strip inline comments (e.g., "VAR=value # comment" → "VAR=value")
+			if commentIdx := strings.Index(line, "#"); commentIdx > 0 {
+				line = strings.TrimSpace(line[:commentIdx])
+			}
+			if idx := strings.Index(line, "="); idx > 0 {
+				key := strings.TrimSpace(line[:idx])
+				val := strings.TrimSpace(line[idx+1:])
+				// Remove quotes if present
+				val = strings.Trim(val, `"'`)
+				if key != "" {
+					rawEnv[key] = val
+				}
+			}
+		}
+
+		// Second pass: expand all variables (up to 10 iterations for nested refs)
+		for i := 0; i < 10; i++ {
+			changed := false
+			for key, val := range rawEnv {
+				expanded := os.Expand(val, func(varName string) string {
+					// Try runtimeEnv first (already expanded values like HOME, MODEL_CACHE)
+					if v, ok := runtimeEnv[varName]; ok {
+						return v
+					}
+					// Then try rawEnv (other .env values)
+					if v, ok := rawEnv[varName]; ok {
+						return v
+					}
+					// Finally try OS environment
+					return os.Getenv(varName)
+				})
+				if expanded != val {
+					rawEnv[key] = expanded
+					changed = true
+				}
+			}
+			if !changed {
+				break // All variables fully expanded
+			}
+		}
+
+		// Third pass: copy to runtimeEnv
+		for key, val := range rawEnv {
+			if val != "" {
+				runtimeEnv[key] = val
+			}
+		}
+	}
+
+	// Validate required variables BEFORE writing .env.runtime
+	// This ensures clear errors if critical config is missing
+	requiredVars := []string{
+		"MODEL_CACHE",
+		"SMALL_MODEL_PATH",
+		"MICRO_MODEL_PATH",
+		"BIG_MODEL_PATH",
+		"FLUXIBRI_BACKEND",
 		"REDIS_URL",
 		"REDIS_HOST",
-		"REDIS_PORT",
+		"ORCHESTRATOR_HOST",
+		"ORCHESTRATOR_GRPC_PORT",
 		"ORCHESTRATOR_ADDR",
-		"RETRIEVER_ADDR",
-		"LATENT_REASONER_ADDR",
-		"LLAMA_SERVER_ENDPOINT",
-		"HF_TOKEN",
-		"HUGGINGFACE_TOKEN",
-		"EXPOSE_RETRIEVER",
-		"RETRIEVER_HOST_PORT",
-		"LOG_LEVEL",
-		"FLUXIBRI_DEBUG",
-		"VERBOSE",
-		"GRPC_LOGGING",
-		"WEB_RESEARCH_ENABLED",
-		"RERANK_PROVIDER",
-		"RERANK_ENABLE",
-		"CTX_TOP_K",
-		"WARP_REFINEMENT_MODE",
-		"GRPC_CERT_FILE",
-		"GRPC_KEY_FILE",
-		"GRPC_CA_FILE",
-		"TLS_CERT",
-		"TLS_KEY",
-		"CA_CERT",
-		"JOB_QUEUE_MICRO",
-		"JOB_QUEUE_SMALL",
-		"JOB_QUEUE_BIG",
-		"JOB_QUEUE_PICO",
-		// Model paths for workers
-		"MICRO_MODEL_PATH",
-		"SMALL_MODEL_PATH",
-		"BIG_MODEL_PATH",
-		"VOICE_MODEL_PATH",
+		"STREAM_STOP_SEQUENCES",
+		"NODE_REGISTRY_BACKEND",
+		"PHI3_PATH",
 	}
-	for _, key := range criticalVars {
-		// Get from viper (respects .env, .env.local, env vars)
-		val := viper.GetString(key)
-		if val != "" {
-			runtimeEnv[key] = val
+	var missing []string
+	for _, key := range requiredVars {
+		// Check runtimeEnv first (already set), then rawEnv (from .env file)
+		val := runtimeEnv[key]
+		if val == "" {
+			missing = append(missing, key)
 		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("❌ REQUIRED VARIABLES missing from .env file:\n  %s\n\nPlease configure these in .env before starting the stack", strings.Join(missing, "\n  "))
 	}
 
 	// Override service addresses for container networking (DNS names instead of localhost)
@@ -200,6 +243,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	runtimeEnv["REDIS_URL"] = buildRedisURL("redis", 6379, redisPassword)
 	runtimeEnv["REDIS_HOST"] = "redis"
+	runtimeEnv["ORCHESTRATOR_HOST"] = "orchestrator" // Docker DNS name for containers
+	runtimeEnv["ORCHESTRATOR_GRPC_PORT"] = "9000"
 	runtimeEnv["ORCHESTRATOR_ADDR"] = "orchestrator:9000"
 	runtimeEnv["RETRIEVER_ADDR"] = "retriever:9001"
 	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
@@ -338,6 +383,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	// Prepare docker command for bringing the stack up
 	c := execCommand("docker", upArgs...)
+	// DEBUG: Print the actual docker compose command
+	fmt.Fprintf(stderr, "[DEBUG] Docker Compose Command: docker %s\n", strings.Join(upArgs, " "))
 	// Prefer Bake delegation for compose builds when present unless we explicitly skip builds
 	env := os.Environ()
 	setEnv := func(key, value string) {
@@ -371,9 +418,17 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		env = append(env, "WORKER_INSECURE=1")
 	}
 	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:8080")
+	env = append(env, "ORCHESTRATOR_HOST=orchestrator")
+	env = append(env, "ORCHESTRATOR_GRPC_PORT=9000")
 	env = append(env, "ORCHESTRATOR_ADDR=orchestrator:9000")
 	env = append(env, "RETRIEVER_ADDR=retriever:9001")
 	env = append(env, "LATENT_REASONER_ADDR=latentreasoner:9105")
+	// Set critical model/backend variables from runtimeEnv to override root .env
+	for _, key := range []string{"FLUXIBRI_BACKEND", "SMALL_MODEL_PATH", "MICRO_MODEL_PATH", "BIG_MODEL_PATH", "PHI3_PATH", "STREAM_STOP_SEQUENCES", "NODE_REGISTRY_BACKEND"} {
+		if val := runtimeEnv[key]; val != "" {
+			setEnv(key, val)
+		}
+	}
 	if skipBuild {
 		env = append(env, "COMPOSE_BAKE=0", "COMPOSE_DOCKER_CLI_BUILD=0")
 	} else {
