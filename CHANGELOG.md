@@ -8,6 +8,19 @@ updated: 2025-10-09
 
 ## [Unreleased]
 
+### Fixed
+- **Configuration**: Added missing `FLUXIBRI_BACKEND` environment variable to orchestrator service in docker-compose.yml
+- **Testing**: Enhanced integration test script (`scripts/tests/run_integration.sh`) with comprehensive end-to-end validation:
+  - Verifies `.env.runtime` file creation in `deploy/compose/` directory
+  - Checks environment variable propagation to containers using `docker inspect`
+  - Tests Redis health (PING command)
+  - Validates orchestrator gRPC endpoint availability (port 9000)
+  - Confirms API server HTTP endpoint responds (port 8100)
+  - **Performs actual inference request** to verify full workflow (API → orchestrator → worker)
+  - Validates OpenAI-compatible response structure
+  - Made Go integration tests optional (enable with `RUN_GO_TESTS=1`)
+  - Better error diagnostics with container logs when tests fail
+
 - Changed: **Code Quality Improvements (CQ-001)**: Fixed CHANGELOG.md markdown formatting (48 → 1 linting errors), consolidated Docker Compose environment variables with `x-insecure-grpc-env` anchor (DRY principle), added resource limits to critical services (Redis, orchestrator, retriever), and updated TODO checklists in FIX_SUMMARY.md and BUGFIX_docker_tag_mismatch.md to reflect completed TAG auto-derivation feature. Changes: `CHANGELOG.md` (fixed list indentation, added blank lines after section headers), `deploy/compose/docker-compose.yml` (added `x-insecure-grpc-env` anchor, resource limits with cpus/memory reservations), `FIX_SUMMARY.md`, `BUGFIX_docker_tag_mismatch.md` (marked TAG implementation checklist as completed). Robustness impact: Prevents resource exhaustion via deploy.resources limits (Redis: 4 CPU/4GB limit, orchestrator/retriever: 2 CPU/2GB limit). DRY impact: Eliminated 8+ duplicate GRPC_INSECURE/RETRIEVER_INSECURE lines. (Refs AGENTS.md)
 
 - Changed: **Build Progress Visibility (BUILD-007)**: Enhanced `quickstart.sh` and TUI to display real-time build progress instead of just elapsed time. Shows CMake compilation percentages, Go package names, Docker build steps, and installation progress. Falls back to timer for commands without progress indicators. Modified `flux_run_step()` in `scripts/lib/common.sh` to intelligently parse build output (CMake percentages, Docker buildx, Go verbose output), added progress annotations to `scripts/bootstrap/setup_llama_cpp.sh` and `scripts/quickstart/build.sh`, and enhanced `cmd/fluxibri/tui_quickup.go` to parse and display structured progress with visual feedback. See `docs/technical/guides/Build_Progress_Visibility.md` for technical details. (Refs AGENTS.md)

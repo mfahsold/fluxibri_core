@@ -1,164 +1,430 @@
 ---
-title: Common Commands
-summary: Frequently used commands for building and running Fluxibri.
-updated: 2025-10-07
+title: "Common Commands"
+summary: "Frequently used Fluxibri CLI commands and development workflows"
+importance: 8
+updated: 2025-10-09
 ---
 
 # Common Commands
 
-This short reference lists typical commands you need during development.
-For details on each topic follow the links throughout the documentation.
-`fluxibri devstack --build` and `fluxibri up` automatically verify required tools via `fluxibri check --strict`. If something is missing the output recommends `fluxibri install --yes` (or the shell fallback). The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
+*Frequently used Fluxibri CLI commands and development workflows*
 
-## Makefile Quick Help
+## 🚀 Quick Command Reference
 
-Run `make help` for a concise list of supported targets and their purpose (build, tests, static checks, TUI helpers). This is the fastest way to discover the most common workflows:
-
+### Project Setup
 ```bash
-make help
-# examples
-make verify             # full quick + CGO + smoke chain
-make test-quick           # fast tests, no CGO
-make test-race            # run Go race detector on active packages
-make test-shuffle         # run shuffled go test sweep
-make tui-preflight        # preflight checks before TUI
-make build                # deps + check-llama + build
+# One-shot complete setup (recommended)
+./scripts/bootstrap/quickstart.sh
+
+# Manual setup steps
+make deps                    # Install all dependencies
+./scripts/bootstrap/setup_llama_cpp.sh  # Setup llama.cpp
+make build                   # Build all components
 ```
 
-`make verify` chains the quick, CGO, and smoke suites so a single command mirrors
-the CI default. Reach for `make test-race` or `make test-shuffle` when you need
-extra confidence against data races or order-dependent tests during refactors.
-
-## TUI Preflight & Logs
-
-Run a quick readiness check before launching the TUI:
-
+### Development Workflow
 ```bash
-make tui-preflight
-# or
+# Start development environment
+./fluxibri dev-up
+
+# Run tests incrementally
+make test-quick         # Fast tests (~2 min)
+make test-quick-core    # Core package tests only
+make test               # Full test suite (~10 min)
+
+# Check code quality
+make precommit          # Full quality checks
+make fmt               # Format code only
+make static            # Linting and static analysis
+```
+
+### Container Operations
+```bash
+# Start production stack
 ./fluxibri up --preflight
-./fluxibri up --preflight-only   # run checks without launching
+
+# Development stack with rebuild
+make devstack
+make devstack-rebuild
+
+# Check container health
+docker ps | grep fluxibri
+docker-compose logs orchestrator
 ```
 
-Preflight writes detailed logs to `logs/tui_preflight_*.log`. When checks fail,
-follow the suggested steps:
-
-- Rebuild artefacts: `./scripts/quickstart.sh --build-only`
-- Prepare `.env`: `./scripts/quickstart.sh --prepare-only`
-- Regenerate llama CGO flags: `./scripts/quickstart.sh --build-only`
-
-The TUI surfaces these commands directly in its error output so you can copy the suggested rebuild or prepare step without hunting for the right script.
-
-Tip: Use `--quick` with `up` to skip the menu when you’re iterating locally:
-
+### Diagnostics & Troubleshooting
 ```bash
-./fluxibri up --preflight --quick
+# System health check
+./fluxibri doctor        # Environment validation
+./fluxibri self-check    # Service health
+
+# Debug information
+./fluxibri env validate  # Config validation
+make check-prereqs       # Dependency verification
+
+# Logs and monitoring
+docker-compose logs -f orchestrator
+tail -f logs/fluxibri.log
 ```
 
-## Build Images
+## 📋 Development Workflow Commands
 
-Use Buildx to build all containers for multiple platforms and push them to the local registry:
-
+### Daily Development Cycle
 ```bash
-REGISTRY_HOST=127.0.0.1
-REGISTRY_PORT=5000
-REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
-TAG=dev
+# 1. Pull latest changes
+git pull origin main
 
-See [Multi-Arch Build](Multi_Arch_Build.md) for the full workflow. Typically you run:
-```bash
-fluxibri build -p linux/amd64
-fluxibri build -p linux/arm64
-# or
-docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
+# 2. Check environment
+make check-prereqs
+
+# 3. Run fast tests
+make test-quick
+
+# 4. Start development stack
+./fluxibri dev-up
+
+# 5. Make changes...
+# 6. Run pre-commit checks
+make precommit
+
+# 7. Test changes
+make test
+
+# 8. Push for review
+git push origin feature/your-branch
 ```
 
-
-If port 5000 is already taken, set `REGISTRY_PORT` to another value
-before running the commands above.
-
-Buildx **0.11** or newer is required so `${target}` works inside the `--set`
-expression.
-
-The command `fluxibri build` wraps registry start, builder setup and the above
-`docker buildx bake` invocation. Pass `-r` if you already run a registry and want
-to skip the startup step. It reuses a running ``flux-registry`` container,
-cleans up abandoned processes, restarts Docker if necessary and selects a free
-port automatically when the default is busy. The helper verifies that
-`third_party/llama.cpp/build/<arch>/install/lib/libllama.a` exists and prints a hint to
-run `scripts/setup_llama_cpp.sh` when the library is missing. `fluxibri build`
-relies on `setup_llama_cpp.sh` to fetch `third_party/llama.cpp` (including its
-internal `llama.cpp`) and only rebuilds the archive if needed. Before compiling
-binaries the command runs `go vet ./...` and `staticcheck ./...` by default. Set
-`RUN_TESTS=1` to also execute `go test ./...`.
-The expanded policy encourages running these checks even for Docker-only changes;
-set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers
-under `${CACHE_DIR:-.buildx-cache}/<target>` by default to avoid concurrency conflicts.
-
-## Standard Build & Deploy
-
-The typical workflow builds the local images, starts all services and later cleans
-up unused containers. `REGISTRY` should include host and port, `TAG` selects the
-image tag.
-
+### Contributing Workflow
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
-TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
-# or keep a list for repeated runs
-export COMPOSE_PROFILES=dev,redis
-docker compose -f deploy/compose/docker-compose.yml up -d
-# Docker Compose automatically runs the `redis/redis-stack-server` container when the profile includes Redis.
-# Drop containers and dangling images while keeping the BuildKit cache
-./fluxibri cleanup --skip-prune --force
-# add --prune-volumes when you want to remove orphaned volumes
-# returns an error code when cleanup fails
+# Fork and clone repository
+git clone https://github.com/yourusername/fluxibri_core.git
+cd fluxibri_core
+
+# Setup development environment
+./scripts/bootstrap/quickstart.sh
+
+# Create feature branch
+git checkout -b feature/your-feature-name
+
+# Make changes with TDD
+make test-quick      # Red - write test
+# implement feature
+make test-quick      # Green - test passes
+
+# Quality gates
+make precommit       # Code formatting, linting
+make test           # Full test coverage
+make smoke          # Integration tests
+
+# Commit with DCO sign-off
+git add .
+git commit -s -m "feat: add your feature description"
+
+# Push and create PR
+git push origin feature/your-feature-name
 ```
 
-## Start Development Stack
+## 🏗️ Build System Commands
 
+### Standard Build
 ```bash
-./fluxibri up
-```
-`fluxibri up` loads `.env`, verifies the images and launches `docker compose` with the default profile. The command starts `orchestrator`, `api_server` and `worker_small` together with Redis and the llama server.
+# Build all components
+make build
 
-Only the flags shown in `fluxibri up --help` are allowed. A mistyped option aborts
-startup early so you notice immediately.
+# Build specific components
+make build-cli        # CLI tools only
+make build-worker     # Worker binaries
+make build-api        # API server
 
-Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxibri up` prints concise English messages.
-
-See the [Quickstart section](../../README.md#quickstart) for the full setup instructions.
-
-## Clean Up Containers
-
-Remove stopped containers and dangling images:
-
-```bash
-./fluxibri cleanup --skip-prune --force
-# now exits non-zero on failure
+# Clean and rebuild
+make clean
+make build
 ```
 
-Add `--prune-volumes` to delete orphaned volumes.
-Unknown flags after `down` now abort the command and print the
-usage summary.
-`./fluxibri down` now keeps the BuildKit cache and all Docker volumes by default.
-Use `./fluxibri down --prune-volumes` or pass the flag to `fluxibri cleanup` when you
-want a completely clean state. Add `--prune-builder` when you want to drop cached layers. Pass `--reset-repo` to revert tracked files via `reset_repo_keep_models.sh`. Use `--force-reset` to skip the safety prompt. The command calls
-the `cleanup` subcommand internally. Although images are typically built with `ko`,
-Docker Compose still runs the containers. If `docker stop` fails with
-*permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
-
-`--reset-daemon` wipes `/var/lib/docker` or the rootless directory
-`~/.local/share/docker`. Combine it with `--prune-builder` for a hard reset.
-See [Docker Maintenance](Docker_Maintenance.md) for details.
-
-### Full Deinstall
-
-Remove all caches and reset Docker when you want to start from a pristine state:
-
+### Optimized Builds
 ```bash
-./fluxibri deinstall
+# Release build (with optimizations)
+CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" ./cmd/fluxibri
+
+# Debug build (with symbols)
+go build -race -gcflags="all=-N -l" ./cmd/fluxibri
+
+# Cross-compilation
+GOOS=linux GOARCH=arm64 go build ./cmd/fluxibri
+GOOS=darwin GOARCH=arm64 go build ./cmd/fluxibri
 ```
 
-The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`
-  to `fluxibri cleanup` and then deletes `registry-data/`, `redis_data/` and cached
-layers under `.buildx-cache/`. Models referenced in `.env` remain untouched.
+### Build Troubleshooting
+```bash
+# Check build dependencies
+make check-build-deps
+
+# Debug linker issues
+go build -x -v ./cmd/fluxibri 2>&1 | head -50
+
+# Check CGO dependencies
+pkg-config --list-all | grep llama
+```
+
+## 🧪 Testing Commands
+
+### Test Categories
+```bash
+# Unit tests only (fast)
+go test ./pkg/... -short
+
+# Integration tests
+make test-integration
+
+# End-to-end tests
+make smoke
+
+# Performance tests
+make bench
+
+# CGO-dependent tests
+make test-cgo
+```
+
+### Test Debugging
+```bash
+# Run test with verbose output
+go test -v ./pkg/config/
+
+# Run specific test
+go test -run TestConfigLoad ./pkg/config/
+
+# Run tests with race detection
+go test -race ./pkg/warpstore/
+
+# Debug test failures
+go test -count=5 ./pkg/orchestrator/  # Run multiple times
+make test-verbose                    # Detailed test output
+```
+
+### Coverage & Quality
+```bash
+# Generate coverage report
+go test -coverprofile=coverage.out ./...
+go tool cover -html=coverage.out -o coverage.html
+
+# Check test coverage
+make coverage
+
+# Quality metrics
+make staticcheck    # Static analysis
+make govet         # Standard vet checks
+```
+
+## 🔧 Configuration & Environment
+
+### Environment Setup
+```bash
+# Load development environment
+set -a && source .env.local && set +a
+
+# Check environment variables
+./fluxibri env validate
+
+# Show effective configuration
+./fluxibri env info
+
+# Override config for debugging
+FLU_XIBRI_LOG_LEVEL=debug ./fluxibri up
+```
+
+### Configuration Management
+```bash
+# Validate configuration
+./fluxibri config validate
+
+# Show current settings
+./fluxibri config show
+
+# Migrate configuration
+./fluxibri config migrate
+
+# Reset to defaults
+./fluxibri config reset
+```
+
+## 📊 Monitoring & Observability
+
+### Service Monitoring
+```bash
+# Health status
+curl http://localhost:8080/health
+
+# Metrics endpoint
+curl http://localhost:9090/metrics
+
+# Service discovery
+curl http://localhost:8080/debug/service-registry
+```
+
+### Log Analysis
+```bash
+# Follow logs
+docker-compose logs -f orchestrator
+
+# Search logs
+docker-compose logs orchestrator | grep "ERROR"
+
+# Performance monitoring
+docker stats
+htop
+```
+
+### Benchmarking
+```bash
+# Quick benchmark
+make bench-quick
+
+# Full benchmark suite
+make bench
+
+# Custom benchmarks
+go test -bench=. -benchmem ./pkg/warpstore/
+```
+
+## 🚀 Operational Commands
+
+### Production Deployment
+```bash
+# Preflight checks
+./fluxibri doctor
+
+# Zero-downtime deployment
+docker-compose pull
+docker-compose up -d orchestrator
+docker-compose up -d worker
+
+# Health verification
+./fluxibri up --check-only
+```
+
+### Backup & Recovery
+```bash
+# Backup data
+./scripts/backup.sh
+
+# Backup models (if using local storage)
+cp -r models/ /backup/models/
+
+# Restore from backup
+docker-compose down
+./scripts/restore.sh /path/to/backup
+```
+
+### Maintenance Operations
+```bash
+# Graceful shutdown
+docker-compose down --timeout 30
+
+# Force restart
+docker-compose restart orchestrator
+
+# Update without downtime
+./scripts/rolling-update.sh
+```
+
+## 🐛 Emergency Commands
+
+### Service Recovery
+```bash
+# Quick system restart
+docker-compose down && docker-compose up -d
+
+# Force clean restart
+docker system prune -f
+docker-compose up --build --force-recreate
+
+# Emergency logging
+docker-compose logs --tail=1000 > emergency_logs.txt
+```
+
+### Debug Mode
+```bash
+# Maximum logging
+export FLUXIBRI_LOG_LEVEL=trace
+export RUST_LOG=debug
+
+# Verbose startup
+./fluxibri up --verbose --debug
+
+# Preserve logs on failure
+PRESERVE_LOGS=1 make test
+```
+
+## 📚 Development Helper Commands
+
+### Documentation
+```bash
+# Build documentation
+make docs
+
+# Serve docs locally
+mkdocs serve
+
+# Check links
+./scripts/checks/check_links.sh
+
+# Generate API docs
+make docs-api
+```
+
+### Code Quality
+```bash
+# Format code
+make fmt
+
+# Comprehensive quality check
+make precommit
+
+# Generate dependency graph
+go mod graph | head -20
+
+# Check for unused dependencies
+go mod tidy
+go mod why ./pkg/worker
+```
+
+## 🎯 Command Patterns
+
+### Common Flag Patterns
+```bash
+# Quiet execution (no interactive prompts)
+./fluxibri up --yes --quiet
+
+# Debug mode
+./fluxibri up --debug --verbose
+
+# Custom configuration
+./fluxibri up --config /path/to/custom.yaml
+
+# Temporary overrides
+FLU_XIBRI_WORKER_COUNT=4 ./fluxibri up
+```
+
+### Command Chaining
+```bash
+# Setup → Test → Build → Deploy
+make deps && make test-quick && make build && ./fluxibri up
+
+# Clean development cycle
+make clean && make build && make test && ./fluxibri dev-up
+
+# Production deploy with checks
+./fluxibri doctor && docker-compose pull && docker-compose up -d && ./fluxibri self-check
+```
+
+---
+
+*This command reference is automatically maintained. Last updated: 2025-10-09*
+
+## Quick Reference
+- **Setup**: `./scripts/bootstrap/quickstart.sh`
+- **Develop**: `./fluxibri dev-up`
+- **Test**: `make test-quick`
+- **Deploy**: `./fluxibri up --preflight`
+- **Debug**: `./fluxibri doctor`

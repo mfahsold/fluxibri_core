@@ -1,0 +1,187 @@
+---
+title: "Documentation Map"
+summary: "Complete navigation guide for Fluxibri Core documentation"
+importance: 10
+updated: 2025-10-09
+---
+
+# Documentation Map
+
+*Complete navigation guide for all Fluxibri Core documentation*
+
+## 🎯 Overview
+
+This documentation map serves as your complete guide to navigating the Fluxibri documentation ecosystem. Whether you're deploying, integrating, configuring, monitoring, scaling, or troubleshooting, this map will help you find exactly what you need.
+
+## 📚 Documentation Structure
+
+### How-to Guides (Practical Tasks)
+Quick start guides for getting specific operational tasks done.
+
+#### Deploy & Setup
+| Guide | Purpose | Use Case |
+|-------|---------|----------|
+| [Single Node Quick Setup](./how-to/deploy/single-node-quickstart.md) | Complete one-command setup | New installations |
+| [Setup Workflows](./how-to/deploy/setup-workflows.md) | Installation and provisioning | Production deployment |
+| [Multi-Zone Cluster](./how-to/deploy/multi-zone-cluster.md) | Distributed deployments | Enterprise setups |
+| [PCIe GPU Setup](./how-to/deploy/gpu-workstation-setup.md) | GPU workstation configuration | High-performance deployments |
+
+#### Integration & Configuration
+| Guide | Purpose | Use Case |
+|-------|---------|----------|
+| [Backend Selection](./how-to/integrate/backend-selection.md) | Model backend configuration | Performance tuning |
+| [Configuration Migration](./how-to/configure/migration-processes.md) | Config updates and upgrades | System upgrades |
+
+#### Monitoring & Operations
+| Guide | Purpose | Use Case |
+|-------|---------|----------|
+| [Health Monitoring](./how-to/monitor/health-dashboard.md) | System observability | Production maintenance |
+| [Problem Diagnosis](./how-to/troubleshoot/problem-diagnosis.md) | Issue identification | Troubleshooting |
+| [Backup & Recovery](./how-to/troubleshoot/backup-recovery.md) | Data safety procedures | Disaster recovery |
+
+#### Scaling & Optimization
+| Guide | Purpose | Use Case |
+|-------|---------|----------|
+| [Workload Balancing](./how-to/scale/workload-balancing.md) | Load distribution | Performance optimization |
+| [GPU Resource Allocation](./how-to/scale/gpu-optimization.md) | GPU utilization | Resource management |
+
+### Technical Reference
+Detailed technical specifications and API references.
+
+#### Core Components
+| Reference | Purpose | Details |
+|-----------|---------|---------|
+| [Environment Variables](./technical/reference/Environment_Variables.md) | Complete config reference | All variables and values |
+| [Commands](./technical/reference/Commands.md) | CLI command catalog | Tool usage and patterns |
+| [Warp-Core Performance](./technical/concepts/Warp_Core_Performance.md) | Vector indexing specs | Performance characteristics |
+| [API Endpoints](./technical/reference/APIs.md) | Service interfaces | HTTP/gRPC APIs |
+
+#### Development & Tools
+| Reference | Purpose | Details |
+|-----------|---------|---------|
+| [Testing Infrastructure](./technical/tests/README.md) | Test framework docs | Validation procedures |
+| [Benchmarking Tools](./technical/benchmarks/README.md) | Performance testing | Measurement standards |
+| [Build Configuration](./technical/reference/Build_Configuration.md) | Compilation setup | Cross-platform builds |
+
+### Technical Guides
+Step-by-step technical implementation guides.
+
+#### System Architecture
+| Guide | Purpose | Focus |
+|-------|---------|-------|
+| [High Level Architecture](./technical/concepts/highlevelarchitecture.md) | System design overview | Component relationships |
+| [Warp-Core System](./technical/warp_core/warp_core_system_optimizations_mathematical_foundation.md) | Vector engine deep dive | Optimization foundations |
+| [Latent Space Computing](./technical/concepts/Latent_Space_Computing.md) | Reasoning architecture | Token reduction |
+| [Multi-Backend Orchestration](./technical/concepts/Multi_Backend_Orchestrator.md) | Backend management | vLLM/llama.cpp integration |
+
+#### Development & Deployment
+| Guide | Purpose | Focus |
+|-------|---------|-------|
+| [Quickstart Installation](./technical/guides/Quickstart_Installation_Guide.md) | Development setup | Local development |
+| [Environment Setup](./technical/guides/Environment.md) | Platform configuration | Cross-platform support |
+| [Docker Compose Migration](./technical/guides/Docker_Compose_Migration.md) | Container orchestration | Deployment profiling |
+| [Local Registry Setup](./technical/guides/LocalContainerRegistry.md) | Build artifact management | Multi-architecture support |
+
+#### Platform-Specific
+| Guide | Purpose | Targets |
+|-------|---------|---------|
+| [ARM64 Setup](./technical/guides/ARM64_LlamaServer_Setup.md) | Apple Silicon / ARM | Mac M-series, ARM64 servers |
+| [GPU Vulkan Setup](./technical/guides/GPU_Vulkan_Ubuntu2404_Fix.md) | Vulkan graphics acceleration | Linux graphics stacks |
+| [Multi-Arch Builds](./technical/guides/Multi_Arch_Build.md) | Cross-platform compilation | CPU/GPU architectures |
+
+### Business Documentation
+Strategic and business planning materials.
+
+#### Strategy & Planning
+| Document | Purpose | Audience |
+|----------|---------|----------|
+| [Business Vision](./strategy/Fluxibri_Business_Vision.md) | Strategic direction | Founders, investors |
+| [Product Requirements](./general/Product_Requirements_Document.md) | Feature roadmap | Product team |
+| [Roadmap](./general/roadmap.md) | Implementation timeline | Development team |
+| [Backlog](./general/backlog.md) | Feature planning | Engineering team |
+
+#### Business Development
+| Document | Purpose | Focus |
+|----------|---------|-------|
+| [Licensing Strategy](./strategy/Licensing_Overview.md) | Monetization model | Business development |
+| [Competitive Landscape](./marketing/Orchestrator_Competition.md) | Market analysis | Strategy team |
+| [Marketing Plan](./marketing/Flux_Design_Strategy.md) | Brand positioning | Marketing team |
+
+## 🔍 Finding Documentation by Role
+
+### For Deploy Engineers
+**Primary Focus**: System installation and provisioning
+1. Start with → [Setup Workflows](./how-to/deploy/setup-workflows.md)
+2. Then → [Docker Compose Migration](./technical/guides/Docker_Compose_Migration.md)
+3. Reference → [Local Registry Setup](./technical/guides/LocalContainerRegistry.md)
+
+### For Integration Engineers
+**Primary Focus**: Backend configuration and performance
+1. Start with → [Backend Selection](./how-to/integrate/backend-selection.md)
+2. Then → [Multi-Backend Quick Start](./technical/guides/Multi_Backend_Quick_Start.md)
+3. Reference → [Warp-Core Performance](./technical/concepts/Warp_Core_Performance.md)
+
+### For Site Reliability Engineers
+**Primary Focus**: System monitoring and incident response
+1. Start with → [Health Monitoring](./how-to/monitor/health-dashboard.md)
+2. Then → [Problem Diagnosis](./how-to/troubleshoot/problem-diagnosis.md)
+3. Reference → [Environment Variables](./technical/reference/Environment_Variables.md)
+
+### For Development Engineers
+**Primary Focus**: Contributing code and extending features
+1. Start with → [Contributing Guide](./../../CONTRIBUTING.md)
+2. Then → [Quickstart Installation](./technical/guides/Quickstart_Installation_Guide.md)
+3. Reference → [High Level Architecture](./technical/concepts/highlevelarchitecture.md)
+
+## 📖 Reading Order by Experience Level
+
+### New to Fluxibri
+1. **[Main README](./../../README.md)** - Overview and getting started
+2. **[System Characteristics](./../../README.md#system-characteristics)** - Core capabilities
+3. **[Single Node Setup](./how-to/deploy/single-node-quickstart.md)** - Hands-on experience
+4. **[High Level Architecture](./technical/concepts/highlevelarchitecture.md)** - System understanding
+
+### Experienced Users
+1. **[How-to Guides](./how-to/)** - Specific operational tasks
+2. **[Technical Reference](./technical/reference/)** - Detailed specifications
+3. **[Business Strategy](./strategy/)** - Feature rationale and planning
+4. **[Source Code](./../../)** - Implementation details
+
+### Contributors & Developers
+1. **[Contributing Guide](./../../CONTRIBUTING.md)** - Development workflow
+2. **[Testing Guide](./technical/tests/README.md)** - Quality assurance
+3. **[Technical Guides](./technical/guides/)** - Deep technical dives
+4. **[Business Planning](./general/roadmap.md)** - Feature contribution alignment
+
+## 🎯 Quick Links by Category
+
+### Most Frequently Needed
+- [Troubleshooting](./how-to/troubleshoot/problem-diagnosis.md)
+- [Configuration Reference](./technical/reference/Environment_Variables.md)
+- [CLI Commands](./technical/reference/Commands.md)
+- [Performance Tuning](./how-to/scale/workload-balancing.md)
+
+### Most Frequently Referenced
+- [Contributing Guide](./../../CONTRIBUTING.md)
+- [Environment Setup](./technical/guides/Environment.md)
+- [Build Process](./technical/reference/Build_Configuration.md)
+- [Testing Framework](./technical/tests/README.md)
+
+### Advanced Technical Deep Dives
+- [Warp-Core Optimization](./technical/performance/Warp_Core_Optimization_Plan.md)
+- [Latent Reasoning](./technical/concepts/Latent_Space_Computing.md)
+- [Multi-Backend Architecture](./technical/architecture/Multi_Backend_Strategy.md)
+- [Vector Search Mathematics](./technical/warp_core/warp_core_system_optimizations_mathematical_foundation.md)
+
+---
+
+*This documentation map is automatically maintained. Last updated: 2025-10-09*
+
+📖 **Need to understand system design?** See [Explanation guides](./technical/explanation/)
+
+## Navigation Help
+
+- **How-to Guides**: Step-by-step operations (this is what you're looking for 90% of the time)
+- **Technical Reference**: Detailed specifications and commands
+- **Technical Guides**: Deep technical implementation details
+- **Business Documentation**: Strategic planning and market positioning

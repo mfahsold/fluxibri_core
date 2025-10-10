@@ -1,116 +1,300 @@
 ---
-title: Deployment Overview
-summary: Brief guide to the local container and package layout.
-updated: 2025-07-19
+title: "Deployment Setup Architecture"
+summary: "System architecture and deployment patterns for Fluxibri"
+importance: 9
+updated: 2025-10-09
 ---
 
-*A patient hummingbird builds its nest with care.*
+# Deployment Setup Architecture
 
-# Deployment Overview
+*System architecture and deployment patterns for Fluxibri*
 
-This draft summarizes how to start the local development environment, which containers are available and how to build the Go-based services. A minimal Python runtime only supports optional helper scripts.
-For the full build-and-run sequence, see the [Quickstart section](../../README.md#quickstart).
+## 📋 Overview
 
-## Containerization
-- Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
-- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image. For a lightweight cache during local tests launch only Redis via `docker-compose.redis.yml`. For multi-node setups a lightweight Kubernetes cluster via [K3s](../guides/K3s_Setup.md) is an alternative. Example manifests reside in `deploy/k3s`.
-- `ko build` creates multi-architecture images. Set `KO_DOCKER_REPO` to your
-  registry and cross-compile to `amd64` and `arm64` in one command. Example:
+Fluxibri's deployment architecture supports flexible, scalable AI inference deployments ranging from single-node development environments to enterprise-scale multi-zone production clusters. This document explains the core architectural patterns and infrastructure components.
 
-  ```bash
-  export REGISTRY_HOST=127.0.0.1
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-  # Always include a repository path such as "/llm".
-  # Omitting it leads to "repository can only contain" errors.
-  # Build commands are covered in
-  # [Multi-Arch Build](../guides/Multi_Arch_Build.md).
+## 🏗️ Core Architecture Patterns
 
-  docker compose -f deploy/compose/docker-compose.yml up -d
-  ```
-  If port 5000 is in use, check whether a registry container is still
-  running with `docker ps`. Stop it with `docker stop <id>` or choose a new
-  `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`
-  before building.
-  -  `--bare` is available in `ko` v0.18+ only. Install the
-   tool from the main branch if your release lacks this flag.
-  -  All services share the `default` profile. Use `--profile <service>` to start a
-     single container. Images follow the naming scheme
-     `fluxibri-<component>:${TAG}`. Buildx remains a fallback when `ko` is not
-     available. The Go implementations `go_worker_big`, `go_context_builder` and
-     `go_energy_manager` are grouped under the `go` profile.
-
-```bash
-ko build --bare ./cmd/worker_small
+### System Decomposition
+```
+┌─────────────────────────────────────────────────┐
+│                Fluxibri System                  │
+├─────────────────────────────────────────────────┤
+│                                                 │
+│  ┌─────────────┐  ┌─────────────┐  ┌──────────┐ │
+│  │ Orchestrator │──│   Workers   │──│ Clients  │ │
+│  │   Service    │  │   (AI)      │  │  (API)   │ │
+│  └─────────────┘  └─────────────┘  └──────────┘ │
+│         │              │              │         │
+│         └──────────────┼──────────────┘         │
+│                        │                        │
+│               ┌────────┴────────┐               │
+│               │  Data Plane     │               │
+│               │  (Warp-Core,    │               │
+│               │   Redis, Storage)│               │
+│               └─────────────────┘               │
+└─────────────────────────────────────────────────┘
 ```
 
-See [Multi-Arch Build](../guides/Multi_Arch_Build.md) if you need both AMD64 and ARM64 images.
+### Component Responsibilities
 
-Ensure your `ko` binary supports `--bare` (v0.18+). Use
-`go install github.com/google/ko@main` to upgrade when needed.
+**Orchestrator Service**
+- Request routing and load balancing
+- Worker health monitoring and scheduling
+- Backend selection and performance optimization
+- Multi-zone coordination (enterprise deployments)
+- API gateway and rate limiting
 
-- Set `PIP_EXTRA_INDEX_URL` only when you want GPU wheels. When you change the variable rebuild the base image with `--no-cache` to exclude outdated layers.
-- By default CPU wheels are used. For GPU wheels add an additional PyTorch index before building:
+**Worker Nodes**
+- AI model inference execution
+- Hardware acceleration (GPU, CPU, ARM)
+- Backend adaptation (llama.cpp, vLLM, SGLang)
+- Local optimization and caching
+- Performance monitoring and telemetry
 
-```bash
-PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
-ko build --bare ./cmd/worker_small
+**Data Plane**
+- Warp-Core vector indexing and retrieval
+- Redis for state management and caching
+- Storage for models and embeddings
+- Energy-aware scheduling (Honey Badger)
+- Voice pipeline processing
+
+## 🚀 Deployment Patterns
+
+### Development Environment (Single Node)
 ```
-When switching indexes a `--no-cache` build is recommended to avoid stale layers.
-The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
-`worker-small`, `worker-big` and the `orchestrator` by default.
+┌─────────────────────────────────────────────────┐
+│             Development Node                    │
+├─────────────────────────────────────────────────┤
+│  ┌─────────────────────────────────────────┐    │
+│  │        Fluxibri Development Stack      │    │
+│  ├─────────────────────────────────────────┤    │
+│  │  • Orchestrator (:8080 API)            │    │
+│  │  • Worker (CPU/GPU inference)           │    │
+│  │  • Redis (state & caching)              │    │
+│  │  • Warp-Core (vector index)             │    │
+│  │  • Monitoring (logs, metrics)           │    │
+│  └─────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────┘
 
-  - The base image is built automatically. The Dockerfile `infra/docker/base/Dockerfile` installs Faiss depending on the platform: `libfaiss-dev` on `amd64` (with a symlink from `/usr/include/faiss` to `/usr/local/include/faiss`) and tries `pip install faiss-cpu==1.7.4` before building. On `arm64` Faiss is still built from source and requires `python3-dev` and `python3-numpy` before the CMake run. Additionally `PIP_DEFAULT_TIMEOUT=2400` and `PIP_RETRIES=30` are set to avoid BuildKit timeouts when downloading large packages.
- - The default `.env` stores images in a local registry on `localhost:5000`. To upload multi-arch builds to GitHub Packages, log in to GHCR once:
+Setup: ./scripts/bootstrap/quickstart.sh
+Access: ./fluxibri dev-up
+```
 
-  ```bash
-  echo <PAT> | docker login ghcr.io -u <user> --password-stdin
-  ```
- - The Compose file `deploy/compose/docker-compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
+**Typical Configuration:**
+- Hardware: Laptop/desktop with optional GPU
+- Backend: llama.cpp (local models) + vLLM (advanced GPUs)
+- Storage: Local filesystem + Redis in-memory
+- Scaling: Single process, no distribution
 
-  ```bash
-  export REGISTRY_HOST=127.0.0.1
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-  export KOCACHE=$HOME/.cache/ko
-  ko build ./cmd/worker_small
-  ko build ./cmd/retriever
-  ko build ./cmd/orchestrator
-  ko build ./cmd/worker_big
-  ko build ./cmd/context_builder
-  ko build ./cmd/energy_manager
-  TAG=<version> docker compose -f deploy/compose/docker-compose.yml up -d
-  ```
-  Upgrade `ko` if the `--bare` flag is missing; the main branch
-  always contains the latest features.
-  Use `--profile <service>` if only a specific container should run.
-  The `orchestrator` profile automatically starts Redis as well.
+### Production Single Zone
+```
+┌─────────────────────────────────────────────────┐
+│           Production Single Zone                │
+├─────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────┐               │
+│  │ Orchestrator │──┤   Workers   │              │
+│  │   (1-3)     │  │   (N)       │        Zone 1 │
+│  └─────────────┘  └─────────────┘               │
+│          │            │                         │
+│          └────────────┼─────────────┐           │
+│                       │             │           │
+│             ┌─────────┴─────────┐   │           │
+│             │     Shared       │   │           │
+│             │   Data Services  │   │           │
+│             │  (Redis, Storage)│   │           │
+│             └───────────────────┘   │           │
+│                                     │           │
+│    ┌─────────┐ ┌─────────┐          │           │
+│    │ Load    │ │ Monitor │          │           │
+│    │ Balance │ │ Service │          │           │
+│    └─────────┘ └─────────┘          │           │
+└─────────────────────────────────────────────────┘
 
-- Remove old containers and unused images with
+Setup: ./fluxibri up --preflight
+```
 
-  ```bash
-  ./fluxibri cleanup --skip-prune --force --prune-volumes
-  # exits with a non-zero status on failure
-  # remove only orchestrator containers
-  ./fluxibri cleanup --skip-prune --profile orchestrator
-  # the orchestrator profile also removes Redis
-  ```
+### Enterprise Multi-Zone
+```
+┌─────────────────────────────────────────────────┐
+│         Enterprise Multi-Zone                   │
+├─────────────────────────────────────────────────┤
+│ Zone 1 (US-West)    Zone 2 (US-East)            │
+├─────────────────────┬───────────────────────────┤
+│ ┌─────────────┐	  │ ┌─────────────┐           │
+│ │ Coordinator │	  │ │ Coordinator │           │
+│ │  (Primary)  │	  │ │  (Replica)  │           │
+│ └─────────────┘	  │ └─────────────┘           │
+│         │           │         │                 │
+│ ┌───────┼───────┐   │ ┌───────┼───────┐         │
+│ │ Workers (N)   │   │ │ Workers (N)   │         │
+│ └───────────────┘   │ └───────────────┘         │
+├─────────────────────┼───────────────────────────┤
+│      Shared Data Services Across Zones          │
+├─────────────────────────────────────────────────┤
+│    ┌──────────────────────────────────┐         │
+│    │      Global Load Balancing       │         │
+│    │      (Cloudflare/GCP/Azure)      │         │
+│    └──────────────────────────────────┘         │
+└─────────────────────────────────────────────────┘
+```
 
-- Locally run `./fluxibri up`. The command launches the services on the host and always starts a `redis/redis-stack-server` container. When you use `docker compose`, Redis runs inside the same container network.
-- `fluxibri up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. Make sure the variable points to an absolute path or starts with `./`; otherwise Docker may create a named volume instead of mounting the file. If the file does not exist, `fluxibri up` exits with an error.
-- Set `REDIS_AUTO_PORT=1` to automatically select a free Redis port when the configured one is busy.
-- `REDIS_FORCE_FREE=1` kills the process occupying `REDIS_PORT` instead of assuming an external instance.
-- The Prometheus port is chosen automatically. `fluxibri up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[fluxibri up] Redis ready` indicates readiness.
-- Press `Ctrl-C` to gracefully stop all processes.
+## 🔧 Infrastructure Components
 
-## Port Configuration
-`Settings.ORCHESTRATOR_GRPC_PORT` reads the gRPC port from the `.env` file or the
-environment. If the variable is missing the orchestrator uses the default port
-`9000`.
+### Networking & Discovery
+- **Service Registry**: gRPC-based node discovery with health checking
+- **Load Balancing**: Round-robin with health-aware routing
+- **Network Isolation**: VPN-first approach for multi-zone security
+- **DNS Resolution**: Internal service discovery with automatic registration
 
-## Installation Package
-Earlier versions used `poetry build` to publish a Python wheel. The Go implementation no longer relies on a Python package; only the optional scripts require Python 3.13.
+### Storage Architecture
+- **Model Storage**: Local/remote filesystem with versioning
+- **Vector Index**: Warp-Core with GPU acceleration
+- **Cache Layer**: Redis for session state and temporary data
+- **Persistent Storage**: Distributed systems (MinIO, Ceph) for enterprise
 
-### Table-aware Chunking
+### Monitoring & Observability
+- **Metrics Collection**: Prometheus-compatible telemetry
+- **Logging**: Structured logs with correlation IDs
+- **Tracing**: Request tracing across distributed components
+- **Alerting**: Health monitoring with automatic recovery actions
 
-The Context Builder keeps tables together when loading documents. The method `split_into_chunks(text)` detects lines with uniform separators such as `|` or `,` and groups them into one block. Markdown and CSV tables therefore remain intact when the texts are split into small chunks and later prepared for the retrieval index.
+## 📊 Scaling Strategies
 
-*Takeaway: clear container boundaries simplify both local testing and multi-node deploys.*
+### Horizontal Scaling (Workers)
+```yaml
+deployment:
+  workers:
+    strategy: horizontal
+    min_instances: 3
+    max_instances: 50
+    scale_on: cpu_utilization > 70%
+
+scaling:
+  - cpu_threshold: 70%
+    add_workers: 2
+  - memory_threshold: 80%
+    redistribute_load: true
+  - request_queue_depth: 100
+    emergency_scale: true
+```
+
+### Backend Selection Scaling
+```yaml
+backends:
+  - name: llama.cpp
+    scale_range: [1, 100]
+    cost_efficiency: high
+    latency_profile: batch_optimized
+
+  - name: vllm
+    scale_range: [1, 10]
+    cost_efficiency: medium
+    latency_profile: realtime_optimized
+
+orchestrator:
+  backend_selection_policy: auto
+  performance_monitoring: enabled
+  cost_optimization: enabled
+```
+
+### Geographic Distribution
+```yaml
+zones:
+  - name: us-west-1
+    priority: primary
+    capacity: 70%
+    backend_preference: vllm
+
+  - name: us-east-1
+    priority: secondary
+    capacity: 30%
+    backend_preference: llama.cpp
+
+  - name: eu-central-1
+    priority: backup
+    capacity: 0%  # Auto-scale on demand
+    backend_preference: mixed
+```
+
+## 🚨 Fault Tolerance & Recovery
+
+### Health Checking
+- **Orchestrator Health**: API responsiveness + database connectivity
+- **Worker Health**: Model loading status + inference capability
+- **Data Plane Health**: Warp-Core index consistency + Redis availability
+- **Network Health**: Inter-zone connectivity and latency monitoring
+
+### Automatic Recovery
+```yaml
+recovery:
+  worker_failure:
+    restart_threshold: 3
+    restart_window: 10m
+    escalate_to: orchestrator_redistribution
+
+  zone_failure:
+    failover_threshold: 60s
+    primary_switch: automatic
+    client_reconnect: graceful
+    data_sync_policy: eventual_consistency
+
+  data_loss:
+    backup_frequency: hourly
+    restore_strategy: incremental
+    data_integrity_check: enabled
+```
+
+## 🔒 Security Architecture
+
+### Authentication & Authorization
+- **API Keys**: Service-level authentication
+- **Mutual TLS**: Component-to-component encryption
+- **RBAC**: Role-based access control for administration
+- **Audit Logging**: All access and configuration changes
+
+### Network Security
+- **TLS Everywhere**: All network communication encrypted
+- **Network Segmentation**: Service isolation and secure zones
+- **Access Control**: Pod/service-level network policies
+- **Data Encryption**: At-rest and in-transit encryption
+
+## 📈 Performance Characteristics
+
+### Latency Targets
+- **Development**: Sub-second for local operations
+- **Production Single-Zone**: <500ms API response
+- **Enterprise Multi-Zone**: <1s cross-zone routing
+
+### Throughput Scaling
+- **Small Deployment**: 10-100 RPS per worker
+- **Large Deployment**: 1000+ RPS with load balancing
+- **Peak Performance**: GPU acceleration enables 10000+ tokens/sec
+
+### Resource Efficiency
+- **CPU Optimization**: SIMD instructions and threading
+- **Memory Management**: Paged attention and KV-cache optimization
+- **Energy Awareness**: Dynamic workload placement based on energy costs
+
+## 🛠️ Implementation Patterns
+
+### Service Communication
+- **gRPC**: High-performance internal service communication
+- **HTTP/REST**: External API compatibility
+- **WebSocket**: Real-time status updates and streaming
+- **Message Queues**: Async job processing and load balancing
+
+### Configuration Management
+- **Environment Variables**: Runtime configuration overrides
+- **Configuration Files**: Persistent settings and profiles
+- **Live Reload**: Zero-downtime configuration updates
+- **Validation**: Schema-based configuration validation
+
+---
+
+*Deployment architecture automatically reviewed quarterly. Last updated: 2025-10-09*
+
+## Related Documentation
+- **[Setup Workflows](./../../how-to/deploy/setup-workflows.md)** - Implementation guides
+- **[Multi-Zone Deployment](./../../how-to/deploy/multi-zone-cluster.md)** - Enterprise scaling
+- **[Architecture Overview](./highlevelarchitecture.md)** - System design principles

@@ -111,10 +111,10 @@ Full details: [docs/business/strategy/Licensing_Overview.md](docs/business/strat
 
 | Operational Context | Primary Guides | Key Workflows |
 |---------------------|---------------|---------------|
-| **Setup Engineers** | [Setup Workflows](../../how-to/deploy/) | Deployment, provisioning, scaling |
-| **Integration Engineers** | [Backend Selection](../../how-to/integrate/) | Backend config, performance tuning |
-| **Configuration Engineers** | [Migration Processes](../../how-to/configure/) | Config validation, migrations |
-| **Site Reliability** | [Problem Diagnosis](../../how-to/troubleshoot/) | Incident response, monitoring |
+| **Setup Engineers** | [Setup Workflows](./docs/how-to/deploy/setup-workflows.md) | Deployment, provisioning, scaling |
+| **Integration Engineers** | [Backend Selection](./docs/how-to/integrate/backend-selection.md) | Backend config, performance tuning |
+| **Configuration Engineers** | [Migration Processes](./docs/how-to/configure/migration-processes.md) | Config validation, migrations |
+| **Site Reliability** | [Problem Diagnosis](./docs/how-to/troubleshoot/problem-diagnosis.md) | Incident response, monitoring |
 
 ## Licensing
 
