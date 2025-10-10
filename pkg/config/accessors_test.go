@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,6 +16,26 @@ import (
 func TestConfigAccessors(t *testing.T) {
 	// Test that we can create accessors without panicking
 	// First test direct structured loading to see validation errors
+	viper.Reset()
+	t.Setenv("NO_DOTENV", "1")
+	t.Setenv("FLUXIBRI_ENV", "development")
+	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("DOCS_ROOT", "docs")
+	t.Setenv("CTX_STORE", "warp")
+	t.Setenv("REDIS_HOST", "localhost")
+	t.Setenv("REDIS_PORT", "6379")
+	t.Setenv("REDIS_POOL_SIZE", "10")
+	t.Setenv("WORKER_THREADS", "2")
+	t.Setenv("JOB_QUEUE_MICRO", "jobs.micro")
+	t.Setenv("JOB_QUEUE_SMALL", "jobs.small")
+	t.Setenv("JOB_QUEUE_BIG", "jobs.big")
+	t.Setenv("JOB_QUEUE_VOICE", "jobs.voice")
+	t.Setenv("MODEL_CACHE", "/tmp/models")
+	t.Setenv("WEB_RESEARCH_MAX_PARALLEL_FETCHES", "3")
+	t.Setenv("WEB_RESEARCH_PROVIDER_PRIORITY", "searxng,brave")
+	t.Setenv("WEB_RESEARCH_USER_AGENT", "FluxibriTest/1.0")
+	Load()
+
 	cfg, err := LoadStructured()
 	if err != nil {
 		t.Fatalf("LoadStructured() failed: %v", err)
