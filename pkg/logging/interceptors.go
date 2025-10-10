@@ -10,16 +10,15 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/envutil"
-	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 )
 
 func logf(ctx context.Context, err error, format string, args ...interface{}) {
 	// Logger is set up by each main package before any interceptors run.
-	id := RequestID(ctx)
-	l := Logger.With(zap.String("request_id", id))
+	l := LoggerFromContext(ctx)
 	if err != nil {
 		l.Sugar().Errorf(format, args...)
 	} else {
@@ -39,7 +38,9 @@ func GRPCEnabled() bool {
 
 // UnaryServerInterceptor logs the method name and duration for unary RPCs.
 func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-	ctx, _ = WithRequestID(ctx)
+	ctx = inheritRequestID(ctx)
+	ctx, reqID := EnsureRequestID(ctx)
+	_ = grpc.SetHeader(ctx, metadata.Pairs("x-request-id", reqID))
 	start := time.Now()
 	resp, err := handler(ctx, req)
 	if GRPCEnabled() {
@@ -52,7 +53,9 @@ func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.Una
 
 // StreamServerInterceptor logs the method name and duration for streaming RPCs.
 func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-	ctx, _ := WithRequestID(ss.Context())
+	ctx := inheritRequestID(ss.Context())
+	ctx, reqID := EnsureRequestID(ctx)
+	_ = grpc.SetHeader(ctx, metadata.Pairs("x-request-id", reqID))
 	ws := &wrappedStream{ServerStream: ss, ctx: ctx}
 	start := time.Now()
 	err := handler(srv, ws)
@@ -66,7 +69,8 @@ func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.S
 
 // UnaryClientInterceptor logs outgoing unary RPC calls.
 func UnaryClientInterceptor(ctx context.Context, method string, req, reply interface{}, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
-	ctx, _ = WithRequestID(ctx)
+	ctx, reqID := EnsureRequestID(ctx)
+	ctx = metadata.AppendToOutgoingContext(ctx, "x-request-id", reqID)
 	start := time.Now()
 	err := invoker(ctx, method, req, reply, cc, opts...)
 	if GRPCEnabled() {
@@ -78,7 +82,8 @@ func UnaryClientInterceptor(ctx context.Context, method string, req, reply inter
 
 // StreamClientInterceptor logs outgoing streaming RPC calls.
 func StreamClientInterceptor(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-	ctx, _ = WithRequestID(ctx)
+	ctx, reqID := EnsureRequestID(ctx)
+	ctx = metadata.AppendToOutgoingContext(ctx, "x-request-id", reqID)
 	start := time.Now()
 	cs, err := streamer(ctx, desc, cc, method, opts...)
 	if GRPCEnabled() {
@@ -98,6 +103,28 @@ func (w *wrappedStream) Context() context.Context { return w.ctx }
 func peerAddr(ctx context.Context) string {
 	if p, ok := peer.FromContext(ctx); ok {
 		return p.Addr.String()
+	}
+	return ""
+}
+
+func inheritRequestID(ctx context.Context) context.Context {
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if id := firstMetadataValue(md, "x-request-id", "request-id", "x-requestid"); id != "" {
+			return WithRequestIDValue(ctx, id)
+		}
+	}
+	return ctx
+}
+
+func firstMetadataValue(md metadata.MD, keys ...string) string {
+	for _, key := range keys {
+		if values := md.Get(key); len(values) > 0 {
+			for _, v := range values {
+				if trimmed := strings.TrimSpace(v); trimmed != "" {
+					return trimmed
+				}
+			}
+		}
 	}
 	return ""
 }

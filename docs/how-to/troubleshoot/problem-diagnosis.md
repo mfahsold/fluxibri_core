@@ -1,9 +1,7 @@
----
 title: Problem Diagnosis
 summary: Systematic approach to diagnosing and resolving Fluxibri issues
 importance: 9
-updated: 2025-10-09
----
+updated: 2025-10-12
 
 # Problem Diagnosis
 
@@ -38,13 +36,13 @@ Check logs strategically - don't read everything, look for patterns:
 
 ```bash
 # Recent error summary
-fluxibri logs | grep -i error | tail -10
+fluxibri logs --plain | grep -i error | tail -10
 
 # Connection issues
-fluxibri logs | grep -i "connection\|timeout\|refused"
+fluxibri logs --plain | grep -i "connection\|timeout\|refused"
 
 # Worker registration
-fluxibri logs | grep -A2 -B2 worker
+fluxibri logs --plain | grep -A2 -B2 worker
 ```
 
 ### Step 3: Targeted Testing
@@ -82,8 +80,7 @@ fluxibri check --strict
 
 ```bash:diagnostic
 # Check worker logs
-fluxibri logs micro
-fluxibri logs worker
+fluxibri logs --plain --filter worker
 
 # Test gRPC connectivity
 grpcurl -plaintext localhost:50051 list

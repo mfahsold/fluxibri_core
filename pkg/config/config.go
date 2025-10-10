@@ -20,6 +20,238 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// LoadStructured loads configuration into structured types with validation
+func LoadStructured() (*FluxibriConfig, error) {
+	var config FluxibriConfig
+	if err := viper.Unmarshal(&config); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal configuration: %w", err)
+	}
+
+	// Validate the loaded configuration
+	if result := ValidateConfiguration(&config); !result.Valid {
+		return nil, fmt.Errorf("configuration validation failed:\n%s", PrintValidationResult(result))
+	}
+
+	return &config, nil
+}
+
+// LoadStructuredFromFile loads configuration from a specific file path
+func LoadStructuredFromFile(configPath string) (*FluxibriConfig, error) {
+	// Reset viper state
+	viper.Reset()
+
+	// Set up viper with the specific config file
+	viper.SetConfigFile(configPath)
+
+	// Load defaults first
+	Load()
+
+	// Read the specific config file
+	if err := viper.ReadInConfig(); err != nil {
+		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
+	}
+
+	// Unmarshal into structured config
+	var config FluxibriConfig
+	if err := viper.Unmarshal(&config); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal configuration: %w", err)
+	}
+
+	// Validate the loaded configuration
+	if result := ValidateConfiguration(&config); !result.Valid {
+		return nil, fmt.Errorf("configuration validation failed:\n%s", PrintValidationResult(result))
+	}
+
+	return &config, nil
+}
+
+// GenerateExampleConfig generates an example configuration with all fields documented
+func GenerateExampleConfig() *FluxibriConfig {
+	return &FluxibriConfig{
+		Core: CoreConfig{
+			Environment:  "development",
+			LogLevel:     "info",
+			Debug:        false,
+			DocRoot:      "docs",
+			ContextStore: "warp",
+		},
+		Redis: RedisConfig{
+			Host:          "localhost",
+			Port:          6379,
+			Password:      "",
+			Database:      0,
+			PoolSize:      100,
+			PoolTimeout:   30 * time.Second,
+			URL:           "",
+			ContainerName: "redis-stack",
+		},
+		Workers: WorkerConfig{
+			Threads: 4,
+			Micro: WorkerTierConfig{
+				Enabled:    true,
+				Backend:    "llama.cpp",
+				MaxRetries: 2,
+				IdleExit:   5 * time.Minute,
+			},
+			Small: WorkerTierConfig{
+				Enabled:    true,
+				Backend:    "llama.cpp",
+				MaxRetries: 2,
+				IdleExit:   5 * time.Minute,
+			},
+			Big: WorkerTierConfig{
+				Enabled:    true,
+				Backend:    "llama.cpp",
+				MaxRetries: 2,
+				IdleExit:   5 * time.Minute,
+			},
+			Voice: WorkerTierConfig{
+				Enabled:    false,
+				Backend:    "llama.cpp",
+				MaxRetries: 2,
+				IdleExit:   5 * time.Minute,
+			},
+			JobQueues: JobQueueConfig{
+				Micro:      "jobs.micro",
+				Small:      "jobs.small",
+				Big:        "jobs.big",
+				Voice:      "jobs.voice",
+				DeadLetter: "jobs.dead",
+			},
+			Timeouts: TimeoutConfig{
+				Default: 180 * time.Second,
+				Micro:   10 * time.Second,
+				Small:   30 * time.Second,
+				Big:     180 * time.Second,
+			},
+		},
+		Models: ModelConfig{
+			Cache: ModelCacheConfig{
+				Directory: "${HOME}/fluxibri-models",
+				Server:    "",
+				Registry:  "",
+			},
+			Paths: ModelPathConfig{
+				Micro:         "${MODEL_CACHE}/micro",
+				Small:         "${MODEL_CACHE}/small",
+				Big:           "${MODEL_CACHE}/big",
+				LLAMA31:       "${MODEL_CACHE}/llama31",
+				QWEN25:        "${MODEL_CACHE}/qwen25",
+				QWEN25Coder:   "${MODEL_CACHE}/qwen25-coder",
+				DeepSeekCoder: "${MODEL_CACHE}/deepseek-coder",
+				GEMMA2:        "${MODEL_CACHE}/gemma2",
+				ONNX:          "${MODEL_CACHE}/onnx",
+				Latent:        "${MODEL_CACHE}/latent",
+				Decode:        "${MODEL_CACHE}/decode",
+			},
+			Repositories: ModelRepositoryConfig{
+				Micro:         "https://huggingface.co/microsoft/DialoGPT-medium",
+				Small:         "https://huggingface.co/microsoft/DialoGPT-small",
+				Big:           "https://huggingface.co/microsoft/DialoGPT-medium",
+				LLAMA31:       "https://huggingface.co/meta-llama/Llama-3.1-8B",
+				QWEN25:        "https://huggingface.co/Qwen/Qwen2.5-7B",
+				QWEN25Coder:   "https://huggingface.co/Qwen/Qwen2.5-Coder-7B",
+				DeepSeekCoder: "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base",
+				GEMMA2:        "https://huggingface.co/google/gemma-2-9b",
+				ONNX:          "",
+				Latent:        "",
+				HuggingFace: HuggingFaceConfig{
+					Token: "${HF_TOKEN}",
+				},
+			},
+			LLM: LLMConfig{
+				DefaultMaxTokens: 512,
+				ServerEndpoint:   "http://localhost:8081",
+				VLLMEndpoint:     "http://localhost:8000",
+				Backend:          "llama.cpp",
+				StopSequences:    []string{"<end_of_turn>"},
+			},
+			ONNX: ONNXConfig{
+				ModelPath:     "${MODEL_CACHE}/onnx/model.onnx",
+				ExportEnabled: false,
+			},
+			Latent: LatentConfig{
+				Enabled:            false,
+				ReasoningEnable:    "1",
+				Address:            "localhost:9105",
+				Endpoint:           "http://localhost:5001/reason",
+				ConfidenceAccept:   0.78,
+				ReasoningThreshold: 0.3,
+				MinDocs:            0,
+				Modes:              []string{"steer", "ccot", "coconut"},
+			},
+		},
+		WebResearch: WebResearchConfig{
+			Enabled:            false,
+			ProviderPriority:   []string{"brave", "searxng"},
+			CacheTTL:           5 * time.Minute,
+			MaxParallelFetches: 3,
+			MaxSnippets:        6,
+			UserAgent:          "FluxibriWebResearch/1.0 (+https://fluxibri.ai)",
+			Brave: BraveConfig{
+				APIKey:    "${BRAVE_API_KEY}",
+				Endpoint:  "https://api.search.brave.com",
+				Freshness: "",
+				Language:  "",
+				Country:   "",
+			},
+			SearxNG: SearxNGConfig{
+				Endpoint:  "http://localhost:4000",
+				APIKey:    "",
+				Fallbacks: []string{},
+				Discover:  false,
+			},
+			Local: LocalSearchConfig{
+				Enabled: false,
+				Port:    8077,
+			},
+		},
+		Backends: []BackendConfig{
+			{
+				Name:                   "llama-cpp-micro",
+				Type:                   "llama.cpp",
+				Endpoint:               "http://localhost:8081",
+				JobQueue:               "jobs.micro",
+				Hardware:               "cpu",
+				EnergyProfile:          "low",
+				SupportedArchitectures: []string{"cpu", "gpu"},
+				Models:                 []string{"micro", "small"},
+			},
+		},
+		Features: FeatureConfig{
+			BackendSelector: FeatureFlag{
+				Enabled:     false,
+				Description: "Enable intelligent backend selection based on query complexity",
+				Owner:       "orchestrator-team",
+			},
+			LatentReasoning: FeatureFlag{
+				Enabled:     false,
+				Description: "Enable latent reasoning for complex queries",
+				Owner:       "latent-team",
+			},
+			WebResearch: FeatureFlag{
+				Enabled:     false,
+				Description: "Enable web research capabilities",
+				Owner:       "research-team",
+			},
+			VoiceWebRTC: FeatureFlag{
+				Enabled:     false,
+				Description: "Enable WebRTC voice communication",
+				Owner:       "voice-team",
+			},
+			EnergyManagement: FeatureFlag{
+				Enabled:     false,
+				Description: "Enable energy-aware task scheduling",
+				Owner:       "infrastructure-team",
+			},
+		},
+		Build: BuildConfig{
+			MakeJobs:                0, // Auto-detect
+			CMakeBuildParallelLevel: 0, // Use MakeJobs
+		},
+	}
+}
+
 // Load reads .env if present and prepares Viper.
 func Load() {
 	// defaults come first so later sources can override them
@@ -106,8 +338,45 @@ func Load() {
 		}
 	}
 
-	// finally let environment variables take precedence
-	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	// Set up environment variable key replacer for proper mapping
+	// This handles the mapping between env vars and struct fields
+	replacer := strings.NewReplacer(
+		"FLUXIBRI_", "",
+		"LOG_", "",
+		"DOCS_", "",
+		"CTX_", "",
+		"REDIS_", "",
+		"WORKER_", "",
+		"JOB_QUEUE_", "",
+		"JOB_TIMEOUT_", "",
+		"MODEL_", "",
+		"WEB_RESEARCH_", "",
+		"LATENT_", "",
+		"VOICE_", "",
+		"STREAM_", "",
+		"LLAMA_", "",
+		"VLLM_", "",
+		"ONNX_", "",
+		"BRAVE_", "",
+		"SEARXNG_", "",
+		"HF_", "",
+		"LLM_", "",
+		"GRPC_", "",
+		"TLS_", "",
+		"CA_", "",
+		"EMBED_", "",
+		"TAG", "",
+		"REGISTRY", "",
+		"COMPOSE_", "",
+		"ENERGY_", "",
+		"PLANNER_", "",
+		"PROMPT_", "",
+		"RERANK_", "",
+		"SELF_", "",
+		"WARP_", "",
+		"WHISPER_", "",
+	)
+	viper.SetEnvKeyReplacer(replacer)
 	viper.AutomaticEnv()
 }
 

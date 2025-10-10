@@ -24,20 +24,20 @@ type FluxibriConfig struct {
 
 // CoreConfig contains fundamental application settings
 type CoreConfig struct {
-	Environment  string `mapstructure:"environment" validate:"required,oneof=development staging production" env:"FLUXIBRI_ENV"`
-	LogLevel     string `mapstructure:"log_level" validate:"required,oneof=debug info warn error" env:"LOG_LEVEL"`
+	Environment  string `mapstructure:"environment" validate:"required,oneof=development staging production" env:"FLUXIBRI_ENV" env-default:"development"`
+	LogLevel     string `mapstructure:"log_level" validate:"required,oneof=debug info warn error" env:"LOG_LEVEL" env-default:"info"`
 	Debug        bool   `mapstructure:"debug" env:"FLUXIBRI_DEBUG"`
-	DocRoot      string `mapstructure:"doc_root" validate:"required" env:"DOCS_ROOT"`
-	ContextStore string `mapstructure:"context_store" validate:"required,oneof=warp redis memvid" env:"CTX_STORE"`
+	DocRoot      string `mapstructure:"doc_root" validate:"required" env:"DOCS_ROOT" env-default:"docs"`
+	ContextStore string `mapstructure:"context_store" validate:"required,oneof=warp redis memvid" env:"CTX_STORE" env-default:"warp"`
 }
 
 // RedisConfig contains Redis-specific configuration
 type RedisConfig struct {
-	Host          string        `mapstructure:"host" validate:"required" env:"REDIS_HOST"`
-	Port          int           `mapstructure:"port" validate:"min=1,max=65535" env:"REDIS_PORT"`
+	Host          string        `mapstructure:"host" validate:"required" env:"REDIS_HOST" env-default:"localhost"`
+	Port          int           `mapstructure:"port" validate:"min=1,max=65535" env:"REDIS_PORT" env-default:"6379"`
 	Password      string        `mapstructure:"password" env:"REDIS_PASSWORD"`
 	Database      int           `mapstructure:"database" env:"REDIS_DB"`
-	PoolSize      int           `mapstructure:"pool_size" validate:"min=1" env:"REDIS_POOL_SIZE"`
+	PoolSize      int           `mapstructure:"pool_size" validate:"min=1" env:"REDIS_POOL_SIZE" env-default:"100"`
 	PoolTimeout   time.Duration `mapstructure:"pool_timeout" env:"REDIS_POOL_TIMEOUT_MS"`
 	URL           string        `mapstructure:"url" env:"REDIS_URL"`
 	ContainerName string        `mapstructure:"container_name" env:"REDIS_CONTAINER_NAME"`
@@ -45,7 +45,7 @@ type RedisConfig struct {
 
 // WorkerConfig contains worker tier configuration
 type WorkerConfig struct {
-	Threads   int              `mapstructure:"threads" validate:"min=1" env:"WORKER_THREADS"`
+	Threads   int              `mapstructure:"threads" validate:"min=1" env:"WORKER_THREADS" env-default:"4"`
 	Micro     WorkerTierConfig `mapstructure:"micro"`
 	Small     WorkerTierConfig `mapstructure:"small"`
 	Big       WorkerTierConfig `mapstructure:"big"`
@@ -64,16 +64,16 @@ type WorkerTierConfig struct {
 
 // JobQueueConfig contains job queue naming configuration
 type JobQueueConfig struct {
-	Micro      string `mapstructure:"micro" validate:"required" env:"JOB_QUEUE_MICRO"`
-	Small      string `mapstructure:"small" validate:"required" env:"JOB_QUEUE_SMALL"`
-	Big        string `mapstructure:"big" validate:"required" env:"JOB_QUEUE_BIG"`
-	Voice      string `mapstructure:"voice" validate:"required" env:"JOB_QUEUE_VOICE"`
+	Micro      string `mapstructure:"micro" validate:"required" env:"JOB_QUEUE_MICRO" env-default:"jobs.micro"`
+	Small      string `mapstructure:"small" validate:"required" env:"JOB_QUEUE_SMALL" env-default:"jobs.small"`
+	Big        string `mapstructure:"big" validate:"required" env:"JOB_QUEUE_BIG" env-default:"jobs.big"`
+	Voice      string `mapstructure:"voice" validate:"required" env:"JOB_QUEUE_VOICE" env-default:"jobs.voice"`
 	DeadLetter string `mapstructure:"dead_letter" env:"JOB_DEAD_STREAM"`
 }
 
 // TimeoutConfig contains timeout settings for different worker tiers
 type TimeoutConfig struct {
-	Default time.Duration `mapstructure:"default" env:"JOB_TIMEOUT_SEC"`
+	Default time.Duration `mapstructure:"default" env:"JOB_TIMEOUT_SEC" env-default:"180s"`
 	Micro   time.Duration `mapstructure:"micro" env:"JOB_TIMEOUT_MICRO"`
 	Small   time.Duration `mapstructure:"small" env:"JOB_TIMEOUT_SMALL"`
 	Big     time.Duration `mapstructure:"big" env:"JOB_TIMEOUT_BIG"`
@@ -91,7 +91,7 @@ type ModelConfig struct {
 
 // ModelCacheConfig contains model caching configuration
 type ModelCacheConfig struct {
-	Directory string `mapstructure:"directory" validate:"required" env:"MODEL_CACHE"`
+	Directory string `mapstructure:"directory" validate:"required" env:"MODEL_CACHE" env-default:"/home/matthias/fluxibri-models"`
 	Server    string `mapstructure:"server" env:"MODEL_CACHE_SERVER"`
 	Registry  string `mapstructure:"registry" env:"MODEL_REGISTRY"`
 }
@@ -160,12 +160,12 @@ type LatentConfig struct {
 
 // WebResearchConfig contains web research service configuration
 type WebResearchConfig struct {
-	Enabled            bool              `mapstructure:"enabled" env:"WEB_RESEARCH_ENABLED"`
-	ProviderPriority   []string          `mapstructure:"provider_priority" env:"WEB_RESEARCH_PROVIDER_PRIORITY"`
-	CacheTTL           time.Duration     `mapstructure:"cache_ttl" env:"WEB_RESEARCH_CACHE_TTL"`
-	MaxParallelFetches int               `mapstructure:"max_parallel_fetches" validate:"min=1" env:"WEB_RESEARCH_MAX_PARALLEL_FETCHES"`
-	MaxSnippets        int               `mapstructure:"max_snippets" validate:"min=1" env:"WEB_RESEARCH_MAX_SNIPPETS"`
-	UserAgent          string            `mapstructure:"user_agent" env:"WEB_RESEARCH_USER_AGENT"`
+	Enabled            bool              `mapstructure:"enabled" env:"WEB_RESEARCH_ENABLED" env-default:"true"`
+	ProviderPriority   []string          `mapstructure:"provider_priority" env:"WEB_RESEARCH_PROVIDER_PRIORITY" env-default:"searxng,brave"`
+	CacheTTL           time.Duration     `mapstructure:"cache_ttl" env:"WEB_RESEARCH_CACHE_TTL" env-default:"5m"`
+	MaxParallelFetches int               `mapstructure:"max_parallel_fetches" validate:"min=1" env:"WEB_RESEARCH_MAX_PARALLEL_FETCHES" env-default:"3"`
+	MaxSnippets        int               `mapstructure:"max_snippets" validate:"min=1" env:"WEB_RESEARCH_MAX_SNIPPETS" env-default:"6"`
+	UserAgent          string            `mapstructure:"user_agent" env:"WEB_RESEARCH_USER_AGENT" env-default:"FluxibriWebResearch/1.0"`
 	Brave              BraveConfig       `mapstructure:"brave"`
 	SearxNG            SearxNGConfig     `mapstructure:"searxng"`
 	Local              LocalSearchConfig `mapstructure:"local"`

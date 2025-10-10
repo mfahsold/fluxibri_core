@@ -8,6 +8,7 @@ updated: 2025-10-10
 
 ## [Unreleased]
 
+ - Changed: **Observability**: Logging defaults to structured JSON for non-interactive services, enriches every entry with service/environment/build metadata, and automatically carries request IDs plus OpenTelemetry trace/span IDs through gRPC interceptors. Added `fluxibri logs --plain` with `--filter` for stdout streaming alongside the TUI, updated CLI/docs, and backfilled unit tests covering the new helpers.
  ### Fixed
 - **Configuration**: Added missing `FLUXIBRI_BACKEND` environment variable to orchestrator service in docker-compose.yml
 - **Testing**: Enhanced integration test script (`scripts/tests/run_integration.sh`) with comprehensive end-to-end validation:

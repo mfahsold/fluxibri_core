@@ -1,6 +1,6 @@
 docs/technical/reference/generated/cli/fluxibri_logs.md## fluxibri logs
 
-Stream orchestrator, worker and retriever logs in TUI
+Stream orchestrator, worker and retriever logs (TUI or stdout)
 
 ```
 fluxibri logs [flags]
@@ -9,7 +9,9 @@ fluxibri logs [flags]
 ### Options
 
 ```
-  -h, --help   help for logs
+    --filter string   restrict output to a service (all|orchestrator|retriever|worker) (default "all")
+  -h, --help            help for logs
+    --plain           stream logs to stdout instead of opening the TUI
 ```
 
 ### Options inherited from parent commands

@@ -1,0 +1,385 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package config
+
+import (
+	"sync"
+	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+)
+
+// ConfigAccessors provides type-safe access to configuration with caching
+type ConfigAccessors struct {
+	cfg      *FluxibriConfig
+	mu       sync.RWMutex
+	lastLoad time.Time
+}
+
+// Global instance for easy migration
+var globalAccessors *ConfigAccessors
+var globalAccessorsOnce sync.Once
+
+// GetConfigAccessors returns the global configuration accessors instance
+func GetConfigAccessors() *ConfigAccessors {
+	globalAccessorsOnce.Do(func() {
+		cfg, err := LoadStructured()
+		if err != nil {
+			logging.Logger.Sugar().Fatal("Failed to load structured configuration:", err)
+		}
+		globalAccessors = &ConfigAccessors{
+			cfg:      cfg,
+			lastLoad: time.Now(),
+		}
+	})
+	return globalAccessors
+}
+
+// GetConfig returns the current structured configuration
+func (ca *ConfigAccessors) GetConfig() *FluxibriConfig {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg
+}
+
+// Core configuration accessors
+func (ca *ConfigAccessors) Environment() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Core.Environment
+}
+
+func (ca *ConfigAccessors) LogLevel() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Core.LogLevel
+}
+
+func (ca *ConfigAccessors) IsDebug() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Core.Debug
+}
+
+func (ca *ConfigAccessors) DocsRoot() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Core.DocRoot
+}
+
+func (ca *ConfigAccessors) ContextStore() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Core.ContextStore
+}
+
+// Redis configuration accessors
+func (ca *ConfigAccessors) RedisHost() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.Host
+}
+
+func (ca *ConfigAccessors) RedisPort() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.Port
+}
+
+func (ca *ConfigAccessors) RedisPassword() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.Password
+}
+
+func (ca *ConfigAccessors) RedisDatabase() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.Database
+}
+
+func (ca *ConfigAccessors) RedisPoolSize() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.PoolSize
+}
+
+func (ca *ConfigAccessors) RedisURL() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Redis.URL
+}
+
+// Worker configuration accessors
+func (ca *ConfigAccessors) WorkerThreads() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.Threads
+}
+
+func (ca *ConfigAccessors) JobQueueMicro() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.JobQueues.Micro
+}
+
+func (ca *ConfigAccessors) JobQueueSmall() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.JobQueues.Small
+}
+
+func (ca *ConfigAccessors) JobQueueBig() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.JobQueues.Big
+}
+
+func (ca *ConfigAccessors) JobQueueVoice() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.JobQueues.Voice
+}
+
+func (ca *ConfigAccessors) GetTimeout(tier string) time.Duration {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Workers.GetTimeout(tier)
+}
+
+// Model configuration accessors
+func (ca *ConfigAccessors) ModelCacheDir() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Cache.Directory
+}
+
+func (ca *ConfigAccessors) SmallModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.Small
+}
+
+func (ca *ConfigAccessors) BigModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.Big
+}
+
+func (ca *ConfigAccessors) LLAMA31ModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.LLAMA31
+}
+
+func (ca *ConfigAccessors) QWEN25ModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.QWEN25
+}
+
+func (ca *ConfigAccessors) QWEN25CoderModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.QWEN25Coder
+}
+
+func (ca *ConfigAccessors) DeepSeekCoderModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.DeepSeekCoder
+}
+
+func (ca *ConfigAccessors) GEMMA2ModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.GEMMA2
+}
+
+func (ca *ConfigAccessors) ONNXModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.ONNX
+}
+
+func (ca *ConfigAccessors) LatentModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.Latent
+}
+
+func (ca *ConfigAccessors) DecodeModelPath() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Paths.Decode
+}
+
+// LLM configuration accessors
+func (ca *ConfigAccessors) DefaultMaxTokens() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.LLM.DefaultMaxTokens
+}
+
+func (ca *ConfigAccessors) LLMServerEndpoint() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.LLM.ServerEndpoint
+}
+
+func (ca *ConfigAccessors) VLLMEndpoint() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.LLM.VLLMEndpoint
+}
+
+func (ca *ConfigAccessors) LLMBackend() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.LLM.Backend
+}
+
+func (ca *ConfigAccessors) StopSequences() []string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.LLM.StopSequences
+}
+
+// Web Research configuration accessors
+func (ca *ConfigAccessors) WebResearchEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.Enabled
+}
+
+func (ca *ConfigAccessors) WebResearchProviderPriority() []string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.ProviderPriority
+}
+
+func (ca *ConfigAccessors) WebResearchCacheTTL() time.Duration {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.CacheTTL
+}
+
+func (ca *ConfigAccessors) WebResearchMaxParallelFetches() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.MaxParallelFetches
+}
+
+func (ca *ConfigAccessors) WebResearchUserAgent() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.UserAgent
+}
+
+func (ca *ConfigAccessors) BraveAPIKey() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.Brave.APIKey
+}
+
+func (ca *ConfigAccessors) SearxNGEndpoint() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.WebResearch.SearxNG.Endpoint
+}
+
+// Latent configuration accessors
+func (ca *ConfigAccessors) LatentReasonerEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.Enabled
+}
+
+func (ca *ConfigAccessors) LatentReasonerEndpoint() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.Endpoint
+}
+
+func (ca *ConfigAccessors) LatentReasonerAddr() string {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.Address
+}
+
+func (ca *ConfigAccessors) LatentConfidenceAccept() float64 {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.ConfidenceAccept
+}
+
+func (ca *ConfigAccessors) LatentReasoningThreshold() float64 {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.ReasoningThreshold
+}
+
+func (ca *ConfigAccessors) LatentReasoningMinDocs() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Models.Latent.MinDocs
+}
+
+// Feature flag accessors
+func (ca *ConfigAccessors) IsBackendSelectorEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Features.BackendSelector.Enabled
+}
+
+func (ca *ConfigAccessors) IsLatentReasoningEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Features.LatentReasoning.Enabled
+}
+
+func (ca *ConfigAccessors) IsWebResearchEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Features.WebResearch.Enabled
+}
+
+func (ca *ConfigAccessors) IsVoiceWebRTCEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Features.VoiceWebRTC.Enabled
+}
+
+func (ca *ConfigAccessors) IsEnergyManagementEnabled() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Features.EnergyManagement.Enabled
+}
+
+// Backend configuration accessors
+func (ca *ConfigAccessors) GetBackends() []BackendConfig {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.Backends
+}
+
+func (ca *ConfigAccessors) GetBackendByName(name string) *BackendConfig {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+
+	for _, backend := range ca.cfg.Backends {
+		if backend.Name == name {
+			return &backend
+		}
+	}
+	return nil
+}
+
+// LastLoadTime returns when the configuration was last loaded
+func (ca *ConfigAccessors) LastLoadTime() time.Time {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.lastLoad
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -216,8 +217,8 @@ func performSimpleAsk(ctx context.Context, question, session string, topK int) (
 	if question == "" {
 		return nil, errors.New("question must not be empty")
 	}
-	addr := resolveOrchestratorAddr()
-	conn, err := dialOrchestrator(addr)
+	addr := commands.ResolveOrchestratorAddr()
+	conn, err := commands.DialOrchestrator(addr)
 	if err != nil {
 		return nil, err
 	}

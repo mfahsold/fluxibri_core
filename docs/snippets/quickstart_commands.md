@@ -1,7 +1,7 @@
 ---
 title: Quickstart Commands
 summary: Canonical shell snippet for the bootstrapping script
-updated: 2025-09-29
+updated: 2025-10-12
 ---
 
 *A hummingbird zips along the keyboard, guiding feathers toward the fastest launch.*
@@ -47,7 +47,7 @@ If `REDIS_PASSWORD` is set, the build phase forwards it to Redis health checks w
 - For CPUs (no NVIDIA), set: `export LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server`
 - Set `MODEL_REGISTRY` and `HF_TOKEN` for private Hugging Face downloads.
 - Inspect running services: `docker compose -f deploy/compose/docker-compose.yml ps`
-- Tail logs: `fluxibri logs` or `docker compose -f deploy/compose/docker-compose.yml logs -f orchestrator retriever`
+- Tail logs: `fluxibri logs` (TUI) or `fluxibri logs --plain --filter orchestrator` (stdout)
 
 ### WebRTC Kiosk ↔ Voice quick test
 

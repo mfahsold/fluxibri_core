@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/spf13/viper"
 )
 
 func TestInit(t *testing.T) {
@@ -58,4 +59,22 @@ func TestInitFromEnv(t *testing.T) {
 	testutil.AssertNotNil(t, Logger, "environment logger instance created")
 	logger.Success("Environment-based logger initialized")
 	logger.SectionEnd("Test environment-based initialization")
+}
+
+func TestDefaultFormatForceFlags(t *testing.T) {
+	viper.Reset()
+	viper.AutomaticEnv()
+	t.Cleanup(viper.Reset)
+
+	t.Run("json", func(t *testing.T) {
+		viper.Set("LOG_FORCE_JSON", "1")
+		viper.Set("LOG_FORCE_CONSOLE", "")
+		testutil.AssertEqual(t, "json", DefaultFormat(), "LOG_FORCE_JSON should force json output")
+	})
+
+	t.Run("console", func(t *testing.T) {
+		viper.Set("LOG_FORCE_JSON", "")
+		viper.Set("LOG_FORCE_CONSOLE", "1")
+		testutil.AssertEqual(t, "console", DefaultFormat(), "LOG_FORCE_CONSOLE should force console output")
+	})
 }
