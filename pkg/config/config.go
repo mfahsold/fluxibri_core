@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
+	mapstructure "github.com/go-viper/mapstructure/v2"
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
@@ -22,8 +24,14 @@ import (
 
 // LoadStructured loads configuration into structured types with validation
 func LoadStructured() (*FluxibriConfig, error) {
+	Load()
+	ensureStructuredDefaults()
+
 	var config FluxibriConfig
-	if err := viper.Unmarshal(&config); err != nil {
+	if err := viper.Unmarshal(&config, viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+		mapstructure.StringToTimeDurationHookFunc(),
+		mapstructure.StringToSliceHookFunc(","),
+	))); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal configuration: %w", err)
 	}
 
@@ -45,6 +53,7 @@ func LoadStructuredFromFile(configPath string) (*FluxibriConfig, error) {
 
 	// Load defaults first
 	Load()
+	ensureStructuredDefaults()
 
 	// Read the specific config file
 	if err := viper.ReadInConfig(); err != nil {
@@ -53,7 +62,10 @@ func LoadStructuredFromFile(configPath string) (*FluxibriConfig, error) {
 
 	// Unmarshal into structured config
 	var config FluxibriConfig
-	if err := viper.Unmarshal(&config); err != nil {
+	if err := viper.Unmarshal(&config, viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+		mapstructure.StringToTimeDurationHookFunc(),
+		mapstructure.StringToSliceHookFunc(","),
+	))); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal configuration: %w", err)
 	}
 
@@ -63,6 +75,102 @@ func LoadStructuredFromFile(configPath string) (*FluxibriConfig, error) {
 	}
 
 	return &config, nil
+}
+
+func ensureStructuredDefaults() {
+	example := GenerateExampleConfig()
+	if example == nil {
+		return
+	}
+
+	defaults := structToMap(reflect.ValueOf(example))
+	applyDefaultValues("", defaults)
+}
+
+func applyDefaultValues(prefix string, value interface{}) {
+	switch v := value.(type) {
+	case map[string]interface{}:
+		for key, sub := range v {
+			next := key
+			if prefix != "" {
+				next = prefix + "." + key
+			}
+			applyDefaultValues(next, sub)
+		}
+	case []interface{}:
+		if prefix != "" {
+			viper.SetDefault(prefix, v)
+		}
+	case nil:
+		// nothing to set
+	default:
+		if prefix != "" {
+			viper.SetDefault(prefix, v)
+		}
+	}
+}
+
+func structToMap(val reflect.Value) map[string]interface{} {
+	if !val.IsValid() {
+		return nil
+	}
+	if val.Kind() == reflect.Pointer {
+		if val.IsNil() {
+			return nil
+		}
+		val = val.Elem()
+	}
+	if val.Kind() != reflect.Struct {
+		return nil
+	}
+
+	result := make(map[string]interface{})
+	typ := val.Type()
+	for i := 0; i < val.NumField(); i++ {
+		field := typ.Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		key := field.Tag.Get("mapstructure")
+		if key == "" || key == "-" {
+			continue
+		}
+		result[key] = valueToInterface(val.Field(i))
+	}
+	return result
+}
+
+func valueToInterface(val reflect.Value) interface{} {
+	if !val.IsValid() {
+		return nil
+	}
+	if val.Kind() == reflect.Pointer {
+		if val.IsNil() {
+			return nil
+		}
+		return valueToInterface(val.Elem())
+	}
+	switch val.Kind() {
+	case reflect.Struct:
+		return structToMap(val)
+	case reflect.Slice, reflect.Array:
+		length := val.Len()
+		out := make([]interface{}, length)
+		for i := 0; i < length; i++ {
+			out[i] = valueToInterface(val.Index(i))
+		}
+		return out
+	case reflect.Map:
+		iter := val.MapRange()
+		out := make(map[string]interface{}, val.Len())
+		for iter.Next() {
+			key := fmt.Sprintf("%v", iter.Key().Interface())
+			out[key] = valueToInterface(iter.Value())
+		}
+		return out
+	default:
+		return val.Interface()
+	}
 }
 
 // GenerateExampleConfig generates an example configuration with all fields documented
@@ -341,40 +449,8 @@ func Load() {
 	// Set up environment variable key replacer for proper mapping
 	// This handles the mapping between env vars and struct fields
 	replacer := strings.NewReplacer(
-		"FLUXIBRI_", "",
-		"LOG_", "",
-		"DOCS_", "",
-		"CTX_", "",
-		"REDIS_", "",
-		"WORKER_", "",
-		"JOB_QUEUE_", "",
-		"JOB_TIMEOUT_", "",
-		"MODEL_", "",
-		"WEB_RESEARCH_", "",
-		"LATENT_", "",
-		"VOICE_", "",
-		"STREAM_", "",
-		"LLAMA_", "",
-		"VLLM_", "",
-		"ONNX_", "",
-		"BRAVE_", "",
-		"SEARXNG_", "",
-		"HF_", "",
-		"LLM_", "",
-		"GRPC_", "",
-		"TLS_", "",
-		"CA_", "",
-		"EMBED_", "",
-		"TAG", "",
-		"REGISTRY", "",
-		"COMPOSE_", "",
-		"ENERGY_", "",
-		"PLANNER_", "",
-		"PROMPT_", "",
-		"RERANK_", "",
-		"SELF_", "",
-		"WARP_", "",
-		"WHISPER_", "",
+		".", "_",
+		"-", "_",
 	)
 	viper.SetEnvKeyReplacer(replacer)
 	viper.AutomaticEnv()
