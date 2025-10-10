@@ -74,10 +74,7 @@ func (b *warpBackend) Search(ctx context.Context, query string, topK int) (*Sear
 	}
 
 	// Use RetrieveTokens for context retrieval
-	var (
-		tokenIDs []int
-		err      error
-	)
+	var tokenIDs []int
 	if hints := warpHintsFromContext(ctx); len(hints) > 0 {
 		if warpHints := convertWarpHints(hints); warpHints != nil {
 			tokenIDs, err = b.store.RetrieveTokensWithHints(q, topK, *warpHints)

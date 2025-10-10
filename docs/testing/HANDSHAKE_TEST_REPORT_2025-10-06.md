@@ -485,9 +485,9 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 ```
 
 ### Related Documentation
-- [TLS Setup Guide](../technical/guides/TLS_Setup.md) (TODO)
-- [gRPC Service Architecture](../technical/architecture/GRPC_Services.md) (TODO)
-- [Worker Registration Protocol](../technical/protocols/Worker_Registration.md) (TODO)
+- [TLS Setup Guide](../technical/guides/TLS_Setup.md) (Documentation pending)
+- [gRPC Service Architecture](../technical/architecture/GRPC_Services.md) (Documentation pending)
+- [Worker Registration Protocol](../technical/protocols/Worker_Registration.md) (Documentation pending)
 - [Viper Configuration](../technical/guides/Config_Pattern_Comparison.md)
 
 ---

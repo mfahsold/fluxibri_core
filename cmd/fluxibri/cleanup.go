@@ -28,7 +28,14 @@ var (
 
 func runCleanup(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
-	composeFile := filepath.Join(base, "deploy/compose/docker-compose.yml")
+	// Prefer simple-compose.yml if present for consistency, else fallback to docker-compose.yml
+	composeDir := filepath.Join(base, "deploy", "compose")
+	simpleFile := filepath.Join(composeDir, "simple-compose.yml")
+	defaultFile := filepath.Join(composeDir, "docker-compose.yml")
+	composeFile := defaultFile
+	if _, err := os.Stat(simpleFile); err == nil {
+		composeFile = simpleFile
+	}
 	composeArgs := []string{"compose", "-f", composeFile}
 	for _, p := range cleanProfiles {
 		composeArgs = append(composeArgs, "--profile", p)

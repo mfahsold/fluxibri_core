@@ -88,6 +88,7 @@ ARG EXTRA_RUNTIME_PACKAGES=""
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     curl \
+    procps \
     libvulkan1 ocl-icd-libopencl1 \
     $(if [ -n "$EXTRA_RUNTIME_PACKAGES" ]; then echo "$EXTRA_RUNTIME_PACKAGES"; fi) \
     && rm -rf /var/lib/apt/lists/*

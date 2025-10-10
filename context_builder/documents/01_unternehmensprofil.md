@@ -11,7 +11,7 @@ Die TransLog GmbH ist ein mittelständisches Logistikunternehmen mit Sitz in Erf
 - **Mitarbeiter**: 45 (davon 28 Fahrer, 12 Lageristen, 5 Verwaltung)
 - **Fuhrpark**: 18 LKW (12-40 Tonnen), 5 Transporter
 - **Lagerfläche**: 3.500 m²
-- **Jahresumsatz 2024**: ca. 8,5 Mio. EUR
+- **Jahresumsatz 2025**: ca. 8,5 Mio. EUR
 
 ## Geschäftsfelder
 

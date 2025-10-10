@@ -144,6 +144,14 @@ qs_apply_arch_profile() {
     msg+=("lto=${LLAMA_LTO:-1}")
   fi
   flux_log_info "${msg[*]}"
+
+  # Use all CPUs for builds when MAKE_JOBS or CMAKE_BUILD_PARALLEL_LEVEL are unset or zero
+  if [[ -z "${MAKE_JOBS:-}" ]] || [[ "$MAKE_JOBS" -le 0 ]]; then
+    export MAKE_JOBS=$(nproc)
+  fi
+  if [[ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]] || [[ "$CMAKE_BUILD_PARALLEL_LEVEL" -le 0 ]]; then
+    export CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)
+  fi
 }
 
 # Apply the architecture profile before any phase spawns builds or checks.
