@@ -192,7 +192,8 @@ func RunE() error {
 	}
 	defer func() { _ = metrics.Stop(context.Background()) }()
 
-	handler := func(ctx *fasthttp.RequestCtx) {
+	handler := logging.FasthttpLoggingMiddleware(func(ctx *fasthttp.RequestCtx) {
+		reqCtx := logging.HTTPContext(ctx)
 		switch string(ctx.Path()) {
 		case "/api/v1/voice/webrtc/offer":
 			if !ctx.IsPost() {
@@ -214,8 +215,8 @@ func RunE() error {
 				}
 			}
 			offer := string(ctx.PostBody())
-			if client, cleanup, err := dialVoiceServiceFunc(context.Background()); err == nil {
-				grpcCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if client, cleanup, err := dialVoiceServiceFunc(reqCtx); err == nil {
+				grpcCtx, cancel := context.WithTimeout(reqCtx, 5*time.Second)
 				answer, grpcErr := client.NegotiateWebRTC(grpcCtx, &voicepb.WebRTCOffer{Sdp: offer})
 				cancel()
 				cleanup()
@@ -331,7 +332,7 @@ func RunE() error {
 			}
 			// apply chat memory when a conversation_id is present
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-				if hist := buildHistoryPrompt(rdb, req.ConversationID); hist != "" {
+				if hist := buildHistoryPrompt(reqCtx, rdb, req.ConversationID); hist != "" {
 					prompt = hist + "\n" + prompt
 				}
 			}
@@ -343,7 +344,7 @@ func RunE() error {
 			}
 
 			if req.Stream {
-				c, cancel := context.WithTimeout(context.Background(), timeout)
+				c, cancel := context.WithTimeout(reqCtx, timeout)
 				defer cancel()
 				stream, err := client.GenerateStream(c, gReq)
 				if err != nil {
@@ -361,7 +362,7 @@ func RunE() error {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
 							w.Flush()
 							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-								persistChatTurn(rdb, req.ConversationID, last.Content, acc.String())
+								persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, acc.String())
 							}
 							return
 						}
@@ -377,7 +378,7 @@ func RunE() error {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
 							w.Flush()
 							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-								persistChatTurn(rdb, req.ConversationID, last.Content, acc.String())
+								persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, acc.String())
 							}
 							return
 						}
@@ -386,7 +387,7 @@ func RunE() error {
 				return
 			}
 
-			c, cancel := context.WithTimeout(context.Background(), timeout)
+			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
 			res, err := client.Generate(c, gReq)
 			if err != nil {
@@ -401,7 +402,7 @@ func RunE() error {
 				}},
 			}
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-				persistChatTurn(rdb, req.ConversationID, last.Content, res.GetOutputText())
+				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, res.GetOutputText())
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
@@ -453,7 +454,7 @@ func RunE() error {
 				ctx.Error("audio_path required", fasthttp.StatusBadRequest)
 				return
 			}
-			c, cancel := context.WithTimeout(context.Background(), timeout)
+			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
 			resp, err := client.Transcribe(c, &pb.TranscribeRequest{
 				AudioPath:  req.AudioPath,
@@ -505,7 +506,7 @@ func RunE() error {
 				ctx.Error("audio required", fasthttp.StatusBadRequest)
 				return
 			}
-			c, cancel := context.WithTimeout(context.Background(), timeout)
+			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
 			voiceClient, cleanup, err := dialVoiceService(c)
 			if err != nil {
@@ -548,7 +549,7 @@ func RunE() error {
 		default:
 			ctx.Error("not found", fasthttp.StatusNotFound)
 		}
-	}
+	})
 
 	port := config.GetStringWithFallback("API_PORT", "8100")
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
@@ -591,15 +592,18 @@ func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message s
 
 // buildHistoryPrompt reads recent chat messages from Redis and formats them
 // into a lightweight conversation preamble for LLM prompts.
-func buildHistoryPrompt(rdb *redis.Client, convID string) string {
+func buildHistoryPrompt(ctx context.Context, rdb *redis.Client, convID string) string {
 	if rdb == nil || strings.TrimSpace(convID) == "" {
 		return ""
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	key := "chat:" + convID + ":msgs"
 	max := config.GetIntWithFallback("CHAT_HISTORY_MAX", 30)
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	c, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 	defer cancel()
-	vals, err := rdb.LRange(ctx, key, -int64(max), -1).Result()
+	vals, err := rdb.LRange(c, key, -int64(max), -1).Result()
 	if err != nil || len(vals) == 0 {
 		return ""
 	}
@@ -625,27 +629,30 @@ func buildHistoryPrompt(rdb *redis.Client, convID string) string {
 
 // persistChatTurn appends the user and assistant messages to the Redis chat
 // list for the given conversation id and applies TTL + size trimming.
-func persistChatTurn(rdb *redis.Client, convID, user, assistant string) {
+func persistChatTurn(ctx context.Context, rdb *redis.Client, convID, user, assistant string) {
 	if rdb == nil || strings.TrimSpace(convID) == "" {
 		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	key := "chat:" + convID + ":msgs"
 	ttl := config.GetIntWithFallback("CHAT_TTL_SEC", 86400)
 	max := config.GetIntWithFallback("CHAT_HISTORY_MAX", 30)
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	c, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
 	pipe := rdb.TxPipeline()
 	if strings.TrimSpace(user) != "" {
 		urec, _ := json.Marshal(chatMessage{Role: "user", Content: user})
-		pipe.RPush(ctx, key, string(urec))
+		pipe.RPush(c, key, string(urec))
 	}
 	if strings.TrimSpace(assistant) != "" {
 		arec, _ := json.Marshal(chatMessage{Role: "assistant", Content: assistant})
-		pipe.RPush(ctx, key, string(arec))
+		pipe.RPush(c, key, string(arec))
 	}
-	pipe.LTrim(ctx, key, -int64(max), -1)
-	pipe.Expire(ctx, key, time.Duration(ttl)*time.Second)
-	_, _ = pipe.Exec(ctx)
+	pipe.LTrim(c, key, -int64(max), -1)
+	pipe.Expire(c, key, time.Duration(ttl)*time.Second)
+	_, _ = pipe.Exec(c)
 }
 
 func main() {

@@ -2,7 +2,7 @@
 title: Configuration Migration Processes
 summary: Structured approaches for planning, executing, and validating configuration changes
 importance: 8
-updated: 2025-10-09
+updated: 2025-10-12
 ---
 
 # Configuration Migration Processes
@@ -124,7 +124,7 @@ fluxibri config --test-migration production_config.yaml
 fluxibri config --deploy production_config.yaml --environment staging
 
 # 5. Monitor and validate
-fluxibri monitor --follow
+fluxibri logs --plain --filter orchestrator
 ```
 
 #### Rollback Procedures

@@ -34,7 +34,7 @@ fluxibri [flags]
 * [fluxibri env-info](fluxibri_env-info.md)	 - Print environment details
 * [fluxibri flight](fluxibri_flight.md)	 - Runtime flight recorder tools (Go 1.25+)
 * [fluxibri install](fluxibri_install.md)	 - Install required packages
-* [fluxibri logs](fluxibri_logs.md)	 - Stream orchestrator, worker and retriever logs in TUI
+* [fluxibri logs](fluxibri_logs.md)	 - Stream orchestrator, worker and retriever logs (TUI or stdout)
 * [fluxibri model](fluxibri_model.md)	 - Manage GGUF models
 * [fluxibri monitor](fluxibri_monitor.md)	 - Monitor service health and status
 * [fluxibri prompt](fluxibri_prompt.md)	 - Send a prompt to the orchestrator

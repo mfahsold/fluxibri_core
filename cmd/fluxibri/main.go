@@ -31,11 +31,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/joho/godotenv"
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
@@ -51,7 +50,6 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
-	"google.golang.org/grpc/metadata"
 
 	"github.com/spf13/viper"
 
@@ -80,10 +78,6 @@ var getEuid = os.Geteuid
 const modulePath = "github.com/mfahsold/fluxibri_core"
 
 const binaryMetaExt = ".meta.json"
-
-const defaultAskSessionID = ""
-
-const fluxSystemPrompt = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
 
 var binaryEnvKeys = []string{
 	"CGO_CFLAGS",
@@ -115,110 +109,6 @@ var (
 type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
-
-type chatLogEntry struct {
-	Timestamp string       `json:"ts"`
-	Role      string       `json:"role"`
-	Content   string       `json:"content"`
-	Docs      []chatLogDoc `json:"docs,omitempty"`
-}
-
-type chatLogDoc struct {
-	ID       string `json:"id,omitempty"`
-	Metadata string `json:"metadata,omitempty"`
-	Content  string `json:"content,omitempty"`
-}
-
-func appendChatLog(session, question, answer string, docs []*pb.Document) error {
-	path, err := chatLogPath(session)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	stamp := time.Now().UTC().Format(time.RFC3339Nano)
-	entries := []chatLogEntry{
-		{Timestamp: stamp, Role: "user", Content: question},
-		{Timestamp: stamp, Role: "assistant", Content: answer, Docs: mapDocs(docs)},
-	}
-	enc := json.NewEncoder(f)
-	for _, entry := range entries {
-		if err := enc.Encode(entry); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func printChatHistory(w io.Writer, session string) error {
-	path, err := chatLogPath(session)
-	if err != nil {
-		return err
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		var entry chatLogEntry
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "%s [%s] %s\n", entry.Timestamp, entry.Role, entry.Content)
-	}
-	return scanner.Err()
-}
-
-func chatLogPath(session string) (string, error) {
-	base, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	file := sanitizeSession(session)
-	if file == "" {
-		return "", fmt.Errorf("invalid session identifier")
-	}
-	return filepath.Join(base, ".fluxibri", "chat", file+".jsonl"), nil
-}
-
-func sanitizeSession(s string) string {
-	trimmed := strings.TrimSpace(s)
-	if trimmed == "" {
-		return ""
-	}
-	replacer := strings.NewReplacer("/", "_", "\\", "_", "..", "_", "\n", "_", "\r", "_")
-	return replacer.Replace(trimmed)
-}
-
-func mapDocs(docs []*pb.Document) []chatLogDoc {
-	if len(docs) == 0 {
-		return nil
-	}
-	out := make([]chatLogDoc, 0, len(docs))
-	for _, d := range docs {
-		if d == nil {
-			continue
-		}
-		out = append(out, chatLogDoc{
-			ID:       strings.TrimSpace(d.GetDocId()),
-			Metadata: strings.TrimSpace(d.GetMetadata()),
-			Content:  strings.TrimSpace(d.GetContent()),
-		})
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
 func composePSListing() ([]composePSRow, error) {
 	composePSMu.Lock()
 	if composePSValid {
@@ -276,89 +166,6 @@ func resolvePath(p string) string {
 		return abs
 	}
 	return expanded
-}
-
-func grpcDialOptions(addr string) ([]grpc.DialOption, error) {
-	defaultKP := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
-	return grpcDialOptionsWithKeepalive(addr, defaultKP)
-}
-
-func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([]grpc.DialOption, error) {
-	creds, err := grpcutil.ClientTransportCredentials(addr)
-	if err != nil {
-		return nil, err
-	}
-	if kp.Time <= 0 {
-		kp.Time = config.GRPCKeepaliveTime()
-	}
-	if kp.Timeout <= 0 {
-		kp.Timeout = config.GRPCKeepaliveTimeout()
-	}
-	kp.PermitWithoutStream = true
-	opts := []grpc.DialOption{
-		grpc.WithTransportCredentials(creds),
-		grpc.WithKeepaliveParams(kp),
-	}
-	if logging.GRPCEnabled() {
-		opts = append(opts,
-			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
-			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
-		)
-	}
-	return opts, nil
-}
-
-func dialOrchestrator(addr string) (*grpc.ClientConn, error) {
-	if addr == "" {
-		host := config.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
-		port := config.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
-		addr = net.JoinHostPort(host, port)
-	}
-	opts, err := grpcDialOptions(addr)
-	if err != nil {
-		return nil, err
-	}
-	return grpc.NewClient(addr, opts...)
-}
-
-// resolveOrchestratorAddr returns the best-effort address to reach the orchestrator.
-// Preference order:
-// 1) ORCHESTRATOR_ADDR (explicit override)
-// 2) Dev Up state file (logs/devup_state.json) dynamic port
-// 3) viper ORCHESTRATOR_HOST + ORCHESTRATOR_GRPC_PORT, falling back to localhost:9000
-func resolveOrchestratorAddr() string {
-	if addr := strings.TrimSpace(viper.GetString("ORCHESTRATOR_ADDR")); addr != "" {
-		return addr
-	}
-	if addr := orchestratorAddrFromDevUpState(); addr != "" {
-		return addr
-	}
-	host := viper.GetString("ORCHESTRATOR_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	return fmt.Sprintf("%s:%d", host, config.OrchestratorPortInt())
-}
-
-func orchestratorAddrFromDevUpState() string {
-	// best-effort read; ignore errors
-	path := statePath()
-	b, err := os.ReadFile(path)
-	if err != nil || len(b) == 0 {
-		return ""
-	}
-	var st struct {
-		Ports map[string]int `json:"ports"`
-	}
-	if err := json.Unmarshal(b, &st); err != nil {
-		return ""
-	}
-	if st.Ports != nil {
-		if p := st.Ports["orchestrator"]; p > 0 {
-			return fmt.Sprintf("localhost:%d", p)
-		}
-	}
-	return ""
 }
 
 type proc struct {
@@ -2074,23 +1881,6 @@ func persistLocalEnv(updates map[string]string) {
 	}
 }
 
-func ensureAskDefaults() {
-	updates := map[string]string{}
-	if strings.TrimSpace(viper.GetString("SYSTEM_PROMPT")) == "" {
-		os.Setenv("SYSTEM_PROMPT", fluxSystemPrompt)
-		viper.Set("SYSTEM_PROMPT", fluxSystemPrompt)
-		updates["SYSTEM_PROMPT"] = fluxSystemPrompt
-	}
-	if strings.TrimSpace(viper.GetString("PROMPT_PREPROCESSOR")) == "" && strings.TrimSpace(viper.GetString("PROMPT_PREPROCESSOR_ENABLED")) == "" {
-		os.Setenv("PROMPT_PREPROCESSOR", "1")
-		viper.Set("PROMPT_PREPROCESSOR", "1")
-		updates["PROMPT_PREPROCESSOR"] = "1"
-	}
-	if len(updates) > 0 {
-		persistLocalEnv(updates)
-	}
-}
-
 // runQuickUp performs the legacy 'up' steps headlessly:
 // strict check -> auto-install if needed -> start stack with pre-built images (docker).
 // nonInteractive: if true, skip all interactive prompts.
@@ -2979,7 +2769,7 @@ func RunE() error {
 			}
 		}
 	}
-	format := config.GetStringWithFallback("LOG_FORMAT", "console")
+	format := config.GetStringWithFallback("LOG_FORMAT", logging.DefaultFormat())
 	if err := logging.InitWithFileFormat(level, file, format); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -2995,6 +2785,9 @@ func RunE() error {
 	// Global --version flag for UX parity with other CLIs
 	var versionFlag bool
 	rootCmd.PersistentFlags().BoolVarP(&versionFlag, "version", "V", false, "print CLI version and exit")
+	rootCmd.PersistentPreRun = func(cmd *cobra.Command, args []string) {
+		commands.SetQuiet(quiet)
+	}
 	rootCmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if versionFlag {
 			sha := "dev"
@@ -3539,13 +3332,24 @@ func RunE() error {
 	// bootstrap-worker replicates scripts/bootstrap_worker_node.sh
 	rootCmd.AddCommand(bootstrapWorkerCmd())
 
+	var logsPlain bool
+	var logsFilter string
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
-		Short: "Stream orchestrator, worker and retriever logs in TUI",
+		Short: "Stream orchestrator, worker and retriever logs",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runLogsViewerTUI()
+			if logsPlain {
+				err := runLogsFollower(cmd.Context(), logsFilter)
+				if errors.Is(err, context.Canceled) {
+					return nil
+				}
+				return err
+			}
+			return runLogsViewerTUI(logsFilter)
 		},
 	}
+	logsCmd.Flags().BoolVar(&logsPlain, "plain", false, "stream logs to stdout instead of opening the TUI")
+	logsCmd.Flags().StringVar(&logsFilter, "filter", "all", "restrict output to a service (all|orchestrator|retriever|worker)")
 	rootCmd.AddCommand(logsCmd)
 
 	var monitorCmd = &cobra.Command{
@@ -3565,7 +3369,7 @@ func RunE() error {
 	nodesCmd.PersistentFlags().StringVar(&nodesAddr, "addr", "", "orchestrator gRPC address (defaults to env configuration)")
 	nodesListCmd := &cobra.Command{Use: "list", Short: "List registered nodes", RunE: func(cmd *cobra.Command, args []string) error {
 		addr := nodesAddr
-		conn, err := dialOrchestrator(addr)
+		conn, err := commands.DialOrchestrator(addr)
 		if err != nil {
 			return err
 		}
@@ -3782,11 +3586,8 @@ func RunE() error {
 			}(); err == nil {
 				return nil
 			}
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
+			addr := commands.ResolveOrchestratorAddr()
+			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -3826,185 +3627,8 @@ func RunE() error {
 	voiceCmd.AddCommand(voiceStatusCmd, voiceTranscribeCmd)
 	rootCmd.AddCommand(voiceCmd)
 
-	// ask command
-	var askTranslate bool
-	var askTimeout int
-	var askSession string
-	var askTopK int
-	var askShowDocs bool
-	var askShowHistory bool
-	var askDisableHUD bool
-	var askRaw bool
-	askCmd := &cobra.Command{Use: "ask", Short: "Ask the orchestrator a question", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := config.LoadAll(); err != nil {
-				return err
-			}
-			ensureAskDefaults()
-			addr := resolveOrchestratorAddr()
-			conn, err := dialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
-			defer func() {
-				_ = conn.Close()
-			}()
-
-			ctx := context.Background()
-			if askTimeout > 0 {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
-				defer cancel()
-			}
-
-			question := strings.TrimSpace(args[0])
-			if question == "" {
-				return fmt.Errorf("question must not be empty")
-			}
-
-			sessionID := strings.TrimSpace(askSession)
-			if askRaw {
-				client := pb.NewLLMServiceClient(conn)
-				resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
-				if err != nil {
-					return err
-				}
-				fmt.Println(strings.TrimSpace(resp.GetOutputText()))
-				return nil
-			}
-
-			orchClient := pb.NewOrchestratorClient(conn)
-			var hudCtx context.Context
-			var hudCancel context.CancelFunc
-			var hudStop func()
-			var hudMeta <-chan hudAnnounce
-			clientID := ""
-			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
-				clientID = uuid.NewString()
-				hudCtx, hudCancel = context.WithCancel(context.Background())
-				hudStop, hudMeta = startAskHUD(hudCtx, clientID)
-				defer func() {
-					if hudStop != nil {
-						hudStop()
-					}
-					if hudCancel != nil {
-						hudCancel()
-					}
-				}()
-			}
-
-			var streamCancel context.CancelFunc
-			var streamOutcomeCh <-chan streamOutcome
-			if hudMeta != nil {
-				streamCtx, cancel := context.WithCancel(context.Background())
-				streamCancel = cancel
-				streamOutcomeCh = startTokenStream(streamCtx, hudMeta)
-				defer func() {
-					if streamCancel != nil {
-						streamCancel()
-					}
-				}()
-			}
-
-			req := &pb.QueryRequest{QueryText: question}
-			if sessionID != "" {
-				req.SessionId = sessionID
-			}
-			if askTopK > 0 {
-				req.TopK = int32(askTopK)
-			}
-			if askShowHistory && sessionID != "" {
-				if err := printChatHistory(os.Stdout, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return err
-				}
-			}
-			if clientID != "" {
-				md := metadata.New(map[string]string{"x-client-id": clientID})
-				ctx = metadata.NewOutgoingContext(ctx, md)
-			}
-
-			resp, err := orchClient.Ask(ctx, req)
-			if hudCancel != nil {
-				hudCancel()
-				hudCancel = nil
-			}
-			if streamCancel != nil {
-				streamCancel()
-				streamCancel = nil
-			}
-			if err != nil {
-				return err
-			}
-
-			var streamedText string
-			if streamOutcomeCh != nil {
-				outcome := <-streamOutcomeCh
-				if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
-					fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
-				}
-				streamedText = outcome.text
-			}
-
-			answer := strings.TrimSpace(resp.GetAnswerText())
-			if streamedText == "" {
-				fmt.Println(answer)
-			} else {
-				trimmedStream := strings.TrimSpace(streamedText)
-				trimmedAnswer := strings.TrimSpace(answer)
-				if strings.HasPrefix(trimmedAnswer, trimmedStream) {
-					remainder := strings.TrimPrefix(answer, streamedText)
-					if strings.TrimSpace(remainder) != "" {
-						if !strings.HasSuffix(streamedText, "\n") {
-							fmt.Println()
-						}
-						fmt.Print(remainder)
-						if !strings.HasSuffix(remainder, "\n") {
-							fmt.Println()
-						}
-					} else if !strings.HasSuffix(streamedText, "\n") {
-						fmt.Println()
-					}
-				} else {
-					if !strings.HasSuffix(streamedText, "\n") {
-						fmt.Println()
-					}
-					fmt.Println(answer)
-				}
-			}
-			if askShowDocs {
-				for idx, doc := range resp.GetRetrievedDocs() {
-					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
-				}
-			}
-			sessionUsed := sessionID
-			if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
-				sessionUsed = respSession
-				if sessionID != respSession && !quiet {
-					fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
-				}
-			}
-			if sessionUsed != "" {
-				if err := appendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
-					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
-				}
-			}
-			return nil
-		}}
-	askCmd.Flags().BoolVar(&askTranslate, "translate", false, "translate prompt to English as fallback")
-	defaultTimeout := 600 // 10 minutes - allow full cascade completion
-	if envTimeout := os.Getenv("ASK_TIMEOUT"); envTimeout != "" {
-		if val, err := strconv.Atoi(envTimeout); err == nil && val > 0 {
-			defaultTimeout = val
-		}
-	}
-	askCmd.Flags().IntVar(&askTimeout, "timeout", defaultTimeout, "timeout in seconds (default from ASK_TIMEOUT env or 600s)")
-	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
-	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
-	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
-	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
-	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
-	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
-	rootCmd.AddCommand(askCmd)
+	// Use the new modular ask command
+	rootCmd.AddCommand(commands.NewAskCommand())
 
 	// cline-bridge command
 	var clineSession string
@@ -4028,8 +3652,8 @@ func RunE() error {
 				return fmt.Errorf("no prompt provided; pass as argument or via stdin")
 			}
 
-			addr := resolveOrchestratorAddr()
-			conn, err := dialOrchestrator(addr)
+			addr := commands.ResolveOrchestratorAddr()
+			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -4046,7 +3670,7 @@ func RunE() error {
 			}
 			req.SessionId = sessionID
 			if clineShowHistory {
-				if err := printChatHistory(os.Stderr, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := commands.PrintChatHistory(os.Stderr, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return err
 				}
 			}
@@ -4062,7 +3686,7 @@ func RunE() error {
 				}
 			}
 			if sessionID != "" {
-				if err := appendChatLog(sessionID, prompt, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+				if err := commands.AppendChatLog(sessionID, prompt, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
 					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
 				}
 			}
@@ -4092,11 +3716,8 @@ func RunE() error {
 				return fmt.Errorf("invalid mode %q (use eco|balanced|performance)", energyMode)
 			}
 			canonical := profile.String()
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
+			addr := commands.ResolveOrchestratorAddr()
+			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -4124,11 +3745,8 @@ func RunE() error {
 			if energyBudget <= 0 {
 				return fmt.Errorf("--set must be > 0 (current: %v)", energyBudget)
 			}
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
+			addr := commands.ResolveOrchestratorAddr()
+			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -4156,11 +3774,8 @@ func RunE() error {
 			if wolMAC == "" || wolIP == "" {
 				return fmt.Errorf("--mac and --ip required")
 			}
-			addr := fmt.Sprintf("%s:%d", viper.GetString("ORCHESTRATOR_HOST"), config.OrchestratorPortInt())
-			if viper.GetString("ORCHESTRATOR_HOST") == "" {
-				addr = fmt.Sprintf("localhost:%d", config.OrchestratorPortInt())
-			}
-			conn, err := dialOrchestrator(addr)
+			addr := commands.ResolveOrchestratorAddr()
+			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
 				return err
 			}
@@ -4194,14 +3809,9 @@ func RunE() error {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prompt := args[0]
-			addr := viper.GetString("ORCHESTRATOR_ADDR")
-			if addr == "" {
-				host := config.GetStringWithFallback("ORCHESTRATOR_HOST", "localhost")
-				port := config.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
-				addr = host + ":" + port
-			}
+			addr := commands.ResolveOrchestratorAddr()
 			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true}
-			opts, err := grpcDialOptionsWithKeepalive(addr, keep)
+			opts, err := commands.GRPCDialOptionsWithKeepalive(addr, keep)
 			if err != nil {
 				return err
 			}
@@ -4229,7 +3839,7 @@ func RunE() error {
 					if jobID != "" && !quiet {
 						fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
 					}
-					if cancelWatch, werr := startStatusPrinter(jobID, quiet || askDisableHUD); werr != nil {
+					if cancelWatch, werr := startStatusPrinter(jobID, quiet); werr != nil {
 						if !quiet {
 							fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
 						}
@@ -4719,7 +4329,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 					}
 					continue
 				case actionLogs:
-					if err := runLogsViewerTUI(); err != nil {
+					if err := runLogsViewerTUI("all"); err != nil {
 						return err
 					}
 					continue

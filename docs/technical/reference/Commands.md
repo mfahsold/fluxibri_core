@@ -1,7 +1,7 @@
 ---
 title: Command Reference
 summary: Single source of truth for all Fluxibri CLI commands and patterns.
-updated: 2025-10-09
+updated: 2025-10-12
 importance: 10
 ---
 
@@ -101,14 +101,14 @@ Builds Docker images and binaries:
 
 #### `fluxibri logs` - View Logs
 ```bash
-# All service logs
+# All service logs (interactive TUI)
 ./fluxibri logs
 
-# Specific service
-./fluxibri logs orchestrator
+# TUI with specific service pre-filtered
+./fluxibri logs --filter retriever
 
-# Follow logs
-./fluxibri logs --follow
+# Stream to stdout for scripting/grep
+./fluxibri logs --plain --filter orchestrator
 ```
 
 #### `fluxibri monitor` - System Monitor
@@ -219,7 +219,7 @@ Key variables that affect command behavior:
 ```bash
 ./fluxibri doctor                 # Diagnose issues
 ./fluxibri check --strict         # Validate setup
-./fluxibri logs --follow          # Monitor logs
+./fluxibri logs --plain           # Monitor logs from the shell
 ```
 
 ## Related Documentation

@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -161,11 +162,11 @@ type logsModel struct {
 	filter  string // "all"|"orchestrator"|"retriever"|"worker"
 }
 
-func newLogsModel(h *logHub) *logsModel {
+func newLogsModel(h *logHub, filter string) *logsModel {
 	vp := viewport.New(100, 20)
 	vp.MouseWheelDelta = 5
 	vp.SetHorizontalStep(4)
-	m := &logsModel{vp: vp, hub: h, mouseOn: true, filter: "all"}
+	m := &logsModel{vp: vp, hub: h, mouseOn: true, filter: normalizeFilter(filter)}
 	// Seed content from snapshot
 	snap := h.snapshot()
 	m.vp.SetContent(strings.Join(snap, "\n"))
@@ -218,11 +219,8 @@ func (m *logsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, tea.Quit
 				}
 				// Filter by service when requested (relies on compose/journalctl prefixes)
-				if m.filter != "all" {
-					low := strings.ToLower(line)
-					if !strings.Contains(low, m.filter) {
-						break
-					}
+				if !matchesFilter(m.filter, line) {
+					break
 				}
 				wasBottom := m.vp.AtBottom()
 				cur := m.vp.View()
@@ -257,10 +255,63 @@ func (m *logsModel) View() string {
 	return renderScreen(title, m.vp.View(), legend...)
 }
 
-func runLogsViewerTUI() error {
+func runLogsViewerTUI(filter string) error {
 	h := getLogHub()
 	_ = h.start()
-	p := tea.NewProgram(newLogsModel(h))
+	p := tea.NewProgram(newLogsModel(h, filter))
 	_, err := p.Run()
 	return err
+}
+
+func runLogsFollower(ctx context.Context, filter string) error {
+	h := getLogHub()
+	if err := h.start(); err != nil {
+		return err
+	}
+	filter = normalizeFilter(filter)
+	id, ch := h.subscribe()
+	defer h.unsubscribe(id)
+
+	lines := h.snapshot()
+	for _, line := range lines {
+		if matchesFilter(filter, line) {
+			fmt.Fprintln(os.Stdout, line)
+		}
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case line, ok := <-ch:
+			if !ok {
+				return nil
+			}
+			if matchesFilter(filter, line) {
+				fmt.Fprintln(os.Stdout, line)
+			}
+		}
+	}
+}
+
+func matchesFilter(filter, line string) bool {
+	filter = normalizeFilter(filter)
+	if filter == "all" {
+		return true
+	}
+	low := strings.ToLower(line)
+	return strings.Contains(low, filter)
+}
+
+func normalizeFilter(filter string) string {
+	switch strings.ToLower(strings.TrimSpace(filter)) {
+	case "orchestrator":
+		return "orchestrator"
+	case "retriever":
+		return "retriever"
+	case "worker":
+		return "worker"
+	default:
+		return "all"
+	}
 }

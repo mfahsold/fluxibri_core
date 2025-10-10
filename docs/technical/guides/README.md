@@ -1,7 +1,7 @@
 ---
 title: Guides Overview
 summary: Orientation page summarizing beginner and advanced guides.
-updated: 2025-09-25
+updated: 2025-10-12
 ---
 
 # Guides Overview
@@ -38,7 +38,7 @@ Key beginner documents:
 
 - `./fluxibri install --yes` – install prerequisites
 - `scripts/check_prereqs.sh` – validate `llama.cpp` and Redis Stack
-- `./fluxibri logs` – follow service output
+- `./fluxibri logs [--plain]` – follow service output (TUI by default, stdout with `--plain`)
 - `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 
 Guides are grouped into three main categories:

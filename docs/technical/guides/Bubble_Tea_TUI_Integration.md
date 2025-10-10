@@ -1,7 +1,7 @@
 ---
 title: "Bubble Tea TUI Integration"
 summary: "How Fluxibri wires Bubble Tea, PTYs and streaming logs"
-updated: 2025-09-10
+updated: 2025-10-12
 ---
 
 # Bubble Tea TUI Integration
@@ -53,7 +53,7 @@ A hummingbird links air-currents; our TUIs bridge to CLI and scripts the same wa
 | Doctor (standalone) | `fluxibri doctor --fix -v` | Same as Quick Up – Doctor | The TUI Doctor shortcut reuses the shared flow. |
 | Self-Check (standalone) | `fluxibri self-check` | — | Shares implementation with Quick Up step 4. |
 | Monitor | `fluxibri monitor` (internal Tea model) | — | Pure Go health probes for Redis/Retriever/Orchestrator. |
-| Logs | `fluxibri logs` | — | Streams from persisted log files; no shell helper. |
+| Logs | `fluxibri logs` / `fluxibri logs --plain` | — | TUI by default; `--plain` streams to stdout for scripting. |
 
 Takeaway: Each TUI action wraps a CLI command, and those commands now route through the new `scripts/bootstrap/`, `scripts/build/`, and `scripts/ops/` entry points for shared setup.
 

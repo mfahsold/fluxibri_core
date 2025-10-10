@@ -100,7 +100,7 @@ test-only:
 
 test-smoke: check-llama
 	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go test -count=1 -tags smoke ./tests -run Smoke
+		go test -count=1 -tags smoke -v ./tests -run Smoke
 
 # Run integration tests (may include CGO dependencies)
 test-integration:
@@ -169,7 +169,7 @@ orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
 smoke: test-smoke
-	bash scripts/run_smoke_tests.sh
+	bash scripts/run_smoke_tests.sh --verbose
 
 # Ensure libllama.a and CGO flags are present
 check-llama:

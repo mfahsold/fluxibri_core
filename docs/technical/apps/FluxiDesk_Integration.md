@@ -1,8 +1,6 @@
----
 title: "FluxiDesk Integration"
 summary: Integration guide for FluxiDesk desktop application with Fluxibri Core.
-updated: 2025-09-28
----
+updated: 2025-10-12
 
 # FluxiDesk Integration
 
@@ -312,7 +310,7 @@ sudo systemctl enable fluxidesk
 ./fluxibri self-check
 
 # Check service logs
-./fluxibri logs
+./fluxibri logs --plain --filter orchestrator
 
 # Test gRPC connectivity
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check

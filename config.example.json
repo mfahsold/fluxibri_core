@@ -1,0 +1,198 @@
+{
+  "Core": {
+    "Environment": "development",
+    "LogLevel": "info",
+    "Debug": false,
+    "DocRoot": "docs",
+    "ContextStore": "warp"
+  },
+  "Redis": {
+    "Host": "localhost",
+    "Port": 6379,
+    "Password": "",
+    "Database": 0,
+    "PoolSize": 100,
+    "PoolTimeout": 30000000000,
+    "URL": "",
+    "ContainerName": "redis-stack"
+  },
+  "Workers": {
+    "Threads": 4,
+    "Micro": {
+      "Enabled": true,
+      "Backend": "llama.cpp",
+      "MaxRetries": 2,
+      "IdleExit": 300000000000
+    },
+    "Small": {
+      "Enabled": true,
+      "Backend": "llama.cpp",
+      "MaxRetries": 2,
+      "IdleExit": 300000000000
+    },
+    "Big": {
+      "Enabled": true,
+      "Backend": "llama.cpp",
+      "MaxRetries": 2,
+      "IdleExit": 300000000000
+    },
+    "Voice": {
+      "Enabled": false,
+      "Backend": "llama.cpp",
+      "MaxRetries": 2,
+      "IdleExit": 300000000000
+    },
+    "JobQueues": {
+      "Micro": "jobs.micro",
+      "Small": "jobs.small",
+      "Big": "jobs.big",
+      "Voice": "jobs.voice",
+      "DeadLetter": "jobs.dead"
+    },
+    "Timeouts": {
+      "Default": 180000000000,
+      "Micro": 10000000000,
+      "Small": 30000000000,
+      "Big": 180000000000
+    }
+  },
+  "Models": {
+    "Cache": {
+      "Directory": "${HOME}/fluxibri-models",
+      "Server": "",
+      "Registry": ""
+    },
+    "Paths": {
+      "Micro": "${MODEL_CACHE}/micro",
+      "Small": "${MODEL_CACHE}/small",
+      "Big": "${MODEL_CACHE}/big",
+      "LLAMA31": "${MODEL_CACHE}/llama31",
+      "QWEN25": "${MODEL_CACHE}/qwen25",
+      "QWEN25Coder": "${MODEL_CACHE}/qwen25-coder",
+      "DeepSeekCoder": "${MODEL_CACHE}/deepseek-coder",
+      "GEMMA2": "${MODEL_CACHE}/gemma2",
+      "ONNX": "${MODEL_CACHE}/onnx",
+      "Latent": "${MODEL_CACHE}/latent",
+      "Decode": "${MODEL_CACHE}/decode"
+    },
+    "Repositories": {
+      "Micro": "https://huggingface.co/microsoft/DialoGPT-medium",
+      "Small": "https://huggingface.co/microsoft/DialoGPT-small",
+      "Big": "https://huggingface.co/microsoft/DialoGPT-medium",
+      "LLAMA31": "https://huggingface.co/meta-llama/Llama-3.1-8B",
+      "QWEN25": "https://huggingface.co/Qwen/Qwen2.5-7B",
+      "QWEN25Coder": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B",
+      "DeepSeekCoder": "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base",
+      "GEMMA2": "https://huggingface.co/google/gemma-2-9b",
+      "ONNX": "",
+      "Latent": "",
+      "HuggingFace": {
+        "Token": "${HF_TOKEN}"
+      }
+    },
+    "LLM": {
+      "DefaultMaxTokens": 512,
+      "ServerEndpoint": "http://localhost:8081",
+      "VLLMEndpoint": "http://localhost:8000",
+      "Backend": "llama.cpp",
+      "StopSequences": [
+        "\u003cend_of_turn\u003e"
+      ]
+    },
+    "ONNX": {
+      "ModelPath": "${MODEL_CACHE}/onnx/model.onnx",
+      "ExportEnabled": false
+    },
+    "Latent": {
+      "Enabled": false,
+      "ReasoningEnable": "1",
+      "Address": "localhost:9105",
+      "Endpoint": "http://localhost:5001/reason",
+      "ConfidenceAccept": 0.78,
+      "ReasoningThreshold": 0.3,
+      "MinDocs": 0,
+      "Modes": [
+        "steer",
+        "ccot",
+        "coconut"
+      ]
+    }
+  },
+  "WebResearch": {
+    "Enabled": false,
+    "ProviderPriority": [
+      "brave",
+      "searxng"
+    ],
+    "CacheTTL": 300000000000,
+    "MaxParallelFetches": 3,
+    "MaxSnippets": 6,
+    "UserAgent": "FluxibriWebResearch/1.0 (+https://fluxibri.ai)",
+    "Brave": {
+      "APIKey": "${BRAVE_API_KEY}",
+      "Endpoint": "https://api.search.brave.com",
+      "Freshness": "",
+      "Language": "",
+      "Country": ""
+    },
+    "SearxNG": {
+      "Endpoint": "http://localhost:4000",
+      "APIKey": "",
+      "Fallbacks": [],
+      "Discover": false
+    },
+    "Local": {
+      "Enabled": false,
+      "Port": 8077
+    }
+  },
+  "Backends": [
+    {
+      "Name": "llama-cpp-micro",
+      "Type": "llama.cpp",
+      "Endpoint": "http://localhost:8081",
+      "JobQueue": "jobs.micro",
+      "Hardware": "cpu",
+      "EnergyProfile": "low",
+      "SupportedArchitectures": [
+        "cpu",
+        "gpu"
+      ],
+      "Models": [
+        "micro",
+        "small"
+      ]
+    }
+  ],
+  "Features": {
+    "BackendSelector": {
+      "Enabled": false,
+      "Description": "Enable intelligent backend selection based on query complexity",
+      "Owner": "orchestrator-team"
+    },
+    "LatentReasoning": {
+      "Enabled": false,
+      "Description": "Enable latent reasoning for complex queries",
+      "Owner": "latent-team"
+    },
+    "WebResearch": {
+      "Enabled": false,
+      "Description": "Enable web research capabilities",
+      "Owner": "research-team"
+    },
+    "VoiceWebRTC": {
+      "Enabled": false,
+      "Description": "Enable WebRTC voice communication",
+      "Owner": "voice-team"
+    },
+    "EnergyManagement": {
+      "Enabled": false,
+      "Description": "Enable energy-aware task scheduling",
+      "Owner": "infrastructure-team"
+    }
+  },
+  "Build": {
+    "MakeJobs": 0,
+    "CMakeBuildParallelLevel": 0
+  }
+}
