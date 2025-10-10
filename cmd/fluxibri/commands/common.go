@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -186,13 +187,25 @@ func mapDocs(docs []*pb.Document) []chatLogDoc {
 }
 
 // ResolveOrchestratorAddr determines the best endpoint for the orchestrator service.
+// Resolution order:
+// 1. ORCHESTRATOR_ADDR env var (explicit override)
+// 2. dev-up state file (ephemeral dev ports)
+// 3. Docker Compose port detection (when stack is running)
+// 4. ORCHESTRATOR_HOST:ORCHESTRATOR_GRPC_PORT (defaults to localhost:9000)
 func ResolveOrchestratorAddr() string {
+	// 1. Explicit override via ORCHESTRATOR_ADDR
 	if addr := strings.TrimSpace(viper.GetString("ORCHESTRATOR_ADDR")); addr != "" {
 		return addr
 	}
+	// 2. Dev-up state file (ephemeral ports)
 	if addr := OrchestratorAddrFromDevUpState(); addr != "" {
 		return addr
 	}
+	// 3. Detect from running Compose stack
+	if addr := OrchestratorAddrFromCompose(); addr != "" {
+		return addr
+	}
+	// 4. Fallback to configured host:port
 	host := viper.GetString("ORCHESTRATOR_HOST")
 	if host == "" {
 		host = "localhost"
@@ -219,6 +232,47 @@ func OrchestratorAddrFromDevUpState() string {
 		}
 	}
 	return ""
+}
+
+// OrchestratorAddrFromCompose detects the orchestrator endpoint from a running Docker Compose stack.
+// Returns "localhost:PORT" if the orchestrator service is exposed, empty string otherwise.
+func OrchestratorAddrFromCompose() string {
+	// Check if orchestrator container is running and exposed
+	if port := detectComposeOrchestratorPort(); port > 0 {
+		return fmt.Sprintf("localhost:%d", port)
+	}
+	return ""
+}
+
+// detectComposeOrchestratorPort inspects docker compose ps for the orchestrator->9000 published port.
+func detectComposeOrchestratorPort() int {
+	// Try docker compose ps --format json first (modern docker compose)
+	cmd := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", "orchestrator")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse JSON output line by line (each container is a JSON object)
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	for scanner.Scan() {
+		var entry struct {
+			Publishers []struct {
+				PublishedPort int `json:"PublishedPort"`
+				TargetPort    int `json:"TargetPort"`
+			} `json:"Publishers"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		// Find the published port for container port 9000
+		for _, pub := range entry.Publishers {
+			if pub.TargetPort == 9000 && pub.PublishedPort > 0 {
+				return pub.PublishedPort
+			}
+		}
+	}
+	return 0
 }
 
 // DevUpStatePath returns the path to the dev-up state file, ensuring the logs directory exists.

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-10
+updated: 2025-10-11
 ---
 
 # Changelog
@@ -9,8 +9,11 @@ updated: 2025-10-10
 ## [Unreleased]
 
  - Changed: **Observability**: Logging defaults to structured JSON for non-interactive services, enriches every entry with service/environment/build metadata, and automatically carries request IDs plus OpenTelemetry trace/span IDs through gRPC interceptors. Added `fluxibri logs --plain` with `--filter` for stdout streaming alongside the TUI, updated CLI/docs, and backfilled unit tests covering the new helpers.
- ### Fixed
+- ### Fixed
+- **CLI**: Updated `ResolveOrchestratorAddr()` to detect the port published by the Docker Compose stack before falling back to localhost defaults, so `./fluxibri ask` now reaches the orchestrator immediately after `fluxibri up --quick`. (Refs AGENTS.md)
+- **Docker**: Adjusted `infra/docker/go/latentreasoner.Dockerfile` to create the `/app/logs` directory during the build stage, keeping the distroless runtime image shell-free and unblocking `quickstart.sh` builds. (Refs AGENTS.md)
 - **Configuration**: Added missing `FLUXIBRI_BACKEND` environment variable to orchestrator service in docker-compose.yml
+- Fixed: `worker_micro` falls back to insecure gRPC credentials when TLS is disabled, restoring latent reasoner connectivity during dev-up quickstart flows. (Refs AGENTS.md)
 - **Testing**: Enhanced integration test script (`scripts/tests/run_integration.sh`) with comprehensive end-to-end validation:
   - Verifies `.env.runtime` file creation in `deploy/compose/` directory
   - Checks environment variable propagation to containers using `docker inspect`

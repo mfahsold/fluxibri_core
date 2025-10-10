@@ -48,6 +48,7 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	grpcinsecure "google.golang.org/grpc/credentials/insecure"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -708,13 +709,20 @@ func RunE() error {
 		}
 		creds = credentials.NewTLS(tlsConf)
 	} else if *insecure {
-		creds = credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})
+		creds = nil
 	} else {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	}
 
 	// Connect to orchestrator
-	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(creds))
+	orchTarget := orchHost + ":" + orchPort
+	var dialOpts []grpc.DialOption
+	if creds != nil {
+		dialOpts = append(dialOpts, grpc.WithTransportCredentials(creds))
+	} else {
+		dialOpts = append(dialOpts, grpc.WithTransportCredentials(grpcinsecure.NewCredentials()))
+	}
+	conn, err := grpc.Dial(orchTarget, dialOpts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
@@ -728,13 +736,13 @@ func RunE() error {
 
 	opt := simpleworker.Options{
 		Name:         workerName(),
-		ModelEnv:     "", // No model needed for pico operations
+		ModelEnv:     "LATENT_MODEL_PATH", // Use latent model path for pico tier
 		AltModelEnv:  "",
 		QueueEnv:     "JOB_QUEUE_PICO",
 		DefaultQueue: "jobs.pico",
 		Creds:        creds,
 		Tier:         "pico",
-		Models:       []string{}, // No models needed
+		Models:       []string{},
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

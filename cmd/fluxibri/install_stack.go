@@ -62,7 +62,13 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		stderr = os.Stderr
 	}
 	if compose == "" {
-		compose = filepath.Join("deploy", "compose", "docker-compose.yml")
+		// Prefer the new simple-compose.yml if available, else fallback to docker-compose.yml
+		simple := filepath.Join("deploy", "compose", "simple-compose.yml")
+		if _, err := os.Stat(simple); err == nil {
+			compose = simple
+		} else {
+			compose = filepath.Join("deploy", "compose", "docker-compose.yml")
+		}
 	}
 	if _, err := os.Stat(compose); err != nil {
 		return fmt.Errorf("compose file not found: %s", compose)
@@ -198,6 +204,54 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		for key, val := range rawEnv {
 			if val != "" {
 				runtimeEnv[key] = val
+			}
+		}
+	}
+
+	// Map host model paths into the container mount (/models)
+	if hostCache := strings.TrimSpace(runtimeEnv["MODEL_CACHE"]); hostCache != "" {
+		hostCache = filepath.Clean(hostCache)
+		toContainerPath := func(p string) (string, bool) {
+			if p == "" {
+				return "", false
+			}
+			if strings.HasPrefix(p, "/models/") || p == "/models" {
+				return "", false
+			}
+			clean := filepath.Clean(p)
+			host := hostCache
+			if runtime.GOOS == "windows" {
+				clean = strings.ReplaceAll(clean, "/", `\`)
+				host = strings.ReplaceAll(host, "/", `\`)
+			}
+			if clean == host {
+				return "/models", true
+			}
+			prefix := host + string(os.PathSeparator)
+			if !strings.HasPrefix(clean, prefix) {
+				return "", false
+			}
+			rel, err := filepath.Rel(host, clean)
+			if err != nil {
+				return "", false
+			}
+			if strings.HasPrefix(rel, "..") {
+				return "", false
+			}
+			rel = filepath.ToSlash(rel)
+			if rel == "." || rel == "" {
+				return "/models", true
+			}
+			return "/models/" + strings.TrimPrefix(rel, "/"), true
+		}
+		for key, val := range runtimeEnv {
+			if key == "MODEL_CACHE" || strings.TrimSpace(val) == "" {
+				continue
+			}
+			if mapped, ok := toContainerPath(val); ok {
+				if st, err := os.Stat(strings.TrimSpace(val)); err == nil && (st.Mode().IsRegular() || st.IsDir()) {
+					runtimeEnv[key] = mapped
+				}
 			}
 		}
 	}

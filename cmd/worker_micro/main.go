@@ -44,6 +44,7 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	grpcinsecure "google.golang.org/grpc/credentials/insecure"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 )
@@ -613,7 +614,15 @@ func RunE() error {
 		latentPort = "5001"
 	}
 
-	latentConn, err := grpc.Dial(latentHost+":"+latentPort, grpc.WithTransportCredentials(creds))
+	latentTarget := latentHost + ":" + latentPort
+	var latentDialOpts []grpc.DialOption
+	if creds != nil {
+		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(creds))
+	} else {
+		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(grpcinsecure.NewCredentials()))
+	}
+
+	latentConn, err := grpc.Dial(latentTarget, latentDialOpts...)
 	if err != nil {
 		return fmt.Errorf("failed to connect to latent reasoner: %w", err)
 	}

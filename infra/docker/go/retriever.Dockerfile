@@ -3,10 +3,16 @@ FROM golang:1.25 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
-COPY cmd/retriever ./cmd/retriever
+COPY cmd ./cmd
 COPY pkg ./pkg
 COPY proto ./proto
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    GO_TAGS="$(go run ./cmd/build_tags | tr -d '\n')" && \
+        if [ -n "$GO_TAGS" ]; then \
+            CGO_ENABLED=0 go build -trimpath -tags "$GO_TAGS" -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
+        else \
+            CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
+        fi
 
 # Download grpc-health-probe for health checks
 FROM build AS healthprobe
@@ -14,7 +20,10 @@ RUN GRPC_HEALTH_PROBE_VERSION=v0.4.25 && \
     wget -qO/bin/grpc_health_probe https://github.com/grpc-ecosystem/grpc-health-probe/releases/download/${GRPC_HEALTH_PROBE_VERSION}/grpc_health_probe-linux-$(dpkg --print-architecture) && \
     chmod +x /bin/grpc_health_probe
 
-FROM gcr.io/distroless/base-debian12
+FROM debian:12-slim
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates ffmpeg && \
+    rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/retriever /usr/local/bin/retriever
 COPY --from=healthprobe /bin/grpc_health_probe /bin/grpc_health_probe
 ENTRYPOINT ["/usr/local/bin/retriever"]

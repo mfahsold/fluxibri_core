@@ -1,6 +1,12 @@
 ---
 title: Backlog
-summary: Collection of pending documentation tasks and ideas.
+summary: Colle### 1. TUI Stack Management
+- [ ] **TUI-01** (P0) — Implement `pkg/stack.Controller` interface (start/stop/restart/status, StackMode enum, StartOptions/ServiceStatus structs). Exit: controller compiles, unit tests + docs ready.
+- [ ] **TUI-02** (P0) — Docker Compose backend (`pkg/stack/compose.go`) with status parsing, log streaming, profile/env injection. Exit: start/stop/status verified against local compose stack.
+- [ ] **TUI-05** (P0) — Stack control wizard (`tui_stack_control.go`) with progress UI, mode/profile selection, error handling. Exit: start/stop/restart flows usable end-to-end.
+- [ ] **TUI-11** (P1) — System telemetry in monitor (`tui_monitor.go`) with CPU/RAM/disk/GPU gauges and manual refresh. Exit: metrics display with graceful fallbacks and `R` shortcut.
+- [ ] **TUI-09** (P1) — Integration tests (`tui_stack_integration_test.go`) covering start/stop/status/log flows with compose and mocks. Exit: >80 % controller coverage, CI green.
+- [ ] **TUI-12** (P2) — Expose orchestrator gRPC API publicly for external CLI access. Currently orchestrator runs inside Docker network without host port binding; CLI uses Compose port detection as workaround. Future: add configurable host port binding (e.g., `ORCHESTRATOR_HOST_PORT=9000`) in docker-compose.yml with proper TLS certificate SANs. Exit: CLI can connect to orchestrator from host without Compose introspection, docs updated with security guidelines.of pending documentation tasks and ideas.
 updated: 2025-10-07
 ---
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
