@@ -432,7 +432,7 @@ func startProcessLogged(name string, cmd *exec.Cmd) (*proc, error) {
 		cmd.Stdin = os.Stdin
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "⚠️  could not open op log %s: %v\n", path, err)
+		logging.Logger.Sugar().Warnf("could not open op log %s: %v", path, err)
 	}
 	if f != nil {
 		cmd.Stdout = io.MultiWriter(os.Stdout, f)
@@ -2413,7 +2413,7 @@ func ensureStackImages(upVerbose bool, role, controller, platforms string) error
 	if upVerbose {
 		fmt.Printf("[up] Missing Docker images for tag %s (%s). Building stack images first …\n", tag, strings.Join(missing, ", "))
 	} else {
-		fmt.Fprintf(os.Stderr, "Building missing stack images for tag %s (%s) …\n", tag, strings.Join(missing, ", "))
+		logging.Logger.Sugar().Warnf("Building missing stack images for tag %s (%s)", tag, strings.Join(missing, ", "))
 	}
 	if err := runInstallStack("docker", true, false, false, false, upVerbose, role, controller, platforms); err != nil {
 		return err
@@ -2450,7 +2450,7 @@ func stackImagePresent(image string) bool {
 		fmt.Fprintf(os.Stderr, "  ✗ Image not found: %s\n", image)
 		return false
 	}
-	fmt.Fprintf(os.Stderr, "  ✓ Image present: %s\n", image)
+	logging.Logger.Sugar().Infof("Image present: %s", image)
 	return true
 }
 

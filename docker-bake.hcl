@@ -55,6 +55,20 @@ group "default" {
 
  
 
+target "worker_common" {
+  inherits   = ["base"]
+  dockerfile = "infra/docker/worker-base.dockerfile"
+  context    = "."
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
+  args       = {
+    ENABLE_GPU             = "false"
+    EXTRA_RUNTIME_PACKAGES = ""
+  }
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance   = PROVENANCE == "true"
+}
+
+
 
 target "base" {
   cache-from = concat(
@@ -109,7 +123,7 @@ target "orchestrator" {
 }
 
 target "worker_small" {
-  inherits   = ["base"]
+  inherits   = ["worker_common"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/worker_small"],
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_small:${CACHE_TAG}"] : []
@@ -118,17 +132,18 @@ target "worker_small" {
     CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"] : [],
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_small:${CACHE_TAG},mode=min"] : []
   )
-  dockerfile = "infra/docker/worker_small/Dockerfile"
-  context    = "."
-  contexts   = { base = "target:base", llama-build = "target:llama-build" }
-  args       = { BASE_IMAGE = "base" }
+  args = merge(
+    {
+      ENABLE_GPU             = "false"
+      EXTRA_RUNTIME_PACKAGES = ""
+    },
+    { WORKER_CMD = "worker_small" }
+  )
   tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
-  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
-  provenance = PROVENANCE == "true"
 }
 
 target "worker_micro" {
-  inherits   = ["base"]
+  inherits   = ["worker_common"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/worker_micro"],
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_micro:${CACHE_TAG}"] : []
@@ -137,31 +152,34 @@ target "worker_micro" {
     CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_micro,mode=max"] : [],
     CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_micro:${CACHE_TAG},mode=min"] : []
   )
-  dockerfile = "infra/docker/worker_small/Dockerfile"
-  context    = "."
-  contexts   = { base = "target:base", llama-build = "target:llama-build" }
-  args       = { BASE_IMAGE = "base" }
+  args = merge(
+    {
+      ENABLE_GPU             = "false"
+      EXTRA_RUNTIME_PACKAGES = ""
+    },
+    { WORKER_CMD = "worker_micro" }
+  )
   tags       = ["${REGISTRY}/fluxibri-worker_micro:${TAG}"]
-  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
-  provenance = PROVENANCE == "true"
 }
 
 target "worker_big" {
-  inherits   = ["base"]
+  inherits   = ["worker_common"]
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/worker_big"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_big:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_big,mode=min"] : [],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=min"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-worker_big:${CACHE_TAG},mode=min"] : []
   )
-  dockerfile = "infra/docker/worker_big/Dockerfile"
-  context    = "."
-  contexts   = { base = "target:base", llama-build = "target:llama-build" }
-  args       = { BASE_IMAGE = "base" }
+  args = merge(
+    {
+      ENABLE_GPU             = "true"
+      EXTRA_RUNTIME_PACKAGES = ""
+    },
+    { WORKER_CMD = "worker_big" }
+  )
   tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
-  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "context_builder" {
