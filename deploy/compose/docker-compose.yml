@@ -454,7 +454,7 @@ services:
       dockerfile: infra/docker/go/api_server.Dockerfile
     container_name: api_server
     environment:
-      <<: *tls-env
+      <<: *insecure-grpc-env  # DEV ONLY: Match orchestrator's insecure mode
       ORCHESTRATOR_ADDR: ${ORCHESTRATOR_ADDR}
     depends_on:
       orchestrator:
