@@ -5,6 +5,12 @@ title: "Repo ## Required Workflow
   - **Global Test Infrastructure**: When writing tests that use Redis/miniredis, database connections, or other expensive resources, use the `TestMain` pattern with shared fixtures. See `docs/technical/guides/Global_Test_Infrastructure.md` for the canonical pattern. Example: `pkg/orchestrator/server_test.go` achieved 6000× speedup by migrating to shared miniredis instance.
   - **Test Isolation**: Use `cleanRedisForTest(t, keys...)` helper to clean state between tests. Use `t.TempDir()` for directories, `t.Cleanup()` for resources, `t.Setenv()` for environment variables.
   - **Migration Rule**: Tests with `miniredis.RunT(t)` should migrate to global `TestMain` unless testing connection/initialization logic (e.g., `TestNewServer`).
+  - **Integration Tests**: Always test actual end-to-end functionality, not just configuration presence. Integration tests should verify:
+    1. Services start correctly with proper configuration
+    2. Health checks pass (Redis PING, gRPC endpoints, HTTP endpoints)
+    3. Core workflows execute successfully (inference requests, data retrieval, etc.)
+    4. Clear pass/fail criteria with specific subsystem status
+    See `scripts/tests/run_integration.sh` for reference implementation.
 - Pre‑commit: Run `make precommit` (or `pre-commit run --all-files`) before committing. The `check-front-matter` hook validates Markdown and skips gracefully when no Markdown files are staged.
 - Static checks: Prefer `make static` for vet + staticcheck; it skips CGO‑gated packages if llama isn't present. Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog)

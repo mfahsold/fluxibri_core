@@ -396,6 +396,7 @@ services:
       <<: *insecure-grpc-env  # DEV ONLY: Use x-insecure-grpc-env for development (no TLS)
       # Production: Use <<: *tls-env instead when TLS certs are available
       PYTHONUNBUFFERED: "1"
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT}
       REDIS_URL: ${REDIS_URL}
       REDIS_HOST: ${REDIS_HOST}
