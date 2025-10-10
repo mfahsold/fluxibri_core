@@ -376,6 +376,7 @@ func TestCurrentModeEnv(t *testing.T) {
 }
 
 func TestAskCreatesSession(t *testing.T) {
+	testutil.SkipIfProfile(t, "pure")
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() { logger.Summary(); perf.Report() }()

@@ -15,13 +15,11 @@ ARG EXTRA_RUNTIME_PACKAGES=""
 
 WORKDIR /src
 
-# Install optional GPU libraries if enabled
-RUN if [ "$ENABLE_GPU" = "true" ]; then \
-    apt-get update && apt-get install -y --no-install-recommends \
+# Install GPU-capable toolchain (always present because ggml registers Vulkan/OpenCL backends)
+RUN apt-get update && apt-get install -y --no-install-recommends \
         libvulkan1 libvulkan-dev \
         ocl-icd-libopencl1 ocl-icd-opencl-dev \
-    && rm -rf /var/lib/apt/lists/*; \
-    fi
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy llama.cpp build artifacts
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
@@ -33,29 +31,34 @@ COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
 # Setup pkg-config for llama
 RUN --mount=type=bind,from=llama-build,src=/src/third_party/llama.cpp/build,target=/mnt/llama,ro \
     mkdir -p /usr/local/lib/pkgconfig && \
-    if pc=$(find /mnt/llama -maxdepth 4 -path '*/install/lib/pkgconfig/llama.pc' -print -quit); then \
-        cp "$pc" /usr/local/lib/pkgconfig/llama.pc; \
-    else \
-        printf '%s\n' 'prefix=/src' \
-                       'libdir=${prefix}/build' \
-                       'includedir=${prefix}/third_party/llama.cpp' \
-                       '' \
-                       'Name: llama' \
-                       'Description: llama.cpp' \
-                       'Version: 1.0' \
-                       'Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -Wl,--end-group -lcurl -lgomp -lstdc++ -lm -lpthread -ldl' \
-                       'Cflags: -I${includedir} -I${includedir}/common -I${includedir}/ggml/include' \
-            > /usr/local/lib/pkgconfig/llama.pc; \
-    fi
+    pc=$(find /mnt/llama -maxdepth 4 -path '*/install/lib/pkgconfig/llama.pc' -print -quit || true) && \
+    version="1.0" && \
+    if [ -n "$pc" ]; then \
+        version=$(grep '^Version:' "$pc" | head -n1 | cut -d' ' -f2- || echo "1.0"); \
+    fi && \
+    printf '%s\n' "prefix=/src" \
+                   "libdir=\${prefix}/build" \
+                   "includedir=\${prefix}/third_party/llama.cpp" \
+                   '' \
+                   'Name: llama' \
+                   'Description: llama.cpp' \
+                   "Version: ${version}" \
+                   'Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm -lpthread -ldl' \
+                   'Cflags: -I${includedir} -I${includedir}/common -I${includedir}/ggml/include' \
+        > /usr/local/lib/pkgconfig/llama.pc
+
+# Sanity-check the generated pkg-config entry to catch missing dependencies early
+RUN pkg-config --libs llama && pkg-config --libs --static llama
 
 # Set CGO environment
 ENV CGO_ENABLED=1 \
-    PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH}"
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
+    CGO_LDFLAGS="-L/src/build -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm -lpthread -ldl"
 
-# Add GPU libraries to LDFLAGS if enabled
-RUN if [ "$ENABLE_GPU" = "true" ]; then \
-    echo 'export CGO_LDFLAGS="$CGO_LDFLAGS -lggml-vulkan -lggml-opencl -lvulkan -lOpenCL"' >> /etc/profile.d/gpu.sh; \
-    fi
+# Export CGO_LDFLAGS for interactive shells
+RUN echo '#!/bin/sh' > /etc/profile.d/cgo.sh && \
+    echo 'export CGO_LDFLAGS="$CGO_LDFLAGS"' >> /etc/profile.d/cgo.sh && \
+    chmod +x /etc/profile.d/cgo.sh
 
 # Download Go dependencies
 COPY go.mod go.sum ./
@@ -73,7 +76,7 @@ COPY proto/ ./proto/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     if [ -z "$WORKER_CMD" ]; then echo "ERROR: WORKER_CMD not set" && exit 1; fi && \
-    go build -tags llama -trimpath -ldflags "-s -w" -o /usr/local/bin/worker ./cmd/${WORKER_CMD}
+    CGO_LDFLAGS="$CGO_LDFLAGS" go build -tags llama -trimpath -ldflags "-s -w" -o /usr/local/bin/worker ./cmd/${WORKER_CMD}
 
 # Runtime stage - slim Python base with minimal dependencies
 FROM python:3.13-slim AS runtime
@@ -85,7 +88,7 @@ ARG EXTRA_RUNTIME_PACKAGES=""
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     curl \
-    $(if [ "$ENABLE_GPU" = "true" ]; then echo "libvulkan1 ocl-icd-libopencl1"; fi) \
+    libvulkan1 ocl-icd-libopencl1 \
     $(if [ -n "$EXTRA_RUNTIME_PACKAGES" ]; then echo "$EXTRA_RUNTIME_PACKAGES"; fi) \
     && rm -rf /var/lib/apt/lists/*
 

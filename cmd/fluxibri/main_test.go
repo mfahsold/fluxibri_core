@@ -17,9 +17,18 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/credentials/insecure"
 )
+
+func TestMain(m *testing.M) {
+	if testutil.CurrentTestProfile() == "pure" {
+		fmt.Println("skipping cmd/fluxibri tests under TEST_PROFILE=pure")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 func TestBuildRedisArgs(t *testing.T) {
 	args, err := buildRedisArgs("redis-stack-server", "", 1234)
