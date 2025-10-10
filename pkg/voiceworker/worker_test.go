@@ -30,6 +30,7 @@ func (p *testPipeline) Process(ctx context.Context, job voice.Job) (voice.Result
 }
 
 func TestRunProcessesJob(t *testing.T) {
+	testutil.SkipIfProfile(t, "pure")
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() { logger.Summary(); perf.Report() }()

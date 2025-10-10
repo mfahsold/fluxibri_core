@@ -2,7 +2,9 @@ package testutil
 
 import (
 	"fmt"
+	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -194,4 +196,42 @@ func RequireCondition(t *testing.T, condition bool, format string, args ...inter
 	if !condition {
 		t.Fatalf("Precondition failed: "+format, args...)
 	}
+}
+
+// CurrentTestProfile returns the normalized test profile name from TEST_PROFILE.
+func CurrentTestProfile() string {
+	profile := strings.TrimSpace(os.Getenv("TEST_PROFILE"))
+	if profile == "" {
+		return "default"
+	}
+	return profile
+}
+
+// SkipIfProfile skips the test when the active profile matches any of the provided names.
+func SkipIfProfile(t *testing.T, profiles ...string) {
+	t.Helper()
+	if len(profiles) == 0 {
+		return
+	}
+	active := CurrentTestProfile()
+	for _, p := range profiles {
+		if active == strings.TrimSpace(p) {
+			t.Skipf("skipping for test profile %q", active)
+		}
+	}
+}
+
+// SkipUnlessProfile skips the test unless the active profile matches one of the provided names.
+func SkipUnlessProfile(t *testing.T, profiles ...string) {
+	t.Helper()
+	if len(profiles) == 0 {
+		return
+	}
+	active := CurrentTestProfile()
+	for _, p := range profiles {
+		if active == strings.TrimSpace(p) {
+			return
+		}
+	}
+	t.Skipf("skipping for test profile %q", active)
 }

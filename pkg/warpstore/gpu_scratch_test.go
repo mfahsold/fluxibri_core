@@ -19,12 +19,12 @@ func TestGPUScratchPoolAcquireRelease(t *testing.T) {
 	lease, ok := pool.tryAcquire(64, "unit")
 	testutil.AssertTrue(t, ok, "expected acquire success")
 	testutil.AssertNotNil(t, lease, "expected lease instance")
-	testutil.AssertEqual(t, 64, pool.inUse, "expected inUse=64")
+	testutil.AssertEqual(t, pool.inUse, int64(64), "expected inUse=64")
 	logger.SectionEnd("Acquire Lease")
 
 	logger.SectionStart("Release Lease")
 	lease.Release()
-	testutil.AssertEqual(t, 0, pool.inUse, "expected inUse=0 after release")
+	testutil.AssertEqual(t, pool.inUse, int64(0), "expected inUse=0 after release")
 	logger.Success("GPU scratch pool acquire/release works correctly")
 	logger.SectionEnd("Release Lease")
 }
@@ -56,7 +56,7 @@ func TestGPUScratchPoolDeniedOnCapacity(t *testing.T) {
 
 	logger.SectionStart("Release and Verify")
 	lease.Release()
-	testutil.AssertEqual(t, 0, pool.inUse, "expected pool to be empty after release")
+	testutil.AssertEqual(t, pool.inUse, int64(0), "expected pool to be empty after release")
 	logger.Success("GPU scratch pool capacity management works correctly")
 	logger.SectionEnd("Release and Verify")
 }
