@@ -16,7 +16,7 @@ _A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI.
 `fluxibri devstack` replaces the old `scripts/dev_stack.sh` helper.
 
 If you already have container images available, you can skip most build steps.
-See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
+See [Quickstart Installation Guide](Quickstart_Installation_Guide.md#setup-options) for a comparison of prebuilt versus source
 build workflows.
 
 ## Migration notes (older commands)
@@ -425,7 +425,7 @@ For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
 explains how to install the toolchain and configure cross compilation.
 When you want to compare prebuilt images with local builds, consult
-[Setup Options](Setup_Options.md). Our [Development Principles](Development_Principles.md)
+[Quickstart Installation Guide](Quickstart_Installation_Guide.md#setup-options). Our [Development Principles](Development_Principles.md)
 describe why the scripts print detailed build steps.
 
 ## Script overview

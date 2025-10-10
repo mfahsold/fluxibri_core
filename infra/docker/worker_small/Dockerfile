@@ -14,15 +14,20 @@ COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
 COPY --from=llama-build /src/build/libllama.a /src/build/libllama.a
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
+# Copy pkg-config file for llama
+RUN mkdir -p /usr/local/lib/pkgconfig
+COPY --from=llama-build /src/third_party/llama.cpp/build/arm64/install/lib/pkgconfig/llama.pc /usr/local/lib/pkgconfig/
 ENV CGO_ENABLED=1 \
+    PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH}" \
     CGO_CFLAGS="-I/src/third_party/llama.cpp" \
     CGO_LDFLAGS="-L/src/build -lllama -lcurl"
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/worker_small ./cmd/worker_small
 COPY pkg ./pkg
+COPY internal ./internal
 COPY proto ./proto
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_small ./cmd/worker_small
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go build -tags llama -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_small ./cmd/worker_small
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim

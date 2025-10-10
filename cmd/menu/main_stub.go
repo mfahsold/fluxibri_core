@@ -19,7 +19,7 @@ func RunE() error {
 
 func main() {
 	if err := logging.InitFromEnv("info"); err != nil {
-		fmt.Fprintf(os.Stderr, "init logger: %v\n", err)
+		logging.Logger.Sugar().Errorf("init logger: %v", err)
 		os.Exit(1)
 	}
 	defer logging.Shutdown()

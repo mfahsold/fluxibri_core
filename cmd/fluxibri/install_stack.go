@@ -202,6 +202,12 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 
+	// Set defaults for optional variables before validation
+	// FLUXIBRI_BACKEND defaults to llama.cpp (native CGO, fastest)
+	if runtimeEnv["FLUXIBRI_BACKEND"] == "" {
+		runtimeEnv["FLUXIBRI_BACKEND"] = "llama.cpp"
+	}
+
 	// Validate required variables BEFORE writing .env.runtime
 	// This ensures clear errors if critical config is missing
 	requiredVars := []string{

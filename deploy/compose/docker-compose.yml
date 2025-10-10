@@ -302,12 +302,6 @@ services:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-worker_small:${TAG}
     pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
-    build:
-      context: ../..
-      dockerfile: infra/docker/worker_small/Dockerfile
-      args:
-        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=${REGISTRY}/fluxibri-base:${TAG}
     container_name: worker_small
     command:
       - "--insecure"
@@ -473,11 +467,6 @@ services:
     profiles: ["workers", "single"]
     image: ${REGISTRY}/fluxibri-worker_big:${TAG}
     pull_policy: always  # Always pull fresh images to avoid stale cached SHA256s
-    build:
-      context: ../..
-      dockerfile: infra/docker/go/worker_big.Dockerfile
-      args:
-        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
     container_name: worker_big
     command:
       - "--insecure"
