@@ -152,7 +152,7 @@ func TestMigrationHelper(t *testing.T) {
 		{"LLAMA_SERVER_ENDPOINT", "accessors.LLMServerEndpoint()"},
 		{"REDIS_HOST", "accessors.RedisHost()"},
 		{"WEB_RESEARCH_ENABLED", "accessors.WebResearchEnabled()"},
-		{"UNKNOWN_KEY", "// TODO: Map UNKNOWN_KEY to structured access"},
+		{"UNKNOWN_KEY", "accessors.Unknown_key() // NOTE: Structured accessor needed for key 'UNKNOWN_KEY'"},
 	}
 
 	for _, tc := range testCases {

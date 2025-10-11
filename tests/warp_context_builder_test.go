@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
@@ -82,7 +84,10 @@ func TestWarpContextBuilderEndToEnd(t *testing.T) {
 
 	logger.SectionStart("Run Context Builder")
 	goBin := testhelpers.EnsureTool(t, "go")
+	repoRoot := cfgpkg.RepoRoot()
+	testutil.AssertTrue(t, repoRoot != "", "resolve repository root")
 	cmd := exec.Command(goBin, "run", "./cmd/context_builder")
+	cmd.Dir = repoRoot
 	output, err := cmd.CombinedOutput()
 	testutil.AssertNoError(t, err, "run context builder command, output: %s", string(output))
 	logger.SectionEnd("Run Context Builder")
@@ -111,6 +116,14 @@ func TestWarpContextBuilderEndToEnd(t *testing.T) {
 
 	snippet := index.Docs[ids[0]]
 	testutil.AssertTrue(t, strings.Contains(strings.ToLower(snippet), "kant"), "retrieved snippet should reference Kant, got: %q", snippet)
+	snapshotPath := warpPath + ".latent.json"
+	snapshotBytes, err := os.ReadFile(snapshotPath)
+	testutil.AssertNoError(t, err, "read latent snapshot")
+	var snapshot latent.PanelSnapshot
+	testutil.AssertNoError(t, json.Unmarshal(snapshotBytes, &snapshot), "decode latent snapshot")
+	testutil.AssertEqual(t, latent.PanelEncodingVersion, snapshot.Version, "latent snapshot version")
+	testutil.AssertTrue(t, len(snapshot.Vector) > 0, "latent snapshot vector should not be empty")
+	testutil.AssertTrue(t, snapshot.VectorNorm > 0, "latent snapshot norm recorded")
 	logger.Success("WARP context builder end-to-end test completed successfully")
 	logger.SectionEnd("Validate Results")
 }

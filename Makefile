@@ -105,7 +105,13 @@ test-smoke: check-llama
 # Run integration tests (may include CGO dependencies)
 test-integration:
 	@echo "Running integration tests..."
-	@scripts/checks/go_changed_packages.sh | xargs -I{} go test -tags integration {} -count=1
+	@PKGS=$$(scripts/checks/go_changed_packages.sh); \
+	if [ -z "$$PKGS" ]; then \
+		echo "↺ Integration tests (no packages changed)"; \
+	else \
+		echo "▶ go test -tags integration -count=1 $$PKGS"; \
+		go test -tags integration -count=1 $$PKGS; \
+	fi
 
 # Run all tests (unit + integration + smoke)
 test-all: test-quick test-integration test-smoke
@@ -211,7 +217,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
 -lcurl -lm -pthread -lstdc++ -fopenmp -lgomp
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test test-quick test-integration test-smoke test-all cover cover-quick build precommit bindings
+.PHONY: deps clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test test-quick test-integration test-smoke test-all cover cover-quick build precommit bindings
 
 deps:
 	@if [ ! -d third_party/llama.cpp ]; then \
@@ -220,9 +226,6 @@ deps:
 	else \
 	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a; \
 	fi
-	
-update-llama:
-	echo "update-llama target removed" >&2
 
 clean:
 	rm -rf third_party/llama.cpp/build

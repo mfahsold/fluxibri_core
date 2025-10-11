@@ -15,6 +15,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
@@ -31,6 +32,7 @@ func (p *testPipeline) Process(ctx context.Context, job voice.Job) (voice.Result
 
 func TestRunProcessesJob(t *testing.T) {
 	testutil.SkipIfProfile(t, "pure")
+	testhelpers.LoadConfig(t)
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() { logger.Summary(); perf.Report() }()

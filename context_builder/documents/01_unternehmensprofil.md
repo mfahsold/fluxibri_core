@@ -1,43 +1,43 @@
-# TransLog GmbH - Unternehmensprofil
+# TransLog GmbH - Company Profile
 
-## Über uns
+## About Us
 
-Die TransLog GmbH ist ein mittelständisches Logistikunternehmen mit Sitz in Erfurt, Thüringen. Seit unserer Gründung im Jahr 2015 haben wir uns zu einem zuverlässigen Partner für Regional- und Fernverkehr in Mitteldeutschland entwickelt.
+TransLog GmbH is a medium-sized logistics company based in Erfurt, Thuringia. Since our founding in 2015, we have developed into a reliable partner for regional and long-distance transport in Central Germany.
 
-## Kennzahlen
+## Key Figures
 
-- **Gründungsjahr**: 2015
-- **Standort**: Erfurt, Thüringen
-- **Mitarbeiter**: 45 (davon 28 Fahrer, 12 Lageristen, 5 Verwaltung)
-- **Fuhrpark**: 18 LKW (12-40 Tonnen), 5 Transporter
-- **Lagerfläche**: 3.500 m²
-- **Jahresumsatz 2025**: ca. 8,5 Mio. EUR
+- **Founded**: 2015
+- **Location**: Erfurt, Thuringia
+- **Employees**: 45 (28 drivers, 12 warehouse workers, 5 administrative staff)
+- **Fleet**: 18 trucks (12-40 tons), 5 vans
+- **Warehouse space**: 3,500 m²
+- **2025 Revenue**: approx. 8.5 million EUR
 
-## Geschäftsfelder
+## Business Areas
 
-### 1. Regionalverkehr
-Tägliche Touren im Umkreis von 150 km um Erfurt. Belieferung von Industriekunden, Einzelhandel und Baustellen.
+### 1. Regional Transport
+Daily routes within a 150 km radius of Erfurt. Supply of industrial customers, retail and construction sites.
 
-### 2. Fernverkehr
-Deutschlandweite Transporte, Schwerpunkt Ost-West-Verbindungen (Berlin-Frankfurt, Leipzig-Köln).
+### 2. Long-Distance Transport
+Nationwide transports, focus on east-west connections (Berlin-Frankfurt, Leipzig-Cologne).
 
-### 3. Lagerhaltung und Kommissionierung
-Kurzzeit- und Langzeitlagerung, Pick & Pack Services, Cross-Docking.
+### 3. Warehousing and Picking
+Short- and long-term storage, Pick & Pack Services, Cross-Docking.
 
-### 4. Expressdienste
-Same-Day-Delivery für dringende Sendungen im Umkreis von 200 km.
+### 4. Express Services
+Same-Day-Delivery for urgent shipments within a 200 km radius.
 
-## Zertifizierungen
+## Certifications
 
-- ISO 9001:2015 (Qualitätsmanagement)
-- GDP-zertifiziert für Pharmatransporte
-- AEO-F Zertifikat (Zugelassener Wirtschaftsbeteiligter)
+- ISO 9001:2015 (Quality Management)
+- GDP-certified for pharmaceutical transports
+- AEO-F Certificate (Authorized Economic Operator)
 
-## Kontakt
+## Contact
 
-TransLog GmbH  
-Erfurter Kreuz 23  
-99091 Erfurt  
-Tel: +49 361 555 7890  
-Email: info@translog-erfurt.de  
+TransLog GmbH
+Erfurter Kreuz 23
+99091 Erfurt
+Tel: +49 361 555 7890
+Email: info@translog-erfurt.de
 Web: www.translog-erfurt.de

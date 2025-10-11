@@ -164,6 +164,26 @@ func TestPanelSummarizeEmpty(t *testing.T) {
 	}
 }
 
+func TestPanelSnapshot(t *testing.T) {
+	panel := NewLatentPanel("session", 8, 4)
+	vecs := [][]float32{{1, 2, 3, 4}, {2, 3, 4, 5}}
+	for _, v := range vecs {
+		if err := panel.Add(v, PanelMeta{Source: "test"}); err != nil {
+			t.Fatalf("add: %v", err)
+		}
+	}
+	ps, err := panel.Snapshot(PanelSnapshotOptions{Provider: "vulkan"})
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if len(ps.Vector) != 4 {
+		t.Fatalf("vector dim mismatch: %d", len(ps.Vector))
+	}
+	if err := ps.Validate(4); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+}
+
 // TestPanelProject verifies JL random projection reduces dimensionality.
 func TestPanelProject(t *testing.T) {
 	panel := NewLatentPanel("session-123", 10, 8)

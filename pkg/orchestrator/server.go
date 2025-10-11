@@ -285,8 +285,9 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		return nil, fmt.Errorf("init consumer groups: %w", err)
 	}
 
-	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancelDial()
+	// Connect to retriever with retry logic - critical for Docker startup where
+	// DNS resolution + TLS handshake may take longer than a single 5s timeout.
+	// This matches the pattern used for Redis connection (connectRedisWithRetry).
 	tc := creds
 	if tc == nil {
 		var err error
@@ -298,29 +299,57 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			tc = insecure.NewCredentials()
 		}
 	}
-	// enable client keepalive and a sane reconnect backoff so transient
-	// network issues do not stall requests silently
-	dOpts := []grpc.DialOption{
-		grpc.WithTransportCredentials(tc),
-		grpc.WithBlock(),
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{
-			Time:    config.GRPCKeepaliveTime(),
-			Timeout: config.GRPCKeepaliveTimeout(),
-		}),
-		grpc.WithConnectParams(grpc.ConnectParams{
-			Backoff: backoff.Config{
-				BaseDelay:  100 * time.Millisecond,
-				Multiplier: 1.6,
-				Jitter:     0.2,
-				MaxDelay:   3 * time.Second,
-			},
-			MinConnectTimeout: 3 * time.Second,
-		}),
+
+	var conn *grpc.ClientConn
+	var connErr error
+	retrieverAddr := config.RetrieverAddr()
+	maxRetries := 5
+
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		// Increase timeout for Docker environments: DNS (1-2s) + TLS handshake (2-3s) + gRPC setup (0.5-1s)
+		dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
+
+		// enable client keepalive and a sane reconnect backoff so transient
+		// network issues do not stall requests silently
+		dOpts := []grpc.DialOption{
+			grpc.WithTransportCredentials(tc),
+			grpc.WithBlock(),
+			grpc.WithKeepaliveParams(keepalive.ClientParameters{
+				Time:    config.GRPCKeepaliveTime(),
+				Timeout: config.GRPCKeepaliveTimeout(),
+			}),
+			grpc.WithConnectParams(grpc.ConnectParams{
+				Backoff: backoff.Config{
+					BaseDelay:  100 * time.Millisecond,
+					Multiplier: 1.6,
+					Jitter:     0.2,
+					MaxDelay:   3 * time.Second,
+				},
+				MinConnectTimeout: 3 * time.Second,
+			}),
+		}
+
+		conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
+		cancelDial()
+
+		if connErr == nil {
+			logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
+			break
+		}
+
+		if attempt < maxRetries {
+			// Exponential backoff: 1s, 2s, 4s, 8s
+			backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
+			logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
+				retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
+			time.Sleep(backoffDuration)
+		}
 	}
-	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), dOpts...)
-	if err != nil {
-		return nil, err
+
+	if connErr != nil {
+		return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
 	}
+
 	stub := pb.NewRetrieverClient(conn)
 
 	s := &Server{
@@ -2697,6 +2726,12 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	}).Err(); err != nil {
 		return "", err
 	}
+
+	nodeLabel := strings.TrimSpace(node)
+	if nodeLabel == "" {
+		nodeLabel = "unknown"
+	}
+	metrics.JobsScheduled.WithLabelValues(nodeLabel).Inc()
 
 	return q, nil
 }

@@ -227,7 +227,7 @@ func ioReadAllLimit(r io.Reader, n int64) ([]byte, error) {
 
 func main() {
 	// Allow debugging of the TUI if requested
-	if viper.GetString("FLUXIBRI_TUI_DEBUG") == "1" || viper.GetString("DEBUG") != "" {
+	if viper.GetString("DEBUG") != "" {
 		_ = os.MkdirAll("logs", 0o755)
 		if f, err := tea.LogToFile("logs/chatui_debug.log", "debug"); err == nil {
 			defer f.Close()

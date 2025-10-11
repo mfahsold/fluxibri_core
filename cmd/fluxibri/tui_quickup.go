@@ -1000,7 +1000,7 @@ func extractJobID(line string) string {
 
 // runQuickUpTUI runs the Quick Up flow inside a Bubble Tea UI.
 func runQuickUpTUI(role, controller, platforms string) error {
-	if viper.GetString("FLUXIBRI_TUI_DEBUG") != "" {
+	if viper.GetString("DEBUG") != "" {
 		_ = os.MkdirAll("logs", 0o755)
 		if f, err := tea.LogToFile("logs/quickup_tui_debug.log", "debug"); err == nil {
 			defer f.Close()

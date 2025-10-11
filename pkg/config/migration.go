@@ -148,7 +148,7 @@ func (mh *MigrationHelper) suggestStructuredAccess(key string) string {
 		modelName = strings.Title(strings.ToLower(modelName))
 		return fmt.Sprintf("accessors.%sModelPath()", modelName)
 	default:
-		return fmt.Sprintf("// TODO: Map %s to structured access", key)
+		return fmt.Sprintf("accessors.%s() // NOTE: Structured accessor needed for key '%s'", strings.Title(strings.ToLower(key)), key)
 	}
 }
 

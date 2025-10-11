@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,8 +17,10 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +28,7 @@ import (
 	json "github.com/goccy/go-json"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
@@ -313,6 +317,7 @@ func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, bool, err
 		opts := warpstore.DefaultBuildOptions(cfg.warpPath)
 		addIgnorePath(opts.MetaPath)
 		addIgnorePath(opts.MetaPath + ".bak")
+		addIgnorePath(opts.MetaPath + ".latent.json")
 		addIgnorePath(opts.VideoPath)
 		addIgnorePath(opts.VideoPath + ".sha256")
 		addIgnorePath(opts.VideoPath + ".bak")
@@ -507,6 +512,12 @@ func buildWarpStore(cfg config, idx *Index) error {
 	} else if err := store.MemvidError(); err != nil {
 		logger.Warnf("warp memvid disabled, residuals kept in-memory: %v", err)
 	}
+	snapshotPath := opts.MetaPath + ".latent.json"
+	if err := writeLatentSnapshot(snapshotPath, embeds, elapsed); err != nil {
+		logger.Warnf("latent snapshot write failed: %v", err)
+	} else {
+		logger.Infof("latent panel snapshot written to %s", snapshotPath)
+	}
 	return nil
 }
 
@@ -526,6 +537,92 @@ func cleanupWarpArtifacts(basePath string) {
 		_ = os.Remove(opts.IndexPath)
 		_ = os.Remove(opts.IndexPath + ".sha256")
 	}
+}
+
+func writeLatentSnapshot(path string, embeddings [][]float32, duration time.Duration) error {
+	if len(embeddings) == 0 {
+		return nil
+	}
+	dim := len(embeddings[0])
+	panel := latent.NewLatentPanel("context_builder", len(embeddings), dim)
+	for i, vec := range embeddings {
+		if len(vec) != dim {
+			return fmt.Errorf("embedding %d dimension mismatch: got %d want %d", i, len(vec), dim)
+		}
+		meta := latent.PanelMeta{Source: "warp_segment", Score: 1.0, Turn: 0, ChunkID: fmt.Sprintf("segment_%d", i)}
+		if err := panel.Add(vec, meta); err != nil {
+			return fmt.Errorf("add latent vector %d: %w", i, err)
+		}
+	}
+	provider := detectGPUProvider()
+	energy := estimateEnergy(provider, duration)
+	snapshot, err := panel.Snapshot(latent.PanelSnapshotOptions{
+		Provider:     provider,
+		EnergyMilliJ: energy,
+	})
+	if err != nil {
+		return fmt.Errorf("snapshot: %w", err)
+	}
+	data, err := json.MarshalIndent(snapshot, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+
+func detectGPUProvider() string {
+	if _, err := os.Stat("/sys/class/kgsl/kgsl-3d0"); err == nil {
+		return "adreno"
+	}
+	if _, err := exec.LookPath("nvidia-smi"); err == nil {
+		return "nvidia"
+	}
+	if _, err := exec.LookPath("rocm-smi"); err == nil {
+		return "amd"
+	}
+	if _, err := exec.LookPath("amd-smi"); err == nil {
+		return "amd"
+	}
+	return "cpu"
+}
+
+func estimateEnergy(provider string, duration time.Duration) float64 {
+	switch provider {
+	case "nvidia":
+		if power, err := queryNvidiaPower(); err == nil && duration > 0 {
+			return power * duration.Seconds() * 1000.0
+		}
+	}
+	return 0
+}
+
+func queryNvidiaPower() (float64, error) {
+	if _, err := exec.LookPath("nvidia-smi"); err != nil {
+		return 0, err
+	}
+	cmd := exec.Command("nvidia-smi", "--query-gpu=power.draw", "--format=csv,noheader,nounits")
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = io.Discard
+	if err := cmd.Run(); err != nil {
+		return 0, err
+	}
+	output := strings.TrimSpace(buf.String())
+	if output == "" {
+		return 0, fmt.Errorf("empty nvidia-smi power output")
+	}
+	fields := strings.Fields(output)
+	if len(fields) == 0 {
+		return 0, fmt.Errorf("unexpected nvidia-smi power output: %q", output)
+	}
+	value, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil {
+		return 0, fmt.Errorf("parse power '%s': %w", fields[0], err)
+	}
+	return value, nil
 }
 
 func embedServiceUnavailable(err error) bool {
