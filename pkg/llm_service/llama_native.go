@@ -101,6 +101,18 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
 
 	cparams := C.llama_context_default_params()
 	cparams.n_ctx = C.uint32_t(nCtx)
+
+	// Set batch size to prevent GGML_ASSERT crashes with large retrieval-augmented prompts
+	// Default is 512, but we need 2048+ for RAG contexts
+	// See: third_party/llama.cpp/examples/simple-chat/simple-chat.cpp line 74
+	nBatch := int32(2048)
+	if v := viper.GetString("LLAMA_BATCH_SIZE"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			nBatch = int32(n)
+		}
+	}
+	cparams.n_batch = C.uint32_t(nBatch)
+
 	ctx := C.llama_init_from_model(model, cparams)
 	if ctx == nil {
 		C.llama_model_free(model)
