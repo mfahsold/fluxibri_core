@@ -235,13 +235,47 @@ func OrchestratorAddrFromDevUpState() string {
 }
 
 // OrchestratorAddrFromCompose detects the orchestrator endpoint from a running Docker Compose stack.
-// Returns "localhost:PORT" if the orchestrator service is exposed, empty string otherwise.
+// Returns "orchestrator:9000" if the orchestrator service is running (preferring internal Docker network),
+// or "localhost:PORT" if the orchestrator service is exposed on a published port.
 func OrchestratorAddrFromCompose() string {
-	// Check if orchestrator container is running and exposed
+	// First check if orchestrator service is running in Docker network
+	if isOrchestratorInDockerNetwork() {
+		return "orchestrator:9000"
+	}
+
+	// Fallback: check if orchestrator port is published to host
 	if port := detectComposeOrchestratorPort(); port > 0 {
 		return fmt.Sprintf("localhost:%d", port)
 	}
 	return ""
+}
+
+// isOrchestratorInDockerNetwork checks if the orchestrator service is running in Docker
+func isOrchestratorInDockerNetwork() bool {
+	cmd := exec.Command("docker", "compose", "ps", "--format", "json", "orchestrator")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+
+	// Parse JSON output line by line (each container is a JSON object)
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	for scanner.Scan() {
+		var entry struct {
+			Name   string `json:"Name"`
+			State  string `json:"State"`
+			Status string `json:"Status"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		// Check if orchestrator container is running
+		if strings.Contains(entry.Name, "orchestrator") &&
+			(entry.State == "running" || strings.Contains(entry.Status, "Up")) {
+			return true
+		}
+	}
+	return false
 }
 
 // detectComposeOrchestratorPort inspects docker compose ps for the orchestrator->9000 published port.

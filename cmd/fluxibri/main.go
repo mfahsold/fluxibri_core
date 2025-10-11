@@ -2297,6 +2297,9 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		return c.Run()
 	}
 	skipPrereqs := os.Getenv("DEVSTACK_SKIP_PREREQS") == "1"
+	if dry {
+		skipPrereqs = true
+	}
 	if !skipPrereqs {
 		if err := config.WriteLocalEnv(); err != nil {
 			return err
@@ -2307,14 +2310,16 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 		}
 	}
 
-	for _, host := range []string{"https://gcr.io", "https://registry-1.docker.io"} {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		req, _ := http.NewRequestWithContext(ctx, http.MethodHead, host, nil)
-		if _, err := http.DefaultClient.Do(req); err != nil {
+	if !dry {
+		for _, host := range []string{"https://gcr.io", "https://registry-1.docker.io"} {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			req, _ := http.NewRequestWithContext(ctx, http.MethodHead, host, nil)
+			if _, err := http.DefaultClient.Do(req); err != nil {
+				cancel()
+				return fmt.Errorf("network unreachable (%s): %v", host, err)
+			}
 			cancel()
-			return fmt.Errorf("network unreachable (%s): %v", host, err)
 		}
-		cancel()
 	}
 
 	needEnv := func(key string) bool { return viper.GetString(key) == "" }
@@ -2322,7 +2327,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	if config.FluxibriBackend() == "onnx" {
 		envMissing = envMissing || needEnv("ONNX_MODEL_PATH")
 	}
-	if !skipPrereqs && envMissing {
+	if !dry && !skipPrereqs && envMissing {
 		c := execCommand(os.Args[0], "model", "env")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
