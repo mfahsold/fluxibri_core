@@ -34,13 +34,13 @@ services:
       - SEARXNG_SECRET=fluxibri_development_secret_change_in_production
     restart: unless-stopped
     networks:
-      - fluxibri_network
+      - fluxibri_net
 
 volumes:
   searxng_data:
     driver: local
 
 networks:
-  fluxibri_network:
+  fluxibri_net:
     external: true
-    name: fluxibri_network
+    name: fluxibri_net

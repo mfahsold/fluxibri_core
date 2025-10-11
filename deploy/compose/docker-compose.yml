@@ -34,9 +34,25 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      searxng:
+        condition: service_started
     volumes:
       - ../../certs:/app/certs:ro
       - ../../deploy/config:/app/deploy/config:ro
+
+  searxng:
+    <<: *fluxibri-service
+    image: ${SEARXNG_IMAGE:-searxng/searxng:latest}
+    ports:
+      - "${SEARXNG_HOST_PORT:-8888}:8080"
+    environment:
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://localhost:8888}
+      INSTANCE_NAME: Fluxibri Local Search
+      AUTOCOMPLETE: google
+      SEARXNG_SECRET: fluxibri_development_secret_change_in_production
+    volumes:
+      - searxng_data:/etc/searxng
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
 
   api_server:
     <<: *fluxibri-service
@@ -173,6 +189,8 @@ services:
 
 volumes:
   redis_data:
+
+  searxng_data:
 
 networks:
   fluxibri_net:
