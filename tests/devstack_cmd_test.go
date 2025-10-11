@@ -27,8 +27,9 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		t.Skip("devstack tests disabled")
 	}
 	RequireLlamaLib(t)
-	repoRoot, err := filepath.Abs("..")
-	testutil.AssertNoError(t, err, "getting repository root")
+	repoRoot := config.RepoRoot()
+	testutil.AssertTrue(t, repoRoot != "", "repository root must resolve")
+	var err error
 	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
@@ -48,8 +49,13 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	stub("bash", "#!/bin/sh\necho \"$@\" >> \""+logFile+"\"\nexit 0\n")
 	realGo, err := exec.LookPath(config.GoBinary())
 	testutil.AssertNoError(t, err, "finding go binary")
-
+	realGCC, err := exec.LookPath("gcc")
+	testutil.AssertNoError(t, err, "finding gcc binary")
+	realLD, err := exec.LookPath("ld")
+	testutil.AssertNoError(t, err, "finding ld binary")
 	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo+" \"$@\"\n")
+	stub("gcc", "#!/bin/sh\nexec "+realGCC+" \"$@\"\n")
+	stub("ld", "#!/bin/sh\nexec "+realLD+" \"$@\"\n")
 	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
@@ -64,7 +70,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	logger.SectionEnd("Devstack Dry Run Setup")
 
 	logger.SectionStart("Devstack Dry Run Execution")
-	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run", "--rebuild-binding")
 	cmd.Dir = repoRoot
 	cleanup := testhelpers.WithPath(t, binDir)
 	defer cleanup()
@@ -74,6 +80,9 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		"CGO_ENABLED=1",
 	)
 	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Logf("devstack output:\n%s", string(out))
+	}
 	testutil.AssertNoError(t, err, "running devstack dry run")
 	logger.Metric("command_output", string(out), "text")
 
@@ -83,6 +92,9 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	testutil.AssertNoError(t, err, "reading bash log")
 	logData := string(data)
 	logger.Metric("bash_log", logData, "text")
+	if !strings.Contains(logData, "scripts/setup_llama_cpp.sh") {
+		t.Logf("bash log:\n%s", logData)
+	}
 
 	testutil.AssertTrue(t, strings.Contains(logData, "scripts/setup_llama_cpp.sh"), "setup_llama_cpp.sh was invoked")
 	logger.Success("Devstack dry run executed successfully")
@@ -100,8 +112,9 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		t.Skip("devstack tests disabled")
 	}
 	RequireLlamaLib(t)
-	repoRoot, err := filepath.Abs("..")
-	testutil.AssertNoError(t, err, "getting repository root")
+	repoRoot := config.RepoRoot()
+	testutil.AssertTrue(t, repoRoot != "", "repository root must resolve")
+	var err error
 	logger.Metric("repo_root", repoRoot, "path")
 
 	tmp := t.TempDir()
@@ -130,7 +143,13 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	}
 	realGo2, err := exec.LookPath(config.GoBinary())
 	testutil.AssertNoError(t, err, "finding go binary")
+	realGCC2, err := exec.LookPath("gcc")
+	testutil.AssertNoError(t, err, "finding gcc binary")
+	realLD2, err := exec.LookPath("ld")
+	testutil.AssertNoError(t, err, "finding ld binary")
 	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.25.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
+	stub("gcc", "#!/bin/sh\nexec "+realGCC2+" \"$@\"\n")
+	stub("ld", "#!/bin/sh\nexec "+realLD2+" \"$@\"\n")
 
 	cleanup := testhelpers.WithPath(t, binDir)
 	defer cleanup()
@@ -157,7 +176,10 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
-	_, err = cmd.CombinedOutput()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Logf("devstack output:\n%s", string(out))
+	}
 	testutil.AssertNoError(t, err, "running devstack command")
 
 	data, err := os.ReadFile(bashLog)

@@ -78,6 +78,8 @@ func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
 		t.Skipf("skipping %s benchmark in short mode", cfg.Name)
 	}
 
+	ensureWarpRecallDefaults(t)
+
 	if err := config.LoadAll(); err != nil {
 		testutil.AssertNoError(t, err, "load configuration for recall benchmark")
 	}
@@ -282,6 +284,24 @@ func requireWarpRecallEnv(t *testing.T) {
 	for _, key := range requiredKeys {
 		if value := strings.TrimSpace(viper.GetString(key)); value == "" {
 			testutil.AssertTrue(t, value != "", "environment variable %s must be set for recall benchmark", key)
+		}
+	}
+}
+
+func ensureWarpRecallDefaults(t *testing.T) {
+	defaults := map[string]string{
+		"WARP_CANDIDATE_MULTIPLIER": "15",
+		"WARP_CANDIDATE_INFLATE":    "1.0",
+		"WARP_Y_INDEX_NLIST":        "128",
+		"WARP_Y_INDEX_NPROBE":       "8",
+		"WARP_PQ_ENABLED":           "1",
+		"WARP_PQ_M":                 "16",
+		"WARP_PQ_K":                 "256",
+		"WARP_REFINEMENT_MODE":      "adaptive",
+	}
+	for key, value := range defaults {
+		if strings.TrimSpace(os.Getenv(key)) == "" {
+			t.Setenv(key, value)
 		}
 	}
 }

@@ -43,8 +43,19 @@ func TestSmokeRedisStartScript(t *testing.T) {
 
 	tmp := t.TempDir()
 	conf := filepath.Join(tmp, "redis.conf")
-	data, err := os.ReadFile(filepath.Join(repoRoot, "redis.conf"))
-	testutil.AssertNoError(t, err, "reading redis config")
+	confCandidates := []string{
+		filepath.Join(repoRoot, "redis.conf"),
+		filepath.Join(repoRoot, "deploy", "configs", "redis.conf"),
+	}
+	var data []byte
+	for _, candidate := range confCandidates {
+		if b, readErr := os.ReadFile(candidate); readErr == nil {
+			logger.Metric("redis_conf_source", candidate, "path")
+			data = b
+			break
+		}
+	}
+	testutil.AssertTrue(t, len(data) > 0, "redis.conf not found in expected locations")
 	err = os.WriteFile(conf, data, 0o644)
 	testutil.AssertNoError(t, err, "writing redis config")
 

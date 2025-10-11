@@ -1,12 +1,179 @@
 ---
 title: "Copilot & AI Agent Instructions"
 summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-10-07
+updated: 2025-10-11
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
 
 Use this as a concise, project-specific cheat sheet. The canonical rules live in `AGENTS.md`.
+
+## Architecture (Essential Mental Model)
+
+**Service Topology**: Orchestrator (job routing) ← Workers (inference, 3 tiers: micro/small/big) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+
+**Warp-Core Pipeline** (50-80% token reduction):
+1. Embeddings → PCA compression (Y/Cb/Cr color-space analogy)
+2. Y-channel indexed via IVF-PQ or learned index (100× query speedup at >10k vectors)
+3. Residuals (Cb/Cr) stored as NV12 MP4 frames for GPU-accelerated decode
+4. Query: fast Y-search → residual refinement → PQ/AVQ/YCbCr three-stage ranking
+5. See `pkg/warpstore/store.go` (4000+ lines, core logic in `BuildWithOptions`)
+
+**Data Flow Critical Path**:
+```
+User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp/vLLM/SGLang)
+                ↓
+        Retriever (9001) → Warp-Core index → Context + Latent steering
+                ↓
+        Redis (6379) → Job queue, node registry, latent snapshots
+```
+
+**Multi-Backend Strategy** (Phase 2 active):
+- llama.cpp: Baseline, supports CPU/Vulkan/OpenCL (broadest GPU compatibility, 2-5× speedup)
+- vLLM: CUDA-only, 71% faster throughput (60 vs 35 TPS on RTX 4090)
+- SGLang: CUDA, 6.4× throughput for structured outputs (RadixAttention)
+- Selection: `pkg/backendselector` routes by energy mode, hardware availability, query complexity
+- Config: `deploy/config/backends.yaml.example`, env vars `ENABLE_BACKEND_SELECTOR`, `VLLM_*`, `SGLANG_*`
+
+## Critical Developer Workflows
+
+**Enduser Test Path (MANDATORY for validation)**:
+```bash
+# 1. Build everything (CLI + Docker images)
+./scripts/quickstart.sh --force-build --prebuild-all
+
+# 2. Launch interactive TUI
+./fluxibri up
+
+# 3. Select "Quick Up" from menu (auto-detects missing images, starts stack)
+
+# 4. Test inference
+./fluxibri ask "hello world"
+```
+
+**NEVER**:
+- Use `docker compose` directly (TUI manages orchestration)
+- Use `go build` for testing (quickstart.sh is canonical path)
+- Hardcode `TAG=latest` in `.env` (use git hash: `$(git rev-parse --short HEAD)`)
+
+**Build System Details**:
+- `./scripts/quickstart.sh` handles all dependencies: llama.cpp CMake build → CGO flags in `local_env/llama_env.sh` → Docker Bake with cache layers → Go binaries with `-tags llama`
+- CGO linker auto-fixes: `-lstdc++` (C++ stdlib), `-lgomp -fopenmp` (OpenMP) appended via `pkg/config/env.go` if missing from llama.pc
+- ARM builds: `LLAMA_ARM_BASELINE=armv8-a` (default), LTO disabled (upstream crash workaround)
+- Cross-compile: `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` or `./fluxibri install stack --platform`
+
+**Test Infrastructure**:
+- Fast tests: `make test-quick` (no CGO, unit tags, <1s enforcement with `ENFORCE_TIMING=1`)
+- Full tests: `make test` (CGO+llama, integration, requires quickstart build)
+- Precommit: `make precommit` (front-matter hook validates Markdown YAML, runs static checks)
+- Global fixtures: `TestMain` pattern for shared Redis/miniredis (6000× speedup example: `pkg/orchestrator/server_test.go`)
+- Isolation: `cleanRedisForTest(t, keys...)`, `t.TempDir()`, `t.Setenv()` (never `NO_DOTENV`)
+
+## Project-Specific Conventions
+
+**Configuration (MANDATORY Viper pattern)**:
+- Init: `config.LoadAll()` once in `main()` (loads `.env`, `.env.local`, `config.toml`, sets defaults)
+- Access: `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` (NEVER `os.Getenv()` for app config)
+- Hierarchy: ENV vars > `.env.local` > `config.toml` > `.env` > `viper.SetDefault()`
+- Helpers: `config.GetStringWithFallback()`, `config.MustGetString()`, `config.MakeJobs()`, `config.CMakeBuildParallelLevel()`
+- Tests: `viper.Reset()` + `t.Setenv()` for isolation
+- Ref: `docs/technical/guides/Config_Pattern_Comparison.md`
+
+**Markdown Documentation**:
+- Front matter required: `title`, `summary`, `updated` (YYYY-MM-DD format)
+- Exception: `docs/technical/reference/generated/**` (auto-generated, hook skips)
+- Hook: `check-front-matter` enforces during precommit
+- Example:
+  ```yaml
+  ---
+  title: "Feature Name"
+  summary: One-sentence purpose
+  updated: 2025-10-11
+  ---
+  ```
+
+**Changelog/Commit Discipline**:
+- Add `[Unreleased]` entry to `CHANGELOG.md` for all substantive changes
+- Group by New/Changed/Fixed, reference ticket IDs (e.g., `RET-03`, `ORC-10`)
+- Commit messages: scoped, imperative, include ticket ID
+- PR description: mention `AGENTS.md` to confirm you followed rules
+
+**Third-Party Code**:
+- NEVER modify `third_party/` directly (propose upstream patches)
+- llama.cpp updates: `./scripts/update_third_parties.sh --dependency llama.cpp` (auto-rollback on test failures)
+- Version tracking: `.third_party_versions.json`, update log: `logs/third_party_updates.log`
+
+## Integration Points
+
+**gRPC Service Communication**:
+- Orchestrator (9000), Retriever (9001), Workers (ephemeral ports registered in Redis)
+- TLS: self-signed certs auto-generated in `certs/` by quickstart, or `--insecure` for dev
+- Credentials helper: `pkg/grpcutil/credentials.go` (reused by API bridge, CLI, workers)
+- Health checks: `grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check`
+
+**Redis Backbone** (port 6379):
+- Job queue: `fluxibri:jobs:pending` (stream), `fluxibri:jobs:status:<id>` (hash)
+- Node registry: `fluxibri:nodes:<id>` (hash with heartbeat TTL, supported backends list)
+- Latent snapshots: `*.latent.json` metadata cached with checksums
+- Context cache: optional `fluxibri:warp:ctx` (prefix configurable via `WARP_CONTEXT_CACHE_PREFIX`)
+
+**Model/File Paths** (convention):
+- Models: `/models/` (mounted read-only in workers)
+- Embeddings: `/models/embeddings/all-MiniLM-L6-v2_quantized.onnx` (ONNX)
+- Warp index: `context_builder/*.warp.gob` (metadata), `*.warp.mp4` (residuals), `*.warp.raw` (optional exact vectors)
+- Latent steering: `/models/cot_steering_vector.bin` (loaded if present)
+
+**Web Research**:
+- SearxNG: port 8888 (compose service), env: `SEARXNG_ENDPOINT`, `WEB_RESEARCH_ENABLED=1`
+- Fallback chain: `WEB_RESEARCH_PROVIDER_PRIORITY=brave,searxng` (brave requires `BRAVE_API_KEY`)
+- Archive: `WEB_RESEARCH_ARCHIVE_BACKENDS=redis,warp`
+
+**Energy-Aware Scheduling**:
+- Modes: eco/balanced/performance (env: `ENERGY_MODE`, CLI: `./fluxibri energy mode eco`)
+- Honey Badger: `pkg/honeybadger` reads grid pricing signals (future: battery/solar integration)
+- GPU gating: `pkg/warpstore/energy` gates decode by mode + live telemetry (NVML/ROCm-SMI)
+
+## Debugging & Troubleshooting
+
+**Common Build Failures**:
+- `401 Unauthorized` on model download → verify `HF_TOKEN` in `.env`, run `huggingface-cli whoami`, re-login
+- CGO linker errors (`undefined reference to GOMP_*`, `operator new`) → rerun `./scripts/quickstart.sh --force-build` (auto-fixes missing `-lgomp`/`-lstdc++`)
+- `TAG` mismatch → check `curl http://localhost:5000/v2/<service>/tags/list` shows git hash, not "latest"
+- Missing `up` subcommand → rebuild CLI: `./scripts/quickstart.sh --build-only` (legacy `bin/` copies don't auto-update)
+
+**Health/Preflight**:
+- `make check-prereqs` (validates Go, Docker, llama.cpp build deps)
+- `./fluxibri up --preflight` (checks artefacts, writes logs to `logs/tui_preflight_*.log`)
+- `go run ./cmd/check_llama_env` (verifies CGO flags, pkg-config output)
+
+**Live Debugging**:
+- Logs: `./fluxibri up` TUI shows Monitor/Logs panel (or `docker logs compose-orchestrator-1`)
+- Metrics: Prometheus (port 9090, profile: monitoring), Grafana (port 3000)
+- Redis CLI: `docker exec -it compose-redis-1 redis-cli` (inspect `KEYS fluxibri:*`, `XLEN fluxibri:jobs:pending`)
+- gRPC introspection: `grpcurl -plaintext localhost:9000 list` (requires reflection, enabled in dev)
+
+## Key Directories
+
+- `cmd/`: 60+ binaries (orchestrator, retriever, workers, CLI, context_builder, tooling)
+- `pkg/`: Core libraries (warpstore, orchestrator, backends, config, latent, web)
+- `scripts/`: Quickstart, setup, tests (`scripts/quickstart/`, `scripts/bootstrap/`, `scripts/tests/`)
+- `deploy/compose/`: Docker Compose stack, .env templates, service configs
+- `third_party/llama.cpp/`: C++ inference backend (submodule, never modify directly)
+- `docs/`: Markdown docs (front-matter enforced, autogen exempt: `docs/technical/reference/generated/**`)
+
+**Critical Files**:
+- `pkg/warpstore/store.go`: 4000+ lines, Warp-Core index build/query logic
+- `pkg/orchestrator/server.go`: Job routing, worker cascade, energy-aware selection
+- `pkg/config/env.go`: Auto-fixes CGO linker flags, Viper initialization
+- `docker-bake.hcl`: Multi-stage build definitions, cache layers
+- `AGENTS.md`: Canonical rules (this file mirrors key points for in-editor agents)
+
+**Pointers**:
+- Run TUI quickly: `./fluxibri up --preflight --quick`
+- Check errors: `./fluxibri self-check`, `make check-prereqs`
+- Validate config: `go run ./cmd/config_helper make_jobs` (queries Viper from bash)
+
+If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.
 
 ### Architecture (big picture)
 - Modular Go services under `cmd/`: orchestrator, retriever, workers (micro/small/voice), API, chat TUI.

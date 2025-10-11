@@ -2484,6 +2484,17 @@ func runDevStack(debug, dry, autoDownload, buildImages, rebuildBinding bool) err
 	}
 	logBootBar("context ingest queued", 5, 6)
 
+	// Wait for Warp-Core index to be ready if CTX_STORE=warp
+	if strings.EqualFold(config.CTXStore(), "warp") && err == nil {
+		fmt.Fprintln(os.Stdout, "[quick-up] Waiting for Warp-Core index to be built...")
+		if waitErr := waitForWarpIndex(logPath, 120*time.Second); waitErr != nil {
+			fmt.Fprintf(os.Stderr, "[quick-up] ⚠️  Warp index build timeout: %v\n", waitErr)
+			fmt.Fprintln(os.Stderr, "[quick-up] Continuing anyway - retriever will fall back to RedisSearch")
+		} else {
+			fmt.Fprintln(os.Stdout, "[quick-up] ✅ Warp-Core index ready")
+		}
+	}
+
 	stubAdopted = true
 	runDevUp(debug, phiStubProc, phiStubPort)
 	return nil

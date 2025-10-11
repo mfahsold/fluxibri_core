@@ -159,6 +159,116 @@ qs_apply_arch_profile
 
 trap qs_cleanup_phi_stub EXIT
 
+qs_detect_gpu_vendor() {
+  if [[ -d /sys/class/kgsl/kgsl-3d0 ]]; then
+    printf 'adreno'
+    return 0
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    printf 'nvidia'
+    return 0
+  fi
+  if command -v rocm-smi >/dev/null 2>&1 || command -v amd-smi >/dev/null 2>&1; then
+    printf 'amd'
+    return 0
+  fi
+  if command -v lspci >/dev/null 2>&1; then
+    local info
+    info=$(lspci -nn | grep -Ei '3d|display|vga' || true)
+    if grep -qi nvidia <<<"$info"; then
+      printf 'nvidia'
+      return 0
+    fi
+    if grep -qiE 'amd|ati' <<<"$info"; then
+      printf 'amd'
+      return 0
+    fi
+    if grep -qiE 'qualcomm|adreno' <<<"$info"; then
+      printf 'adreno'
+      return 0
+    fi
+  fi
+  printf 'unknown'
+}
+
+qs_first_apt_pkg() {
+  local pattern="$1"
+  if ! command -v apt-cache >/dev/null 2>&1; then
+    return 1
+  fi
+  apt-cache --names-only search "$pattern" 2>/dev/null | awk 'NR==1 {print $1}'
+}
+
+qs_apt_install_pkg_if_available() {
+  local pkg="$1"
+  if [[ -z "$pkg" ]]; then
+    return 1
+  fi
+  if ! command -v apt-get >/dev/null 2>&1; then
+    return 1
+  fi
+  if ! apt-cache show "$pkg" >/dev/null 2>&1; then
+    return 1
+  fi
+  local -a sudo_prefix=()
+  if (( EUID != 0 )) && command -v sudo >/dev/null 2>&1; then
+    sudo_prefix=(sudo)
+  fi
+  if "${sudo_prefix[@]}" apt-get install -y "$pkg"; then
+    return 0
+  fi
+  return 1
+}
+
+qs_ensure_gpu_telemetry_tools() {
+  local vendor
+  vendor="$(qs_detect_gpu_vendor)"
+  case "$vendor" in
+    adreno)
+      flux_log_info "GPU telemetry: using KGSL sysfs for Adreno (no packages required)"
+      ;;
+    nvidia)
+      if command -v nvidia-smi >/dev/null 2>&1; then
+        flux_log_info "GPU telemetry: nvidia-smi present"
+        return 0
+      fi
+      if (( with_install )); then
+        local pkg=""
+        pkg=$(qs_first_apt_pkg '^nvidia-utils-[0-9]+$')
+        if [[ -z "$pkg" ]]; then
+          pkg=$(qs_first_apt_pkg '^nvidia-utils$')
+        fi
+        if [[ -n "$pkg" ]] && qs_apt_install_pkg_if_available "$pkg"; then
+          flux_log_info "Installed ${pkg} for NVIDIA telemetry"
+          return 0
+        fi
+      fi
+      flux_log_warn "nvidia-smi unavailable; install NVIDIA driver utilities to enable energy telemetry"
+      ;;
+    amd)
+      if command -v rocm-smi >/dev/null 2>&1 || command -v amd-smi >/dev/null 2>&1; then
+        flux_log_info "GPU telemetry: AMD SMI available"
+        return 0
+      fi
+      if (( with_install )); then
+        local pkg=""
+        pkg=$(qs_first_apt_pkg '^rocm-smi$')
+        if [[ -z "$pkg" ]]; then
+          pkg=$(qs_first_apt_pkg '^amd-smi$')
+        fi
+        if [[ -n "$pkg" ]] && qs_apt_install_pkg_if_available "$pkg"; then
+          flux_log_info "Installed ${pkg} for AMD telemetry"
+          return 0
+        fi
+      fi
+      flux_log_warn "AMD telemetry tools not found; install rocm-smi/amd-smi manually for energy metrics"
+      ;;
+    *)
+      flux_log_info "GPU telemetry: no dedicated GPU detected (vendor=${vendor})"
+      ;;
+  esac
+}
+
 # Optional thin-delegation mode: doctor -> devcontainer or Makefile tasks
 # Default: auto-delegate when a sane task runner exists (devcontainer or make)
 # unless explicitly disabled via QUICKSTART_NO_DELEGATE=1 or --no-delegate.
@@ -726,6 +836,8 @@ ensure_llama_submodule() {
 if (( with_install )); then
   "$bootstrap_dir/install_system_prereqs.sh"
 fi
+
+qs_ensure_gpu_telemetry_tools
 
 ensure_llama_submodule
 

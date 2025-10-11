@@ -43,8 +43,23 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/query"
 	"github.com/spf13/viper"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 )
+
+var (
+	// warpDuplicateCandidateTotal is a Prometheus counter for duplicate vectors detected.
+	warpDuplicateCandidateTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "warp_duplicate_candidate_total",
+		Help: "Total number of duplicate vector candidates detected during ingest.",
+	})
+)
+
+func init() {
+	// It's a good practice to register Prometheus metrics in an init function.
+	// Use MustRegister to panic on registration errors, which are programming mistakes.
+	prometheus.MustRegister(warpDuplicateCandidateTotal)
+}
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
 type Store struct {
@@ -81,25 +96,10 @@ type Store struct {
 	avqScale []float32    // Per-dimension scale: 1/√variance (D float32)
 	avqMu    sync.RWMutex // Protects avqCodes, avqMean, avqScale from concurrent access
 
-	cbcrLocal     [][2]float32
-	cbcrQuant     []byte
-	cacheMu       sync.RWMutex
-	cbcrCache     *cache.CbCrCache // OPT-03: LRU bounded cache (18× memory reduction)
-	residualMeta  residualVideoMeta
-	residualCodec string
-
-	ivfIndex                *ivf.IVFIndex // Full-vector IVF for fast k-NN
-	refineThreshold         float32
-	tauAlpha                float32
-	candMu                  sync.RWMutex
-	updateMu                sync.Mutex
-	lastCandidates          []contexttree.Candidate
-	lastBounds              []CandidateBound
-	lastYDistances          []float32
-	lastTau                 float32
-	candidateInflate        int
-	tauAdaptive             bool
-	tauFloor                float32
+	cbcrLocal               [][2]float32
+	cbcrQuant               []byte
+	cacheMu                 sync.RWMutex
+	cbcrCache               *cache.CbCrCache // OPT-03: LRU bounded cache (18× memory reduction)
 	tauScale                float32
 	energyProfile           atomic.Value // stores energy.Profile
 	energySignals           atomic.Value // stores energy.Signals
@@ -134,6 +134,26 @@ type Store struct {
 	pcaRebuildInFlight bool
 	nvjpegFused        bool
 
+	// Refinement and indexing state
+	refineThreshold  float32
+	candidateInflate int
+	tauFloor         float32
+	tauAlpha         float32
+	tauAdaptive      bool
+	lastTau          float32
+	ivfIndex         *ivf.IVFIndex
+	residualMeta     residualVideoMeta
+	residualCodec    string
+
+	// Candidate tracking state
+	candMu         sync.RWMutex
+	lastCandidates []contexttree.Candidate
+	lastBounds     []CandidateBound
+	lastYDistances []float32
+
+	// Update synchronization
+	updateMu sync.Mutex
+
 	// Phase 3: Modular components
 	compressor        *compress.PCACompressor
 	yIndexModule      index.YIndex
@@ -150,6 +170,9 @@ type Store struct {
 	tree *contexttree.HierarchicalContext
 
 	strategies *refinementStrategies
+
+	// Phase 1.1: Duplicate detection via LSH fingerprinting
+	duplicateDetector *DuplicateDetector
 }
 
 // SearchHints provide per-query overrides for ANN search parameters.
@@ -1207,6 +1230,23 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 
 	// OPT-06: Apply centralized configuration (Phase 1.3)
 	store.cfg = storeCfg
+
+	// Phase 1.1: Initialize duplicate detector for LSH-based deduplication
+	dims := len(embeds[0])
+	detector, err := NewDuplicateDetector(dims)
+	if err != nil {
+		return nil, fmt.Errorf("warpstore: duplicate detector init failed: %w", err)
+	}
+	store.duplicateDetector = detector
+	duplicateCount := store.duplicateDetector.BatchAdd(embeds)
+	if duplicateCount > 0 {
+		warpDuplicateCandidateTotal.Add(float64(duplicateCount))
+		logging.Logger.Sugar().Infow("warpstore: duplicate vectors detected during build",
+			"total_vectors", len(embeds),
+			"duplicates", duplicateCount,
+			"unique_ratio", float64(len(embeds)-duplicateCount)/float64(len(embeds)))
+	}
+
 	store.candidateInflate = storeCfg.CandidateMultiplier
 	store.tauFloor = float32(storeCfg.TauFloor)
 	store.tauScale = float32(storeCfg.TauScale)
@@ -3196,6 +3236,16 @@ func (s *Store) AddEmbedding(vec []float32, metadata string) (int, error) {
 	if len(vec) == 0 {
 		return -1, fmt.Errorf("warpstore: empty embedding")
 	}
+
+	// Phase 1.1: Check for duplicate vectors before adding
+	if s.duplicateDetector != nil {
+		isDuplicate := s.duplicateDetector.AddAndCheck(vec)
+		if isDuplicate {
+			warpDuplicateCandidateTotal.Inc()
+			return -1, fmt.Errorf("warpstore: duplicate vector detected (LSH fingerprint collision)")
+		}
+	}
+
 	if s.memvidUsed {
 		return -1, fmt.Errorf("warpstore: dynamic updates require memvid disabled")
 	}

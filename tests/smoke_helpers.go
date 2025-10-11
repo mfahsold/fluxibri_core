@@ -192,7 +192,19 @@ func ensureTestWorker(addr, name, queue string) error {
 	defer cancel()
 	ip := fakeIPFor(name)
 	mac := fakeMACFor(name)
-	if _, err := nrClient.RegisterNode(ctx, &pb.RegisterNodeRequest{Name: name, Ip: ip, Mac: mac, Backends: []string{"llama"}}); err != nil {
+	tier := strings.ToLower(strings.TrimSpace(queue))
+	if strings.HasPrefix(tier, "jobs.") {
+		tier = strings.TrimPrefix(tier, "jobs.")
+	}
+	if idx := strings.LastIndex(tier, "."); idx != -1 {
+		tier = tier[idx+1:]
+	}
+	if tier == "" {
+		if cut := strings.LastIndex(name, "_"); cut != -1 && cut+1 < len(name) {
+			tier = strings.ToLower(name[cut+1:])
+		}
+	}
+	if _, err := nrClient.RegisterNode(ctx, &pb.RegisterNodeRequest{Name: name, Ip: ip, Mac: mac, Tier: tier, Backends: []string{"llama"}}); err != nil {
 		return err
 	}
 	info := &pb.HardwareInfo{Cores: 4, MemoryGb: 8, HasGpu: false}

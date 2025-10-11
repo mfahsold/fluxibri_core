@@ -1,59 +1,59 @@
-PROTOKOLL: Quartalsbesprechung Q3/2024
-Datum: 15. September 2024, 14:00 Uhr
-Ort: Besprechungsraum, Erfurter Kreuz 23
-Teilnehmer: M. Schmidt (GF), K. Müller (Disposition), T. Wagner (Lagerleitung), S. Fischer (Controlling)
+MINUTES: Q3/2024 Quarterly Meeting
+Date: September 15, 2024, 14:00
+Location: Meeting room, Erfurter Kreuz 23
+Participants: M. Schmidt (CEO), K. Müller (Dispatch), T. Wagner (Warehouse Manager), S. Fischer (Controlling)
 
-TOP 1: Geschäftsentwicklung Q3/2024
-------------------------------------
-- Umsatz Q3: 2,1 Mio. EUR (+8% ggü. Vorjahr)
-- Auslastung Fuhrpark: durchschnittlich 87%
-- Probleme: Fahrermangel führt zu Ablehnung von Aufträgen
-- Maßnahme: Rekrutierungskampagne gestartet, 3 neue Fahrer ab Oktober
+TOP 1: Business Development Q3/2024
+-----------------------------------
+- Q3 Revenue: 2.1 million EUR (+8% vs. previous year)
+- Fleet utilization: average 87%
+- Issues: Driver shortage leads to rejection of orders
+- Measure: Recruitment campaign launched, 3 new drivers starting October
 
-TOP 2: Neue Großkunden
+TOP 2: New Major Customers
+--------------------------
+- AutoTeile Schneider GmbH (Leipzig): Contract from 10/01/2024
+  * Daily delivery to 12 branches in Thuringia/Saxony
+  * Volume: approx. 15,000 EUR/Month
+  * Responsible: K. Müller (Dispatch)
+
+- MedSupply AG (Pharmaceutical wholesale): GDP-compliant transports
+  * Temperature-controlled deliveries
+  * Pilot phase November-December 2024
+  * Potential: 8,000-10,000 EUR/Month
+
+TOP 3: Fleet Renewal
+--------------------
+- 2 trucks (license plates EF-TL 234, EF-TL 567) reach end of service life end of 2024
+- Decision: Replacement with 2x Mercedes Actros Euro 6e (electric axle)
+- Budget: 280,000 EUR net
+- Financing: Leasing over 5 years, KfW funding applied for
+- Delivery date tentatively March 2025
+
+TOP 4: IT Modernization
 -----------------------
-- AutoTeile Schneider GmbH (Leipzig): Vertrag ab 01.10.2024
-  * Tägliche Belieferung von 12 Filialen in Thüringen/Sachsen
-  * Volumen: ca. 15.000 EUR/Monat
-  * Verantwortlich: K. Müller (Disposition)
-
-- MedSupply AG (Pharmagroßhandel): GDP-konforme Transporte
-  * Temperaturgeführte Lieferungen
-  * Pilotphase November-Dezember 2024
-  * Potenzial: 8.000-10.000 EUR/Monat
-
-TOP 3: Fuhrpark-Erneuerung
----------------------------
-- 2 LKW (Kennzeichen EF-TL 234, EF-TL 567) erreichen Ende 2024 Laufzeitende
-- Entscheidung: Ersatz durch 2x Mercedes Actros Euro 6e (elektrische Achse)
-- Budget: 280.000 EUR netto
-- Finanzierung: Leasing über 5 Jahre, KfW-Förderung beantragt
-- Liefertermin voraussichtlich März 2025
-
-TOP 4: IT-Modernisierung
--------------------------
-- Aktuelles TMS (Transport Management System) veraltet
-- Evaluierung läuft: Angebote von 3 Anbietern eingeholt
-  * CargoSoft Pro (favorisiert)
+- Current TMS (Transport Management System) outdated
+- Evaluation in progress: Offers from 3 providers obtained
+  * CargoSoft Pro (preferred)
   * LogiFlow Enterprise
   * TransManager Cloud
-- Entscheidung bis Ende Oktober
-- Implementierung geplant Q1/2025
+- Decision by end of October
+- Implementation planned Q1/2025
 
-TOP 5: Personalentwicklung
----------------------------
-- Mitarbeiterzufriedenheit: letzte Umfrage 7,2/10 Punkte
-- Kritikpunkte: Schichtplanung, Kommunikation
-- Maßnahmen:
-  * Digitale Schichtplanung-App ab November
-  * Monatliche Team-Meetings pro Abteilung
-  * Weihnachtsfeier am 14.12.2024 (Budget: 3.000 EUR)
+TOP 5: Staff Development
+------------------------
+- Employee satisfaction: last survey 7.2/10 points
+- Criticism: Shift planning, communication
+- Measures:
+  * Digital shift planning app starting November
+  * Monthly team meetings per department
+  * Christmas party on 12/14/2024 (Budget: 3,000 EUR)
 
-TOP 6: Verschiedenes
+TOP 6: Miscellaneous
 --------------------
-- Lagerhalle: Dachsanierung im Oktober (10.000 EUR)
-- Brandschutzübung am 25.09.2024, 10:00 Uhr (Teilnahme Pflicht)
-- Nächstes Quartalstreffen: 15.12.2024, 14:00 Uhr
+- Warehouse: Roof renovation in October (10,000 EUR)
+- Fire safety drill on 09/25/2024, 10:00 (Mandatory participation)
+- Next quarterly meeting: 12/15/2024, 14:00
 
-Protokollführung: S. Fischer
-Nächste Schritte wurden an verantwortliche Personen verteilt.
+Minutes taken by: S. Fischer
+Next steps distributed to responsible persons.

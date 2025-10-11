@@ -92,6 +92,56 @@ type LatentPanel struct {
 	Version   int         // Increment on update (for optimistic concurrency)
 }
 
+// Snapshot summarises the panel into a canonical PanelSnapshot for persistence
+// or downstream latent reasoning. The snapshot uses the centroid of the panel
+// as representative vector and attaches per-dimension mean/stddev statistics.
+func (p *LatentPanel) Snapshot(opts PanelSnapshotOptions) (*PanelSnapshot, error) {
+	if len(p.Vectors) == 0 {
+		return nil, ErrEmptyPanel
+	}
+	centroid := p.Summarize(1)
+	if len(centroid) == 0 || len(centroid[0]) == 0 {
+		return nil, fmt.Errorf("panel centroid empty")
+	}
+	mean, stddev := p.statistics()
+	opts.Mean = mean
+	opts.StdDev = stddev
+	return NewPanelSnapshot(centroid[0], opts)
+}
+
+// statistics computes mean and unbiased standard deviation per dimension.
+func (p *LatentPanel) statistics() ([]float32, []float32) {
+	if len(p.Vectors) == 0 {
+		return nil, nil
+	}
+	dim := p.VectorDim
+	mean := make([]float32, dim)
+	for _, vec := range p.Vectors {
+		for i, v := range vec {
+			mean[i] += v
+		}
+	}
+	inv := float32(1.0 / float64(len(p.Vectors)))
+	for i := range mean {
+		mean[i] *= inv
+	}
+	if len(p.Vectors) == 1 {
+		return mean, make([]float32, dim)
+	}
+	variance := make([]float32, dim)
+	for _, vec := range p.Vectors {
+		for i, v := range vec {
+			diff := v - mean[i]
+			variance[i] += diff * diff
+		}
+	}
+	factor := float32(1.0 / float64(len(p.Vectors)-1))
+	for i := range variance {
+		variance[i] = float32(math.Sqrt(float64(variance[i] * factor)))
+	}
+	return mean, variance
+}
+
 // NewLatentPanel creates a new panel with the specified capacity and vector dimension.
 // Capacity is typically 64 (Coconut paper uses 32-64), vector dimension 256-512.
 // Panics if capacity or vectorDim are invalid (<1 or >1024).

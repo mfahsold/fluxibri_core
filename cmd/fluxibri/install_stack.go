@@ -1079,6 +1079,21 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			}
 			if logPath, err := startContextBuilderAsync(seedEnv, "-redis"); err == nil {
 				logger.Printf("[up] Context ingest running in background (logs: %s)\n", logPath)
+
+				// Wait for Warp-Core index to be ready if CTX_STORE=warp
+				if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp") {
+					if verbose {
+						logger.Println("[up] Waiting for Warp-Core index to be built...")
+					}
+					if waitErr := waitForWarpIndex(logPath, 120*time.Second); waitErr != nil {
+						logger.Printf("[up] ⚠️  Warp index build timeout: %v\n", waitErr)
+						logger.Println("[up] Continuing anyway - retriever will fall back to RedisSearch")
+					} else {
+						if verbose {
+							logger.Println("[up] ✅ Warp-Core index ready")
+						}
+					}
+				}
 			} else if errors.Is(err, errContextIngestRunning) {
 				logger.Println("[up] Context ingest already in progress; skipping")
 			} else {
