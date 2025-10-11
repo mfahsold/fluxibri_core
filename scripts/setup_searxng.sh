@@ -14,9 +14,9 @@ echo "=== Setting up local SearxNG instance ==="
 echo ""
 
 # Create network if it doesn't exist
-if ! docker network inspect fluxibri_network >/dev/null 2>&1; then
-    echo "Creating fluxibri_network..."
-    docker network create fluxibri_network
+if ! docker network inspect fluxibri_net >/dev/null 2>&1; then
+    echo "Creating fluxibri_net..."
+    docker network create fluxibri_net
 fi
 
 # Start SearxNG

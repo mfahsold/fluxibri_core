@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -130,10 +131,81 @@ func (s *Server) executeWorkerCascade(
 	attempts := 0
 	escalated := false
 	var escalationReason string
+	var bestResult *CascadeResult
+	bestTierRank := -1
+	var bestThreshold float64
+
+	const bestEpsilon = 1e-5
+
+	updateBest := func(candidate *CascadeResult, threshold float64) {
+		if candidate == nil {
+			return
+		}
+		rank := tierRank(candidate.WorkerTier)
+		if bestResult == nil || candidate.Confidence > bestResult.Confidence+bestEpsilon || (math.Abs(candidate.Confidence-bestResult.Confidence) <= bestEpsilon && rank > bestTierRank) {
+			copyResult := *candidate
+			bestResult = &copyResult
+			bestTierRank = rank
+			if threshold > 0 {
+				bestThreshold = threshold
+			} else {
+				bestThreshold = 0
+			}
+		}
+	}
+
+	finalizeWithBest := func(reason string) (*CascadeResult, error) {
+		if bestResult == nil {
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+			return nil, status.Error(codes.ResourceExhausted, fmt.Sprintf("no active workers available for tier %s", currentTier))
+		}
+		bestCopy := *bestResult
+		bestCopy.Escalated = true
+		bestCopy.EscalationReason = reason
+		if attempts > 0 {
+			bestCopy.Attempts = attempts - 1
+			if bestCopy.Attempts <= 0 {
+				bestCopy.Attempts = 1
+			}
+		}
+		bestCopy.TotalLatency = time.Since(startTime)
+		threshold := confidenceThreshold
+		if bestThreshold > 0 {
+			threshold = bestThreshold
+		}
+
+		logging.Logger.Sugar().Warnw("🚨 Big tier unavailable, returning best effort result",
+			"job_id", jobID,
+			"fallback_tier", bestCopy.WorkerTier,
+			"confidence", bestCopy.Confidence,
+			"original_threshold", threshold,
+			"reason", reason,
+			"attempts", bestCopy.Attempts,
+			"total_latency_ms", bestCopy.TotalLatency.Milliseconds(),
+		)
+
+		s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
+			"final_tier":         bestCopy.WorkerTier,
+			"attempts":           bestCopy.Attempts,
+			"escalated":          true,
+			"total_latency_ms":   bestCopy.TotalLatency.Milliseconds(),
+			"final_confidence":   bestCopy.Confidence,
+			"answer_length":      len(bestCopy.AnswerText),
+			"confidence_surplus": bestCopy.Confidence - threshold,
+			"fallback_reason":    reason,
+		})
+
+		metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(bestCopy.WorkerTier)).Inc()
+		return &bestCopy, nil
+	}
 
 	for {
 		attempts++
 		metrics.CascadeAttemptsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+
+		if currentTier == "big" && !s.hasActiveWorkerTier("big") {
+			return finalizeWithBest("big_tier_unavailable")
+		}
 
 		// Build job for current tier
 		j := job{
@@ -162,6 +234,16 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Select worker node for current tier
 		node := s.SelectWorker(currentTier, backend)
+
+		if currentTier == "big" {
+			nodeTier := s.nodeTier(node)
+			if nodeTier == "" && !s.hasActiveWorkerTier("big") {
+				return finalizeWithBest("big_tier_unavailable")
+			}
+			if nodeTier != "" && nodeTier != "big" {
+				return finalizeWithBest("scheduler_fallback_" + nodeTier)
+			}
+		}
 
 		logging.Logger.Sugar().Infow("📤 Enqueuing to worker tier",
 			"tier", currentTier,
@@ -286,6 +368,16 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"generation_ms", result.GenerationMS,
 		)
 
+		currentResult := &CascadeResult{
+			AnswerText:       result.Output,
+			Confidence:       confidence,
+			WorkerTier:       currentTier,
+			Escalated:        escalated,
+			EscalationReason: escalationReason,
+			Attempts:         attempts,
+			TotalLatency:     time.Since(startTime),
+		}
+
 		// Determine decision and publish confidence event
 		decision := "escalate"
 		if confidence >= confidenceThreshold || currentTier == "big" {
@@ -300,17 +392,15 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
-			// Log final cascade completion with comprehensive metrics
 			logging.Logger.Sugar().Infow("🏁 WORKER CASCADE COMPLETE",
 				"job_id", jobID,
 				"final_tier", currentTier,
 				"attempts", attempts,
 				"escalated", escalated,
-				"total_latency_ms", time.Since(startTime).Milliseconds(),
+				"total_latency_ms", currentResult.TotalLatency.Milliseconds(),
 				"final_confidence", confidence,
 				"answer_length", len(result.Output),
 				"confidence_surplus", confidence-confidenceThreshold,
-				// Token generation metrics
 				"prompt_tokens", result.PromptTokens,
 				"completion_tokens", result.CompletionTokens,
 				"total_tokens", result.TotalTokens,
@@ -318,28 +408,18 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 				"generation_ms", result.GenerationMS,
 			)
 
-			// Publish cascade complete event for HUD
 			s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
 				"final_tier":         currentTier,
 				"attempts":           attempts,
 				"escalated":          escalated,
-				"total_latency_ms":   time.Since(startTime).Milliseconds(),
+				"total_latency_ms":   currentResult.TotalLatency.Milliseconds(),
 				"final_confidence":   confidence,
 				"answer_length":      len(result.Output),
 				"confidence_surplus": confidence - confidenceThreshold,
 			})
 
-			// Success! Return result
 			metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return &CascadeResult{
-				AnswerText:       result.Output,
-				Confidence:       confidence,
-				WorkerTier:       currentTier,
-				Escalated:        escalated,
-				EscalationReason: escalationReason,
-				Attempts:         attempts,
-				TotalLatency:     time.Since(startTime),
-			}, nil
+			return currentResult, nil
 		}
 
 		// Low confidence: escalate to next tier
@@ -355,6 +435,8 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		)
 
 		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
+		currentResult.EscalationReason = escalationReason
+		updateBest(currentResult, confidenceThreshold)
 		partialContext = result.Output // Preserve for context
 		nextTier := s.escalateTier(currentTier)
 		metrics.CascadeEscalationsTotal.WithLabelValues(
@@ -497,6 +579,52 @@ func estimateCascadeDuration(complexity QueryComplexity) int {
 	default:
 		return 210
 	}
+}
+
+func tierRank(tier string) int {
+	switch strings.ToLower(strings.TrimSpace(tier)) {
+	case "micro":
+		return 0
+	case "small":
+		return 1
+	case "big":
+		return 2
+	default:
+		return -1
+	}
+}
+
+func (s *Server) hasActiveWorkerTier(tier string) bool {
+	if s.Registry == nil {
+		return false
+	}
+	normalized := strings.ToLower(strings.TrimSpace(tier))
+	entries := s.Registry.ActiveSince(time.Minute)
+	for _, entry := range entries {
+		if strings.ToLower(strings.TrimSpace(entry.Tier)) == normalized {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) nodeTier(name string) string {
+	if s.Registry == nil || name == "" {
+		return ""
+	}
+	normalizedName := strings.ToLower(strings.TrimSpace(name))
+	entries := s.Registry.ActiveSince(time.Minute)
+	for _, entry := range entries {
+		if strings.ToLower(strings.TrimSpace(entry.Name)) == normalizedName {
+			return strings.ToLower(strings.TrimSpace(entry.Tier))
+		}
+	}
+	for _, entry := range s.Registry.List() {
+		if strings.ToLower(strings.TrimSpace(entry.Name)) == normalizedName {
+			return strings.ToLower(strings.TrimSpace(entry.Tier))
+		}
+	}
+	return ""
 }
 
 // truncateString safely truncates string to maxLen with ellipsis

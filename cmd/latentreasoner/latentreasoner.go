@@ -36,6 +36,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -659,7 +660,8 @@ func main() {
 	}
 
 	// Initialize logging
-	if err := logging.InitWithFileFormat("info", "logs/latentreasoner.log", "json"); err != nil {
+	logPath := filepath.Join("/app", "logs", "latentreasoner.log")
+	if err := logging.InitWithFileFormat("info", logPath, "json"); err != nil {
 		log.Fatalf("Logger initialization failed: %v", err)
 	}
 
