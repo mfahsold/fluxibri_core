@@ -17,6 +17,10 @@ if [[ ! -x ./fluxibri ]]; then
   flux_die "fluxibri binary missing. Run quickstart build phase with CLI enabled first."
 fi
 
+if ! ./fluxibri down; then
+  flux_log_warn "fluxibri down reported issues; continuing"
+fi
+
 ./fluxibri up "$@"
 
 qs_phase_complete "$phase_id" "$phase_label"

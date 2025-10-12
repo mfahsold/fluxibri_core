@@ -33,7 +33,9 @@ services:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     environment:
       # Override for inter-container communication (use service names)
-      RETRIEVER_ADDR: retriever:9001
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+      RETRIEVER_ADDR: "retriever:9001"
     depends_on:
       redis:
         condition: service_healthy
@@ -74,15 +76,22 @@ services:
   worker_micro:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
+    command: ["/usr/local/bin/worker_micro", "--insecure"]
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Use llama.cpp with Vulkan/OpenCL GPU acceleration
+      # Disable TLS for development (override .env.local settings)
+      GRPC_CERT_FILE: ""
+      GRPC_KEY_FILE: ""
+      GRPC_CA_FILE: ""
+      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "2048"
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # TinyLlama 1.1B: Fast inference for simple queries
       MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
@@ -98,15 +107,21 @@ services:
   worker_small:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
+    command: ["/usr/local/bin/worker_small", "--insecure"]
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Use llama.cpp with Vulkan/OpenCL GPU acceleration
+      # Disable TLS for development (override .env.local settings)
+      GRPC_CERT_FILE: ""
+      GRPC_KEY_FILE: ""
+      GRPC_CA_FILE: ""
+  # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "2048"
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      GGML_ATTACH_OPENCL: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Phi-3.5 Mini 3.8B: Better quality for complex queries
       SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
@@ -131,7 +146,8 @@ services:
       ORCHESTRATOR_GRPC_PORT: "9000"
       # Use llama.cpp with Vulkan/OpenCL GPU acceleration
       FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "2048"
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      GGML_ATTACH_OPENCL: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Mistral 7B: High quality for complex reasoning tasks
       BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
