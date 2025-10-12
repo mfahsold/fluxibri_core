@@ -77,9 +77,15 @@ services:
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
+      # Override for inter-container communication
+      ORCHESTRATOR_HOST: "orchestrator"
+      ORCHESTRATOR_GRPC_PORT: "9000"
       # Use llama.cpp with Vulkan/OpenCL GPU acceleration
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "2048"
+      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
+      # TinyLlama 1.1B: Fast inference for simple queries
+      MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -95,9 +101,15 @@ services:
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
+      # Override for inter-container communication
+      ORCHESTRATOR_HOST: "orchestrator"
+      ORCHESTRATOR_GRPC_PORT: "9000"
       # Use llama.cpp with Vulkan/OpenCL GPU acceleration
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "2048"
+      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
+      # Phi-3.5 Mini 3.8B: Better quality for complex queries
+      SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -114,9 +126,15 @@ services:
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.3"
+      # Override for inter-container communication
+      ORCHESTRATOR_HOST: "orchestrator"
+      ORCHESTRATOR_GRPC_PORT: "9000"
       # Use llama.cpp with Vulkan/OpenCL GPU acceleration
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "2048"
+      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
+      # Mistral 7B: High quality for complex reasoning tasks
+      BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy
