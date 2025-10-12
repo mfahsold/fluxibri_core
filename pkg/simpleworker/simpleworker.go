@@ -81,16 +81,17 @@ var jobTimeoutUnit = time.Second
 
 // Options configures a simple llama worker.
 type Options struct {
-	Name         string
-	ModelEnv     string
-	AltModelEnv  string
-	QueueEnv     string
-	DefaultQueue string
-	Creds        credentials.TransportCredentials
-	Tier         string
-	Models       []string
-	WarmCache    bool
-	Backends     []string
+	Name            string
+	ModelEnv        string
+	AltModelEnv     string
+	QueueEnv        string
+	DefaultQueue    string
+	Creds           credentials.TransportCredentials
+	Tier            string
+	Models          []string
+	WarmCache       bool
+	Backends        []string
+	EnableStreaming bool
 }
 
 type nodeMetadata struct {
@@ -101,18 +102,19 @@ type nodeMetadata struct {
 }
 
 type config struct {
-	redisAddr     string
-	redisDB       int
-	modelPath     string
-	threads       int
-	consumer      string
-	queue         string
-	llamaEndpoint string
-	maxRetries    int
-	deadStream    string
-	stopSeqs      []string
-	claimMinIdle  time.Duration
-	tier          string
+	redisAddr        string
+	redisDB          int
+	modelPath        string
+	threads          int
+	consumer         string
+	queue            string
+	llamaEndpoint    string
+	maxRetries       int
+	deadStream       string
+	stopSeqs         []string
+	claimMinIdle     time.Duration
+	tier             string
+	streamingEnabled bool
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -201,19 +203,28 @@ func loadConfig(opt Options) config {
 			minIdle = time.Duration(n) * time.Millisecond
 		}
 	}
+	streamingEnabled := opt.EnableStreaming
+	if raw := strings.TrimSpace(viper.GetString("WORKER_ENABLE_STREAMING")); raw != "" {
+		if val, err := strconv.ParseBool(raw); err == nil {
+			streamingEnabled = val
+		} else {
+			logging.Logger.Sugar().Warnw("invalid WORKER_ENABLE_STREAMING value", "value", raw, "error", err)
+		}
+	}
 	return config{
-		redisAddr:     host + ":" + port,
-		redisDB:       db,
-		modelPath:     path,
-		threads:       threads,
-		consumer:      consumer,
-		queue:         queue,
-		llamaEndpoint: endpoint,
-		maxRetries:    cfgpkg.WorkerMaxRetries(),
-		deadStream:    cfgpkg.JobDeadLetterStream(),
-		stopSeqs:      cfgpkg.StreamStopSequences(),
-		claimMinIdle:  minIdle,
-		tier:          strings.TrimSpace(opt.Tier),
+		redisAddr:        host + ":" + port,
+		redisDB:          db,
+		modelPath:        path,
+		threads:          threads,
+		consumer:         consumer,
+		queue:            queue,
+		llamaEndpoint:    endpoint,
+		maxRetries:       cfgpkg.WorkerMaxRetries(),
+		deadStream:       cfgpkg.JobDeadLetterStream(),
+		stopSeqs:         cfgpkg.StreamStopSequences(),
+		claimMinIdle:     minIdle,
+		tier:             strings.TrimSpace(opt.Tier),
+		streamingEnabled: streamingEnabled,
 	}
 }
 
@@ -351,8 +362,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	lastProgressLog := start
 	lastProgressTokens := 0
 	var emittedTokens int
+	streamingEnabled := cfg.streamingEnabled
 	flush := func() {
-		if pubBuf.Len() == 0 {
+		if !streamingEnabled || pubBuf.Len() == 0 {
 			return
 		}
 		s := pubBuf.String()
@@ -383,10 +395,12 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			)
 		}
 		builder.WriteString(text)
-		pubBuf.WriteString(text)
-		if needsImmediateFlush(text) || pubBuf.Len() >= flushChars || time.Since(lastFlush) >= flushInterval {
-			flush()
-			lastFlush = time.Now()
+		if streamingEnabled {
+			pubBuf.WriteString(text)
+			if needsImmediateFlush(text) || pubBuf.Len() >= flushChars || time.Since(lastFlush) >= flushInterval {
+				flush()
+				lastFlush = time.Now()
+			}
 		}
 	}
 	opts := llmservice.GenerateOptions{

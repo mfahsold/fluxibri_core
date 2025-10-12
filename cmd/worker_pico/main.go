@@ -670,6 +670,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
+	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
 	flag.Parse()
 	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
@@ -735,14 +736,15 @@ func RunE() error {
 	latentOps = NewLatentOperations(panelStore, warpClient, embedClient)
 
 	opt := simpleworker.Options{
-		Name:         workerName(),
-		ModelEnv:     "LATENT_MODEL_PATH", // Use latent model path for pico tier
-		AltModelEnv:  "",
-		QueueEnv:     "JOB_QUEUE_PICO",
-		DefaultQueue: "jobs.pico",
-		Creds:        creds,
-		Tier:         "pico",
-		Models:       []string{},
+		Name:            workerName(),
+		ModelEnv:        "LATENT_MODEL_PATH", // Use latent model path for pico tier
+		AltModelEnv:     "",
+		QueueEnv:        "JOB_QUEUE_PICO",
+		DefaultQueue:    "jobs.pico",
+		Creds:           creds,
+		Tier:            "pico",
+		Models:          []string{},
+		EnableStreaming: *enableStreaming,
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

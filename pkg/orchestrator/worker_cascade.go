@@ -106,19 +106,6 @@ func (s *Server) executeWorkerCascade(
 		metrics.CascadeLatentConfidence.WithLabelValues(normalizeTier(currentTier)).Observe(hints.LatentConfidence)
 	}
 
-	// Announce job to client HUD (if clientID present)
-	if clientID != "" {
-		announcePayload := map[string]any{
-			"job_id": jobID,
-			"queue":  currentTier,
-			"node":   backend,
-		}
-		payloadBytes, _ := json.Marshal(announcePayload)
-		if err := s.RDB.Publish(ctx, "status-announce:"+clientID, string(payloadBytes)).Err(); err != nil {
-			logging.Logger.Sugar().Warnw("failed to publish job announce", "client_id", clientID, "error", err)
-		}
-	}
-
 	// Publish cascade start event for HUD
 	s.publishStatus(ctx, jobID, "CASCADE_START", map[string]any{
 		"complexity":           complexity.String(),
@@ -208,8 +195,9 @@ func (s *Server) executeWorkerCascade(
 		}
 
 		// Build job for current tier
+		attemptJobID := fmt.Sprintf("%s-attempt%d", jobID, attempts)
 		j := job{
-			JobID:         fmt.Sprintf("%s-attempt%d", jobID, attempts),
+			JobID:         attemptJobID,
 			Prompt:        promptText,
 			Timeout:       complexity.TimeoutSeconds(),
 			PreferBackend: backend,
@@ -245,6 +233,19 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			}
 		}
 
+		if clientID != "" {
+			announcePayload := map[string]any{
+				"job_id":         jobID,
+				"attempt_job_id": attemptJobID,
+				"queue":          currentTier,
+				"node":           node,
+			}
+			payloadBytes, _ := json.Marshal(announcePayload)
+			if err := s.RDB.Publish(ctx, "status-announce:"+clientID, string(payloadBytes)).Err(); err != nil {
+				logging.Logger.Sugar().Warnw("failed to publish job announce", "client_id", clientID, "error", err)
+			}
+		}
+
 		logging.Logger.Sugar().Infow("📤 Enqueuing to worker tier",
 			"tier", currentTier,
 			"node", node,
@@ -262,6 +263,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"attempt":             attempts,
 			"timeout_sec":         complexity.TimeoutSeconds(),
 			"has_partial_context": partialContext != "",
+			"attempt_job_id":      attemptJobID,
 		})
 
 		// Enqueue job

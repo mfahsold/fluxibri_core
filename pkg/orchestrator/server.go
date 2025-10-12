@@ -525,6 +525,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		cascadeHints *CascadeHints
 	)
 
+	clientID := ""
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if vals := md.Get("x-client-id"); len(vals) > 0 {
+			clientID = strings.TrimSpace(vals[0])
+		}
+	}
+
 	if useLatent && s.LatentReasoner != nil {
 		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil)
 		if err != nil {
@@ -594,7 +601,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			prompt,
 			complexity,
 			"",
-			"",
+			clientID,
 			0,
 			nil,
 			latentAdvice,

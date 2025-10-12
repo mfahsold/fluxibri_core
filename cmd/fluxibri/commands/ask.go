@@ -216,9 +216,10 @@ func NewAskCommand() *cobra.Command {
 
 // Shared types and functions from main.go
 type hudAnnounce struct {
-	JobID string
-	Node  string
-	Queue string
+	JobID        string
+	Node         string
+	Queue        string
+	AttemptJobID string
 }
 
 type streamOutcome struct {
@@ -749,7 +750,7 @@ func stripANSI(s string) string {
 }
 
 func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnounce) {
-	metaCh := make(chan hudAnnounce, 1)
+	metaCh := make(chan hudAnnounce, 4)
 	if strings.TrimSpace(clientID) == "" {
 		close(metaCh)
 		return func() {}, metaCh
@@ -778,77 +779,123 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 		defer close(done)
 		defer rdb.Close()
 		defer close(metaCh)
-		annCh := rdb.Subscribe(ctx, "status-announce:"+clientID)
-		// wait for subscription
-		if _, err := annCh.Receive(ctx); err != nil {
+
+		annSub := rdb.Subscribe(ctx, "status-announce:"+clientID)
+		defer annSub.Close()
+
+		if _, err := annSub.Receive(ctx); err != nil {
 			fmt.Fprintf(os.Stderr, "[ask] HUD subscription failed: %v\n", err)
 			return
 		}
-		var jobID string
-		var targetNode, targetQueue string
-		for msg := range annCh.Channel() {
-			payload := strings.TrimSpace(msg.Payload)
-			if payload == "" {
-				continue
-			}
-			var m map[string]any
-			if json.Unmarshal([]byte(payload), &m) != nil {
-				continue
-			}
-			if id, ok := m["job_id"].(string); ok && strings.TrimSpace(id) != "" {
-				jobID = strings.TrimSpace(id)
-			}
-			if node, ok := m["node"].(string); ok {
-				targetNode = strings.TrimSpace(node)
-			}
-			if q, ok := m["queue"].(string); ok {
-				targetQueue = strings.TrimSpace(q)
-			}
-			if jobID != "" {
-				break
-			}
-		}
-		if jobID == "" || ctx.Err() != nil {
-			return
-		}
-		select {
-		case metaCh <- hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue}:
-		default:
-			return
-		}
-		notice := "[ask] job:" + jobID
-		if targetNode != "" {
-			notice += " node:" + targetNode
-		}
-		if targetQueue != "" {
-			notice += " queue:" + targetQueue
-		}
-		fmt.Fprintln(os.Stderr, notice)
-		hud := newStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
-		sub := rdb.Subscribe(ctx, "status:"+jobID)
-		if _, err := sub.Receive(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
-			_ = sub.Close()
-			return
-		}
-		ch := sub.Channel()
+
+		annCh := annSub.Channel()
+		var (
+			jobID       string
+			targetNode  string
+			targetQueue string
+			hud         *statusHUD
+			statusSub   *redis.PubSub
+			statusCh    <-chan *redis.Message
+			printed     bool
+		)
+
+		interactive := term.IsTerminal(int(os.Stdout.Fd()))
+
 		for {
 			select {
 			case <-ctx.Done():
-				_ = sub.Close()
+				if statusSub != nil {
+					_ = statusSub.Close()
+				}
 				return
-			case msg, ok := <-ch:
+			case msg, ok := <-annCh:
 				if !ok {
-					_ = sub.Close()
-					return
+					annCh = nil
+					if statusSub == nil {
+						return
+					}
+					continue
+				}
+				payload := strings.TrimSpace(msg.Payload)
+				if payload == "" {
+					continue
+				}
+				var m map[string]any
+				if json.Unmarshal([]byte(payload), &m) != nil {
+					continue
+				}
+				if node, ok := m["node"].(string); ok {
+					targetNode = strings.TrimSpace(node)
+				}
+				if q, ok := m["queue"].(string); ok {
+					targetQueue = strings.TrimSpace(q)
+				}
+				attemptID := ""
+				if a, ok := m["attempt_job_id"].(string); ok {
+					attemptID = strings.TrimSpace(a)
+				}
+				if id, ok := m["job_id"].(string); ok && strings.TrimSpace(id) != "" {
+					jobID = strings.TrimSpace(id)
+				}
+				if jobID == "" {
+					continue
+				}
+
+				if !printed {
+					notice := "[ask] job:" + jobID
+					if targetNode != "" {
+						notice += " node:" + targetNode
+					}
+					if targetQueue != "" {
+						notice += " queue:" + targetQueue
+					}
+					fmt.Fprintln(os.Stderr, notice)
+					printed = true
+				}
+
+				if hud == nil {
+					statusSub = rdb.Subscribe(ctx, "status:"+jobID)
+					if _, err := statusSub.Receive(ctx); err != nil {
+						fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
+						_ = statusSub.Close()
+						statusSub = nil
+						return
+					}
+					statusCh = statusSub.Channel()
+					hud = newStatusHUD(jobID, interactive, os.Stderr)
+				}
+
+				ann := hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue, AttemptJobID: attemptID}
+				select {
+				case metaCh <- ann:
+				default:
+				}
+
+			case msg, ok := <-statusCh:
+				if !ok {
+					if statusSub != nil {
+						_ = statusSub.Close()
+					}
+					statusSub = nil
+					statusCh = nil
+					if annCh == nil {
+						return
+					}
+					continue
 				}
 				ev, err := decodeStatusPayload(strings.TrimSpace(msg.Payload))
 				if err != nil {
 					continue
 				}
 				if !hud.handleEvent(ev) {
-					_ = sub.Close()
-					return
+					if statusSub != nil {
+						_ = statusSub.Close()
+					}
+					statusSub = nil
+					statusCh = nil
+					if annCh == nil {
+						return
+					}
 				}
 			}
 		}
@@ -864,10 +911,6 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 	}
 	go func() {
 		defer close(out)
-		meta, ok := <-metaCh
-		if !ok || strings.TrimSpace(meta.JobID) == "" {
-			return
-		}
 		if err := config.LoadAll(); err != nil {
 			out <- streamOutcome{err: err}
 			return
@@ -880,28 +923,68 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		})
 		defer rdb.Close()
 
-		sub := rdb.Subscribe(ctx, "stream:"+meta.JobID)
-		if _, err := sub.Receive(ctx); err != nil {
-			out <- streamOutcome{err: err}
-			_ = sub.Close()
-			return
-		}
-		ch := sub.Channel()
 		var builder strings.Builder
+		var currentSub *redis.PubSub
+		var currentCh <-chan *redis.Message
+		var currentStream string
+
 		for {
 			select {
 			case <-ctx.Done():
-				_ = sub.Close()
+				if currentSub != nil {
+					_ = currentSub.Close()
+				}
 				if ctx.Err() != context.Canceled {
 					out <- streamOutcome{text: builder.String(), err: ctx.Err()}
 				} else {
 					out <- streamOutcome{text: builder.String(), err: context.Canceled}
 				}
 				return
-			case msg, ok := <-ch:
+			case meta, ok := <-metaCh:
 				if !ok {
-					out <- streamOutcome{text: builder.String()}
+					metaCh = nil
+					if currentSub == nil {
+						out <- streamOutcome{text: builder.String()}
+						return
+					}
+					continue
+				}
+				nextStream := strings.TrimSpace(meta.AttemptJobID)
+				if nextStream == "" {
+					nextStream = strings.TrimSpace(meta.JobID)
+				}
+				if nextStream == "" || nextStream == currentStream {
+					continue
+				}
+				if currentSub != nil {
+					_ = currentSub.Close()
+					currentCh = nil
+					currentSub = nil
+				}
+				sub := rdb.Subscribe(ctx, "stream:"+nextStream)
+				if _, err := sub.Receive(ctx); err != nil {
+					out <- streamOutcome{text: builder.String(), err: err}
+					_ = sub.Close()
 					return
+				}
+				currentSub = sub
+				currentCh = sub.Channel()
+				currentStream = nextStream
+				if builder.Len() > 0 {
+					fmt.Println()
+				}
+			case msg, ok := <-currentCh:
+				if !ok {
+					if currentSub != nil {
+						_ = currentSub.Close()
+					}
+					currentSub = nil
+					currentCh = nil
+					if metaCh == nil {
+						out <- streamOutcome{text: builder.String()}
+						return
+					}
+					continue
 				}
 				payload := msg.Payload
 				if payload == "" {
