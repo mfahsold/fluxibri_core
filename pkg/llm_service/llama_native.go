@@ -68,20 +68,50 @@ func ensureLlamaBackendInit() {
 	})
 }
 
+func decodeTokens(ctx *C.struct_llama_context, batchSize int32, tokens []C.llama_token, nTok C.int32_t) error {
+	if ctx == nil || nTok <= 0 {
+		return nil
+	}
+	maxBatch := batchSize
+	if maxBatch <= 0 {
+		maxBatch = 512
+	}
+	processed := C.int32_t(0)
+	for processed < nTok {
+		remaining := nTok - processed
+		chunk := C.int32_t(maxBatch)
+		if remaining < chunk {
+			chunk = remaining
+		}
+		if chunk <= 0 {
+			break
+		}
+		idx := int(processed)
+		batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokens[idx])), chunk)
+		rc := C.llama_decode(ctx, batch)
+		C.llama_batch_free(batch)
+		if rc != 0 {
+			return fmt.Errorf("decode prompt chunk (offset=%d size=%d): %d", idx, int(chunk), int(rc))
+		}
+		processed += chunk
+	}
+	return nil
+}
+
 // Load opens the GGUF model at path and returns a context with the new API.
-func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
+func Load(path string, nCtx int32) (*C.struct_llama_context, int32, error) {
 	ensureLlamaLogSquelch()
 	ensureLlamaBackendInit()
 
 	// Fail fast with a clear error when the model path is missing or is a directory
 	p := strings.TrimSpace(os.ExpandEnv(path))
 	if p == "" {
-		return nil, fmt.Errorf("empty model path")
+		return nil, 0, fmt.Errorf("empty model path")
 	}
 	if fi, err := os.Stat(p); err != nil {
-		return nil, fmt.Errorf("model path not found: %s", p)
+		return nil, 0, fmt.Errorf("model path not found: %s", p)
 	} else if fi.IsDir() {
-		return nil, fmt.Errorf("model path is a directory, expected .gguf file: %s", p)
+		return nil, 0, fmt.Errorf("model path is a directory, expected .gguf file: %s", p)
 	}
 
 	// Use absolute path to avoid C side resolving issues
@@ -96,7 +126,7 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
 	mparams := C.llama_model_default_params()
 	model := C.llama_model_load_from_file(cPath, mparams)
 	if model == nil {
-		return nil, fmt.Errorf("llama_model_load_from_file failed for %s", path)
+		return nil, 0, fmt.Errorf("llama_model_load_from_file failed for %s", path)
 	}
 
 	cparams := C.llama_context_default_params()
@@ -116,9 +146,9 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
 	ctx := C.llama_init_from_model(model, cparams)
 	if ctx == nil {
 		C.llama_model_free(model)
-		return nil, fmt.Errorf("llama_init_from_model failed")
+		return nil, 0, fmt.Errorf("llama_init_from_model failed")
 	}
-	return ctx, nil
+	return ctx, nBatch, nil
 }
 
 // Free releases all memory for the given context and its model.
@@ -185,9 +215,8 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		return fmt.Errorf("tokenize failed")
 	}
 
-	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
-	if rc := C.llama_decode(ctx, batch); rc != 0 {
-		return fmt.Errorf("decode prompt: %d", int(rc))
+	if err := decodeTokens(ctx, l.model.BatchSize(), tokBuf, nTok); err != nil {
+		return fmt.Errorf("decode prompt: %w", err)
 	}
 
 	sparams := C.llama_sampler_chain_default_params()
@@ -258,7 +287,9 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 
 		next := [1]C.llama_token{id}
 		nb := C.llama_batch_get_one(&next[0], 1)
-		if rc := C.llama_decode(ctx, nb); rc != 0 {
+		rc := C.llama_decode(ctx, nb)
+		C.llama_batch_free(nb)
+		if rc != 0 {
 			return fmt.Errorf("decode: %d", int(rc))
 		}
 	}
@@ -296,12 +327,9 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 	}
 
 	C.llama_set_embeddings(ctx, true)
-	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
-	if rc := C.llama_decode(ctx, batch); rc != 0 {
-		C.llama_batch_free(batch)
-		return nil, fmt.Errorf("decode: %d", int(rc))
+	if err := decodeTokens(ctx, l.model.BatchSize(), tokBuf, nTok); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
 	}
-	C.llama_batch_free(batch)
 	C.llama_synchronize(ctx)
 
 	embdDim := C.llama_model_n_embd(C.llama_get_model(ctx))

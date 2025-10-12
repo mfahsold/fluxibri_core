@@ -41,13 +41,16 @@ func writeExampleGGUF(t *testing.T) string {
 func TestExampleLoad(t *testing.T) {
 	tests.RequireLlamaEnv(t)
 	modelPath := writeExampleGGUF(t)
-	ctx, err := Load(modelPath, 128)
+	ctx, batchSize, err := Load(modelPath, 128)
 	if err != nil {
 		t.Skipf("load model failed: %v", err)
 	}
 	defer Free(ctx)
 	if ctx == nil {
 		t.Fatalf("expected context, got nil")
+	}
+	if batchSize <= 0 {
+		t.Fatalf("expected positive batch size")
 	}
 
 	model, err := NewModel(modelPath, 128)

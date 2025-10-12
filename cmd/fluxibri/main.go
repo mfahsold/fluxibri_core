@@ -1902,6 +1902,29 @@ func runQuickUp(upVerbose bool, nonInteractive bool, role, controller string, pl
 	if upVerbose {
 		fmt.Println("[up] Step 2: Prerequisites OK (tools, env)")
 	}
+	if running, inspectErr := stackComposeContainersRunning(); inspectErr != nil {
+		if upVerbose {
+			fmt.Printf("[up] Warning: unable to inspect Docker containers: %v\n", inspectErr)
+		} else {
+			logging.Logger.Sugar().Warnf("docker ps failed: %v", inspectErr)
+		}
+	} else if running {
+		if upVerbose {
+			fmt.Println("[up] Detected running Fluxibri stack; stopping it first …")
+		} else {
+			logging.Logger.Sugar().Info("Stopping running Fluxibri stack before relaunch")
+		}
+		stdout := io.Discard
+		if upVerbose {
+			stdout = os.Stdout
+		}
+		if err := stopComposeStacks(stdout, os.Stderr); err != nil {
+			return fmt.Errorf("failed to stop existing stack: %w", err)
+		}
+		if still, err := stackComposeContainersRunning(); err == nil && still {
+			return errors.New("existing Fluxibri stack is still running; run 'fluxibri down' and retry")
+		}
+	}
 	if !nonInteractive && viper.GetString("FLUXIBRI_NONINTERACTIVE") == "" {
 		if !askYes("Start Docker stack now? [Y/n] ") {
 			return nil
@@ -2180,6 +2203,102 @@ func fileExists(p string) bool {
 		return true
 	}
 	return false
+}
+
+var errNoComposeVariants = errors.New("no compose variants available")
+
+type composeDownVariant struct {
+	envFile  string
+	files    []string
+	profiles []string
+}
+
+func composeDownVariants() []composeDownVariant {
+	base := filepath.Join("deploy", "compose")
+	envFile := filepath.Join(base, ".env.runtime")
+	simple := filepath.Join(base, "simple-compose.yml")
+	override := filepath.Join(base, "docker-compose.override.yml")
+	defaultFile := filepath.Join(base, "docker-compose.yml")
+	variants := make([]composeDownVariant, 0, 2)
+	if fileExists(simple) {
+		files := []string{simple}
+		if fileExists(override) {
+			files = append(files, override)
+		}
+		variants = append(variants, composeDownVariant{
+			envFile:  envFile,
+			files:    files,
+			profiles: []string{"monitoring", "logging", "single", "controller", "workers"},
+		})
+	}
+	if fileExists(defaultFile) {
+		defVariant := composeDownVariant{files: []string{defaultFile}}
+		if fileExists(envFile) {
+			defVariant.envFile = envFile
+		}
+		variants = append(variants, defVariant)
+	}
+	return variants
+}
+
+func stackComposeContainersRunning() (bool, error) {
+	cmd := execCommand("docker", "ps", "--filter", "name=compose-", "--format", "{{.ID}}")
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = io.Discard
+	if err := cmd.Run(); err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if strings.TrimSpace(line) != "" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func stopComposeStacks(stdout, stderr io.Writer) error {
+	variants := composeDownVariants()
+	if len(variants) == 0 {
+		return errNoComposeVariants
+	}
+	var errs []error
+	var ran bool
+	for _, variant := range variants {
+		if len(variant.files) == 0 {
+			continue
+		}
+		args := []string{"compose"}
+		if variant.envFile != "" {
+			args = append(args, "--env-file", variant.envFile)
+		}
+		for _, f := range variant.files {
+			args = append(args, "-f", f)
+		}
+		for _, p := range variant.profiles {
+			args = append(args, "--profile", p)
+		}
+		args = append(args, "down", "--remove-orphans", "--timeout", "45")
+		ran = true
+		cmd := execCommand("docker", args...)
+		if stdout != nil {
+			cmd.Stdout = stdout
+		} else {
+			cmd.Stdout = io.Discard
+		}
+		if stderr != nil {
+			cmd.Stderr = stderr
+		} else {
+			cmd.Stderr = io.Discard
+		}
+		if err := cmd.Run(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if !ran {
+		return errNoComposeVariants
+	}
+	return errors.Join(errs...)
 }
 
 func ensureStackImages(upVerbose bool, role, controller, platforms string) error {
@@ -2981,17 +3100,27 @@ func RunE() error {
 				// No state file - fallback to docker compose down + process scan
 				fmt.Println("No previous Dev Up state found. Checking for running services…")
 
-				// Stop Docker containers
-				composeFile := filepath.Join("deploy/compose/docker-compose.yml")
-				if _, statErr := os.Stat(composeFile); statErr == nil {
-					c := execCommand("docker", "compose", "-f", composeFile, "down")
-					c.Stdout = os.Stdout
-					c.Stderr = os.Stderr
-					if downErr := c.Run(); downErr != nil {
-						fmt.Printf("⚠️  docker compose down failed: %v\n", downErr)
-						return downErr
+				runningBefore, inspectErr := stackComposeContainersRunning()
+				if inspectErr != nil {
+					fmt.Printf("⚠️  Unable to inspect Docker containers: %v\n", inspectErr)
+					runningBefore = true
+				}
+				if runningBefore {
+					if err := stopComposeStacks(os.Stdout, os.Stderr); err != nil {
+						if errors.Is(err, errNoComposeVariants) {
+							fmt.Println("⚠️  No docker compose definitions found; skipped container shutdown")
+						} else {
+							fmt.Printf("⚠️  docker compose down failed: %v\n", err)
+						}
+					} else {
+						if after, afterErr := stackComposeContainersRunning(); afterErr == nil && after {
+							fmt.Println("⚠️  Some compose-managed containers are still running; inspect with 'docker ps --filter name=compose-' ")
+						} else {
+							fmt.Println("✅ Stopped running containers")
+						}
 					}
-					fmt.Println("✅ Stopped any running containers")
+				} else {
+					fmt.Println("No compose-managed containers detected.")
 				}
 
 				// Stop orphaned local processes (e.g., embed_server, orchestrator)

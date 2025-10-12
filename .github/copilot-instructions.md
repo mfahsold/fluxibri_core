@@ -1,7 +1,6 @@
 ---
-title: "Copilot & AI Agent Instructions"
-summary: Canonical editor hints for AI assistants; see AGENTS.md for rules
-updated: 2025-10-11
+description: "Canonical editor hints for AI assistants; see AGENTS.md for rules"
+applyTo: "**/*.{go,py,sh}"
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
@@ -10,7 +9,17 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ## Architecture (Essential Mental Model)
 
-**Service Topology**: Orchestrator (job routing) ← Workers (inference, 3 tiers: micro/small/big) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+**Service Topology**: Orchestrator (job routing) ← Workers (inference, 4 tiers: pico/micro/small/big) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+
+**NEW: vLLM-First Inference Architecture** (October 2025):
+- **worker_pico**: ONNX (CPU-only, minimal inference for edge cases)
+- **worker_micro**: vLLM (GPU-accelerated, latent computing)
+- **worker_small**: vLLM (GPU-accelerated, general purpose)
+- **worker_big**: vLLM (GPU-accelerated, high performance)
+- **embeddings**: llama.cpp (via embed_server only, NOT for inference)
+- **llama.cpp REMOVED** from inference workers (batch size issues solved)
+- vLLM provides 71% faster throughput than llama.cpp
+- Automatic batch size handling (no more GGML_ASSERT crashes)
 
 **Warp-Core Pipeline** (50-80% token reduction):
 1. Embeddings → PCA compression (Y/Cb/Cr color-space analogy)
@@ -29,11 +38,20 @@ User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp/vLLM/SGL
 ```
 
 **Multi-Backend Strategy** (Phase 2 active):
-- llama.cpp: Baseline, supports CPU/Vulkan/OpenCL (broadest GPU compatibility, 2-5× speedup)
-- vLLM: CUDA-only, 71% faster throughput (60 vs 35 TPS on RTX 4090)
-- SGLang: CUDA, 6.4× throughput for structured outputs (RadixAttention)
-- Selection: `pkg/backendselector` routes by energy mode, hardware availability, query complexity
-- Config: `deploy/config/backends.yaml.example`, env vars `ENABLE_BACKEND_SELECTOR`, `VLLM_*`, `SGLANG_*`
+- **vLLM**: PRIMARY backend for all inference workers (micro/small/big)
+  - CUDA-only, 71% faster throughput (60 vs 35 TPS on RTX 4090)
+  - Automatic batch size handling, no GGML_ASSERT crashes
+  - Model: meta-llama/Llama-3.1-8B-Instruct (default)
+  - Config: `FLUXIBRI_BACKEND=vllm`, `VLLM_ENDPOINT=http://vllm_server:8000`
+- **ONNX**: CPU-only backend for worker_pico (minimal inference)
+  - Uses quantized Phi-3 model (INT4)
+  - No GPU required, suitable for edge deployment
+- **llama.cpp**: DEPRECATED for inference, only used for embeddings
+  - embed_server still uses llama.cpp for sentence-transformers/all-MiniLM-L6-v2
+  - Removed from all worker tiers due to batch size limitations
+- **SGLang**: Optional (Phase 3, not yet deployed)
+  - 6.4× throughput for structured outputs (RadixAttention)
+  - Config: `deploy/config/backends.yaml.example`
 
 ## Critical Developer Workflows
 

@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	tests "github.com/mfahsold/fluxibri_core/tests"
-	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // writeMinimalGGUF decodes models/minimal.gguf.b64 to a temp file.
