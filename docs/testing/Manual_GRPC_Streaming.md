@@ -61,6 +61,36 @@ Wait for the log line `Application startup complete.` before proceeding.
 
 Skip the vLLM launch and rely on the built-in llama.cpp workers. When you need the highest assurance that at least one worker will respond, use the `micro` tier (TinyLlama) because its model ships with the repository. Larger tiers require the corresponding GGUF files under `models/`.
 
+### Install the `worker_small` GGUF (recommended)
+
+Provision the Phi-3.5 Mini GGUF so the default `assistant` role (which targets `worker_small`) can stream without overrides.
+
+```bash
+# 1. Ensure your Hugging Face token is available
+export HF_TOKEN="hf_xxx"                       # skip if already set or stored via huggingface-cli
+
+# 2. Download models specified in .env/.env.local (includes SMALL_MODEL_REPO)
+./fluxibri model env --download
+
+# 3. Verify the GGUF landed where Fluxibri expects it
+./fluxibri env export --all | grep SMALL_MODEL_PATH
+ls -lh "$HOME/fluxibri-models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
+```
+
+If you keep models in a custom cache directory, replace the final `ls` path with the location printed by the `SMALL_MODEL_PATH` line. Once the file exists, rerun the streaming check with `"role": "assistant"` to validate the `worker_small` tier.
+If `./fluxibri model env --download` reports a 404, confirm that `SMALL_MODEL_REPO` points to `lm-kit/phi-3.5-mini-3.8b-instruct-gguf` (or another repo that actually contains `Phi-3.5-mini-Instruct-Q4_K_M.gguf`). Update the value in `.env` or `.env.local`, then rerun the download command.
+
+```bash
+# 4. Mount the GGUF where docker-compose expects it (host → container)
+mkdir -p models/phi-3.5-mini-instruct
+ln /home/matthias/fluxibri-models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf \
+  models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
+# restart the stack so worker_small reloads the weights
+./fluxibri up --quick
+```
+
+Compose bind-mounts `./models` into `/models` for every worker container. Placing the GGUF (or a hard link) inside `models/phi-3.5-mini-instruct/` keeps `worker_small` in sync with the PRD’s cascade architecture, where the small tier must always be ready for escalation from micro jobs. After the restart, re-run the streaming check with `"role": "assistant"`; you should now see live chunks without needing the micro override.
+
 ## 2. Prepare the Fluxibri stack
 
 1. Export diagnostics overrides (optional):
