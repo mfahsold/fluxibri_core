@@ -137,7 +137,7 @@ services:
 
   worker_big:
     <<: *fluxibri-service
-    profiles: ["gpu"]
+    profiles: ["single", "gpu"]
     image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
