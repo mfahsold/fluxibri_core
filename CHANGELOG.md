@@ -15,6 +15,8 @@ updated: 2025-10-13
   - Ticket: WRK-17 (Refs AGENTS.md)
 
 ### Changed
+- **worker_big Refactor**: Rebuilt the big-tier worker on the shared `simpleworker` implementation so its startup, TLS handling, and streaming behaviour match micro/small while continuing to honour BIG_MODEL_PATH and JOB_QUEUE_BIG defaults. (Refs AGENTS.md)
+- **Compose Profiles**: Enabled `worker_big` in the default `single` profile so the PRD cascade always has micro/small/big coverage; requires the Mistral-7B GGUF to be mounted under `models/` (Refs AGENTS.md).
 - **build(deps)**: Update llama.cpp from b6719 to b6743
   - Automatic update via scripts/update_third_parties.sh
   - Compatibility tests passed: 2025-10-12 18:07:18

@@ -91,6 +91,43 @@ ln /home/matthias/fluxibri-models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4
 
 Compose bind-mounts `./models` into `/models` for every worker container. Placing the GGUF (or a hard link) inside `models/phi-3.5-mini-instruct/` keeps `worker_small` in sync with the PRD’s cascade architecture, where the small tier must always be ready for escalation from micro jobs. After the restart, re-run the streaming check with `"role": "assistant"`; you should now see live chunks without needing the micro override.
 
+### Install the `worker_big` GGUF (new default behaviour)
+
+The big-tier worker (`worker_big`) now launches automatically with the default `single` compose profile so the cascade always has a high-capacity endpoint available. Provision the Mistral-7B GGUF before running streaming checks that escalate beyond the small tier:
+
+```bash
+# 1. Download the model referenced by BIG_MODEL_REPO/BIG_MODEL_PATH
+./fluxibri model env --download --models big
+
+# 2. Hard-link the GGUF into the compose-mounted models directory
+mkdir -p models/mistral-7b-instruct-v0.2
+ln /home/matthias/fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf \ 
+  models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+
+# 3. Restart the stack so worker_big reloads the weights
+./fluxibri up --quick
+```
+
+After the restart, verify the worker registered successfully:
+
+```bash
+docker logs compose-worker_big-1 --tail 20 | grep RegisterNode
+```
+
+If the log shows a successful registration and no GGUF path errors, the big tier is ready for PRD-aligned cascade tests (e.g., scenario prompts that require large-context reasoning or higher-quality completions).
+
+You can also confirm the compose profile change without attaching to logs:
+
+```bash
+docker compose \
+  --env-file deploy/compose/.env.runtime \
+  -f deploy/compose/simple-compose.yml \
+  -f deploy/compose/docker-compose.override.yml \
+  --profile single ps worker_big
+```
+
+The status column should report `healthy` once the GGUF is in place. A missing container indicates the profile overrides or model paths are out of sync.
+
 ## 2. Prepare the Fluxibri stack
 
 1. Export diagnostics overrides (optional):
@@ -174,6 +211,12 @@ unset LOG_TOKEN_STREAM FLUXIBRI_BACKEND VLLM_ENDPOINT
 ```
 
 ## Troubleshooting tips
+
+## 8. Next steps toward PRD alignment
+
+- Add an automated smoke test that exercises the micro → small → big cascade to guard against profile regressions (mirrors PRD §3.2 escalation rules).
+- Restore the latent pico worker by downloading the referenced ONNX bundle and verifying the Redis registration heartbeat (`./fluxibri worker status --tier pico`).
+- Update the PRD validation checklist with explicit `./fluxibri ask --tier big` scenarios so QA covers the new default profile behaviour.
 
 - If `grpcurl` immediately returns EOF, verify the orchestrator logs for TLS or authentication errors and ensure you passed `-plaintext` when running without TLS.
 - Long pauses between chunks usually indicate that vLLM is still decoding; check the vLLM server logs for GPU throttling or KV cache warnings.
