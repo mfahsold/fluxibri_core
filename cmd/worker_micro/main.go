@@ -561,6 +561,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
+	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
 	flag.Parse()
 	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
@@ -655,14 +656,15 @@ func RunE() error {
 	microOps = NewMicroOperations(latentClient, perceiver, runner, vectorDim)
 
 	opt := simpleworker.Options{
-		Name:         workerName(),
-		ModelEnv:     "MICRO_MODEL_PATH",
-		AltModelEnv:  "WORKER_MICRO_PATH",
-		QueueEnv:     "JOB_QUEUE_MICRO",
-		DefaultQueue: "jobs.micro",
-		Creds:        creds,
-		Tier:         "micro",
-		Models:       []string{viper.GetString("MICRO_MODEL_REPO")},
+		Name:            workerName(),
+		ModelEnv:        "MICRO_MODEL_PATH",
+		AltModelEnv:     "WORKER_MICRO_PATH",
+		QueueEnv:        "JOB_QUEUE_MICRO",
+		DefaultQueue:    "jobs.micro",
+		Creds:           creds,
+		Tier:            "micro",
+		Models:          []string{viper.GetString("MICRO_MODEL_REPO")},
+		EnableStreaming: *enableStreaming,
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err

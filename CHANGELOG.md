@@ -8,6 +8,26 @@ updated: 2025-10-13
 
 ## [Unreleased]
 ### Fixed
+- **Chat Template Formatting**: Implemented proper chat template support for llama.cpp inference
+  - **Root Cause**: Prompts were sent as raw text instead of formatted chat messages, causing models to generate nonsensical output (JavaScript snippets, HTML fragments, random conversations) because they treated input as arbitrary text completion from training data.
+  - **Fix**: Added `llama_chat_apply_template()` integration in `pkg/llm_service/llama_native.go`:
+    - Retrieves model's chat template from metadata (e.g., Zephyr for TinyLlama)
+    - Formats prompts with system message + user message structure
+    - Applies model-specific template (ChatML, Llama2, Zephyr, Gemma, etc.)
+    - Adds assistant prefix for proper generation start
+  - **Configuration**: Added `SYSTEM_PROMPT` environment variable (default: "You are a helpful AI assistant.")
+  - **Impact**: Transforms garbage output like `" + name + "!"; } }` into coherent responses like `"Hello! How can I help you today?"`
+  - **Fallback**: Gracefully degrades to raw prompt if model lacks chat template metadata
+  - **References**: [llama.cpp Templates Wiki](https://github.com/ggml-org/llama.cpp/wiki/Templates-supported-by-llama_chat_apply_template), simple-chat.cpp example
+  - Ticket: LLM-23 (Refs AGENTS.md, docs/technical/guides/Chat_Template_Implementation.md)
+
+- **End-of-Generation Detection**: Fixed missing EOS token check in generation loop
+  - **Root Cause**: Generation loop only checked max tokens and custom stop sequences, never model's native EOS/EOT tokens
+  - **Fix**: Added `llama_vocab_is_eog(vocab, id)` check (canonical llama.cpp API for end-of-generation detection)
+  - **Impact**: Models now stop at appropriate EOS tokens instead of timing out or generating garbage
+  - **Best Practice**: Follows llama.cpp examples (simple.cpp, simple-chat.cpp, speculative.cpp)
+  - Ticket: LLM-22 (Refs AGENTS.md)
+
 - **CGO Memory Crash**: Resolved `free(): invalid pointer` crash in `worker_micro` service.
   - **Root Cause**: The crash was caused by an incorrect call to `C.llama_batch_free()` on a temporary `llama_batch` struct returned by `C.llama_batch_get_one()`. The `llama.cpp` documentation specifies that the struct returned by `llama_batch_get_one` is stack-allocated and must not be freed by the caller.
   - **Fix**: Removed the erroneous `C.llama_batch_free(nb)` call in `pkg/llm_service/llama_native.go` within the `Generate` function's loop.

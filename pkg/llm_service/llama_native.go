@@ -34,6 +34,7 @@ import "C"
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -192,6 +193,84 @@ func NewWithModel(m *Model) Service {
 	return &llamaService{model: m}
 }
 
+// applyChatTemplate formats a user prompt using the model's chat template.
+// This ensures proper chat message formatting (e.g., Zephyr, ChatML, Llama2)
+// instead of sending raw text, which prevents garbage output.
+//
+// Returns the formatted prompt string ready for tokenization.
+func (l *llamaService) applyChatTemplate(mdl *C.struct_llama_model, userPrompt string) (string, error) {
+	// Get the chat template from model metadata
+	tmpl := C.llama_model_chat_template(mdl, (*C.char)(nil))
+	if tmpl == nil {
+		return "", fmt.Errorf("model has no chat template in metadata")
+	}
+
+	// Get system prompt from environment (default: helpful assistant)
+	systemPrompt := viper.GetString("SYSTEM_PROMPT")
+	if systemPrompt == "" {
+		systemPrompt = "You are a helpful AI assistant."
+	}
+
+	// Build message array: [system, user]
+	// Note: C.CString allocations must be freed after template application
+	cSystemRole := C.CString("system")
+	defer C.free(unsafe.Pointer(cSystemRole))
+	cSystemContent := C.CString(systemPrompt)
+	defer C.free(unsafe.Pointer(cSystemContent))
+
+	cUserRole := C.CString("user")
+	defer C.free(unsafe.Pointer(cUserRole))
+	cUserContent := C.CString(userPrompt)
+	defer C.free(unsafe.Pointer(cUserContent))
+
+	// Create message array
+	messages := []C.llama_chat_message{
+		{role: cSystemRole, content: cSystemContent},
+		{role: cUserRole, content: cUserContent},
+	}
+
+	// Calculate buffer size: recommended 2× total message length
+	totalLen := len(systemPrompt) + len(userPrompt) + 100 // +100 for template tokens
+	bufSize := 2 * totalLen
+
+	// Allocate buffer for formatted output
+	buf := make([]C.char, bufSize)
+
+	// Apply chat template with add_ass=true (adds assistant prefix)
+	newLen := C.llama_chat_apply_template(
+		tmpl,
+		&messages[0],
+		C.size_t(len(messages)),
+		C.bool(true), // add_ass: add "<|assistant|>" prefix
+		&buf[0],
+		C.int32_t(bufSize),
+	)
+
+	if newLen < 0 {
+		return "", fmt.Errorf("chat template application failed")
+	}
+
+	// If buffer was too small, resize and retry
+	if int(newLen) > bufSize {
+		buf = make([]C.char, newLen)
+		newLen = C.llama_chat_apply_template(
+			tmpl,
+			&messages[0],
+			C.size_t(len(messages)),
+			C.bool(true),
+			&buf[0],
+			C.int32_t(newLen),
+		)
+		if newLen < 0 {
+			return "", fmt.Errorf("chat template application failed on retry")
+		}
+	}
+
+	// Convert C string to Go string
+	formatted := C.GoStringN(&buf[0], C.int(newLen))
+	return formatted, nil
+}
+
 func (l *llamaService) Generate(goctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
 	if l.model == nil || l.model.ctx == nil {
 		return fmt.Errorf("model closed")
@@ -205,18 +284,30 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		// returns 1 when the previous sequence is still resident).
 		C.llama_memory_clear(mem, C.bool(false))
 	}
-	vocab := C.llama_model_get_vocab(C.llama_get_model(ctx))
+	mdl := C.llama_get_model(ctx)
+	vocab := C.llama_model_get_vocab(mdl)
 
 	maxTok := opts.MaxTokens
 	if maxTok < 0 {
 		maxTok = 0
 	}
 
-	cPrompt := C.CString(prompt)
+	// Apply chat template formatting to the prompt.
+	// This ensures the model receives properly formatted chat messages instead of raw text,
+	// which significantly improves response quality and prevents garbage output.
+	formattedPrompt, err := l.applyChatTemplate(mdl, prompt)
+	if err != nil {
+		// If chat template fails, log warning but continue with raw prompt as fallback
+		// (some very old models may not have templates)
+		log.Printf("Warning: chat template application failed, using raw prompt: %v", err)
+		formattedPrompt = prompt
+	}
+
+	cPrompt := C.CString(formattedPrompt)
 	defer C.free(unsafe.Pointer(cPrompt))
 
-	tokBuf := make([]C.llama_token, len(prompt)+8)
-	nTok := C.llama_tokenize(vocab, cPrompt, C.int32_t(len(prompt)), (*C.llama_token)(unsafe.Pointer(&tokBuf[0])), C.int32_t(len(tokBuf)), true, true)
+	tokBuf := make([]C.llama_token, len(formattedPrompt)+8)
+	nTok := C.llama_tokenize(vocab, cPrompt, C.int32_t(len(formattedPrompt)), (*C.llama_token)(unsafe.Pointer(&tokBuf[0])), C.int32_t(len(tokBuf)), true, true)
 	if nTok <= 0 {
 		return fmt.Errorf("tokenize failed")
 	}
@@ -253,6 +344,12 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 	for i := 0; maxTok <= 0 || i < maxTok; i++ {
 		id := C.llama_sampler_sample(sampler, ctx, -1)
 		C.llama_sampler_accept(sampler, id)
+
+		// Check for end-of-generation tokens (EOS, EOT, etc.)
+		// llama_vocab_is_eog handles all generation-ending tokens correctly
+		if bool(C.llama_vocab_is_eog(vocab, id)) {
+			break
+		}
 
 		buf := make([]C.char, 32)
 		n := C.llama_token_to_piece(vocab, id, &buf[0], C.int32_t(len(buf)), 0, true)

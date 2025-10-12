@@ -54,6 +54,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
+	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
 	flag.Parse()
 	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
@@ -109,14 +110,15 @@ func RunE() error {
 	}
 
 	opt := simpleworker.Options{
-		Name:         workerName(),
-		ModelEnv:     "BIG_MODEL_PATH",
-		QueueEnv:     "JOB_QUEUE_BIG",
-		DefaultQueue: "jobs.big",
-		Creds:        creds,
-		Tier:         "big",
-		Models:       []string{viper.GetString("BIG_MODEL_REPO")},
-		Backends:     backends,
+		Name:            workerName(),
+		ModelEnv:        "BIG_MODEL_PATH",
+		QueueEnv:        "JOB_QUEUE_BIG",
+		DefaultQueue:    "jobs.big",
+		Creds:           creds,
+		Tier:            "big",
+		Models:          []string{viper.GetString("BIG_MODEL_REPO")},
+		Backends:        backends,
+		EnableStreaming: *enableStreaming,
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err
