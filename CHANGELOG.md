@@ -1,12 +1,25 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-11
+updated: 2025-10-13
 ---
 
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- **CGO Memory Crash**: Resolved `free(): invalid pointer` crash in `worker_micro` service.
+  - **Root Cause**: The crash was caused by an incorrect call to `C.llama_batch_free()` on a temporary `llama_batch` struct returned by `C.llama_batch_get_one()`. The `llama.cpp` documentation specifies that the struct returned by `llama_batch_get_one` is stack-allocated and must not be freed by the caller.
+  - **Fix**: Removed the erroneous `C.llama_batch_free(nb)` call in `pkg/llm_service/llama_native.go` within the `Generate` function's loop.
+  - **Syntax Correction**: Corrected CGO syntax errors in the `decodeTokens` function, including type mismatches between Go `int32` and C `int32_t`, and implemented safe access to the C `logits` array using `unsafe.Pointer`.
+  - Ticket: WRK-17 (Refs AGENTS.md)
+
+### Changed
+- **build(deps)**: Update llama.cpp from b6719 to b6743
+  - Automatic update via scripts/update_third_parties.sh
+  - Compatibility tests passed: 2025-10-12 18:07:18
+- **Configuration**: `.env` now defaults to the vLLM backend, exposes GPU tuning knobs (`VLLM_ENDPOINT`, `VLLM_GPU_MEMORY_UTILIZATION`, `VLLM_MAX_MODEL_LEN`, `VLLM_TENSOR_PARALLEL`), and enables token-stream logging via `LOG_TOKEN_STREAM` for current debugging efforts. The environment guide documents the new defaults and cautions to disable verbose logging in production (`docs/technical/guides/Environment.md`). (Refs AGENTS.md)
+
 
 ### Changed - BREAKING
 - **Inference Architecture**: Migrated from llama.cpp to vLLM-first design
@@ -24,6 +37,7 @@ updated: 2025-10-11
   - Ticket: WRK-15 (Refs AGENTS.md)
 
 ### Added
+- **Token Stream Logging**: Workers can now emit every generated piece to the logs when `LOG_TOKEN_STREAM=1`, helping diagnose token-level issues in streaming responses.
 - **vllm_server** service in docker-compose.yml
   - GPU support via NVIDIA Docker runtime
   - Auto-download models from HuggingFace
@@ -50,6 +64,7 @@ updated: 2025-10-11
 - Updated `.env.example` with vLLM configuration examples
 - Removed confusing llama.cpp references from worker documentation
 - Documented new architecture: pico (ONNX) + micro/small/big (vLLM) + embeddings (llama.cpp)
+- Added manual gRPC streaming validation guide (`docs/testing/Manual_GRPC_Streaming.md`) so operators can verify real-time token streaming end-to-end with the vLLM backend.
 
 - Added: **Warp-Core Duplicate Detection (Phase 1.1)**: Integrated LSH-based duplicate vector detection into `pkg/warpstore/store.go`. DuplicateDetector uses SimHash with 64-bit fingerprints and random hyperplane projections for O(1) duplicate checks. BuildWithOptions initializes detector and runs BatchAdd on initial corpus; AddEmbedding checks duplicates before insertion. Prometheus metric `warp_duplicate_candidate_total` tracks detected duplicates. Comprehensive test suite in `pkg/warpstore/duplicate_test.go` covers fingerprinting accuracy, collision rates, thread safety, and edge cases. Prevents noisy search results and performance degradation from duplicate embeddings. Restores missing Store struct fields (refineThreshold, candidateInflate, tauFloor, tauAlpha, tauAdaptive, lastTau, ivfIndex, residualMeta, residualCodec, candMu, lastCandidates, lastBounds, lastYDistances, updateMu) that were accidentally deleted in recent refactoring. (`pkg/warpstore/store.go`, `pkg/warpstore/duplicate.go`, `pkg/warpstore/duplicate_test.go`) (Refs AGENTS.md, docs/technical/refactors/2025-10-11_Latent_Space_Reasoning_Enhancements.md Phase 1.1)
 

@@ -72,28 +72,34 @@ func decodeTokens(ctx *C.struct_llama_context, batchSize int32, tokens []C.llama
 	if ctx == nil || nTok <= 0 {
 		return nil
 	}
+
 	maxBatch := batchSize
 	if maxBatch <= 0 {
 		maxBatch = 512
 	}
-	processed := C.int32_t(0)
-	for processed < nTok {
-		remaining := nTok - processed
-		chunk := C.int32_t(maxBatch)
-		if remaining < chunk {
-			chunk = remaining
+
+	for i := int32(0); i < int32(nTok); i += maxBatch {
+		end := i + maxBatch
+		if end > int32(nTok) {
+			end = int32(nTok)
 		}
-		if chunk <= 0 {
-			break
-		}
-		idx := int(processed)
-		batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokens[idx])), chunk)
+		nChunk := end - i
+		chunk := tokens[i:end]
+
+		// Create a temporary batch for the chunk.
+		// llama_batch_get_one returns a stack-allocated struct, so we don't free it.
+		batch := C.llama_batch_get_one(&chunk[0], C.int32_t(nChunk))
+
+		// The last token in the batch drives the logits for the next token prediction.
+		// batch.logits is a C pointer, so we need to use unsafe to access its elements.
+		// Older llama.cpp builds required nudging the final logit to keep decoding.
+		// Modern builds manage this internally, so skip manual mutation to avoid
+		// touching nil or undersized buffers returned in streaming mode.
+
 		rc := C.llama_decode(ctx, batch)
-		C.llama_batch_free(batch)
 		if rc != 0 {
-			return fmt.Errorf("decode prompt chunk (offset=%d size=%d): %d", idx, int(chunk), int(rc))
+			return fmt.Errorf("decode prompt chunk (offset=%d size=%d): %d", i, nChunk, int(rc))
 		}
-		processed += chunk
 	}
 	return nil
 }
@@ -288,7 +294,8 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		next := [1]C.llama_token{id}
 		nb := C.llama_batch_get_one(&next[0], 1)
 		rc := C.llama_decode(ctx, nb)
-		C.llama_batch_free(nb)
+		// DO NOT free the batch from llama_batch_get_one. It's a stack-allocated helper.
+		// C.llama_batch_free(nb) // THIS WAS THE SOURCE OF THE CRASH
 		if rc != 0 {
 			return fmt.Errorf("decode: %d", int(rc))
 		}

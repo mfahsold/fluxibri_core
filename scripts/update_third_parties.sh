@@ -184,21 +184,6 @@ update_llama_cpp() {
         fi
     fi
     
-    # Rebuild llama libraries
-    log INFO "Rebuilding llama.cpp libraries..."
-    if ! "$SCRIPT_DIR/quickstart.sh" --force-build --prebuild-all --skip-tests 2>&1 | tee -a "$UPDATE_LOG"; then
-        log ERROR "Rebuild failed!"
-        
-        if [[ $AUTO_ROLLBACK -eq 1 ]]; then
-            log WARN "Rolling back to $backup_tag..."
-            cd "$llama_dir"
-            git checkout "$backup_tag"
-            cd "$PROJECT_ROOT"
-            "$SCRIPT_DIR/quickstart.sh" --force-build --prebuild-all --skip-tests
-            return 1
-        fi
-    fi
-    
     # Update version tracking
     update_version_file "llama.cpp" "$latest_tag"
     

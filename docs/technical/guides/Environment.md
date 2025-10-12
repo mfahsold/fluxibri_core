@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-10-09
+updated: 2025-10-13
 ---
 _A humble hummingbird ushers us in._
 
@@ -18,8 +18,14 @@ See the [Quickstart section](../../README.md#quickstart) for when these variable
 ### Backend selection and CPU tuning
 
 - `FLUXIBRI_BACKEND`: selects the inference backend for workers. Common values:
-  - `llama` (default) – llama.cpp CPU/GPU path
-  - `bitnet` – CPU‑first BitNet draft (requires building Go programs with `-tags=bitnet`)
+  - `vllm` (default) – GPU-first backend with automatic batch sizing and streaming via the OpenAI-compatible server.
+  - `llama.cpp` – CPU/Vulkan fallback for constrained nodes or embedding-only deployments.
+  - `onnx` – worker_pico CPU inference path used for latent refinement and energy-aware guardrails.
+  - `bitnet` – CPU-first BitNet draft (requires building Go programs with `-tags=bitnet`).
+- `VLLM_ENDPOINT`: base URL of the vLLM OpenAI-compatible server (default `http://localhost:8000`).
+- `VLLM_GPU_MEMORY_UTILIZATION`: fraction of GPU memory (0-1) that vLLM may allocate. Lower this when sharing the GPU with other services.
+- `VLLM_MAX_MODEL_LEN`: hard cap on context length accepted by vLLM; set to match the model's supported window.
+- `VLLM_TENSOR_PARALLEL`: number of GPUs participating in tensor parallelism. Leave at `1` unless you deploy multi-GPU inference.
 - `BITNET_CLI`: optional path to an external BitNet CLI used to stream tokens when `FLUXIBRI_BACKEND=bitnet`.
 - `BITNET_STDIN=1`: write the prompt to stdin when using `BITNET_CLI`.
 - `WORKER_THREADS`: thread count hint propagated to the Go scheduler and native backends. The worker sets `GOMAXPROCS`, `OMP_NUM_THREADS` and `GGML_N_THREADS` to this value.
@@ -618,12 +624,15 @@ Fluxibri's LSC infrastructure implements continuous latent reasoning based on Me
 | Variable         | Description                                                                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `LOG_LEVEL`      | Console log level for the root logger                                                                                                    |
+| `LOG_TOKEN_STREAM` | Emit every streamed token to the worker logs when `1`; keep disabled in production to avoid excessive log volume.                       |
 | `GRPC_LOGGING`   | Enable gRPC logging interceptors (0 to disable). When active the interceptors log method name, status code, duration and remote address. |
 | `FLUXIBRI_DEBUG` | Enable debug output in dev scripts (also respected by `ONNX_DEBUG`)                                                                      |
 | `VERBOSE`        | Print each executed command in helper scripts                                                                                            |
 
 See [Logging](Logging.md) for more details.
 `LOG_FILE` sets the path to the log file written by `fluxibri up`.
+
+Fluxibri follows 12-factor logging guidance: services write structured logs to stdout/stderr, leaving aggregation and retention to the platform. Use `LOG_TOKEN_STREAM` only for short-lived diagnostics so logs remain concise.
 
 ## Binaries
 

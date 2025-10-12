@@ -118,10 +118,11 @@ services:
       GRPC_CERT_FILE: ""
       GRPC_KEY_FILE: ""
       GRPC_CA_FILE: ""
-  # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
+      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
       GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Phi-3.5 Mini 3.8B: Better quality for complex queries
       SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
@@ -144,10 +145,11 @@ services:
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Use llama.cpp with Vulkan/OpenCL GPU acceleration
+      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
       GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Mistral 7B: High quality for complex reasoning tasks
       BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"

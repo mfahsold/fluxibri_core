@@ -136,6 +136,13 @@ qs_apply_arch_profile() {
       ;;
   esac
 
+  # Force conservative build for stability diagnostics
+  if [[ "${LLAMA_NO_OPTIMIZATIONS:-0}" -eq 1 ]]; then
+    flux_log_warn "Applying conservative build flags for stability (LLAMA_NO_OPTIMIZATIONS=1)"
+    export GGML_NO_ACCEL=1
+    export LLAMA_NO_K_QUANTS=1
+  fi
+
   # Short log summary for transparency
   local msg=("Arch profile: host=$host" "platforms=$QUICKSTART_STACK_PLATFORMS")
   if [[ "$host" == "arm64" ]]; then
