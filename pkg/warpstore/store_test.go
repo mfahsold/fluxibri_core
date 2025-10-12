@@ -665,7 +665,7 @@ func TestAddEmbeddingUpdatesIndexes(t *testing.T) {
 		t.Fatalf("expected store to have AVQ data after build")
 	}
 
-	newVec := []float32{2, 0, 0}
+	newVec := []float32{0, 0, 1}
 	newID, err := store.AddEmbedding(newVec, "new-doc")
 	if err != nil {
 		t.Fatalf("AddEmbedding err: %v", err)

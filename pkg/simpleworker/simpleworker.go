@@ -344,6 +344,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	flushChars := cfgpkg.StreamFlushChars()
 	progressInterval := cfgpkg.StreamProgressInterval()
 	progressTokens := cfgpkg.StreamProgressTokens()
+	logTokens := viper.GetBool("LOG_TOKEN_STREAM")
 	// Mini-optimization: coalesce tiny token publishes to reduce Pub/Sub overhead.
 	var pubBuf strings.Builder
 	lastFlush := time.Now()
@@ -374,6 +375,12 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	emitText := func(text string) {
 		if text == "" {
 			return
+		}
+		if logTokens {
+			logging.Logger.Sugar().Infow("token emit",
+				"job_id", j.JobID,
+				"chunk", text,
+			)
 		}
 		builder.WriteString(text)
 		pubBuf.WriteString(text)
@@ -429,6 +436,12 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
 		if jobCtx.Err() != nil {
 			return false
+		}
+		if logTokens {
+			logging.Logger.Sugar().Infow("token stream",
+				"job_id", j.JobID,
+				"piece", tok,
+			)
 		}
 		pendingTail += tok
 		emittedTokens++

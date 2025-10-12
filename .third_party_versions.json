@@ -1,20 +1,26 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "1.0.0",
-  "last_checked": "2025-10-06T22:50:00Z",
+  "last_checked": "2025-10-12T16:07:18Z",
   "dependencies": {
     "llama.cpp": {
       "type": "git_submodule",
       "repo": "https://github.com/ggerganov/llama.cpp",
-      "current_version": "b6700",
+      "current_version": "b6743",
       "current_commit": "3df2244d",
       "latest_stable": "b6700",
       "update_available": false,
-      "last_updated": "2025-10-06",
+      "last_updated": "2025-10-12",
       "update_policy": "stable_releases_only",
       "version_pattern": "^b[0-9]+$",
-      "rebuild_required": ["llama_libs", "fluxibri_workers", "llama_server_image"],
-      "compatibility_tests": ["tests/llama_cpp_compat_test.go"],
+      "rebuild_required": [
+        "llama_libs",
+        "fluxibri_workers",
+        "llama_server_image"
+      ],
+      "compatibility_tests": [
+        "tests/llama_cpp_compat_test.go"
+      ],
       "notes": "Stable release tags follow b#### pattern. Always use latest b-tagged release."
     },
     "bitnet": {
@@ -27,7 +33,9 @@
       "last_updated": "2024-08-01",
       "update_policy": "experimental",
       "version_pattern": "main",
-      "rebuild_required": ["bitnet_libs"],
+      "rebuild_required": [
+        "bitnet_libs"
+      ],
       "compatibility_tests": [],
       "notes": "Experimental backend. No stable releases. Pin to tested commits only."
     },
@@ -39,7 +47,9 @@
       "last_updated": "2025-10-06",
       "update_policy": "go_get_latest",
       "update_command": "go get -u ./... && go mod tidy",
-      "compatibility_tests": ["go build ./cmd/fluxibri"],
+      "compatibility_tests": [
+        "go build ./cmd/fluxibri"
+      ],
       "critical_packages": [
         "github.com/spf13/viper@v1.21.0",
         "github.com/redis/go-redis/v9@v9.14.0",
@@ -82,8 +92,15 @@
   },
   "rollback_policy": {
     "automatic": true,
-    "criteria": ["test_failures", "build_errors", "runtime_crashes"],
+    "criteria": [
+      "test_failures",
+      "build_errors",
+      "runtime_crashes"
+    ],
     "max_rollback_attempts": 3,
-    "notification_channels": ["logs/third_party_updates.log", "CHANGELOG.md"]
+    "notification_channels": [
+      "logs/third_party_updates.log",
+      "CHANGELOG.md"
+    ]
   }
 }
