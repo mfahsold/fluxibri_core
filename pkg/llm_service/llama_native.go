@@ -197,19 +197,22 @@ func NewWithModel(m *Model) Service {
 // This ensures proper chat message formatting (e.g., Zephyr, ChatML, Llama2)
 // instead of sending raw text, which prevents garbage output.
 //
+// Parameters:
+//   - mdl: llama model instance
+//   - userPrompt: raw user input
+//   - taskType: optional task classification ("rag", "code", "analysis", "creative", or "")
+//   - hasContext: whether context/documents are provided (for RAG detection)
+//
 // Returns the formatted prompt string ready for tokenization.
-func (l *llamaService) applyChatTemplate(mdl *C.struct_llama_model, userPrompt string) (string, error) {
+func (l *llamaService) applyChatTemplate(mdl *C.struct_llama_model, userPrompt, taskType string, hasContext bool) (string, error) {
 	// Get the chat template from model metadata
 	tmpl := C.llama_model_chat_template(mdl, (*C.char)(nil))
 	if tmpl == nil {
 		return "", fmt.Errorf("model has no chat template in metadata")
 	}
 
-	// Get system prompt from environment (default: helpful assistant)
-	systemPrompt := viper.GetString("SYSTEM_PROMPT")
-	if systemPrompt == "" {
-		systemPrompt = "You are a helpful AI assistant."
-	}
+	// Select appropriate system prompt based on task type and context
+	systemPrompt := selectSystemPrompt(taskType, hasContext)
 
 	// Build message array: [system, user]
 	// Note: C.CString allocations must be freed after template application
@@ -272,6 +275,13 @@ func (l *llamaService) applyChatTemplate(mdl *C.struct_llama_model, userPrompt s
 }
 
 func (l *llamaService) Generate(goctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
+	// Start performance timer for telemetry
+	startTime := time.Now()
+
+	// Track tokens for throughput calculation
+	var promptTokenCount int32
+	var completionTokenCount int
+
 	if l.model == nil || l.model.ctx == nil {
 		return fmt.Errorf("model closed")
 	}
@@ -292,15 +302,23 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		maxTok = 0
 	}
 
+	// Preprocess prompt: apply Chain-of-Thought (CoT) triggers if enabled
+	// CoT improves reasoning tasks by 30-50% (see docs/technical/guides/LLM_Prompt_Engineering_Best_Practices.md)
+	preprocessedPrompt := preprocessPrompt(prompt)
+
+	// Auto-detect task type for system prompt selection (optional, can be explicitly set via opts)
+	taskType := detectTaskType(preprocessedPrompt)
+	hasContext := false // TODO: detect from opts when context/RAG support is added
+
 	// Apply chat template formatting to the prompt.
 	// This ensures the model receives properly formatted chat messages instead of raw text,
 	// which significantly improves response quality and prevents garbage output.
-	formattedPrompt, err := l.applyChatTemplate(mdl, prompt)
+	formattedPrompt, err := l.applyChatTemplate(mdl, preprocessedPrompt, taskType, hasContext)
 	if err != nil {
 		// If chat template fails, log warning but continue with raw prompt as fallback
 		// (some very old models may not have templates)
 		log.Printf("Warning: chat template application failed, using raw prompt: %v", err)
-		formattedPrompt = prompt
+		formattedPrompt = preprocessedPrompt
 	}
 
 	cPrompt := C.CString(formattedPrompt)
@@ -311,19 +329,80 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 	if nTok <= 0 {
 		return fmt.Errorf("tokenize failed")
 	}
+	promptTokenCount = int32(nTok)
+
+	// Log generation start with inference parameters (LLM-25, LLM-26)
+	// Structured logging enables data-driven parameter tuning and prompt quality analysis
+	log.Printf("[INFERENCE_START] prompt_tokens=%d max_tokens=%d temperature=%.2f top_p=%.2f top_k=%d repeat_penalty=%.2f cot=%v task_type=%s",
+		promptTokenCount,
+		maxTok,
+		viper.GetFloat64("TEMPERATURE"),
+		viper.GetFloat64("TOP_P"),
+		viper.GetInt("TOP_K"),
+		viper.GetFloat64("REPEAT_PENALTY"),
+		preprocessedPrompt != prompt, // true if CoT trigger was added
+		taskType,
+	)
 
 	if err := decodeTokens(ctx, l.model.BatchSize(), tokBuf, nTok); err != nil {
 		return fmt.Errorf("decode prompt: %w", err)
 	}
 
+	// Configure sampler chain with quality parameters from environment
+	// See docs/technical/guides/LLM_Output_Quality_Best_Practices.md (LLM-24)
 	sparams := C.llama_sampler_chain_default_params()
 	sampler := C.llama_sampler_chain_init(sparams)
 	if sampler == nil {
 		return fmt.Errorf("sampler init failed")
 	}
 	defer C.llama_sampler_free(sampler)
-	if opts.Temperature > 0 {
-		tempSampler := C.llama_sampler_init_temp(C.float(opts.Temperature))
+
+	// Read inference parameters from Viper configuration
+	temperature := opts.Temperature
+	if temperature <= 0 {
+		// Fallback to config if not specified in opts
+		temperature = float32(viper.GetFloat64("TEMPERATURE"))
+	}
+	topK := int32(viper.GetInt("TOP_K"))
+	topP := float32(viper.GetFloat64("TOP_P"))
+	repeatPenalty := float32(viper.GetFloat64("REPEAT_PENALTY"))
+	repeatLastN := int32(viper.GetInt("REPEAT_LAST_N"))
+
+	// Build sampler chain following llama.cpp best practices
+	// Order matters: penalties → top-k → top-p → temperature → distribution
+
+	// 1. Repetition penalties (reduces repeated phrases)
+	if repeatPenalty > 1.0 && repeatLastN > 0 {
+		penaltiesSampler := C.llama_sampler_init_penalties(
+			C.int32_t(repeatLastN), // penalty_last_n
+			C.float(repeatPenalty), // penalty_repeat
+			0.0,                    // penalty_freq (disabled)
+			0.0,                    // penalty_present (disabled)
+		)
+		if penaltiesSampler != nil {
+			C.llama_sampler_chain_add(sampler, penaltiesSampler)
+		}
+	}
+
+	// 2. Top-K sampling (limits token candidates)
+	if topK > 0 {
+		topKSampler := C.llama_sampler_init_top_k(C.int32_t(topK))
+		if topKSampler != nil {
+			C.llama_sampler_chain_add(sampler, topKSampler)
+		}
+	}
+
+	// 3. Top-P/nucleus sampling (probability mass cutoff)
+	if topP > 0.0 && topP < 1.0 {
+		topPSampler := C.llama_sampler_init_top_p(C.float(topP), 1) // min_keep=1
+		if topPSampler != nil {
+			C.llama_sampler_chain_add(sampler, topPSampler)
+		}
+	}
+
+	// 4. Temperature and final distribution
+	if temperature > 0 {
+		tempSampler := C.llama_sampler_init_temp(C.float(temperature))
 		if tempSampler != nil {
 			C.llama_sampler_chain_add(sampler, tempSampler)
 		}
@@ -333,6 +412,7 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 			C.llama_sampler_chain_add(sampler, dist)
 		}
 	} else {
+		// Greedy sampling (deterministic)
 		C.llama_sampler_chain_add(sampler, C.llama_sampler_init_greedy())
 	}
 
@@ -340,6 +420,7 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 	// Stop sequences are checked by string containment on the full generated text,
 	// which handles multi-token sequences correctly (e.g., "<end_of_turn>").
 	var generatedText strings.Builder
+	finishReason := "max_tokens" // Default finish reason
 
 	for i := 0; maxTok <= 0 || i < maxTok; i++ {
 		id := C.llama_sampler_sample(sampler, ctx, -1)
@@ -348,6 +429,8 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		// Check for end-of-generation tokens (EOS, EOT, etc.)
 		// llama_vocab_is_eog handles all generation-ending tokens correctly
 		if bool(C.llama_vocab_is_eog(vocab, id)) {
+			finishReason = "eog_token"
+			completionTokenCount = i
 			break
 		}
 
@@ -374,6 +457,8 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 			if stopSeq != "" && strings.HasSuffix(tailToCheck, stopSeq) {
 				// Stop sequence found at the end - stop generation immediately
 				shouldStop = true
+				finishReason = "stop_sequence"
+				completionTokenCount = i
 				break
 			}
 		}
@@ -385,6 +470,8 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 
 		// Emit the piece via callback
 		if !cb(piece) {
+			finishReason = "callback_stop"
+			completionTokenCount = i
 			break
 		}
 
@@ -396,7 +483,23 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		if rc != 0 {
 			return fmt.Errorf("decode: %d", int(rc))
 		}
+
+		// Update completion token count
+		completionTokenCount = i + 1
 	}
+
+	// Log generation completion with performance metrics (LLM-25)
+	duration := time.Since(startTime)
+	tokensPerSec := float64(completionTokenCount) / duration.Seconds()
+
+	log.Printf("[INFERENCE_COMPLETE] finish_reason=%s duration_ms=%d prompt_tokens=%d completion_tokens=%d tokens_per_sec=%.2f",
+		finishReason,
+		duration.Milliseconds(),
+		promptTokenCount,
+		completionTokenCount,
+		tokensPerSec,
+	)
+
 	return nil
 }
 
@@ -405,12 +508,29 @@ func (l *llamaService) ApplySteering(cfg SteeringConfig) error {
 	if l == nil || l.model == nil || l.model.ctx == nil {
 		return fmt.Errorf("model closed")
 	}
-	return applySteering(cfg)
+
+	// Use the new llama.cpp control vector API
+	return ApplySteeringVector(
+		l.model.ctx,
+		cfg.Vector,
+		int32(cfg.LayerStart),
+		int32(cfg.LayerEnd),
+		cfg.Gain,
+	)
 }
 
 // DisableSteering disables activation steering.
 func (l *llamaService) DisableSteering() {
-	disableSteering()
+	if l == nil || l.model == nil || l.model.ctx == nil {
+		return
+	}
+
+	// Get model dimensions (approximate from first layer if available)
+	// For proper implementation, should query model config
+	nEmbd := 4096        // TODO: query from model
+	nLayers := int32(32) // TODO: query from model
+
+	_ = RemoveSteeringVector(l.model.ctx, nEmbd, nLayers)
 }
 
 func (l *llamaService) Embed(input string) ([]float64, error) {

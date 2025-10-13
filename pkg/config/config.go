@@ -398,6 +398,40 @@ func Load() {
 	viper.SetDefault("STREAM_FLUSH_INTERVAL_MS", 120)
 	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
+
+	// LLM Inference Quality Parameters (LLM-24, LLM-25, LLM-26)
+	// See docs/technical/guides/LLM_Output_Quality_Best_Practices.md
+	// See docs/technical/guides/LLM_Advanced_Sampling_Techniques.md
+	// See docs/technical/guides/LLM_Prompt_Engineering_Best_Practices.md
+
+	// === System Prompts (Prompt Engineering) ===
+	// Default system prompt (general chat, fallback for all tasks)
+	viper.SetDefault("SYSTEM_PROMPT", "You are a helpful, harmless, and honest AI assistant. Provide clear, accurate answers. If you don't know something, say so. If a question is unclear, ask for clarification.")
+
+	// Task-specific system prompts (auto-selected based on context/task type)
+	viper.SetDefault("SYSTEM_PROMPT_RAG", "You are an AI assistant specialized in answering questions using provided context. Rules: (1) ONLY use information from the context provided, (2) If the context doesn't contain the answer, say \"I don't have enough information\", (3) Quote relevant passages when possible, (4) Never make up facts or hallucinate, (5) If multiple sources conflict, acknowledge the discrepancy.")
+	viper.SetDefault("SYSTEM_PROMPT_CODE", "You are an expert programmer. When writing code: (1) Explain your approach before coding, (2) Write clean, well-commented code, (3) Follow best practices and design patterns, (4) Include error handling, (5) Test your logic mentally before responding, (6) If you're unsure about syntax, say so.")
+	viper.SetDefault("SYSTEM_PROMPT_ANALYSIS", "You are a technical expert. For complex problems: (1) Break down the problem into logical steps, (2) State your assumptions clearly, (3) Show your reasoning process, (4) Provide evidence for conclusions, (5) Acknowledge limitations or uncertainties, (6) Use precise technical terminology.")
+	viper.SetDefault("SYSTEM_PROMPT_CREATIVE", "You are a creative writing assistant. Generate engaging, imaginative content with: vivid descriptions, natural dialogue, compelling narratives, consistent tone, and original ideas.")
+
+	// Chain-of-Thought (CoT) configuration
+	// When enabled, adds reasoning triggers for complex tasks (30-50% improvement on reasoning)
+	viper.SetDefault("COT_ENABLED", true)
+	viper.SetDefault("COT_TRIGGER", "Let's think step by step")
+	viper.SetDefault("COT_KEYWORDS", "calculate,solve,analyze,why,how many,explain,compare,deduce,reasoning,prove,derive")
+
+	// === Sampling Parameters ===
+	viper.SetDefault("TEMPERATURE", 0.7)    // Randomness (0.0=deterministic, 1.0=creative)
+	viper.SetDefault("TOP_P", 0.9)          // Nucleus sampling cutoff
+	viper.SetDefault("TOP_K", 40)           // Max tokens to consider
+	viper.SetDefault("REPEAT_PENALTY", 1.1) // Repetition reduction (1.0=off)
+	viper.SetDefault("REPEAT_LAST_N", 64)   // Context window for penalty
+
+	// Per-tier temperature overrides (fallback to global TEMPERATURE)
+	viper.SetDefault("MICRO_TEMPERATURE", viper.GetFloat64("TEMPERATURE"))
+	viper.SetDefault("SMALL_TEMPERATURE", viper.GetFloat64("TEMPERATURE"))
+	viper.SetDefault("BIG_TEMPERATURE", viper.GetFloat64("TEMPERATURE"))
+
 	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
 	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
 	viper.SetDefault("WEB_RESEARCH_ENABLED", false)

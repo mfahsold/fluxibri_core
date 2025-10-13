@@ -2,11 +2,20 @@ syntax = "proto3";
 package fluxibri.llm;
 option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm;llmpb";
 
+// SteeringVector represents activation steering configuration
+message SteeringVector {
+  repeated float vector = 1;    // The steering vector (normalized float32 array)
+  int32 layer_start = 2;        // First layer to apply steering (inclusive, 0-indexed)
+  int32 layer_end = 3;          // Last layer to apply steering (inclusive)
+  float gain = 4;               // Steering strength multiplier (typical: 0.1-1.5)
+}
+
 message LLMRequest {
   string job_id = 1;
   string prompt = 2;
   uint32 model_id = 3;
   uint32 max_tokens = 4;
+  SteeringVector steering = 5;  // Optional: activation steering configuration
 }
 
 message LLMResponse {

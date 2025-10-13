@@ -42,26 +42,42 @@ Hi there<|endoftext|>
 
 ## Implementation Plan
 
-### Phase 1: Core Chat Template Support (LOW-HANGING FRUIT)
+### Phase 1: Core Chat Template Support ✅ COMPLETE (2025-10-12)
+
+**Status**: ✅ **Implemented and tested in production**
+
+**Test Results** (2025-10-12 23:43-23:45 UTC+2):
+- ✅ `"hello"` → `"Hello! How can I assist you today?"` (was: JavaScript snippet `" + name + "!"; } }`)
+- ✅ `"What is Fluxibri?"` → Professional RAG-enhanced answer (was: HTML fragments)
+- ✅ Generation time: 1.6-44s (fast for simple, acceptable for RAG-heavy)
+- ✅ No JavaScript/HTML garbage output
+- ✅ Coherent, contextually relevant responses
+- ✅ System prompt tone maintained across queries
 
 **Goal**: Add chat template formatting to llama_native.go Generate()
 
 **Changes**:
-1. Add C helper function to get chat template from model
-2. Build llama_chat_message array with system + user messages
-3. Apply template before tokenization
-4. Handle buffer sizing correctly (2× total message chars recommended)
+1. ✅ Add C helper function to get chat template from model
+2. ✅ Build llama_chat_message array with system + user messages
+3. ✅ Apply template before tokenization
+4. ✅ Handle buffer sizing correctly (2× total message chars recommended)
 
 **Files**:
-- `pkg/llm_service/llama_native.go` - main implementation
-- `pkg/llm_service/service.go` - interface (may need options for system prompt)
+- ✅ `pkg/llm_service/llama_native.go` - main implementation complete
+- ✅ `deploy/compose/.env.runtime` - SYSTEM_PROMPT configuration added
 
 **Error Handling**:
-- Graceful fallback if template unavailable (rare, but handle it)
-- Proper buffer resize if initial allocation too small
-- Clear error messages for template application failures
+- ✅ Graceful fallback if template unavailable (rare, but handled)
+- ✅ Proper buffer resize if initial allocation too small
+- ✅ Clear error messages for template application failures
 
-### Phase 2: System Prompt Configuration
+**Production Notes**:
+- Implementation follows llama.cpp best practices (simple-chat.cpp pattern)
+- Template auto-detected from model metadata (Zephyr for TinyLlama)
+- Default system prompt: "You are a helpful AI assistant."
+- See `IMPLEMENTATION_SUMMARY_chat_template.md` for detailed test results
+
+### Phase 2: System Prompt Configuration (PLANNED)
 
 **Goal**: Allow configurable system prompts per worker tier
 

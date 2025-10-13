@@ -500,23 +500,64 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		return nil, status.Error(codes.InvalidArgument, "query_text empty")
 	}
 
+	// ENHANCED LOGGING: Track prompt from start
+	logging.Logger.Sugar().Infow("[PROMPT_START] Query received",
+		"session_id", sessionID,
+		"query_length", len(rawQuery),
+		"query_preview", truncateString(rawQuery, 100),
+	)
+
 	preparedQuery, plan := s.preprocessPrompt(ctx, rawQuery, "")
+
+	planType := "unknown"
+	if plan != nil {
+		planType = fmt.Sprintf("%+v", plan)
+	}
+	logging.Logger.Sugar().Infow("[PROMPT_PREPROCESSED] Query prepared",
+		"session_id", sessionID,
+		"original_length", len(rawQuery),
+		"prepared_length", len(preparedQuery),
+		"has_plan", plan != nil,
+		"plan_summary", planType,
+	)
 
 	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, nil)
 	if err != nil {
-		logging.Logger.Sugar().Warnw("document retrieval failed",
+		logging.Logger.Sugar().Warnw("[PROMPT_RETRIEVAL_FAILED] Document retrieval failed",
+			"session_id", sessionID,
 			"query", preparedQuery,
 			"error", err,
+		)
+	} else {
+		logging.Logger.Sugar().Infow("[PROMPT_RETRIEVAL_SUCCESS] Documents retrieved",
+			"session_id", sessionID,
+			"doc_count", len(docs),
 		)
 	}
 
 	if strings.TrimSpace(viper.GetString("RERANK_ENABLE")) == "1" && len(docs) > 1 {
 		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
+		logging.Logger.Sugar().Infow("[PROMPT_RERANKING] Reranking documents",
+			"session_id", sessionID,
+			"provider", provider,
+			"doc_count", len(docs),
+		)
 		docs = s.rerankDocs(ctx, provider, preparedQuery, docs)
+		logging.Logger.Sugar().Infow("[PROMPT_RERANKED] Reranking complete",
+			"session_id", sessionID,
+			"final_doc_count", len(docs),
+		)
 	}
 
 	complexity := evaluateQueryComplexity(preparedQuery, len(docs))
 	useLatent, latentReason := s.shouldUseLatentReasoning(preparedQuery, len(docs))
+
+	logging.Logger.Sugar().Infow("[PROMPT_COMPLEXITY] Complexity evaluated",
+		"session_id", sessionID,
+		"complexity", complexity.String(),
+		"use_latent", useLatent,
+		"latent_reason", latentReason,
+	)
 
 	var (
 		latentReply  *latentpb.LatentReply
@@ -533,19 +574,36 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 
 	if useLatent && s.LatentReasoner != nil {
+		logging.Logger.Sugar().Infow("[PROMPT_LATENT_START] Starting latent reasoning",
+			"session_id", sessionID,
+			"query_preview", truncateString(preparedQuery, 100),
+		)
 		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil)
 		if err != nil {
-			logging.Logger.Sugar().Warnw("latent reasoning failed",
+			logging.Logger.Sugar().Warnw("[PROMPT_LATENT_FAILED] Latent reasoning failed",
+				"session_id", sessionID,
 				"query", preparedQuery,
 				"error", err,
 			)
 			useLatent = false
 		} else if latentReply != nil {
+			logging.Logger.Sugar().Infow("[PROMPT_LATENT_SUCCESS] Latent reasoning complete",
+				"session_id", sessionID,
+				"has_answer", len(strings.TrimSpace(latentReply.GetFinalAnswer())) > 0,
+				"confidence", latentReply.GetConfidence(),
+			)
 			if summary := strings.TrimSpace(latentReply.GetFinalAnswer()); summary != "" {
 				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
 			}
 			if s.localReasoner != nil {
 				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs)); err == nil {
+					logging.Logger.Sugar().Infow("[PROMPT_STEERING] Steering advice generated",
+						"session_id", sessionID,
+						"layer_start", advice.LayerStart,
+						"layer_end", advice.LayerEnd,
+						"gain", advice.Gain,
+						"vector_size", len(advice.Vec),
+					)
 					vec := make([]float32, len(advice.Vec))
 					copy(vec, advice.Vec)
 					if trace := latentReply.GetTrace(); len(trace) == len(vec) {
@@ -582,12 +640,19 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		finalAnswer = latentAnswer
 		finalConfidence = latentConfidence
 		finalTier = "latent"
-		logging.Logger.Sugar().Infow("latent answer accepted",
+		logging.Logger.Sugar().Infow("[PROMPT_LATENT_ACCEPTED] Latent answer accepted",
 			"session_id", sessionID,
 			"confidence", finalConfidence,
 			"threshold", latentAcceptanceThreshold(),
+			"answer_length", len(latentAnswer),
 		)
 	} else {
+		logging.Logger.Sugar().Infow("[PROMPT_CASCADE_START] Starting worker cascade",
+			"session_id", sessionID,
+			"complexity", complexity.String(),
+			"doc_count", len(docs),
+			"has_latent_advice", latentAdvice != nil,
+		)
 		prompt := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{
 			Plan:     plan,
 			Guidance: guidance,
@@ -608,8 +673,20 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			cascadeHints,
 		)
 		if err != nil {
+			logging.Logger.Sugar().Errorw("[PROMPT_CASCADE_FAILED] Cascade execution failed",
+				"session_id", sessionID,
+				"job_id", jobID,
+				"error", err,
+			)
 			return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
 		}
+		logging.Logger.Sugar().Infow("[PROMPT_CASCADE_COMPLETE] Cascade execution complete",
+			"session_id", sessionID,
+			"job_id", jobID,
+			"worker_tier", cascadeRes.WorkerTier,
+			"confidence", cascadeRes.Confidence,
+			"escalated", cascadeRes.Escalated,
+		)
 		finalAnswer = strings.TrimSpace(cascadeRes.AnswerText)
 		if finalAnswer == "" {
 			finalAnswer = "I'm sorry, I was unable to derive an answer from the available context."
@@ -627,12 +704,14 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 
-	logging.Logger.Sugar().Infow("query answered",
+	logging.Logger.Sugar().Infow("[PROMPT_COMPLETE] Query answered",
 		"session_id", sessionID,
 		"complexity", complexity.String(),
 		"use_latent", useLatent,
 		"latent_reason", latentReason,
-		"confidence", finalConfidence,
+		"final_tier", finalTier,
+		"final_confidence", finalConfidence,
+		"answer_length", len(finalAnswer),
 	)
 
 	s.selfVerify(sessionID, finalAnswer, "", complexity.String())
