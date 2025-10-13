@@ -434,6 +434,44 @@ func Load() {
 	viper.SetDefault("COMPLEXITY_COT_ENABLED", true)
 	viper.SetDefault("COMPLEXITY_COT_BENEFIT", "0.35") // Expected 35% reasoning improvement from CoT
 
+	// === LLM Advanced Sampling (LLM-27) ===
+	// Min-P Sampling: Superior alternative to top-p/top-k
+	// From llama.cpp PR #3841 (Oct 2023) - "increased coherent creativity"
+	// Expected: 15-25% quality improvement over top-p
+	viper.SetDefault("MIN_P", 0.05)       // 5% of top token probability (recommended)
+	viper.SetDefault("MIN_P_MIN_KEEP", 1) // Always keep at least 1 token
+
+	// Frequency & Presence Penalties: Advanced repetition control
+	// Frequency scales by count, Presence is binary - mutually exclusive with basic repeat_penalty
+	viper.SetDefault("FREQUENCY_PENALTY", 0.0) // Scaled penalty (0-0.5 safe, 0.5-2.0 dangerous)
+	viper.SetDefault("PRESENCE_PENALTY", 0.0)  // Binary penalty (0-1.0 safe)
+
+	// Mirostat: Adaptive perplexity control
+	// Prevents boredom/confusion traps via direct perplexity control
+	// Alternative to min-p (choose one, not both)
+	// From arXiv:2007.14966 (July 2020)
+	viper.SetDefault("MIROSTAT_MODE", 0)  // 0=disabled, 1=classic, 2=improved (recommended)
+	viper.SetDefault("MIROSTAT_TAU", 8.0) // Target perplexity (3-10, 8.0 recommended)
+	viper.SetDefault("MIROSTAT_ETA", 0.1) // Learning rate (0.05-0.2, 0.1 recommended)
+
+	// Dynamic Temperature: Entropy-based adaptive scaling
+	// Alternative to mirostat (mutually exclusive - choose one)
+	// Scales temperature between LOW/HIGH based on entropy
+	// Good for mixed creative/factual tasks
+	viper.SetDefault("DYNAMIC_TEMPERATURE", false) // Enable entropy-based temperature
+	viper.SetDefault("DYNATEMP_LOW", 0.5)          // Min temp when confident
+	viper.SetDefault("DYNATEMP_HIGH", 1.0)         // Max temp when uncertain
+	viper.SetDefault("DYNATEMP_EXPONENT", 1.0)     // Scaling curve (1.0=linear)
+
+	// Sampler Order Control: Correct order critical
+	// Min-P author: "penalties → min_p → temperature → distribution"
+	// Mirostat: "penalties → mirostat → distribution" (no separate temp)
+	viper.SetDefault("TEMPERATURE_LAST", false)      // Force temp to end (critical for min-p)
+	viper.SetDefault("SAMPLER_PRIORITY", []string{}) // Empty=default: implemented order
+
+	// Mutual Exclusions (choose one adaptive method)
+	// min_p OR mirostat OR dynamic_temperature (not combinations)
+
 	// === Sampling Parameters ===
 	viper.SetDefault("TEMPERATURE", 0.7)    // Randomness (0.0=deterministic, 1.0=creative)
 	viper.SetDefault("TOP_P", 0.9)          // Nucleus sampling cutoff
