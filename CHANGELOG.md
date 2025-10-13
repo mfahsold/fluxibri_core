@@ -8,6 +8,31 @@ updated: 2025-10-13
 
 ## [Unreleased]
 
+### Code Centralization & Artifact Management (2025-10-13) 🏗️
+
+**Centralized Warp Artifact Handling**:
+- **Problem**: Artifact ignore logic scattered across codebase (context_builder, tests)
+- **Root Cause**: No centralized API for Warp build artifact paths
+- **Solution**: Created `pkg/warpstore/artifacts.go` with three core functions:
+  1. `ArtifactPaths()`: Returns all artifact paths relative to docsDir
+  2. `ShouldIgnorePath()`: Filters paths during document scanning
+  3. `CleanupArtifacts()`: Removes partial artifacts after failed builds
+- **Migration**: Updated `cmd/context_builder/main.go` to use centralized API
+  - Removed 20+ lines of inline path construction
+  - Replaced `cleanupWarpArtifacts()` with `warpstore.CleanupArtifacts()`
+- **Testing**: Added comprehensive test suite (`pkg/warpstore/artifacts_test.go`)
+  - TestArtifactPaths: Verifies complete artifact enumeration
+  - TestShouldIgnorePath: Tests filtering logic with edge cases
+  - TestCleanupArtifacts: Validates cleanup operations
+  - All context_builder tests pass with new API
+- **Documentation**: Created `docs/technical/guides/Warp_Artifact_Management.md`
+- **Benefits**:
+  - Single source of truth for artifact paths
+  - Prevents TAG workflow-style configuration drift
+  - Easier to maintain when adding new artifact types
+  - Consistent behavior across all components
+- **Impact**: Foundation for reliable incremental builds across entire codebase
+
 ### Worker Configuration & CoT Fixes (2025-10-13) 🔧
 
 **Fixed Multiple Configuration and Code Quality Issues**:
