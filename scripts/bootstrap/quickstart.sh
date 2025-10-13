@@ -1032,9 +1032,10 @@ if (( do_launch )); then
   current_phase="launch"
   "$qs_dir/launch.sh"
 else
-  flux_log_info "Quickstart finished provisioning. Run './fluxibri up' when you're ready to launch the TUI or re-run with --launch."
-  flux_log_info "Stack resilience plan documented in docs/technical/guides/Stack_Resilience_Plan.md."
-  flux_log_info "Pending changelog entry recorded in CHANGELOG_stack_resilience.md."
+  flux_log_info "Quickstart finished provisioning. Run './fluxibri up' to launch the TUI."
 fi
 
 flux_log_success "Quickstart pipeline complete"
+
+# Show timing summary (from common.sh)
+qs_print_timing_summary

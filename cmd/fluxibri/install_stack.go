@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
@@ -858,46 +859,89 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 		"fluxibri-latentreasoner",
 	}
 
+	// Process services in parallel for faster tagging/pushing
+	// Use worker pool pattern to avoid overwhelming Docker daemon
+	type tagPushJob struct {
+		service  string
+		srcImage string
+		dstImage string
+	}
+
+	jobs := make([]tagPushJob, 0, len(services))
 	for _, svc := range services {
 		srcImage := fmt.Sprintf("%s/%s:%s", registry, svc, tag)
 		dstImage := fmt.Sprintf("%s/%s:latest", registry, svc)
+		jobs = append(jobs, tagPushJob{
+			service:  svc,
+			srcImage: srcImage,
+			dstImage: dstImage,
+		})
+	}
 
-		// Step 1: Pull the git-hash tagged image from registry
-		if verbose {
-			logger.Printf("[up] Pulling %s:%s from registry\n", svc, tag)
-		}
-		pullCmd := execCommand("docker", "pull", srcImage)
-		pullCmd.Stdout = io.Discard
-		pullCmd.Stderr = io.Discard
-		if err := pullCmd.Run(); err != nil {
-			// Image might not exist (e.g., optional services not built), skip
-			if verbose {
-				logger.Printf("[up] Skipping %s (not in registry): %v\n", svc, err)
+	// Worker pool: limit to 4 concurrent operations (balance speed vs Docker daemon load)
+	maxWorkers := 4
+	jobChan := make(chan tagPushJob, len(jobs))
+	errChan := make(chan error, len(jobs))
+	var wg sync.WaitGroup
+
+	// Start workers
+	for w := 0; w < maxWorkers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobChan {
+				// Step 1: Pull the git-hash tagged image from registry
+				if verbose {
+					logger.Printf("[up] Pulling %s:%s from registry\n", job.service, tag)
+				}
+				pullCmd := execCommand("docker", "pull", job.srcImage)
+				pullCmd.Stdout = io.Discard
+				pullCmd.Stderr = io.Discard
+				if err := pullCmd.Run(); err != nil {
+					// Image might not exist (e.g., optional services not built), skip
+					if verbose {
+						logger.Printf("[up] Skipping %s (not in registry): %v\n", job.service, err)
+					}
+					continue
+				}
+
+				// Step 2: Tag locally as :latest
+				if verbose {
+					logger.Printf("[up] Tagging %s as :latest\n", job.service)
+				}
+				tagCmd := execCommand("docker", "tag", job.srcImage, job.dstImage)
+				if err := tagCmd.Run(); err != nil {
+					errChan <- fmt.Errorf("tag %s: %w", job.service, err)
+					continue
+				}
+
+				// Step 3: Push :latest tag back to registry
+				if verbose {
+					logger.Printf("[up] Pushing %s:latest to registry\n", job.service)
+				}
+				pushCmd := execCommand("docker", "push", job.dstImage)
+				pushCmd.Stdout = io.Discard
+				pushCmd.Stderr = io.Discard
+				if err := pushCmd.Run(); err != nil {
+					errChan <- fmt.Errorf("push %s: %w", job.service, err)
+				}
 			}
-			continue
-		}
+		}()
+	}
 
-		// Step 2: Tag locally as :latest
-		if verbose {
-			logger.Printf("[up] Tagging %s as :latest\n", svc)
-		}
-		tagCmd := execCommand("docker", "tag", srcImage, dstImage)
-		if err := tagCmd.Run(); err != nil {
-			logger.Printf("[up] Warning: Failed to tag %s as latest: %v\n", svc, err)
-			continue
-		}
+	// Enqueue jobs
+	for _, job := range jobs {
+		jobChan <- job
+	}
+	close(jobChan)
 
-		// Step 3: Push :latest tag back to registry
-		if verbose {
-			logger.Printf("[up] Pushing %s:latest to registry\n", svc)
-		}
-		pushCmd := execCommand("docker", "push", dstImage)
-		pushCmd.Stdout = io.Discard
-		pushCmd.Stderr = io.Discard
-		if err := pushCmd.Run(); err != nil {
-			logger.Printf("[up] Warning: Failed to push %s:latest: %v\n", svc, err)
-			continue
-		}
+	// Wait for all workers to finish
+	wg.Wait()
+	close(errChan)
+
+	// Collect any errors (non-fatal warnings)
+	for err := range errChan {
+		logger.Printf("[up] Warning: %v\n", err)
 	}
 
 	if verbose {

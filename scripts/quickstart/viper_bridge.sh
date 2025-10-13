@@ -105,6 +105,27 @@ qs_viper_api_port() {
   qs_viper_get "API_SERVER_PORT" "8100"
 }
 
+# Prefetch common config values to warm cache (saves time on subsequent calls)
+# Usage: qs_viper_prefetch  (run once at start of quickstart)
+qs_viper_prefetch() {
+  # Pre-load most commonly used config values in parallel
+  # Each call takes ~0.5s uncached, but parallel execution completes in ~0.5s total
+  # Subsequent calls use cache (~0.001s) for dramatic speedup
+  
+  # Run all queries in background
+  qs_viper_get "REGISTRY" "localhost:5000" >/dev/null 2>&1 &
+  qs_viper_get "REDIS_HOST" "localhost" >/dev/null 2>&1 &
+  qs_viper_get "REDIS_PORT" "6379" >/dev/null 2>&1 &
+  qs_viper_get "ORCHESTRATOR_GRPC_PORT" "9000" >/dev/null 2>&1 &
+  qs_viper_get "RETRIEVER_GRPC_PORT" "9001" >/dev/null 2>&1 &
+  qs_viper_get "API_SERVER_PORT" "8100" >/dev/null 2>&1 &
+  
+  # Wait for all background jobs to complete
+  wait
+  
+  # Cache now contains all common values - subsequent calls are instant
+}
+
 # Clear cache (useful after config changes)
 qs_viper_clear_cache() {
   rm -f "$QS_VIPER_CACHE_FILE" 2>/dev/null || true

@@ -6,6 +6,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/../lib/common.sh"
 
+# Global arrays for phase timing
+declare -g -A QS_PHASE_START_TIMES
+declare -g -a QS_PHASE_TIMINGS
+
 qs_repo_root() {
   flux_repo_root
 }
@@ -17,6 +21,8 @@ qs_stamp_path() {
 
 qs_phase_start() {
   local phase="$1" label="${2:-$1}"
+  # Record start time for this phase
+  QS_PHASE_START_TIMES["$phase"]=$(date +%s)
   flux_log_info "▶ ${label}"
 }
 
@@ -26,12 +32,43 @@ qs_phase_complete() {
   stamp="$(qs_stamp_path "$phase")"
   mkdir -p "$(dirname "$stamp")"
   date -u '+%Y-%m-%dT%H:%M:%SZ' >"$stamp"
-  flux_log_info "✅ ${label}"
+  
+  # Calculate duration if we have a start time
+  if [[ -n "${QS_PHASE_START_TIMES[$phase]:-}" ]]; then
+    local start_time="${QS_PHASE_START_TIMES[$phase]}"
+    local end_time
+    end_time=$(date +%s)
+    local duration=$((end_time - start_time))
+    QS_PHASE_TIMINGS+=("${label}:${duration}s")
+    flux_log_info "✅ ${label} (${duration}s)"
+  else
+    flux_log_info "✅ ${label}"
+  fi
 }
 
 qs_phase_skip() {
   local phase="$1" reason="${2:-already satisfied}" label="${3:-$1}"
+  # Record skip with 0s duration
+  QS_PHASE_TIMINGS+=("${label}:0s (skipped)")
   flux_log_info "↺ ${label} (${reason})"
+}
+
+# Print timing summary at end of quickstart
+qs_print_timing_summary() {
+  if (( ${#QS_PHASE_TIMINGS[@]} > 0 )); then
+    flux_log_info ""
+    flux_log_info "📊 Phase Timings:"
+    local total_time=0
+    for timing in "${QS_PHASE_TIMINGS[@]}"; do
+      flux_log_info "   ${timing}"
+      # Extract duration for total (if not skipped)
+      if [[ "$timing" =~ :([0-9]+)s ]]; then
+        total_time=$((total_time + BASH_REMATCH[1]))
+      fi
+    done
+    flux_log_info "   ────────────────"
+    flux_log_info "   Total: ${total_time}s"
+  fi
 }
 
 qs_sources_changed_since_stamp() {

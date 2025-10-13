@@ -330,3 +330,44 @@ flux_wait_for_http() {
     sleep 0.2
   done
 }
+
+# flux_spinner: Show progress indicator while background process runs
+# Usage: long_command & flux_spinner $! "Building images"
+# Output: Animated spinner in interactive mode, static message in non-interactive
+flux_spinner() {
+  local pid="$1"
+  local message="${2:-Working}"
+  local spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+  local spinlen=${#spin}
+  local i=0
+  
+  # Check if output is to a terminal (interactive)
+  if [[ ! -t 1 ]]; then
+    # Non-interactive mode: just print message and wait
+    flux_log_info "${message}..."
+    wait "$pid"
+    return $?
+  fi
+  
+  # Interactive mode: show animated spinner
+  printf '%s ' "${message}" >&2
+  
+  while kill -0 "$pid" 2>/dev/null; do
+    i=$(( (i+1) % spinlen ))
+    printf '\b%s' "${spin:$i:1}" >&2
+    sleep 0.1
+  done
+  
+  # Wait for process and get exit code
+  wait "$pid"
+  local exit_code=$?
+  
+  # Show result
+  if (( exit_code == 0 )); then
+    printf '\b✅\n' >&2
+  else
+    printf '\b❌\n' >&2
+  fi
+  
+  return $exit_code
+}

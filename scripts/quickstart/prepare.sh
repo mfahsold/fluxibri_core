@@ -14,6 +14,75 @@ skip_checks=0
 skip_voice=${QUICKSTART_SKIP_VOICE:-0}
 with_install=${QUICKSTART_WITH_INSTALL:-1}
 
+# Enhanced preflight checks - validate prerequisites before doing any work
+quickstart_preflight() {
+  flux_log_info "🔍 Running preflight checks..."
+  local missing=()
+  local warnings=()
+  local errors=()
+  
+  # Critical commands required for quickstart
+  local required_commands=(go docker git curl jq)
+  for cmd in "${required_commands[@]}"; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      missing+=("$cmd")
+    fi
+  done
+  
+  # Docker daemon status (critical)
+  if command -v docker >/dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
+      errors+=("Docker daemon not running (try: sudo systemctl start docker)")
+    fi
+  fi
+  
+  # Go version check (minimum Go 1.21)
+  if command -v go >/dev/null 2>&1; then
+    local go_version
+    go_version=$(go version | awk '{print $3}' | sed 's/go//')
+    local major minor
+    IFS='.' read -r major minor _ <<< "$go_version"
+    if (( major < 1 || (major == 1 && minor < 21) )); then
+      warnings+=("Go ${go_version} detected (minimum recommended: 1.21)")
+    fi
+  fi
+  
+  # Registry reachability (warning only, we'll try to start it)
+  local registry
+  registry=$(qs_viper_registry 2>/dev/null || echo "localhost:5000")
+  if ! curl -sf "http://${registry}/v2/_catalog" >/dev/null 2>&1; then
+    warnings+=("Registry ${registry} not reachable (will attempt to start during deploy)")
+  fi
+  
+  # Git repository check
+  if [[ ! -d .git ]]; then
+    errors+=("Not in a git repository (TAG detection will fail)")
+  fi
+  
+  # Report findings
+  if (( ${#missing[@]} > 0 )); then
+    flux_log_error "❌ Missing required commands: ${missing[*]}"
+    flux_log_info "   Install with: sudo apt install -y ${missing[*]}"
+    return 1
+  fi
+  
+  if (( ${#errors[@]} > 0 )); then
+    for error in "${errors[@]}"; do
+      flux_log_error "❌ ${error}"
+    done
+    return 1
+  fi
+  
+  if (( ${#warnings[@]} > 0 )); then
+    for warn in "${warnings[@]}"; do
+      flux_log_warn "⚠️  ${warn}"
+    done
+  fi
+  
+  flux_log_success "✅ Preflight checks passed"
+  return 0
+}
+
 usage() {
   cat <<'EOF'
 Usage: prepare.sh [--force] [--skip-checks] [--skip-voice] [--with-install] [--no-install]
@@ -56,6 +125,14 @@ qs_phase_start "$phase_id" "$phase_label"
 
 repo_root="$(qs_repo_root)"
 cd "$repo_root"
+
+# Prefetch common config values (parallel pre-load for speed)
+qs_viper_prefetch
+
+# Run preflight checks first (fail fast on missing prerequisites)
+if ! quickstart_preflight; then
+  flux_die "Preflight checks failed - fix errors above before continuing"
+fi
 
 flux_load_dotenv .env
 flux_load_dotenv .env.local
