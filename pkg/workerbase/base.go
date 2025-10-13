@@ -1,0 +1,451 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Package workerbase provides the common base implementation for all FluxiBri workers.
+//
+// This package extracts duplicated initialization logic across worker types:
+//   - TLS certificate management and credential setup
+//   - Command-line flag parsing for common options (--tls-cert, --tls-key, --ca-cert, --insecure, --enable-streaming, --backend)
+//   - Configuration loading and logging initialization
+//   - Signal handling and graceful shutdown
+//   - gRPC connection management
+//   - Common error handling patterns
+//
+// Design Patterns:
+//   - Builder pattern: Chain With* methods for configuration
+//   - Composition over inheritance: Workers embed BaseWorker
+//   - Template method: Run() handles common lifecycle, delegates to CustomSetup
+//
+// Usage:
+//
+//	worker := workerbase.New("small").
+//	    WithModelEnv("SMALL_MODEL_PATH").
+//	    WithCustomSetup(mySetup).
+//	    Run(ctx, "")
+//
+// Worker types use composition to inherit this behavior, overriding only specialized logic.
+package workerbase
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
+	"google.golang.org/grpc/credentials"
+)
+
+// WorkerOptions configures the specific behavior of a worker instance.
+type WorkerOptions struct {
+	// Name: worker identifier (defaults to "worker_{tier}")
+	Name string
+	// ModelEnv: environment variable name for model path (e.g., "SMALL_MODEL_PATH")
+	ModelEnv string
+	// AltModelEnv: alternative model env var (fallback for inference)
+	AltModelEnv string
+	// QueueEnv: environment variable name for job queue (e.g., "JOB_QUEUE_SMALL")
+	QueueEnv string
+	// DefaultQueue: default Redis queue name (e.g., "jobs.small")
+	DefaultQueue string
+	// Creds: gRPC transport credentials (can be nil for insecure)
+	Creds credentials.TransportCredentials
+	// Tier: worker tier identifier (e.g., "small", "big", "pico", "micro")
+	Tier string
+	// Models: list of model repository names to preload
+	Models []string
+	// EnableStreaming: enable Redis token streaming for responses
+	EnableStreaming bool
+	// CustomSetup: optional hook for worker-specific initialization
+	CustomSetup func(ctx context.Context, creds credentials.TransportCredentials) error
+	// Backend: optional backend override (sets FLUXIBRI_BACKEND env var)
+	Backend string
+}
+
+// TLSFlags holds command-line flag values for TLS configuration.
+type TLSFlags struct {
+	Cert     *string
+	Key      *string
+	CACert   *string
+	Insecure *bool
+}
+
+// StreamingFlags holds command-line flag values for streaming configuration.
+type StreamingFlags struct {
+	EnableStreaming *string
+}
+
+// BackendFlags holds command-line flag values for backend configuration.
+type BackendFlags struct {
+	Backend *string
+}
+
+// CommonFlags holds all common command-line flags.
+type CommonFlags struct {
+	TLS       TLSFlags
+	Streaming StreamingFlags
+	Backend   BackendFlags
+}
+
+// BaseWorker provides the common foundation for all FluxiBri workers.
+// It handles all shared initialization, configuration, and lifecycle management.
+type BaseWorker struct {
+	tier    string
+	options *WorkerOptions
+}
+
+// New creates a new BaseWorker instance for the specified tier.
+// The options can be customized before calling Run().
+func New(tier string) *BaseWorker {
+	return &BaseWorker{
+		tier: tier,
+		options: &WorkerOptions{
+			Tier: tier,
+			Name: "worker_" + tier,
+		},
+	}
+}
+
+// WithName sets the worker name (optional, defaults to "worker_{tier}").
+func (bw *BaseWorker) WithName(name string) *BaseWorker {
+	bw.options.Name = name
+	return bw
+}
+
+// WithModelEnv sets the primary model environment variable.
+func (bw *BaseWorker) WithModelEnv(modelEnv string) *BaseWorker {
+	bw.options.ModelEnv = modelEnv
+	return bw
+}
+
+// WithAltModelEnv sets the alternative/fallback model environment variable.
+func (bw *BaseWorker) WithAltModelEnv(altModelEnv string) *BaseWorker {
+	bw.options.AltModelEnv = altModelEnv
+	return bw
+}
+
+// WithQueueEnv sets the job queue environment variable.
+func (bw *BaseWorker) WithQueueEnv(queueEnv string) *BaseWorker {
+	bw.options.QueueEnv = queueEnv
+	return bw
+}
+
+// WithDefaultQueue sets the default Redis queue name.
+func (bw *BaseWorker) WithDefaultQueue(defaultQueue string) *BaseWorker {
+	bw.options.DefaultQueue = defaultQueue
+	return bw
+}
+
+// WithModels sets the list of model repository names to preload.
+func (bw *BaseWorker) WithModels(models []string) *BaseWorker {
+	bw.options.Models = models
+	return bw
+}
+
+// WithEnableStreaming enables Redis token streaming for responses.
+func (bw *BaseWorker) WithEnableStreaming(enable bool) *BaseWorker {
+	bw.options.EnableStreaming = enable
+	return bw
+}
+
+// WithCustomSetup adds a hook for worker-specific initialization logic.
+func (bw *BaseWorker) WithCustomSetup(setupFunc func(ctx context.Context, creds credentials.TransportCredentials) error) *BaseWorker {
+	bw.options.CustomSetup = setupFunc
+	return bw
+}
+
+// WithBackend sets the backend override.
+func (bw *BaseWorker) WithBackend(backend string) *BaseWorker {
+	bw.options.Backend = backend
+	return bw
+}
+
+// ValidateOptions performs validation on WorkerOptions and applies defaults.
+// Returns an error if validation fails.
+func (bw *BaseWorker) ValidateOptions() error {
+	opts := bw.options
+
+	// Validate required tier
+	if opts.Tier == "" {
+		return errors.New("worker tier is required")
+	}
+
+	// Validate queue configuration - either QueueEnv or DefaultQueue must be set
+	if opts.QueueEnv == "" && opts.DefaultQueue == "" {
+		return fmt.Errorf("either QueueEnv or DefaultQueue must be specified for %s worker", opts.Tier)
+	}
+
+	// Apply defaults for queue if only one is specified
+	if opts.QueueEnv != "" && opts.DefaultQueue == "" {
+		opts.DefaultQueue = "jobs." + opts.Tier
+	}
+	if opts.QueueEnv == "" && opts.DefaultQueue != "" {
+		opts.QueueEnv = "JOB_QUEUE_" + strings.ToUpper(opts.Tier)
+	}
+
+	// Apply defaults for model environment variables if not specified
+	if opts.ModelEnv == "" {
+		opts.ModelEnv = strings.ToUpper(opts.Tier) + "_MODEL_PATH"
+	}
+
+	return nil
+}
+
+// ValidateEnvironmentVariables checks for required environment variables and validates their values.
+// This should be called after configuration loading.
+func ValidateEnvironmentVariables(opts *WorkerOptions) error {
+	var validationErrors []string
+
+	// Check queue environment variable if specified
+	if opts.QueueEnv != "" {
+		queueName := viper.GetString(opts.QueueEnv)
+		if queueName == "" {
+			queueName = opts.DefaultQueue // fallback to default
+		}
+		if queueName == "" {
+			validationErrors = append(validationErrors, fmt.Sprintf("queue name is required (set %s or default queue)", opts.QueueEnv))
+		}
+	}
+
+	// Check backend compatibility (if backend is specified)
+	if backend := opts.Backend; backend != "" {
+		validBackends := []string{"cpu", "vulkan", "cuda", "rocm", "metal"}
+		valid := false
+		for _, vb := range validBackends {
+			if backend == vb {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			validationErrors = append(validationErrors, fmt.Sprintf("invalid backend '%s', must be one of: %s", backend, strings.Join(validBackends, ", ")))
+		}
+	}
+
+	// Check streaming configuration
+	if opts.EnableStreaming {
+		// Validate streaming-related environment variables if needed
+		streamingHost := viper.GetString("REDIS_STREAMING_HOST")
+		if streamingHost == "" {
+			streamingHost = viper.GetString("REDIS_HOST")
+		}
+		if streamingHost == "" {
+			validationErrors = append(validationErrors, "streaming enabled but no Redis host configured (set REDIS_STREAMING_HOST or REDIS_HOST)")
+		}
+	}
+
+	// Check orchestrator connectivity (critical for all workers)
+	orchHost := viper.GetString("ORCHESTRATOR_HOST")
+	if orchHost == "" {
+		orchHost = "localhost" // default
+	}
+
+	orchPort := viper.GetString("ORCHESTRATOR_GRPC_PORT")
+	if orchPort == "" {
+		orchPort = "9000" // default
+	}
+
+	// Validate gRPC port is numeric
+	if port, err := strconv.Atoi(orchPort); err != nil || port <= 0 || port > 65535 {
+		validationErrors = append(validationErrors, fmt.Sprintf("invalid orchestrator gRPC port '%s', must be a valid port number", orchPort))
+	}
+
+	if len(validationErrors) > 0 {
+		return fmt.Errorf("configuration validation failed for %s worker:\n%s", opts.Tier, strings.Join(validationErrors, "\n"))
+	}
+
+	return nil
+}
+
+// ParseFlags parses all common command-line flags used by workers.
+// Returns CommonFlags containing the parsed flag values.
+func ParseFlags() *CommonFlags {
+	cf := &CommonFlags{}
+
+	// TLS-related flags
+	cf.TLS.Cert = flag.String("tls-cert", "", "client certificate for the orchestrator")
+	cf.TLS.Key = flag.String("tls-key", "", "client key for the orchestrator")
+	cf.TLS.CACert = flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
+	cf.TLS.Insecure = flag.Bool("insecure", false, "skip TLS certificate verification")
+
+	// Streaming-related flags
+	cf.Streaming.EnableStreaming = flag.String("enable-streaming", "false", "enable Redis token streaming output")
+
+	// Backend-related flags
+	cf.Backend.Backend = flag.String("backend", "", "override FLUXIBRI_BACKEND")
+
+	flag.Parse()
+
+	return cf
+}
+
+// SetupTLS configures TLS credentials based on parsed flags and environment.
+// Applies sensible defaults from pkg/config if flags are empty.
+func SetupTLS(flags *CommonFlags) (credentials.TransportCredentials, error) {
+	// Apply TLS flag overrides to configuration
+	workerutil.ApplyTLSFlags(flags.TLS.Cert, flags.TLS.Key, flags.TLS.CACert)
+
+	tlsCert := *flags.TLS.Cert
+	tlsKey := *flags.TLS.Key
+	caCert := *flags.TLS.CACert
+	insecure := *flags.TLS.Insecure
+
+	// Apply defaults from pkg/config
+	if tlsCert == "" {
+		tlsCert = config.GRPCCertFile()
+	}
+	if tlsKey == "" {
+		tlsKey = config.GRPCKeyFile()
+	}
+	if caCert == "" {
+		caCert = config.GRPCCAFile()
+	}
+
+	var creds credentials.TransportCredentials
+
+	// Setup TLS credentials if certificates are provided
+	if tlsCert != "" || caCert != "" {
+		tlsConf := &tls.Config{
+			InsecureSkipVerify: insecure,
+		}
+
+		// Load CA certificate if provided
+		if caCert != "" {
+			caPEM, err := os.ReadFile(caCert)
+			if err != nil {
+				return nil, fmt.Errorf("read CA certificate %s: %w", caCert, err)
+			}
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(caPEM) {
+				return nil, fmt.Errorf("parse CA certificate %s", caCert)
+			}
+			tlsConf.RootCAs = pool
+		}
+
+		// Load client certificate if provided
+		if tlsCert != "" && tlsKey != "" {
+			cert, err := tls.LoadX509KeyPair(tlsCert, tlsKey)
+			if err != nil {
+				return nil, fmt.Errorf("load client certificate %s/%s: %w", tlsCert, tlsKey, err)
+			}
+			tlsConf.Certificates = []tls.Certificate{cert}
+		}
+
+		creds = credentials.NewTLS(tlsConf)
+	} else if insecure {
+		// creds remains nil, will use insecure credentials in simpleworker
+		creds = nil
+	} else {
+		return nil, errors.New("no TLS credentials; pass --insecure to disable verification")
+	}
+
+	return creds, nil
+}
+
+// Run executes the complete worker lifecycle: initialization, configuration, and main loop.
+// This method should be called after configuring options with the With* methods.
+//
+// Parameters:
+//   - ctx: parent context (can be context.Background())
+//   - workerName: optional override for worker name (uses configured name if empty)
+//
+// Returns an error if initialization or execution fails. The error will be context.Canceled
+// if shutdown occurs due to SIGINT/SIGTERM signals.
+func (bw *BaseWorker) Run(ctx context.Context, workerName string) error {
+	// Allow worker name override
+	if workerName != "" {
+		bw.options.Name = workerName
+	}
+
+	// Use environment-based naming if WORKER_NAME is set (backward compatibility)
+	if envName := viper.GetString("WORKER_NAME"); envName != "" {
+		bw.options.Name = envName
+	}
+
+	// Load configuration and initialize logging
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+	if err := logging.InitFromEnv("info"); err != nil {
+		return fmt.Errorf("initialize logging: %w", err)
+	}
+
+	// Ensure cleanup happens even if initialization fails
+	defer logging.Shutdown()
+	defer simpleworker.WaitClient()
+
+	// Parse command-line flags (global flags affect all workers)
+	flags := ParseFlags()
+
+	// Setup TLS credentials
+	creds, err := SetupTLS(flags)
+	if err != nil {
+		return fmt.Errorf("setup TLS: %w", err)
+	}
+	bw.options.Creds = creds
+
+	// Enable streaming if flag is set
+	enableStreaming := *flags.Streaming.EnableStreaming == "true"
+	if enableStreaming {
+		bw.options.EnableStreaming = enableStreaming
+	}
+
+	// Set backend override from flags
+	if backend := *flags.Backend.Backend; backend != "" {
+		bw.options.Backend = backend
+		os.Setenv("FLUXIBRI_BACKEND", backend)
+	}
+
+	// Setup signal handling for graceful shutdown
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Execute worker-specific setup if provided
+	if bw.options.CustomSetup != nil {
+		if err := bw.options.CustomSetup(ctx, creds); err != nil {
+			return fmt.Errorf("custom setup failed: %w", err)
+		}
+	}
+
+	// Convert options to simpleworker.Options
+	simpleOpts := simpleworker.Options{
+		Name:            bw.options.Name,
+		ModelEnv:        bw.options.ModelEnv,
+		AltModelEnv:     bw.options.AltModelEnv,
+		QueueEnv:        bw.options.QueueEnv,
+		DefaultQueue:    bw.options.DefaultQueue,
+		Creds:           bw.options.Creds,
+		Tier:            bw.options.Tier,
+		Models:          bw.options.Models,
+		EnableStreaming: bw.options.EnableStreaming,
+	}
+
+	// Execute the worker loop
+	if err := simpleworker.Run(ctx, simpleOpts, nil); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+
+	return nil
+}
+
+// Options returns the current worker options (read-only access).
+func (bw *BaseWorker) Options() *WorkerOptions {
+	return bw.options
+}
+
+// Credentials returns the configured gRPC transport credentials.
+func (bw *BaseWorker) Credentials() credentials.TransportCredentials {
+	return bw.options.Creds
+}

@@ -48,6 +48,11 @@ func (c QueryComplexity) WorkerTier() string {
 
 // evaluateQueryComplexity analyzes query characteristics to determine complexity
 // Based on FrugalGPT cascade routing research (arXiv:2305.05176)
+//
+// Complexity tiers follow FrugalGPT guidance:
+// - Simple: FAQ, factual lookups, single-variable math (cheap models sufficient)
+// - Medium: RAG tasks, summaries, multi-variable math (standard models)
+// - Complex: Multi-step reasoning, generation, synthesis (powerful models needed)
 func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 	query = strings.TrimSpace(query)
 
@@ -66,7 +71,7 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		`^(list|liste|énumérer)\s+\w+`,                       // "List X"
 	}
 
-	// Medium patterns (RAG tasks, summaries, analysis)
+	// Medium patterns (RAG tasks, summaries, analysis, basic math)
 	mediumPatterns := []string{
 		`\b(summarize|zusammenfassen|résumer)\s+`,    // "Summarize X"
 		`\b(list|liste|énumérer)\s+(the|die|les)\s+`, // "List the X" (more than simple list)
@@ -74,6 +79,7 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 	}
 
 	// Complex patterns (generation, multi-step reasoning)
+	// NOTE: These are checked AFTER math patterns to avoid false positives
 	complexPatterns := []string{
 		`\b(write|schreibe|écrire)\s+(a|an|eine|un)\s+`,                        // "Write a/an X"
 		`\b(create|erstelle|créer)\s+(a|an|eine|un)\s+`,                        // "Create a/an X"
@@ -90,7 +96,59 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 
 	queryLower := strings.ToLower(query)
 
-	// Check for simple patterns
+	// ============================================================================
+	// PRIORITY 1: Math & Logic Detection (Atomic Task Classification)
+	// ============================================================================
+	// FrugalGPT insight: Math/logic queries can be "simple" (single operation) or
+	// "medium" (multi-step). The Latent Reasoner can decompose complex math into
+	// atomic subtasks that cheaper models handle individually.
+	//
+	// Examples:
+	// - "2 + 2" → SIMPLE (micro tier, direct answer)
+	// - "If x² = 16 and x > 0, what is x + 5?" → MEDIUM (small tier, 2 atomic steps)
+	// - "Solve system: 2x+3y=7, 4x-y=5, then find x²+y²" → COMPLEX (needs decomposition)
+
+	// Math indicators
+	hasMathSymbols := strings.ContainsAny(query, "+-*/=<>²³√∑∫")
+	hasNumbers := regexp.MustCompile(`\d+`).MatchString(query)
+	hasVariables := regexp.MustCompile(`\b[a-z]\b|\b[xyz]\s*[²³⁴]?`).MatchString(queryLower)
+
+	if hasMathSymbols || (hasNumbers && hasVariables) {
+		// Count atomic math operations to determine complexity
+		mathOps := strings.Count(query, "+") + strings.Count(query, "-") +
+			strings.Count(query, "*") + strings.Count(query, "/") +
+			strings.Count(query, "=")
+
+		// Count logical conjunctions (indicates multi-step reasoning)
+		logicalOps := strings.Count(queryLower, " and ") + strings.Count(queryLower, " or ") +
+			strings.Count(queryLower, " then ") + strings.Count(queryLower, " if ")
+
+		// Single-variable, single-operation math → SIMPLE (can be atomic)
+		// Examples: "2+2", "x=5", "sqrt(16)"
+		if mathOps <= 2 && logicalOps == 0 && len(strings.Fields(query)) < 15 {
+			return ComplexitySimple
+		}
+
+		// Multi-variable or 2-3 step problems → MEDIUM (latent reasoner decomposes)
+		// Examples: "x²=16 and x>0, find x+5" (2 steps: solve, then add)
+		if mathOps <= 5 && logicalOps <= 2 {
+			return ComplexityMedium
+		}
+
+		// System of equations, calculus, multi-step proofs → COMPLEX
+		// Examples: "Solve 3 equations with 3 unknowns", "Integrate by parts"
+		if mathOps > 5 || logicalOps > 2 ||
+			regexp.MustCompile(`\b(system|prove|derive|integrate|differentiate)\b`).MatchString(queryLower) {
+			return ComplexityComplex
+		}
+
+		// Default for unclassified math: medium (safe for most cases)
+		return ComplexityMedium
+	}
+
+	// ============================================================================
+	// PRIORITY 2: Simple Patterns (FAQ, Lookups)
+	// ============================================================================
 	for _, pattern := range simplePatterns {
 		if matched, _ := regexp.MatchString(pattern, queryLower); matched {
 			// Simple query IF short and has context available
@@ -102,30 +160,51 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		}
 	}
 
-	// Check for complex patterns BEFORE medium (more specific)
+	// ============================================================================
+	// PRIORITY 3: Multi-Question Detection (Atomic Decomposition Candidates)
+	// ============================================================================
+	// FrugalGPT + Latent Space Computing: Multiple questions can be decomposed
+	// into atomic subtasks that workers handle in parallel, then aggregate.
+	//
+	// Examples:
+	// - "What is X? And what is Y?" → 2 atomic tasks (parallel execution)
+	// - "List A, B, and C" → 3 atomic tasks (parallel execution)
+	questionMarks := strings.Count(query, "?")
+	if questionMarks > 2 {
+		// 3+ questions → MEDIUM (latent reasoner decomposes into atomic tasks)
+		// Not COMPLEX because each subtask is simple, just needs orchestration
+		return ComplexityMedium
+	}
+
+	// ============================================================================
+	// PRIORITY 4: Complex Patterns (Generation, Multi-Step Reasoning)
+	// ============================================================================
+	// These require true synthesis/generation, not just atomic decomposition
 	for _, pattern := range complexPatterns {
 		if matched, _ := regexp.MatchString(pattern, queryLower); matched {
 			return ComplexityComplex
 		}
 	}
 
-	// Check for medium patterns
+	// ============================================================================
+	// PRIORITY 5: Medium Patterns (RAG, Summaries)
+	// ============================================================================
 	for _, pattern := range mediumPatterns {
 		if matched, _ := regexp.MatchString(pattern, queryLower); matched {
 			return ComplexityMedium
 		}
 	}
 
-	// Heuristic: Question mark count (multiple questions = complex)
-	questionMarks := strings.Count(query, "?")
-	if questionMarks > 2 {
-		return ComplexityComplex
-	}
+	// ============================================================================
+	// PRIORITY 6: Heuristics (Fallback Classification)
+	// ============================================================================
 
-	// Heuristic: Sentence count (multiple sentences = medium/complex)
+	// Heuristic: Sentence count (multiple sentences suggest decomposable tasks)
 	sentences := strings.Count(query, ".") + strings.Count(query, "!") + questionMarks
 	if sentences > 3 {
-		return ComplexityComplex
+		// Multiple sentences → MEDIUM (latent reasoner can decompose)
+		// Changed from COMPLEX to allow atomic task orchestration
+		return ComplexityMedium
 	}
 
 	// Heuristic: Word count
@@ -140,18 +219,22 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 	}
 
 	if words > 30 {
-		// Long queries = complex (likely generation/analysis)
-		return ComplexityComplex
+		// Long queries = medium by default (let latent reasoner decide if decomposable)
+		// Changed from COMPLEX to enable atomic task orchestration
+		return ComplexityMedium
 	}
 
-	// Heuristic: Special character density (code, formulas = complex)
+	// Heuristic: Special character density
+	// UPDATED: Math symbols already handled above, so only check code/formula density
 	specialChars := 0
 	for _, r := range query {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) &&
+			!strings.ContainsRune("+-*/=<>²³√?.,!;:", r) { // Exclude common math/punctuation
 			specialChars++
 		}
 	}
-	if float64(specialChars)/float64(len(query)) > 0.15 {
+	// High density of unusual special chars (code, regex, etc.) → COMPLEX
+	if float64(specialChars)/float64(len(query)) > 0.20 {
 		return ComplexityComplex
 	}
 
@@ -167,7 +250,7 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		return ComplexitySimple
 	}
 
-	// Default: medium complexity (most RAG queries)
+	// Default: medium complexity (most RAG queries, allows atomic decomposition)
 	return ComplexityMedium
 }
 

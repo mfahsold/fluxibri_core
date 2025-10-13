@@ -386,8 +386,45 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	latentCtx, latentCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer latentCancel()
 
-	latentConn, err := grpc.DialContext(latentCtx, latentAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	// Load TLS credentials for latent reasoner connection
+	var latentDialOpts []grpc.DialOption
+
+	tlsCertFile := viper.GetString("GRPC_CERT_FILE")
+	tlsKeyFile := viper.GetString("GRPC_KEY_FILE")
+	tlsCAFile := viper.GetString("GRPC_CA_FILE")
+
+	if tlsCertFile != "" && tlsKeyFile != "" && tlsCAFile != "" {
+		cert, err := tls.LoadX509KeyPair(tlsCertFile, tlsKeyFile)
+		if err != nil {
+			logging.Logger.Sugar().Warnf("Failed to load TLS cert/key for latent reasoner: %v (falling back to insecure)", err)
+			latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		} else {
+			caCert, err := os.ReadFile(tlsCAFile)
+			if err != nil {
+				logging.Logger.Sugar().Warnf("Failed to load CA cert for latent reasoner: %v (falling back to insecure)", err)
+				latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			} else {
+				caPool := x509.NewCertPool()
+				if !caPool.AppendCertsFromPEM(caCert) {
+					logging.Logger.Sugar().Warn("Failed to append CA cert for latent reasoner (falling back to insecure)")
+					latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+				} else {
+					tlsConfig := &tls.Config{
+						Certificates: []tls.Certificate{cert},
+						RootCAs:      caPool,
+						ServerName:   "latentreasoner", // Match the service name
+					}
+					latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
+					logging.Logger.Sugar().Info("TLS enabled for latent reasoner connection")
+				}
+			}
+		}
+	} else {
+		logging.Logger.Sugar().Warn("TLS not configured for latent reasoner (missing cert/key/ca files), using insecure connection")
+		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	}
+
+	latentDialOpts = append(latentDialOpts,
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{
 			Time:                10 * time.Second,
 			Timeout:             3 * time.Second,
@@ -398,6 +435,8 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			grpc.MaxCallSendMsgSize(16*1024*1024),
 		),
 	)
+
+	latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
 
 	if err != nil {
 		logging.Logger.Sugar().Warnf("Failed to connect to latent reasoner at %s: %v", latentAddr, err)
@@ -578,6 +617,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			"session_id", sessionID,
 			"query_preview", truncateString(preparedQuery, 100),
 		)
+
+		// Publish status event for latent COT start
+		s.publishStatus(ctx, sessionID, "LATENT_COT_START", map[string]any{
+			"query_preview": truncateString(preparedQuery, 100),
+			"mode":          "auto",
+		})
+
 		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("[PROMPT_LATENT_FAILED] Latent reasoning failed",
@@ -585,6 +631,12 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				"query", preparedQuery,
 				"error", err,
 			)
+
+			// Publish failure status
+			s.publishStatus(ctx, sessionID, "LATENT_COT_FAILED", map[string]any{
+				"error": err.Error(),
+			})
+
 			useLatent = false
 		} else if latentReply != nil {
 			logging.Logger.Sugar().Infow("[PROMPT_LATENT_SUCCESS] Latent reasoning complete",
@@ -592,6 +644,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				"has_answer", len(strings.TrimSpace(latentReply.GetFinalAnswer())) > 0,
 				"confidence", latentReply.GetConfidence(),
 			)
+
+			// Publish completion status
+			s.publishStatus(ctx, sessionID, "LATENT_COT_COMPLETE", map[string]any{
+				"confidence":    latentReply.GetConfidence(),
+				"has_answer":    len(strings.TrimSpace(latentReply.GetFinalAnswer())) > 0,
+				"answer_length": len(latentReply.GetFinalAnswer()),
+			})
 			if summary := strings.TrimSpace(latentReply.GetFinalAnswer()); summary != "" {
 				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
 			}
@@ -604,6 +663,17 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 						"gain", advice.Gain,
 						"vector_size", len(advice.Vec),
 					)
+
+					// Publish steering vector loaded event
+					s.publishStatus(ctx, sessionID, "LATENT_VECTOR_LOADED", map[string]any{
+						"layer_start": advice.LayerStart,
+						"layer_end":   advice.LayerEnd,
+						"gain":        advice.Gain,
+						"vector_size": len(advice.Vec),
+						"reason":      advice.Reason,
+						"confidence":  advice.Confidence,
+					})
+
 					vec := make([]float32, len(advice.Vec))
 					copy(vec, advice.Vec)
 					if trace := latentReply.GetTrace(); len(trace) == len(vec) {
@@ -661,6 +731,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		jobID := generateID()
 		cascadeRes, err := s.executeWorkerCascade(
 			ctx,
+			sessionID,
 			jobID,
 			preparedQuery,
 			prompt,
