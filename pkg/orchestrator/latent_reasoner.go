@@ -33,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 )
 
 // LatentAdvice represents steering advice from the latent reasoner
@@ -121,8 +122,8 @@ func (r *Reasoner) featurize(queryText string, topK int) map[string]float32 {
 	complexityScore := r.calculateComplexityScore(queryLower)
 	features["complexity"] = complexityScore
 
-	// Mathematical indicators
-	mathScore := r.calculateMathScore(queryLower)
+	// Mathematical indicators (use original query for symbol detection)
+	mathScore := r.calculateMathScore(queryText)
 	features["math_indicators"] = mathScore
 
 	// Reasoning indicators
@@ -168,22 +169,25 @@ func (r *Reasoner) calculateComplexityScore(queryLower string) float32 {
 	return float32(math.Min(score, 1.0))
 }
 
-// calculateMathScore detects mathematical content
-func (r *Reasoner) calculateMathScore(queryLower string) float32 {
-	mathIndicators := []string{
-		"equation", "formula", "theorem", "proof", "derive", "integrate", "differentiate",
-		"matrix", "vector", "optimization", "compute", "calculate", "solve",
-		"polynomial", "logarithm", "exponential", "complex", "function",
-	}
+// calculateMathScore detects mathematical content using shared detector
+// from pkg/queryanalysis for consistency with query_complexity.go
+func (r *Reasoner) calculateMathScore(query string) float32 {
+	mathDetector := queryanalysis.NewMathDetector()
+	mathAnalysis := mathDetector.Analyze(query)
 
-	score := 0.0
-	for _, indicator := range mathIndicators {
-		if strings.Contains(queryLower, indicator) {
-			score += 0.2
-		}
-	}
+	// Log detailed breakdown for debugging (at debug level)
+	logging.Logger.Sugar().Debugw("Math detection in latent reasoner",
+		"query", query,
+		"overall_score", mathAnalysis.OverallScore,
+		"symbol_score", mathAnalysis.SymbolScore,
+		"keyword_score", mathAnalysis.KeywordScore,
+		"operations", mathAnalysis.OperationCount,
+		"logical_ops", mathAnalysis.LogicalOpCount,
+		"matched_symbols", mathAnalysis.MatchedSymbols,
+		"matched_keywords", mathAnalysis.MatchedKeywords,
+	)
 
-	return float32(math.Min(score, 1.0))
+	return mathAnalysis.OverallScore
 }
 
 // calculateReasoningScore detects reasoning requirements
@@ -308,7 +312,9 @@ func (r *Reasoner) ApplyAdvice(advice LatentAdvice) error {
 		"vector_norm", r.calculateVectorNorm(advice.Vec),
 	)
 
-	// TODO: Call actual C steering functions:
+	// C steering function integration - placeholder for actual binding calls
+	// In production, this would interface with llama.cpp latent steering APIs
+	// Expected C API:
 	// steer_cfg_t cfg = {
 	//     .layer_start = advice.LayerStart,
 	//     .layer_end = advice.LayerEnd,
@@ -316,8 +322,13 @@ func (r *Reasoner) ApplyAdvice(advice LatentAdvice) error {
 	//     .vec = (*float)(unsafe.Pointer(&advice.Vec[0])),
 	//     .vec_dim = len(advice.Vec),
 	// };
+
+	// Placeholder: In actual implementation, the following C functions would be called:
 	// set_steer_config(&cfg);
 	// steer_enable();
+
+	// For now, steering is implemented in prompt_preprocessor.go
+	// and applied during inference rather than runtime steering
 
 	return nil
 }

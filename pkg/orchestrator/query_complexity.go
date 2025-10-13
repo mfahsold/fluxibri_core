@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 )
 
 // QueryComplexity represents the complexity tier of a query
@@ -103,25 +105,20 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 	// "medium" (multi-step). The Latent Reasoner can decompose complex math into
 	// atomic subtasks that cheaper models handle individually.
 	//
+	// Uses shared MathDetector from pkg/queryanalysis for consistency with
+	// latent_reasoner.go and other components.
+	//
 	// Examples:
 	// - "2 + 2" → SIMPLE (micro tier, direct answer)
 	// - "If x² = 16 and x > 0, what is x + 5?" → MEDIUM (small tier, 2 atomic steps)
 	// - "Solve system: 2x+3y=7, 4x-y=5, then find x²+y²" → COMPLEX (needs decomposition)
 
-	// Math indicators
-	hasMathSymbols := strings.ContainsAny(query, "+-*/=<>²³√∑∫")
-	hasNumbers := regexp.MustCompile(`\d+`).MatchString(query)
-	hasVariables := regexp.MustCompile(`\b[a-z]\b|\b[xyz]\s*[²³⁴]?`).MatchString(queryLower)
+	mathDetector := queryanalysis.NewMathDetector()
+	mathAnalysis := mathDetector.Analyze(query)
 
-	if hasMathSymbols || (hasNumbers && hasVariables) {
-		// Count atomic math operations to determine complexity
-		mathOps := strings.Count(query, "+") + strings.Count(query, "-") +
-			strings.Count(query, "*") + strings.Count(query, "/") +
-			strings.Count(query, "=")
-
-		// Count logical conjunctions (indicates multi-step reasoning)
-		logicalOps := strings.Count(queryLower, " and ") + strings.Count(queryLower, " or ") +
-			strings.Count(queryLower, " then ") + strings.Count(queryLower, " if ")
+	if mathAnalysis.OverallScore > 0.3 { // Threshold for "is this math?"
+		mathOps := mathAnalysis.OperationCount
+		logicalOps := mathAnalysis.LogicalOpCount
 
 		// Single-variable, single-operation math → SIMPLE (can be atomic)
 		// Examples: "2+2", "x=5", "sqrt(16)"

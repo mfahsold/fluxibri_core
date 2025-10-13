@@ -23,6 +23,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
 	"sort"
@@ -1111,31 +1112,20 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	// Analyze query characteristics for latent reasoning suitability
 	queryLower := strings.ToLower(strings.TrimSpace(query))
 
-	// Mathematical and structured problem indicators
-	mathIndicators := []string{
-		"equation", "formula", "theorem", "proof", "derive", "integrate", "differentiate",
-		"matrix", "vector", "optimization", "algorithm", "compute", "calculate",
-		"solve", "minimize", "maximize", "gradient", "eigenvalue", "determinant",
-		"polynomial", "trigonometric", "logarithm", "exponential", "complex",
-	}
+	// Use shared math detector for consistency
+	mathDetector := queryanalysis.NewMathDetector()
+	mathAnalysis := mathDetector.Analyze(query)
 
-	// Reasoning complexity indicators
+	// Reasoning complexity indicators (still using keyword-based detection)
+	// TODO: Consider creating a shared ReasoningDetector similar to MathDetector
 	reasoningIndicators := []string{
 		"why", "how", "explain", "analyze", "compare", "contrast", "evaluate",
 		"reason", "think", "consider", "approach", "strategy", "method",
 		"conclude", "infer", "deduce", "logic", "argument", "evidence",
 	}
 
-	// Count matching indicators
-	mathScore := 0
+	// Count matching reasoning indicators
 	reasoningScore := 0
-
-	for _, indicator := range mathIndicators {
-		if strings.Contains(queryLower, indicator) {
-			mathScore++
-		}
-	}
-
 	for _, indicator := range reasoningIndicators {
 		if strings.Contains(queryLower, indicator) {
 			reasoningScore++
@@ -1150,16 +1140,22 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	// Latent space computing excels at multi-step reasoning, not just calculation.
 	// Use latent reasoning if:
 	// 1. ANY reasoning indicators present (why/how/explain/analyze) - reasoning preprocessing
-	// 2. High mathematical complexity (≥2 math indicators) - traditional use case
-	// 3. Complex multi-step queries (≥1 reasoning + ≥1 math) - hybrid reasoning
+	// 2. High mathematical complexity (score ≥ 0.5) - traditional use case
+	// 3. Complex multi-step queries (reasoning + math) - hybrid reasoning
 	shouldUse := false
 	reason := ""
 
+	// Use the shared math detector's overall score (0.0-1.0)
+	// and operation count for better granularity
+	mathScore := mathAnalysis.OverallScore
+	mathOps := mathAnalysis.OperationCount
+
 	// PRIORITY 1: Pure math queries (ALWAYS use latent, regardless of docCount)
 	// Math queries benefit from latent reasoning even without retrieval context
-	if mathScore >= 1 {
+	// Updated to use continuous score instead of keyword count
+	if mathScore >= 0.3 { // Threshold for "is this math?"
 		shouldUse = true
-		if mathScore >= 2 {
+		if mathScore >= 0.7 || mathOps >= 5 {
 			reason = "high-math-complexity"
 		} else {
 			reason = "math-query-latent-capable"
@@ -1171,8 +1167,8 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 			shouldUse = true
 			reason = "reasoning-preprocessing"
 			// Latent will produce intermediate reasoning that small model refines
-		} else if mathScore >= 1 && docCount >= 3 {
-			// PRIORITY 3: Hybrid with sufficient context
+		} else if mathScore >= 0.2 && docCount >= 3 {
+			// PRIORITY 3: Hybrid with sufficient context (lower math threshold with docs)
 			shouldUse = true
 			reason = "hybrid-reasoning-with-context"
 		}
@@ -1192,13 +1188,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		}
 	}
 
-	// Collect matched keywords for better observability
-	mathMatched := []string{}
-	for _, indicator := range mathIndicators {
-		if strings.Contains(queryLower, indicator) {
-			mathMatched = append(mathMatched, indicator)
-		}
-	}
+	// Collect matched keywords for better observability (use MathAnalysis results)
 	reasoningMatched := []string{}
 	for _, indicator := range reasoningIndicators {
 		if strings.Contains(queryLower, indicator) {
@@ -1210,12 +1200,14 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	logging.Logger.Sugar().Infow("latent reasoning decision",
 		"query", query,
 		"doc_count", docCount,
-		"math_score", mathScore,
+		"math_score", mathScore, // Now 0.0-1.0 instead of count
+		"math_operations", mathOps,
 		"reasoning_score", reasoningScore,
 		"should_use", shouldUse,
 		"reason", reason,
 		"threshold", latentThreshold,
-		"math_indicators_matched", mathMatched,
+		"math_symbols_matched", mathAnalysis.MatchedSymbols,
+		"math_keywords_matched", mathAnalysis.MatchedKeywords,
 		"reasoning_indicators_matched", reasoningMatched,
 	)
 
