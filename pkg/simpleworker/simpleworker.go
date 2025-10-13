@@ -420,7 +420,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				Vector:     advice.Vector,
 			}
 			if err := svc.ApplySteering(steerCfg); err != nil {
-				logging.Logger.Sugar().Warnw("apply steering failed",
+				logging.Logger.Sugar().Warnw("[WORKER_STEERING_FAILED] Failed to apply steering vector",
 					"job_id", j.JobID,
 					"error", err,
 				)
@@ -432,7 +432,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				}
 				metrics.LatentSteeringApplied.WithLabelValues(tier).Inc()
 				metrics.LatentSteeringGain.WithLabelValues(tier).Observe(float64(advice.Gain))
-				logging.Logger.Sugar().Infow("latent steering enabled",
+				logging.Logger.Sugar().Infow("[WORKER_STEERING_APPLIED] Steering vector applied successfully",
 					"job_id", j.JobID,
 					"layer_start", steerCfg.LayerStart,
 					"layer_end", steerCfg.LayerEnd,
@@ -445,6 +445,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	defer func() {
 		if steeringSvc != nil {
 			steeringSvc.DisableSteering()
+			logging.Logger.Sugar().Infow("[WORKER_STEERING_REMOVED] Steering disabled after generation",
+				"job_id", j.JobID,
+			)
 		}
 	}()
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {

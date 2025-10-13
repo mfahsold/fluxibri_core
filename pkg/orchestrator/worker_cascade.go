@@ -40,6 +40,7 @@ type CascadeHints struct {
 // Starts with complexity-matched worker tier and escalates on low confidence
 func (s *Server) executeWorkerCascade(
 	ctx context.Context,
+	sessionID string,
 	jobID string,
 	preparedQuery string,
 	promptText string,
@@ -207,6 +208,18 @@ func (s *Server) executeWorkerCascade(
 			Temperature:   temperature,
 			Adapters:      adapters,
 			LatentAdvice:  advice,
+		}
+
+		// Log steering if present
+		if advice != nil && len(advice.Vector) > 0 {
+			logging.Logger.Sugar().Infow("[PROMPT_STEERING_SENT] Steering vector sent to worker",
+				"session_id", sessionID,
+				"job_id", attemptJobID,
+				"tier", currentTier,
+				"layer_range", fmt.Sprintf("%d-%d", advice.LayerStart, advice.LayerEnd),
+				"gain", advice.Gain,
+				"vector_size", len(advice.Vector),
+			)
 		}
 
 		// Add partial context from previous attempt if escalating

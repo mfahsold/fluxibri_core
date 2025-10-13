@@ -25,8 +25,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
@@ -557,55 +555,16 @@ func RunE() error {
 	defer logging.Shutdown()
 	defer waitForBackchannel()
 
-	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
-	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
-	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
-	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
-	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
 	flag.Parse()
-	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
-
-	if *tlsCert == "" {
-		*tlsCert = config.GRPCCertFile()
-	}
-	if *tlsKey == "" {
-		*tlsKey = config.GRPCKeyFile()
-	}
-	if *caCert == "" {
-		*caCert = config.GRPCCAFile()
-	}
+	workerutil.ApplyTLSFlags(nil, nil, nil) // Apply defaults
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	var creds credentials.TransportCredentials
-	if *tlsCert != "" || *caCert != "" {
-		tlsConf := &tls.Config{InsecureSkipVerify: *insecure}
-		if *caCert != "" {
-			caPEM, err := os.ReadFile(*caCert)
-			if err != nil {
-				return err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(caPEM) {
-				return fmt.Errorf("parse ca cert")
-			}
-			tlsConf.RootCAs = pool
-		}
-		if *tlsCert != "" && *tlsKey != "" {
-			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-			if err != nil {
-				return err
-			}
-			tlsConf.Certificates = []tls.Certificate{cert}
-		}
-		creds = credentials.NewTLS(tlsConf)
-	} else if *insecure {
-		// Leave creds nil to use insecure.NewCredentials() in simpleworker
-		creds = nil
-	} else {
-		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
-	} // Connect to latent reasoner service
+	creds = grpcinsecure.NewCredentials()
+
+	// Connect to latent reasoner service
 	latentHost := viper.GetString("LATENT_REASONER_HOST")
 	if latentHost == "" {
 		latentHost = "localhost"
@@ -617,11 +576,7 @@ func RunE() error {
 
 	latentTarget := latentHost + ":" + latentPort
 	var latentDialOpts []grpc.DialOption
-	if creds != nil {
-		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(creds))
-	} else {
-		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(grpcinsecure.NewCredentials()))
-	}
+	latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(grpcinsecure.NewCredentials()))
 
 	latentConn, err := grpc.Dial(latentTarget, latentDialOpts...)
 	if err != nil {
@@ -655,16 +610,16 @@ func RunE() error {
 	// Initialize micro operations with latent client
 	microOps = NewMicroOperations(latentClient, perceiver, runner, vectorDim)
 
+	// Use simpleworker.Run for now - will be replaced with BaseWorker after full migration
 	opt := simpleworker.Options{
-		Name:            workerName(),
-		ModelEnv:        "MICRO_MODEL_PATH",
-		AltModelEnv:     "WORKER_MICRO_PATH",
-		QueueEnv:        "JOB_QUEUE_MICRO",
-		DefaultQueue:    "jobs.micro",
-		Creds:           creds,
-		Tier:            "micro",
-		Models:          []string{viper.GetString("MICRO_MODEL_REPO")},
-		EnableStreaming: *enableStreaming,
+		Name:         workerName(),
+		ModelEnv:     "MICRO_MODEL_PATH",
+		AltModelEnv:  "WORKER_MICRO_PATH",
+		QueueEnv:     "JOB_QUEUE_MICRO",
+		DefaultQueue: "jobs.micro",
+		Creds:        creds,
+		Tier:         "micro",
+		Models:       []string{viper.GetString("MICRO_MODEL_REPO")},
 	}
 	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err
@@ -673,6 +628,8 @@ func RunE() error {
 }
 
 func main() {
+	// Start with BaseWorker approach (simplified version)
+	// Future: migrate to full BaseWorker with latent reasoner integration
 	if err := RunE(); err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}

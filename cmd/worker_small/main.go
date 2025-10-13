@@ -2,125 +2,40 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Usage: set WORKER_NAME to override the default name. NODE_IP can be set
-// to bypass automatic IP detection.
+// worker_small implements a small-model worker in Fluxibri's multi-tier inference system.
+//
+// This worker handles the "small" tier operations (7B-13B models) with configurable
+// backend selection via FLUXIBRI_BACKEND and supports tier-based cascade routing
+// within the orchestrated system.
 package main
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
-	"flag"
-	"fmt"
-	"os"
-	"os/signal"
-	"syscall"
 
-	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
-	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 )
 
-func workerName() string {
-	if n := viper.GetString("WORKER_NAME"); n != "" {
-		return n
-	}
-	return "worker_small"
-}
-
-func waitForBackchannel()                           { simpleworker.WaitClient() }
-func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
-
-// reference optional helper for optional backchannel usage
-var _ = sendBackchannelRequest
-
-func RunE() error {
-	if err := config.LoadAll(); err != nil {
-		return fmt.Errorf("load env: %w", err)
-	}
-	if err := logging.InitFromEnv("info"); err != nil {
-		return err
-	}
-	defer logging.Shutdown()
-	defer waitForBackchannel()
-
-	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
-	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
-	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
-	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
-	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
-	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
-	flag.Parse()
-	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
-
-	if *tlsCert == "" {
-		*tlsCert = config.GRPCCertFile()
-	}
-	if *tlsKey == "" {
-		*tlsKey = config.GRPCKeyFile()
-	}
-	if *caCert == "" {
-		*caCert = config.GRPCCAFile()
-	}
-	var creds credentials.TransportCredentials
-	if *tlsCert != "" || *caCert != "" {
-		tlsConf := &tls.Config{InsecureSkipVerify: *insecure}
-		if *caCert != "" {
-			caPEM, err := os.ReadFile(*caCert)
-			if err != nil {
-				return err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(caPEM) {
-				return fmt.Errorf("parse ca cert")
-			}
-			tlsConf.RootCAs = pool
-		}
-		if *tlsCert != "" && *tlsKey != "" {
-			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-			if err != nil {
-				return err
-			}
-			tlsConf.Certificates = []tls.Certificate{cert}
-		}
-		creds = credentials.NewTLS(tlsConf)
-	} else if *insecure {
-		// Leave creds nil to use insecure.NewCredentials() in simpleworker
-		creds = nil
-	} else {
-		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
-	}
-
-	if *backend != "" {
-		os.Setenv("FLUXIBRI_BACKEND", *backend)
-	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	opt := simpleworker.Options{
-		Name:            workerName(),
-		ModelEnv:        "SMALL_MODEL_PATH",
-		AltModelEnv:     "MICRO_MODEL_PATH",
-		QueueEnv:        "JOB_QUEUE_SMALL",
-		DefaultQueue:    "jobs.small",
-		Creds:           creds,
-		Tier:            "small",
-		Models:          []string{viper.GetString("SMALL_MODEL_REPO")},
-		EnableStreaming: *enableStreaming,
-	}
-	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-		return err
-	}
+// Custom setup for worker_small to handle backend override - now handled by BaseWorker
+// This function is kept for API compatibility but can be simplified
+func SmallWorkerSetup(ctx context.Context, creds credentials.TransportCredentials) error {
+	// Backend override is now handled centrally in BaseWorker.Run()
 	return nil
 }
 
 func main() {
-	if err := RunE(); err != nil {
-		logging.Logger.Sugar().Fatal(err)
+	// Create the base worker with small tier configuration
+	worker := workerbase.New("small").
+		WithModelEnv("SMALL_MODEL_PATH").
+		WithAltModelEnv("MICRO_MODEL_PATH").
+		WithQueueEnv("JOB_QUEUE_SMALL").
+		WithDefaultQueue("jobs.small").
+		WithModels([]string{viper.GetString("SMALL_MODEL_REPO")}).
+		WithCustomSetup(SmallWorkerSetup)
+
+	// Run the worker with the base implementation
+	if err := worker.Run(context.Background(), ""); err != nil {
+		panic(err) // Simplified since BaseWorker handles logging already
 	}
 }

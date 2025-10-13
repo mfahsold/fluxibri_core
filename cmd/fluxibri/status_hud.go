@@ -189,6 +189,46 @@ func (h *statusHUD) handleEvent(ev *statusEvent) bool {
 			finalTier, attempts, latencyMs, finalConf, escalateMsg)
 		return true
 
+	case "LATENT_COT_START":
+		queryPreview := stringField(ev.Fields["query_preview"])
+		mode := stringField(ev.Fields["mode"])
+		if mode == "" {
+			mode = "auto"
+		}
+		fmt.Fprintf(h.writer, "🧠 Latent reasoning started [mode: %s]: %s\n", mode, queryPreview)
+		return true
+
+	case "LATENT_COT_COMPLETE":
+		confidence, _ := floatField(ev.Fields["confidence"])
+		hasAnswer, _ := boolField(ev.Fields["has_answer"])
+		answerLen, _ := intField(ev.Fields["answer_length"])
+		answerMsg := "no answer"
+		if hasAnswer {
+			answerMsg = fmt.Sprintf("answer: %d chars", answerLen)
+		}
+		fmt.Fprintf(h.writer, "✅ Latent reasoning complete (confidence: %.1f%%, %s)\n",
+			confidence*100, answerMsg)
+		return true
+
+	case "LATENT_COT_FAILED":
+		errMsg := stringField(ev.Fields["error"])
+		fmt.Fprintf(h.writer, "❌ Latent reasoning failed: %s\n", errMsg)
+		return true
+
+	case "LATENT_VECTOR_LOADED":
+		layerStart, _ := intField(ev.Fields["layer_start"])
+		layerEnd, _ := intField(ev.Fields["layer_end"])
+		gain, _ := floatField(ev.Fields["gain"])
+		vectorSize, _ := intField(ev.Fields["vector_size"])
+		reason := stringField(ev.Fields["reason"])
+		conf, _ := floatField(ev.Fields["confidence"])
+		if reason == "" {
+			reason = "steering"
+		}
+		fmt.Fprintf(h.writer, "🎯 Steering vector loaded (layers %d-%d, gain: %.2f, size: %d, confidence: %.1f%%) [%s]\n",
+			layerStart, layerEnd, gain, vectorSize, conf*100, reason)
+		return true
+
 	case "CLAIMED":
 		worker := stringField(ev.Fields["worker"])
 		if worker == "" {
