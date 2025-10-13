@@ -131,6 +131,7 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 
 		// Multi-variable or 2-3 step problems → MEDIUM (latent reasoner decomposes)
 		// Examples: "x²=16 and x>0, find x+5" (2 steps: solve, then add)
+		// FIXED: Avoid routing math to complex tier (unblocks latent steering testing)
 		if mathOps <= 5 && logicalOps <= 2 {
 			return ComplexityMedium
 		}
