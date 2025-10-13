@@ -399,6 +399,12 @@ func Load() {
 	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 
+	// Worker cold-start buffer for CGO llama.cpp initialization
+	// Added: 2025-10-13 to fix orchestrator timeout issue (RAG-FIX-01)
+	// Context: llama.cpp CGO model loading takes 10-15s on first query
+	// Base timeout (from complexity) + this buffer = total wait time
+	viper.SetDefault("WORKER_COLD_START_BUFFER_SEC", 30)
+
 	// LLM Inference Quality Parameters (LLM-24, LLM-25, LLM-26)
 	// See docs/technical/guides/LLM_Output_Quality_Best_Practices.md
 	// See docs/technical/guides/LLM_Advanced_Sampling_Techniques.md

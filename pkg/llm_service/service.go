@@ -155,11 +155,19 @@ type TokenMetrics struct {
 	TotalTokens      int     `json:"total_tokens"`
 	TokensPerSecond  float64 `json:"tokens_per_second"`
 	GenerationMS     float64 `json:"generation_ms"`
+	FinishReason     string  `json:"finish_reason,omitempty"`
+	StoppingWord     string  `json:"stopping_word,omitempty"`
+	Truncated        bool    `json:"truncated,omitempty"`
 }
 
 func (s *llamaServerService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
 	metrics, err := s.generateWithMetrics(ctx, prompt, opts, cb)
-	s.lastMetrics = metrics
+	if metrics != nil {
+		copyMetrics := *metrics
+		s.lastMetrics = &copyMetrics
+	} else {
+		s.lastMetrics = nil
+	}
 	return err
 }
 
@@ -337,7 +345,11 @@ func (s *llamaServerService) Close() error { return nil }
 
 // GetLastMetrics returns token generation metrics from the last Generate call
 func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
-	return s.lastMetrics
+	if s.lastMetrics == nil {
+		return nil
+	}
+	copyMetrics := *s.lastMetrics
+	return &copyMetrics
 }
 
 // NewFromEnv selects the backend based on environment variables.

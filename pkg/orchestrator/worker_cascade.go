@@ -12,6 +12,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -308,7 +309,29 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Await result with tier-specific timeout
 		// CRITICAL FIX: Use attemptCtx instead of overwriting ctx to prevent cascade context cancellation
-		attemptCtx, attemptCancel := context.WithTimeout(ctx, time.Duration(complexity.TimeoutSeconds())*time.Second)
+		// RAG-FIX-01 (2025-10-13): Add cold-start buffer for CGO llama.cpp initialization
+		// Context: llama.cpp CGO model loading takes 10-15s on first query after worker restart
+		// Solution: Add configurable buffer (default 30s) to base timeout
+
+		baseTimeoutSec := complexity.TimeoutSeconds()
+		coldStartBufferSec := viper.GetInt("WORKER_COLD_START_BUFFER_SEC")
+		if coldStartBufferSec == 0 {
+			coldStartBufferSec = 30 // fallback if not configured
+		}
+
+		totalTimeoutSec := baseTimeoutSec + coldStartBufferSec
+		timeout := time.Duration(totalTimeoutSec) * time.Second
+
+		logging.Logger.Sugar().Infow("⏱️ TIMEOUT_CALCULATION",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"base_timeout_sec", baseTimeoutSec,
+			"cold_start_buffer_sec", coldStartBufferSec,
+			"total_timeout_sec", totalTimeoutSec,
+			"complexity_level", complexity.String(),
+		)
+
+		attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
 		defer attemptCancel()
 
 		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
