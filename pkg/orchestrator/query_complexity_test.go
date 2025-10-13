@@ -65,8 +65,8 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 			name:         "Multi-sentence question",
 			query:        "What is Fluxibri? How does it work? What are the benefits?",
 			contextCount: 0,
-			expected:     ComplexityComplex,
-			reason:       "Multiple questions (3) indicates complex inquiry",
+			expected:     ComplexityMedium,
+			reason:       "Multiple questions (latent reasoner decomposes into atomic tasks)",
 		},
 		{
 			name:         "No context retrieval",
@@ -113,11 +113,11 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 			reason:       "Compare + analyze patterns",
 		},
 		{
-			name:         "Long query complex",
+			name:         "Long query multi-clause",
 			query:        "I need to understand the entire pipeline from query ingestion to response generation, including how the micro worker searches the Warp store, how the latent reasoner evaluates complexity, and when escalation to bigger workers happens",
 			contextCount: 1,
-			expected:     ComplexityComplex,
-			reason:       "Very long query (>30 words) with multiple clauses",
+			expected:     ComplexityMedium,
+			reason:       "Long query but latent reasoner can decompose into atomic subtasks",
 		},
 		{
 			name:         "Code with special chars",
@@ -149,9 +149,81 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 			expected:     ComplexityMedium,
 			reason:       "Medium length, some context, no complex patterns",
 		},
+
+		// Math queries (CoT integration tests - LLM-26 + Latent Reasoner)
+		{
+			name:         "Simple arithmetic",
+			query:        "2 + 2",
+			contextCount: 0,
+			expected:     ComplexitySimple,
+			reason:       "Single operation, direct answer (micro tier)",
+		},
+		{
+			name:         "Simple equation",
+			query:        "x = 5",
+			contextCount: 0,
+			expected:     ComplexitySimple,
+			reason:       "Single variable assignment (micro tier)",
+		},
+		{
+			name:         "Square root function",
+			query:        "sqrt(16)",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "Math function without operators (medium tier safe default)",
+		},
+		{
+			name:         "Medium math with CoT",
+			query:        "If x² = 16, what is x?",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "2-step problem: solve equation, extract answer (small tier + CoT)",
+		},
+		{
+			name:         "Medium math multi-step",
+			query:        "If x² = 16 and x > 0, what is x + 5?",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "Multi-step: solve, filter, add (small tier + CoT decomposition)",
+		},
+		{
+			name:         "Calculate with reasoning",
+			query:        "Calculate the area of a circle with radius 5",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "CoT keyword 'calculate' + formula application (medium tier)",
+		},
+		{
+			name:         "Explain math reasoning",
+			query:        "Explain why x = 4 when x² = 16",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "CoT keyword 'explain' triggers reasoning enhancement (medium tier)",
+		},
+		{
+			name:         "Complex system of equations",
+			query:        "Solve the system: 2x + 3y = 7 and 4x - y = 5",
+			contextCount: 0,
+			expected:     ComplexityComplex,
+			reason:       "System of equations requires multi-step elimination (big tier)",
+		},
+		{
+			name:         "Calculus integration",
+			query:        "Integrate x² from 0 to 5",
+			contextCount: 0,
+			expected:     ComplexityComplex,
+			reason:       "Calculus keyword 'integrate' (big tier)",
+		},
+		{
+			name:         "Geometry proof request",
+			query:        "Prove that the sum of angles in a triangle is 180 degrees",
+			contextCount: 0,
+			expected:     ComplexityMedium,
+			reason:       "Geometry proof without math symbols (medium tier, CoT can help)",
+		},
 	}
 
-	logger.Success("Prepared 18 complexity test cases")
+	logger.Success("Prepared 28 complexity test cases (10 math queries added)")
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

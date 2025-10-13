@@ -138,14 +138,50 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		mathOps := mathAnalysis.OperationCount
 		logicalOps := mathAnalysis.LogicalOpCount
 
+		// Check for problem-solving keywords (indicates active math task, not just calculation)
+		problemKeywords := []string{
+			"what is", "find", "solve", "calculate", "determine", "compute",
+			"was ist", "finde", "löse", "berechne", "bestimme",
+			"qu'est-ce que", "trouver", "résoudre", "calculer", "déterminer",
+		}
+		isProblemSolving := false
+		for _, kw := range problemKeywords {
+			if strings.Contains(queryLower, kw) {
+				isProblemSolving = true
+				break
+			}
+		}
+
+		// =========================================================================
+		// PRIORITY 1: Check for COMPLEX math first (system, calculus, proofs)
+		// =========================================================================
+		// System of equations, calculus, multi-step proofs → COMPLEX
+		// Examples: "Solve 3 equations with 3 unknowns", "Integrate by parts", "Prove theorem"
+		// CoT STILL APPLIES: Even complex math gets CoT, but still needs more powerful models
+		// CRITICAL: Check this BEFORE medium tier to avoid misclassification
+		if mathOps > 5 || logicalOps > 2 ||
+			regexp.MustCompile(`\b(system|prove|derive|integrate|differentiate)\b`).MatchString(queryLower) {
+			return ComplexityComplex
+		}
+
+		// =========================================================================
+		// PRIORITY 2: Simple math (bare calculations, no problem-solving)
+		// =========================================================================
 		// Single-variable, single-operation math → SIMPLE (micro tier, direct answer)
-		// Examples: "2+2", "x=5", "sqrt(16)"
-		if mathOps <= 2 && logicalOps == 0 && len(strings.Fields(query)) < 15 {
+		// Examples: "2+2", "x=5"
+		// CRITICAL: Only classify as SIMPLE if it's a bare calculation (no problem-solving keywords)
+		// "sqrt(16)" → SIMPLE (bare calculation)
+		// "What is sqrt(16)?" → MEDIUM (problem-solving task)
+		if mathOps <= 1 && logicalOps == 0 && len(strings.Fields(query)) < 8 && !isProblemSolving {
 			return ComplexitySimple
 		}
 
+		// =========================================================================
+		// PRIORITY 3: Medium math (multi-step, CoT-eligible)
+		// =========================================================================
 		// Multi-variable or 2-3 step problems → MEDIUM (latent reasoner decomposes)
-		// Examples: "x²=16 and x>0, find x+5" (2 steps: solve, then add)
+		// Examples: "If x²=16, what is x?" (problem-solving keyword + equation)
+		//           "x²=16 and x>0, find x+5" (2 steps: solve, then add)
 		// CoT ENHANCEMENT: If CoT would apply, definitely keep in medium tier
 		// because CoT elicits 30-50% better reasoning performance (LLM-26 research)
 		// This prevents unnecessary escalation to complex tier for tractable problems
@@ -155,19 +191,11 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 			return ComplexityMedium
 		}
 
-		// CoT-ELIGIBLE PROBLEMS: 4-5 operations with explicit reasoning keywords
+		// CoT-ELIGIBLE PROBLEMS: 4-7 operations with explicit reasoning keywords
 		// Examples: "calculate the area...", "explain why x = ..."
 		// CoT benefits (30-50% improvement) can make these tractable for medium tier
 		if mathOps <= 7 && logicalOps <= 3 && wouldGetCoT {
 			return ComplexityMedium
-		}
-
-		// System of equations, calculus, multi-step proofs → COMPLEX
-		// Examples: "Solve 3 equations with 3 unknowns", "Integrate by parts"
-		// CoT STILL APPLIES: Even complex math gets CoT, but still needs more powerful models
-		if mathOps > 5 || logicalOps > 2 ||
-			regexp.MustCompile(`\b(system|prove|derive|integrate|differentiate)\b`).MatchString(queryLower) {
-			return ComplexityComplex
 		}
 
 		// Default for unclassified math: medium (safe for most cases)

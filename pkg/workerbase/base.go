@@ -48,6 +48,11 @@ import (
 	"google.golang.org/grpc/credentials"
 )
 
+// EnhancedSetupFunc provides full control over initialization for complex workers.
+// Unlike CustomSetup, this function receives the BaseWorker instance, allowing
+// complete override of configuration, TLS setup, and initialization flow.
+type EnhancedSetupFunc func(bw *BaseWorker, ctx context.Context, flags *CommonFlags) error
+
 // WorkerOptions configures the specific behavior of a worker instance.
 type WorkerOptions struct {
 	// Name: worker identifier (defaults to "worker_{tier}")
@@ -70,6 +75,8 @@ type WorkerOptions struct {
 	EnableStreaming bool
 	// CustomSetup: optional hook for worker-specific initialization
 	CustomSetup func(ctx context.Context, creds credentials.TransportCredentials) error
+	// EnhancedSetup: complete initialization override for complex workers
+	EnhancedSetup EnhancedSetupFunc
 	// Backend: optional backend override (sets FLUXIBRI_BACKEND env var)
 	Backend string
 }
@@ -163,6 +170,13 @@ func (bw *BaseWorker) WithEnableStreaming(enable bool) *BaseWorker {
 // WithCustomSetup adds a hook for worker-specific initialization logic.
 func (bw *BaseWorker) WithCustomSetup(setupFunc func(ctx context.Context, creds credentials.TransportCredentials) error) *BaseWorker {
 	bw.options.CustomSetup = setupFunc
+	return bw
+}
+
+// WithEnhancedSetup adds an enhanced setup hook providing full access to BaseWorker state.
+// This allows complex workers to override BaseWorker's behavior entirely.
+func (bw *BaseWorker) WithEnhancedSetup(enhancedSetup EnhancedSetupFunc) *BaseWorker {
+	bw.options.EnhancedSetup = enhancedSetup
 	return bw
 }
 
@@ -411,6 +425,16 @@ func (bw *BaseWorker) Run(ctx context.Context, workerName string) error {
 	// Setup signal handling for graceful shutdown
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Execute enhanced setup if provided (takes precedence over CustomSetup)
+	if bw.options.EnhancedSetup != nil {
+		if err := bw.options.EnhancedSetup(bw, ctx, flags); err != nil {
+			return fmt.Errorf("enhanced setup failed: %w", err)
+		}
+		// Enhanced setup handles everything including the worker loop, just wait for shutdown
+		<-ctx.Done()
+		return nil
+	}
 
 	// Execute worker-specific setup if provided
 	if bw.options.CustomSetup != nil {
