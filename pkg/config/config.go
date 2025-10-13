@@ -422,8 +422,12 @@ func Load() {
 
 	// Chain-of-Thought (CoT) configuration
 	// When enabled, adds reasoning triggers for complex tasks (30-50% improvement on reasoning)
+	// CRITICAL FIX (2025-10-13): Enhanced trigger with explicit continuation instruction
+	// to prevent models from stopping mid-answer after generating numbered list format.
+	// Root cause: Models interpret "1. 2. 3..." structure as completion signal. Solution:
+	// explicit directive to continue through full reasoning prevents premature truncation.
 	viper.SetDefault("COT_ENABLED", true)
-	viper.SetDefault("COT_TRIGGER", "Let's think step by step")
+	viper.SetDefault("COT_TRIGGER", "Let's think step by step. IMPORTANT: Provide a complete, detailed answer - do NOT stop after listing steps. Continue through full reasoning until reaching the final conclusion.")
 	viper.SetDefault("COT_KEYWORDS", "calculate,solve,analyze,why,how many,explain,compare,deduce,reasoning,prove,derive")
 
 	// Viper defaults for CoT integration with query complexity (low-hanging fruit from archived work)

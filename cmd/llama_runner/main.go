@@ -20,7 +20,7 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
-	ctx, err := llm_service.Load("models/ggml-model.bin", 512)
+	ctx, _, err := llm_service.Load("models/ggml-model.bin", 512)
 	if err != nil {
 		return fmt.Errorf("load model: %w", err)
 	}

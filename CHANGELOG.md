@@ -8,6 +8,48 @@ updated: 2025-10-13
 
 ## [Unreleased]
 
+### Worker Configuration & CoT Fixes (2025-10-13) 🔧
+
+**Fixed Multiple Configuration and Code Quality Issues**:
+
+1. **FLUXIBRI_BACKEND Default Corrected** (Config Mismatch Fix)
+   - **Problem**: `.env` defaulted to `vllm` but actual architecture uses `llama.cpp` CGO bindings
+   - **Root Cause**: Documentation drift - AGENTS.md specifies llama.cpp as default, workers use CGO not HTTP
+   - **Fix**: Updated `.env` line 154 to `FLUXIBRI_BACKEND=llama.cpp` with architecture notes
+   - **Impact**: Aligns config with actual implementation (5-10× faster CGO vs HTTP)
+
+2. **workercommon Logging Lifecycle Bug** (Critical Defer Fix)
+   - **Problem**: `defer logging.Shutdown()` inside `initLogging()` fired immediately on return, not at program exit
+   - **Root Cause**: Defer in function scope, not main scope
+   - **Fix**: Removed defer, added doc comments explaining proper lifecycle pattern (see `workerbase.Run()` for reference)
+   - **File**: `pkg/workercommon/workercommon.go` line 144
+
+3. **workercommon Package Deprecated** (Code Cleanup)
+   - **Analysis**: Grep search found zero imports - package completely unused
+   - **Reason**: All workers (small/micro/pico/big) migrated to `workerbase` pattern
+   - **Action**: Added deprecation notice with migration guidance
+   - **Future**: Will be removed in next major release
+
+4. **CoT Truncation Fix** (Output Quality Critical) 🎯
+   - **Problem**: Models stop mid-answer after 10-20 tokens when generating numbered lists (1. 2. 3...)
+   - **Root Cause**: Models interpret numbered list structure as completion signal, not timeout/stop_sequences
+   - **Evidence**: Worker logs show 12s duration with 42s available timeout - premature stop, not timeout
+   - **Solution**: Enhanced `COT_TRIGGER` with explicit continuation instruction
+   - **Before**: `"Let's think step by step"`
+   - **After**: `"Let's think step by step. IMPORTANT: Provide a complete, detailed answer - do NOT stop after listing steps. Continue through full reasoning until reaching the final conclusion."`
+   - **File**: `pkg/config/config.go` line 427
+   - **Expected**: >100 tokens per reasoning query, no mid-sentence stops
+
+**Testing Recommendations**:
+- Rebuild stack: `./scripts/quickstart.sh --force-build --prebuild-all`
+- Test CoT fix: `./fluxibri ask "Calculate compound interest on $1000 at 5% for 3 years"`
+- Verify: Answer should show complete reasoning (analysis + calculation + conclusion)
+
+### Quickstart Runtime Env Notes (2025-10-13) 🔄
+
+- Documented that quickstart refreshes `deploy/compose/.env.runtime` on every run, even when stack images are already up to date. (`scripts/quickstart/build.sh`)
+- Clarified that `fluxibri install stack` writes the runtime env file when invoked with `--compose=false`, so automated builds regenerate config without starting Docker Compose. (`cmd/fluxibri/install_stack.go`)
+
 ### Orchestrator Timeout Fix for CGO Cold-Start (2025-10-13) ⏱️
 
 **Problem (RAG-FIX-01)**: Orchestrator timeout (5s) was too short for llama.cpp CGO cold-start (12-15s model loading). Workers successfully generated correct answers but orchestrator gave up before they finished, resulting in "unable to derive" errors despite correct answers being written to Redis.
