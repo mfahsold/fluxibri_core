@@ -26,19 +26,14 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
-	"os"
-	"os/signal"
 	"strconv"
-	"syscall"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
-	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -545,25 +540,8 @@ func (mo *MicroOperations) Process(ctx context.Context, job MicroJob) (*MicroRes
 // Global micro operations instance
 var microOps *MicroOperations
 
-func RunE() error {
-	if err := config.LoadAll(); err != nil {
-		return fmt.Errorf("load env: %w", err)
-	}
-	if err := logging.InitFromEnv("info"); err != nil {
-		return err
-	}
-	defer logging.Shutdown()
-	defer waitForBackchannel()
-
-	flag.Parse()
-	workerutil.ApplyTLSFlags(nil, nil, nil) // Apply defaults
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	var creds credentials.TransportCredentials
-	creds = grpcinsecure.NewCredentials()
-
+// microSetup performs worker-specific initialization for MicroWorker
+func microSetup(ctx context.Context, creds credentials.TransportCredentials) error {
 	// Connect to latent reasoner service
 	latentHost := viper.GetString("LATENT_REASONER_HOST")
 	if latentHost == "" {
@@ -582,7 +560,6 @@ func RunE() error {
 	if err != nil {
 		return fmt.Errorf("failed to connect to latent reasoner: %w", err)
 	}
-	defer latentConn.Close()
 
 	latentClient := pb.NewLatentPanelOpsClient(latentConn)
 	latentSize, vectorDim := latentConfigFromEnv(32, 256)
@@ -599,7 +576,6 @@ func RunE() error {
 		}
 		runner = nil
 	} else if runner != nil {
-		defer runner.Close()
 		vectorDim = runnerOpts.VectorDim
 		latentSize = runnerOpts.LatentSize
 	}
@@ -610,27 +586,20 @@ func RunE() error {
 	// Initialize micro operations with latent client
 	microOps = NewMicroOperations(latentClient, perceiver, runner, vectorDim)
 
-	// Use simpleworker.Run for now - will be replaced with BaseWorker after full migration
-	opt := simpleworker.Options{
-		Name:         workerName(),
-		ModelEnv:     "MICRO_MODEL_PATH",
-		AltModelEnv:  "WORKER_MICRO_PATH",
-		QueueEnv:     "JOB_QUEUE_MICRO",
-		DefaultQueue: "jobs.micro",
-		Creds:        creds,
-		Tier:         "micro",
-		Models:       []string{viper.GetString("MICRO_MODEL_REPO")},
-	}
-	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-		return err
-	}
 	return nil
 }
 
 func main() {
-	// Start with BaseWorker approach (simplified version)
-	// Future: migrate to full BaseWorker with latent reasoner integration
-	if err := RunE(); err != nil {
+	// Create and configure BaseWorker with MicroWorker specifics
+	worker := workerbase.New("micro").
+		WithModelEnv("MICRO_MODEL_PATH").
+		WithAltModelEnv("WORKER_MICRO_PATH").
+		WithQueueEnv("JOB_QUEUE_MICRO").
+		WithDefaultQueue("jobs.micro").
+		WithModels([]string{viper.GetString("MICRO_MODEL_REPO")}).
+		WithCustomSetup(microSetup)
+
+	if err := worker.Run(context.Background(), ""); err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
 }

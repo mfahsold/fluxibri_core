@@ -249,11 +249,70 @@ if (( check_env )); then
 fi
 
 if (( build_stack )); then
-  platforms="${QUICKSTART_STACK_PLATFORMS:-linux/${arch}}"
-  if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
-    flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
+  # SMART REBUILD: Detect if source code changed since last image build
+  # This prevents using stale Docker images when Go code is modified
+  stack_rebuild=$force
+  stack_no_cache=""
+  
+  if (( stack_rebuild == 0 )); then
+    flux_log_info "Checking if Docker images need rebuild..."
+    
+    # Get current TAG (from git or environment)
+    current_tag="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo 'unknown')}"
+    
+    # Try to get orchestrator image build time (representative of stack)
+    registry="${REGISTRY:-localhost:5000}"
+    test_image="${registry}/fluxibri-orchestrator:${current_tag}"
+    
+    if img_created=$(docker inspect "$test_image" --format '{{.Created}}' 2>/dev/null); then
+      # Convert ISO8601 to epoch for comparison
+      img_epoch=$(date -d "$img_created" +%s 2>/dev/null || echo "0")
+      
+      # Find newest .go file in source tree
+      if newest_go=$(find cmd pkg -name '*.go' -printf '%T@\n' 2>/dev/null | sort -n | tail -1); then
+        newest_go_int=$(printf '%.0f' "$newest_go" 2>/dev/null || echo "0")
+        
+        if [[ "$newest_go_int" -gt 0 && "$img_epoch" -gt 0 ]]; then
+          if (( newest_go_int > img_epoch )); then
+            flux_log_warn "Source code is newer than Docker images"
+            flux_log_warn "  Newest .go file: $(date -d "@$newest_go_int" '+%Y-%m-%d %H:%M:%S')"
+            flux_log_warn "  Image build time: $(date -d "@$img_epoch" '+%Y-%m-%d %H:%M:%S')"
+            flux_log_warn "  Forcing rebuild to include code changes"
+            stack_rebuild=1
+            stack_no_cache="--no-cache"
+          else
+            flux_log_info "Images are up-to-date (no source changes since last build)"
+          fi
+        else
+          flux_log_warn "Could not compare timestamps, forcing rebuild"
+          stack_rebuild=1
+        fi
+      else
+        flux_log_warn "Could not find .go files, forcing rebuild"
+        stack_rebuild=1
+      fi
+    else
+      flux_log_warn "Image ${test_image} not found in registry, forcing build"
+      stack_rebuild=1
+    fi
+  fi
+  
+  if (( stack_rebuild )); then
+    flux_log_info "Building stack images (with source changes detection)"
   else
-    flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
+    flux_log_info "Skipping stack build (images up-to-date, use --force to rebuild)"
+    # Skip the actual build but keep the CLI rebuild below
+    stack_no_cache="--skip"
+  fi
+  
+  platforms="${QUICKSTART_STACK_PLATFORMS:-linux/${arch}}"
+  
+  if [[ "$stack_no_cache" != "--skip" ]]; then
+    if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
+      flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "$platforms" $stack_no_cache -v
+    else
+      flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" $stack_no_cache -v
+    fi
   fi
   
   # ROBUSTNESS FIX: Rebuild CLI after stack build to sync git hash

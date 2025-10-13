@@ -420,6 +420,10 @@ func Load() {
 	viper.SetDefault("COT_TRIGGER", "Let's think step by step")
 	viper.SetDefault("COT_KEYWORDS", "calculate,solve,analyze,why,how many,explain,compare,deduce,reasoning,prove,derive")
 
+	// Viper defaults for CoT integration with query complexity (low-hanging fruit from archived work)
+	viper.SetDefault("COMPLEXITY_COT_ENABLED", true)
+	viper.SetDefault("COMPLEXITY_COT_BENEFIT", "0.35") // Expected 35% reasoning improvement from CoT
+
 	// === Sampling Parameters ===
 	viper.SetDefault("TEMPERATURE", 0.7)    // Randomness (0.0=deterministic, 1.0=creative)
 	viper.SetDefault("TOP_P", 0.9)          // Nucleus sampling cutoff

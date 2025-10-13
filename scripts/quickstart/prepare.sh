@@ -100,6 +100,35 @@ ensure_docker_tag() {
     return 1
   fi
   
+  # Check for uncommitted changes (CRITICAL for development workflow)
+  # Prevents stale code in Docker images when developer forgets to commit
+  if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+    flux_log_warn "⚠️  Uncommitted changes detected in working directory"
+    flux_log_warn "    Code changes won't be reflected in Docker images with TAG=${current_tag}"
+    flux_log_warn "    Images will contain code from commit ${current_tag}, not current working directory"
+    
+    if [[ "${QUICKSTART_ALLOW_DIRTY:-0}" != "1" ]]; then
+      flux_log_error "❌ Cannot proceed with uncommitted changes in development mode"
+      flux_log_error ""
+      flux_log_info "📋 Solutions:"
+      flux_log_info "  1. Commit changes:     git add -A && git commit -m 'WIP: description'"
+      flux_log_info "  2. Stash changes:      git stash"
+      flux_log_info "  3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running"
+      flux_log_error ""
+      flux_log_info "💡 Why this matters:"
+      flux_log_info "   Docker images are tagged with git commit hash (${current_tag})"
+      flux_log_info "   If you have uncommitted changes, the images won't contain your new code"
+      flux_log_info "   This leads to confusing bugs where your changes don't appear in running containers"
+      return 1
+    else
+      flux_log_warn "    ⚡ Proceeding anyway (QUICKSTART_ALLOW_DIRTY=1)"
+      flux_log_warn "    Docker images may not reflect working directory state"
+      # Append -dirty suffix to TAG for visibility in logs/containers
+      current_tag="${current_tag}-dirty"
+      flux_log_warn "    TAG modified to: ${current_tag}"
+    fi
+  fi
+  
   # Always update TAG to current commit (may have changed since last run)
   if grep -q '^TAG=' .env.local 2>/dev/null; then
     sed -i.bak "s|^TAG=.*|TAG=${current_tag}|" .env.local || true

@@ -99,28 +99,46 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 	queryLower := strings.ToLower(query)
 
 	// ============================================================================
-	// PRIORITY 1: Math & Logic Detection (Atomic Task Classification)
+	// PRIORITY 1: Math & Logic Detection (Atomic Task Classification + CoT Integration)
 	// ============================================================================
 	// FrugalGPT insight: Math/logic queries can be "simple" (single operation) or
 	// "medium" (multi-step). The Latent Reasoner can decompose complex math into
 	// atomic subtasks that cheaper models handle individually.
 	//
+	// INTEGRATION: CoT preprocessing from LLM-26 can enhance math analysis by 30-50%
+	// through automated reasoning triggers. This allows certain complex math problems
+	// to remain in lower tiers if CoT would make them tractable for cheaper models.
+	//
 	// Uses shared MathDetector from pkg/queryanalysis for consistency with
-	// latent_reasoner.go and other components.
+	// latent_reasoner.go and other components. CoT detection uses LLM-26 keywords.
 	//
 	// Examples:
 	// - "2 + 2" → SIMPLE (micro tier, direct answer)
-	// - "If x² = 16 and x > 0, what is x + 5?" → MEDIUM (small tier, 2 atomic steps)
+	// - "If x² = 16 and x > 0, what is x + 5?" → MEDIUM (small tier, 2 atomic steps + CoT)
 	// - "Solve system: 2x+3y=7, 4x-y=5, then find x²+y²" → COMPLEX (needs decomposition)
 
 	mathDetector := queryanalysis.NewMathDetector()
 	mathAnalysis := mathDetector.Analyze(query)
 
+	// Check if CoT preprocessing would apply to this math query
+	// CoT keywords: calculate, solve, analyze, why, how many, explain, compare, deduce, reasoning, prove, derive
+	cotKeywords := []string{
+		"calculate", "solve", "analyze", "why", "how many", "explain",
+		"compare", "deduce", "reasoning", "prove", "derive",
+	}
+	wouldGetCoT := false
+	for _, keyword := range cotKeywords {
+		if strings.Contains(queryLower, keyword) {
+			wouldGetCoT = true
+			break
+		}
+	}
+
 	if mathAnalysis.OverallScore > 0.3 { // Threshold for "is this math?"
 		mathOps := mathAnalysis.OperationCount
 		logicalOps := mathAnalysis.LogicalOpCount
 
-		// Single-variable, single-operation math → SIMPLE (can be atomic)
+		// Single-variable, single-operation math → SIMPLE (micro tier, direct answer)
 		// Examples: "2+2", "x=5", "sqrt(16)"
 		if mathOps <= 2 && logicalOps == 0 && len(strings.Fields(query)) < 15 {
 			return ComplexitySimple
@@ -128,19 +146,32 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 
 		// Multi-variable or 2-3 step problems → MEDIUM (latent reasoner decomposes)
 		// Examples: "x²=16 and x>0, find x+5" (2 steps: solve, then add)
-		// FIXED: Avoid routing math to complex tier (unblocks latent steering testing)
+		// CoT ENHANCEMENT: If CoT would apply, definitely keep in medium tier
+		// because CoT elicits 30-50% better reasoning performance (LLM-26 research)
+		// This prevents unnecessary escalation to complex tier for tractable problems
 		if mathOps <= 5 && logicalOps <= 2 {
+			// CoT can help with multi-step reasoning, so prefer medium tier
+			// This prevents unnecessary escalation to complex tier for tractable problems
+			return ComplexityMedium
+		}
+
+		// CoT-ELIGIBLE PROBLEMS: 4-5 operations with explicit reasoning keywords
+		// Examples: "calculate the area...", "explain why x = ..."
+		// CoT benefits (30-50% improvement) can make these tractable for medium tier
+		if mathOps <= 7 && logicalOps <= 3 && wouldGetCoT {
 			return ComplexityMedium
 		}
 
 		// System of equations, calculus, multi-step proofs → COMPLEX
 		// Examples: "Solve 3 equations with 3 unknowns", "Integrate by parts"
+		// CoT STILL APPLIES: Even complex math gets CoT, but still needs more powerful models
 		if mathOps > 5 || logicalOps > 2 ||
 			regexp.MustCompile(`\b(system|prove|derive|integrate|differentiate)\b`).MatchString(queryLower) {
 			return ComplexityComplex
 		}
 
 		// Default for unclassified math: medium (safe for most cases)
+		// CoT is beneficial here for any remaining algebraic reasoning
 		return ComplexityMedium
 	}
 

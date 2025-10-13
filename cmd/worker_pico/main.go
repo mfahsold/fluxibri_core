@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+w// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -25,18 +25,12 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
-	"flag"
 	"fmt"
 	"math"
-	"os"
-	"os/signal"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -44,7 +38,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -637,16 +631,8 @@ func getQuerySource(queryVec []float32, panel *latent.LatentPanel) string {
 // Global latent operations instance
 var latentOps *LatentOperations
 
-func RunE() error {
-	if err := config.LoadAll(); err != nil {
-		return fmt.Errorf("load env: %w", err)
-	}
-	if err := logging.InitFromEnv("info"); err != nil {
-		return err
-	}
-	defer logging.Shutdown()
-	defer waitForBackchannel()
-
+// picoSetup performs worker-specific initialization for PicoWorker
+func picoSetup(ctx context.Context, creds credentials.TransportCredentials) error {
 	// Initialize latent panel store
 	maxSessions := 1000
 	if v := viper.GetString("LATENT_STORE_MAX_SESSIONS"); v != "" {
@@ -656,7 +642,7 @@ func RunE() error {
 	}
 	panelStore := latent.NewPanelStore(maxSessions)
 
-	// Setup gRPC clients for Warp and Embedder
+	// Connect to orchestrator (BaseWorker handles TLS/credentials)
 	orchHost := viper.GetString("ORCHESTRATOR_HOST")
 	if orchHost == "" {
 		orchHost = "localhost"
@@ -666,56 +652,6 @@ func RunE() error {
 		orchPort = "9000"
 	}
 
-	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
-	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
-	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
-	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
-	enableStreaming := flag.Bool("enable-streaming", false, "enable Redis token streaming output")
-	flag.Parse()
-	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
-
-	if *tlsCert == "" {
-		*tlsCert = config.GRPCCertFile()
-	}
-	if *tlsKey == "" {
-		*tlsKey = config.GRPCKeyFile()
-	}
-	if *caCert == "" {
-		*caCert = config.GRPCCAFile()
-	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	var creds credentials.TransportCredentials
-	if *tlsCert != "" || *caCert != "" {
-		tlsConf := &tls.Config{InsecureSkipVerify: *insecure}
-		if *caCert != "" {
-			caPEM, err := os.ReadFile(*caCert)
-			if err != nil {
-				return err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(caPEM) {
-				return fmt.Errorf("parse ca cert")
-			}
-			tlsConf.RootCAs = pool
-		}
-		if *tlsCert != "" && *tlsKey != "" {
-			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-			if err != nil {
-				return err
-			}
-			tlsConf.Certificates = []tls.Certificate{cert}
-		}
-		creds = credentials.NewTLS(tlsConf)
-	} else if *insecure {
-		creds = nil
-	} else {
-		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
-	}
-
-	// Connect to orchestrator
 	orchTarget := orchHost + ":" + orchPort
 	var dialOpts []grpc.DialOption
 	if creds != nil {
@@ -727,7 +663,6 @@ func RunE() error {
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
-	defer conn.Close()
 
 	warpClient := pb.NewRetrieverClient(conn)
 	embedClient := embeddingpb.NewEmbeddingClient(conn)
@@ -735,25 +670,18 @@ func RunE() error {
 	// Initialize latent operations
 	latentOps = NewLatentOperations(panelStore, warpClient, embedClient)
 
-	opt := simpleworker.Options{
-		Name:            workerName(),
-		ModelEnv:        "LATENT_MODEL_PATH", // Use latent model path for pico tier
-		AltModelEnv:     "",
-		QueueEnv:        "JOB_QUEUE_PICO",
-		DefaultQueue:    "jobs.pico",
-		Creds:           creds,
-		Tier:            "pico",
-		Models:          []string{},
-		EnableStreaming: *enableStreaming,
-	}
-	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-		return err
-	}
 	return nil
 }
 
 func main() {
-	if err := RunE(); err != nil {
+	// Create and configure BaseWorker with PicoWorker specifics
+	worker := workerbase.New("pico").
+		WithModelEnv("LATENT_MODEL_PATH").
+		WithQueueEnv("JOB_QUEUE_PICO").
+		WithDefaultQueue("jobs.pico").
+		WithCustomSetup(picoSetup)
+
+	if err := worker.Run(context.Background(), ""); err != nil {
 		logging.Logger.Sugar().Fatal(err)
 	}
 }
