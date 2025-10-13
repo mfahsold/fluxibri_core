@@ -11,15 +11,17 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 **Service Topology**: Orchestrator (job routing) ← Workers (inference, 4 tiers: pico/micro/small/big) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
 
-**NEW: vLLM-First Inference Architecture** (October 2025):
-- **worker_pico**: ONNX (CPU-only, minimal inference for edge cases)
-- **worker_micro**: vLLM (GPU-accelerated, latent computing)
-- **worker_small**: vLLM (GPU-accelerated, general purpose)
-- **worker_big**: vLLM (GPU-accelerated, high performance)
-- **embeddings**: llama.cpp (via embed_server only, NOT for inference)
-- **llama.cpp REMOVED** from inference workers (batch size issues solved)
-- vLLM provides 71% faster throughput than llama.cpp
-- Automatic batch size handling (no more GGML_ASSERT crashes)
+**CRITICAL: Backend Architecture Reality Check** (October 2025):
+- **ACTUAL STATE**: Workers currently use **llama.cpp CGO bindings** (in-process, no HTTP)
+  - `FLUXIBRI_BACKEND=llama.cpp` (default) → `pkg/llm_service/llama_native.go` (581 lines CGO)
+  - Build tags: `//go:build cgo && llama` - must compile with `-tags llama`
+  - Direct memory access, no network overhead, 5-10× faster than HTTP
+  - Model loading: `/models/*.gguf` files loaded into process memory
+- **Future Migration**: vLLM planned for Phase 2 (not yet deployed)
+  - worker_pico: ONNX (CPU-only fallback)
+  - worker_micro/small/big: vLLM when available
+  - Config: `deploy/config/backends.yaml.example` (roadmap only)
+- **Common Pitfall**: Don't assume HTTP llama-server is running. Backend selection in `pkg/llm_service/service.go:NewFromEnv()` has explicit `case "llama.cpp", "llama":` that routes to CGO bindings.
 
 **Warp-Core Pipeline** (50-80% token reduction):
 1. Embeddings → PCA compression (Y/Cb/Cr color-space analogy)
@@ -37,21 +39,25 @@ User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp/vLLM/SGL
         Redis (6379) → Job queue, node registry, latent snapshots
 ```
 
-**Multi-Backend Strategy** (Phase 2 active):
-- **vLLM**: PRIMARY backend for all inference workers (micro/small/big)
-  - CUDA-only, 71% faster throughput (60 vs 35 TPS on RTX 4090)
-  - Automatic batch size handling, no GGML_ASSERT crashes
-  - Model: meta-llama/Llama-3.1-8B-Instruct (default)
-  - Config: `FLUXIBRI_BACKEND=vllm`, `VLLM_ENDPOINT=http://vllm_server:8000`
-- **ONNX**: CPU-only backend for worker_pico (minimal inference)
-  - Uses quantized Phi-3 model (INT4)
-  - No GPU required, suitable for edge deployment
-- **llama.cpp**: DEPRECATED for inference, only used for embeddings
-  - embed_server still uses llama.cpp for sentence-transformers/all-MiniLM-L6-v2
-  - Removed from all worker tiers due to batch size limitations
-- **SGLang**: Optional (Phase 3, not yet deployed)
-  - 6.4× throughput for structured outputs (RadixAttention)
-  - Config: `deploy/config/backends.yaml.example`
+**Multi-Backend Strategy** (Roadmap - NOT YET DEPLOYED):
+- **Current Default**: llama.cpp CGO bindings (in-process)
+  - Build: `CGO_ENABLED=1 go build -tags llama`
+  - Config: `FLUXIBRI_BACKEND=llama.cpp` (default)
+  - Implementation: `pkg/llm_service/llama_native.go` (581 lines)
+- **Future Backends** (Phase 2+, configured but not active):
+  - **vLLM**: CUDA-only, 71% faster throughput (planned for micro/small/big)
+  - **ONNX**: CPU-only for worker_pico
+  - **SGLang**: 6.4× throughput for structured outputs (Phase 3)
+- **Backend Selection**: `pkg/llm_service/service.go:NewFromEnv()` has explicit cases:
+  ```go
+  case "llama.cpp", "llama":  // ← DEFAULT, routes to CGO
+      return NewLLama(modelPath)
+  case "llama-server":        // ← HTTP fallback if needed
+      return NewLlamaServer(url)
+  case "vllm", "tensorrt":    // ← Future Phase 2
+      return NewVLLM(url), nil
+  ```
+- **Debug Logging**: Recent fix added emoji-tagged logs (🔧 🔴 ✅) for backend selection visibility
 
 ## Critical Developer Workflows
 
@@ -158,6 +164,12 @@ User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp/vLLM/SGL
 - CGO linker errors (`undefined reference to GOMP_*`, `operator new`) → rerun `./scripts/quickstart.sh --force-build` (auto-fixes missing `-lgomp`/`-lstdc++`)
 - `TAG` mismatch → check `curl http://localhost:5000/v2/<service>/tags/list` shows git hash, not "latest"
 - Missing `up` subcommand → rebuild CLI: `./scripts/quickstart.sh --build-only` (legacy `bin/` copies don't auto-update)
+- **Docker image not updating with code changes** → Docker may cache layers even with `--no-cache`
+  - Check running container image: `docker inspect compose-worker_small-1 | grep Image`
+  - Verify new image exists: `docker images | grep worker_small` (check timestamp)
+  - Force rebuild: `docker compose -f deploy/compose/docker-compose.yml build --no-cache worker_small`
+  - **Critical**: After rebuild, MUST restart container: `docker compose -p compose restart worker_small`
+  - Verify new code loaded: Check logs for recent diagnostic messages (e.g., emoji-tagged logs)
 
 **Health/Preflight**:
 - `make check-prereqs` (validates Go, Docker, llama.cpp build deps)
@@ -169,6 +181,24 @@ User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp/vLLM/SGL
 - Metrics: Prometheus (port 9090, profile: monitoring), Grafana (port 3000)
 - Redis CLI: `docker exec -it compose-redis-1 redis-cli` (inspect `KEYS fluxibri:*`, `XLEN fluxibri:jobs:pending`)
 - gRPC introspection: `grpcurl -plaintext localhost:9000 list` (requires reflection, enabled in dev)
+
+**Debugging Worker Inference Issues** (Real Example - October 2025):
+- **Symptom**: Queries return "unable to derive an answer" with confidence=0
+- **Wrong Hypothesis**: Orchestrator validation too strict (❌ time sink!)
+- **Actual Root Cause**: Worker backend misconfiguration (HTTP connection refused)
+- **Debug Pattern**:
+  1. Add temporary logging to `pkg/orchestrator/worker_cascade.go` to inspect Redis job results:
+     ```go
+     logging.Logger.Sugar().Infow("🔍 RAW_RESULT_JSON",
+         "job_id", j.JobID,
+         "json_preview", truncateString(resultStr, 200),
+     )
+     ```
+  2. Check worker logs for backend selection: `docker logs compose-worker_small-1 | grep -i backend`
+  3. Verify actual service initialization: Look for `LLM_BACKEND_SELECTION` logs with backend type
+  4. Test backend directly: `docker exec compose-worker_small-1 ls /models/` (verify model accessible)
+- **Key Insight**: Empty worker output is usually backend failure, NOT validation failure
+- **Quick Test**: Simple query should work if backend is healthy: `./fluxibri ask "What is 2+2?"`
 
 ## Key Directories
 

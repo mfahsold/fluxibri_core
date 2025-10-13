@@ -170,7 +170,25 @@ func Free(ctx *C.struct_llama_context) {
 	}
 }
 
-type llamaService struct{ model *Model }
+type llamaService struct {
+	model       *Model
+	metricsMu   sync.RWMutex
+	lastMetrics *TokenMetrics
+}
+
+func (l *llamaService) setLastMetrics(m *TokenMetrics) {
+	if l == nil {
+		return
+	}
+	l.metricsMu.Lock()
+	if m == nil {
+		l.lastMetrics = nil
+	} else {
+		copyMetrics := *m
+		l.lastMetrics = &copyMetrics
+	}
+	l.metricsMu.Unlock()
+}
 
 // NewLLama loads the model and returns a Service backed by llama.cpp.
 func NewLLama(path string) (Service, error) {
@@ -576,5 +594,16 @@ func (l *llamaService) Close() error {
 	return nil
 }
 
-// GetLastMetrics returns nil (native llama.cpp doesn't expose token metrics via Go bindings)
-func (l *llamaService) GetLastMetrics() *TokenMetrics { return nil }
+// GetLastMetrics exposes metrics gathered during the previous Generate call.
+func (l *llamaService) GetLastMetrics() *TokenMetrics {
+	if l == nil {
+		return nil
+	}
+	l.metricsMu.RLock()
+	defer l.metricsMu.RUnlock()
+	if l.lastMetrics == nil {
+		return nil
+	}
+	copyMetrics := *l.lastMetrics
+	return &copyMetrics
+}

@@ -8,6 +8,114 @@ updated: 2025-10-13
 
 ## [Unreleased]
 
+### Orchestrator Timeout Fix for CGO Cold-Start (2025-10-13) ⏱️
+
+**Problem (RAG-FIX-01)**: Orchestrator timeout (5s) was too short for llama.cpp CGO cold-start (12-15s model loading). Workers successfully generated correct answers but orchestrator gave up before they finished, resulting in "unable to derive" errors despite correct answers being written to Redis.
+
+**Evidence**:
+- Worker starts: 17:25:44
+- Model loads: 12s (CGO initialization)
+- First token: 17:25:57
+- **Orchestrator timeout**: 17:25:49 (5s) ❌
+- Worker completes: 17:26:40, writes correct answer to Redis (too late)
+
+**Changes Made**:
+1. **Added Viper Configuration** (`pkg/config/config.go` line ~401):
+   - New setting: `WORKER_COLD_START_BUFFER_SEC` (default: 30)
+   - Hierarchy: ENV > `.env.local` > `config.toml` > defaults
+   - Documentation comment explains CGO cold-start timing
+
+2. **Implemented Timeout Calculation** (`pkg/orchestrator/worker_cascade.go` line ~311):
+   - Before: `timeout = complexity.TimeoutSeconds()` (5-10s)
+   - After: `totalTimeout = baseTimeout + coldStartBuffer` (35-40s)
+   - Added diagnostic logging with ⏱️ emoji for visibility
+   - Logs show: base_timeout_sec, cold_start_buffer_sec, total_timeout_sec, complexity_level
+
+**Configuration**:
+```bash
+# Set in .env or .env.local:
+WORKER_COLD_START_BUFFER_SEC=30  # default, adjust if needed
+
+# For faster testing (reduce after cold-start):
+WORKER_COLD_START_BUFFER_SEC=15
+```
+
+**Expected Behavior**:
+- First query after worker restart: 40s timeout (10s base + 30s buffer)
+- Subsequent queries: still 40s but completes in <5s (model cached)
+- Simple queries like "What is 2+2?" now return "4" instead of "unable to derive"
+
+**Verification**:
+```bash
+# Rebuild and restart orchestrator:
+TAG=$(git rev-parse --short HEAD) docker buildx bake orchestrator --no-cache --load
+docker compose -p compose restart orchestrator
+
+# Test query:
+./fluxibri ask "What is 2+2?"
+# Expected: "4" in 12-20s (NOT "unable to derive" after 5s)
+
+# Check timeout logs:
+docker logs compose-orchestrator-1 2>&1 | grep "TIMEOUT_CALCULATION"
+# Expected output shows 40s total timeout
+```
+
+**Files Modified**:
+- `pkg/config/config.go` (added 5 lines at ~401)
+- `pkg/orchestrator/worker_cascade.go` (replaced 3 lines with 27 at ~311)
+- Added viper import to worker_cascade.go
+
+**Related Issues**:
+- Fixes "unable to derive" errors for simple queries
+- Addresses timeout mismatch discovered in deep log analysis
+- Part of comprehensive RAG stability fix (see `ACTIONSPLAN_RAG_FIX.md`)
+
+**Future Optimization**:
+- Consider model warm-up on worker startup (eliminate cold-start entirely)
+- Profile actual cold-start latency per model size
+- Dynamic buffer adjustment based on model tier
+
+---
+
+### Documentation: Copilot Instructions Reality Check (2025-10-13) 📚
+
+**Problem**: `.github/copilot-instructions.md` incorrectly documented vLLM as the active inference backend, when workers actually use llama.cpp CGO bindings.
+
+**Impact**: AI agents assumed HTTP vLLM server was running, leading to debugging confusion and wasted time chasing non-existent service issues.
+
+**Changes Made**:
+1. **Corrected Backend Architecture** section:
+   - Before: "vLLM-First Inference Architecture" (WRONG)
+   - After: "Backend Architecture Reality Check" - documents actual CGO bindings
+   - Added explicit note: vLLM is roadmap/Phase 2, NOT currently deployed
+2. **Updated Multi-Backend Strategy**:
+   - Clarified llama.cpp CGO is current default (in-process, no HTTP)
+   - Moved vLLM to "Future Backends (Phase 2+, configured but not active)"
+   - Added code example showing actual `NewFromEnv()` switch statement
+3. **Added Debugging Section**:
+   - Real example from October 13 debugging: "unable to derive" root cause discovery
+   - Pattern: Check worker backend initialization, not orchestrator validation
+   - Quick test: `./fluxibri ask "What is 2+2?"` to verify backend health
+4. **Docker Build Troubleshooting**:
+   - Added note about Docker caching despite `--no-cache`
+   - Critical step: Must restart container after rebuild to load new code
+   - Verification: Check logs for recent diagnostic messages
+
+**Files Modified**:
+- `.github/copilot-instructions.md` (4 sections, ~40 lines)
+- `.github/COPILOT_INSTRUCTIONS_UPDATE.md` (summary document)
+
+**Verification**:
+```bash
+docker logs compose-worker_small-1 | grep "BACKEND_SELECTION"  # Shows CGO init, not HTTP
+ls pkg/llm_service/llama_native.go  # 581 lines, exists and active
+./fluxibri ask "test"  # Works via CGO, no HTTP connection errors
+```
+
+**Related**: `RAG_FIX_COMPLETE_SUMMARY.md` documents the debugging journey that revealed this documentation gap.
+
+---
+
 ### TUI Timing & Health Check Fixes (2025-10-13) 🎯
 
 **Problem Summary**: Three critical UX issues in `fluxibri up` Quick Up flow:
