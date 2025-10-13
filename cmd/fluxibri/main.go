@@ -2344,13 +2344,24 @@ func ensureStackImages(upVerbose bool, role, controller, platforms string) error
 	if githash == "" {
 		githash = "latest"
 	}
-	currentTag := strings.TrimSpace(viper.GetString("TAG"))
+
+	// CRITICAL: Always derive TAG from git commit for reproducibility
+	// Per AGENTS.md: TAG should never be hardcoded in .env files
+	// Only respect explicit TAG override from environment (CI/CD use case)
+	currentTag := strings.TrimSpace(os.Getenv("TAG"))
 	tag := githash
-	if currentTag != "" && currentTag != githash {
+	if currentTag != "" && currentTag != "latest" && currentTag != "auto" {
+		// Explicit TAG override (e.g., TAG=v1.2.3 for releases)
 		tag = currentTag
+		if upVerbose {
+			fmt.Printf("[up] Using explicit TAG override: %s (git hash: %s)\n", tag, githash)
+		}
 	} else {
+		// Standard workflow: derive from git
+		tag = githash
 		_ = os.Setenv("TAG", githash)
 	}
+
 	registry := activeRegistry()
 	missing := missingStackImages(registry, tag)
 	if len(missing) == 0 {

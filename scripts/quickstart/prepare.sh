@@ -208,15 +208,20 @@ ensure_docker_tag() {
     fi
   fi
   
-  # Always update TAG to current commit (may have changed since last run)
+  # CRITICAL: Export TAG but DO NOT write to .env.local
+  # Per AGENTS.md: TAG must auto-derive from git, hardcoding in .env.local breaks workflow
+  # When .env.local contains TAG, it overrides git hash detection causing stale image usage
+  # Solution: Only export TAG as environment variable, let docker-compose.yml use ${TAG}
+  
+  # Clean up any hardcoded TAG in .env.local (migration safety)
   if grep -q '^TAG=' .env.local 2>/dev/null; then
-    sed -i.bak "s|^TAG=.*|TAG=${current_tag}|" .env.local || true
+    flux_log_warn "Removing hardcoded TAG from .env.local (per AGENTS.md workflow rules)"
+    sed -i.bak '/^TAG=/d' .env.local || true
     rm -f .env.local.bak 2>/dev/null || true
-  else
-    printf 'TAG=%s\n' "$current_tag" >> .env.local
   fi
+  
   export TAG="$current_tag"
-  flux_log_info "Docker TAG set to git commit: $current_tag"
+  flux_log_info "Docker TAG set to git commit: $current_tag (exported, not persisted)"
 }
 
 # Ensure REGISTRY is set for local development

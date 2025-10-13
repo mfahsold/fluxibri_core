@@ -303,27 +303,12 @@ func buildIndexIncremental(cfg config, existing *Index) (*Index, bool, bool, err
 	if err != nil {
 		return nil, false, false, err
 	}
-	ignore := make(map[string]struct{})
-	addIgnorePath := func(p string) {
-		if p == "" {
-			return
-		}
-		if rel, err := filepath.Rel(cfg.docsDir, p); err == nil && !strings.HasPrefix(rel, "..") {
-			ignore[filepath.ToSlash(rel)] = struct{}{}
-		}
-	}
-	addIgnorePath(cfg.indexPath)
-	if cfg.warpPath != "" {
-		opts := warpstore.DefaultBuildOptions(cfg.warpPath)
-		addIgnorePath(opts.MetaPath)
-		addIgnorePath(opts.MetaPath + ".bak")
-		addIgnorePath(opts.MetaPath + ".latent.json")
-		addIgnorePath(opts.VideoPath)
-		addIgnorePath(opts.VideoPath + ".sha256")
-		addIgnorePath(opts.VideoPath + ".bak")
-		addIgnorePath(opts.IndexPath)
-		addIgnorePath(opts.IndexPath + ".sha256")
-		addIgnorePath(opts.SegmentDir)
+	// Use centralized artifact path logic from warpstore package
+	opts := warpstore.DefaultBuildOptions(cfg.warpPath)
+	artifactPaths := warpstore.ArtifactPaths(cfg.docsDir, cfg.indexPath, opts)
+	ignore := make(map[string]struct{}, len(artifactPaths))
+	for _, path := range artifactPaths {
+		ignore[path] = struct{}{}
 	}
 	newPaths, changed, err := scanNewDocFiles(cfg.docsDir, m, ignore)
 	if err != nil {
@@ -526,17 +511,7 @@ func cleanupWarpArtifacts(basePath string) {
 		return
 	}
 	opts := warpstore.DefaultBuildOptions(basePath)
-	_ = os.Remove(opts.MetaPath)
-	if opts.VideoPath != "" {
-		_ = os.Remove(opts.VideoPath)
-	}
-	if opts.SegmentDir != "" {
-		_ = os.RemoveAll(opts.SegmentDir)
-	}
-	if opts.IndexPath != "" {
-		_ = os.Remove(opts.IndexPath)
-		_ = os.Remove(opts.IndexPath + ".sha256")
-	}
+	warpstore.CleanupArtifacts(opts)
 }
 
 func writeLatentSnapshot(path string, embeddings [][]float32, duration time.Duration) error {
