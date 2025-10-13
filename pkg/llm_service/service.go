@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/spf13/viper"
 )
@@ -345,14 +346,67 @@ func NewFromEnv(modelPath string) (Service, error) {
 	if backend == "" {
 		backend = "llama.cpp"
 	}
+
+	// PHASE 1: Diagnostic logging for backend selection
+	logging.Logger.Sugar().Infow("🔧 LLM_BACKEND_SELECTION",
+		"backend", backend,
+		"model_path", modelPath,
+		"small_model_path_env", viper.GetString("SMALL_MODEL_PATH"),
+	)
+
 	switch backend {
+	case "llama.cpp", "llama":
+		// PHASE 2: Explicit case for llama.cpp with comprehensive error handling
+		if modelPath == "" {
+			modelPath = viper.GetString("SMALL_MODEL_PATH")
+		}
+		if modelPath == "" {
+			err := fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
+			logging.Logger.Sugar().Errorw("🔴 CGO_LLAMA_NO_MODEL_PATH",
+				"error", err,
+			)
+			return nil, err
+		}
+
+		// Verify file exists
+		fileInfo, statErr := os.Stat(modelPath)
+		if statErr != nil {
+			logging.Logger.Sugar().Errorw("🔴 MODEL_FILE_NOT_FOUND",
+				"path", modelPath,
+				"error", statErr,
+			)
+			return nil, fmt.Errorf("model file not found: %s: %w", modelPath, statErr)
+		}
+
+		logging.Logger.Sugar().Infow("✅ INITIALIZING_CGO_LLAMA",
+			"model_path", modelPath,
+			"file_size_mb", fileInfo.Size()/1024/1024,
+		)
+
+		svc, err := NewLLama(modelPath)
+		if err != nil {
+			logging.Logger.Sugar().Errorw("🔴 CGO_LLAMA_INIT_FAILED",
+				"model_path", modelPath,
+				"error", err,
+			)
+			return nil, fmt.Errorf("failed to initialize CGO llama: %w", err)
+		}
+
+		logging.Logger.Sugar().Infow("✅ CGO_LLAMA_INITIALIZED",
+			"model_path", modelPath,
+		)
+		return svc, nil
+
 	case "bitnet":
 		// Experimental CPU-first backend; requires build tag 'bitnet'.
+		logging.Logger.Sugar().Infow("🔧 TRYING_BITNET_BACKEND", "model_path", modelPath)
 		svc, err := NewBitNetService(modelPath)
 		if err == nil {
+			logging.Logger.Sugar().Infow("✅ BITNET_INITIALIZED")
 			return svc, nil
 		}
 		if viper.GetString("FLUXIBRI_BACKEND") != "" {
+			logging.Logger.Sugar().Errorw("🔴 BITNET_FAILED", "error", err)
 			return nil, err
 		}
 		fmt.Fprintf(os.Stderr, "bitnet backend unavailable: %v, falling back to llama.cpp\n", err)
@@ -362,17 +416,22 @@ func NewFromEnv(modelPath string) (Service, error) {
 		if modelPath == "" {
 			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
 		}
+		logging.Logger.Sugar().Infow("⚠️ BITNET_FALLBACK_TO_LLAMA", "model_path", modelPath)
 		return NewLLama(modelPath)
+
 	case "onnx":
 		path := viper.GetString("ONNX_MODEL_PATH")
 		if path == "" {
 			path = viper.GetString("SMALL_MODEL_PATH")
 		}
+		logging.Logger.Sugar().Infow("🔧 TRYING_ONNX_BACKEND", "model_path", path)
 		svc, err := NewONNXService(path)
 		if err == nil {
+			logging.Logger.Sugar().Infow("✅ ONNX_INITIALIZED")
 			return svc, nil
 		}
 		if viper.GetString("FLUXIBRI_BACKEND") != "" {
+			logging.Logger.Sugar().Errorw("🔴 ONNX_FAILED", "error", err)
 			return nil, err
 		}
 		fmt.Fprintf(os.Stderr, "onnx backend unavailable: %v, falling back to llama.cpp\n", err)
@@ -382,16 +441,27 @@ func NewFromEnv(modelPath string) (Service, error) {
 		if modelPath == "" {
 			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
 		}
+		logging.Logger.Sugar().Infow("⚠️ ONNX_FALLBACK_TO_LLAMA", "model_path", modelPath)
 		return NewLLama(modelPath)
+
 	case "vllm", "tensorrt":
 		// Use viper.SetDefault("VLLM_ENDPOINT", "http://localhost:8000") in config.LoadAll()
 		url := viper.GetString("VLLM_ENDPOINT")
+		logging.Logger.Sugar().Infow("🔧 USING_VLLM_HTTP", "endpoint", url)
 		return NewVLLM(url), nil
+
 	case "llama-server":
 		// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
 		url := viper.GetString("LLAMA_SERVER_ENDPOINT")
+		logging.Logger.Sugar().Infow("🔧 USING_LLAMA_SERVER_HTTP", "endpoint", url)
 		return NewLlamaServer(url), nil
+
 	default:
+		// Unrecognized backend - fall back to CGO llama.cpp
+		logging.Logger.Sugar().Warnw("⚠️ UNRECOGNIZED_BACKEND_DEFAULTING_TO_LLAMA",
+			"backend", backend,
+			"recognized_backends", []string{"llama.cpp", "llama", "bitnet", "onnx", "vllm", "tensorrt", "llama-server"},
+		)
 		if modelPath == "" {
 			modelPath = viper.GetString("SMALL_MODEL_PATH")
 		}

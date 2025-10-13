@@ -342,6 +342,16 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		}
 
 		var result jobResult
+
+		// CRITICAL DEBUG LOGGING: Log raw JSON before unmarshal
+		logging.Logger.Sugar().Infow("🔍 RAW_RESULT_JSON",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"attempt", attempts,
+			"json_length", len(resultStr),
+			"json_preview", truncateString(resultStr, 200),
+		)
+
 		if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
 			logging.Logger.Sugar().Errorw("failed to unmarshal job result", "error", err, "job_id", j.JobID)
 			// Handle unmarshal error, maybe escalate
@@ -358,8 +368,22 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 				continue
 			}
 			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return nil, status.Error(codes.Internal, "failed to process job result")
+			return nil, status.Error(codes.DataLoss, "failed to unmarshal result at big tier")
 		}
+
+		// CRITICAL DEBUG LOGGING: Log unmarshaled struct fields
+		logging.Logger.Sugar().Infow("🔍 UNMARSHALED_RESULT",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"attempt", attempts,
+			"output_length", len(result.Output),
+			"output_preview", truncateString(result.Output, 200),
+			"prompt_tokens", result.PromptTokens,
+			"completion_tokens", result.CompletionTokens,
+			"total_tokens", result.TotalTokens,
+			"tokens_per_second", result.TokensPerSecond,
+			"generation_ms", result.GenerationMS,
+		)
 
 		// Estimate confidence (simplified heuristic)
 		// In production, this would use actual model confidence scores
