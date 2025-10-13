@@ -6,6 +6,8 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/viper_bridge.sh"
 
 force=0
 skip_checks=0
@@ -140,14 +142,22 @@ ensure_docker_tag() {
   flux_log_info "Docker TAG set to git commit: $current_tag"
 }
 
-# Ensure REGISTRY is set for local development (localhost:5000)
+# Ensure REGISTRY is set for local development
+# Value comes from Viper configuration (via config_helper)
 # Can be overridden in .env.local for production (ghcr.io, etc.)
 ensure_docker_registry() {
-  local registry="${REGISTRY:-localhost:5000}"
+  # Get registry from Viper (respects .env, .env.local, config.toml hierarchy)
+  local registry
+  registry="$(qs_viper_registry)"
+  
   if ! grep -q '^REGISTRY=' .env.local 2>/dev/null; then
     printf 'REGISTRY=%s\n' "$registry" >> .env.local
     export REGISTRY="$registry"
-    flux_log_info "Docker REGISTRY set to: $registry"
+    flux_log_info "Docker REGISTRY set to: $registry (from Viper config)"
+  else
+    # Already set in .env.local - respect that value
+    export REGISTRY
+    flux_log_info "Docker REGISTRY already configured: $REGISTRY"
   fi
 }
 

@@ -24,6 +24,8 @@ repo_root="$(cd "$script_dir/../.." && pwd)"
 
 # shellcheck disable=SC1091
 source "$script_dir/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/viper_bridge.sh"
 
 # Guard for optional debug logging (common.sh may not have flux_log_debug)
 if ! command -v flux_log_debug >/dev/null 2>&1; then
@@ -62,7 +64,9 @@ deploy_get_tag() {
 deploy_verify_registry() {
   local service="$1"
   local tag="$2"
-  local registry="${REGISTRY:-localhost:5000}"
+  # Get registry from Viper configuration (no hardcoded localhost:5000)
+  local registry
+  registry="$(qs_viper_registry)"
   
   flux_log_debug "Verifying ${service}:${tag} in registry ${registry}..."
   
@@ -149,9 +153,11 @@ deploy_stack() {
   local tag
   tag=$(deploy_get_tag)
   export TAG="$tag"
-  export REGISTRY="${REGISTRY:-localhost:5000}"
+  # Get REGISTRY from Viper configuration
+  export REGISTRY
+  REGISTRY="$(qs_viper_registry)"
   
-  flux_log_info "🚀 Deploying stack with TAG=${tag}..."
+  flux_log_info "🚀 Deploying stack with TAG=${tag} on registry ${REGISTRY}..."
   
   # Update compose file service images if yq available (optional optimization)
   if command -v yq >/dev/null 2>&1; then
@@ -192,14 +198,14 @@ deploy_service() {
   
   cd "$repo_root"
   
-  # Get TAG
+  # Get TAG and REGISTRY from Viper
   local tag registry
   tag=$(deploy_get_tag)
-  registry="${REGISTRY:-localhost:5000}"
+  registry="$(qs_viper_registry)"
   export TAG="$tag"
   export REGISTRY="$registry"
   
-  flux_log_info "🔄 Deploying ${service}:${tag}..."
+  flux_log_info "🔄 Deploying ${service}:${tag} to ${registry}..."
   
   # 1. Rebuild with no cache (ensures latest code)
   flux_run_step "Building ${service} (no cache)" \

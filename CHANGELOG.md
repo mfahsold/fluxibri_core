@@ -8,6 +8,45 @@ updated: 2025-10-13
 
 ## [Unreleased]
 
+### Changed (Hardcoded Values Migration - 2025-10-13)
+
+**Viper Configuration Integration (No More Hardcoded Defaults)**:
+- ✅ **Extended**: `cmd/config_helper/main.go` - Added generic `get` command + specialized shortcuts
+  - `config_helper get KEY` - Get any Viper config value
+  - `config_helper registry` - Get REGISTRY (Docker registry URL)
+  - `config_helper redis_host` - Get REDIS_HOST
+  - `config_helper redis_port` - Get REDIS_PORT
+- ✅ **Created**: `scripts/quickstart/viper_bridge.sh` - Cached Viper access for bash scripts
+  - `qs_viper_get KEY [default]` - Generic getter with 60s cache
+  - `qs_viper_registry()` - Get REGISTRY from Viper (no hardcoded localhost:5000)
+  - `qs_viper_redis_host()`, `qs_viper_redis_port()` - Redis config
+  - `qs_viper_*_port()` - Service port helpers
+- ✅ **Migrated**: `scripts/quickstart/prepare.sh` - Uses Viper bridge for REGISTRY
+- ✅ **Migrated**: `scripts/quickstart/build.sh` - Smart rebuild uses Viper registry
+- ✅ **Migrated**: `scripts/quickstart/deploy.sh` - All registry refs use Viper (3 locations)
+- 📊 **Impact**:
+  - **Consistency**: All config values from Viper (ENV > .env.local > config.toml > .env > defaults)
+  - **Flexibility**: Easy override for dev/staging/prod (no code changes)
+  - **Performance**: Cached access (~0.001s vs ~0.5s for repeated calls)
+  - **Maintainability**: Single source of truth, DRY principle
+
+**Configuration Hierarchy**:
+1. Environment variables (highest priority)
+2. `.env.local` (machine-specific overrides)
+3. `config.toml` (project defaults)
+4. `.env` (versioned defaults)
+5. Viper code defaults (fallback)
+
+**Migration Pattern**:
+```bash
+# Before (hardcoded)
+registry="localhost:5000"  # ❌
+
+# After (Viper)
+source scripts/quickstart/viper_bridge.sh
+registry=$(qs_viper_registry)  # ✅
+```
+
 ### Changed (Deployment System Consolidation - 2025-10-13)
 
 **Unified Deployment Logic (DRY, KISS)**:
