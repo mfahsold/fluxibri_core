@@ -23,7 +23,7 @@ func loadModel(path string) {
 		logging.Logger.Sugar().Infof("model path not set")
 		return
 	}
-	ctx, err := llamaLoad(path, 128)
+	ctx, _, err := llamaLoad(path, 128)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("load %s: %v", path, err)
 		return
