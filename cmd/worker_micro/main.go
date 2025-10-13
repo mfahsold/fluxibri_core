@@ -620,20 +620,21 @@ func microEnhancedSetup(bw *workerbase.BaseWorker, ctx context.Context, flags *w
 func registerAndProcessMicroJobs(ctx context.Context, opts *workerbase.WorkerOptions) {
 	// Micro's complex job processing loop
 	// Handles Perceiver-lite refinement, latent decoding, and dynamics
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-			// Process micro jobs - perceiver refinement, latent decode, dynamics
-			processNextMicroJob(ctx, opts)
-		}
-	}
+
+	// CRITICAL: Worker currently uses BaseWorker.Run() which handles Redis polling internally.
+	// This goroutine is a legacy stub from the micro-specific job handler refactor.
+	// DO NOT add busy-wait polling here - the simpleworker XREADGROUP loop handles all job consumption.
+	// This function should only be called if we implement a separate micro-specific job queue.
+
+	// For now, just wait for context cancellation without spinning CPU
+	<-ctx.Done()
+	return
 }
 
 func processNextMicroJob(ctx context.Context, opts *workerbase.WorkerOptions) {
 	// Simplified job processing for micro
 	// In reality, this would integrate with the complex latent reasoning pipeline
+	// This function is not currently called - job processing happens in BaseWorker.Run()
 }
 
 func main() {
