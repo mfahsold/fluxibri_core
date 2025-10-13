@@ -281,7 +281,6 @@ if (( build_stack )); then
             flux_log_warn "  Image build time: $(date -d "@$img_epoch" '+%Y-%m-%d %H:%M:%S')"
             flux_log_warn "  Forcing rebuild to include code changes"
             stack_rebuild=1
-            stack_no_cache="--no-cache"
           else
             flux_log_info "Images are up-to-date (no source changes since last build)"
           fi
@@ -311,9 +310,9 @@ if (( build_stack )); then
   
   if [[ "$stack_no_cache" != "--skip" ]]; then
     if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
-      flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "$platforms" $stack_no_cache -v
+      flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
     else
-      flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" $stack_no_cache -v
+      flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
     fi
   fi
   

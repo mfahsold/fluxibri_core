@@ -37,9 +37,11 @@ const (
 )
 
 type quickUpStep struct {
-	title  string
-	status stepStatus
-	err    error
+	title     string
+	status    stepStatus
+	err       error
+	startTime time.Time
+	endTime   time.Time
 }
 
 type quickUpModel struct {
@@ -141,8 +143,9 @@ type jobHUDWatcher struct {
 func newQuickUpModel(role, controller, platforms string) quickUpModel {
 	s := spinner.New()
 	s.Spinner = spinner.MiniDot
+	now := time.Now()
 	steps := []quickUpStep{
-		{title: "Doctor (auto-fix)", status: stepPending},
+		{title: "Doctor (auto-fix)", status: stepRunning, startTime: now},
 		{title: "Check & Install", status: stepPending},
 		{title: "Start Stack", status: stepPending},
 		{title: "Self-Check", status: stepPending},
@@ -184,7 +187,9 @@ func scheduleFlush(d time.Duration) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return flushTick{} })
 }
 
-func (m quickUpModel) Init() tea.Cmd { return tea.Batch(m.spin.Tick, scheduleFlush(m.renderEvery)) }
+func (m quickUpModel) Init() tea.Cmd {
+	return tea.Batch(m.spin.Tick, scheduleFlush(m.renderEvery), m.startDoctor())
+}
 
 func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -256,13 +261,16 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.steps[msg.idx].status = stepError
 			m.steps[msg.idx].err = msg.err
+			m.steps[msg.idx].endTime = time.Now()
 			return m, nil
 		}
 		m.steps[msg.idx].status = stepDone
+		m.steps[msg.idx].endTime = time.Now()
 		// advance (legacy path; normally we stream all steps now)
 		if m.idx+1 < len(m.steps) {
 			m.idx++
 			m.steps[m.idx].status = stepRunning
+			m.steps[m.idx].startTime = time.Now()
 			switch m.idx {
 			case 0:
 				m.appendLine(">> Starting: Doctor (auto-fix)")
@@ -665,6 +673,33 @@ func (m quickUpModel) View() string {
 		} else {
 			b.WriteString(errorStyle.Render("✖ Up encountered errors. Check logs."))
 		}
+
+		// Calculate and display timing summary
+		var total time.Duration
+		for _, st := range m.steps {
+			if !st.startTime.IsZero() && !st.endTime.IsZero() {
+				total += st.endTime.Sub(st.startTime)
+			}
+		}
+		if total > 0 {
+			b.WriteString("\n\n")
+			b.WriteString(headerStyle.Render("📊 Phase Timings:"))
+			b.WriteString("\n")
+			for _, st := range m.steps {
+				if !st.startTime.IsZero() && !st.endTime.IsZero() {
+					dur := st.endTime.Sub(st.startTime).Round(time.Second)
+					icon := "✔"
+					style := doneStyle
+					if st.status == stepError {
+						icon = "✖"
+						style = errorStyle
+					}
+					b.WriteString(fmt.Sprintf("   %s %s: %s\n", style.Render(icon), st.title, dur))
+				}
+			}
+			b.WriteString(fmt.Sprintf("   %s Total: %s\n", headerStyle.Render("⏱"), total.Round(time.Second)))
+		}
+
 		b.WriteString("\nPress q to exit.\n")
 		return b.String()
 	}
@@ -741,15 +776,28 @@ func (m quickUpModel) View() string {
 	// Step list at the bottom
 	for i, st := range m.steps {
 		line := st.title
+		var timing string
+		// Add timing information if step has started
+		if !st.startTime.IsZero() {
+			if st.status == stepDone || st.status == stepError {
+				// Show duration for completed steps
+				duration := st.endTime.Sub(st.startTime).Round(time.Second)
+				timing = fmt.Sprintf(" (%s)", duration)
+			} else if st.status == stepRunning {
+				// Show elapsed time for running step
+				elapsed := time.Since(st.startTime).Round(time.Second)
+				timing = fmt.Sprintf(" (%s elapsed)", elapsed)
+			}
+		}
 		switch st.status {
 		case stepPending:
 			line = faintStyle.Render("• ") + line
 		case stepRunning:
-			line = runningStyle.Render(m.spin.View()+" ") + line
+			line = runningStyle.Render(m.spin.View()+" ") + line + hintStyle.Render(timing)
 		case stepDone:
-			line = doneStyle.Render("✔ ") + line
+			line = doneStyle.Render("✔ ") + line + hintStyle.Render(timing)
 		case stepError:
-			line = errorStyle.Render("✖ ") + line
+			line = errorStyle.Render("✖ ") + line + hintStyle.Render(timing)
 			if st.err != nil {
 				line += " — " + st.err.Error()
 			}
