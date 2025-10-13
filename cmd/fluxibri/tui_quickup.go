@@ -143,9 +143,8 @@ type jobHUDWatcher struct {
 func newQuickUpModel(role, controller, platforms string) quickUpModel {
 	s := spinner.New()
 	s.Spinner = spinner.MiniDot
-	now := time.Now()
 	steps := []quickUpStep{
-		{title: "Doctor (auto-fix)", status: stepRunning, startTime: now},
+		{title: "Doctor (auto-fix)", status: stepRunning},
 		{title: "Check & Install", status: stepPending},
 		{title: "Start Stack", status: stepPending},
 		{title: "Self-Check", status: stepPending},
@@ -301,6 +300,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.idx {
 		case 0:
 			// Doctor done
+			m.steps[0].endTime = time.Now()
 			if msg.err != nil {
 				m.steps[0].status = stepError
 				m.steps[0].err = msg.err
@@ -310,6 +310,7 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Advance to Check step
 			m.idx = 1
 			m.steps[1].status = stepRunning
+			m.steps[1].startTime = time.Now()
 			m.appendLine(">> Starting: Check & Install")
 			return m, tea.Batch(m.spin.Tick, m.startCheck())
 		case 1:
@@ -323,8 +324,10 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, m.startCheck()
 				}
 				m.steps[1].status = stepDone
+				m.steps[1].endTime = time.Now()
 				m.idx = 2
 				m.steps[2].status = stepRunning
+				m.steps[2].startTime = time.Now()
 				m.appendLine(">> Starting: Start Stack (compose only; run scripts/checks/tui_preflight.sh to rebuild images)")
 				return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 			case 1: // install
@@ -336,16 +339,20 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if msg.err != nil {
 					m.steps[1].status = stepError
 					m.steps[1].err = msg.err
+					m.steps[1].endTime = time.Now()
 					return m, nil
 				}
 				m.steps[1].status = stepDone
+				m.steps[1].endTime = time.Now()
 				m.idx = 2
 				m.steps[2].status = stepRunning
+				m.steps[2].startTime = time.Now()
 				m.appendLine(">> Starting: Start Stack")
 				return m, tea.Batch(m.spin.Tick, m.startStackWith(false))
 			}
 		case 2:
 			// Stack start finished
+			m.steps[2].endTime = time.Now()
 			if msg.err != nil {
 				m.steps[2].status = stepError
 				m.steps[2].err = msg.err
@@ -354,12 +361,14 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// Move to self-check step
 			m.idx = 3
+			m.steps[3].startTime = time.Now()
 			m.steps[3].status = stepRunning
 			m.appendLine(">> Starting: Self-Check (waiting for services to be ready...)")
 			// Wait for Redis to be fully ready before running self-check
 			return m, tea.Batch(m.spin.Tick, m.waitForRedisAndSelfCheck())
 		case 3:
 			// Self-Check finished
+			m.steps[3].endTime = time.Now()
 			if msg.err != nil {
 				m.steps[3].status = stepError
 				m.steps[3].err = msg.err
@@ -379,6 +388,10 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.ptyF = msg.ptyF
 		m.logOn = true
 		m.starting = false
+		// Initialize startTime for first step if not already set
+		if m.idx >= 0 && m.idx < len(m.steps) && m.steps[m.idx].startTime.IsZero() {
+			m.steps[m.idx].startTime = time.Now()
+		}
 		if m.ptyF != nil {
 			m.appendLine("(attached via PTY)")
 		} else {
