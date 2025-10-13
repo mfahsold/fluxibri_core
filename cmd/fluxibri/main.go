@@ -35,6 +35,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
@@ -1752,23 +1753,50 @@ func runSelfCheck() error {
 	fmt.Println("▶ Self-Check: Step 2/3 — Retriever health")
 	retrAddr := resolveRetrieverAddrInteractive()
 	fmt.Println("• Using retriever address:", retrAddr)
-	rc, err := grpc.NewClient(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+
+	// Get appropriate TLS credentials (auto-detects from env/config)
+	// For self-check, we use skip-verify since certificate names may not match
+	oldSkipVerify := viper.GetString("GRPC_SKIP_VERIFY")
+	viper.Set("GRPC_SKIP_VERIFY", "1")
+	retrCreds, err := grpcutil.ClientTransportCredentials(retrAddr)
+	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerify)
 	if err != nil {
-		return fmt.Errorf("✖ retriever dial: %w", err)
+		return fmt.Errorf("✖ retriever TLS credentials: %w", err)
+	} // Retry logic for retriever health - gRPC server may take time to initialize
+	maxRetriesRetriever := 5
+	retryDelayRetriever := 3 * time.Second
+	var lastErrRetriever error
+
+	for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
+		rc, err := grpc.NewClient(retrAddr, grpc.WithTransportCredentials(retrCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+		if err != nil {
+			lastErrRetriever = fmt.Errorf("✖ retriever dial: %w", err)
+		} else {
+			defer func() {
+				_ = rc.Close()
+			}()
+			h := healthpb.NewHealthClient(rc)
+			hc, cancelH := context.WithTimeout(context.Background(), 5*time.Second)
+			resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
+			cancelH()
+			if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+				lastErrRetriever = fmt.Errorf("✖ retriever health at %s: %v (status=%v)", retrAddr, err, resp.GetStatus())
+			} else {
+				retrOK = true
+				fmt.Printf("✔ Retriever healthy (attempt %d/%d)\n", attempt, maxRetriesRetriever)
+				break
+			}
+		}
+
+		if attempt < maxRetriesRetriever {
+			fmt.Printf("  Retriever not ready yet, retrying in %v... (%d/%d)\n", retryDelayRetriever, attempt, maxRetriesRetriever)
+			time.Sleep(retryDelayRetriever)
+		}
 	}
-	defer func() {
-		_ = rc.Close()
-	}()
-	h := healthpb.NewHealthClient(rc)
-	hc, cancelH := context.WithTimeout(context.Background(), 5*time.Second)
-	resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
-	cancelH()
-	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		return fmt.Errorf("✖ retriever health at %s: %v (status=%v). Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR",
-			retrAddr, err, resp.GetStatus())
+
+	if !retrOK {
+		return fmt.Errorf("%v. Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR", lastErrRetriever)
 	}
-	retrOK = true
-	fmt.Println("✔ Retriever healthy")
 
 	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
 	orchAddr := viper.GetString("ORCHESTRATOR_ADDR")
@@ -1785,14 +1813,23 @@ func runSelfCheck() error {
 	}
 	fmt.Println("• Using orchestrator address:", orchAddr)
 
+	// Get appropriate TLS credentials (auto-detects from env/config)
+	// For self-check, we use skip-verify since certificate names may not match
+	oldSkipVerifyOrch := viper.GetString("GRPC_SKIP_VERIFY")
+	viper.Set("GRPC_SKIP_VERIFY", "1")
+	orchCreds, err := grpcutil.ClientTransportCredentials(orchAddr)
+	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerifyOrch)
+	if err != nil {
+		return fmt.Errorf("✖ orchestrator TLS credentials: %w", err)
+	}
+
 	// Retry logic for orchestrator ping - it may take time to start up
 	maxRetries := 10
 	retryDelay := 2 * time.Second
 	var lastErr error
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
-		// For self-check, always use insecure credentials since orchestrator runs without TLS in dev mode
-		oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}))
+		oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(orchCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}))
 		if err != nil {
 			lastErr = fmt.Errorf("✖ orchestrator dial: %w", err)
 		} else {
