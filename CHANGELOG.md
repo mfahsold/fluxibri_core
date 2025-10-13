@@ -8,6 +8,65 @@ updated: 2025-10-13
 
 ## [Unreleased]
 
+### Changed (Deployment System Consolidation - 2025-10-13)
+
+**Unified Deployment Logic (DRY, KISS)**:
+- ✅ **Created**: `scripts/quickstart/deploy.sh` - Single source of truth for all deployments
+  - `deploy.sh stack` - Deploy entire stack via compose
+  - `deploy.sh service SERVICE` - Deploy single service with cache invalidation
+  - `deploy.sh verify SERVICE [TAG]` - Verify deployment status
+- ✅ **Refactored**: `scripts/deploy_service.sh` - Thin wrapper (80 lines → 3 lines, 96% reduction)
+- ✅ **Fixed**: `scripts/quickstart.sh` - Cleaned up corrupted inline code
+- ✅ **Documented**: `docs/technical/guides/Unified_Deployment.md` - Complete deployment guide
+- 📊 **Impact**:
+  - **Code reduction**: 240+ lines of duplicate logic → 1 unified module
+  - **Consistency**: Single TAG resolution logic (git hash → env → fallback)
+  - **Reliability**: Centralized verification (registry check → container check → info display)
+  - **Maintainability**: Single point of change for all deployment behavior
+
+**Core Functions**:
+- `deploy_get_tag()` - Canonical TAG resolution (never persists to .env.local)
+- `deploy_verify_registry()` - Image verification with actionable error messages
+- `deploy_verify_container()` - Container status checks with log display
+- `deploy_show_info()` - Consistent success reporting
+
+**Modified Files**:
+- `scripts/quickstart/deploy.sh`: New unified deployment module (290 lines)
+- `scripts/deploy_service.sh`: Refactored to thin wrapper (3 lines)
+- `scripts/quickstart.sh`: Fixed corrupted wrapper
+- `docs/technical/guides/Unified_Deployment.md`: Complete guide
+- `docs/technical/sessions/2025-10-13_Deployment_Consolidation.md`: Implementation summary
+
+**Related**: Fixes root cause of Docker build cache issues (TAG pinning in .env.local)
+
+### Added (Integration Improvements - 2025-10-13)
+
+**Math Detection Consistency**:
+- ✅ **Created**: `pkg/queryanalysis/math.go` - Shared math detector for consistency
+  - Detects both symbols (+-*/=<>²³√) AND keywords (solve, calculate, equation)
+  - Weighted scoring: symbols 60%, keywords 30%, structure 10%
+  - Returns comprehensive analysis (symbols, operations, keywords, variables)
+- ✅ **Integrated**: Both `query_complexity.go` and `server.go` now use shared detector
+  - Eliminated duplicate math detection logic (2× implementations → 1)
+  - Score changed from keyword count (0-N) to continuous score (0.0-1.0)
+  - Test query "If x² = 16 and x > 0, what is x + 5?" now scores **0.720** (was 0)
+- ✅ **Fixed**: Latent reasoning now triggers for symbol-based math queries
+  - Before: `math_score: 0`, `should_use: false` (keyword-only detection)
+  - After: `math_score: 0.720`, `should_use: true`, `reason: "high-math-complexity"` ✅
+- 📊 **Test Coverage**: 14 test cases, consistency check validates against query_complexity behavior
+
+**Modified Files**:
+- `pkg/queryanalysis/math.go`: Shared math detector (179 lines)
+- `pkg/queryanalysis/math_test.go`: Test suite (217 lines)
+- `pkg/orchestrator/latent_reasoner.go`: Integrated MathDetector
+- `pkg/orchestrator/query_complexity.go`: Integrated MathDetector  
+- `pkg/orchestrator/server.go`: Integrated MathDetector in shouldUseLatentReasoning()
+
+**Remaining Issues** (Identified, Not Yet Fixed):
+1. TLS certificate mismatch: `x509: certificate is valid for localhost, orchestrator, not latentreasoner`
+2. Steering vector size mismatch: `got 8192 bytes, expected 16384 bytes (4096 floats)`
+3. Answer validation: Worker generates 512 tokens → Orchestrator discards (`confidence: 0`)
+
 ### Added (LLM-27: Latent Steering Activation - Phase 3 Complete)
 
 **Phase 3: BaseWorker Abstraction & Pico Worker Migration** (2025-10-13)

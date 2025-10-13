@@ -211,15 +211,33 @@ func main() {
 }
 ```
 
-### Micro Workers (Future Enhancement)
+### Pico Worker (Completed)
 ```go
 func main() {
-    // Will use additional BaseWorker hooks for Perceiver-lite operations
+    // PicoWorker migrated to BaseWorker with latent operations preserved
+    worker := workerbase.New("pico").
+        WithModelEnv("LATENT_MODEL_PATH").
+        WithQueueEnv("JOB_QUEUE_PICO").
+        WithDefaultQueue("jobs.pico").
+        WithCustomSetup(picoSetup)
+
+    if err := worker.Run(context.Background(), ""); err != nil {
+        panic(err)
+    }
+}
+```
+
+### Micro Worker (Completed)
+```go
+func main() {
+    // MicroWorker migrated to BaseWorker with Perceiver-lite operations
     worker := workerbase.New("micro").
-        WithModelEnv("WORKER_MICRO_LATENT_MODEL").
-        WithAltModelEnv("LATENT_MODEL_PATH").
+        WithModelEnv("MICRO_MODEL_PATH").
+        WithAltModelEnv("WORKER_MICRO_PATH").
         WithQueueEnv("JOB_QUEUE_MICRO").
-        WithCustomSetup(perceiverOperationsInit)  // Perceiver-lite setup
+        WithDefaultQueue("jobs.micro").
+        WithModels([]string{viper.GetString("MICRO_MODEL_REPO")}).
+        WithCustomSetup(microSetup)
 
     if err := worker.Run(context.Background(), ""); err != nil {
         panic(err)

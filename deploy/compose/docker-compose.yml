@@ -194,6 +194,12 @@ services:
     depends_on:
       retriever:
         condition: service_started
+    environment:
+      # Override global TLS settings with latentreasoner-specific certificates
+      GRPC_CERT_FILE: /app/certs/latentreasoner.crt
+      GRPC_KEY_FILE: /app/certs/latentreasoner.key
+      TLS_CERT: /app/certs/latentreasoner.crt
+      TLS_KEY: /app/certs/latentreasoner.key
     volumes:
       - ../../certs:/app/certs:ro
       - ../../models:/models:ro
