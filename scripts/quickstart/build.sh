@@ -314,6 +314,13 @@ if (( build_stack )); then
     else
       flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
     fi
+  else
+    # Ensure .env.runtime stays in sync even when images are up to date
+    if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
+      flux_run_step "Refreshing stack runtime env" "$cli_bin" install stack --mode docker --compose=false --push=false -v
+    else
+      flux_run_step "Refreshing stack runtime env" "$go_bin" run ./cmd/fluxibri install stack --mode docker --compose=false --push=false -v
+    fi
   fi
   
   # ROBUSTNESS FIX: Rebuild CLI after stack build to sync git hash

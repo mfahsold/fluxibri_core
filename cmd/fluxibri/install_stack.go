@@ -55,7 +55,7 @@ func buildRedisURL(host string, port int, password string) string {
 	return u.String()
 }
 
-func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool, stdout, stderr io.Writer) error {
+func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool, stdout, stderr io.Writer, writeOnly bool) error {
 	if stdout == nil {
 		stdout = os.Stdout
 	}
@@ -74,12 +74,16 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	if _, err := os.Stat(compose); err != nil {
 		return fmt.Errorf("compose file not found: %s", compose)
 	}
-	if _, err := exec.LookPath("docker"); err != nil {
-		return fmt.Errorf("docker not found in PATH")
+	if !writeOnly {
+		if _, err := exec.LookPath("docker"); err != nil {
+			return fmt.Errorf("docker not found in PATH")
+		}
 	}
 	// Remove stale redis container so compose can reuse the canonical name.
-	if name := config.RedisContainerName(); name != "" {
-		_ = execCommand("docker", "rm", "-f", name).Run()
+	if !writeOnly {
+		if name := config.RedisContainerName(); name != "" {
+			_ = execCommand("docker", "rm", "-f", name).Run()
+		}
 	}
 	// Prepare a runtime env-file for compose with resolved paths and ports
 	runtimeEnv := map[string]string{}
@@ -314,6 +318,61 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["NODE_REGISTRY_BACKEND"] = "redis"
 	}
 
+	// Prefer the bundled SearxNG container when running under docker-compose to avoid
+	// public rate limits and localhost resolution issues inside other containers.
+	defaultSearxEndpoint := "http://searxng:8080/search"
+	fallbackCandidates := make([]string, 0, 8)
+	if current := strings.TrimSpace(runtimeEnv["SEARXNG_ENDPOINT"]); current != "" {
+		fallbackCandidates = append(fallbackCandidates, current)
+	}
+	if existing := strings.TrimSpace(runtimeEnv["SEARXNG_FALLBACKS"]); existing != "" {
+		for _, item := range strings.Split(existing, ",") {
+			fallbackCandidates = append(fallbackCandidates, item)
+		}
+	}
+	// Provide a couple of sane public fallbacks in case the local instance fails.
+	fallbackCandidates = append(fallbackCandidates,
+		"https://searx.be/search",
+		"https://searx.tiekoetter.com/search",
+	)
+	normalizedFallbacks := make([]string, 0, len(fallbackCandidates))
+	seenFallbacks := make(map[string]struct{}, len(fallbackCandidates))
+	for _, candidate := range fallbackCandidates {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			continue
+		}
+		parsed, err := urlpkg.Parse(candidate)
+		if err != nil {
+			continue
+		}
+		if parsed.Scheme == "" {
+			parsed.Scheme = "https"
+		}
+		if parsed.Path == "" || parsed.Path == "/" {
+			parsed.Path = "/search"
+		}
+		parsed.RawQuery = ""
+		host := strings.ToLower(parsed.Hostname())
+		if host == "" || host == "localhost" || host == "127.0.0.1" || host == "0.0.0.0" || strings.HasPrefix(host, "searxng") {
+			continue
+		}
+		candidate = parsed.String()
+		lower := strings.ToLower(candidate)
+		if _, seen := seenFallbacks[lower]; seen {
+			continue
+		}
+		seenFallbacks[lower] = struct{}{}
+		normalizedFallbacks = append(normalizedFallbacks, candidate)
+	}
+	runtimeEnv["SEARXNG_ENDPOINT"] = defaultSearxEndpoint
+	if len(normalizedFallbacks) > 0 {
+		runtimeEnv["SEARXNG_FALLBACKS"] = strings.Join(normalizedFallbacks, ",")
+	} else {
+		delete(runtimeEnv, "SEARXNG_FALLBACKS")
+	}
+	runtimeEnv["SEARXNG_DISCOVER"] = "0"
+
 	// Map host certificate paths to container volume paths.
 	setContainerCertPath := func(envKey, fallback string) {
 		val := strings.TrimSpace(viper.GetString(envKey))
@@ -397,6 +456,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	} else {
 		// Remove stale override to avoid accidental exposure
 		_ = os.Remove(override)
+	}
+
+	if writeOnly {
+		return nil
 	}
 
 	args := []string{"compose", "--env-file", envFile, "-f", compose}
@@ -1068,6 +1131,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			logger.Printf("[up] Warning: Failed to tag images as :latest: %v\n", err)
 			// Don't fail the whole operation, just warn
 		}
+		skipComposeBuild := !doBuild || viper.GetString("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
 		if doCompose {
 			// If we just tagged new images as :latest, restart containers to pick them up.
 			// This ensures TUI Quick Up (--build=false) still gets fresh containers after quickstart.sh builds.
@@ -1101,8 +1165,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if verbose {
 				logger.Println("[up] Starting services with docker compose up (plain progress)…")
 			}
-			skipComposeBuild := !doBuild || viper.GetString("FLUXIBRI_SKIP_COMPOSE_BUILD") == "1"
-			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild, logger.Stdout(), logger.Stderr()); err != nil {
+			if err := dockerComposeUp("", verbose, role, controller, skipComposeBuild, logger.Stdout(), logger.Stderr(), false); err != nil {
 				return err
 			}
 			// Add a short delay to allow docker-compose to finish its output stream
@@ -1125,6 +1188,9 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				logger.Printf("[up] Context ingest running in background (logs: %s)\n", logPath)
 
 				// Wait for Warp-Core index to be ready if CTX_STORE=warp
+				if err := dockerComposeUp("", verbose, role, controller, true, logger.Stdout(), logger.Stderr(), true); err != nil {
+					return err
+				}
 				if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp") {
 					if verbose {
 						logger.Println("[up] Waiting for Warp-Core index to be built...")
