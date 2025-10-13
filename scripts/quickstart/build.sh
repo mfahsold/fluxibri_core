@@ -5,6 +5,8 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/viper_bridge.sh"
 
 force=0
 with_redis=0
@@ -260,8 +262,8 @@ if (( build_stack )); then
     # Get current TAG (from git or environment)
     current_tag="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo 'unknown')}"
     
-    # Try to get orchestrator image build time (representative of stack)
-    registry="${REGISTRY:-localhost:5000}"
+    # Get registry from Viper configuration (no hardcoded localhost:5000)
+    registry="$(qs_viper_registry)"
     test_image="${registry}/fluxibri-orchestrator:${current_tag}"
     
     if img_created=$(docker inspect "$test_image" --format '{{.Created}}' 2>/dev/null); then

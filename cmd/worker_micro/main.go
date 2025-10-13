@@ -590,7 +590,7 @@ func microSetup(ctx context.Context, creds credentials.TransportCredentials) err
 }
 
 func main() {
-	// Create and configure BaseWorker with MicroWorker specifics
+	// Create and configure BaseWorker with MicroWorker specifics using full microSetup hook
 	worker := workerbase.New("micro").
 		WithModelEnv("MICRO_MODEL_PATH").
 		WithAltModelEnv("WORKER_MICRO_PATH").
@@ -599,7 +599,8 @@ func main() {
 		WithModels([]string{viper.GetString("MICRO_MODEL_REPO")}).
 		WithCustomSetup(microSetup)
 
+	// Run the worker with the base implementation
 	if err := worker.Run(context.Background(), ""); err != nil {
-		logging.Logger.Sugar().Fatal(err)
+		panic(err) // Simplified since BaseWorker handles logging already
 	}
 }

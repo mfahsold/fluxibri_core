@@ -642,7 +642,7 @@ func picoSetup(ctx context.Context, creds credentials.TransportCredentials) erro
 	}
 	panelStore := latent.NewPanelStore(maxSessions)
 
-	// Connect to orchestrator (BaseWorker handles TLS/credentials)
+	// Connect to orchestrator - BaseWorker handles TLS/credentials
 	orchHost := viper.GetString("ORCHESTRATOR_HOST")
 	if orchHost == "" {
 		orchHost = "localhost"
@@ -681,7 +681,8 @@ func main() {
 		WithDefaultQueue("jobs.pico").
 		WithCustomSetup(picoSetup)
 
+	// Run the worker with the base implementation
 	if err := worker.Run(context.Background(), ""); err != nil {
-		logging.Logger.Sugar().Fatal(err)
+		panic(err) // Simplified since BaseWorker handles logging already
 	}
 }

@@ -196,25 +196,10 @@ func main() {
 }
 ```
 
-### Pico Worker (Recently Completed)
+### Pico Worker (Completed - October 2025)
 ```go
 func main() {
-    // Simplified pico worker using BaseWorker pattern
-    worker := workerbase.New("pico").
-        WithModelEnv("LATENT_MODEL_PATH").
-        WithQueueEnv("JOB_QUEUE_PICO").
-        WithDefaultQueue("jobs.pico")
-
-    if err := worker.Run(context.Background(), ""); err != nil {
-        panic(err)
-    }
-}
-```
-
-### Pico Worker (Completed)
-```go
-func main() {
-    // PicoWorker migrated to BaseWorker with latent operations preserved
+    // PicoWorker migrated to BaseWorker pattern with latent operations preserved
     worker := workerbase.New("pico").
         WithModelEnv("LATENT_MODEL_PATH").
         WithQueueEnv("JOB_QUEUE_PICO").
@@ -225,7 +210,50 @@ func main() {
         panic(err)
     }
 }
+
+func picoSetup(ctx context.Context, creds credentials.TransportCredentials) error {
+    // Initialize latent panel store, gRPC clients, warp store
+    // Domain-specific initialization maintained while infrastructure abstracted
+    panelStore := latent.NewPanelStore(maxSessions)
+    warpClient := pb.NewRetrieverClient(conn)
+    embedClient := embeddingpb.NewEmbeddingClient(conn)
+    latentOps = NewLatentOperations(panelStore, warpClient, embedClient)
+    return nil
+}
 ```
+**Migration Result**: Reduced from 500+ lines to ~35 lines main function + picoSetup hook (unchanged)
+
+### Pico Worker (Completed - October 2025)
+```go
+func main() {
+    // PicoWorker migrated to BaseWorker pattern with full picoSetup integration
+    worker := workerbase.New("pico").
+        WithModelEnv("LATENT_MODEL_PATH").
+        WithQueueEnv("JOB_QUEUE_PICO").
+        WithDefaultQueue("jobs.pico").
+        WithCustomSetup(picoSetup)
+
+    if err := worker.Run(context.Background(), ""); err != nil {
+        panic(err)
+    }
+}
+
+func picoSetup(ctx context.Context, creds credentials.TransportCredentials) error {
+    // Complete pico-specific initialization maintained within BaseWorker pattern:
+    // - Latent panel store creation and session management
+    // - Warp-Core retriever and embedding service gRPC clients
+    // - Warp vector store integration for document reuse
+    // - LatentOperations instance initialization
+    maxSessions := 1000
+    panelStore := latent.NewPanelStore(maxSessions)
+    conn, err := grpc.Dial(orchTarget, dialOpts...)
+    warpClient := pb.NewRetrieverClient(conn)
+    embedClient := embeddingpb.NewEmbeddingClient(conn)
+    latentOps = NewLatentOperations(panelStore, warpClient, embedClient)
+    return nil
+}
+```
+**Migration Result**: 500+ lines → ~35 lines main + picoSetup hook (preserves all domain logic)
 
 ### Micro Worker (Completed)
 ```go
