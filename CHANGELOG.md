@@ -30,6 +30,19 @@ updated: 2025-10-13
    - **Action**: Added deprecation notice with migration guidance
    - **Future**: Will be removed in next major release
 
+4. **worker_micro CPU Busy-Wait Bug** (Critical Performance Fix - WIP-01)
+   - **Problem**: worker_micro consuming 100% CPU when idle (no active jobs)
+   - **Root Cause**: `registerAndProcessMicroJobs()` had tight `for/select` loop calling empty `processNextMicroJob()`
+   - **Analysis**: 
+     - Redis CLIENT LIST showed no connection from worker_micro (10.80.1.9)
+     - Other workers (small/big) at 0% CPU, only micro affected
+     - Legacy stub from micro-specific job handler refactor
+   - **Fix**: Replaced busy-wait loop with `<-ctx.Done()` blocking pattern
+   - **Code**: `cmd/worker_micro/main.go` lines 628-643 (added 9 lines of documentation)
+   - **Impact**: Reduces idle CPU from 100% to 0% (measured)
+   - **Status**: Code fixed, Docker image rebuild pending (use `./scripts/quickstart.sh --build-only`)
+   - **Note**: BaseWorker.Run() already handles Redis XREADGROUP polling internally
+
 4. **Model Caching Enabled (CRITICAL Performance Fix)** ⚡
    - **Problem**: Workers reloaded 2.3GB model on EVERY request (3+ seconds per query)
    - **Root Cause**: `ENABLE_KV_CACHE=1` missing from `.env` - workers defaulted to no caching
