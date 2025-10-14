@@ -46,32 +46,32 @@ type videoEncoder interface {
 // small inverted index keeps keyword lookups fast and, when compiled with the
 // `memvid_hnsw` build tag, an HNSW index accelerates approximate searches.
 type Store struct {
-	mu            sync.RWMutex
-	dataDir       string
-	videoPath     string
-	loaded        bool
-	segments      []string
-	keepText      bool
+	mu        sync.RWMutex
+	dataDir   string
+	videoPath string
+	loaded    bool
+	segments  []string
+	keepText  bool
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
 	// Keys are 64-bit hashes for better cache locality.
-	index        map[uint64][]int // hashed word -> segment positions
-	rustBin      string           // optional memvid-rs binary
-	ffmpegPath   string           // ffmpeg executable used for encoding/decoding
-	ffmpegCodec  string           // video codec passed to ffmpeg (default libx264rgb)
-	ffmpegArgs   []string         // additional ffmpeg arguments for encoding
-	ffmpegFast   bool             // request moov atom at the start for streaming
-	ffmpegIntra  bool             // enforce intra-only frames for random access
-	ffmpegAccel  string           // optional hwaccel hint (cuda, vaapi, qsv, ...)
-	jobs         int              // number of parallel workers when building
-	hnsw         *hnswIndex       // optional approximate index
-	hnswPopulated bool            // true if HNSW has been populated with embeddings
-	embed        func(string) ([]float64, error)
-	embedFactory func() (func(string) ([]float64, error), error) // lazy embedder initialization
-	enc          videoEncoder
-	cache        map[string]cacheEntry
-	cacheTTL     time.Duration
-	energy       *energyMonitor
+	index         map[uint64][]int // hashed word -> segment positions
+	rustBin       string           // optional memvid-rs binary
+	ffmpegPath    string           // ffmpeg executable used for encoding/decoding
+	ffmpegCodec   string           // video codec passed to ffmpeg (default libx264rgb)
+	ffmpegArgs    []string         // additional ffmpeg arguments for encoding
+	ffmpegFast    bool             // request moov atom at the start for streaming
+	ffmpegIntra   bool             // enforce intra-only frames for random access
+	ffmpegAccel   string           // optional hwaccel hint (cuda, vaapi, qsv, ...)
+	jobs          int              // number of parallel workers when building
+	hnsw          *hnswIndex       // optional approximate index
+	hnswPopulated bool             // true if HNSW has been populated with embeddings
+	embed         func(string) ([]float64, error)
+	embedFactory  func() (func(string) ([]float64, error), error) // lazy embedder initialization
+	enc           videoEncoder
+	cache         map[string]cacheEntry
+	cacheTTL      time.Duration
+	energy        *energyMonitor
 }
 
 type cacheEntry struct {
