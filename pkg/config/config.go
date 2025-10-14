@@ -372,6 +372,8 @@ func Load() {
 	viper.SetDefault("GRPC_KEEPALIVE_TIMEOUT_SEC", 20)
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
+	viper.SetDefault("EMBED_GRPC_ADDR", "") // gRPC embedding service address (empty = use HTTP fallback)
+	viper.SetDefault("EMBED_INSECURE", "0") // Use insecure gRPC connection (1 = skip TLS)
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "warp")
 	viper.SetDefault("FFMPEG_PATH", "ffmpeg")

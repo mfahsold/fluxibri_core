@@ -4,9 +4,17 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/orchestrator ./cmd/orchestrator
+COPY cmd/build_tags ./cmd/build_tags
 COPY pkg ./pkg
 COPY proto ./proto
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/orchestrator ./cmd/orchestrator
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    GO_TAGS="$(go run ./cmd/build_tags | tr -d '\n')" && \
+    echo "Detected build tags: $GO_TAGS" && \
+    if [ -n "$GO_TAGS" ]; then \
+        CGO_ENABLED=0 go build -trimpath -tags "$GO_TAGS,embed_grpc" -ldflags "-s -w" -o /usr/local/bin/orchestrator ./cmd/orchestrator; \
+    else \
+        CGO_ENABLED=0 go build -trimpath -tags "embed_grpc" -ldflags "-s -w" -o /usr/local/bin/orchestrator ./cmd/orchestrator; \
+    fi
 
 # Download grpc-health-probe for health checks
 FROM build AS healthprobe

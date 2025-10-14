@@ -36,6 +36,9 @@ services:
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
       RETRIEVER_ADDR: "retriever:9001"
+      # Embedding service endpoint for evidence gating
+      EMBED_GRPC_ADDR: "embed_server:8125"
+      EMBED_INSECURE: "1"
     depends_on:
       redis:
         condition: service_healthy
