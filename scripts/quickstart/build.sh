@@ -174,6 +174,53 @@ if (( skip_llama == 0 )); then
   source local_env/llama_env.sh
   export CGO_CFLAGS_ALLOW='-f.*'
   export CGO_LDFLAGS_ALLOW='-f.*'
+  
+  # ONNX Runtime installation (for ONNX backend support)
+  # Check if ONNX Runtime 1.22.0+ is installed
+  need_onnx=0
+  onnx_version_file="/usr/local/lib/libonnxruntime.so.1.22.0"
+  onnx_stamp_file="$repo_root/.cache/onnx_runtime_installed"
+  
+  if [[ ! -f "$onnx_version_file" ]]; then
+    need_onnx=1
+  elif (( prebuild_all )) && [[ ! -f "$onnx_stamp_file" ]]; then
+    need_onnx=1
+  fi
+  
+  if (( need_onnx )); then
+    if [[ -x "$repo_root/scripts/install_onnxruntime.sh" ]]; then
+      flux_log_info "📦 Installing ONNX Runtime 1.22.0 for ONNX backend support..."
+      if flux_run_step "Installing ONNX Runtime" bash "$repo_root/scripts/install_onnxruntime.sh" 1.22.0; then
+        # Create stamp file to track successful installation
+        mkdir -p "$repo_root/.cache"
+        echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$onnx_stamp_file"
+        flux_log_success "✅ ONNX Runtime 1.22.0 installed successfully"
+        
+        # Update LD_LIBRARY_PATH in llama_env.sh if not already present
+        if ! grep -q "LD_LIBRARY_PATH.*usr/local/lib" local_env/llama_env.sh 2>/dev/null; then
+          flux_log_info "📝 Adding /usr/local/lib to LD_LIBRARY_PATH in llama_env.sh"
+          {
+            echo ""
+            echo "# ONNX Runtime library path (added by quickstart)"
+            echo "export LD_LIBRARY_PATH=\"/usr/local/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
+          } >> local_env/llama_env.sh
+          
+          # Reload environment with updated LD_LIBRARY_PATH
+          # shellcheck disable=SC1091
+          source local_env/llama_env.sh
+        fi
+      else
+        flux_log_warn "⚠️  ONNX Runtime installation failed (non-critical)"
+        flux_log_info "   ONNX backend will be unavailable (llama-server HTTP fallback will be used)"
+        flux_log_info "   To install manually: sudo ./scripts/install_onnxruntime.sh 1.22.0"
+      fi
+    else
+      flux_log_warn "⚠️  ONNX Runtime installation script not found (scripts/install_onnxruntime.sh)"
+      flux_log_info "   ONNX backend will be unavailable"
+    fi
+  else
+    flux_log_info "↺ ONNX Runtime 1.22.0 already installed"
+  fi
 fi
 
 if (( skip_cli == 0 )); then

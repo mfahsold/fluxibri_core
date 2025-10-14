@@ -111,6 +111,13 @@ func RunE() error {
 		logging.Logger.Sugar().Warnf("failed to load backend registry: %v", err)
 	}
 
+	// Validate critical embedding configuration early (fail-fast on misconfiguration)
+	if err := config.ValidateEmbeddingConfig(); err != nil {
+		logging.Logger.Sugar().Errorf("❌ Embedding configuration validation failed: %v", err)
+		logging.Logger.Sugar().Error("Please check EMBED_GRPC_ADDR, EMBED_INSECURE, or EMBED_ENDPOINT environment variables")
+		return fmt.Errorf("embedding config validation: %w", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

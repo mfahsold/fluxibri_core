@@ -27,6 +27,14 @@ RUN GRPC_HEALTH_PROBE_VERSION=v0.4.25 && \
     chmod +x /bin/grpc_health_probe
 
 FROM debian:12-slim
+
+# Environment variable defaults for critical embedding configuration
+# These serve as fallbacks when .env.runtime doesn't propagate correctly
+# Docker Compose will override these with actual values from env_file
+ENV EMBED_GRPC_ADDR="" \
+    EMBED_INSECURE="0" \
+    WARP_EMBED_ENDPOINT="http://localhost:8125"
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates ffmpeg && \
     rm -rf /var/lib/apt/lists/*

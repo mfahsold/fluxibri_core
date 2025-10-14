@@ -542,6 +542,24 @@ func Load() {
 	)
 	viper.SetEnvKeyReplacer(replacer)
 	viper.AutomaticEnv()
+
+	// Explicitly bind critical environment variables for embedding services
+	// This ensures they're read even if not in .env files or config.toml
+	// Workaround for docker-compose env_file propagation issues
+	criticalEmbedVars := []string{
+		"EMBED_GRPC_ADDR",
+		"EMBED_INSECURE",
+		"EMBED_ENDPOINT",
+		"EMBED_CA_FILE",
+		"EMBED_TLS_CERT",
+		"EMBED_TLS_KEY",
+		"WARP_EMBED_ENDPOINT",
+	}
+	for _, key := range criticalEmbedVars {
+		if err := viper.BindEnv(key); err != nil {
+			logging.Logger.Sugar().Warnf("Failed to bind env var %s: %v", key, err)
+		}
+	}
 }
 
 // ApplyCGOEnv exports CGO flags from config to the process environment.
@@ -1511,4 +1529,35 @@ func CMakeBuildParallelLevel() int {
 		return MakeJobs()
 	}
 	return level
+}
+
+// ValidateEmbeddingConfig checks that critical embedding configuration is present.
+// This provides fail-fast behavior for common deployment issues where environment
+// variables don't propagate correctly from docker-compose env_file to the process.
+// Returns nil if configuration is valid, error with helpful message otherwise.
+func ValidateEmbeddingConfig() error {
+	// Check if either gRPC or HTTP embedding endpoint is configured
+	grpcAddr := strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR"))
+	httpEndpoint := strings.TrimSpace(viper.GetString("EMBED_ENDPOINT"))
+	warpEndpoint := strings.TrimSpace(viper.GetString("WARP_EMBED_ENDPOINT"))
+
+	if grpcAddr == "" && httpEndpoint == "" && warpEndpoint == "" {
+		return fmt.Errorf("embedding configuration missing: set one of EMBED_GRPC_ADDR, EMBED_ENDPOINT, or WARP_EMBED_ENDPOINT")
+	}
+
+	// Log which embedding mode is active for debugging
+	if grpcAddr != "" {
+		insecure := viper.GetString("EMBED_INSECURE")
+		protocol := "TLS"
+		if insecure == "1" || insecure == "true" {
+			protocol = "insecure"
+		}
+		logging.Logger.Sugar().Infof("✅ Embedding config validated: gRPC mode at %s (%s)", grpcAddr, protocol)
+	} else if httpEndpoint != "" {
+		logging.Logger.Sugar().Infof("✅ Embedding config validated: HTTP mode at %s", httpEndpoint)
+	} else {
+		logging.Logger.Sugar().Infof("✅ Embedding config validated: Warp mode at %s", warpEndpoint)
+	}
+
+	return nil
 }
