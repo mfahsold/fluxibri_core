@@ -46,30 +46,32 @@ type videoEncoder interface {
 // small inverted index keeps keyword lookups fast and, when compiled with the
 // `memvid_hnsw` build tag, an HNSW index accelerates approximate searches.
 type Store struct {
-	mu        sync.RWMutex
-	dataDir   string
-	videoPath string
-	loaded    bool
-	segments  []string
-	keepText  bool
+	mu            sync.RWMutex
+	dataDir       string
+	videoPath     string
+	loaded        bool
+	segments      []string
+	keepText      bool
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
 	// Keys are 64-bit hashes for better cache locality.
-	index       map[uint64][]int // hashed word -> segment positions
-	rustBin     string           // optional memvid-rs binary
-	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
-	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
-	ffmpegArgs  []string         // additional ffmpeg arguments for encoding
-	ffmpegFast  bool             // request moov atom at the start for streaming
-	ffmpegIntra bool             // enforce intra-only frames for random access
-	ffmpegAccel string           // optional hwaccel hint (cuda, vaapi, qsv, ...)
-	jobs        int              // number of parallel workers when building
-	hnsw        *hnswIndex       // optional approximate index
-	embed       func(string) ([]float64, error)
-	enc         videoEncoder
-	cache       map[string]cacheEntry
-	cacheTTL    time.Duration
-	energy      *energyMonitor
+	index        map[uint64][]int // hashed word -> segment positions
+	rustBin      string           // optional memvid-rs binary
+	ffmpegPath   string           // ffmpeg executable used for encoding/decoding
+	ffmpegCodec  string           // video codec passed to ffmpeg (default libx264rgb)
+	ffmpegArgs   []string         // additional ffmpeg arguments for encoding
+	ffmpegFast   bool             // request moov atom at the start for streaming
+	ffmpegIntra  bool             // enforce intra-only frames for random access
+	ffmpegAccel  string           // optional hwaccel hint (cuda, vaapi, qsv, ...)
+	jobs         int              // number of parallel workers when building
+	hnsw         *hnswIndex       // optional approximate index
+	hnswPopulated bool            // true if HNSW has been populated with embeddings
+	embed        func(string) ([]float64, error)
+	embedFactory func() (func(string) ([]float64, error), error) // lazy embedder initialization
+	enc          videoEncoder
+	cache        map[string]cacheEntry
+	cacheTTL     time.Duration
+	energy       *energyMonitor
 }
 
 type cacheEntry struct {
@@ -153,6 +155,109 @@ func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
 	s.mu.Lock()
 	s.embed = fn
 	s.mu.Unlock()
+}
+
+// SetEmbedderFactory sets a factory function that creates an embedder on first use.
+// This enables lazy initialization to avoid startup race conditions with gRPC services.
+// The factory will be called once on the first search operation that needs embeddings.
+func (s *Store) SetEmbedderFactory(factory func() (func(string) ([]float64, error), error)) {
+	if factory == nil {
+		return
+	}
+	s.mu.Lock()
+	s.embedFactory = factory
+	s.mu.Unlock()
+}
+
+// getOrInitEmbedder returns the embed function, initializing it from the factory if needed.
+func (s *Store) getOrInitEmbedder() (func(string) ([]float64, error), error) {
+	s.mu.RLock()
+	if s.embed != nil {
+		fn := s.embed
+		s.mu.RUnlock()
+		return fn, nil
+	}
+	factory := s.embedFactory
+	s.mu.RUnlock()
+
+	if factory == nil {
+		return nil, nil // No embedder configured
+	}
+
+	// Initialize embedder from factory (with write lock)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Double-check in case another goroutine initialized it
+	if s.embed != nil {
+		return s.embed, nil
+	}
+
+	fn, err := factory()
+	if err != nil {
+		return nil, err
+	}
+
+	s.embed = fn
+	return fn, nil
+}
+
+// ensureHNSWPopulated populates the HNSW index with embeddings on first use.
+// This is deferred from Load()/Build() to avoid startup race conditions with embed_server.
+// Caller must NOT hold any locks.
+func (s *Store) ensureHNSWPopulated() error {
+	if s.hnsw == nil {
+		return nil // No HNSW index configured
+	}
+
+	// Check if already populated (read lock)
+	s.mu.RLock()
+	if s.hnswPopulated {
+		s.mu.RUnlock()
+		return nil
+	}
+	s.mu.RUnlock()
+
+	// Get or initialize embedder (BEFORE taking write lock to avoid deadlock)
+	embedFn, err := s.getOrInitEmbedder()
+	var useEmbeddings bool
+	if err != nil || embedFn == nil {
+		logging.Logger.Sugar().Warn("HNSW population: embedder unavailable, using fallback text vectors")
+		useEmbeddings = false
+	} else {
+		useEmbeddings = true
+	}
+
+	// Populate HNSW (write lock)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Double-check in case another goroutine populated it
+	if s.hnswPopulated {
+		return nil
+	}
+
+	logging.Logger.Sugar().Info("🎯 Populating HNSW index on first search...")
+
+	// Populate HNSW with all segments
+	for i := 0; i < len(s.segments); i++ {
+		seg := s.getSegment(i)
+		var vec []float64
+		if useEmbeddings {
+			vec, err = embedFn(seg)
+			if err != nil {
+				logging.Logger.Sugar().Warnf("HNSW population: embedding failed for segment %d, using fallback: %v", i, err)
+				vec = textVec(seg)
+			}
+		} else {
+			vec = textVec(seg)
+		}
+		s.hnsw.Add(i, vec)
+	}
+
+	s.hnswPopulated = true
+	logging.Logger.Sugar().Infof("✅ HNSW index populated with %d vectors", len(s.segments))
+	return nil
 }
 
 // hashWord returns a stable 64-bit fingerprint of the given word.
@@ -330,13 +435,8 @@ func (s *Store) Build() (err error) {
 			h := hashWord(w)
 			index[h] = append(index[h], i)
 		}
-		if s.hnsw != nil {
-			vec, err := s.embed(text)
-			if err != nil {
-				vec = textVec(text)
-			}
-			s.hnsw.Add(i, vec)
-		}
+		// HNSW indexing is deferred until first search to avoid startup race with embed_server
+		// See getOrInitEmbedder() and ensureHNSWPopulated() for lazy initialization pattern
 	}
 	if err := s.enc.encodeSegments(s, segs); err != nil {
 		return err
@@ -396,13 +496,8 @@ func (s *Store) Load() (err error) {
 			h := hashWord(w)
 			index[h] = append(index[h], i)
 		}
-		if s.hnsw != nil {
-			vec, err := s.embed(seg)
-			if err != nil {
-				vec = textVec(seg)
-			}
-			s.hnsw.Add(i, vec)
-		}
+		// HNSW indexing is deferred until first search to avoid startup race with embed_server
+		// See getOrInitEmbedder() and ensureHNSWPopulated() for lazy initialization pattern
 	}
 	if s.keepText {
 		s.segments = segs
@@ -513,19 +608,40 @@ searchIndexed:
 		}
 	}
 	if len(res) < topK && s.hnsw != nil {
-		vec, err := s.embed(query)
-		if err != nil {
-			vec = textVec(query)
-		}
-		ids := s.hnsw.Search(vec, topK)
-		for _, id := range ids {
-			if seen[id] || id >= len(s.segments) {
-				continue
+		// Release read lock before populating HNSW (to avoid deadlock)
+		locked = false
+		s.mu.RUnlock()
+
+		// Ensure HNSW is populated (deferred from Load/Build to avoid startup race)
+		if err := s.ensureHNSWPopulated(); err != nil {
+			logging.Logger.Sugar().Warnf("HNSW population failed, skipping semantic search: %v", err)
+		} else {
+			// Reacquire read lock for HNSW search
+			s.mu.RLock()
+			locked = true
+
+			// Lazy initialize embedder if needed
+			embedFn, err := s.getOrInitEmbedder()
+			var vec []float64
+			if err != nil || embedFn == nil {
+				// No embedder available, use fallback text vector
+				vec = textVec(query)
+			} else {
+				vec, err = embedFn(query)
+				if err != nil {
+					vec = textVec(query)
+				}
 			}
-			res = append(res, s.getSegment(id))
-			seen[id] = true
-			if len(res) == topK {
-				break
+			ids := s.hnsw.Search(vec, topK)
+			for _, id := range ids {
+				if seen[id] || id >= len(s.segments) {
+					continue
+				}
+				res = append(res, s.getSegment(id))
+				seen[id] = true
+				if len(res) == topK {
+					break
+				}
 			}
 		}
 	}
@@ -679,7 +795,18 @@ func (s *Store) Add(text string) (int, error) {
 		s.index[h] = append(s.index[h], idx)
 	}
 	if s.hnsw != nil {
-		vec, err := s.embed(text)
+		// Lazy initialize embedder if needed
+		embedFn, err := s.getOrInitEmbedder()
+		var vec []float64
+		if err != nil || embedFn == nil {
+			vec = textVec(text)
+		} else {
+			vec, err = embedFn(text)
+			if err != nil {
+				vec = textVec(text)
+			}
+		}
+		s.hnsw.Add(idx, vec)
 		if err != nil {
 			vec = textVec(text)
 		}
@@ -730,9 +857,16 @@ func (s *Store) Remove(query string) error {
 			index[h] = append(index[h], i)
 		}
 		if s.hnsw != nil {
-			vec, err := s.embed(seg)
-			if err != nil {
+			// Lazy initialize embedder if needed
+			embedFn, err := s.getOrInitEmbedder()
+			var vec []float64
+			if err != nil || embedFn == nil {
 				vec = textVec(seg)
+			} else {
+				vec, err = embedFn(seg)
+				if err != nil {
+					vec = textVec(seg)
+				}
 			}
 			s.hnsw.Add(i, vec)
 		}

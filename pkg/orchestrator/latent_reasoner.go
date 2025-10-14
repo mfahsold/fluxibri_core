@@ -46,6 +46,100 @@ type LatentAdvice struct {
 	Reason     string    `json:"reason"`
 }
 
+// FeatureHistory tracks temporal evolution of features for a session
+type FeatureHistory struct {
+	Features []map[string]float32 // Circular buffer of recent feature vectors
+	MaxSize  int                  // Maximum history size
+	Current  int                  // Current write position
+}
+
+// NewFeatureHistory creates a new feature history tracker
+func NewFeatureHistory(maxSize int) *FeatureHistory {
+	return &FeatureHistory{
+		Features: make([]map[string]float32, 0, maxSize),
+		MaxSize:  maxSize,
+		Current:  0,
+	}
+}
+
+// Add adds a feature vector to the history
+func (fh *FeatureHistory) Add(features map[string]float32) {
+	// Copy features to avoid mutation
+	featureCopy := make(map[string]float32, len(features))
+	for k, v := range features {
+		featureCopy[k] = v
+	}
+
+	if len(fh.Features) < fh.MaxSize {
+		// Still growing
+		fh.Features = append(fh.Features, featureCopy)
+	} else {
+		// Overwrite oldest
+		fh.Features[fh.Current] = featureCopy
+	}
+
+	fh.Current = (fh.Current + 1) % fh.MaxSize
+}
+
+// GetStability computes temporal stability metrics
+func (fh *FeatureHistory) GetStability() map[string]float64 {
+	metrics := make(map[string]float64)
+
+	if len(fh.Features) < 2 {
+		return metrics // Not enough history
+	}
+
+	// Compute per-feature standard deviation
+	featureStats := make(map[string]*runningStats)
+	for _, featureVec := range fh.Features {
+		for fname, fval := range featureVec {
+			if _, exists := featureStats[fname]; !exists {
+				featureStats[fname] = &runningStats{}
+			}
+			featureStats[fname].add(float64(fval))
+		}
+	}
+
+	// Compute overall drift: average standard deviation across features
+	totalStdDev := 0.0
+	featureCount := 0
+	for fname, stats := range featureStats {
+		stddev := stats.stdDev()
+		metrics[fname+"_drift"] = stddev
+		totalStdDev += stddev
+		featureCount++
+	}
+
+	if featureCount > 0 {
+		metrics["overall_drift"] = totalStdDev / float64(featureCount)
+	}
+
+	return metrics
+}
+
+// runningStats tracks mean and variance for incremental computation
+type runningStats struct {
+	count int
+	mean  float64
+	m2    float64 // Sum of squared differences from mean
+}
+
+func (rs *runningStats) add(value float64) {
+	rs.count++
+	delta := value - rs.mean
+	rs.mean += delta / float64(rs.count)
+	delta2 := value - rs.mean
+	rs.m2 += delta * delta2
+}
+
+func (rs *runningStats) stdDev() float64 {
+	if rs.count < 2 {
+		return 0.0
+	}
+	variance := rs.m2 / float64(rs.count-1)
+	return math.Sqrt(variance)
+}
+
 // Reasoner implements the latent reasoning policy and steering control
 type Reasoner struct {
 	// Configuration
@@ -57,15 +151,19 @@ type Reasoner struct {
 	// Runtime state
 	currentAdvice *LatentAdvice
 	isEnabled     bool
+
+	// Temporal tracking (for session-level stability)
+	sessionFeatures map[string]*FeatureHistory // sessionID -> feature history
 }
 
 // NewReasoner creates a new latent reasoner instance
 func NewReasoner(hiddenSize, maxLayers int) *Reasoner {
 	r := &Reasoner{
-		hiddenSize:  hiddenSize,
-		maxLayers:   maxLayers,
-		defaultGain: 0.1,
-		isEnabled:   true,
+		hiddenSize:      hiddenSize,
+		maxLayers:       maxLayers,
+		defaultGain:     0.1,
+		isEnabled:       true,
+		sessionFeatures: make(map[string]*FeatureHistory),
 	}
 
 	// Initialize default steering vector (zeros for now)
@@ -104,6 +202,59 @@ func (r *Reasoner) Advise(queryText string, topK int) (LatentAdvice, error) {
 	)
 
 	return advice, nil
+}
+
+// TrackFeatureStability tracks features for temporal stability analysis
+// Call this after generating advice to build session history
+func (r *Reasoner) TrackFeatureStability(sessionID string, features map[string]float32) {
+	if sessionID == "" {
+		return // No session tracking for empty IDs
+	}
+
+	// Get or create feature history for this session
+	history, exists := r.sessionFeatures[sessionID]
+	if !exists {
+		history = NewFeatureHistory(10) // Keep last 10 queries
+		r.sessionFeatures[sessionID] = history
+	}
+
+	// Add features to history
+	history.Add(features)
+
+	// Log stability metrics if we have enough history
+	if len(history.Features) >= 2 {
+		stability := history.GetStability()
+		if overallDrift, ok := stability["overall_drift"]; ok {
+			logging.Logger.Sugar().Debugw("Session feature stability",
+				"session_id", sessionID,
+				"overall_drift", overallDrift,
+				"history_size", len(history.Features),
+			)
+
+			// Warn if drift is high (unstable features)
+			if overallDrift > 0.5 {
+				logging.Logger.Sugar().Warnw("High feature drift detected in session",
+					"session_id", sessionID,
+					"overall_drift", overallDrift,
+					"recommendation", "Query characteristics varying significantly; consider session-level smoothing",
+				)
+			}
+		}
+	}
+}
+
+// GetSessionStability returns temporal stability metrics for a session
+func (r *Reasoner) GetSessionStability(sessionID string) map[string]float64 {
+	history, exists := r.sessionFeatures[sessionID]
+	if !exists {
+		return nil
+	}
+	return history.GetStability()
+}
+
+// ClearSessionHistory clears feature history for a session
+func (r *Reasoner) ClearSessionHistory(sessionID string) {
+	delete(r.sessionFeatures, sessionID)
 }
 
 // featurize extracts features from the request context for reasoning decisions
@@ -431,11 +582,28 @@ func (r *Reasoner) LoadSteeringVectorFromFile(filepath string) error {
 	// Copy to internal storage
 	copy(r.steeringVec, vec)
 
+	// Compute efficiency metrics
+	efficiency, effMetrics := r.ComputeSteeringEfficiency(r.steeringVec)
+
 	logging.Logger.Sugar().Infow("Steering vector loaded successfully",
 		"size", len(r.steeringVec),
 		"norm", r.calculateVectorNorm(r.steeringVec),
 		"format", filepath[strings.LastIndex(filepath, "."):],
+		"efficiency_score", efficiency,
+		"sparsity", effMetrics["sparsity"],
+		"norm_stability", effMetrics["norm_stability"],
+		"effective_rank", effMetrics["effective_rank"],
+		"max_magnitude", effMetrics["max_magnitude"],
 	)
+
+	// Warn if efficiency is low
+	if efficiency < 0.3 {
+		logging.Logger.Sugar().Warnw("Loaded steering vector has low efficiency",
+			"efficiency", efficiency,
+			"filepath", filepath,
+			"recommendation", "Consider using a sparser vector for better interpretability and stability",
+		)
+	}
 
 	return nil
 }
@@ -619,7 +787,7 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 
 // GetStats returns statistics about the latent reasoner
 func (r *Reasoner) GetStats() map[string]interface{} {
-	return map[string]interface{}{
+	stats := map[string]interface{}{
 		"enabled":       r.isEnabled,
 		"hidden_size":   r.hiddenSize,
 		"max_layers":    r.maxLayers,
@@ -627,4 +795,131 @@ func (r *Reasoner) GetStats() map[string]interface{} {
 		"steering_norm": r.calculateVectorNorm(r.steeringVec),
 		"has_advice":    r.currentAdvice != nil,
 	}
+
+	// Add efficiency metrics if steering vector is loaded
+	if len(r.steeringVec) > 0 && r.calculateVectorNorm(r.steeringVec) > 0 {
+		efficiency, metrics := r.ComputeSteeringEfficiency(r.steeringVec)
+		stats["steering_efficiency"] = efficiency
+		stats["efficiency_metrics"] = metrics
+	}
+
+	return stats
+}
+
+// ComputeSteeringEfficiency computes quality metrics for a steering vector
+// Returns overall efficiency score (0-1) and detailed metrics
+//
+// Based on "Evaluating Latent Space Efficiency via Coupling-Matrix" (arXiv:2509.06314)
+// and sparse autoencoder literature from 2025 research.
+//
+// Metrics computed:
+// - sparsity: Fraction of near-zero elements (higher is better for interpretability)
+// - norm_stability: Variance of element magnitudes (lower is better for stability)
+// - max_magnitude: Largest element value (bounded check for safety)
+// - effective_rank: Approximate rank via singular value distribution
+func (r *Reasoner) ComputeSteeringEfficiency(vec []float32) (score float64, metrics map[string]float64) {
+	metrics = make(map[string]float64)
+
+	if len(vec) == 0 {
+		return 0.0, metrics
+	}
+
+	// 1. Sparsity: What fraction of elements are effectively zero?
+	// Threshold at 1% of max magnitude
+	maxMag := float32(0.0)
+	for _, v := range vec {
+		if absVal := abs32(v); absVal > maxMag {
+			maxMag = absVal
+		}
+	}
+	metrics["max_magnitude"] = float64(maxMag)
+
+	threshold := maxMag * 0.01
+	zeroCount := 0
+	for _, v := range vec {
+		if abs32(v) < threshold {
+			zeroCount++
+		}
+	}
+	sparsity := float64(zeroCount) / float64(len(vec))
+	metrics["sparsity"] = sparsity
+
+	// 2. Norm stability: How uniform are the non-zero magnitudes?
+	// Lower variance = more stable, less prone to dominance by single features
+	nonZeroVals := make([]float32, 0, len(vec)-zeroCount)
+	for _, v := range vec {
+		if abs32(v) >= threshold {
+			nonZeroVals = append(nonZeroVals, abs32(v))
+		}
+	}
+
+	if len(nonZeroVals) > 0 {
+		mean := float32(0.0)
+		for _, v := range nonZeroVals {
+			mean += v
+		}
+		mean /= float32(len(nonZeroVals))
+
+		variance := float32(0.0)
+		for _, v := range nonZeroVals {
+			diff := v - mean
+			variance += diff * diff
+		}
+		variance /= float32(len(nonZeroVals))
+
+		// Normalize by mean to get coefficient of variation
+		cv := variance / (mean * mean)
+		metrics["norm_stability"] = 1.0 / (1.0 + float64(cv)) // Invert so higher is better
+	} else {
+		metrics["norm_stability"] = 0.0
+	}
+
+	// 3. Effective rank: Approximate via normalized magnitudes
+	// Higher effective rank = more distributed information
+	if len(nonZeroVals) > 0 {
+		// Normalize non-zero values to sum to 1 (like singular value distribution)
+		totalMag := float32(0.0)
+		for _, v := range nonZeroVals {
+			totalMag += v
+		}
+
+		entropy := float64(0.0)
+		for _, v := range nonZeroVals {
+			p := float64(v / totalMag)
+			if p > 0 {
+				entropy -= p * math.Log2(p)
+			}
+		}
+
+		// Effective rank = 2^entropy / len(vec)
+		// Normalize to 0-1 range
+		maxEntropy := math.Log2(float64(len(vec)))
+		metrics["effective_rank"] = entropy / maxEntropy
+	} else {
+		metrics["effective_rank"] = 0.0
+	}
+
+	// 4. Overall efficiency score: weighted combination
+	// Weights based on empirical importance from SAE literature
+	// - Sparsity: 0.4 (most important for interpretability)
+	// - Stability: 0.3 (important for robustness)
+	// - Effective rank: 0.3 (important for information content)
+	score = 0.4*sparsity + 0.3*metrics["norm_stability"] + 0.3*metrics["effective_rank"]
+
+	// Safety penalty: if max magnitude is extreme (>10.0), reduce score
+	if maxMag > 10.0 {
+		penalty := math.Min(1.0, float64(maxMag)/100.0)
+		score *= (1.0 - penalty)
+		metrics["safety_penalty"] = penalty
+	}
+
+	return score, metrics
+}
+
+// abs32 returns the absolute value of a float32
+func abs32(x float32) float32 {
+	if x < 0 {
+		return -x
+	}
+	return x
 }
