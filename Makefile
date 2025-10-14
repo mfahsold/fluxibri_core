@@ -143,7 +143,20 @@ test-bitnet:
 		echo "▶ running BitNet tagged build/test"; \
 		CGO_ENABLED=1 NO_DOTENV=1 go test -count=1 -tags bitnet ./pkg/bitnet; \
 	else \
-		echo "⏭  skipping BitNet tests — pkg-config 'bitnet' not found"; \
+		echo "↺ BitNet tests skipped (bitnet library not installed)"; \
+	fi
+
+# ONNX backend tests (requires ONNX Runtime 1.22.0+)
+# Note: LD_LIBRARY_PATH=/usr/local/lib ensures we use the correct ONNX Runtime version
+# Install with: sudo ./scripts/install_onnxruntime.sh 1.22.0
+test-onnx:
+	@if [ -f /usr/local/lib/libonnxruntime.so.1.22.0 ]; then \
+		echo "▶ running ONNX backend tests with ONNX Runtime 1.22.0+"; \
+		LD_LIBRARY_PATH=/usr/local/lib CGO_ENABLED=1 NO_DOTENV=1 \
+			go test -v -tags "onnx,cgo" ./pkg/llm_service -run "^TestONNX"; \
+	else \
+		echo "↺ ONNX tests skipped (ONNX Runtime 1.22.0+ not installed)"; \
+		echo "   Install with: sudo ./scripts/install_onnxruntime.sh 1.22.0"; \
 	fi
 
 build: deps check-llama build-only
