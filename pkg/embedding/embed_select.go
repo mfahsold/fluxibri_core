@@ -7,6 +7,7 @@ package embedding
 import (
 	"strings"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/viper"
 )
 
@@ -16,7 +17,11 @@ import (
 func SelectEmbedder() (*EnvEmbedder, error) {
 	if addr := strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR")); addr != "" {
 		if emb, err := newGRPCEmbedder(addr); err == nil && emb != nil {
+			logging.Logger.Sugar().Infof("✅ Using gRPC embedder at %s", addr)
 			return emb, nil
+		} else {
+			// Log the fallback to help diagnose startup issues
+			logging.Logger.Sugar().Warnf("⚠️ gRPC embedder dial to %s failed, falling back to HTTP: %v", addr, err)
 		}
 		// fall through to HTTP on error
 	}

@@ -135,19 +135,35 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
-	if embedder, err := embedding.SelectEmbedder(); err == nil {
-		logging.Logger.Sugar().Infof("memvid embedding via %s (%s)", embedder.Endpoint, embedder.Source)
-		store.SetEmbedder(embedder.Embed)
-	} else if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(viper.GetString("FLUXIBRI_BACKEND")) == "llama-server" {
-		svc, err := llmservice.NewFromEnv("")
-		if err == nil {
-			store.SetEmbedder(svc.Embed)
-		} else {
-			logging.Logger.Sugar().Errorf("memvid embedder init: %v", err)
+
+	// Use lazy embedder initialization to avoid startup race conditions with gRPC services.
+	// The embedder will be initialized on first use (search/build) rather than at startup.
+	store.SetEmbedderFactory(func() (func(string) ([]float64, error), error) {
+		embedder, err := embedding.SelectEmbedder()
+		if err == nil && embedder != nil {
+			logging.Logger.Sugar().Infof("🎯 Lazy embedder initialized: %s (%s)", embedder.Endpoint, embedder.Source)
+			return embedder.Embed, nil
 		}
-	} else if err != nil && !errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
-		logging.Logger.Sugar().Errorf("memvid embedder init: %v", err)
-	}
+
+		if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) && strings.ToLower(viper.GetString("FLUXIBRI_BACKEND")) == "llama-server" {
+			svc, svcErr := llmservice.NewFromEnv("")
+			if svcErr == nil && svc != nil {
+				logging.Logger.Sugar().Info("🎯 Lazy embedder initialized: llama-server fallback")
+				return svc.Embed, nil
+			}
+			logging.Logger.Sugar().Warnf("memvid embedder init (llama-server fallback) failed: %v", svcErr)
+			return nil, svcErr
+		}
+
+		if err != nil && !errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
+			logging.Logger.Sugar().Warnf("memvid embedder init failed: %v", err)
+			return nil, err
+		}
+
+		// No embedder configured
+		return nil, embedding.ErrEnvEmbedderUnavailable
+	})
+
 	if _, err := os.Stat(vpath); err == nil {
 		if err := store.Load(); err != nil {
 			logging.Logger.Sugar().Errorf("memvid load failed: %v", err)

@@ -2112,17 +2112,31 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 		return docs
 	}
 
-	logging.Logger.Sugar().Infow("evidence gating started",
+	logging.Logger.Sugar().Infow("🔮 evidence gating started (semantic similarity)",
 		"input_docs", len(docs),
 		"topK", topK,
 		"embed_dims", len(latentEmbeds),
 		"query_length", len(query),
 	)
 
-	// For now, implement a simple similarity-based gating
-	// In a full implementation, this would use the latent embeddings to compute
-	// semantic similarity and filter documents based on latent space distance
-	gatedDocs := make([]*pb.Document, 0, len(docs))
+	// Compute embeddings for each document
+	// In production, these should be pre-computed and stored in Warp-Core
+	// For now, embed on-the-fly using the same embedder as query
+	emb, errSel := embedding.SelectEmbedder()
+	if errSel != nil || emb == nil || emb.Embed == nil {
+		logging.Logger.Sugar().Warnw("no embedder available for evidence gating, using original docs",
+			"error", errSel,
+		)
+		return docs
+	}
+
+	// Structure to hold document + similarity score
+	type docScore struct {
+		doc        *pb.Document
+		similarity float64
+	}
+
+	scoredDocs := make([]docScore, 0, len(docs))
 
 	for _, doc := range docs {
 		content := strings.TrimSpace(doc.GetContent())
@@ -2130,49 +2144,75 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 			continue
 		}
 
-		// Simple heuristic: check if document contains mathematical or reasoning keywords
-		// that would benefit from latent reasoning
-		contentLower := strings.ToLower(content)
-		mathKeywords := []string{"equation", "formula", "solve", "compute", "calculate", "matrix", "vector"}
-		reasoningKeywords := []string{"therefore", "consequently", "because", "reason", "explain", "analyze"}
-
-		mathScore := 0
-		reasoningScore := 0
-
-		for _, keyword := range mathKeywords {
-			if strings.Contains(contentLower, keyword) {
-				mathScore++
-			}
+		// Embed document content
+		docEmbed64, eerr := emb.Embed(content)
+		if eerr != nil {
+			logging.Logger.Sugar().Debugw("failed to embed document, skipping",
+				"doc_id", doc.GetDocId(),
+				"error", eerr,
+			)
+			continue
 		}
 
-		for _, keyword := range reasoningKeywords {
-			if strings.Contains(contentLower, keyword) {
-				reasoningScore++
-			}
+		// Convert to float32 for similarity computation
+		docEmbed32 := make([]float32, len(docEmbed64))
+		for i, v := range docEmbed64 {
+			docEmbed32[i] = float32(v)
 		}
 
-		// Include document if it has significant mathematical or reasoning content
-		passed := mathScore >= 1 || reasoningScore >= 2
-		if passed {
-			gatedDocs = append(gatedDocs, doc)
+		// Compute cosine similarity between query latent embedding and document embedding
+		similarity, simErr := CosineSimilarity(latentEmbeds, docEmbed32)
+		if simErr != nil {
+			logging.Logger.Sugar().Debugw("failed to compute similarity, skipping doc",
+				"doc_id", doc.GetDocId(),
+				"error", simErr,
+			)
+			continue
 		}
 
-		// Log individual document scoring at DEBUG level
+		scoredDocs = append(scoredDocs, docScore{
+			doc:        doc,
+			similarity: similarity,
+		})
+
 		logging.Logger.Sugar().Debugw("doc scored",
 			"doc_id", doc.GetDocId(),
-			"math_score", mathScore,
-			"reasoning_score", reasoningScore,
-			"passed_gate", passed,
+			"similarity", similarity,
 		)
 	}
 
+	// Sort by similarity (descending)
+	sort.Slice(scoredDocs, func(i, j int) bool {
+		return scoredDocs[i].similarity > scoredDocs[j].similarity
+	})
+
+	// Filter by threshold: keep documents with similarity > 0.5
+	// Research basis: "Graph-based RAG Enhancement" (June 2025) suggests 0.5-0.6 threshold
+	// for semantic similarity filtering in retrieval-augmented systems
+	const similarityThreshold = 0.5
+
+	gatedDocs := make([]*pb.Document, 0, len(scoredDocs))
+	for _, ds := range scoredDocs {
+		if ds.similarity >= similarityThreshold {
+			gatedDocs = append(gatedDocs, ds.doc)
+		}
+	}
+
 	if len(gatedDocs) == 0 {
-		// If no documents pass the gate, return original docs to avoid empty results
-		logging.Logger.Sugar().Warnw("latent evidence gating filtered all documents, using original set",
+		// If no documents pass threshold, take top-scoring documents anyway
+		// to avoid empty results (fallback to top 3 or all if fewer)
+		fallbackCount := 3
+		if len(scoredDocs) < fallbackCount {
+			fallbackCount = len(scoredDocs)
+		}
+		for i := 0; i < fallbackCount && i < len(scoredDocs); i++ {
+			gatedDocs = append(gatedDocs, scoredDocs[i].doc)
+		}
+		logging.Logger.Sugar().Warnw("no documents passed similarity threshold, using top fallback",
 			"input_docs", len(docs),
-			"filtered_out", len(docs),
+			"threshold", similarityThreshold,
+			"fallback_count", len(gatedDocs),
 		)
-		return docs
 	}
 
 	// Limit to topK if specified
@@ -2180,11 +2220,27 @@ func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, do
 		gatedDocs = gatedDocs[:topK]
 	}
 
-	logging.Logger.Sugar().Infow("evidence gating completed",
+	// Compute statistics for logging
+	var avgSimilarity, maxSimilarity, minSimilarity float64
+	if len(scoredDocs) > 0 {
+		maxSimilarity = scoredDocs[0].similarity
+		minSimilarity = scoredDocs[len(scoredDocs)-1].similarity
+		var sum float64
+		for _, ds := range scoredDocs {
+			sum += ds.similarity
+		}
+		avgSimilarity = sum / float64(len(scoredDocs))
+	}
+
+	logging.Logger.Sugar().Infow("🔮 evidence gating completed",
 		"original_docs", len(docs),
+		"scored_docs", len(scoredDocs),
 		"gated_docs", len(gatedDocs),
 		"filtered_out", len(docs)-len(gatedDocs),
-		"using_fallback", false,
+		"avg_similarity", avgSimilarity,
+		"max_similarity", maxSimilarity,
+		"min_similarity", minSimilarity,
+		"threshold", similarityThreshold,
 	)
 
 	return gatedDocs
@@ -2713,14 +2769,14 @@ func (s *Server) SelectWorker(role, backend string) string {
 		req = scheduler.JobRequirements{
 			MinCores:     4,
 			MinMemoryGB:  8,
-			RequiresGPU:  true,
+			RequiresGPU:  false, // TODO: Restore to true after fixing GPU detection in workers
 			AllowedTiers: []string{"small", "big"},
 		}
 	case "big":
 		req = scheduler.JobRequirements{
 			MinCores:     8,
 			MinMemoryGB:  16,
-			RequiresGPU:  true,
+			RequiresGPU:  false, // TODO: Restore to true after fixing GPU detection in workers
 			AllowedTiers: []string{"big"},
 		}
 	default:

@@ -171,6 +171,10 @@ services:
       # Override paths to use absolute paths in container
       CTX_PERSIST_PATH: /app/context_builder/llama_index.json
       WARP_STORE_PATH: /app/context_builder/llama_index.warp.gob
+      # Embedding service endpoint for warp-core semantic search (gRPC)
+      EMBED_GRPC_ADDR: "embed_server:8125"
+      EMBED_INSECURE: "1"
+      WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
       # Use service-specific TLS certificate (not orchestrator.crt)
       GRPC_CERT_FILE: /app/certs/retriever.crt
       GRPC_KEY_FILE: /app/certs/retriever.key
