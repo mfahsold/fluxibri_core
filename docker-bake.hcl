@@ -37,6 +37,11 @@ variable "PROVENANCE" {
   default = "false"
 }
 
+variable "EMBED_GRPC_ADDR" {
+  # gRPC embedder address for build tag detection
+  default = ""
+}
+
 group "default" {
   targets = [
     "base",
@@ -248,6 +253,7 @@ target "retriever" {
   dockerfile = "infra/docker/go/retriever.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-retriever:${TAG}"]
+  args       = { EMBED_GRPC_ADDR = "${EMBED_GRPC_ADDR}" }
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
   provenance = PROVENANCE == "true"
 }
