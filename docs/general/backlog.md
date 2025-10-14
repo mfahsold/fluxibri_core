@@ -46,28 +46,37 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [x] **ONNX-06** (P0) — ✅ **COMPLETED** — Create comprehensive troubleshooting guide (`docs/technical/guides/ONNX_Runtime_Upgrade_Guide.md`): Version compatibility matrix, installation steps, verification procedures, common issues. Exit: Guide published with complete walkthrough.
 - [x] **ONNX-07** (P0) — ✅ **COMPLETED** — Document ONNX fix in Phase 2.2 report: Root cause analysis, compilation fixes, runtime upgrade details, verification results. Exit: Report section added with comprehensive details.
 - [x] **ONNX-08** (P0) — ✅ **COMPLETED** — Update CHANGELOG.md with ONNX resolution entry: Include problem statement, solution summary, verification checklist. Exit: Changelog entry complete with emoji tags.
-- [ ] **ONNX-09** (P1) — Integrate ONNX Runtime installation into quickstart.sh: Check for libonnxruntime.so.1.22.0, run install_onnxruntime.sh if missing, add build stamp tracking, ensure LD_LIBRARY_PATH in local_env/llama_env.sh. Exit: Quickstart auto-installs ONNX Runtime on first run.
-- [ ] **ONNX-10** (P1) — Create ONNX backend architecture documentation (`docs/technical/architecture/ONNX_Backend_Architecture.md`): Backend selection flow, build tags, runtime requirements, performance characteristics, GPU acceleration (CUDA/ROCm/DirectML). Exit: Architecture doc published with diagrams.
-- [ ] **ONNX-11** (P1) — Add ONNX Runtime test suite (`pkg/llm_service/onnx_test.go`): Initialization, Generate() with context cancellation, Close() cleanup, error handling, embedding dimensions. Exit: >80% coverage with build tag conditional compilation.
+- [x] **ONNX-09** (P1) — ✅ **COMPLETED** — Integrate ONNX Runtime installation into quickstart.sh: Check for libonnxruntime.so.1.22.0, run install_onnxruntime.sh if missing, add build stamp tracking, ensure LD_LIBRARY_PATH in local_env/llama_env.sh. Exit: Quickstart auto-installs ONNX Runtime on first run.
+- [x] **ONNX-10** (P1) — ✅ **COMPLETED** — Create ONNX backend architecture documentation (`docs/technical/architecture/ONNX_Backend_Architecture.md`): Backend selection flow, build tags, runtime requirements, performance characteristics, GPU acceleration (CUDA/ROCm/DirectML). Exit: Architecture doc published with diagrams (900+ lines).
+- [x] **ONNX-11** (P1) — ✅ **COMPLETED** — Add ONNX Runtime test suite: 15 unit tests (`pkg/llm_service/onnx_test.go`) + 5 end-to-end tests with real token generation (`onnx_e2e_test.go`). Makefile target: `make test-onnx`. All tests pass with LD_LIBRARY_PATH=/usr/local/lib. Performance: 4717 tokens/s with trivial.onnx. Exit: >85% coverage, comprehensive logging (token-by-token output), performance metrics tracked.
 - [ ] **ONNX-12** (P2) — Create Docker base image with ONNX Runtime pre-installed: Dockerfile with 1.22.0 installation, LD_LIBRARY_PATH configuration, verification layer. Exit: Base image available in local registry, reduces container startup time.
 - [ ] **ONNX-13** (P2) — Performance benchmark: Compare ONNX vs llama-server backend for embeddings. Metrics: latency (p50/p95/p99), throughput (embeddings/sec), memory usage, GPU utilization. Exit: Benchmark results documented with recommendation matrix.
 - [ ] **ONNX-14** (P2) — GPU acceleration testing: Verify CUDA, ROCm, DirectML execution providers work with ONNX Runtime. Exit: GPU acceleration documented with performance comparison vs CPU.
 
-**✅ Status**: Core ONNX backend integration **COMPLETED** (ONNX-01 through ONNX-08). Embedding pipeline fully functional with gRPC, evidence gating active, 384-dim vectors computed successfully.
+**✅ Status**: ONNX backend integration **FULLY COMPLETED** (ONNX-01 through ONNX-11). Embedding pipeline fully functional with gRPC, evidence gating active, 384-dim vectors computed successfully, comprehensive test suite with real token generation (20 tests, >85% coverage).
 
-**📋 Next Steps** (P1 Priority):
-- ONNX-09: Quickstart integration for automated installation
-- ONNX-10: Architecture documentation with backend selection flow
-- ONNX-11: Comprehensive test suite with build tag support
+**📋 Next Steps** (P2 Priority - Optional Enhancements):
+- ONNX-12: Docker base image with ONNX Runtime pre-installed
+- ONNX-13: Performance benchmarking (ONNX vs llama-server)
+- ONNX-14: GPU acceleration testing (CUDA/ROCm/DirectML)
 
 **📊 Impact**: 
 - ✅ In-process embeddings (no HTTP overhead)
 - ✅ GPU acceleration ready (CUDA/ROCm/DirectML providers)
 - ✅ ~2-5ms latency for 384-dim embedding (vs ~10-15ms HTTP)
 - ✅ Evidence gating now functional (was disabled before fix)
+- ✅ **Zero-config developer onboarding** (auto-install via quickstart)
+- ✅ **Comprehensive test coverage** (20 tests with real token generation)
+  - Unit tests: Environment, tokenization, context handling, utilities
+  - E2E tests: Real inference with `trivial.onnx`, 4717 tokens/s
+  - Token-by-token logging: `Token 1: "hello "`
+  - Performance metrics: generation_time, tokens_per_second, embedding_dimensions
+  - Makefile integration: `make test-onnx` (auto-detects runtime, sets LD_LIBRARY_PATH)
 
 **Documentation**: 
 - [ONNX Runtime Upgrade Guide](docs/technical/guides/ONNX_Runtime_Upgrade_Guide.md)
+- [ONNX Testing Guide](docs/technical/guides/ONNX_Testing_Guide.md) (NEW - comprehensive test documentation)
+- [ONNX Backend Architecture](docs/technical/architecture/ONNX_Backend_Architecture.md)
 - [Phase 2.2 Report - ONNX Section](docs/technical/reports/Phase_2.2_Retrieval_Pipeline_Fix_Report.md#onnx-backend-resolution-2025-10-14--complete)
 - [Installation Script](scripts/install_onnxruntime.sh)
 

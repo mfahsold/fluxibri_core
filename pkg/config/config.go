@@ -1297,9 +1297,14 @@ func StreamProgressTokens() int {
 
 // StreamStopSequences returns the list of token suffixes that should stop
 // streaming generation. Accepts comma- or newline-separated values via
-// STREAM_STOP_SEQUENCES and defaults to the Gemma/GGUF sentinel token.
+// STREAM_STOP_SEQUENCES and defaults to empty (llama.cpp handles EOS natively).
+// NOTE: Model-specific stop sequences (e.g., <end_of_turn>) can cause issues
+// with incompatible chat templates. Use empty default and let llama_vocab_is_eog
+// handle generation termination for best compatibility across model families.
 func StreamStopSequences() []string {
-	defaultSeqs := []string{"<end_of_turn>"}
+	// Changed from []string{"<end_of_turn>"} to empty for model compatibility
+	// See: docs/technical/troubleshooting/Worker_Backend_Empty_Output_Investigation.md
+	defaultSeqs := []string{}
 	if !viper.IsSet("STREAM_STOP_SEQUENCES") {
 		return defaultSeqs
 	}
