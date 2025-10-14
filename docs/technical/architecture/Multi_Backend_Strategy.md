@@ -1,7 +1,7 @@
 ---
 title: "Multi-Backend Inference Strategy"
 summary: Flexible, energy-aware orchestration across llama.cpp, vLLM, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp
-updated: 2025-10-07
+updated: 2025-10-14
 ---
 
 # Multi-Backend Inference Strategy for Fluxibri
@@ -788,6 +788,140 @@ func (o *Orchestrator) executeWorkerCascade(
 - Air-gap mode (no internet, only local models)
 - Solar kiosk simulation (energy budget enforcement)
 - Multi-GPU scaling (Tokasaurus with tensor parallelism)
+
+## Implementation Roadmap (October 2025)
+
+### 1. Activate the Advanced Backend Selector
+- **Goal**: replace the heuristic selector in `pkg/backendselector/selector.go` with the multi-criteria engine in `pkg/orchestrator/backend_selector.go`.
+- **Outcome**: orchestrator reads full backend metadata (latency, energy, features) and routes queries according to constraints.
+
+```pseudo
+on orchestrator.Start():
+    registry := config.LoadBackendRegistry()
+    selector := orchestrator.NewBackendSelector(registry)
+    server.backendSelector = selector
+
+on dispatcher.Route(query):
+    info := QueryInfo{
+        Text: query.raw,
+        TextTokens: estimateTokens(query.raw),
+        Complexity: DetectComplexity(query),
+        RequiresRAG: query.needs_rag,
+        StructuredOutput: query.requires_schema,
+        VoiceMode: query.audio.low_latency,
+    }
+    opts := SelectionOptions{
+        HardwareAvailable: registry.AvailableHardware(),
+        EnergyBudget: energy.CurrentBudget(),
+        MaxLatencyMS: query.sla.latency_ms,
+        HighThroughput: scheduler.IsBatchWindow(),
+        EdgeDevice: node.IsEdge(),
+        AirGapRequired: config.IsAirGapMode(),
+        PreferredBackend: query.BackendOverride(),
+    }
+    backend := selector.SelectBackend(ctx, info, opts)
+    publishToStream(backend.Queue, query)
+```
+
+### 2. Introduce an OpenAI-Compatible Gateway (LiteLLM Proxy)
+- **Goal**: expose a single HTTP surface for external clients while delegating to Fluxibri’s orchestrated workers.
+- **Outcome**: drop-in compatibility with existing OpenAI SDKs and alignment with market-standard gateways.
+
+```pseudo
+process gateway.Start():
+    config := litellm.Load("/etc/fluxibri/gateway.yaml")
+    for backend in config.backends:
+        litellm.RegisterRoute(
+            model_name=backend.model_alias,
+            base_url=backend.api_base,
+            health_probe="/health",
+        )
+    server := litellm.NewServer(master_key=config.master_key)
+    server.WithAuth(policy=config.auth)
+    server.WithMetrics(prometheus.Registry())
+    server.Serve(":4000")
+
+gateway.yaml:
+  - model_alias: fluxibri-micro
+    api_base: http://orchestrator.internal/api/backends/micro
+  - model_alias: fluxibri-gpu
+    api_base: http://orchestrator.internal/api/backends/vllm
+```
+
+### 3. Export Deployment Recipes for Each Backend Class
+- **Goal**: deliver ready-to-run Compose/KServe manifests that mirror `backends.yaml`.
+- **Outcome**: operators can bring up GPU/CPU worker pools without reverse-engineering build scripts.
+
+```pseudo
+# scripts/generate_backend_manifests.sh
+for backend in backends.yaml.backends:
+    case backend.type:
+        "llama.cpp":
+            tmpl := templates/docker/llamacpp-compose.yml.tmpl
+        "vllm":
+            tmpl := templates/docker/vllm-compose.yml.tmpl
+        "sglang":
+            tmpl := templates/kserve/sglang.yaml.tmpl
+    rendered := render_template(tmpl, backend)
+    write_file("deploy/generated/" + backend.name + suffix(tmpl), rendered)
+
+# Example render hook for Compose
+service:
+  image: {{ backend.exec.command_image }}
+  command: {{ join backend.exec.args " " }}
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            capabilities: [gpu]
+```
+
+### 4. Extend Telemetry and Load Awareness
+- **Goal**: expose per-backend metrics (queue depth, latency, throughput) to inform routing and external monitoring.
+- **Outcome**: Prometheus dashboards and auto-scaling hooks receive up-to-date backend health.
+
+```pseudo
+metrics.RegisterHistogram("backend_queue_depth", labels=["backend"])
+metrics.RegisterGauge("backend_tokens_per_second", labels=["backend"])
+
+func (w *Worker) loop():
+    for job := range redis.Stream(w.Queue):
+        start := time.Now()
+        tokens := backend.Generate(job)
+        duration := time.Since(start)
+        metrics.Observe("backend_queue_depth", w.Name, redis.QueueDepth(w.Queue))
+        metrics.Set("backend_tokens_per_second", w.Name, float64(tokens)/duration.Seconds())
+
+func (s *Server) selectBackend(...):
+    stats := metrics.Snapshot(["backend_queue_depth", "backend_tokens_per_second"])
+    opts.WithLoad(stats.ForBackend(name))
+```
+
+### 5. CLI Insights and Validation Workflow
+- **Goal**: surface backend registry status and validation results through `./fluxibri backends`.
+- **Outcome**: operators gain pre-flight checks before enabling new hardware.
+
+```pseudo
+command fluxibri backends list:
+    registry := config.LoadBackendRegistry(pathFlag)
+    for backend in registry.backends:
+        status := health.Check(backend.endpoint)
+        print(fmt.Sprintf("%-18s %-10s latency=%dms energy=%dmW status=%s",
+            backend.name, backend.type,
+            backend.metrics.avg_latency_ms,
+            backend.metrics.energy_per_token_mw,
+            status,
+        ))
+
+command fluxibri backends validate:
+    registry := config.LoadBackendRegistry(pathFlag)
+    errors := registry.ValidateSchema()
+    errors += smoke.Run(registry.backends, tests.IntegrationSuite)
+    if len(errors) > 0:
+        exitWithFailures(errors)
+    print("✅ backend registry validated")
+```
 
 ## References
 

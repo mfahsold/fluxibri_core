@@ -23,6 +23,17 @@ RUN GRPC_HEALTH_PROBE_VERSION=v0.4.25 && \
     chmod +x /bin/grpc_health_probe
 
 FROM gcr.io/distroless/base-debian12
+
+# Environment variable defaults for critical embedding configuration
+# These serve as fallbacks when .env.runtime doesn't propagate correctly
+# Docker Compose will override these with actual values from env_file
+ENV EMBED_GRPC_ADDR="" \
+    EMBED_INSECURE="0" \
+    EMBED_ENDPOINT="http://localhost:8123" \
+    REDIS_HOST="localhost" \
+    REDIS_PORT="6379" \
+    RETRIEVER_ADDR="localhost:9001"
+
 COPY --from=build /usr/local/bin/orchestrator /usr/local/bin/orchestrator
 COPY --from=healthprobe /bin/grpc_health_probe /bin/grpc_health_probe
 ENTRYPOINT ["/usr/local/bin/orchestrator"]

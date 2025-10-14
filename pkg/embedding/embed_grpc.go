@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -25,24 +26,41 @@ import (
 
 // newGRPCEmbedder dials a gRPC embedding service.
 func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
+	logging.Logger.Sugar().Infof("🔌 Initializing gRPC embedder: addr=%s", addr)
+
 	creds, err := embedClientCreds(addr)
 	if err != nil {
+		logging.Logger.Sugar().Errorf("❌ Failed to create gRPC credentials for %s: %v", addr, err)
 		return nil, err
 	}
+
+	insecureMode := isEnabled(viper.GetString("EMBED_INSECURE"))
+	logging.Logger.Sugar().Infof("🔒 gRPC embedder security: insecure=%v", insecureMode)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
+	logging.Logger.Sugar().Infof("📞 Dialing gRPC embedder at %s (timeout: 5s)...", addr)
 	conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(creds))
 	if err != nil {
+		logging.Logger.Sugar().Errorf("❌ gRPC dial failed for %s: %v", addr, err)
 		return nil, err
 	}
+	logging.Logger.Sugar().Infof("✅ gRPC connection established to %s", addr)
+
 	client := embeddingpb.NewEmbeddingClient(conn)
 	embedFn := func(text string) ([]float64, error) {
+		logging.Logger.Sugar().Debugf("🔍 Calling gRPC Encode: endpoint=%s, text_len=%d", addr, len(text))
 		cctx, ccancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer ccancel()
+
 		resp, err := client.Encode(cctx, &embeddingpb.EmbedRequest{Text: text})
 		if err != nil {
+			logging.Logger.Sugar().Errorf("❌ gRPC Encode RPC failed: endpoint=%s, error=%v, error_type=%T", addr, err, err)
 			return nil, err
 		}
+
+		logging.Logger.Sugar().Debugf("✅ gRPC Encode success: endpoint=%s, vector_dims=%d", addr, len(resp.Vector))
 		out := make([]float64, len(resp.Vector))
 		for i, v := range resp.Vector {
 			out[i] = float64(v)

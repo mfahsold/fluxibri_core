@@ -45,6 +45,13 @@ func RunE() error {
 	}
 	defer logging.Shutdown()
 
+	// Validate critical embedding configuration early (fail-fast on misconfiguration)
+	if err := cfgpkg.ValidateEmbeddingConfig(); err != nil {
+		logging.Logger.Sugar().Errorf("❌ Embedding configuration validation failed: %v", err)
+		logging.Logger.Sugar().Error("Please check EMBED_GRPC_ADDR, EMBED_INSECURE, or WARP_EMBED_ENDPOINT environment variables")
+		return fmt.Errorf("embedding config validation: %w", err)
+	}
+
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")

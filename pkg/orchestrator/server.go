@@ -564,7 +564,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	// Compute embedding for the query to enable latent-aware evidence gating
 	var queryEmbeds32 []float32
 	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
-		logging.Logger.Sugar().Infow("[QUERY_EMBEDDING] Embedder selected",
+		logging.Logger.Sugar().Infow("✅ [QUERY_EMBEDDING] Embedder selected successfully",
 			"session_id", sessionID,
 			"embedder_endpoint", emb.Endpoint,
 			"embedder_source", emb.Source,
@@ -574,22 +574,32 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			for i, v := range vec64 {
 				queryEmbeds32[i] = float32(v)
 			}
-			logging.Logger.Sugar().Infow("[QUERY_EMBEDDING] Query embedding computed",
+			logging.Logger.Sugar().Infow("✅ [QUERY_EMBEDDING] Query embedding computed successfully",
 				"session_id", sessionID,
 				"embedding_dims", len(queryEmbeds32),
+				"query_preview", truncateString(preparedQuery, 50),
 			)
 		} else {
-			logging.Logger.Sugar().Warnw("[QUERY_EMBEDDING] Failed to compute query embedding",
+			logging.Logger.Sugar().Errorw("❌ [QUERY_EMBEDDING] Failed to compute query embedding",
 				"session_id", sessionID,
 				"embed_error", eerr,
+				"embed_error_type", fmt.Sprintf("%T", eerr),
 				"embedder_endpoint", emb.Endpoint,
+				"embedder_source", emb.Source,
+				"query_preview", truncateString(preparedQuery, 50),
 			)
+			logging.Logger.Sugar().Warn("💡 This will disable evidence gating and latent steering")
 		}
 	} else {
-		logging.Logger.Sugar().Warnw("[QUERY_EMBEDDING] Failed to select embedder",
+		logging.Logger.Sugar().Errorw("❌ [QUERY_EMBEDDING] Failed to select embedder",
 			"session_id", sessionID,
 			"select_error", errSel,
+			"select_error_type", fmt.Sprintf("%T", errSel),
 		)
+		if errSel != nil {
+			logging.Logger.Sugar().Warnf("💡 Embedder selection failed: %v", errSel)
+			logging.Logger.Sugar().Warn("💡 Check EMBED_GRPC_ADDR, EMBED_ENDPOINT, or WARP_EMBED_ENDPOINT configuration")
+		}
 	}
 
 	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, queryEmbeds32)

@@ -7,6 +7,7 @@
 package llm_service
 
 import (
+	"context"
 	"fmt"
 	"hash/fnv"
 	"runtime"
@@ -220,13 +221,20 @@ func (o *onnxService) ensureMask(n int) []int64 {
 	return o.maskBuf
 }
 
-func (o *onnxService) Generate(prompt string, _ GenerateOptions, cb func(string) bool) error {
+func (o *onnxService) Generate(ctx context.Context, prompt string, _ GenerateOptions, cb func(string) bool) error {
 	ids := tokenize(prompt)
 	if _, _, err := o.run(ids); err != nil {
 		return err
 	}
 	ids = ids[len(ids)-1:]
 	for {
+		// Check for context cancellation
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
 		logits, pastOut, err := o.run(ids)
 		if err != nil {
 			return err
@@ -288,8 +296,14 @@ func (o *onnxService) Embed(input string) ([]float64, error) {
 }
 
 func (o *onnxService) Close() error {
-	if o.session != 0 {
-		c.ORT_ReleaseSession(o.session)
+	if o.session != nil {
+		o.session.Destroy()
+		for _, v := range o.past {
+			if v != nil {
+				v.Destroy()
+			}
+		}
+		ort.DestroyEnvironment()
 	}
 	return nil
 }
