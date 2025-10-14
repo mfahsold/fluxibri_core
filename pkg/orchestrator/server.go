@@ -561,7 +561,38 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"plan_summary", planType,
 	)
 
-	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, nil)
+	// Compute embedding for the query to enable latent-aware evidence gating
+	var queryEmbeds32 []float32
+	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
+		logging.Logger.Sugar().Infow("[QUERY_EMBEDDING] Embedder selected",
+			"session_id", sessionID,
+			"embedder_endpoint", emb.Endpoint,
+			"embedder_source", emb.Source,
+		)
+		if vec64, eerr := emb.Embed(preparedQuery); eerr == nil && len(vec64) > 0 {
+			queryEmbeds32 = make([]float32, len(vec64))
+			for i, v := range vec64 {
+				queryEmbeds32[i] = float32(v)
+			}
+			logging.Logger.Sugar().Infow("[QUERY_EMBEDDING] Query embedding computed",
+				"session_id", sessionID,
+				"embedding_dims", len(queryEmbeds32),
+			)
+		} else {
+			logging.Logger.Sugar().Warnw("[QUERY_EMBEDDING] Failed to compute query embedding",
+				"session_id", sessionID,
+				"embed_error", eerr,
+				"embedder_endpoint", emb.Endpoint,
+			)
+		}
+	} else {
+		logging.Logger.Sugar().Warnw("[QUERY_EMBEDDING] Failed to select embedder",
+			"session_id", sessionID,
+			"select_error", errSel,
+		)
+	}
+
+	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, queryEmbeds32)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("[PROMPT_RETRIEVAL_FAILED] Document retrieval failed",
 			"session_id", sessionID,
