@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/fluxibri_core/pkg/envutil"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -54,17 +54,24 @@ func readEnergy() int64 {
 }
 
 func runBenchmark(addr, prompt string) (float64, float64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
 	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
-	conn, err := grpc.Dial(addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	creds, err := grpcutil.ClientTransportCredentials(addr)
+	if err != nil {
+		return 0, 0, err
+	}
+	dialOpts := grpcutil.DefaultDialOptions(creds,
 		grpc.WithKeepaliveParams(keep),
+		grpc.WithBlock(),
 	)
+	conn, err := grpc.DialContext(ctx, addr, dialOpts...)
 	if err != nil {
 		return 0, 0, err
 	}
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel = context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	stream, err := client.GenerateStream(ctx, &pb.GenerateRequest{Prompt: prompt})
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -41,7 +42,8 @@ func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 	defer cancel()
 
 	logging.Logger.Sugar().Infof("📞 Dialing gRPC embedder at %s (timeout: 5s)...", addr)
-	conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(creds))
+	dialOpts := grpcutil.DefaultDialOptions(creds, grpc.WithBlock())
+	conn, err := grpc.DialContext(ctx, addr, dialOpts...)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("❌ gRPC dial failed for %s: %v", addr, err)
 		return nil, err

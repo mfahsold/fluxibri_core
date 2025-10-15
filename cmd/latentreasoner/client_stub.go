@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 )
 
@@ -100,8 +100,11 @@ func newLatentClient(addr string) (LatentReasonerClient, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	conn, err := grpc.DialContext(ctx, addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	creds, err := grpcutil.ClientTransportCredentials(addr)
+	if err != nil {
+		return nil, fmt.Errorf("configure latent TLS: %w", err)
+	}
+	dialOpts := grpcutil.DefaultDialOptions(creds,
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{
 			Time:                10 * time.Second,
 			Timeout:             3 * time.Second,
@@ -111,7 +114,9 @@ func newLatentClient(addr string) (LatentReasonerClient, error) {
 			grpc.MaxCallRecvMsgSize(16*1024*1024), // 16MB max message size
 			grpc.MaxCallSendMsgSize(16*1024*1024),
 		),
+		grpc.WithBlock(),
 	)
+	conn, err := grpc.DialContext(ctx, addr, dialOpts...)
 
 	if err != nil {
 		logging.Logger.Sugar().Errorf("Failed to connect to latent reasoner at %s: %v", addr, err)

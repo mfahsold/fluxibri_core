@@ -24,6 +24,13 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
+func skipIfDevstackNotRequested(t *testing.T) {
+	t.Helper()
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("RUN_DEVSTACK_TESTS not set; start the stack via ./scripts/quickstart.sh and ./fluxibri up before running integration tests")
+	}
+}
+
 // TestResult holds the outcome of a single test case.
 type TestResult struct {
 	Name            string
@@ -141,6 +148,8 @@ func TestMultiBackendIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
+	skipIfDevstackNotRequested(t)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -243,6 +252,8 @@ func TestMultiBackendIntegration(t *testing.T) {
 
 // TestMultiBackendStreaming tests streaming generation across different backends
 func TestMultiBackendStreaming(t *testing.T) {
+	skipIfDevstackNotRequested(t)
+
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
 	}
@@ -323,10 +334,15 @@ func orchestratorAddr() string {
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("ORCHESTRATOR_PORT")
+
+	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	if port == "" {
+		port = os.Getenv("ORCHESTRATOR_PORT")
+	}
 	if port == "" {
 		port = "9000"
 	}
+
 	return net.JoinHostPort(host, port)
 }
 

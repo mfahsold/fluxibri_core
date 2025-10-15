@@ -9,6 +9,14 @@ updated: 2025-10-15
 ## [Unreleased]
 
 ### Changed
+- CLEANUP: Remove deprecated `pkg/workercommon` (superseded by `pkg/workerbase`).
+  - No active consumers; duplicated TLS/logging/config code consolidated under `workerbase.BaseWorker.Run()`.
+- REFACTOR: Consolidate gRPC TLS/dial to `pkg/grpcutil`.
+  - Orchestrator now uses `grpcutil.ClientTransportCredentials` and `grpcutil.DefaultDialOptions` for retriever and latent reasoner connections (removed local TLS and backoff duplication).
+  - Embedding gRPC client (`pkg/embedding/embed_grpc.go`) uses shared dial options for consistent keepalives and backoff.
+  - CLI utilities (API server, energy manager, benchmark tokens, latent client stub, Fluxibri voice command) now reuse shared gRPC dial helpers instead of bespoke keepalive/TLS wiring.
+- BUILD: Align `simpleworker.Options` across CGO/non-CGO builds.
+  - Added `EnableStreaming` to `simpleworker_stub.go` to match CGO variant and fix struct literal mismatch in `workerbase`.
 - DOCS: Align root `README.md` with current CLI and workflows (DOCS-quickfix)
   - Fixed incorrect command examples: `env validate` → `check`, `energy mode --mode <value>`
   - Added recommended quickstart flags for first run: `--force-build --prebuild-all`
@@ -17,7 +25,19 @@ updated: 2025-10-15
 - DOCS: Normalize quickstart path and CLI in key guides
   - `./scripts/bootstrap/quickstart.sh` → `./scripts/quickstart.sh` in setup and troubleshooting docs
   - CommonCommands: `env validate` → `check`, `env-info` preferred; added TUI-first note
+- DOCS: Retired CLI docgen; switched to static CLI reference wording
+  - Removed `fluxibri docgen` mentions and stale pages
+  - Updated CLI references to point to static docs
+- REFACTOR: Consolidated Docker Compose helpers (DRY)
+  - Single compose parser with timeouts and consistent compose file targeting
+  - TUI and CLI delegate to shared helpers; removed local caches/wrappers
+- REFACTOR: Unified boolean env parsing via Viper helpers
+  - Replaced bespoke boolean parsers in orchestrator and memvid
 - TESTS: Multi-backend integration suite now exercises the live orchestrator gRPC API; requires stack via `./scripts/quickstart.sh` + `./fluxibri up`
+- TESTS: Retired legacy llama environment baseline test and standalone latent integration harness.
+  - Removed duplicate `tests/check_llama_env_test.go`; consolidated subtests in `check_llama_env_all_test.go` cover baseline.
+  - Deleted `tests/integration/test_latent_integration.go`; multi-backend suite supersedes the ad-hoc binary.
+  - Updated multi-backend integration test to honor `RUN_DEVSTACK_TESTS` gating and prefer `ORCHESTRATOR_GRPC_PORT`.
 
 ### Planned (LLM-27: Latent Reasoner Quality Improvements)
 

@@ -23,9 +23,7 @@ import (
 	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/connectivity"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -42,42 +40,17 @@ import (
 
 var listenAndServe = fasthttp.ListenAndServe
 
-func dialGRPC(ctx context.Context, target string, timeout time.Duration, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
+func dialGRPC(ctx context.Context, target string, timeout time.Duration, creds credentials.TransportCredentials, extras ...grpc.DialOption) (*grpc.ClientConn, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	dialCtx := ctx
-	var cancel context.CancelFunc
 	if timeout > 0 {
-		dialCtx, cancel = context.WithTimeout(ctx, timeout)
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
 	}
-	conn, err := grpc.NewClient(target, opts...)
-	if err != nil {
-		return nil, err
-	}
-	conn.Connect()
-	for {
-		state := conn.GetState()
-		if state == connectivity.Ready {
-			return conn, nil
-		}
-		if state == connectivity.Shutdown {
-			_ = conn.Close()
-			return nil, fmt.Errorf("grpc connection to %s shut down", target)
-		}
-		if state == connectivity.Idle {
-			conn.Connect()
-		}
-		if !conn.WaitForStateChange(dialCtx, state) {
-			err := dialCtx.Err()
-			_ = conn.Close()
-			if err == nil {
-				return nil, context.Canceled
-			}
-			return nil, err
-		}
-	}
+	opts := grpcutil.DefaultDialOptions(creds, append(extras, grpc.WithBlock())...)
+	return grpc.DialContext(ctx, target, opts...)
 }
 
 func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), error) {
@@ -93,8 +66,11 @@ func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), 
 		}
 		addr = net.JoinHostPort(host, port)
 	}
-	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
-	conn, err := dialGRPC(ctx, addr, 5*time.Second, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keep))
+	creds, err := grpcutil.ClientTransportCredentials(addr)
+	if err != nil {
+		return nil, nil, err
+	}
+	conn, err := dialGRPC(ctx, addr, 5*time.Second, creds)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -170,15 +146,11 @@ func RunE() error {
 	}
 
 	orch := config.GetStringWithFallback("ORCHESTRATOR_ADDR", "localhost:9000")
-	keep := keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}
 	creds, err := grpcutil.ClientTransportCredentials(orch)
 	if err != nil {
 		return fmt.Errorf("configure orchestrator TLS: %w", err)
 	}
-	conn, err := dialGRPC(context.Background(), orch, 5*time.Second,
-		grpc.WithTransportCredentials(creds),
-		grpc.WithKeepaliveParams(keep),
-	)
+	conn, err := dialGRPC(context.Background(), orch, 5*time.Second, creds)
 	if err != nil {
 		return fmt.Errorf("dial orchestrator: %w", err)
 	}

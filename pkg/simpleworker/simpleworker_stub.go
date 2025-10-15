@@ -18,16 +18,17 @@ import (
 
 // Options configures a simple llama worker.
 type Options struct {
-	Name         string
-	ModelEnv     string
-	AltModelEnv  string
-	QueueEnv     string
-	DefaultQueue string
-	Creds        credentials.TransportCredentials
-	Tier         string
-	Models       []string
-	WarmCache    bool
-	Backends     []string
+    Name         string
+    ModelEnv     string
+    AltModelEnv  string
+    QueueEnv     string
+    DefaultQueue string
+    Creds        credentials.TransportCredentials
+    Tier         string
+    Models       []string
+    WarmCache    bool
+    Backends     []string
+    EnableStreaming bool
 }
 
 // WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even

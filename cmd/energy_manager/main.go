@@ -170,10 +170,11 @@ func connectFetcher(addr string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := grpc.DialContext(ctx, addr,
-		grpc.WithTransportCredentials(creds),
+	dialOpts := grpcutil.DefaultDialOptions(creds,
 		grpc.WithKeepaliveParams(keep),
+		grpc.WithBlock(),
 	)
+	conn, err := grpc.DialContext(ctx, addr, dialOpts...)
 	if err != nil {
 		return err
 	}

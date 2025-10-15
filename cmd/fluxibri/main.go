@@ -91,15 +91,7 @@ var binaryEnvKeys = []string{
 	"CXX",
 }
 
-type composePSRow struct {
-	Service string `json:"Service"`
-	Ports   string `json:"Ports"`
-}
-
 var (
-	composePSMu            sync.Mutex
-	composePSRows          []composePSRow
-	composePSValid         bool
 	composeMissingHintOnce sync.Once
 )
 
@@ -107,41 +99,6 @@ var (
 type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
-func composePSListing() ([]composePSRow, error) {
-	composePSMu.Lock()
-	if composePSValid {
-		rows := composePSRows
-		composePSMu.Unlock()
-		return rows, nil
-	}
-	composePSMu.Unlock()
-
-	base := filepath.Join("deploy", "compose", "docker-compose.yml")
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", base, "ps", "--format", "json")
-	out, err := cmd.Output()
-	if err != nil || len(out) == 0 {
-		return nil, err
-	}
-	var rows []composePSRow
-	if err := json.Unmarshal(out, &rows); err != nil {
-		return nil, err
-	}
-	cache := append([]composePSRow(nil), rows...)
-	composePSMu.Lock()
-	composePSRows = cache
-	composePSValid = true
-	composePSMu.Unlock()
-	return rows, nil
-}
-
-func invalidateComposePSCache() {
-	composePSMu.Lock()
-	composePSValid = false
-	composePSRows = nil
-	composePSMu.Unlock()
-}
 
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
@@ -302,30 +259,9 @@ func isTTY() bool {
 // detectRetrieverPortFromCompose returns the published host port for
 // retriever->9001 if available.
 func detectComposePort(service string, internalPort int) (int, bool) {
-	rows, err := composePSListing()
-	if err != nil {
-		return 0, false
-	}
-	needle := fmt.Sprintf("->%d/", internalPort)
-	for _, r := range rows {
-		if strings.TrimSpace(r.Service) != service || r.Ports == "" {
-			continue
-		}
-		parts := strings.Split(r.Ports, ",")
-		for _, p := range parts {
-			p = strings.TrimSpace(p)
-			if i := strings.Index(p, needle); i > 0 {
-				seg := p[:i]
-				if j := strings.LastIndex(seg, ":"); j != -1 {
-					hp := strings.TrimSpace(seg[j+1:])
-					if v, e := strconv.Atoi(hp); e == nil {
-						return v, true
-					}
-				}
-			}
-		}
-	}
-	return 0, false
+	// Reuse the generic detector from the commands package to avoid duplicate parsing logic.
+	port := commands.DetectComposePort(service, internalPort)
+	return port, port > 0
 }
 
 func detectRetrieverPortFromCompose() (int, bool) {
@@ -363,12 +299,20 @@ func isComposeUnavailable(err error) bool {
 
 // composeHasService checks if a compose service exists (regardless of ports).
 func composeHasService(name string) (bool, error) {
-	rows, err := composePSListing()
+	ok, err := commands.ComposeServiceRunningWithError(name)
 	if err != nil {
 		if isComposeUnavailable(err) {
 			composeMissingHint()
 			return false, nil
 		}
+		return false, err
+	}
+	if ok {
+		return true, nil
+	}
+	// Fallback to listing without filtering when not running (service may exist but be stopped)
+	rows, err := commands.ComposePSListing()
+	if err != nil {
 		return false, err
 	}
 	for _, r := range rows {
@@ -393,7 +337,6 @@ func composeExposeRetriever(hostPort string) error {
 	c.Stdout = os.Stdout
 	c.Stderr = io.MultiWriter(os.Stderr, &stderr)
 	err := c.Run()
-	invalidateComposePSCache()
 	if err != nil {
 		// Remove the override so the next attempt does not inherit partial state.
 		_ = os.Remove(override)
@@ -1765,7 +1708,8 @@ func runSelfCheck() error {
 	var lastErrRetriever error
 
 	for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
-		rc, err := grpc.NewClient(retrAddr, grpc.WithTransportCredentials(retrCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+		opts := grpcutil.DefaultDialOptions(retrCreds, grpc.WithBlock())
+		rc, err := grpc.NewClient(retrAddr, opts...)
 		if err != nil {
 			lastErrRetriever = fmt.Errorf("✖ retriever dial: %w", err)
 		} else {
@@ -1826,7 +1770,8 @@ func runSelfCheck() error {
 	var lastErr error
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
-		oc, err := grpc.NewClient(orchAddr, grpc.WithTransportCredentials(orchCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout(), PermitWithoutStream: true}))
+		opts := grpcutil.DefaultDialOptions(orchCreds, grpc.WithBlock())
+		oc, err := grpc.NewClient(orchAddr, opts...)
 		if err != nil {
 			lastErr = fmt.Errorf("✖ orchestrator dial: %w", err)
 		} else {
@@ -3071,7 +3016,6 @@ func RunE() error {
 	// will be attached to the existing env helpers group below
 	rootCmd.AddCommand(completionCmd)
 
-
 	rootCmd.AddCommand(newToolsCmd())
 
 	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.
@@ -3716,7 +3660,11 @@ func RunE() error {
 					ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
 					defer cancel()
 				}
-				conn, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
+				opts, err := commands.GRPCDialOptions(addr)
+				if err != nil {
+					return err
+				}
+				conn, err := grpc.DialContext(ctx, addr, append(opts, grpc.WithBlock())...)
 				if err != nil {
 					return err
 				}
@@ -3741,7 +3689,7 @@ func RunE() error {
 						SampleRateHz: int32(voiceSampleRate),
 						Channels:     int32(voiceChannels),
 					},
-					HintLanguage: voiceLanguage,
+					LanguageHint: voiceLanguage,
 				}
 				resp, err := vclient.TranscribeAudio(ctx, req)
 				if err != nil {
