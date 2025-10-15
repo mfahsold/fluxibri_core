@@ -15,6 +15,21 @@ x-service-defaults: &fluxibri-service
       max-size: "10m"
       max-file: "5"
 
+# Global container environment overrides (inherited by all services)
+# NOTE: These MUST be in service-level environment: sections to override env_file values
+# Docker Compose precedence: service environment: > env_file > anchor environment:
+x-container-env: &container-env
+  # Redis connection: use service name instead of localhost (overrides .env.local)
+  REDIS_URL: "redis://redis:6379/0"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  # Service endpoints (containers use service names, not localhost)
+  ORCHESTRATOR_HOST: "orchestrator"
+  ORCHESTRATOR_GRPC_PORT: "9000"
+  RETRIEVER_ADDR: "retriever:9001"
+  EMBED_GRPC_ADDR: "embed_server:8125"
+  EMBED_INSECURE: "1"
+
 services:
   redis:
     <<: *fluxibri-service
@@ -40,18 +55,15 @@ services:
         --retriever-key /app/certs/worker.key
         --retriever-ca /app/certs/ca.crt
     environment:
-      # Override for inter-container communication (use service names)
-      # Use REDIS_URL to override both host and port atomically
-      # This takes precedence over REDIS_HOST + REDIS_PORT from .env.local
-      REDIS_URL: "redis://redis:6379/0"
-      RETRIEVER_ADDR: "retriever:9001"
-      # Embedding service endpoint for evidence gating
-      EMBED_GRPC_ADDR: "embed_server:8125"
-      EMBED_INSECURE: "1"
-      # TLS certificates (container paths)
+      <<: *container-env
+      # TLS certificates (container paths) - for gRPC SERVER
       GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
       GRPC_KEY_FILE: "/app/certs/orchestrator.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
+      # IMPORTANT: Unset TLS_CERT/TLS_KEY to prevent grpcutil from using them
+      # The orchestrator uses --retriever-cert command-line flags for client auth
+      TLS_CERT: ""
+      TLS_KEY: ""
     depends_on:
       redis:
         condition: service_healthy
@@ -82,8 +94,14 @@ services:
     ports:
       - "${API_SERVER_PORT:-8100}:8100"
     environment:
-      # Override for inter-container communication
-      ORCHESTRATOR_ADDR: orchestrator:9000
+      <<: *container-env
+      # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
+      TLS_CERT: ""
+      TLS_KEY: ""
+      # Client certificates for orchestrator connection (container paths)
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
     depends_on:
       orchestrator:
         condition: service_started
@@ -94,11 +112,9 @@ services:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
     environment:
+      <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
-      # Override for inter-container communication
-      ORCHESTRATOR_HOST: "orchestrator"
-      ORCHESTRATOR_GRPC_PORT: "9000"
       # TLS certificates (container paths)
       GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
       GRPC_KEY_FILE: "/app/certs/orchestrator.key"
@@ -124,11 +140,9 @@ services:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
     environment:
+      <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
-      # Override for inter-container communication
-      ORCHESTRATOR_HOST: "orchestrator"
-      ORCHESTRATOR_GRPC_PORT: "9000"
       # TLS certificates (container paths)
       GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
       GRPC_KEY_FILE: "/app/certs/orchestrator.key"
@@ -155,11 +169,9 @@ services:
     profiles: ["single", "gpu"]
     image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
     environment:
+      <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.3"
-      # Override for inter-container communication
-      ORCHESTRATOR_HOST: "orchestrator"
-      ORCHESTRATOR_GRPC_PORT: "9000"
       # TLS certificates (container paths)
       GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
       GRPC_KEY_FILE: "/app/certs/orchestrator.key"
@@ -186,16 +198,16 @@ services:
     image: "${REGISTRY}/fluxibri-retriever:${TAG}"
     working_dir: /app
     environment:
+      <<: *container-env
       # Override paths to use absolute paths in container
       CTX_PERSIST_PATH: /app/context_builder/llama_index.json
       WARP_STORE_PATH: /app/context_builder/llama_index.warp.gob
-      # Embedding service endpoint for warp-core semantic search (gRPC)
-      EMBED_GRPC_ADDR: "embed_server:8125"
-      EMBED_INSECURE: "1"
+      # WARP_EMBED_ENDPOINT from .env (if set)
       WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
       # TLS certificates (container paths) - retriever is a gRPC server
       GRPC_CERT_FILE: "/app/certs/retriever.crt"
       GRPC_KEY_FILE: "/app/certs/retriever.key"
+      # Enable mTLS by setting CA file
       GRPC_CA_FILE: "/app/certs/ca.crt"
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
@@ -218,8 +230,15 @@ services:
       retriever:
         condition: service_started
     environment:
-      TLS_CERT: /app/certs/latentreasoner.crt
-      TLS_KEY: /app/certs/latentreasoner.key
+      <<: *container-env
+      # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
+      # latentreasoner uses GRPC_CERT_FILE/GRPC_KEY_FILE for server certs
+      TLS_CERT: ""
+      TLS_KEY: ""
+      # Server certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/latentreasoner.crt"
+      GRPC_KEY_FILE: "/app/certs/latentreasoner.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
     volumes:
       - ../../certs:/app/certs:ro
       - ../../models:/models:ro
@@ -241,6 +260,7 @@ services:
       latentreasoner:
         condition: service_started
     environment:
+      <<: *container-env
       RETRIEVER_INSECURE: "1"
       EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized.onnx
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
