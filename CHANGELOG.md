@@ -9,6 +9,13 @@ updated: 2025-10-15
 ## [Unreleased]
 
 ### Fixed
+- **TLS/mTLS**: Complete fix for orchestrator-retriever mutual TLS communication (see `CHANGELOG_tls_orchestrator_retriever_fix.md`)
+  - **Redis Connection**: Fixed orchestrator Redis connection by using `REDIS_URL` in docker-compose.yml to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
+  - **Viper Binding**: Added explicit `BindEnv()` for `REDIS_HOST` and `REDIS_PORT` so environment variables override config files
+  - **Retriever TLS Paths**: Set explicit `/app/certs/retriever.crt` paths in retriever environment (was using relative paths from `.env.local`)
+  - **Orchestrator Client Certificates**: Pass client certificates via command-line flags (`--retriever-cert /app/certs/worker.crt`) for mTLS handshake
+  - **ServerName Mismatch**: Set `ServerName: "retriever.fluxibri.internal"` in orchestrator TLS config to match certificate CN
+  - **Result**: ✅ Full self-check passing - Redis, Retriever, and Orchestrator all healthy with secure mTLS
 - **Configuration**: Eliminated `.env.runtime` and migrated to direct `.env` + `.env.local` loading in Docker Compose (see `CHANGELOG_env_runtime_elimination.md`)
   - Fixed TLS handshake failures caused by stale `WORKER_INSECURE=1` in `.env.runtime`
   - Corrected certificate usage: CLI now uses `worker.crt` (clientAuth) instead of `orchestrator.crt` (serverAuth)
