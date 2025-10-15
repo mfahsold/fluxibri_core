@@ -198,5 +198,11 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - Llama CMake complains about `-mno-dotprod` or `-mno-i8mm`: the build now exports an explicit `GGML_CPU_ARM_ARCH` baseline. Override `LLAMA_ARM_BASELINE` when targeting newer ARM cores that expect dotprod/i8mm instructions.
   - Missing `up` subcommand: ensure you invoke the freshly built binary (`./fluxibri`). Legacy copies in `bin/` do not auto-update.
   - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` locally or set `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
+  - **TLS/mTLS issues** (see `CHANGELOG_tls_orchestrator_retriever_fix.md` for complete analysis):
+    - **Orchestrator can't connect to Redis**: Use `REDIS_URL` in docker-compose.yml `environment:` section to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
+    - **Services use wrong certificate paths**: Set absolute paths (`/app/certs/`) explicitly in docker-compose.yml `environment:` section; relative paths from `.env.local` don't work for containers
+    - **mTLS handshake fails**: Ensure client certificates have `extendedKeyUsage = clientAuth` (use `worker.crt`, not `orchestrator.crt` for client connections)
+    - **Certificate validation fails**: Set `ServerName` in TLS config to match certificate CN (e.g., `ServerName: "retriever.fluxibri.internal"` when connecting to `retriever:9001`)
+    - **Viper ignores environment variables**: Add critical variables to explicit `BindEnv()` list in `pkg/config/config.go`
 
 When updating these steps, put short examples and expected outputs and add a changelog entry mentioning `AGENTS.md` was updated.
