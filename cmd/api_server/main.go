@@ -156,6 +156,7 @@ func RunE() error {
 	}
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
+	orchClient := pb.NewOrchestratorClient(conn) // For Ask endpoint with citations
 	timeout := config.ClientTimeout()
 
 	var embSvc llmservice.Service // lazy init on first use
@@ -308,14 +309,21 @@ func RunE() error {
 					prompt = hist + "\n" + prompt
 				}
 			}
-			gReq := &pb.GenerateRequest{
-				Prompt:      prompt,
-				MaxTokens:   int32(req.MaxTokens),
-				Temperature: req.Temperature,
-				Role:        role,
+
+			// Use Ask instead of Generate to get citations from web research
+			askReq := &pb.QueryRequest{
+				QueryText: prompt,
+				TopK:      10, // reasonable default for context retrieval
 			}
 
 			if req.Stream {
+				// For streaming, fall back to Generate (no citation support yet)
+				gReq := &pb.GenerateRequest{
+					Prompt:      prompt,
+					MaxTokens:   int32(req.MaxTokens),
+					Temperature: req.Temperature,
+					Role:        role,
+				}
 				c, cancel := context.WithTimeout(reqCtx, timeout)
 				defer cancel()
 				stream, err := client.GenerateStream(c, gReq)
@@ -361,20 +369,28 @@ func RunE() error {
 
 			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
-			res, err := client.Generate(c, gReq)
+			res, err := orchClient.Ask(c, askReq)
 			if err != nil {
 				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 				return
 			}
+
+			// Extract citations from RetrievedDocs metadata
+			sources := extractCitations(res.GetRetrievedDocs())
+
 			reply := map[string]any{
 				"choices": []map[string]any{{
-					"message":       map[string]string{"role": "assistant", "content": res.GetOutputText()},
+					"message":       map[string]string{"role": "assistant", "content": res.GetAnswerText()},
 					"finish_reason": "stop",
 					"index":         0,
 				}},
 			}
+			// Add sources if citations found
+			if len(sources) > 0 {
+				reply["sources"] = sources
+			}
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, res.GetOutputText())
+				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, res.GetAnswerText())
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
@@ -625,6 +641,62 @@ func persistChatTurn(ctx context.Context, rdb *redis.Client, convID, user, assis
 	pipe.LTrim(c, key, -int64(max), -1)
 	pipe.Expire(c, key, time.Duration(ttl)*time.Second)
 	_, _ = pipe.Exec(c)
+}
+
+// extractCitations parses Document metadata to extract web research citations
+// Returns array of source objects with url, title, provider, score
+func extractCitations(docs []*pb.Document) []map[string]any {
+	if len(docs) == 0 {
+		return nil
+	}
+	
+	sources := make([]map[string]any, 0, len(docs))
+	
+	for _, doc := range docs {
+		metadata := doc.GetMetadata()
+		if metadata == "" {
+			continue
+		}
+		
+		// Parse JSON metadata
+		var meta map[string]any
+		if err := json.Unmarshal([]byte(metadata), &meta); err != nil {
+			continue
+		}
+		
+		// Extract citation fields
+		source := make(map[string]any)
+		hasData := false
+		
+		if url, ok := meta["url"].(string); ok && url != "" {
+			source["url"] = url
+			hasData = true
+		}
+		if title, ok := meta["title"].(string); ok && title != "" {
+			source["title"] = title
+			hasData = true
+		}
+		if provider, ok := meta["provider"].(string); ok && provider != "" {
+			source["provider"] = provider
+			hasData = true
+		}
+		if score, ok := meta["score"].(float64); ok {
+			source["score"] = score
+			hasData = true
+		}
+		
+		// Only add if we found at least one citation field
+		if hasData {
+			source["doc_id"] = doc.GetDocId()
+			source["type"] = "context" // Default, could be "web" if provider set
+			if _, hasProvider := source["provider"]; hasProvider {
+				source["type"] = "web"
+			}
+			sources = append(sources, source)
+		}
+	}
+	
+	return sources
 }
 
 func main() {
