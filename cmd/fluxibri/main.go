@@ -1674,7 +1674,7 @@ func runSelfCheck() error {
 	var redOK, retrOK, orchOK bool
 	fmt.Println("▶ Self-Check: Step 1/3 — Redis PING")
 	rdb := redis.NewClient(&redis.Options{Addr: config.RedisAddr(), Password: config.RedisPassword(), PoolSize: config.RedisPoolSize(), PoolTimeout: config.RedisPoolTimeout()})
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
 	defer cancel()
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		return fmt.Errorf("✖ redis ping: %w", err)
@@ -1695,16 +1695,18 @@ func runSelfCheck() error {
 	fmt.Println("• Using retriever address:", retrAddr)
 
 	// Get appropriate TLS credentials (auto-detects from env/config)
-	// For self-check, we use skip-verify since certificate names may not match
+	// For self-check, use skip-verify from config (defaults to false)
 	oldSkipVerify := viper.GetString("GRPC_SKIP_VERIFY")
-	viper.Set("GRPC_SKIP_VERIFY", "1")
+	if config.HealthCheckSkipTLSVerify() {
+		viper.Set("GRPC_SKIP_VERIFY", "1")
+	}
 	retrCreds, err := grpcutil.ClientTransportCredentials(retrAddr)
 	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerify)
 	if err != nil {
 		return fmt.Errorf("✖ retriever TLS credentials: %w", err)
 	} // Retry logic for retriever health - gRPC server may take time to initialize
-	maxRetriesRetriever := 5
-	retryDelayRetriever := 3 * time.Second
+	maxRetriesRetriever := config.HealthCheckMaxRetries()
+	retryDelayRetriever := config.HealthCheckRetryDelay()
 	var lastErrRetriever error
 
 	for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
@@ -1717,7 +1719,7 @@ func runSelfCheck() error {
 				_ = rc.Close()
 			}()
 			h := healthpb.NewHealthClient(rc)
-			hc, cancelH := context.WithTimeout(context.Background(), 5*time.Second)
+			hc, cancelH := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
 			resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
 			cancelH()
 			if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
@@ -1755,9 +1757,11 @@ func runSelfCheck() error {
 	fmt.Println("• Using orchestrator address:", orchAddr)
 
 	// Get appropriate TLS credentials (auto-detects from env/config)
-	// For self-check, we use skip-verify since certificate names may not match
+	// For self-check, use skip-verify from config (defaults to false)
 	oldSkipVerifyOrch := viper.GetString("GRPC_SKIP_VERIFY")
-	viper.Set("GRPC_SKIP_VERIFY", "1")
+	if config.HealthCheckSkipTLSVerify() {
+		viper.Set("GRPC_SKIP_VERIFY", "1")
+	}
 	orchCreds, err := grpcutil.ClientTransportCredentials(orchAddr)
 	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerifyOrch)
 	if err != nil {
@@ -1765,8 +1769,8 @@ func runSelfCheck() error {
 	}
 
 	// Retry logic for orchestrator ping - it may take time to start up
-	maxRetries := 10
-	retryDelay := 2 * time.Second
+	maxRetries := config.HealthCheckMaxRetries()
+	retryDelay := config.HealthCheckRetryDelay()
 	var lastErr error
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
@@ -1779,7 +1783,7 @@ func runSelfCheck() error {
 				_ = oc.Close()
 			}()
 			cl := pb.NewLLMServiceClient(oc)
-			pc, cancelP := context.WithTimeout(context.Background(), 5*time.Second)
+			pc, cancelP := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
 			_, err = cl.Ping(pc, &pb.PingRequest{})
 			cancelP()
 			if err != nil {

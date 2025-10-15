@@ -377,6 +377,31 @@ func (ca *ConfigAccessors) GetBackendByName(name string) *BackendConfig {
 	return nil
 }
 
+// Health check configuration accessors
+func (ca *ConfigAccessors) HealthCheckMaxRetries() int {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.HealthCheck.MaxRetries
+}
+
+func (ca *ConfigAccessors) HealthCheckRetryDelay() time.Duration {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.HealthCheck.RetryDelay
+}
+
+func (ca *ConfigAccessors) HealthCheckTimeout() time.Duration {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.HealthCheck.Timeout
+}
+
+func (ca *ConfigAccessors) HealthCheckSkipTLSVerify() bool {
+	ca.mu.RLock()
+	defer ca.mu.RUnlock()
+	return ca.cfg.HealthCheck.SkipTLSVerify
+}
+
 // LastLoadTime returns when the configuration was last loaded
 func (ca *ConfigAccessors) LastLoadTime() time.Time {
 	ca.mu.RLock()

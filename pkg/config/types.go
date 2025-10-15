@@ -20,6 +20,7 @@ type FluxibriConfig struct {
 	Backends    []BackendConfig   `mapstructure:"backends"`
 	Features    FeatureConfig     `mapstructure:"features"`
 	Build       BuildConfig       `mapstructure:"build"`
+	HealthCheck HealthCheckConfig `mapstructure:"healthcheck"`
 }
 
 // CoreConfig contains fundamental application settings
@@ -77,6 +78,14 @@ type TimeoutConfig struct {
 	Micro   time.Duration `mapstructure:"micro" env:"JOB_TIMEOUT_MICRO"`
 	Small   time.Duration `mapstructure:"small" env:"JOB_TIMEOUT_SMALL"`
 	Big     time.Duration `mapstructure:"big" env:"JOB_TIMEOUT_BIG"`
+}
+
+// HealthCheckConfig contains health check retry and timeout settings
+type HealthCheckConfig struct {
+	MaxRetries    int           `mapstructure:"max_retries" validate:"min=1" env:"HEALTH_CHECK_MAX_RETRIES" env-default:"5"`
+	RetryDelay    time.Duration `mapstructure:"retry_delay" env:"HEALTH_CHECK_RETRY_DELAY" env-default:"3s"`
+	Timeout       time.Duration `mapstructure:"timeout" env:"HEALTH_CHECK_TIMEOUT" env-default:"5s"`
+	SkipTLSVerify bool          `mapstructure:"skip_tls_verify" env:"GRPC_SKIP_VERIFY"`
 }
 
 // ModelConfig contains model-related configuration

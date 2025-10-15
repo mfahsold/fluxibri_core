@@ -438,6 +438,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				LayerEnd:   advice.LayerEnd,
 				Gain:       advice.Gain,
 				Vector:     advice.Vector,
+				Payload:    llmservice.NewDenseSteeringPayload(advice.Vector),
 			}
 			if err := svc.ApplySteering(steerCfg); err != nil {
 				logging.Logger.Sugar().Warnw("[WORKER_STEERING_FAILED] Failed to apply steering vector",

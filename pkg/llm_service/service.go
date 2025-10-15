@@ -41,6 +41,53 @@ type SteeringConfig struct {
 	LayerEnd   int
 	Gain       float32
 	Vector     []float32
+	Payload    SteeringPayload
+}
+
+// SteeringPayload abstracts over steering vector storage so backends can work
+// with either dense vectors or sparse feature representations without branching
+// on implementation detail at call sites.
+type SteeringPayload interface {
+	// DenseVector returns the steering vector as a dense slice. Implementations
+	// must guarantee the returned slice remains valid for the lifetime of the
+	// payload or until the next call to DenseVector.
+	DenseVector() []float32
+}
+
+// DenseSteeringPayload wraps a plain []float32 steering vector so call sites
+// can rely on the SteeringPayload abstraction. This keeps existing loaders and
+// caches working while paving the way for sparse autoencoder features.
+type DenseSteeringPayload struct {
+	vec []float32
+}
+
+// NewDenseSteeringPayload returns a SteeringPayload backed by the provided
+// slice without copying it. Callers should clone the slice themselves when
+// they require ownership.
+func NewDenseSteeringPayload(vec []float32) SteeringPayload {
+	return &DenseSteeringPayload{vec: vec}
+}
+
+// DenseVector implements SteeringPayload.
+func (p *DenseSteeringPayload) DenseVector() []float32 {
+	return p.vec
+}
+
+// payload resolves the steering payload for this config. It falls back to the
+// legacy Vector field to preserve backwards compatibility when callers have
+// not been updated to provide Payload explicitly.
+func (cfg *SteeringConfig) payload() (SteeringPayload, error) {
+	if cfg == nil {
+		return nil, fmt.Errorf("steering config is nil")
+	}
+	if cfg.Payload != nil {
+		return cfg.Payload, nil
+	}
+	if len(cfg.Vector) == 0 {
+		return nil, fmt.Errorf("steering config is missing vector payload")
+	}
+	cfg.Payload = &DenseSteeringPayload{vec: cfg.Vector}
+	return cfg.Payload, nil
 }
 
 // Service defines the interface for all LLM backends.

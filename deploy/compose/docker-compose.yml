@@ -39,9 +39,6 @@ services:
       # Embedding service endpoint for evidence gating
       EMBED_GRPC_ADDR: "embed_server:8125"
       EMBED_INSECURE: "1"
-      # TLS configuration (use insecure for local dev)
-      GRPC_INSECURE: "1"
-      WORKER_INSECURE: "1"
     depends_on:
       redis:
         condition: service_healthy
@@ -83,7 +80,6 @@ services:
   worker_micro:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
-    command: ["/usr/local/bin/worker_micro", "--insecure"]
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
@@ -114,7 +110,6 @@ services:
   worker_small:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
-    command: ["/usr/local/bin/worker_small", "--insecure"]
     environment:
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
@@ -152,6 +147,10 @@ services:
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
+      # Disable TLS for development (override .env.local settings)
+      GRPC_CERT_FILE: ""
+      GRPC_KEY_FILE: ""
+      GRPC_CA_FILE: ""
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
@@ -160,9 +159,6 @@ services:
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Mistral 7B: High quality for complex reasoning tasks
       BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
-      # TLS configuration (use insecure for local dev)
-      GRPC_INSECURE: "1"
-      WORKER_INSECURE: "1"
     depends_on:
       redis:
         condition: service_healthy
@@ -184,8 +180,6 @@ services:
       EMBED_GRPC_ADDR: "embed_server:8125"
       EMBED_INSECURE: "1"
       WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
-      # TLS configuration (use insecure for local dev)
-      GRPC_INSECURE: "1"
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     depends_on:
@@ -207,8 +201,6 @@ services:
       retriever:
         condition: service_started
     environment:
-      # TLS configuration (use insecure for local dev)
-      GRPC_INSECURE: "1"
       TLS_CERT: /app/certs/latentreasoner.crt
       TLS_KEY: /app/certs/latentreasoner.key
     volumes:
