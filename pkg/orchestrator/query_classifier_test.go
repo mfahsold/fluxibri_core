@@ -442,6 +442,9 @@ func TestSamplingParameterSelection(t *testing.T) {
 		if params.RepeatPenalty != 1.0 {
 			t.Errorf("Math should disable repeat penalty, got %.2f", params.RepeatPenalty)
 		}
+		if params.MaxTokens != QueryTypeMath.GetMaxTokens() {
+			t.Errorf("Math sampling should propagate max tokens, got %d want %d", params.MaxTokens, QueryTypeMath.GetMaxTokens())
+		}
 	})
 
 	// Factual: Low Temperature, High Min-P (Precision)
@@ -463,6 +466,9 @@ func TestSamplingParameterSelection(t *testing.T) {
 		if params.FrequencyPenalty <= 0.0 {
 			t.Errorf("Factual should use frequency penalty for conciseness, got %.2f", params.FrequencyPenalty)
 		}
+		if params.MaxTokens != QueryTypeFactual.GetMaxTokens() {
+			t.Errorf("Factual sampling should propagate max tokens, got %d want %d", params.MaxTokens, QueryTypeFactual.GetMaxTokens())
+		}
 	})
 
 	// Reasoning: Higher Temperature, Low Min-P (Exploration)
@@ -477,6 +483,9 @@ func TestSamplingParameterSelection(t *testing.T) {
 		}
 		if params.PresencePenalty <= 0.0 {
 			t.Errorf("Reasoning should use presence penalty for diversity, got %.2f", params.PresencePenalty)
+		}
+		if params.MaxTokens != QueryTypeReasoning.GetMaxTokens() {
+			t.Errorf("Reasoning sampling should propagate max tokens, got %d want %d", params.MaxTokens, QueryTypeReasoning.GetMaxTokens())
 		}
 	})
 
@@ -495,6 +504,9 @@ func TestSamplingParameterSelection(t *testing.T) {
 		}
 		if params.FrequencyPenalty != 0.0 {
 			t.Errorf("Creative should disable frequency penalty (repetition OK), got %.2f", params.FrequencyPenalty)
+		}
+		if params.MaxTokens != QueryTypeCreative.GetMaxTokens() {
+			t.Errorf("Creative sampling should propagate max tokens, got %d want %d", params.MaxTokens, QueryTypeCreative.GetMaxTokens())
 		}
 	})
 }

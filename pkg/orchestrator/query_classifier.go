@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 )
 
 // QueryType represents the classification of a user query for task-specific optimization.
@@ -165,6 +166,7 @@ type SamplingParams struct {
 	RepeatPenalty    float32 // Repetition penalty (1.0 = disabled, 1.1-1.3 recommended)
 	FrequencyPenalty float32 // Frequency penalty (0.0 = disabled, 0.1-0.5 for conciseness)
 	PresencePenalty  float32 // Presence penalty (0.0 = disabled, 0.1-0.5 for diversity)
+	MaxTokens        int     // Maximum tokens permitted for this generation
 }
 
 // GetOptimalSampling returns research-backed sampling parameters for this query type.
@@ -211,6 +213,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.0, // Disabled
 			FrequencyPenalty: 0.0, // Disabled
 			PresencePenalty:  0.0, // Disabled
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeFactual:
 		return SamplingParams{
@@ -221,6 +224,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.1, // Mild repetition penalty
 			FrequencyPenalty: 0.2, // Encourage concise answers
 			PresencePenalty:  0.0, // Not needed for factual
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeDefinition:
 		return SamplingParams{
@@ -231,6 +235,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.15, // Moderate repetition penalty
 			FrequencyPenalty: 0.15, // Slight conciseness encouragement
 			PresencePenalty:  0.1,  // Slight diversity encouragement
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeReasoning:
 		return SamplingParams{
@@ -241,6 +246,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.2,  // Stronger repetition penalty
 			FrequencyPenalty: 0.1,  // Mild conciseness
 			PresencePenalty:  0.15, // Encourage new reasoning topics
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeCreative:
 		return SamplingParams{
@@ -251,6 +257,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.1,  // Mild penalty (repetition OK in creative)
 			FrequencyPenalty: 0.0,  // Disabled (repetition OK)
 			PresencePenalty:  0.3,  // Strong diversity encouragement
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	default:
 		// Balanced defaults for unknown query types
@@ -262,6 +269,7 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.15,
 			FrequencyPenalty: 0.1,
 			PresencePenalty:  0.1,
+			MaxTokens:        qt.GetMaxTokens(),
 		}
 	}
 }
@@ -531,6 +539,19 @@ func ClassifyQuery(query string) QueryType {
 		"length", queryLen,
 	)
 	return QueryTypeReasoning
+}
+
+func (sp SamplingParams) toProto() *latentpb.SamplingParams {
+	return &latentpb.SamplingParams{
+		Temperature:      sp.Temperature,
+		MaxTokens:        int32(sp.MaxTokens),
+		MinP:             sp.MinP,
+		FrequencyPenalty: sp.FrequencyPenalty,
+		PresencePenalty:  sp.PresencePenalty,
+		RepeatPenalty:    sp.RepeatPenalty,
+		TopK:             int32(sp.TopK),
+		TopP:             sp.TopP,
+	}
 }
 
 // ShouldUseCoT determines whether Chain-of-Thought prompting should be applied.

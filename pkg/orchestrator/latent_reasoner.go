@@ -178,8 +178,8 @@ func NewReasoner(hiddenSize, maxLayers int) *Reasoner {
 	return r
 }
 
-// Advise generates steering advice based on query context
-func (r *Reasoner) Advise(queryText string, topK int) (LatentAdvice, error) {
+// Advise generates steering advice based on query context and task type
+func (r *Reasoner) Advise(queryText string, topK int, queryType QueryType) (LatentAdvice, error) {
 	if !r.isEnabled {
 		return LatentAdvice{Gain: 0.0}, nil
 	}
@@ -187,6 +187,32 @@ func (r *Reasoner) Advise(queryText string, topK int) (LatentAdvice, error) {
 	// Analyze query characteristics
 	features := r.featurize(queryText, topK)
 	advice := r.generateAdvice(queryText, topK, features)
+	advice.Reason = advice.Reason + "_" + queryType.String()
+
+	switch queryType {
+	case QueryTypeMath:
+		advice.Gain = float32(math.Max(float64(r.defaultGain*0.4), 0.02))
+		advice.LayerStart = r.maxLayers * 3 / 4
+		advice.LayerEnd = r.maxLayers - 1
+		advice.Confidence *= 0.9
+	case QueryTypeFactual:
+		advice.Gain = float32(math.Max(float64(r.defaultGain*0.6), 0.03))
+		advice.LayerStart = r.maxLayers * 2 / 3
+		advice.LayerEnd = r.maxLayers - 1
+	case QueryTypeDefinition:
+		advice.Gain = float32(math.Min(float64(r.defaultGain*1.2), 0.4))
+		advice.LayerStart = r.maxLayers / 2
+		advice.LayerEnd = r.maxLayers - 1
+	case QueryTypeReasoning:
+		advice.Gain = float32(math.Min(float64(r.defaultGain*1.6), 0.6))
+		advice.LayerStart = r.maxLayers / 4
+		advice.LayerEnd = r.maxLayers - 1
+		advice.Confidence = float32(math.Min(float64(advice.Confidence*1.1), 0.95))
+	case QueryTypeCreative:
+		advice.Gain = float32(math.Min(float64(r.defaultGain*1.1), 0.45))
+		advice.LayerStart = r.maxLayers / 2
+		advice.LayerEnd = r.maxLayers - 1
+	}
 
 	// Store current advice for external access
 	r.currentAdvice = &advice

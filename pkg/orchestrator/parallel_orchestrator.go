@@ -19,17 +19,20 @@ import (
 
 // ParallelTask represents a sub-task that can be executed concurrently
 type ParallelTask struct {
-	ID          string
-	Type        string // "warp_retrieval", "web_research", "latent_reasoning", "sub_query"
-	Query       string
-	TopK        int
-	Mode        string // For latent reasoning
-	DependsOn   []string
-	Result      interface{}
-	Error       error
-	Duration    time.Duration
-	StartTime   time.Time
-	CompletedAt time.Time
+	ID           string
+	Type         string // "warp_retrieval", "web_research", "latent_reasoning", "sub_query"
+	Query        string
+	TopK         int
+	Mode         string // For latent reasoning
+	QueryType    QueryType
+	Sampling     SamplingParams
+	SystemSuffix string
+	DependsOn    []string
+	Result       interface{}
+	Error        error
+	Duration     time.Duration
+	StartTime    time.Time
+	CompletedAt  time.Time
 }
 
 // ParallelOrchestrationResult combines results from parallel execution
@@ -192,11 +195,16 @@ func (s *Server) executeParallelOrchestration(ctx context.Context, query string,
 
 	// Task 3-N: Latent reasoning for each sub-question
 	for i, subQ := range subQuestions {
+		subQT := ClassifyQuery(subQ)
+		subSampling := subQT.GetOptimalSampling()
 		tasks = append(tasks, &ParallelTask{
-			ID:    fmt.Sprintf("latent_sub_%d", i),
-			Type:  "latent_reasoning",
-			Query: subQ,
-			Mode:  "auto",
+			ID:           fmt.Sprintf("latent_sub_%d", i),
+			Type:         "latent_reasoning",
+			Query:        subQ,
+			Mode:         "auto",
+			QueryType:    subQT,
+			Sampling:     subSampling,
+			SystemSuffix: subQT.GetSystemPromptSuffix(),
 		})
 	}
 
@@ -285,7 +293,7 @@ func (s *Server) executeTasksInParallel(ctx context.Context, tasks []*ParallelTa
 				}
 
 			case "latent_reasoning":
-				reply, err := s.executeLatentReasoning(ctx, t.Query, jobID, t.Mode, latentEmbeds)
+				reply, err := s.executeLatentReasoning(ctx, t.Query, jobID, t.Mode, latentEmbeds, t.QueryType, t.SystemSuffix, t.Sampling)
 				t.Error = err
 				if err == nil {
 					t.Result = reply
@@ -376,18 +384,25 @@ func (s *Server) executeWebResearch(ctx context.Context, query string, topK int)
 	return &pack, err
 }
 
-func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskID string, mode string, embeds []float32) (*latentpb.LatentReply, error) {
+func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskID string, mode string, embeds []float32, qt QueryType, systemSuffix string, sampling SamplingParams) (*latentpb.LatentReply, error) {
 	if s.LatentReasoner == nil {
 		return nil, fmt.Errorf("latent reasoner not available")
 	}
 
+	if sampling.MaxTokens == 0 {
+		sampling.MaxTokens = qt.GetMaxTokens()
+	}
+
 	latentReq := &latentpb.LatentRequest{
-		SessionId: taskID,
-		TaskId:    taskID,
-		Text:      query,
-		Embeds:    embeds,
-		MaxSteps:  10,
-		Mode:      mode,
+		SessionId:          taskID,
+		TaskId:             taskID,
+		Text:               query,
+		Embeds:             embeds,
+		MaxSteps:           10,
+		Mode:               mode,
+		QueryType:          qt.String(),
+		SystemPromptSuffix: systemSuffix,
+		SamplingParams:     sampling.toProto(),
 	}
 
 	latentCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
