@@ -2,7 +2,7 @@
 title: "Single Node Quick Setup"
 summary: "Get Fluxibri running on a single machine - step-by-step setup"
 importance: 9
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Single Node Quick Setup
@@ -58,7 +58,7 @@ cd ~/fluxibri
 fluxibri download-models
 
 # Or manually trigger the setup script
-./scripts/bootstrap/quickstart.sh
+./scripts/quickstart.sh
 ```
 
 ## Step 2: Environment Configuration

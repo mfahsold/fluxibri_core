@@ -1,7 +1,7 @@
 ---
 title: "TUI Stack Management"
 summary: Integrated stack control directly in the Fluxibri TUI for one-stop management
-updated: 2025-10-05
+updated: 2025-10-15
 ---
 
 # TUI Stack Management
@@ -18,7 +18,7 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
 # 2. Run quickstart (installs prerequisites, builds everything)
-./scripts/bootstrap/quickstart.sh
+./scripts/quickstart.sh
 
 # 3. Launch TUI
 ./fluxibri up

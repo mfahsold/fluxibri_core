@@ -2,7 +2,7 @@
 title: "Deployment Setup Architecture"
 summary: "System architecture and deployment patterns for Fluxibri"
 importance: 9
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Deployment Setup Architecture
@@ -77,7 +77,7 @@ Fluxibri's deployment architecture supports flexible, scalable AI inference depl
 │  └─────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────┘
 
-Setup: ./scripts/bootstrap/quickstart.sh
+Setup: ./scripts/quickstart.sh
 Access: ./fluxibri dev-up
 ```
 
@@ -114,30 +114,7 @@ Access: ./fluxibri dev-up
 Setup: ./fluxibri up --preflight
 ```
 
-### Enterprise Multi-Zone
-```
-┌─────────────────────────────────────────────────┐
-│         Enterprise Multi-Zone                   │
-├─────────────────────────────────────────────────┤
-│ Zone 1 (US-West)    Zone 2 (US-East)            │
-├─────────────────────┬───────────────────────────┤
-│ ┌─────────────┐	  │ ┌─────────────┐           │
-│ │ Coordinator │	  │ │ Coordinator │           │
-│ │  (Primary)  │	  │ │  (Replica)  │           │
-│ └─────────────┘	  │ └─────────────┘           │
-│         │           │         │                 │
-│ ┌───────┼───────┐   │ ┌───────┼───────┐         │
-│ │ Workers (N)   │   │ │ Workers (N)   │         │
-│ └───────────────┘   │ └───────────────┘         │
-├─────────────────────┼───────────────────────────┤
-│      Shared Data Services Across Zones          │
-├─────────────────────────────────────────────────┤
-│    ┌──────────────────────────────────┐         │
-│    │      Global Load Balancing       │         │
-│    │      (Cloudflare/GCP/Azure)      │         │
-│    └──────────────────────────────────┘         │
-└─────────────────────────────────────────────────┘
-```
+
 
 ## 🔧 Infrastructure Components
 
@@ -198,24 +175,6 @@ orchestrator:
   cost_optimization: enabled
 ```
 
-### Geographic Distribution
-```yaml
-zones:
-  - name: us-west-1
-    priority: primary
-    capacity: 70%
-    backend_preference: vllm
-
-  - name: us-east-1
-    priority: secondary
-    capacity: 30%
-    backend_preference: llama.cpp
-
-  - name: eu-central-1
-    priority: backup
-    capacity: 0%  # Auto-scale on demand
-    backend_preference: mixed
-```
 
 ## 🚨 Fault Tolerance & Recovery
 

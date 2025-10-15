@@ -111,7 +111,7 @@ func DefaultTimeoutConfig() *TimeoutConfig {
 func calculateTimeout(expectedTokens int, tokensPerSecond float64, safetyMargin float64, coldStartSec int) time.Duration {
 	baseSeconds := float64(expectedTokens) / tokensPerSecond
 	marginSeconds := baseSeconds * safetyMargin
-	totalSeconds := baseSeconds + marginSeconds + float64(coldStartSec)
+	totalSeconds := baseSeconds + marginSeconds
 	return time.Duration(totalSeconds) * time.Second
 }
 

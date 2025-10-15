@@ -9,7 +9,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,12 +16,15 @@ import (
 	"strings"
 	"testing"
 
-	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
+
+func writeStub(path, content string) error {
+	return os.WriteFile(path, []byte(content), 0o755)
+}
 
 // Test that runDevStack invokes setup_llama_cpp.sh when rebuildBinding is requested.
 func TestRunDevStackRebuildBinding(t *testing.T) {
@@ -60,7 +62,7 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
-	require.NoError(t, runDevStack(false, true, false, false, false, true))
+	require.NoError(t, runDevStack(false, true, false, false, true))
 
 	data, err := os.ReadFile(bashLog)
 	if err != nil {
@@ -111,7 +113,7 @@ func TestRunDevStackSkipModelSetup(t *testing.T) {
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
-	require.NoError(t, runDevStack(false, true, false, false, false, false))
+	require.NoError(t, runDevStack(false, true, false, false, false))
 
 	data, err := os.ReadFile(bashLog)
 	if err != nil {
@@ -167,7 +169,7 @@ func TestRunDevStackProbeOffline(t *testing.T) {
 	})}
 	defer func() { http.DefaultClient = oldClient }()
 
-	require.NoError(t, runDevStack(false, true, false, false, false, false))
+	require.NoError(t, runDevStack(false, true, false, false, false))
 }
 
 func TestRunDevStackProbeError(t *testing.T) {
@@ -209,7 +211,7 @@ func TestRunDevStackProbeError(t *testing.T) {
 	})}
 	defer func() { http.DefaultClient = oldClient }()
 
-	err := runDevStack(false, true, false, false, false, false)
+	err := runDevStack(false, true, false, false, false)
 	if err == nil {
 		t.Fatalf("expected error")
 	}
@@ -266,7 +268,7 @@ func TestRunDevStackModelCache(t *testing.T) {
 	defer os.Unsetenv("MODEL_CACHE_SERVER")
 	defer os.Unsetenv("MODEL_CACHE")
 
-	require.NoError(t, runDevStack(false, true, false, false, false, false))
+	require.NoError(t, runDevStack(false, true, false, false, false))
 
 	data, err := os.ReadFile(bashLog)
 	if err != nil {
