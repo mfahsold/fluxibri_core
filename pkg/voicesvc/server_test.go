@@ -75,7 +75,7 @@ func TestVoiceService_HealthAndTranscribe(t *testing.T) {
 			SampleRateHz: 16000,
 			Channels:     1,
 		},
-		HintLanguage: "en",
+		LanguageHint: "en",
 	})
 	if err != nil {
 		t.Fatalf("transcribe: %v", err)

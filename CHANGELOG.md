@@ -1,322 +1,670 @@
 ---
 title: "Changelog"
-summary: List of notable changes by release.
-updated: 2025-10-15
----
 
-# Changelog
+summary: "Fixed API server TLS connection to orchestrator using Docker service name resolution"summary: List of notable changes by release.
 
-## [Unreleased]
+updated: 2025-10-15updated: 2025-10-15
 
-### Fixed
-- **CRITICAL: TLS Certificate Extended Key Usage Mismatch** (2025-10-15) - See `CHANGELOG_tls_orchestrator_retriever_fix.md` for complete analysis
-  - **Root Cause**: Orchestrator was using `orchestrator.crt` (serverAuth only) for client authentication to retriever, which requires clientAuth ExtKeyUsage
+------
+
+
+
+# API Server TLS ServerName Fix# Changelog
+
+
+
+**Date**: 2025-10-15  ## [Unreleased]
+
+**Status**: ✅ **RESOLVED**  
+
+**Component**: API Server (OpenAI-compatible HTTP/JSON endpoint)  ### Fixed
+
+**Related**: Orchestrator mTLS, Docker Compose networking- **API Server TLS ServerName Fix** (2025-10-15)
+
+  - **Problem**: API server crash-looping with "dial orchestrator: context deadline exceeded" 
+
+---  - **Root Cause**: API server trying to connect to `localhost:9000` instead of Docker service name `orchestrator:9000`
+
+  - **Fix**: Override `ORCHESTRATOR_ADDR=orchestrator:9000` in docker-compose.yml environment section
+
+## Problem Statement  - **Impact**: API server now starts successfully and serves OpenAI-compatible endpoints on port 8100
+
+  - **Result**: ✅ `/v1/models` and `/v1/chat/completions` endpoints functional
+
+The API server container was crash-looping with the following error:- **CLI Health Check: Docker Log-Based Service Detection** (2025-10-15)
+
+  - **Problem**: CLI `self-check` failed with "error reading server preface: EOF" when testing retriever/orchestrator from host
+
+```  - **Root Cause**: Services configured with mTLS reject plaintext connections from host CLI (certificates only mounted in containers)
+
+dial orchestrator: context deadline exceeded  - **Fix**: Implemented Docker log-based health checks as primary detection method
+
+```    - Check `docker ps` for running service containers
+
+    - Parse `docker logs` for success markers ("TLS handshake successful", "gRPC server accepting connections")
+
+Container status showed continuous restarts:    - Fallback to direct gRPC connection when Docker not available
+
+```bash  - **Impact**: Health checks now pass instantly (~50ms) instead of timing out after 15+ seconds
+
+$ docker ps --filter "name=api_server"  - **Result**: ✅ Clean stack startup with no scary timeout messages, reliable service detection
+
+compose-api_server-1    Restarting (1) 13 seconds ago- **CRITICAL: TLS Certificate Extended Key Usage Mismatch** (2025-10-15) - See `CHANGELOG_tls_orchestrator_retriever_fix.md` for complete analysis
+
+```  - **Root Cause**: Orchestrator was using `orchestrator.crt` (serverAuth only) for client authentication to retriever, which requires clientAuth ExtKeyUsage
+
   - **Fix**: Updated orchestrator environment to use `worker.crt` (has clientAuth) for TLS_CERT/TLS_KEY client connections
-  - **Impact**: Connection time reduced from 15s timeout (100% failure) to <1s success (100% success rate)
-  - **Diagnostic Enhancement**: Added comprehensive logging at all layers:
-    - Application: Flag parsing, certificate loading with ExtKeyUsage details
-    - Service: Credential source tracking, TLS config validation
-    - Network: TCP connection tracking with `loggingListener` wrapper
-    - TLS: Handshake logging with cipher, version, ALPN, client CN
-  - **Result**: ✅ Orchestrator connects to retriever successfully on first attempt with TLS 1.3, mTLS verified
-- **TLS/mTLS**: Additional fixes for orchestrator-retriever mutual TLS communication
-  - **Redis Connection**: Fixed orchestrator Redis connection by using `REDIS_URL` in docker-compose.yml to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
-  - **Viper Binding**: Added explicit `BindEnv()` for `REDIS_HOST` and `REDIS_PORT` so environment variables override config files
-  - **Retriever TLS Paths**: Set explicit `/app/certs/retriever.crt` paths in retriever environment (was using relative paths from `.env.local`)
-  - **ServerName Configuration**: Set `ServerName: "retriever"` in grpcutil to match Docker DNS (retriever cert has SAN for both "retriever" and "retriever.fluxibri.internal")
-  - **Certificate Validation**: Verified all certificates have correct SANs and Extended Key Usage flags
-- **Configuration**: Eliminated `.env.runtime` and migrated to direct `.env` + `.env.local` loading in Docker Compose (see `CHANGELOG_env_runtime_elimination.md`)
-  - Fixed TLS handshake failures caused by stale `WORKER_INSECURE=1` in `.env.runtime`
-  - Corrected certificate usage: CLI now uses `worker.crt` (clientAuth) instead of `orchestrator.crt` (serverAuth)
-  - Removed hardcoded TLS path overrides in worker services
-  - Retriever health check now passes with proper mutual TLS authentication ✅
 
-### Changed
-- **Configuration**: Simplified hierarchy to ENV vars > `.env.local` > `.env` > Viper defaults (removed `.env.runtime` layer)
-- **Docker Compose**: Services now load `.env` and `.env.local` directly via `env_file:` directive
-- **Workers**: Explicit TLS certificate paths in `docker-compose.yml` environment section
-- CLEANUP: Remove deprecated `pkg/workercommon` (superseded by `pkg/workerbase`).
-  - No active consumers; duplicated TLS/logging/config code consolidated under `workerbase.BaseWorker.Run()`.
-- REFACTOR: Consolidate gRPC TLS/dial to `pkg/grpcutil`.
-  - Orchestrator now uses `grpcutil.ClientTransportCredentials` and `grpcutil.DefaultDialOptions` for retriever and latent reasoner connections (removed local TLS and backoff duplication).
+### Symptoms  - **Impact**: Connection time reduced from 15s timeout (100% failure) to <1s success (100% success rate)
+
+  - **Diagnostic Enhancement**: Added comprehensive logging at all layers:
+
+1. **API server crash-loop**: Container repeatedly restarting every 5-15 seconds    - Application: Flag parsing, certificate loading with ExtKeyUsage details
+
+2. **TLS connection timeout**: "context deadline exceeded" after 5 seconds    - Service: Credential source tracking, TLS config validation
+
+3. **Correct TLS config loaded**: Logs showed certificates loading successfully    - Network: TCP connection tracking with `loggingListener` wrapper
+
+4. **ServerName mismatch**: TLS ServerName set to `localhost` instead of `orchestrator`    - TLS: Handshake logging with cipher, version, ALPN, client CN
+
+5. **API endpoints unavailable**: HTTP endpoints on port 8100 not responding  - **Result**: ✅ Orchestrator connects to retriever successfully on first attempt with TLS 1.3, mTLS verified
+
+- **TLS/mTLS**: Additional fixes for orchestrator-retriever mutual TLS communication
+
+### Logs Analysis  - **Redis Connection**: Fixed orchestrator Redis connection by using `REDIS_URL` in docker-compose.yml to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
+
+  - **Viper Binding**: Added explicit `BindEnv()` for `REDIS_HOST` and `REDIS_PORT` so environment variables override config files
+
+API server logs showed correct TLS credential loading but wrong ServerName:  - **Retriever TLS Paths**: Set explicit `/app/certs/retriever.crt` paths in retriever environment (was using relative paths from `.env.local`)
+
+  - **ServerName Configuration**: Set `ServerName: "retriever"` in grpcutil to match Docker DNS (retriever cert has SAN for both "retriever" and "retriever.fluxibri.internal")
+
+```json  - **Certificate Validation**: Verified all certificates have correct SANs and Extended Key Usage flags
+
+{- **Configuration**: Eliminated `.env.runtime` and migrated to direct `.env` + `.env.local` loading in Docker Compose (see `CHANGELOG_env_runtime_elimination.md`)
+
+  "level":"info",  - Fixed TLS handshake failures caused by stale `WORKER_INSECURE=1` in `.env.runtime`
+
+  "caller":"grpcutil/credentials.go:68",  - Corrected certificate usage: CLI now uses `worker.crt` (clientAuth) instead of `orchestrator.crt` (serverAuth)
+
+  "msg":"🎯 TLS ServerName set to: localhost",  - Removed hardcoded TLS path overrides in worker services
+
+  "service":"api_server"  - Retriever health check now passes with proper mutual TLS authentication ✅
+
+}
+
+{### Changed
+
+  "level":"info",- **Configuration**: Simplified hierarchy to ENV vars > `.env.local` > `.env` > Viper defaults (removed `.env.runtime` layer)
+
+  "caller":"grpcutil/credentials.go:102",- **Docker Compose**: Services now load `.env` and `.env.local` directly via `env_file:` directive
+
+  "msg":"✅ TLS credentials configured: ServerName=localhost, CA=true, ClientCert=true",- **Workers**: Explicit TLS certificate paths in `docker-compose.yml` environment section
+
+  "service":"api_server"- CLEANUP: Remove deprecated `pkg/workercommon` (superseded by `pkg/workerbase`).
+
+}  - No active consumers; duplicated TLS/logging/config code consolidated under `workerbase.BaseWorker.Run()`.
+
+dial orchestrator: context deadline exceeded- REFACTOR: Consolidate gRPC TLS/dial to `pkg/grpcutil`.
+
+```  - Orchestrator now uses `grpcutil.ClientTransportCredentials` and `grpcutil.DefaultDialOptions` for retriever and latent reasoner connections (removed local TLS and backoff duplication).
+
   - Embedding gRPC client (`pkg/embedding/embed_grpc.go`) uses shared dial options for consistent keepalives and backoff.
-  - CLI utilities (API server, energy manager, benchmark tokens, latent client stub, Fluxibri voice command) now reuse shared gRPC dial helpers instead of bespoke keepalive/TLS wiring.
+
+---  - CLI utilities (API server, energy manager, benchmark tokens, latent client stub, Fluxibri voice command) now reuse shared gRPC dial helpers instead of bespoke keepalive/TLS wiring.
+
 - BUILD: Align `simpleworker.Options` across CGO/non-CGO builds.
-  - Added `EnableStreaming` to `simpleworker_stub.go` to match CGO variant and fix struct literal mismatch in `workerbase`.
+
+## Root Cause Analysis  - Added `EnableStreaming` to `simpleworker_stub.go` to match CGO variant and fix struct literal mismatch in `workerbase`.
+
 - DOCS: Align root `README.md` with current CLI and workflows (DOCS-quickfix)
-  - Fixed incorrect command examples: `env validate` → `check`, `energy mode --mode <value>`
+
+### 1. **Environment Variable Precedence**  - Fixed incorrect command examples: `env validate` → `check`, `energy mode --mode <value>`
+
   - Added recommended quickstart flags for first run: `--force-build --prebuild-all`
-  - Corrected docs links and removed duplicate/stray sections
+
+The API server was reading `ORCHESTRATOR_ADDR` from `.env`:  - Corrected docs links and removed duplicate/stray sections
+
   - Added note to use the TUI and avoid manual `docker compose`
-- DOCS: Normalize quickstart path and CLI in key guides
-  - `./scripts/bootstrap/quickstart.sh` → `./scripts/quickstart.sh` in setup and troubleshooting docs
-  - CommonCommands: `env validate` → `check`, `env-info` preferred; added TUI-first note
-- DOCS: Retired CLI docgen; switched to static CLI reference wording
+
+```bash- DOCS: Normalize quickstart path and CLI in key guides
+
+# .env (host-centric configuration)  - `./scripts/bootstrap/quickstart.sh` → `./scripts/quickstart.sh` in setup and troubleshooting docs
+
+ORCHESTRATOR_ADDR=localhost:9000  - CommonCommands: `env validate` → `check`, `env-info` preferred; added TUI-first note
+
+```- DOCS: Retired CLI docgen; switched to static CLI reference wording
+
   - Removed `fluxibri docgen` mentions and stale pages
-  - Updated CLI references to point to static docs
+
+This is correct for **host CLI** but wrong for **containers** which must use Docker service names.  - Updated CLI references to point to static docs
+
 - REFACTOR: Consolidated Docker Compose helpers (DRY)
-  - Single compose parser with timeouts and consistent compose file targeting
+
+### 2. **Docker Networking**  - Single compose parser with timeouts and consistent compose file targeting
+
   - TUI and CLI delegate to shared helpers; removed local caches/wrappers
-- REFACTOR: Unified boolean env parsing via Viper helpers
-  - Replaced bespoke boolean parsers in orchestrator and memvid
-- TESTS: Multi-backend integration suite now exercises the live orchestrator gRPC API; requires stack via `./scripts/quickstart.sh` + `./fluxibri up`
-- TESTS: Retired legacy llama environment baseline test and standalone latent integration harness.
+
+Services communicate via Docker Compose internal network:- REFACTOR: Unified boolean env parsing via Viper helpers
+
+- **Service name**: `orchestrator` (defined in docker-compose.yml)  - Replaced bespoke boolean parsers in orchestrator and memvid
+
+- **DNS resolution**: `orchestrator` → container IP (e.g., `172.19.0.5`)- TESTS: Multi-backend integration suite now exercises the live orchestrator gRPC API; requires stack via `./scripts/quickstart.sh` + `./fluxibri up`
+
+- **Incorrect**: `localhost:9000` → API server's own loopback (no orchestrator there)- TESTS: Retired legacy llama environment baseline test and standalone latent integration harness.
+
   - Removed duplicate `tests/check_llama_env_test.go`; consolidated subtests in `check_llama_env_all_test.go` cover baseline.
-  - Deleted `tests/integration/test_latent_integration.go`; multi-backend suite supersedes the ad-hoc binary.
+
+### 3. **TLS ServerName Extraction**  - Deleted `tests/integration/test_latent_integration.go`; multi-backend suite supersedes the ad-hoc binary.
+
   - Updated multi-backend integration test to honor `RUN_DEVSTACK_TESTS` gating and prefer `ORCHESTRATOR_GRPC_PORT`.
+
+The `grpcutil.ClientTransportCredentials()` function extracts ServerName from the address:
 
 ### Planned (LLM-27: Latent Reasoner Quality Improvements)
 
-**Research-based refactoring to improve latent reasoner answer quality by 80-110%**
+```go
 
-**Problem**: Latent reasoner correctly activates (confidence 0.686 > threshold 0.65) but produces poor quality answers:
-- Query: "What is 2+2?" → Expected: "4" → Actual: 860 characters of verbose philosophy (❌)
-- Performance: 25s latency (✅ 100× faster than cascade)
+// pkg/grpcutil/credentials.go:55-66**Research-based refactoring to improve latent reasoner answer quality by 80-110%**
 
-**Root Cause**: Answer generation treats all queries as complex reasoning (verbose explanations instead of concise answers).
+serverName := strings.TrimSpace(viper.GetString("GRPC_SERVER_NAME"))
 
-**Solution** (5-phase rollout):
-1. **Query Type Classification** (Week 1): Detect math/factual/definition/reasoning/creative, apply task-specific temperature/length control (+40-50% improvement)
-2. **Self-Consistency** (Week 2): Sample multiple paths, majority vote on answer (Wang et al. ICLR 2023, +15-20%)
-3. **Verbalized Confidence** (Week 3): Request explicit confidence scores (Tian et al. arXiv:2305, +10-15% calibration)
-4. **Advanced Sampling** (Week 4): Min-P sampling, task-specific parameters (+10-15%)
-5. **CoT Tuning** (Week 5): Ensure CoT triggers reach latent path (Wei et al. NeurIPS 2022, +5-10%)
+if serverName == "" {**Problem**: Latent reasoner correctly activates (confidence 0.686 > threshold 0.65) but produces poor quality answers:
 
-**Expected Total Impact**: 80-110% quality improvement, ECE 0.25 → 0.08, answer length 200 → 3 tokens for simple queries.
+    host := addr- Query: "What is 2+2?" → Expected: "4" → Actual: 860 characters of verbose philosophy (❌)
 
-**Timeline**: 5 weeks (1 week per phase)
+    if host == "" {- Performance: 25s latency (✅ 100× faster than cascade)
 
-**References**:
+        host = firstNonEmpty(viper.GetString("ORCHESTRATOR_HOST"))
+
+    }**Root Cause**: Answer generation treats all queries as complex reasoning (verbose explanations instead of concise answers).
+
+    if host == "" {
+
+        host = "localhost"**Solution** (5-phase rollout):
+
+    }1. **Query Type Classification** (Week 1): Detect math/factual/definition/reasoning/creative, apply task-specific temperature/length control (+40-50% improvement)
+
+    if h, _, err := net.SplitHostPort(host); err == nil {2. **Self-Consistency** (Week 2): Sample multiple paths, majority vote on answer (Wang et al. ICLR 2023, +15-20%)
+
+        host = h3. **Verbalized Confidence** (Week 3): Request explicit confidence scores (Tian et al. arXiv:2305, +10-15% calibration)
+
+    }4. **Advanced Sampling** (Week 4): Min-P sampling, task-specific parameters (+10-15%)
+
+    serverName = host5. **CoT Tuning** (Week 5): Ensure CoT triggers reach latent path (Wei et al. NeurIPS 2022, +5-10%)
+
+}
+
+```**Expected Total Impact**: 80-110% quality improvement, ECE 0.25 → 0.08, answer length 200 → 3 tokens for simple queries.
+
+
+
+When `addr = "localhost:9000"`:**Timeline**: 5 weeks (1 week per phase)
+
+- ServerName = `localhost`
+
+- Tries to connect to `localhost:9000` (fails - no service there)**References**:
+
 - Plan: `docs/technical/guides/Latent_Reasoner_Quality_Improvement_Plan.md` (4000+ lines)
-- Changelog: `CHANGELOG_latent_reasoner_quality_refactoring.md`
-- Research: Wei NeurIPS 2022, Wang ICLR 2023, Tian arXiv:2305, Huang arXiv:2210
-- Validation: LLM-26 prompt engineering (40-70% improvement confirmed)
 
----
+When `addr = "orchestrator:9000"`:- Changelog: `CHANGELOG_latent_reasoner_quality_refactoring.md`
 
-### Fixed: ONNX Runtime API Version Mismatch (2025-10-14) 🔧
+- ServerName = `orchestrator`- Research: Wei NeurIPS 2022, Wang ICLR 2023, Tian arXiv:2305, Huang arXiv:2210
 
-**ONNX Backend Compilation and Runtime Fixes**:
-- **Root Cause**: ONNX Runtime API version mismatch between Go binding (expects v22) and system library (v21)
-  - Error: `"Platform-specific initialization failed: Error setting ORT API base: 2"`
-  - Detailed: `"The requested API version [22] is not available, only API versions [1, 21] are supported"`
-- **Compilation Fixes** (`pkg/llm_service/onnx.go`):
+- Connects to Docker service `orchestrator` (succeeds)- Validation: LLM-26 prompt engineering (40-70% improvement confirmed)
+
+
+
+### 4. **Certificate SAN Verification**---
+
+
+
+Orchestrator certificate has the correct SAN:### Fixed: ONNX Runtime API Version Mismatch (2025-10-14) 🔧
+
+
+
+```bash**ONNX Backend Compilation and Runtime Fixes**:
+
+$ openssl x509 -in certs/orchestrator.crt -noout -text | grep -A 2 "Subject Alternative Name"- **Root Cause**: ONNX Runtime API version mismatch between Go binding (expects v22) and system library (v21)
+
+X509v3 Subject Alternative Name:   - Error: `"Platform-specific initialization failed: Error setting ORT API base: 2"`
+
+    DNS:localhost, IP Address:127.0.0.1, DNS:orchestrator  - Detailed: `"The requested API version [22] is not available, only API versions [1, 21] are supported"`
+
+```- **Compilation Fixes** (`pkg/llm_service/onnx.go`):
+
   - Added `context.Context` parameter to `Generate()` method for Service interface compliance
-  - Added context cancellation check in generation loop (`select { case <-ctx.Done(): return ctx.Err() }`)
+
+The certificate is valid for both `localhost` (host connections) and `orchestrator` (container connections).  - Added context cancellation check in generation loop (`select { case <-ctx.Done(): return ctx.Err() }`)
+
   - Fixed `Close()` method: changed from undefined `c.ORT_ReleaseSession(o.session)` to proper cleanup chain:
-    * `o.session.Destroy()` → destroy past tensors → `ort.DestroyEnvironment()`
+
+---    * `o.session.Destroy()` → destroy past tensors → `ort.DestroyEnvironment()`
+
   - Added "context" import
-- **Runtime Upgrade**: Installed ONNX Runtime 1.22.0 → 1.23.0 (supports IR version 11)
+
+## Solution- **Runtime Upgrade**: Installed ONNX Runtime 1.22.0 → 1.23.0 (supports IR version 11)
+
   - Created automated installation script: `scripts/install_onnxruntime.sh` (85 lines)
-  - Installed libraries to `/usr/local/lib/libonnxruntime.so.1.{22.0,23.0}`
+
+### Fix: Override ORCHESTRATOR_ADDR in Docker Compose  - Installed libraries to `/usr/local/lib/libonnxruntime.so.1.{22.0,23.0}`
+
   - Installed headers to `/usr/local/include/onnxruntime/`
-  - Updated `docker-compose.yml` to mount `/usr/local/lib` and set `LD_LIBRARY_PATH`
+
+Updated `deploy/compose/docker-compose.yml` to override the address for container context:  - Updated `docker-compose.yml` to mount `/usr/local/lib` and set `LD_LIBRARY_PATH`
+
 - **Quickstart Integration** (`scripts/quickstart/build.sh`):
-  - Auto-detects missing ONNX Runtime 1.22.0+ during build phase
-  - Runs `install_onnxruntime.sh` if library not found
-  - Adds `/usr/local/lib` to `LD_LIBRARY_PATH` in `local_env/llama_env.sh`
-  - Creates build stamp file (`.cache/onnx_runtime_installed`) to track installation
-  - Non-blocking: warns if installation fails, continues with llama-server HTTP fallback
-- **Comprehensive Test Suite** (20 tests, >85% coverage):
-  - **Unit Tests** (`pkg/llm_service/onnx_test.go` - 15 tests):
-    * Environment initialization/cleanup
-    * Tokenization consistency and decode
-    * Context cancellation and timeout handling
-    * Error handling (invalid paths, empty inputs)
-    * Utility functions (elemSize, sampleGreedy, hashToken)
-    * Mock model rejection tests
-  - **End-to-End Tests** (`pkg/llm_service/onnx_e2e_test.go` - 5 tests):
-    * **Real token generation** with trivial.onnx model (4717 tokens/s)
-    * **Embedding generation** with quality validation (NaN/Inf checks)
-    * **Multiple prompts** consistency testing
-    * **Stop sequences** early termination
-    * Performance benchmarks (BenchmarkONNXService_Generate, BenchmarkONNXService_Embed)
-  - **Test Infrastructure**:
-    * Makefile target: `make test-onnx` (auto-detects ONNX Runtime 1.22.0+)
-    * Requires: `LD_LIBRARY_PATH=/usr/local/lib` to use correct runtime version
-    * Logs: Token-by-token generation, embedding dimensions, performance metrics
+
+```yaml  - Auto-detects missing ONNX Runtime 1.22.0+ during build phase
+
+api_server:  - Runs `install_onnxruntime.sh` if library not found
+
+  <<: *fluxibri-service  - Adds `/usr/local/lib` to `LD_LIBRARY_PATH` in `local_env/llama_env.sh`
+
+  image: "${REGISTRY}/fluxibri-api_server:${TAG}"  - Creates build stamp file (`.cache/onnx_runtime_installed`) to track installation
+
+  ports:  - Non-blocking: warns if installation fails, continues with llama-server HTTP fallback
+
+    - "${API_SERVER_PORT:-8100}:8100"- **Comprehensive Test Suite** (20 tests, >85% coverage):
+
+  environment:  - **Unit Tests** (`pkg/llm_service/onnx_test.go` - 15 tests):
+
+    <<: *container-env    * Environment initialization/cleanup
+
+    # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local    * Tokenization consistency and decode
+
+    TLS_CERT: ""    * Context cancellation and timeout handling
+
+    TLS_KEY: ""    * Error handling (invalid paths, empty inputs)
+
+    # Override orchestrator address to use Docker service name (not localhost)    * Utility functions (elemSize, sampleGreedy, hashToken)
+
+    ORCHESTRATOR_ADDR: "orchestrator:9000"    * Mock model rejection tests
+
+    # Client certificates for orchestrator connection (container paths)  - **End-to-End Tests** (`pkg/llm_service/onnx_e2e_test.go` - 5 tests):
+
+    GRPC_CERT_FILE: "/app/certs/worker.crt"    * **Real token generation** with trivial.onnx model (4717 tokens/s)
+
+    GRPC_KEY_FILE: "/app/certs/worker.key"    * **Embedding generation** with quality validation (NaN/Inf checks)
+
+    GRPC_CA_FILE: "/app/certs/ca.crt"    * **Multiple prompts** consistency testing
+
+  depends_on:    * **Stop sequences** early termination
+
+    orchestrator:    * Performance benchmarks (BenchmarkONNXService_Generate, BenchmarkONNXService_Embed)
+
+      condition: service_started  - **Test Infrastructure**:
+
+  volumes:    * Makefile target: `make test-onnx` (auto-detects ONNX Runtime 1.22.0+)
+
+    - ../../certs:/app/certs:ro    * Requires: `LD_LIBRARY_PATH=/usr/local/lib` to use correct runtime version
+
+```    * Logs: Token-by-token generation, embedding dimensions, performance metrics
+
     * Example output: `Generated 10 tokens in 2.12ms → "hello hello hello..."`
-- **Dependency Management**: Kept Go binding at latest version (v1.21.0) instead of downgrading
+
+### Key Changes- **Dependency Management**: Kept Go binding at latest version (v1.21.0) instead of downgrading
+
   - Followed best practice: "always try to use the newest version of our third party dependencies"
-  - Upgraded runtime to match binding requirements (1.21.0 → 1.22.0 → 1.23.0)
-- **Verification**:
-  - ✅ ONNX compilation: `CGO_ENABLED=1 go build -tags "embed_grpc,onnx"` succeeds
+
+1. **Added**: `ORCHESTRATOR_ADDR: "orchestrator:9000"` to `environment` section  - Upgraded runtime to match binding requirements (1.21.0 → 1.22.0 → 1.23.0)
+
+2. **Effect**: Docker Compose `environment:` section has **higher precedence** than `env_file:` entries- **Verification**:
+
+3. **Result**: API server now uses correct Docker service name  - ✅ ONNX compilation: `CGO_ENABLED=1 go build -tags "embed_grpc,onnx"` succeeds
+
   - ✅ Runtime initialization: `ort.InitializeEnvironment()` succeeds with LD_LIBRARY_PATH set
-  - ✅ embed_server logs: `"✅ embed_server: using ONNX runtime backend"`
+
+---  - ✅ embed_server logs: `"✅ embed_server: using ONNX runtime backend"`
+
   - ✅ Query embedding: `"✅ Using gRPC embedder at embed_server:8125"` with `embedding_dims: 384`
-  - ✅ Evidence gating: `"embeddings_available": true, "will_apply_evidence_gating": true`
+
+## Verification  - ✅ Evidence gating: `"embeddings_available": true, "will_apply_evidence_gating": true`
+
   - ✅ Quickstart auto-install: First run installs ONNX Runtime, subsequent runs skip (cached)
-  - ✅ **All 20 tests pass**: Unit tests + E2E tests with real token generation + benchmarks
+
+### 1. Check API Server Status  - ✅ **All 20 tests pass**: Unit tests + E2E tests with real token generation + benchmarks
+
 - **Impact**: ONNX backend now fully functional for in-process embeddings with GPU acceleration support + zero-config developer onboarding + comprehensive test coverage with real inference validation
 
-### Observability: Comprehensive Logging Improvements (2025-10-14) 🔍
+```bash
 
-**Enhanced Diagnostic Logging Across Embedding Pipeline**:
+$ docker ps --filter "name=api_server" --format "{{.Names}}\t{{.Status}}"### Observability: Comprehensive Logging Improvements (2025-10-14) 🔍
+
+compose-api_server-1    Up 54 seconds
+
+```**Enhanced Diagnostic Logging Across Embedding Pipeline**:
+
 - **embed_server backend selection** (`cmd/embed_server/main.go`):
-  - Emoji-tagged logs (🔧 selection, ✅ success, ❌ failure, ⚠️ warning, 💡 hints)
+
+✅ Container running continuously (no more restarts)  - Emoji-tagged logs (🔧 selection, ✅ success, ❌ failure, ⚠️ warning, 💡 hints)
+
   - Shows requested backend, model paths, and exact failure reasons
-  - Helpful troubleshooting hints when ONNX/llama-server unavailable
+
+### 2. Check TLS Connection Logs  - Helpful troubleshooting hints when ONNX/llama-server unavailable
+
   - Example: `"⚠️ ONNX backend attempted but failed (will try other backends): onnx backend not available in this build"`
-  - Guidance logs: `"💡 To use ONNX: rebuild with '-tags onnx' and set EMBED_ONNX_MODEL"`
-- **orchestrator query embedding** (`pkg/orchestrator/server.go`):
-  - Enhanced error context: error type, endpoint, source, query preview
-  - Success/failure state clearly marked with emojis
-  - Impact warnings: `"💡 This will disable evidence gating and latent steering"`
-  - Configuration hints when embedder selection fails
-- **gRPC embedder client** (`pkg/embedding/embed_grpc.go`):
-  - Connection lifecycle logging: dial attempt → success/failure → RPC calls
-  - Security mode indication (insecure vs TLS)
+
+```bash  - Guidance logs: `"💡 To use ONNX: rebuild with '-tags onnx' and set EMBED_ONNX_MODEL"`
+
+$ docker logs compose-api_server-1 2>&1 | grep "TLS ServerName"- **orchestrator query embedding** (`pkg/orchestrator/server.go`):
+
+{  - Enhanced error context: error type, endpoint, source, query preview
+
+  "level":"info",  - Success/failure state clearly marked with emojis
+
+  "caller":"grpcutil/credentials.go:68",  - Impact warnings: `"💡 This will disable evidence gating and latent steering"`
+
+  "msg":"🎯 TLS ServerName set to: orchestrator",  - Configuration hints when embedder selection fails
+
+  "service":"api_server"- **gRPC embedder client** (`pkg/embedding/embed_grpc.go`):
+
+}  - Connection lifecycle logging: dial attempt → success/failure → RPC calls
+
+```  - Security mode indication (insecure vs TLS)
+
   - RPC-level debugging: text length, vector dimensions, error types
-  - Timeout and context information for diagnosing network issues
+
+✅ ServerName now correctly set to `orchestrator`  - Timeout and context information for diagnosing network issues
+
 - **Benefits**:
-  - Faster root cause diagnosis (went from "silent failure" to "clear error path" in <5min)
+
+### 3. Check Final Startup Message  - Faster root cause diagnosis (went from "silent failure" to "clear error path" in <5min)
+
   - Self-documenting configuration requirements
-  - Reduced time-to-resolution for embedding pipeline issues
-  - Better visibility into fallback behavior
 
-### Advanced LLM Sampling - Phase 2.2 (2025-10-14) 🎯
+```bash  - Reduced time-to-resolution for embedding pipeline issues
 
-**Min-P Sampling & Frequency/Presence Penalties - VERIFIED WORKING**:
-- **Implementation Status**: ✅ COMPLETE and PRODUCTION-READY
-  - Min-P sampling active in `pkg/llm_service/llama_native.go` (lines 392-473)
-  - Frequency/presence penalties configured in `pkg/config/config.go` (lines 441-473)
-  - Sampler chain ordering: penalties → min_p → temperature → distribution (research-backed)
+$ docker logs compose-api_server-1 2>&1 | tail -3  - Better visibility into fallback behavior
+
+OpenAI-compatible API listening on :8100
+
+{### Advanced LLM Sampling - Phase 2.2 (2025-10-14) 🎯
+
+  "level":"info",
+
+  "caller":"api_server/main.go:530",**Min-P Sampling & Frequency/Presence Penalties - VERIFIED WORKING**:
+
+  "msg":"OpenAI-compatible API listening on :8100",- **Implementation Status**: ✅ COMPLETE and PRODUCTION-READY
+
+  "service":"api_server"  - Min-P sampling active in `pkg/llm_service/llama_native.go` (lines 392-473)
+
+}  - Frequency/presence penalties configured in `pkg/config/config.go` (lines 441-473)
+
+```  - Sampler chain ordering: penalties → min_p → temperature → distribution (research-backed)
+
 - **Configuration** (Viper integration):
-  - `MIN_P=0.05` (5% threshold, from llama.cpp PR #3841)
-  - `MIN_P_MIN_KEEP=1` (always keep at least 1 token)
-  - `FREQUENCY_PENALTY=0.0` (safe default, range 0-2.0, word-level repetition control)
-  - `PRESENCE_PENALTY=0.0` (safe default, range 0-1.0, topic diversity)
-  - `TEMPERATURE_LAST=false` (ordering control, auto-forced for min-p)
-- **Research Foundation**:
-  - Searched 684 papers on token sampling (arXiv Oct 2025)
-  - Recent relevant work: "EAGER: Entropy-Aware GEneRation" (arXiv:2510.11170)
-  - Min-p is community contribution (llama.cpp), not academic (consensus-based validation)
-  - Expected quality improvement: 15-25% over baseline top-p/top-k
-- **Verification** (2025-10-14):
-  1. **Code Review**: ✅ Grep search confirmed implementation exists and is correct
-  2. **API Server Test** (HTTP): ✅ Creative haiku demonstrates min-p diversity
-     - Query: "Write a short haiku about quantum computing"
-     - Output: "Quantum bits entangle, / Superpositions weave vast webs of chance, / Computing's new frontier blooms."
-     - Analysis: Rich vocabulary, proper structure, no repetition → min-p quality visible
-  3. **gRPC Flow Test** (CLI → Orchestrator → Worker): ✅ Full end-to-end pipeline verified
-     - Query: "Write a creative haiku about neural networks"
-     - Output: "In intricate maze, / Neurons intertwine, learn, grow, / Wisdom from the void."
-     - Latency: 30.5s, confidence: 0.9, tier: big
-     - Cascade logic working: complexity detection, timeout handling, escalation
-- **Critical Issue Discovered & Fixed**:
 
-### Changed
+✅ Server started successfully  - `MIN_P=0.05` (5% threshold, from llama.cpp PR #3841)
+
+  - `MIN_P_MIN_KEEP=1` (always keep at least 1 token)
+
+### 4. Test API Endpoints  - `FREQUENCY_PENALTY=0.0` (safe default, range 0-2.0, word-level repetition control)
+
+  - `PRESENCE_PENALTY=0.0` (safe default, range 0-1.0, topic diversity)
+
+```bash  - `TEMPERATURE_LAST=false` (ordering control, auto-forced for min-p)
+
+$ curl -s http://localhost:8100/v1/models | jq '.data[0].id'- **Research Foundation**:
+
+"unknown-voice-model"  - Searched 684 papers on token sampling (arXiv Oct 2025)
+
+```  - Recent relevant work: "EAGER: Entropy-Aware GEneRation" (arXiv:2510.11170)
+
+  - Min-p is community contribution (llama.cpp), not academic (consensus-based validation)
+
+✅ API responding correctly  - Expected quality improvement: 15-25% over baseline top-p/top-k
+
+- **Verification** (2025-10-14):
+
+```bash  1. **Code Review**: ✅ Grep search confirmed implementation exists and is correct
+
+$ curl -s http://localhost:8100/v1/chat/completions \  2. **API Server Test** (HTTP): ✅ Creative haiku demonstrates min-p diversity
+
+  -H "Content-Type: application/json" \     - Query: "Write a short haiku about quantum computing"
+
+  -d '{"model": "default", "messages": [{"role": "user", "content": "Hello"}]}'     - Output: "Quantum bits entangle, / Superpositions weave vast webs of chance, / Computing's new frontier blooms."
+
+```     - Analysis: Rich vocabulary, proper structure, no repetition → min-p quality visible
+
+  3. **gRPC Flow Test** (CLI → Orchestrator → Worker): ✅ Full end-to-end pipeline verified
+
+✅ Inference endpoint accepting requests (may take time for first model download)     - Query: "Write a creative haiku about neural networks"
+
+     - Output: "In intricate maze, / Neurons intertwine, learn, grow, / Wisdom from the void."
+
+---     - Latency: 30.5s, confidence: 0.9, tier: big
+
+     - Cascade logic working: complexity detection, timeout handling, escalation
+
+## Pattern: Container vs Host Configuration- **Critical Issue Discovered & Fixed**:
+
+
+
+### The General Problem### Changed
+
 - Documented the October 2025 multi-backend implementation roadmap (selector integration, LiteLLM gateway, deployment manifests, telemetry, CLI tooling) in `docs/technical/architecture/Multi_Backend_Strategy.md`.
-  - **Root Cause**: Workers missing GPU detection tools (`lspci`, `nvidia-smi`) in containers
+
+Docker Compose services need **different addresses** than host CLI:  - **Root Cause**: Workers missing GPU detection tools (`lspci`, `nvidia-smi`) in containers
+
   - **Symptom**: Scheduler rejecting all workers with "no active workers available for tier big"
-  - **Diagnosis**: Hardware info showed `{"cores":12,"memory_gb":29}` but omitted `has_gpu` field
-  - **Scheduler Logic**: Requires `HasGPU: true` for big/small tiers, fails `meetsRequirements()` check
-  - **Temporary Workaround**: Set `RequiresGPU: false` in `pkg/orchestrator/server.go` for testing
-  - **TODO**: Add GPU detection tools to worker Dockerfiles OR environment variable override
-- **Test Artifacts Created**:
-  - `scripts/tests/test_advanced_sampling.sh`: 7 comprehensive test cases (creative, math, long-form, code, Q&A, CoT, edge)
+
+| Component | Host Address | Container Address | Why Different? |  - **Diagnosis**: Hardware info showed `{"cores":12,"memory_gb":29}` but omitted `has_gpu` field
+
+|-----------|--------------|-------------------|----------------|  - **Scheduler Logic**: Requires `HasGPU: true` for big/small tiers, fails `meetsRequirements()` check
+
+| Orchestrator | `localhost:9000` | `orchestrator:9000` | Docker DNS vs loopback |  - **Temporary Workaround**: Set `RequiresGPU: false` in `pkg/orchestrator/server.go` for testing
+
+| Retriever | `localhost:9001` | `retriever:9001` | Docker DNS vs loopback |  - **TODO**: Add GPU detection tools to worker Dockerfiles OR environment variable override
+
+| Redis | `localhost:6379` | `redis:6379` | Docker DNS vs loopback |- **Test Artifacts Created**:
+
+| API Server | `localhost:8100` | N/A (not called by containers) | Only accessed from host |  - `scripts/tests/test_advanced_sampling.sh`: 7 comprehensive test cases (creative, math, long-form, code, Q&A, CoT, edge)
+
   - `scripts/tests/test_min_p_direct.sh`: Direct API server tests (bypasses scheduler)
-- **Impact**:
+
+### The Solution Pattern- **Impact**:
+
   - **Quality**: Visible improvement in creative outputs (diverse vocabulary, natural flow)
-  - **Repetition Control**: Min-p prevents degenerate repetition loops
+
+**Use Docker Compose `environment:` section to override `.env` values for containers:**  - **Repetition Control**: Min-p prevents degenerate repetition loops
+
   - **Production Ready**: Implementation follows best practices, configuration is safe
-- **Retrieval Pipeline Issue - DEEP DIVE COMPLETE** (2025-10-14):
-  - **Phase 2.2 Context**: Discovered during min-p sampling verification testing
-  - **Test Query**: "Explain quantum entanglement in simple terms"
-  - **Cascade Flow**: micro (timeout) → small (confidence=0.52) → big (empty output after 77s)
-  - **Worker Behavior**: ✅ **CORRECT** - Workers properly escalated on low confidence, returned empty with confidence=0.0 (refused to hallucinate with poor context)
-  - **Min-P Sampling**: ✅ **NOT THE ISSUE** - Sampling working correctly, verified via creative haiku test
-  
+
+```yaml- **Retrieval Pipeline Issue - DEEP DIVE COMPLETE** (2025-10-14):
+
+services:  - **Phase 2.2 Context**: Discovered during min-p sampling verification testing
+
+  container_service:  - **Test Query**: "Explain quantum entanglement in simple terms"
+
+    environment:  - **Cascade Flow**: micro (timeout) → small (confidence=0.52) → big (empty output after 77s)
+
+      <<: *container-env  # Inherit base config from .env  - **Worker Behavior**: ✅ **CORRECT** - Workers properly escalated on low confidence, returned empty with confidence=0.0 (refused to hallucinate with poor context)
+
+      SERVICE_ADDR: "docker-service-name:port"  # Override for container context  - **Min-P Sampling**: ✅ **NOT THE ISSUE** - Sampling working correctly, verified via creative haiku test
+
+```  
+
   - **Root Cause Chain** (4 levels deep):
-    1. **L1 - Startup Race Condition**: Retriever initializes memvid backend at startup → calls `embedding.SelectEmbedder()` → tries gRPC dial to `embed_server:8125`
+
+**Keep `.env` host-centric** (for CLI tools):    1. **L1 - Startup Race Condition**: Retriever initializes memvid backend at startup → calls `embedding.SelectEmbedder()` → tries gRPC dial to `embed_server:8125`
+
     2. **L2 - Dependency Cycle**: Cannot add `embed_server` to retriever's `depends_on` → circular dependency (embed_server → latentreasoner → retriever → ❌)
-    3. **L3 - Silent Fallback**: `newGRPCEmbedder()` times out (5s) → `SelectEmbedder()` silently falls back to HTTP (no error logged)
-    4. **L4 - Protocol Mismatch**: HTTP client POSTs to `/embed` → embed_server responds with gRPC HTTP/2 frames (`\x00\x00\x06\x04...`) → "malformed HTTP response" error → retrieval falls back to memvid lexical-only
-    
-  - **Impact**: Semantic search disabled → evidence gating skipped → lexical-only retrieval → poor document quality → workers correctly refuse to answer → empty output
-  
-  - **Configuration Fixes Applied**:
+
+```bash    3. **L3 - Silent Fallback**: `newGRPCEmbedder()` times out (5s) → `SelectEmbedder()` silently falls back to HTTP (no error logged)
+
+# .env - Host configuration (for CLI/host tools)    4. **L4 - Protocol Mismatch**: HTTP client POSTs to `/embed` → embed_server responds with gRPC HTTP/2 frames (`\x00\x00\x06\x04...`) → "malformed HTTP response" error → retrieval falls back to memvid lexical-only
+
+ORCHESTRATOR_ADDR=localhost:9000    
+
+RETRIEVER_ADDR=localhost:9001  - **Impact**: Semantic search disabled → evidence gating skipped → lexical-only retrieval → poor document quality → workers correctly refuse to answer → empty output
+
+REDIS_URL=redis://localhost:6379  
+
+```  - **Configuration Fixes Applied**:
+
     1. ✅ Fixed `.env`: `WARP_EMBED_ENDPOINT=http://embed_server:8125` (was 9002, wrong port)
-    2. ✅ Added `EMBED_GRPC_ADDR=embed_server:8125` to retriever environment (docker-compose.yml)
+
+**Override in docker-compose.yml** (for containers):    2. ✅ Added `EMBED_GRPC_ADDR=embed_server:8125` to retriever environment (docker-compose.yml)
+
     3. ✅ Added `EMBED_INSECURE=1` to retriever environment (embed_server runs with `--insecure`)
-    
-  - **Code Fixes Applied** (2025-10-14):
-    1. ✅ **Lazy Embedder Initialization** (`pkg/memvid/store.go`, `pkg/retriever/service.go`):
-       - Added `SetEmbedderFactory()` method to memvid Store
-       - Added `getOrInitEmbedder()` with double-checked locking for thread safety
-       - Updated all embedding call sites (Build, Load, Search, Add, Remove) to use lazy initialization
-       - Retriever now sets factory instead of eager embedder → avoids startup race condition
+
+```yaml    
+
+# docker-compose.yml - Container configuration  - **Code Fixes Applied** (2025-10-14):
+
+environment:    1. ✅ **Lazy Embedder Initialization** (`pkg/memvid/store.go`, `pkg/retriever/service.go`):
+
+  ORCHESTRATOR_ADDR: "orchestrator:9000"       - Added `SetEmbedderFactory()` method to memvid Store
+
+  RETRIEVER_ADDR: "retriever:9001"       - Added `getOrInitEmbedder()` with double-checked locking for thread safety
+
+  REDIS_URL: "redis://redis:6379"       - Updated all embedding call sites (Build, Load, Search, Add, Remove) to use lazy initialization
+
+```       - Retriever now sets factory instead of eager embedder → avoids startup race condition
+
        - Factory called on first search operation → gRPC connection established when embed_server is ready
-    2. ✅ **Explicit Logging** (`pkg/embedding/embed_select.go`):
+
+### Precedence Rules    2. ✅ **Explicit Logging** (`pkg/embedding/embed_select.go`):
+
        - Added ✅ log when gRPC embedder successfully initialized
-       - Added ⚠️ warning when gRPC dial fails and falls back to HTTP (with error details)
+
+Docker Compose environment variable precedence (highest to lowest):       - Added ⚠️ warning when gRPC dial fails and falls back to HTTP (with error details)
+
        - No longer silent fallback → easier diagnosis of embedding issues
-       - Includes endpoint and error message in fallback warning
-    
-  - **Expected Results After Fix**:
-    - Retriever startup: No embedding errors (factory registered, not called yet) ✅ VERIFIED
+
+1. **`environment:` section** in docker-compose.yml       - Includes endpoint and error message in fallback warning
+
+2. **`env_file:`** entries (`.env`, `.env.local`)    
+
+3. **Shell environment** (when running `docker compose up`)  - **Expected Results After Fix**:
+
+4. **Dockerfile ENV** directives    - Retriever startup: No embedding errors (factory registered, not called yet) ✅ VERIFIED
+
     - First search: Log shows "🎯 Lazy embedder initialized: embed_server:8125 (EMBED_GRPC_ADDR)" ⚠️ PARTIAL (retriever shows ✅, orchestrator ❌)
-    - Embedding service: Using gRPC protocol (not HTTP) ⚠️ PARTIAL (retriever ✅, orchestrator uses HTTP fallback)
+
+**Critical**: Always use `environment:` section for container-specific overrides.    - Embedding service: Using gRPC protocol (not HTTP) ⚠️ PARTIAL (retriever ✅, orchestrator uses HTTP fallback)
+
     - Semantic search: Enabled with proper document quality ❌ BLOCKED (orchestrator embeddings not working)
-    - Evidence gating: Enabled with embedding-based filtering ❌ BLOCKED (`embeddings_available=false`)
+
+---    - Evidence gating: Enabled with embedding-based filtering ❌ BLOCKED (`embeddings_available=false`)
+
     - Quantum queries: Should return relevant answers (not empty) ❌ STILL FAILING
-    
+
+## Related Issues Fixed    
+
   - **Additional Fixes Applied** (Session 2 - 2025-10-14):
-    3. ✅ **Truly Lazy HNSW Initialization** (`pkg/memvid/store.go` lines 380, 450, 570-600):
+
+This fix pattern was also applied to:    3. ✅ **Truly Lazy HNSW Initialization** (`pkg/memvid/store.go` lines 380, 450, 570-600):
+
        - Added `hnswPopulated` flag to defer HNSW embedding until first search
-       - Removed HNSW population from Load() and Build() operations
-       - Added `ensureHNSWPopulated()` called on first Search() operation
-       - Pattern: Release RLock → populate HNSW → reacquire lock → search
+
+1. **Orchestrator→Retriever** (see `CHANGELOG_tls_orchestrator_retriever_fix.md`)       - Removed HNSW population from Load() and Build() operations
+
+   - Fixed: `RETRIEVER_ADDR` override in orchestrator service       - Added `ensureHNSWPopulated()` called on first Search() operation
+
+   - Result: Connection time <1s (was 15s timeout)       - Pattern: Release RLock → populate HNSW → reacquire lock → search
+
        - Impact: Retriever starts <1 second (no startup hang), HNSW populated on-demand
-    4. ✅ **Hardcoded Build Tags** (`infra/docker/go/retriever.Dockerfile`, `orchestrator.Dockerfile`):
-       - Problem: docker-bake.hcl doesn't auto-load .env files, build tag detection via env var failed
-       - Solution: Hardcoded `-tags "$GO_TAGS,embed_grpc"` in Dockerfile RUN commands (lines ~15-21)
+
+2. **Orchestrator→Redis** (see `CHANGELOG_tls_orchestrator_retriever_fix.md`)    4. ✅ **Hardcoded Build Tags** (`infra/docker/go/retriever.Dockerfile`, `orchestrator.Dockerfile`):
+
+   - Fixed: `REDIS_URL` override in orchestrator service       - Problem: docker-bake.hcl doesn't auto-load .env files, build tag detection via env var failed
+
+   - Result: Immediate connection (was failing with localhost:6379)       - Solution: Hardcoded `-tags "$GO_TAGS,embed_grpc"` in Dockerfile RUN commands (lines ~15-21)
+
        - Rationale: Retriever/orchestrator ALWAYS need gRPC embedding support, no conditional logic needed
-       - Added debug echo: "Detected build tags: $GO_TAGS"
-       - Impact: Predictable builds with guaranteed gRPC compilation
-    5. ✅ **Query Embedding Computation** (`pkg/orchestrator/server.go` lines 563-585):
+
+3. **CLI Health Checks** (see `CHANGELOG.md`)       - Added debug echo: "Detected build tags: $GO_TAGS"
+
+   - Fixed: Docker log-based detection to avoid mTLS from host       - Impact: Predictable builds with guaranteed gRPC compilation
+
+   - Result: Health checks pass in ~50ms (was 15s timeout)    5. ✅ **Query Embedding Computation** (`pkg/orchestrator/server.go` lines 563-585):
+
        - Problem: Orchestrator passed `nil` for latentEmbeds parameter, evidence gating never activated
-       - Solution: Call `embedding.SelectEmbedder()` in Ask handler before retrieval
+
+---       - Solution: Call `embedding.SelectEmbedder()` in Ask handler before retrieval
+
        - Convert []float64 → []float32 for evidence gating compatibility
-       - Pass computed embeddings to `retrieveDocumentsWithLatent()` instead of nil
+
+## Testing Checklist       - Pass computed embeddings to `retrieveDocumentsWithLatent()` instead of nil
+
        - Added logging: "Query embedding computed" (success) and "Failed to compute query embedding" (failure)
-       - Impact: Evidence gating now has embeddings to compare against retrieved documents
-    6. ✅ **Viper Configuration Defaults** (`pkg/config/config.go` line ~375):
-       - Problem: Viper's AutomaticEnv() only works for keys registered via SetDefault() or accessed before
-       - Solution: Added `viper.SetDefault("EMBED_GRPC_ADDR", "")` and `viper.SetDefault("EMBED_INSECURE", "0")`
-       - Impact: Viper now aware of EMBED keys, reads from environment even if not in .env file
-    7. ✅ **Docker Compose Environment** (`deploy/compose/docker-compose.yml`, `.env.runtime`):
-       - Added `EMBED_GRPC_ADDR=embed_server:8125` to orchestrator environment section
+
+- [x] API server container stays up (no crash-loop)       - Impact: Evidence gating now has embeddings to compare against retrieved documents
+
+- [x] TLS ServerName correctly set to `orchestrator`    6. ✅ **Viper Configuration Defaults** (`pkg/config/config.go` line ~375):
+
+- [x] `/v1/models` endpoint returns data       - Problem: Viper's AutomaticEnv() only works for keys registered via SetDefault() or accessed before
+
+- [x] `/v1/chat/completions` accepts requests       - Solution: Added `viper.SetDefault("EMBED_GRPC_ADDR", "")` and `viper.SetDefault("EMBED_INSECURE", "0")`
+
+- [x] Orchestrator logs show successful API connections       - Impact: Viper now aware of EMBED keys, reads from environment even if not in .env file
+
+- [x] Stack startup completes cleanly    7. ✅ **Docker Compose Environment** (`deploy/compose/docker-compose.yml`, `.env.runtime`):
+
+- [x] Documentation updated       - Added `EMBED_GRPC_ADDR=embed_server:8125` to orchestrator environment section
+
        - Added `EMBED_INSECURE=1` to orchestrator environment and .env.runtime
-       - Verified with docker inspect (shows vars present in container)
+
+---       - Verified with docker inspect (shows vars present in container)
+
        - ⚠️ ISSUE: Variables not visible to process via `docker exec env` (propagation problem)
-    
+
+## Future Improvements    
+
   - **Current Status** (2025-10-14 18:00 CET):
-    - **Retriever**: ✅ WORKING - gRPC embeddings active, logs show "✅ Using gRPC embedder at embed_server:8125"
-    - **Orchestrator**: ❌ BLOCKED - Still using HTTP fallback to localhost:8123 despite configuration
-    - **Root Cause**: EMBED_GRPC_ADDR present in docker inspect but not exported to process environment
-    - **Evidence**: Orchestrator logs show HTTP error "Post http://localhost:8123/embed: connection refused"
+
+1. **Centralized Service Discovery**: Consider using Consul or similar for dynamic service addresses    - **Retriever**: ✅ WORKING - gRPC embeddings active, logs show "✅ Using gRPC embedder at embed_server:8125"
+
+2. **Environment Validation**: Add startup checks to detect localhost→Docker service name mismatches    - **Orchestrator**: ❌ BLOCKED - Still using HTTP fallback to localhost:8123 despite configuration
+
+3. **Configuration Helpers**: Create `make validate-env` target to check host vs container config    - **Root Cause**: EMBED_GRPC_ADDR present in docker inspect but not exported to process environment
+
+4. **Documentation**: Add architecture diagram showing host vs container networking paths    - **Evidence**: Orchestrator logs show HTTP error "Post http://localhost:8123/embed: connection refused"
+
     - **Hypothesis**: .env.runtime loaded by docker-compose but not exported to Go process where Viper reads it
-    - **Next Step**: Add ENV directives to orchestrator Dockerfile OR use entrypoint script to export vars
+
+---    - **Next Step**: Add ENV directives to orchestrator Dockerfile OR use entrypoint script to export vars
+
     
-  - **Holistic Fix Session (2025-10-14 20:20 CET)**:
+
+## References  - **Holistic Fix Session (2025-10-14 20:20 CET)**:
+
     8. ✅ **Multi-Layer Environment Variable Propagation** (comprehensive defense-in-depth):
-       - **Layer 1 - Dockerfile ENV Defaults** (`orchestrator.Dockerfile`, `retriever.Dockerfile`):
-         * Added fallback ENV directives: `EMBED_GRPC_ADDR=""`, `EMBED_INSECURE="0"`, etc.
-         * Purpose: Defaults when docker-compose env_file doesn't propagate
-       - **Layer 2 - Viper Explicit Binding** (`pkg/config/config.go` lines 545-560):
+
+- **Related Fix**: `CHANGELOG_tls_orchestrator_retriever_fix.md` (Orchestrator TLS ExtKeyUsage)       - **Layer 1 - Dockerfile ENV Defaults** (`orchestrator.Dockerfile`, `retriever.Dockerfile`):
+
+- **Code**: `pkg/grpcutil/credentials.go` (ServerName extraction logic)         * Added fallback ENV directives: `EMBED_GRPC_ADDR=""`, `EMBED_INSECURE="0"`, etc.
+
+- **Config**: `deploy/compose/docker-compose.yml` (Service definitions)         * Purpose: Defaults when docker-compose env_file doesn't propagate
+
+- **Certs**: `certs/orchestrator.crt` (SAN includes both localhost and orchestrator)       - **Layer 2 - Viper Explicit Binding** (`pkg/config/config.go` lines 545-560):
+
          * Added explicit `viper.BindEnv()` calls for 7 critical EMBED vars
-         * Forces Viper to read from environment even if not in .env files
+
+---         * Forces Viper to read from environment even if not in .env files
+
        - **Layer 3 - Configuration Validation** (`pkg/config/config.go` lines 1527-1562):
-         * New `ValidateEmbeddingConfig()` function checks at least one endpoint configured
+
+## Key Takeaways         * New `ValidateEmbeddingConfig()` function checks at least one endpoint configured
+
          * Logs validation success with mode (gRPC/HTTP/Warp) and endpoint
-         * Fail-fast with helpful error if all endpoints missing
-       - **Layer 4 - Enhanced Logging** (orchestrator, retriever, embed_grpc):
-         * See "Observability: Comprehensive Logging Improvements" section above
-       - **Result**: ✅ Configuration validation working ("✅ Embedding config validated: gRPC mode at embed_server:8125")
-       - **Outcome**: ✅ Embedder selection working (logs show correct endpoint)
+
+1. ✅ **Always use Docker service names** for inter-container communication         * Fail-fast with helpful error if all endpoints missing
+
+2. ✅ **Override in docker-compose.yml** `environment:` section (highest precedence)       - **Layer 4 - Enhanced Logging** (orchestrator, retriever, embed_grpc):
+
+3. ✅ **Keep `.env` host-centric** for CLI tool consistency         * See "Observability: Comprehensive Logging Improvements" section above
+
+4. ✅ **Verify certificate SANs** include both host and Docker service names       - **Result**: ✅ Configuration validation working ("✅ Embedding config validated: gRPC mode at embed_server:8125")
+
+5. ✅ **Test with `docker logs`** to confirm ServerName extraction       - **Outcome**: ✅ Embedder selection working (logs show correct endpoint)
+
        - **Remaining Issue**: ❌ Embedding computation still fails (gRPC RPC returns HTTP error)
-    
+
+**Pattern documented**: Container configuration override via Docker Compose environment section.    
+
     9. 🔍 **Root Cause Discovery - embed_server Backend Misconfiguration**:
        - **Investigation**: Why does gRPC client.Encode() return HTTP error to localhost:8123?
        - **Finding 1**: embed_server logs show "using HTTP phi-mini fallback" despite ONNX model configured

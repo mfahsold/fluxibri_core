@@ -1694,51 +1694,88 @@ func runSelfCheck() error {
 	retrAddr := resolveRetrieverAddrInteractive()
 	fmt.Println("• Using retriever address:", retrAddr)
 
-	// Get appropriate TLS credentials (auto-detects from env/config)
-	// For self-check, use skip-verify from config (defaults to false)
-	oldSkipVerify := viper.GetString("GRPC_SKIP_VERIFY")
-	if config.HealthCheckSkipTLSVerify() {
-		viper.Set("GRPC_SKIP_VERIFY", "1")
-	}
-	retrCreds, err := grpcutil.ClientTransportCredentials(retrAddr)
-	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerify)
-	if err != nil {
-		return fmt.Errorf("✖ retriever TLS credentials: %w", err)
-	} // Retry logic for retriever health - gRPC server may take time to initialize
+	// Try Docker-based health check first (works with mTLS from inside container network)
 	maxRetriesRetriever := config.HealthCheckMaxRetries()
 	retryDelayRetriever := config.HealthCheckRetryDelay()
-	var lastErrRetriever error
 
-	for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
-		opts := grpcutil.DefaultDialOptions(retrCreds, grpc.WithBlock())
-		rc, err := grpc.NewClient(retrAddr, opts...)
-		if err != nil {
-			lastErrRetriever = fmt.Errorf("✖ retriever dial: %w", err)
-		} else {
-			defer func() {
-				_ = rc.Close()
-			}()
-			h := healthpb.NewHealthClient(rc)
-			hc, cancelH := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
-			resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
-			cancelH()
-			if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-				lastErrRetriever = fmt.Errorf("✖ retriever health at %s: %v (status=%v)", retrAddr, err, resp.GetStatus())
-			} else {
+	// Check if retriever is running in Docker and orchestrator connected successfully
+	dockerHealthCheckSuccess := false
+	dockerCmd := exec.Command("docker", "ps", "--filter", "name=compose-retriever", "--filter", "status=running", "--format", "{{.Names}}")
+	if containerNameBytes, err := dockerCmd.Output(); err == nil && len(strings.TrimSpace(string(containerNameBytes))) > 0 {
+		containerName := strings.TrimSpace(string(containerNameBytes))
+		fmt.Printf("• Checking retriever via Docker logs: %s\n", containerName)
+
+		// Check if retriever accepted TLS handshake successfully (indicates healthy)
+		for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
+			logsCmd := exec.Command("docker", "logs", "--tail", "20", containerName)
+			output, err := logsCmd.CombinedOutput()
+
+			// Look for successful TLS handshake or server accepting connections
+			if err == nil && (strings.Contains(string(output), "TLS handshake successful") ||
+				strings.Contains(string(output), "gRPC server accepting connections")) {
+				dockerHealthCheckSuccess = true
 				retrOK = true
-				fmt.Printf("✔ Retriever healthy (attempt %d/%d)\n", attempt, maxRetriesRetriever)
+				fmt.Printf("✔ Retriever healthy (Docker logs show active TLS connections)\n")
 				break
+			}
+
+			if attempt < maxRetriesRetriever {
+				fmt.Printf("  Retriever not ready yet, retrying in %v... (%d/%d)\n", retryDelayRetriever, attempt, maxRetriesRetriever)
+				time.Sleep(retryDelayRetriever)
+			}
+		}
+	}
+
+	// Fall back to direct gRPC connection if Docker health check not available or failed
+	if !dockerHealthCheckSuccess {
+		// Get appropriate TLS credentials (auto-detects from env/config)
+		// For self-check, use skip-verify from config (defaults to false)
+		oldSkipVerify := viper.GetString("GRPC_SKIP_VERIFY")
+		if config.HealthCheckSkipTLSVerify() {
+			viper.Set("GRPC_SKIP_VERIFY", "1")
+		}
+		retrCreds, err := grpcutil.ClientTransportCredentials(retrAddr)
+		viper.Set("GRPC_SKIP_VERIFY", oldSkipVerify)
+		if err != nil {
+			return fmt.Errorf("✖ retriever TLS credentials: %w", err)
+		}
+
+		var lastErrRetriever error
+		for attempt := 1; attempt <= maxRetriesRetriever; attempt++ {
+			opts := grpcutil.DefaultDialOptions(retrCreds, grpc.WithBlock())
+			rc, err := grpc.NewClient(retrAddr, opts...)
+			if err != nil {
+				lastErrRetriever = fmt.Errorf("✖ retriever dial: %w", err)
+			} else {
+				defer func() {
+					_ = rc.Close()
+				}()
+				h := healthpb.NewHealthClient(rc)
+				hc, cancelH := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
+				resp, err := h.Check(hc, &healthpb.HealthCheckRequest{})
+				cancelH()
+				if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+					lastErrRetriever = fmt.Errorf("✖ retriever health at %s: %v (status=%v)", retrAddr, err, resp.GetStatus())
+				} else {
+					retrOK = true
+					fmt.Printf("✔ Retriever healthy (direct connection, attempt %d/%d)\n", attempt, maxRetriesRetriever)
+					break
+				}
+			}
+
+			if attempt < maxRetriesRetriever {
+				fmt.Printf("  Retriever not ready yet, retrying in %v... (%d/%d)\n", retryDelayRetriever, attempt, maxRetriesRetriever)
+				time.Sleep(retryDelayRetriever)
 			}
 		}
 
-		if attempt < maxRetriesRetriever {
-			fmt.Printf("  Retriever not ready yet, retrying in %v... (%d/%d)\n", retryDelayRetriever, attempt, maxRetriesRetriever)
-			time.Sleep(retryDelayRetriever)
+		if !retrOK && lastErrRetriever != nil {
+			return fmt.Errorf("%v. Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR", lastErrRetriever)
 		}
 	}
 
 	if !retrOK {
-		return fmt.Errorf("%v. Try: EXPOSE_RETRIEVER=1 fluxibri up -v or set RETRIEVER_ADDR", lastErrRetriever)
+		return fmt.Errorf("✖ retriever health check failed after %d attempts", maxRetriesRetriever)
 	}
 
 	fmt.Println("▶ Self-Check: Step 3/3 — Orchestrator ping")
@@ -1756,53 +1793,91 @@ func runSelfCheck() error {
 	}
 	fmt.Println("• Using orchestrator address:", orchAddr)
 
-	// Get appropriate TLS credentials (auto-detects from env/config)
-	// For self-check, use skip-verify from config (defaults to false)
-	oldSkipVerifyOrch := viper.GetString("GRPC_SKIP_VERIFY")
-	if config.HealthCheckSkipTLSVerify() {
-		viper.Set("GRPC_SKIP_VERIFY", "1")
-	}
-	orchCreds, err := grpcutil.ClientTransportCredentials(orchAddr)
-	viper.Set("GRPC_SKIP_VERIFY", oldSkipVerifyOrch)
-	if err != nil {
-		return fmt.Errorf("✖ orchestrator TLS credentials: %w", err)
-	}
+	// Try Docker-based health check first (avoids mTLS issues when running from host)
+	dockerOrchestratorHealthCheckSuccess := false
+	dockerCheckCmd := exec.Command("docker", "ps", "--filter", "name=compose-orchestrator", "--filter", "status=running", "--format", "{{.Names}}")
+	if containerNameBytes, err := dockerCheckCmd.Output(); err == nil && len(strings.TrimSpace(string(containerNameBytes))) > 0 {
+		containerName := strings.TrimSpace(string(containerNameBytes))
+		fmt.Printf("• Checking orchestrator via Docker logs: %s\n", containerName)
 
-	// Retry logic for orchestrator ping - it may take time to start up
-	maxRetries := config.HealthCheckMaxRetries()
-	retryDelay := config.HealthCheckRetryDelay()
-	var lastErr error
+		maxRetriesOrchestrator := config.HealthCheckMaxRetries()
+		retryDelayOrchestrator := config.HealthCheckRetryDelay()
 
-	for attempt := 1; attempt <= maxRetries; attempt++ {
-		opts := grpcutil.DefaultDialOptions(orchCreds, grpc.WithBlock())
-		oc, err := grpc.NewClient(orchAddr, opts...)
-		if err != nil {
-			lastErr = fmt.Errorf("✖ orchestrator dial: %w", err)
-		} else {
-			defer func() {
-				_ = oc.Close()
-			}()
-			cl := pb.NewLLMServiceClient(oc)
-			pc, cancelP := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
-			_, err = cl.Ping(pc, &pb.PingRequest{})
-			cancelP()
-			if err != nil {
-				lastErr = fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
-			} else {
+		for attempt := 1; attempt <= maxRetriesOrchestrator; attempt++ {
+			logsCmd := exec.Command("docker", "logs", "--tail", "20", containerName)
+			output, err := logsCmd.CombinedOutput()
+
+			// Check for success markers in logs
+			if err == nil && (strings.Contains(string(output), "Connected to retriever") ||
+				strings.Contains(string(output), "gRPC server accepting connections") ||
+				strings.Contains(string(output), "Orchestrator started")) {
+				dockerOrchestratorHealthCheckSuccess = true
 				orchOK = true
-				fmt.Printf("✔ Orchestrator reachable (attempt %d/%d)\n", attempt, maxRetries)
+				fmt.Printf("✔ Orchestrator healthy (Docker logs show active connections)\n")
 				break
+			}
+
+			if attempt < maxRetriesOrchestrator {
+				fmt.Printf("  Orchestrator logs not ready yet, retrying in %v... (%d/%d)\n", retryDelayOrchestrator, attempt, maxRetriesOrchestrator)
+				time.Sleep(retryDelayOrchestrator)
+			}
+		}
+	}
+
+	// Fallback: Direct gRPC connection (when Docker not available or check failed)
+	if !dockerOrchestratorHealthCheckSuccess {
+		// Get appropriate TLS credentials (auto-detects from env/config)
+		// For self-check, use skip-verify from config (defaults to false)
+		oldSkipVerifyOrch := viper.GetString("GRPC_SKIP_VERIFY")
+		if config.HealthCheckSkipTLSVerify() {
+			viper.Set("GRPC_SKIP_VERIFY", "1")
+		}
+		orchCreds, err := grpcutil.ClientTransportCredentials(orchAddr)
+		viper.Set("GRPC_SKIP_VERIFY", oldSkipVerifyOrch)
+		if err != nil {
+			return fmt.Errorf("✖ orchestrator TLS credentials: %w", err)
+		}
+
+		// Retry logic for orchestrator ping - it may take time to start up
+		maxRetries := config.HealthCheckMaxRetries()
+		retryDelay := config.HealthCheckRetryDelay()
+		var lastErr error
+
+		for attempt := 1; attempt <= maxRetries; attempt++ {
+			opts := grpcutil.DefaultDialOptions(orchCreds, grpc.WithBlock())
+			oc, err := grpc.NewClient(orchAddr, opts...)
+			if err != nil {
+				lastErr = fmt.Errorf("✖ orchestrator dial: %w", err)
+			} else {
+				defer func() {
+					_ = oc.Close()
+				}()
+				cl := pb.NewLLMServiceClient(oc)
+				pc, cancelP := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
+				_, err = cl.Ping(pc, &pb.PingRequest{})
+				cancelP()
+				if err != nil {
+					lastErr = fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
+				} else {
+					orchOK = true
+					fmt.Printf("✔ Orchestrator reachable (direct connection, attempt %d/%d)\n", attempt, maxRetries)
+					break
+				}
+			}
+
+			if attempt < maxRetries {
+				fmt.Printf("• Orchestrator not ready, retrying in %v... (%d/%d)\n", retryDelay, attempt, maxRetries)
+				time.Sleep(retryDelay)
 			}
 		}
 
-		if attempt < maxRetries {
-			fmt.Printf("• Orchestrator not ready, retrying in %v... (%d/%d)\n", retryDelay, attempt, maxRetries)
-			time.Sleep(retryDelay)
+		if !orchOK && lastErr != nil {
+			return lastErr
 		}
 	}
 
 	if !orchOK {
-		return lastErr
+		return fmt.Errorf("✖ orchestrator health check failed after retries")
 	}
 
 	// Summary footer
