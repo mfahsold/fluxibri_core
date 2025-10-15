@@ -1,146 +1,128 @@
-// Package testutil provides enhanced test utilities for structured logging,
-// rich assertions, cleanup coordination, and performance tracking.
+// Package testutil provides simple test utilities for common operations.
 package testutil
 
 import (
-	"fmt"
-	"runtime"
+	"os"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 )
 
-// TestLogger provides structured test logging with timestamps and step tracking.
-type TestLogger struct {
-	t                 *testing.T
-	mu                sync.Mutex
-	startTime         time.Time
-	steps             []string
-	sectionStartTimes map[string]time.Time
-}
+// Simple logger replacement for tests that used the complex logger
+// Just use t.Log() directly for simple logging needs
 
-// NewLogger creates a new test logger.
-func NewLogger(t *testing.T) *TestLogger {
+// NewLogger creates a simple logger replacement (no-op for KISS)
+func NewLogger(t *testing.T) *SimpleLogger {
 	t.Helper()
-	return &TestLogger{
-		t:                 t,
-		startTime:         time.Now(),
-		steps:             make([]string, 0),
-		sectionStartTimes: make(map[string]time.Time),
-	}
+	return &SimpleLogger{t: t}
 }
 
-// Step logs a test step with timestamp.
-func (l *TestLogger) Step(format string, args ...interface{}) {
-	l.Helper()
-	elapsed := time.Since(l.startTime)
-	msg := fmt.Sprintf(format, args...)
-	l.mu.Lock()
-	l.steps = append(l.steps, msg)
-	l.mu.Unlock()
-	l.t.Logf("[ %.3fs] ▶ %s", elapsed.Seconds(), msg)
+// SimpleLogger provides minimal logging functionality
+type SimpleLogger struct {
+	t *testing.T
 }
 
-// Success logs a successful operation with timestamp.
-func (l *TestLogger) Success(format string, args ...interface{}) {
-	l.Helper()
-	elapsed := time.Since(l.startTime)
-	msg := fmt.Sprintf(format, args...)
-	l.t.Logf("[ %.3fs] ✅ %s", elapsed.Seconds(), msg)
+// Log logs a simple message
+func (l *SimpleLogger) Log(format string, args ...interface{}) {
+	l.t.Helper()
+	l.t.Logf(format, args...)
 }
 
-// Warning logs a warning with timestamp.
-func (l *TestLogger) Warning(format string, args ...interface{}) {
-	l.Helper()
-	elapsed := time.Since(l.startTime)
-	msg := fmt.Sprintf(format, args...)
-	l.t.Logf("[ %.3fs] ⚠️  %s", elapsed.Seconds(), msg)
+// Step logs a test step (simplified)
+func (l *SimpleLogger) Step(format string, args ...interface{}) {
+	l.t.Helper()
+	l.t.Logf("▶ "+format, args...)
 }
 
-// Debug logs debug information with timestamp.
-func (l *TestLogger) Debug(format string, args ...interface{}) {
-	l.Helper()
-	elapsed := time.Since(l.startTime)
-	msg := fmt.Sprintf(format, args...)
-	l.t.Logf("[ %.3fs] 🔍 %s", elapsed.Seconds(), msg)
+// Debug logs debug information
+func (l *SimpleLogger) Debug(format string, args ...interface{}) {
+	l.t.Helper()
+	l.t.Logf("🔍 "+format, args...)
 }
 
-// Metric logs a metric value.
-func (l *TestLogger) Metric(name string, value interface{}, unit string) {
-	l.Helper()
-	l.t.Logf("📊 Metric: %s = %v %s", name, value, unit)
+// Success logs success information
+func (l *SimpleLogger) Success(format string, args ...interface{}) {
+	l.t.Helper()
+	l.t.Logf("✅ "+format, args...)
 }
 
-// SectionStart marks the beginning of a logical section.
-func (l *TestLogger) SectionStart(name string) {
-	l.Helper()
-	l.mu.Lock()
-	l.sectionStartTimes[name] = time.Now()
-	l.mu.Unlock()
-	l.t.Logf("\n────────────────────────────────────────────────────────────────────────────────")
-	l.t.Logf("📂 Section: %s", name)
-	l.t.Logf("────────────────────────────────────────────────────────────────────────────────")
+// Warning logs warning information
+func (l *SimpleLogger) Warning(format string, args ...interface{}) {
+	l.t.Helper()
+	l.t.Logf("⚠️  "+format, args...)
 }
 
-// SectionEnd marks the end of a logical section with elapsed time.
-func (l *TestLogger) SectionEnd(name string) {
-	l.Helper()
-	l.mu.Lock()
-	startTime, ok := l.sectionStartTimes[name]
-	l.mu.Unlock()
-
-	if !ok {
-		l.t.Logf("⚠️  Warning: SectionEnd called for '%s' without SectionStart", name)
-		return
-	}
-
-	elapsed := time.Since(startTime)
-	l.t.Logf("────────────────────────────────────────────────────────────────────────────────")
-	l.t.Logf("✓ Section '%s' completed in %.3fs", name, elapsed.Seconds())
-	l.t.Logf("────────────────────────────────────────────────────────────────────────────────\n")
+// Metric logs a metric (simplified - just logs the value)
+func (l *SimpleLogger) Metric(name string, value interface{}, unit string) {
+	l.t.Helper()
+	l.t.Logf("📊 %s: %v %s", name, value, unit)
 }
 
-// Summary prints a comprehensive test summary.
-func (l *TestLogger) Summary() {
-	l.Helper()
-	elapsed := time.Since(l.startTime)
-	goroutines := runtime.NumGoroutine()
-
-	l.t.Logf("\n================================================================================")
-	l.t.Logf("📋 Test Summary")
-	l.t.Logf("================================================================================")
-
-	l.mu.Lock()
-	for i, step := range l.steps {
-		l.t.Logf("   %d. %s", i+1, step)
-	}
-	l.mu.Unlock()
-
-	l.t.Logf("--------------------------------------------------------------------------------")
-	l.t.Logf("  Total time: %.3fs", elapsed.Seconds())
-	l.t.Logf("  Goroutines at end: %d", goroutines)
-	l.t.Logf("================================================================================")
+// SectionStart logs section start
+func (l *SimpleLogger) SectionStart(name string) {
+	l.t.Helper()
+	l.t.Logf("📂 %s", name)
 }
 
-// LogGoroutines logs current goroutine count for leak detection.
-func (l *TestLogger) LogGoroutines() {
-	l.Helper()
-	count := runtime.NumGoroutine()
-	l.t.Logf("🔍 Goroutines: %d", count)
+// SectionEnd logs section end
+func (l *SimpleLogger) SectionEnd(name string) {
+	l.t.Helper()
+	l.t.Logf("✓ %s completed", name)
 }
 
-// TableRow logs table-driven test parameters (call from t.Run).
+// Summary logs test summary
+func (l *SimpleLogger) Summary() {
+	l.t.Helper()
+	l.t.Log("Test completed")
+}
+
+// TableRow logs table-driven test parameters
 func TableRow(t *testing.T, name string, params map[string]interface{}) {
 	t.Helper()
-	var parts []string
-	for k, v := range params {
-		parts = append(parts, fmt.Sprintf("%s=%v", k, v))
-	}
-	t.Logf("🧪 Running: %s [%s]", name, strings.Join(parts, ", "))
+	t.Logf("🧪 %s", name)
 }
 
-// Helper marks the function as a test helper.
-func (l *TestLogger) Helper() {
-	l.t.Helper()
+// CurrentTestProfile returns the normalized test profile name from TEST_PROFILE.
+func CurrentTestProfile() string {
+	profile := strings.TrimSpace(os.Getenv("TEST_PROFILE"))
+	if profile == "" {
+		return "default"
+	}
+	return profile
+}
+
+// SkipIfProfile skips the test when the active profile matches any of the provided names.
+func SkipIfProfile(t *testing.T, profiles ...string) {
+	t.Helper()
+	if len(profiles) == 0 {
+		return
+	}
+	active := CurrentTestProfile()
+	for _, p := range profiles {
+		if active == strings.TrimSpace(p) {
+			t.Skipf("skipping for test profile %q", active)
+		}
+	}
+}
+
+// NewPerformanceTracker creates a simple performance tracker replacement
+func NewPerformanceTracker(t *testing.T) *SimplePerformanceTracker {
+	t.Helper()
+	return &SimplePerformanceTracker{t: t}
+}
+
+// SimplePerformanceTracker provides minimal performance tracking
+type SimplePerformanceTracker struct {
+	t *testing.T
+}
+
+// Report logs simple performance info
+func (p *SimplePerformanceTracker) Report() {
+	p.t.Helper()
+	// No-op for KISS - remove performance tracking complexity
+}
+
+// RecordMetric records a metric (no-op for KISS)
+func (p *SimplePerformanceTracker) RecordMetric(name string, value interface{}, unit string) {
+	p.t.Helper()
+	// No-op for KISS
 }

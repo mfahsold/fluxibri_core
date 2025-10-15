@@ -99,6 +99,8 @@ services:
       # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
       TLS_CERT: ""
       TLS_KEY: ""
+      # Override orchestrator address to use Docker service name (not localhost)
+      ORCHESTRATOR_ADDR: "orchestrator:9000"
       # Client certificates for orchestrator connection (container paths)
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
