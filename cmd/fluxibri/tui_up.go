@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 	"golang.org/x/term"
@@ -199,16 +200,16 @@ func (m *upModel) selectIndex(idx int) tea.Cmd {
 
 // getStackStatusSummary returns a brief one-line summary of service status
 func getStackStatusSummary() string {
-    rows, err := commands.ComposePSListing()
-    if err != nil || len(rows) == 0 {
-        return hintStyle.Render("Stack: Not running (use Quick Up to start)")
-    }
-    running := 0
-    for _, r := range rows {
-        if strings.Contains(strings.ToLower(r.Service), "running") || r.Ports != "" {
-            running++
-        }
-    }
+	rows, err := commands.ComposePSListing()
+	if err != nil || len(rows) == 0 {
+		return hintStyle.Render("Stack: Not running (use Quick Up to start)")
+	}
+	running := 0
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Service), "running") || r.Ports != "" {
+			running++
+		}
+	}
 	if running == 0 {
 		return hintStyle.Render(fmt.Sprintf("Stack: %d services present, none running", len(rows)))
 	}
