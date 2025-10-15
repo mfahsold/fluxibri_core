@@ -60,10 +60,11 @@ services:
       GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
       GRPC_KEY_FILE: "/app/certs/orchestrator.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # IMPORTANT: Unset TLS_CERT/TLS_KEY to prevent grpcutil from using them
-      # The orchestrator uses --retriever-cert command-line flags for client auth
-      TLS_CERT: ""
-      TLS_KEY: ""
+      # CRITICAL FIX: Use worker cert for CLIENT connections (has clientAuth ExtKeyUsage)
+      # The orchestrator.crt only has serverAuth, which fails mTLS client authentication
+      # Environment variables for TLS CLIENT credentials (used by grpcutil.ClientTransportCredentials)
+      TLS_CERT: "/app/certs/worker.crt"
+      TLS_KEY: "/app/certs/worker.key"
     depends_on:
       redis:
         condition: service_healthy
@@ -212,8 +213,6 @@ services:
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     depends_on:
-      orchestrator:
-        condition: service_started
       redis:
         condition: service_healthy
     volumes:

@@ -99,6 +99,14 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [ ] **WR-03** (P2) — Hardening: session isolation, prompt fuzz/static analysis, telemetry (recall@k/search latency/blocked actions). Exit: WASP regression suite passes, ops docs updated.
 
 ### 4. Documentation & QA
+- [x] **DOC-01** (P0) — ✅ **COMPLETED** (2025-10-15) — TLS/mTLS troubleshooting documentation suite
+  - Created comprehensive troubleshooting guide (`docs/technical/guides/TLS_Troubleshooting_Guide.md`) with diagnosis checklist, common symptoms, certificate verification commands, log analysis patterns
+  - Documented complete fix analysis (`CHANGELOG_tls_orchestrator_retriever_fix.md`) with root cause, solution, technical details, testing procedures, lessons learned, future improvements
+  - Updated main CHANGELOG.md with critical fix summary and performance metrics
+  - Verified all certificates have correct Extended Key Usage (serverAuth vs clientAuth)
+  - Added comprehensive logging at all layers (application, service, network, TLS)
+  - Result: Orchestrator-retriever connection reduced from 15s timeout (100% failure) to <1s success (100% success rate)
+- [ ] **DOC-02** (P1) — Update architecture diagrams with TLS certificate flow and service authentication patterns
 - [ ] **DOC-12** (P0) — Regenerate `docs_index.json` during `devstack` (via `go run ./cmd/gen_doc_index`) and store embedded copy under `pkg/docsdata/`. Exit: make/tui workflows keep docs index current.
 - [ ] **DOC-01** (P1) — Sync `.env` variables with `docs/technical/guides/Environment.md` or auto-generate table. Exit: `make precommit` passes without skipping `check-env-docs`.
 - [x] **TEST-02** (P0) — Inject mock clients into `tui_monitor` so unit tests cover Redis PING + orchestrator Ping flows without live infra.

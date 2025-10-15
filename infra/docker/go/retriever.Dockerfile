@@ -11,13 +11,13 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 COPY cmd ./cmd
 COPY pkg ./pkg
 COPY proto ./proto
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod \
     GO_TAGS="$(go run ./cmd/build_tags | tr -d '\n')" && \
         echo "Detected build tags: $GO_TAGS" && \
         if [ -n "$GO_TAGS" ]; then \
-            CGO_ENABLED=0 go build -trimpath -tags "$GO_TAGS,embed_grpc" -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
+            CGO_ENABLED=0 GOCACHE=/tmp/gocache go build -a -trimpath -tags "$GO_TAGS,embed_grpc" -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
         else \
-            CGO_ENABLED=0 go build -trimpath -tags "embed_grpc" -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
+            CGO_ENABLED=0 GOCACHE=/tmp/gocache go build -a -trimpath -tags "embed_grpc" -ldflags "-s -w" -o /usr/local/bin/retriever ./cmd/retriever; \
         fi
 
 # Download grpc-health-probe for health checks

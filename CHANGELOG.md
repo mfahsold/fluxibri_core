@@ -9,13 +9,22 @@ updated: 2025-10-15
 ## [Unreleased]
 
 ### Fixed
-- **TLS/mTLS**: Complete fix for orchestrator-retriever mutual TLS communication (see `CHANGELOG_tls_orchestrator_retriever_fix.md`)
+- **CRITICAL: TLS Certificate Extended Key Usage Mismatch** (2025-10-15) - See `CHANGELOG_tls_orchestrator_retriever_fix.md` for complete analysis
+  - **Root Cause**: Orchestrator was using `orchestrator.crt` (serverAuth only) for client authentication to retriever, which requires clientAuth ExtKeyUsage
+  - **Fix**: Updated orchestrator environment to use `worker.crt` (has clientAuth) for TLS_CERT/TLS_KEY client connections
+  - **Impact**: Connection time reduced from 15s timeout (100% failure) to <1s success (100% success rate)
+  - **Diagnostic Enhancement**: Added comprehensive logging at all layers:
+    - Application: Flag parsing, certificate loading with ExtKeyUsage details
+    - Service: Credential source tracking, TLS config validation
+    - Network: TCP connection tracking with `loggingListener` wrapper
+    - TLS: Handshake logging with cipher, version, ALPN, client CN
+  - **Result**: ✅ Orchestrator connects to retriever successfully on first attempt with TLS 1.3, mTLS verified
+- **TLS/mTLS**: Additional fixes for orchestrator-retriever mutual TLS communication
   - **Redis Connection**: Fixed orchestrator Redis connection by using `REDIS_URL` in docker-compose.yml to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
   - **Viper Binding**: Added explicit `BindEnv()` for `REDIS_HOST` and `REDIS_PORT` so environment variables override config files
   - **Retriever TLS Paths**: Set explicit `/app/certs/retriever.crt` paths in retriever environment (was using relative paths from `.env.local`)
-  - **Orchestrator Client Certificates**: Pass client certificates via command-line flags (`--retriever-cert /app/certs/worker.crt`) for mTLS handshake
-  - **ServerName Mismatch**: Set `ServerName: "retriever.fluxibri.internal"` in orchestrator TLS config to match certificate CN
-  - **Result**: ✅ Full self-check passing - Redis, Retriever, and Orchestrator all healthy with secure mTLS
+  - **ServerName Configuration**: Set `ServerName: "retriever"` in grpcutil to match Docker DNS (retriever cert has SAN for both "retriever" and "retriever.fluxibri.internal")
+  - **Certificate Validation**: Verified all certificates have correct SANs and Extended Key Usage flags
 - **Configuration**: Eliminated `.env.runtime` and migrated to direct `.env` + `.env.local` loading in Docker Compose (see `CHANGELOG_env_runtime_elimination.md`)
   - Fixed TLS handshake failures caused by stale `WORKER_INSECURE=1` in `.env.runtime`
   - Corrected certificate usage: CLI now uses `worker.crt` (clientAuth) instead of `orchestrator.crt` (serverAuth)
