@@ -29,6 +29,7 @@ import (
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/reflection"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
@@ -72,7 +73,8 @@ func RunE() error {
 	defer stop()
 
 	port := cfgpkg.GetStringWithFallback("RETRIEVER_PORT", "9001")
-	lis, err := net.Listen("tcp", ":"+port)
+	// CRITICAL: Use 0.0.0.0 to listen on IPv4. Plain ":port" only binds to IPv6 in some Docker configs
+	lis, err := net.Listen("tcp", "0.0.0.0:"+port)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
@@ -85,6 +87,7 @@ func RunE() error {
 	if tlsCertPath != "" && tlsKeyPath != "" {
 		var creds credentials.TransportCredentials
 		if clientCAPath != "" {
+			logging.Logger.Sugar().Infof("🔐 Loading mTLS configuration: cert=%s, key=%s, ca=%s", tlsCertPath, tlsKeyPath, clientCAPath)
 			cert, err := tls.LoadX509KeyPair(tlsCertPath, tlsKeyPath)
 			if err != nil {
 				return fmt.Errorf("load tls cert: %w", err)
@@ -97,6 +100,7 @@ func RunE() error {
 			if !pool.AppendCertsFromPEM(caPEM) {
 				return fmt.Errorf("parse client ca")
 			}
+			logging.Logger.Sugar().Infof("✅ mTLS configured successfully - requiring client certificates")
 			creds = credentials.NewTLS(&tls.Config{
 				Certificates: []tls.Certificate{cert},
 				ClientCAs:    pool,
@@ -117,7 +121,21 @@ func RunE() error {
 
 	if logging.GRPCEnabled() {
 		opts = append(opts,
-			grpc.ChainUnaryInterceptor(logging.UnaryServerInterceptor, grpcprometheus.UnaryServerInterceptor),
+			grpc.ChainUnaryInterceptor(
+				func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+					// Log TLS peer info for debugging
+					if p, ok := peer.FromContext(ctx); ok {
+						if p.AuthInfo != nil {
+							logging.Logger.Sugar().Debugf("📞 Incoming RPC: method=%s, peer=%s, auth_type=%s", info.FullMethod, p.Addr, p.AuthInfo.AuthType())
+						} else {
+							logging.Logger.Sugar().Warnf("⚠️ Incoming RPC without auth: method=%s, peer=%s", info.FullMethod, p.Addr)
+						}
+					}
+					return handler(ctx, req)
+				},
+				logging.UnaryServerInterceptor,
+				grpcprometheus.UnaryServerInterceptor,
+			),
 			grpc.ChainStreamInterceptor(logging.StreamServerInterceptor, grpcprometheus.StreamServerInterceptor),
 		)
 	} else {

@@ -165,8 +165,9 @@ func RunE() error {
 	cancelSync := startModelSync(specs, registry, syncInterval)
 	defer cancelSync()
 
-	port := config.OrchestratorPort()
-	lis, err := net.Listen("tcp", ":"+port)
+	port := config.GetStringWithFallback("ORCHESTRATOR_GRPC_PORT", "9000")
+	// CRITICAL: Use 0.0.0.0 to listen on IPv4. Plain ":port" only binds to IPv6 in some Docker configs
+	lis, err := net.Listen("tcp", "0.0.0.0:"+port)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
