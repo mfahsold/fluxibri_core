@@ -39,9 +39,8 @@ func fakeEmbeddingFor(text string) []float32 {
 }
 
 func TestWarpContextBuilderEndToEnd(t *testing.T) {
-	logger := testutil.NewLogger(t)
-	perf := testutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Data")
 	docsDir := t.TempDir()
@@ -80,6 +79,8 @@ func TestWarpContextBuilderEndToEnd(t *testing.T) {
 	t.Setenv("WARP_DISABLE_MEMVID", "1")
 	t.Setenv("WARP_WARM_CACHE", "1")
 	t.Setenv("WARP_PATH", warpPath)
+	t.Setenv("WARP_STORE_PATH", warpPath)
+	t.Setenv("LATENT_WARP_STORE_PATH", warpPath)
 	logger.SectionEnd("Configure Environment")
 
 	logger.SectionStart("Run Context Builder")

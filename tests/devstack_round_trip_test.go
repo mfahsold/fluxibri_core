@@ -22,9 +22,8 @@ import (
 )
 
 func TestSmokeDevstackRoundTrip(t *testing.T) {
-	logger := testutil.NewLogger(t)
-	perf := testutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
@@ -39,6 +38,7 @@ func TestSmokeDevstackRoundTrip(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := net.JoinHostPort(os.Getenv("REDIS_HOST"), os.Getenv("REDIS_PORT"))
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
@@ -46,13 +46,13 @@ func TestSmokeDevstackRoundTrip(t *testing.T) {
 		testutil.AssertNoError(t, err, "wait for orchestrator to be ready")
 	}
 	queue := config.JobQueueSmall()
-	if err := ensureTestWorker(addr, "worker_cli", queue); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "worker_cli", queue); err != nil {
 		testutil.AssertNoError(t, err, "register test worker")
 	}
 	if err := waitForWorkers(addr, "worker_cli"); err != nil {
 		testutil.AssertNoError(t, err, "wait for worker to be registered")
 	}
-	if err := waitForQueueGroup(queue, "wrk-cli", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, queue, "wrk-cli", 10*time.Second); err != nil {
 		testutil.AssertNoError(t, err, "wait for queue group to be ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -60,7 +60,7 @@ func TestSmokeDevstackRoundTrip(t *testing.T) {
 	logger.SectionStart("Execute Round Trip Test")
 	done := make(chan error, 1)
 	go func() {
-		done <- completeNextJob(queue, "", "ok", 10*time.Second)
+		done <- completeNextJob(redisAddr, queue, "", "ok", 10*time.Second)
 	}()
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "prompt", "hi")

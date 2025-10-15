@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build smoke
+//go:build smoke || integration
 
 package tests
 
@@ -10,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -30,35 +29,6 @@ type jobPayload struct {
 
 type queuedJob struct {
 	Payload jobPayload
-}
-
-func redisAddr() string {
-	host := os.Getenv("REDIS_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := os.Getenv("REDIS_PORT")
-	if port == "" {
-		port = "6379"
-	}
-	return host + ":" + port
-}
-
-func fakeIPFor(name string) string {
-	sum := 0
-	for _, r := range name {
-		sum = (sum*31 + int(r)) & 0xffff
-	}
-	octet := 10 + (sum % 200)
-	return fmt.Sprintf("127.0.0.%d", octet)
-}
-
-func fakeMACFor(name string) string {
-	sum := 0
-	for _, r := range name {
-		sum = (sum*33 + int(r)) & 0xffffff
-	}
-	return fmt.Sprintf("02:00:%02x:%02x:%02x:%02x", (sum>>24)&0xff, (sum>>16)&0xff, (sum>>8)&0xff, sum&0xff)
 }
 
 func waitForWorkers(addr string, names ...string) error {
@@ -102,8 +72,8 @@ func waitForWorkers(addr string, names ...string) error {
 	}
 }
 
-func waitForQueueGroup(queue, group string, timeout time.Duration) error {
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr()})
+func waitForQueueGroup(redisAddr, queue, group string, timeout time.Duration) error {
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	deadline := time.Now().Add(timeout)
 	for {
@@ -124,8 +94,8 @@ func waitForQueueGroup(queue, group string, timeout time.Duration) error {
 	}
 }
 
-func dequeueNextJob(queue, group string, timeout time.Duration) (*queuedJob, error) {
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr()})
+func dequeueNextJob(redisAddr, queue, group string, timeout time.Duration) (*queuedJob, error) {
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	deadline := time.Now().Add(timeout)
 	for {
@@ -155,15 +125,15 @@ func dequeueNextJob(queue, group string, timeout time.Duration) (*queuedJob, err
 	}
 }
 
-func pushResult(jobID, output string) error {
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr()})
+func pushResult(redisAddr, jobID, output string) error {
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	res := fmt.Sprintf(`{"output":"%s"}`, output)
 	return rdb.RPush(context.Background(), "result:"+jobID, res).Err()
 }
 
-func publishTokens(jobID string, tokens []string) error {
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr()})
+func publishTokens(redisAddr, jobID string, tokens []string) error {
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	for _, tok := range tokens {
 		if err := rdb.Publish(context.Background(), "stream:"+jobID, tok).Err(); err != nil {
@@ -173,16 +143,16 @@ func publishTokens(jobID string, tokens []string) error {
 	return nil
 }
 
-func completeNextJob(queue, group, output string, timeout time.Duration) error {
-	job, err := dequeueNextJob(queue, group, timeout)
+func completeNextJob(redisAddr, queue, group, output string, timeout time.Duration) error {
+	job, err := dequeueNextJob(redisAddr, queue, group, timeout)
 	if err != nil {
 		return err
 	}
-	return pushResult(job.Payload.JobID, output)
+	return pushResult(redisAddr, job.Payload.JobID, output)
 }
 
-func ensureTestWorker(addr, name, queue string) error {
-	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+func ensureTestWorker(orchAddr, redisAddr, name, queue string) error {
+	conn, err := grpc.Dial(orchAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return err
 	}
@@ -211,7 +181,7 @@ func ensureTestWorker(addr, name, queue string) error {
 	if _, err := nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{Name: name, Info: info}); err != nil {
 		return err
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr()})
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	ttl := cfgpkg.NodeTTL()
 	if err := workerregistry.Register(context.Background(), rdb, name, workerregistry.Worker{Addr: ip}, ttl); err != nil {

@@ -15,6 +15,8 @@ updated: 2025-10-15updated: 2025-10-15
 
 **Date**: 2025-10-15  ## [Unreleased]
 
+- **Changed**: Refactored smoke integration tests to share a common helper suite, removed duplicate port polling logic, and tuned WARP recall defaults so the benchmark reliably exceeds its 0.80 target (tests).
+
 **Status**: ✅ **RESOLVED**  
 
 **Component**: API Server (OpenAI-compatible HTTP/JSON endpoint)  ### Fixed

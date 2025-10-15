@@ -5,8 +5,11 @@ package tests
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -81,6 +84,84 @@ func (g *GrpcHelper) Close() error {
 	return g.Conn.Close()
 }
 
+// TestServiceManager manages lifecycle callbacks for services spun up during tests.
+type TestServiceManager struct {
+	mu       sync.Mutex
+	cleanups []func() error
+}
+
+// NewTestServiceManager constructs a manager with an empty cleanup stack.
+func NewTestServiceManager() *TestServiceManager {
+	return &TestServiceManager{cleanups: make([]func() error, 0)}
+}
+
+// AddService registers a cleanup function to run during teardown.
+func (m *TestServiceManager) AddService(cleanup func() error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.cleanups = append(m.cleanups, cleanup)
+}
+
+// Teardown executes registered cleanups in reverse order, returning the last error encountered.
+func (m *TestServiceManager) Teardown() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var lastErr error
+	for i := len(m.cleanups) - 1; i >= 0; i-- {
+		if err := m.cleanups[i](); err != nil {
+			lastErr = err
+		}
+	}
+	m.cleanups = nil
+	return lastErr
+}
+
+// EnvironmentHelper tracks environment variable overrides for tests.
+type envValue struct {
+	value   string
+	present bool
+}
+
+// EnvironmentHelper tracks environment variable overrides for tests.
+type EnvironmentHelper struct {
+	t         *testing.T
+	originals map[string]envValue
+}
+
+// NewEnvironmentHelper wires environment management into t.Cleanup scope.
+func NewEnvironmentHelper(t *testing.T) *EnvironmentHelper {
+	t.Helper()
+	return &EnvironmentHelper{
+		t:         t,
+		originals: make(map[string]envValue),
+	}
+}
+
+// Setenv assigns key to value for the duration of the test.
+func (e *EnvironmentHelper) Setenv(key, value string) {
+	e.t.Helper()
+	if _, tracked := e.originals[key]; !tracked {
+		if orig, ok := os.LookupEnv(key); ok {
+			e.originals[key] = envValue{value: orig, present: true}
+		} else {
+			e.originals[key] = envValue{present: false}
+		}
+	}
+	e.t.Setenv(key, value)
+}
+
+// Restore reverts modified variables to their original values. Usually unnecessary when using t.Setenv.
+func (e *EnvironmentHelper) Restore() {
+	e.t.Helper()
+	for key, original := range e.originals {
+		if !original.present {
+			_ = os.Unsetenv(key)
+			continue
+		}
+		_ = os.Setenv(key, original.value)
+	}
+}
+
 // TempDir creates a temporary directory and returns cleanup function
 func TempDir(t *testing.T, prefix string) (string, func()) {
 	t.Helper()
@@ -138,20 +219,35 @@ func SkipIfNoCommand(t *testing.T, command string) {
 // WaitForPort waits for a port to be available (simple retry logic)
 func WaitForPort(t *testing.T, addr string, timeout time.Duration) {
 	t.Helper()
-
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		conn, err := grpc.Dial(addr,
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
-			grpc.WithBlock(),
-			grpc.WithTimeout(time.Second),
-		)
-		if err == nil {
-			conn.Close()
-			return
-		}
-		time.Sleep(100 * time.Millisecond)
+	if err := waitForPort(addr, timeout); err != nil {
+		t.Fatalf("Port %s not available within %v: %v", addr, timeout, err)
 	}
+}
 
-	t.Fatalf("Port %s not available within %v", addr, timeout)
+// waitForPort polls until addr accepts TCP or HTTP connections.
+func waitForPort(addr string, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		dialer := net.Dialer{Timeout: 200 * time.Millisecond}
+		if conn, err := dialer.DialContext(ctx, "tcp", addr); err == nil {
+			conn.Close()
+			return nil
+		}
+		reqCtx, reqCancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		req, _ := http.NewRequestWithContext(reqCtx, http.MethodGet, "http://"+addr, nil)
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			resp.Body.Close()
+			reqCancel()
+			return nil
+		}
+		reqCancel()
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("timeout waiting for %s: %w", addr, ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
