@@ -649,25 +649,25 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 	if len(docs) == 0 {
 		return nil
 	}
-	
+
 	sources := make([]map[string]any, 0, len(docs))
-	
+
 	for _, doc := range docs {
 		metadata := doc.GetMetadata()
 		if metadata == "" {
 			continue
 		}
-		
+
 		// Parse JSON metadata
 		var meta map[string]any
 		if err := json.Unmarshal([]byte(metadata), &meta); err != nil {
 			continue
 		}
-		
+
 		// Extract citation fields
 		source := make(map[string]any)
 		hasData := false
-		
+
 		if url, ok := meta["url"].(string); ok && url != "" {
 			source["url"] = url
 			hasData = true
@@ -684,7 +684,7 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 			source["score"] = score
 			hasData = true
 		}
-		
+
 		// Only add if we found at least one citation field
 		if hasData {
 			source["doc_id"] = doc.GetDocId()
@@ -695,7 +695,7 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 			sources = append(sources, source)
 		}
 	}
-	
+
 	return sources
 }
 
