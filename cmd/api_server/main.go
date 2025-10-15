@@ -287,17 +287,37 @@ func RunE() error {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
 			}
+
+			logging.Logger.Sugar().Infow("📥 [API_REQUEST] /v1/chat/completions received",
+				"remote_ip", ctx.RemoteIP().String(),
+				"body_size", len(ctx.PostBody()),
+			)
+
 			var req chatRequest
 			if err := json.Unmarshal(ctx.PostBody(), &req); err != nil {
+				logging.Logger.Sugar().Errorw("❌ [API_REQUEST] JSON parse failed",
+					"error", err,
+					"body_preview", string(ctx.PostBody()[:min(100, len(ctx.PostBody()))]),
+				)
 				ctx.Error("bad request", fasthttp.StatusBadRequest)
 				return
 			}
 			if len(req.Messages) == 0 {
+				logging.Logger.Sugar().Warnw("⚠️ [API_REQUEST] Empty messages array",
+					"request_body", string(ctx.PostBody()),
+				)
 				ctx.Error("empty message", fasthttp.StatusBadRequest)
 				return
 			}
 
 			last := req.Messages[len(req.Messages)-1]
+			logging.Logger.Sugar().Infow("✅ [API_REQUEST] Request parsed successfully",
+				"message_count", len(req.Messages),
+				"last_role", last.Role,
+				"content_length", len(last.Content),
+				"content_preview", truncateString(last.Content, 100),
+				"stream", req.Stream,
+			)
 			prompt := last.Content
 			role := last.Role
 			if role == "" {
@@ -367,16 +387,38 @@ func RunE() error {
 				return
 			}
 
+			logging.Logger.Sugar().Infow("🔄 [GRPC_CALL] Calling orchClient.Ask()",
+				"query_text", truncateString(askReq.QueryText, 100),
+				"top_k", askReq.TopK,
+				"timeout", timeout,
+			)
+
 			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
 			res, err := orchClient.Ask(c, askReq)
 			if err != nil {
+				logging.Logger.Sugar().Errorw("❌ [GRPC_CALL] orchClient.Ask() failed",
+					"error", err,
+					"error_type", fmt.Sprintf("%T", err),
+					"query_preview", truncateString(askReq.QueryText, 50),
+				)
 				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 				return
 			}
 
+			logging.Logger.Sugar().Infow("✅ [GRPC_CALL] orchClient.Ask() succeeded",
+				"answer_length", len(res.GetAnswerText()),
+				"retrieved_docs_count", len(res.GetRetrievedDocs()),
+				"answer_preview", truncateString(res.GetAnswerText(), 100),
+			)
+
 			// Extract citations from RetrievedDocs metadata
 			sources := extractCitations(res.GetRetrievedDocs())
+
+			logging.Logger.Sugar().Infow("📋 [CITATIONS] Citation extraction complete",
+				"retrieved_docs", len(res.GetRetrievedDocs()),
+				"extracted_sources", len(sources),
+			)
 
 			reply := map[string]any{
 				"choices": []map[string]any{{
@@ -388,6 +430,13 @@ func RunE() error {
 			// Add sources if citations found
 			if len(sources) > 0 {
 				reply["sources"] = sources
+				logging.Logger.Sugar().Infow("✅ [RESPONSE] Including sources in response",
+					"sources_count", len(sources),
+				)
+			} else {
+				logging.Logger.Sugar().Infow("ℹ️ [RESPONSE] No sources to include",
+					"retrieved_docs_count", len(res.GetRetrievedDocs()),
+				)
 			}
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
 				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, res.GetAnswerText())
@@ -395,6 +444,12 @@ func RunE() error {
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
+
+			logging.Logger.Sugar().Infow("📤 [RESPONSE] HTTP response sent",
+				"status", 200,
+				"body_size", len(body),
+				"has_sources", len(sources) > 0,
+			)
 
 		case "/v1/embeddings":
 			if !ctx.IsPost() {
@@ -641,6 +696,14 @@ func persistChatTurn(ctx context.Context, rdb *redis.Client, convID, user, assis
 	pipe.LTrim(c, key, -int64(max), -1)
 	pipe.Expire(c, key, time.Duration(ttl)*time.Second)
 	_, _ = pipe.Exec(c)
+}
+
+// truncateString safely truncates a string to maxLen characters
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "..."
 }
 
 // extractCitations parses Document metadata to extract web research citations

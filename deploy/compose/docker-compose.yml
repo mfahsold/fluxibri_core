@@ -65,6 +65,9 @@ services:
       # Environment variables for TLS CLIENT credentials (used by grpcutil.ClientTransportCredentials)
       TLS_CERT: "/app/certs/worker.crt"
       TLS_KEY: "/app/certs/worker.key"
+      # SearxNG endpoint override for container-to-container communication
+      # NOTE: Containers reach SearxNG via Docker network (searxng:8080), not host port (localhost:8888)
+      SEARXNG_ENDPOINT: "http://searxng:8080/search"
     depends_on:
       redis:
         condition: service_healthy
