@@ -67,6 +67,11 @@ qs_phase_skip() {
   flux_log_info "↺ ${label} (${reason})"
 }
 
+# Alias for qs_phase_end (used by newer quickstart scripts)
+qs_phase_complete() {
+  qs_phase_end "$@"
+}
+
 # Print timing summary at end of quickstart
 qs_print_timing_summary() {
   # Initialize array if needed

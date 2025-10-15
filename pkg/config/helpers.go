@@ -84,6 +84,11 @@ func GetFloatWithFallback(key string, fallback float64) float64 {
 	return fallback
 }
 
+// GetFloat64WithFallback is an alias for GetFloatWithFallback for consistency with GetInt64.
+func GetFloat64WithFallback(key string, fallback float64) float64 {
+	return GetFloatWithFallback(key, fallback)
+}
+
 // GetBoolWithFallback returns the viper bool value for key, or fallback if not set.
 func GetBoolWithFallback(key string, fallback bool) bool {
 	if viper.IsSet(key) {
