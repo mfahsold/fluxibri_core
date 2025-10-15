@@ -5,18 +5,18 @@
 package orchestrator
 
 import (
-    "bytes"
-    "context"
-    "errors"
-    "fmt"
-    "math"
-    "net/http"
-    "os"
-    "strconv"
-    "strings"
-    "sync"
-    "sync/atomic"
-    "time"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
@@ -32,8 +32,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
-    "github.com/mfahsold/fluxibri_core/pkg/metrics"
-    "github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
@@ -46,11 +46,11 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	redislib "github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
-    "google.golang.org/grpc"
-    "google.golang.org/grpc/codes"
-    "google.golang.org/grpc/credentials"
-    "google.golang.org/grpc/metadata"
-    "google.golang.org/grpc/status"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -179,16 +179,16 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 
 // NewServer creates a Server using environment configuration.
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
-    opts, err := config.RedisOptions()
-    if err != nil {
-        return nil, err
-    }
+	opts, err := config.RedisOptions()
+	if err != nil {
+		return nil, err
+	}
 
-    // Use retry logic for robust startup - tolerates slight timing variations
-    rdb, err := redis.ConnectWithRetry(opts, 5)
-    if err != nil {
-        return nil, err
-    }
+	// Use retry logic for robust startup - tolerates slight timing variations
+	rdb, err := redis.ConnectWithRetry(opts, 5)
+	if err != nil {
+		return nil, err
+	}
 
 	// Initialize backend selector
 	var backendSelector *backendselector.Selector
@@ -208,41 +208,41 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		return nil, fmt.Errorf("init consumer groups: %w", err)
 	}
 
-    // Connect to retriever with retry logic - critical for Docker startup where
-    // DNS resolution + TLS handshake may take longer than a single 5s timeout.
-    // Use shared grpcutil helpers for creds and dial options.
-    retrieverAddr := config.RetrieverAddr()
-    tc := creds
-    if tc == nil {
-        if c, err := grpcutil.ClientTransportCredentials(retrieverAddr); err == nil {
-            tc = c
-        } else {
-            return nil, err
-        }
-    }
+	// Connect to retriever with retry logic - critical for Docker startup where
+	// DNS resolution + TLS handshake may take longer than a single 5s timeout.
+	// Use shared grpcutil helpers for creds and dial options.
+	retrieverAddr := config.RetrieverAddr()
+	tc := creds
+	if tc == nil {
+		if c, err := grpcutil.ClientTransportCredentials(retrieverAddr); err == nil {
+			tc = c
+		} else {
+			return nil, err
+		}
+	}
 
-    var conn *grpc.ClientConn
-    var connErr error
-    maxRetries := 5
-    for attempt := 1; attempt <= maxRetries; attempt++ {
-        dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
-        dOpts := grpcutil.DefaultDialOptions(tc, grpc.WithBlock())
-        conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
-        cancelDial()
-        if connErr == nil {
-            logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
-            break
-        }
-        if attempt < maxRetries {
-            backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
-            logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
-                retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
-            time.Sleep(backoffDuration)
-        }
-    }
-    if connErr != nil {
-        return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
-    }
+	var conn *grpc.ClientConn
+	var connErr error
+	maxRetries := 5
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
+		dOpts := grpcutil.DefaultDialOptions(tc, grpc.WithBlock())
+		conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
+		cancelDial()
+		if connErr == nil {
+			logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
+			break
+		}
+		if attempt < maxRetries {
+			backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
+			logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
+				retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
+			time.Sleep(backoffDuration)
+		}
+	}
+	if connErr != nil {
+		return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
+	}
 
 	stub := pb.NewRetrieverClient(conn)
 
@@ -280,19 +280,19 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	latentCtx, latentCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer latentCancel()
 
-    // Use shared TLS + dial helpers for latent reasoner
-    latentCreds, lerr := grpcutil.ClientTransportCredentials(latentAddr)
-    if lerr != nil {
-        logging.Logger.Sugar().Warnf("Failed to derive credentials for latent reasoner: %v (using defaults)", lerr)
-    }
-    latentDialOpts := grpcutil.DefaultDialOptions(latentCreds, grpc.WithBlock(),
-        grpc.WithDefaultCallOptions(
-            grpc.MaxCallRecvMsgSize(16*1024*1024),
-            grpc.MaxCallSendMsgSize(16*1024*1024),
-        ),
-    )
+	// Use shared TLS + dial helpers for latent reasoner
+	latentCreds, lerr := grpcutil.ClientTransportCredentials(latentAddr)
+	if lerr != nil {
+		logging.Logger.Sugar().Warnf("Failed to derive credentials for latent reasoner: %v (using defaults)", lerr)
+	}
+	latentDialOpts := grpcutil.DefaultDialOptions(latentCreds, grpc.WithBlock(),
+		grpc.WithDefaultCallOptions(
+			grpc.MaxCallRecvMsgSize(16*1024*1024),
+			grpc.MaxCallSendMsgSize(16*1024*1024),
+		),
+	)
 
-    latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
+	latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
 
 	if err != nil {
 		logging.Logger.Sugar().Warnf("Failed to connect to latent reasoner at %s: %v", latentAddr, err)
@@ -401,7 +401,10 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	queryType := ClassifyQuery(rawQuery)
 	samplingParams := queryType.GetOptimalSampling()
 	systemPromptSuffix := queryType.GetSystemPromptSuffix()
-	maxTokens := queryType.GetMaxTokens() // Get max_tokens separately
+	maxTokens := samplingParams.MaxTokens
+	if maxTokens == 0 {
+		maxTokens = queryType.GetMaxTokens()
+	}
 
 	logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Query classified",
 		"session_id", sessionID,
@@ -538,7 +541,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			"mode":          "auto",
 		})
 
-		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil)
+		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil, queryType, systemPromptSuffix, samplingParams)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("[PROMPT_LATENT_FAILED] Latent reasoning failed",
 				"session_id", sessionID,
@@ -569,7 +572,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
 			}
 			if s.localReasoner != nil {
-				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs)); err == nil {
+				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs), queryType); err == nil {
 					logging.Logger.Sugar().Infow("[PROMPT_STEERING] Steering advice generated",
 						"session_id", sessionID,
 						"layer_start", advice.LayerStart,
@@ -599,6 +602,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 						Gain:       advice.Gain,
 						Vector:     vec,
 					}
+					if metrics.LatentSteeringApplied != nil {
+						metrics.LatentSteeringApplied.WithLabelValues("latent").Inc()
+					}
+					if metrics.LatentSteeringGain != nil {
+						metrics.LatentSteeringGain.WithLabelValues("latent").Observe(float64(advice.Gain))
+					}
+					if metrics.CascadeLatentConfidence != nil && advice.Confidence > 0 {
+						metrics.CascadeLatentConfidence.WithLabelValues("latent-steering-confidence").Observe(float64(advice.Confidence))
+					}
 				}
 			}
 			cascadeHints = buildCascadeHints(latentReply, complexity)
@@ -612,7 +624,39 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		latentConfidence = float64(latentReply.GetConfidence())
 	}
 
-	acceptLatent := useLatent && latentAnswer != "" && shouldAcceptLatentResult(latentConfidence)
+	allowLatentAnswer := true
+	if latentAdvice != nil && s.localReasoner != nil && len(latentAdvice.Vector) > 0 {
+		if efficiency, effMetrics := s.localReasoner.ComputeSteeringEfficiency(latentAdvice.Vector); !math.IsNaN(efficiency) {
+			if metrics.CascadeLatentConfidence != nil {
+				metrics.CascadeLatentConfidence.WithLabelValues("latent-steering-efficiency").Observe(efficiency)
+			}
+			logging.Logger.Sugar().Infow("[PROMPT_STEERING_EFFICIENCY]",
+				"session_id", sessionID,
+				"efficiency", efficiency,
+				"metrics", effMetrics,
+			)
+			switch {
+			case efficiency < 0.25:
+				allowLatentAnswer = false
+				logging.Logger.Sugar().Warnw("[PROMPT_STEERING_EFFICIENCY_LOW] Falling back to cascade",
+					"session_id", sessionID,
+					"efficiency", efficiency,
+					"threshold", 0.25,
+				)
+			case efficiency < 0.4:
+				originalGain := latentAdvice.Gain
+				latentAdvice.Gain *= 0.5
+				logging.Logger.Sugar().Infow("[PROMPT_STEERING_EFFICIENCY_TRIM] Reduced steering gain",
+					"session_id", sessionID,
+					"efficiency", efficiency,
+					"original_gain", originalGain,
+					"reduced_gain", latentAdvice.Gain,
+				)
+			}
+		}
+	}
+
+	acceptLatent := useLatent && allowLatentAnswer && latentAnswer != "" && shouldAcceptLatentResult(latentConfidence)
 
 	finalAnswer := ""
 	finalConfidence := 0.0

@@ -7,6 +7,7 @@ package orchestrator
 import (
 	"math"
 	"math/rand"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -203,6 +204,34 @@ func TestTrackFeatureStability(t *testing.T) {
 
 	// Drift should be low (features are similar)
 	assert.Less(t, stability["overall_drift"], 0.5)
+}
+
+func TestAdviseAdjustsByQueryType(t *testing.T) {
+	r := NewReasoner(1024, 32)
+
+	mathAdvice, err := r.Advise("What is 2+2?", 3, QueryTypeMath)
+	if err != nil {
+		t.Fatalf("math advise returned error: %v", err)
+	}
+	reasonAdvice, err := r.Advise("Explain why the sky is blue", 6, QueryTypeReasoning)
+	if err != nil {
+		t.Fatalf("reasoning advise returned error: %v", err)
+	}
+
+	if mathAdvice.Gain >= reasonAdvice.Gain {
+		t.Errorf("math gain should be lower than reasoning gain, got math=%.3f reasoning=%.3f",
+			mathAdvice.Gain, reasonAdvice.Gain)
+	}
+	if mathAdvice.LayerStart <= reasonAdvice.LayerStart {
+		t.Errorf("reasoning should start from earlier layers, got math start=%d reasoning start=%d",
+			mathAdvice.LayerStart, reasonAdvice.LayerStart)
+	}
+	if !strings.Contains(mathAdvice.Reason, "math") {
+		t.Errorf("math advice reason should include query type, got %s", mathAdvice.Reason)
+	}
+	if !strings.Contains(reasonAdvice.Reason, "reasoning") {
+		t.Errorf("reasoning advice reason should include query type, got %s", reasonAdvice.Reason)
+	}
 }
 
 // TestTrackFeatureStability_EmptySessionID tests behavior with empty session ID
