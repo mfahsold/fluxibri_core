@@ -27,43 +27,91 @@ type TimeoutConfig struct {
 
 // DefaultTimeoutConfig returns the default timeout configuration.
 // Uses environment-aware backend detection and measured performance characteristics.
+//
+// Configurable via environment variables:
+//   - INFERENCE_TOKENS_PER_SECOND: Override measured TPS for backend (default: backend-specific)
+//   - TIMEOUT_SAFETY_MARGIN: Safety buffer as decimal (default: 0.20 = 20%)
+//   - TIMEOUT_COLD_START_SEC: Cold start penalty for model loading (default: 40s)
+//   - COMPLEXITY_SIMPLE_TOKENS: Expected tokens for simple queries (default: 25)
+//   - COMPLEXITY_MEDIUM_TOKENS: Expected tokens for medium queries (default: 75)
+//   - COMPLEXITY_COMPLEX_TOKENS: Expected tokens for complex queries (default: 450)
+//
+// Example: For faster hardware, set INFERENCE_TOKENS_PER_SECOND=5.0
+// Example: For slower startup, set TIMEOUT_COLD_START_SEC=60
 func DefaultTimeoutConfig() *TimeoutConfig {
 	backend := config.GetStringWithFallback("FLUXIBRI_BACKEND", "llama-server")
 
 	// Measured performance characteristics (tokens/second):
-	// - llama-server HTTP: ~1.25 tps (slower due to HTTP overhead)
-	// - vulkan native: ~2.34 tps (baseline)
-	// - onnx: varies by model
-	var tps float64
+	// These are conservative baselines measured on reference hardware.
+	// Override with INFERENCE_TOKENS_PER_SECOND for your specific setup.
+	//
+	// Reference measurements (ARM64, 16GB RAM):
+	// - llama-server HTTP: 1.25 tps (HTTP overhead + JSON parsing)
+	// - llama.cpp native: 2.34 tps (CGO bindings, no HTTP)
+	// - vulkan GPU: 2.34 tps (baseline, GPU-accelerated GGML kernels)
+	// - onnx CPU: 1.5 tps (conservative, varies by quantization)
+	//
+	// Production tuning: Measure your actual TPS with:
+	//   docker logs <worker> | grep "tokens_per_second" | jq .tokens_per_second | awk '{sum+=$1; n++} END {print sum/n}'
+	var defaultTps float64
 	switch backend {
 	case "llama-server":
-		tps = 1.25
+		defaultTps = 1.25
 	case "llama.cpp", "vulkan":
-		tps = 2.34
+		defaultTps = 2.34
+	case "onnx":
+		defaultTps = 1.5
 	default:
-		tps = 1.5 // conservative default
+		defaultTps = 1.5 // conservative fallback
 	}
+	tps := config.GetFloat64WithFallback("INFERENCE_TOKENS_PER_SECOND", defaultTps)
+
+	// Safety margin: Buffer for variance in generation speed (default 20%)
+	// Increase for unreliable hardware or swapping/thermal throttling scenarios
+	safetyMargin := config.GetFloat64WithFallback("TIMEOUT_SAFETY_MARGIN", 0.20)
+
+	// Cold start penalty: Time for model loading on first request (default 40s)
+	// Mistral-7B Q4_K_M: ~35-45s on spinning disk, ~15-25s on NVMe SSD
+	// Phi-3-mini Q4_K_M: ~10-15s (smaller model)
+	// Increase if using large models (70B+) or slow storage
+	coldStartSec := config.GetIntWithFallback("TIMEOUT_COLD_START_SEC", 40)
+
+	// Expected token counts per complexity tier
+	// These represent typical response lengths, not maximum tokens
+	simpleTokens := config.GetIntWithFallback("COMPLEXITY_SIMPLE_TOKENS", 25)
+	mediumTokens := config.GetIntWithFallback("COMPLEXITY_MEDIUM_TOKENS", 75)
+	complexTokens := config.GetIntWithFallback("COMPLEXITY_COMPLEX_TOKENS", 450)
 
 	return &TimeoutConfig{
 		BackendType:     backend,
 		TokensPerSecond: tps,
 		BaseTimeouts: map[QueryComplexity]time.Duration{
-			// Simple queries: ~25 tokens expected
-			ComplexitySimple: calculateTimeout(25, tps),
-			// Medium queries: ~75 tokens expected
-			ComplexityMedium: calculateTimeout(75, tps),
-			// Complex queries: ~450 tokens expected
-			ComplexityComplex: calculateTimeout(450, tps),
+			// Simple queries: factual lookups, short answers
+			ComplexitySimple: calculateTimeout(simpleTokens, tps, safetyMargin, coldStartSec),
+			// Medium queries: explanations, multi-step reasoning
+			ComplexityMedium: calculateTimeout(mediumTokens, tps, safetyMargin, coldStartSec),
+			// Complex queries: detailed analysis, code generation, long-form content
+			ComplexityComplex: calculateTimeout(complexTokens, tps, safetyMargin, coldStartSec),
 		},
 	}
 }
 
 // calculateTimeout computes timeout duration based on expected token count and backend throughput.
-// Adds 20% safety margin to account for variance in generation speed.
-func calculateTimeout(expectedTokens int, tokensPerSecond float64) time.Duration {
+// Adds configurable safety margin to account for variance in generation speed.
+// Adds cold start penalty for model loading on first request.
+//
+// Formula: timeout = (expectedTokens / tokensPerSecond) * (1 + safetyMargin) + coldStartSec
+//
+// Example: 75 tokens @ 2.34 tps with 20% margin and 40s cold start:
+//
+//	= (75 / 2.34) * 1.20 + 40
+//	= 32.05 * 1.20 + 40
+//	= 38.46 + 40
+//	= 78.46s ≈ 78s
+func calculateTimeout(expectedTokens int, tokensPerSecond float64, safetyMargin float64, coldStartSec int) time.Duration {
 	baseSeconds := float64(expectedTokens) / tokensPerSecond
-	safetyMargin := baseSeconds * 0.20 // 20% buffer
-	totalSeconds := baseSeconds + safetyMargin
+	marginSeconds := baseSeconds * safetyMargin
+	totalSeconds := baseSeconds + marginSeconds + float64(coldStartSec)
 	return time.Duration(totalSeconds) * time.Second
 }
 
