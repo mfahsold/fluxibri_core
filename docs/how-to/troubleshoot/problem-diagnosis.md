@@ -1,7 +1,16 @@
+---
 title: Problem Diagnosis
 summary: Systematic approach to diagnosing and resolving Fluxibri issues
 importance: 9
-updated: 2025-10-12
+updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+    - health_cmds
+    - docker_compose
+  summary: "Link to CommonCommands for diagnostics; prefer TUI/CLI over raw docker-compose; keep factory reset guidance minimal."
+---
 
 # Problem Diagnosis
 

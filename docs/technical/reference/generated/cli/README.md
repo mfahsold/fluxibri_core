@@ -1,7 +1,6 @@
-Sunlit wingbeats over terminals; this folder awaits generated CLI pages.
+Static CLI reference pages live here. Automated CLI doc generation has been removed.
 
-- Run `scripts/generate_interface_docs.sh cli` to generate files like `fluxibri.md` and subcommand pages.
-- After generation, start at `fluxibri.md` for the root command overview.
+- Start at `fluxibri.md` for the root command overview.
+- Some entries may include legacy subcommands kept for historical reference.
 
-Takeaway: Generate before browsing for a complete, current CLI reference.
-
+Note: Prefer the in-CLI `--help` output for the most current flags and subcommands.

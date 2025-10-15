@@ -1,28 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generate Fluxibri interface documentation (CLI + gRPC)
+# Generate Fluxibri interface documentation (gRPC only)
 # Usage:
-#   scripts/generate_interface_docs.sh cli   # only CLI docs
 #   scripts/generate_interface_docs.sh grpc  # only gRPC docs
-#   scripts/generate_interface_docs.sh all   # both
+#   scripts/generate_interface_docs.sh all   # alias for grpc (CLI docgen removed)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")"/.. && pwd)"
-OUT_CLI="$ROOT_DIR/docs/technical/reference/generated/cli"
 OUT_GRPC="$ROOT_DIR/docs/technical/reference/generated/grpc"
 
-mkdir -p "$OUT_CLI" "$OUT_GRPC"
+mkdir -p "$OUT_GRPC"
 
 task="${1:-all}"
 
 gen_cli() {
-  echo "▶ Generating CLI docs into $OUT_CLI" >&2
-  (
-    cd "$ROOT_DIR"
-    # Build a local binary to ensure subcommands are recognized reliably
-    go build -o build/fluxibri ./cmd/fluxibri
-    ./build/fluxibri docgen cli --out "$OUT_CLI"
-  )
+  echo "⚠️  CLI doc generation has been removed; skipping." >&2
 }
 
 ensure_protoc_gen_doc() {
@@ -54,9 +46,8 @@ gen_grpc() {
 }
 
 case "$task" in
-  cli) gen_cli ;;
   grpc) gen_grpc ;;
-  all) gen_cli; gen_grpc ;;
+  all) gen_grpc ;;
   *) echo "Usage: $0 [cli|grpc|all]" >&2; exit 2 ;;
 esac
 

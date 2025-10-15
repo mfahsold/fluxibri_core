@@ -3,6 +3,12 @@ title: "Single Node Quick Setup"
 summary: "Get Fluxibri running on a single machine - step-by-step setup"
 importance: 9
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+    - docker_compose
+  summary: "Prefer TUI for stack control; move docker-compose examples to Advanced Ops and link from here."
 ---
 
 # Single Node Quick Setup

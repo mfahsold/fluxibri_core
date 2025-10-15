@@ -3,6 +3,12 @@ title: "Deployment Setup Architecture"
 summary: "System architecture and deployment patterns for Fluxibri"
 importance: 9
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+    - stack_control
+  summary: "Architecture page; keep operational commands minimal and link to CommonCommands + quickstart snippet."
 ---
 
 # Deployment Setup Architecture

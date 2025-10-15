@@ -67,9 +67,6 @@ import (
 
 	// optional runtime flight recorder (Go 1.25)
 	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
-
-	// cobra docs generation
-	"github.com/spf13/cobra/doc"
 )
 
 var execCommand = exec.Command
@@ -3074,31 +3071,7 @@ func RunE() error {
 	// will be attached to the existing env helpers group below
 	rootCmd.AddCommand(completionCmd)
 
-	// docgen: generate CLI docs as Markdown
-	docgenCmd := &cobra.Command{Use: "docgen", Short: "Generate reference docs (CLI)"}
-	cliDocCmd := &cobra.Command{
-		Use:   "cli",
-		Short: "Generate CLI reference (Markdown)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			out, _ := cmd.Flags().GetString("out")
-			if out == "" {
-				out = "docs/technical/reference/generated/cli"
-			}
-			if err := os.MkdirAll(out, 0o755); err != nil {
-				return err
-			}
-			// filename/directory defaults
-			linkHandler := func(name string) string { return name }
-			if err := doc.GenMarkdownTreeCustom(rootCmd, out, func(s string) string { return s }, linkHandler); err != nil {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "CLI docs written to %s\n", out)
-			return nil
-		},
-	}
-	cliDocCmd.Flags().String("out", "", "output directory for Markdown files")
-	docgenCmd.AddCommand(cliDocCmd)
-	rootCmd.AddCommand(docgenCmd)
+
 	rootCmd.AddCommand(newToolsCmd())
 
 	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.

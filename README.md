@@ -2,6 +2,15 @@
 title: Fluxibri Core
 summary: Local-first AI orchestration with energy-aware processing
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+    - health_cmds
+    - stack_control
+    - ask_vs_prompt
+    - tls
+  summary: "Consolidate references; link to CommonCommands, CLI reference, and quickstart snippet to avoid duplication."
 ---
 
 # Fluxibri Core

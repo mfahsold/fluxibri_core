@@ -3,6 +3,11 @@ title: Backend Selection Setup
 summary: Configure and test multi-backend inference system for optimal performance
 importance: 8
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+  summary: "Prerequisites should link to quickstart snippet; minimize repeated setup steps."
 ---
 
 # Backend Selection Setup
