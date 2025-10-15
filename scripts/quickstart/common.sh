@@ -21,40 +21,59 @@ qs_stamp_path() {
 
 qs_phase_start() {
   local phase="$1" label="${2:-$1}"
+  # Initialize arrays if needed (defensive programming)
+  if [[ -z "${QS_PHASE_START_TIMES+x}" ]]; then
+    declare -g -A QS_PHASE_START_TIMES=()
+  fi
+  if [[ -z "${QS_PHASE_TIMINGS+x}" ]]; then
+    declare -g -a QS_PHASE_TIMINGS=()
+  fi
   # Record start time for this phase
   QS_PHASE_START_TIMES["$phase"]=$(date +%s)
   flux_log_info "▶ ${label}"
 }
 
-qs_phase_complete() {
+qs_phase_end() {
   local phase="$1" label="${2:-$1}"
-  local stamp
-  stamp="$(qs_stamp_path "$phase")"
-  mkdir -p "$(dirname "$stamp")"
-  date -u '+%Y-%m-%dT%H:%M:%SZ' >"$stamp"
+  # Initialize arrays if needed
+  if [[ -z "${QS_PHASE_START_TIMES+x}" ]]; then
+    declare -g -A QS_PHASE_START_TIMES=()
+  fi
+  if [[ -z "${QS_PHASE_TIMINGS+x}" ]]; then
+    declare -g -a QS_PHASE_TIMINGS=()
+  fi
   
-  # Calculate duration if we have a start time
-  if [[ -n "${QS_PHASE_START_TIMES[$phase]:-}" ]]; then
-    local start_time="${QS_PHASE_START_TIMES[$phase]}"
-    local end_time
-    end_time=$(date +%s)
-    local duration=$((end_time - start_time))
-    QS_PHASE_TIMINGS+=("${label}:${duration}s")
-    flux_log_info "✅ ${label} (${duration}s)"
+  local start_time="${QS_PHASE_START_TIMES[$phase]:-$(date +%s)}"
+  local end_time; end_time=$(date +%s)
+  local duration=$((end_time - start_time))
+  
+  # Record timing for this phase
+  QS_PHASE_TIMINGS+=("${label}:${duration}s")
+  
+  if (( duration < 1 )); then
+    flux_log_info "   ✅ done in <1s"
   else
-    flux_log_info "✅ ${label}"
+    flux_log_info "   ✅ done in ${duration}s"
   fi
 }
 
 qs_phase_skip() {
   local phase="$1" reason="${2:-already satisfied}" label="${3:-$1}"
-  # Record skip with 0s duration
+  # Record skip with 0s duration (initialize array if needed)
+  if [[ -z "${QS_PHASE_TIMINGS+x}" ]]; then
+    declare -g -a QS_PHASE_TIMINGS=()
+  fi
   QS_PHASE_TIMINGS+=("${label}:0s (skipped)")
   flux_log_info "↺ ${label} (${reason})"
 }
 
 # Print timing summary at end of quickstart
 qs_print_timing_summary() {
+  # Initialize array if needed
+  if [[ -z "${QS_PHASE_TIMINGS+x}" ]]; then
+    declare -g -a QS_PHASE_TIMINGS=()
+  fi
+  
   if (( ${#QS_PHASE_TIMINGS[@]} > 0 )); then
     flux_log_info ""
     flux_log_info "📊 Phase Timings:"
