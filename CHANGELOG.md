@@ -1,12 +1,23 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-14
+updated: 2025-10-15
 ---
 
 # Changelog
 
 ## [Unreleased]
+
+### Changed
+- DOCS: Align root `README.md` with current CLI and workflows (DOCS-quickfix)
+  - Fixed incorrect command examples: `env validate` → `check`, `energy mode --mode <value>`
+  - Added recommended quickstart flags for first run: `--force-build --prebuild-all`
+  - Corrected docs links and removed duplicate/stray sections
+  - Added note to use the TUI and avoid manual `docker compose`
+- DOCS: Normalize quickstart path and CLI in key guides
+  - `./scripts/bootstrap/quickstart.sh` → `./scripts/quickstart.sh` in setup and troubleshooting docs
+  - CommonCommands: `env validate` → `check`, `env-info` preferred; added TUI-first note
+- TESTS: Multi-backend integration suite now exercises the live orchestrator gRPC API; requires stack via `./scripts/quickstart.sh` + `./fluxibri up`
 
 ### Planned (LLM-27: Latent Reasoner Quality Improvements)
 

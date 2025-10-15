@@ -36,6 +36,7 @@ import (
 	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
@@ -44,7 +45,6 @@ import (
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	latentpanelpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
-	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
@@ -234,33 +234,10 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 }
 
 // connectRedisWithRetry establishes a Redis connection with exponential backoff.
-// Implements robust startup by retrying transient failures during service initialization.
+// DEPRECATED: Use pkg/redis.ConnectWithRetry instead for consolidated connection logic.
 func connectRedisWithRetry(opts *redis.Options, maxRetries int) (*redis.Client, error) {
-	var client *redis.Client
-	var err error
-	backoff := 1 * time.Second
-
-	for i := 0; i < maxRetries; i++ {
-		client = redis.NewClient(opts)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		err = client.Ping(ctx).Err()
-		cancel()
-
-		if err == nil {
-			return client, nil
-		}
-
-		if i < maxRetries-1 { // Don't sleep on last attempt
-			logging.Logger.Sugar().Warnf("Redis connection attempt %d/%d failed: %v, retrying in %v", i+1, maxRetries, err, backoff)
-			time.Sleep(backoff)
-			backoff *= 2
-			if backoff > 30*time.Second {
-				backoff = 30 * time.Second
-			}
-		}
-	}
-
-	return nil, fmt.Errorf("failed to connect to Redis after %d attempts: %w", maxRetries, err)
+	// Delegate to shared utility to maintain backward compatibility
+	return redis.ConnectWithRetry(opts, maxRetries)
 }
 
 // NewServer creates a Server using environment configuration.

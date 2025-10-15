@@ -46,7 +46,7 @@ type webResearchOptionsPreview struct {
 func newToolsCmd() *cobra.Command {
 	toolsCmd := &cobra.Command{Use: "tools", Short: "Tooling helpers and experimental integrations"}
 	toolsCmd.AddCommand(newWebResearchCmd())
-	toolsCmd.AddCommand(newLatentBenchCmd())
+	// toolsCmd.AddCommand(newLatentBenchCmd()) // Removed in Phase 3 consolidation
 	return toolsCmd
 }
 

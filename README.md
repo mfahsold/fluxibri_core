@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Core
 summary: Local-first AI orchestration with energy-aware processing
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Fluxibri Core
@@ -34,8 +34,8 @@ Architectural Overview:
 
 ### Option 1: Automated Quickstart
 ```bash
-# Complete environment setup and service launch
-./scripts/bootstrap/quickstart.sh
+# Complete environment setup and service launch (first run)
+./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
 ### Option 2: Interactive TUI Setup
@@ -45,6 +45,8 @@ Architectural Overview:
 
 # GUI alternative for interactive setup workflows
 ./fluxibri up
+# Tip: use --quick for a headless Quick Up
+# ./fluxibri up --quick
 ```
 
 ### Option 3: Manual Dev Environment
@@ -76,13 +78,13 @@ Architectural Overview:
 ./fluxibri self-check
 
 # Environment validation
-./fluxibri env validate
+./fluxibri check
 
 # TLS configuration check
 ./fluxibri tls doctor --check
 
 # Energy policy management
-./fluxibri energy mode eco
+./fluxibri energy mode --mode eco
 ```
 
 ### OpenAI-Compatible API
@@ -97,33 +99,17 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Core:** Apache 2.0 (OSS) - **Advanced modules:** AGPL-3.0-or-later (commercial)
 
-Full details: [docs/business/strategy/Licensing_Overview.md](docs/business/strategy/Licensing_Overview.md)
+Full details: `docs/business/strategy/Licensing_Overview.md`
 
 ---
 
-*Fluxibri turns any device into an AI service node. Start with [setup workflows](../../how-to/deploy/) for your operational role.*
-
-📚 **[Complete Operational Documentation](../../how-to/)**
-
-</final_file_content>
+Note: Use the TUI to manage the stack; avoid manual `docker compose` commands. Start with [setup workflows](docs/how-to/deploy/) and browse the [operational docs](docs/how-to/).
 
 ## Operational Documentation Navigation
 
 | Operational Context | Primary Guides | Key Workflows |
 |---------------------|---------------|---------------|
-| **Setup Engineers** | [Setup Workflows](docs/how-to/deploy/setup-workflows.md) | Deployment, provisioning, scaling |
-| **Integration Engineers** | [Backend Selection](docs/how-to/integrate/backend-selection.md) | Backend config, performance tuning |
-| **Configuration Engineers** | [Migration Processes](docs/how-to/configure/migration-processes.md) | Config validation, migrations |
-| **Site Reliability** | [Problem Diagnosis](docs/how-to/troubleshoot/problem-diagnosis.md) | Incident response, monitoring |
-
-## Licensing
-
-**Core:** Apache 2.0 (OSS) - **Advanced modules:** AGPL-3.0-or-later (commercial)
-
-Full details: [docs/business/strategy/Licensing_Overview.md](docs/business/strategy/Licensing_Overview.md)
-
----
-
-*Fluxibri turns any device into an AI service node. Start with [setup workflows](../../how-to/deploy/) for your operational role.*
-
-📚 **[Complete Operational Documentation](../../how-to/)**
+| **Setup Engineers** | `docs/how-to/deploy/setup-workflows.md` | Deployment, provisioning, scaling |
+| **Integration Engineers** | `docs/how-to/integrate/backend-selection.md` | Backend config, performance tuning |
+| **Configuration Engineers** | `docs/how-to/configure/migration-processes.md` | Config validation, migrations |
+| **Site Reliability** | `docs/how-to/troubleshoot/problem-diagnosis.md` | Incident response, monitoring |

@@ -2,7 +2,7 @@
 title: Setup Workflow Selection
 summary: Choose the optimal Fluxibri setup approach for your operational needs
 importance: 9
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Setup Workflow Selection
@@ -25,7 +25,7 @@ This guide helps deployment engineers and operations teams choose the optimal se
 
 **Command:**
 ```bash
-bash scripts/bootstrap/quickstart.sh
+bash scripts/quickstart.sh
 ./fluxibri up
 ```
 

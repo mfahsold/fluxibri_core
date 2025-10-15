@@ -2,7 +2,7 @@
 title: "Common Commands"
 summary: "Frequently used Fluxibri CLI commands and development workflows"
 importance: 8
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Common Commands
@@ -14,7 +14,7 @@ updated: 2025-10-09
 ### Project Setup
 ```bash
 # One-shot complete setup (recommended)
-./scripts/bootstrap/quickstart.sh
+./scripts/quickstart.sh
 
 # Manual setup steps
 make deps                    # Install all dependencies
@@ -59,7 +59,7 @@ docker-compose logs orchestrator
 ./fluxibri self-check    # Service health
 
 # Debug information
-./fluxibri env validate  # Config validation
+./fluxibri check         # Config & prerequisites validation
 make check-prereqs       # Dependency verification
 
 # Logs and monitoring
@@ -101,7 +101,7 @@ git clone https://github.com/yourusername/fluxibri_core.git
 cd fluxibri_core
 
 # Setup development environment
-./scripts/bootstrap/quickstart.sh
+./scripts/quickstart.sh
 
 # Create feature branch
 git checkout -b feature/your-feature-name
@@ -223,11 +223,11 @@ make govet         # Standard vet checks
 # Load development environment
 set -a && source .env.local && set +a
 
-# Check environment variables
-./fluxibri env validate
+# Check environment and prerequisites
+./fluxibri check
 
 # Show effective configuration
-./fluxibri env info
+./fluxibri env-info
 
 # Override config for debugging
 FLU_XIBRI_LOG_LEVEL=debug ./fluxibri up
@@ -420,10 +420,12 @@ make clean && make build && make test && ./fluxibri dev-up
 
 ---
 
-*This command reference is automatically maintained. Last updated: 2025-10-09*
+Note: Prefer the Fluxibri TUI/CLI to manage the stack; avoid manual docker compose.
+
+*This command reference is automatically maintained. Last updated: 2025-10-15*
 
 ## Quick Reference
-- **Setup**: `./scripts/bootstrap/quickstart.sh`
+- **Setup**: `./scripts/quickstart.sh`
 - **Develop**: `./fluxibri dev-up`
 - **Test**: `make test-quick`
 - **Deploy**: `./fluxibri up --preflight`

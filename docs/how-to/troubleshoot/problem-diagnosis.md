@@ -255,7 +255,7 @@ docker system prune -f --volumes
 rm -rf models/ data/ .env.local
 
 # Fresh start
-./scripts/bootstrap/quickstart.sh
+./scripts/quickstart.sh
 ```
 
 ## Monitoring Integration

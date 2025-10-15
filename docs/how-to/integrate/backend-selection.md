@@ -2,7 +2,7 @@
 title: Backend Selection Setup
 summary: Configure and test multi-backend inference system for optimal performance
 importance: 8
-updated: 2025-10-09
+updated: 2025-10-15
 ---
 
 # Backend Selection Setup
@@ -13,7 +13,7 @@ This guide provides operational steps to set up and verify multi-backend inferen
 
 ## Prerequisites
 
-- Fluxibri core system running (`./scripts/bootstrap/quickstart.sh` completed)
+- Fluxibri core system running (`./scripts/quickstart.sh` completed)
 - GPU optional (required for vLLM/SGLang high performance)
 - Hugging Face token configured (`HF_TOKEN` in `.env`)
 
