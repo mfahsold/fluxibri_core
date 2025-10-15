@@ -85,13 +85,13 @@ type job struct {
 
 // jobResult is the payload returned by a worker.
 type jobResult struct {
-	Output           string       `json:"output"`
-	PromptTokens     int          `json:"prompt_tokens"`
-	CompletionTokens int          `json:"completion_tokens"`
-	TotalTokens      int          `json:"total_tokens"`
-	TokensPerSecond  float64      `json:"tokens_per_second"`
-	GenerationMS     float64      `json:"generation_ms"` // Changed from int64 to match llm_service.TokenMetrics
-	SourceDocuments  []SourceDoc  `json:"source_documents,omitempty"` // NEW: Citations from web research and local context
+	Output           string      `json:"output"`
+	PromptTokens     int         `json:"prompt_tokens"`
+	CompletionTokens int         `json:"completion_tokens"`
+	TotalTokens      int         `json:"total_tokens"`
+	TokensPerSecond  float64     `json:"tokens_per_second"`
+	GenerationMS     float64     `json:"generation_ms"`              // Changed from int64 to match llm_service.TokenMetrics
+	SourceDocuments  []SourceDoc `json:"source_documents,omitempty"` // NEW: Citations from web research and local context
 }
 
 // SourceDoc captures citation metadata for a single source document
@@ -1484,7 +1484,7 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 		logging.Logger.Sugar().Infow("webresearch returned no snippets", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
 		return docs, nil
 	}
-	
+
 	// NEW: Extract and log source information for transparency and debugging
 	sourceURLs := make([]string, 0, len(pack.Snippets))
 	sourceTitles := make([]string, 0, len(pack.Snippets))
@@ -1496,7 +1496,7 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 			sourceTitles = append(sourceTitles, snippet.Title)
 		}
 	}
-	
+
 	logging.Logger.Sugar().Infow("webresearch augmentation successful",
 		"query", logQuery,
 		"provider", strings.TrimSpace(pack.Provider),
@@ -1505,7 +1505,7 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 		"source_titles", sourceTitles,
 		"generated_at", pack.GeneratedAt.Format(time.RFC3339),
 	)
-	
+
 	extra := convertWebPackToDocs(pack, len(docs))
 	if len(extra) == 0 {
 		logging.Logger.Sugar().Warnw("webresearch produced empty conversion", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
