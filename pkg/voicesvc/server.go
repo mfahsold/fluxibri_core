@@ -167,9 +167,6 @@ func (s *Server) TranscribeAudio(ctx context.Context, req *voicepb.TranscribeAud
 	start := time.Now()
 	jobID := uuid.NewString()
 	lang := strings.TrimSpace(req.GetLanguageHint())
-	if lang == "" {
-		lang = strings.TrimSpace(req.GetHintLanguage())
-	}
 	res, err := pipe.Process(ctx, voice.Job{
 		JobID:      jobID,
 		AudioPath:  tmpPath,

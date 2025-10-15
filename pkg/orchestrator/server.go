@@ -5,20 +5,18 @@
 package orchestrator
 
 import (
-	"bytes"
-	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
-	"fmt"
-	"math"
-	"net/http"
-	"os"
-	"strconv"
-	"strings"
-	"sync"
-	"sync/atomic"
-	"time"
+    "bytes"
+    "context"
+    "errors"
+    "fmt"
+    "math"
+    "net/http"
+    "os"
+    "strconv"
+    "strings"
+    "sync"
+    "sync/atomic"
+    "time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
@@ -34,7 +32,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
-	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+    "github.com/mfahsold/fluxibri_core/pkg/metrics"
+    "github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
@@ -45,15 +44,13 @@ import (
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	latentpanelpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	redislib "github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/backoff"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
+    "google.golang.org/grpc"
+    "google.golang.org/grpc/codes"
+    "google.golang.org/grpc/credentials"
+    "google.golang.org/grpc/metadata"
+    "google.golang.org/grpc/status"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -92,63 +89,8 @@ type jobResult struct {
 
 // ensureConsumerGroups creates the necessary Redis consumer groups for the job queues if they don't exist.
 // This is crucial for workers to be able to pull jobs from the streams.
-func ensureConsumerGroups(rdb *redis.Client) error {
-	queues := []string{
-		config.JobQueueMicro(),
-		config.JobQueueSmall(),
-		config.JobQueueBig(),
-		config.JobQueueVoice(),
-	}
-	ctx := context.Background()
-	for _, queue := range queues {
-		if queue == "" {
-			continue
-		}
-		// MKSTREAM makes this command idempotent. If the stream doesn't exist, it's created.
-		err := rdb.XGroupCreateMkStream(ctx, queue, "worker-group", "$").Err()
-		if err != nil {
-			// If the group already exists, Redis returns a BUSYGROUP error, which we can ignore.
-			if !strings.Contains(err.Error(), "BUSYGROUP") {
-				return fmt.Errorf("failed to create consumer group for queue %s: %w", queue, err)
-			}
-			logging.Logger.Sugar().Infof("Consumer group 'worker-group' already exists for stream '%s'", queue)
-		} else {
-			logging.Logger.Sugar().Infof("Created consumer group 'worker-group' for stream '%s'", queue)
-		}
-	}
-	return nil
-}
-
-// retrieverCredsFromEnv loads TLS credentials for the retriever connection when
-// RETRIEVER_CA or RETRIEVER_CERT/RETRIEVER_KEY are set. When no credentials are
-// configured the function returns nil.
-func retrieverCredsFromEnv() (credentials.TransportCredentials, error) {
-	ca := viper.GetString("RETRIEVER_CA")
-	certFile := viper.GetString("RETRIEVER_CERT")
-	keyFile := viper.GetString("RETRIEVER_KEY")
-	if ca == "" && (certFile == "" || keyFile == "") {
-		return nil, nil
-	}
-	tlsConf := &tls.Config{}
-	if ca != "" {
-		caPEM, err := os.ReadFile(ca)
-		if err != nil {
-			return nil, err
-		}
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(caPEM) {
-			return nil, errors.New("parse retriever ca")
-		}
-		tlsConf.RootCAs = pool
-	}
-	if certFile != "" && keyFile != "" {
-		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-		if err != nil {
-			return nil, err
-		}
-		tlsConf.Certificates = []tls.Certificate{cert}
-	}
-	return credentials.NewTLS(tlsConf), nil
+func ensureConsumerGroups(rdb *redislib.Client) error {
+	return redis.EnsureConsumerGroups(rdb, redis.GetJobQueues())
 }
 
 // translate may be replaced in tests.
@@ -169,7 +111,7 @@ func defaultGenerateID() string {
 type Server struct {
 	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
-	RDB             *redis.Client
+	RDB             *redislib.Client
 	Retriever       pb.RetrieverClient
 	RetrConn        *grpc.ClientConn
 	LatentReasoner  latentpb.LatentReasonerClient
@@ -233,25 +175,20 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 	}
 }
 
-// connectRedisWithRetry establishes a Redis connection with exponential backoff.
-// DEPRECATED: Use pkg/redis.ConnectWithRetry instead for consolidated connection logic.
-func connectRedisWithRetry(opts *redis.Options, maxRetries int) (*redis.Client, error) {
-	// Delegate to shared utility to maintain backward compatibility
-	return redis.ConnectWithRetry(opts, maxRetries)
-}
+// Redis connections are established via pkg/redis.ConnectWithRetry.
 
 // NewServer creates a Server using environment configuration.
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
-	opts, err := config.RedisOptions()
-	if err != nil {
-		return nil, err
-	}
+    opts, err := config.RedisOptions()
+    if err != nil {
+        return nil, err
+    }
 
-	// Use retry logic for robust startup - tolerates slight timing variations
-	rdb, err := connectRedisWithRetry(opts, 5)
-	if err != nil {
-		return nil, err
-	}
+    // Use retry logic for robust startup - tolerates slight timing variations
+    rdb, err := redis.ConnectWithRetry(opts, 5)
+    if err != nil {
+        return nil, err
+    }
 
 	// Initialize backend selector
 	var backendSelector *backendselector.Selector
@@ -267,74 +204,45 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	}
 
 	// Initialize Redis consumer groups for job queues
-	if err := ensureConsumerGroups(rdb); err != nil {
+	if err := ensureConsumerGroups(rdb); err != nil { // Ensure consumer groups are created
 		return nil, fmt.Errorf("init consumer groups: %w", err)
 	}
 
-	// Connect to retriever with retry logic - critical for Docker startup where
-	// DNS resolution + TLS handshake may take longer than a single 5s timeout.
-	// This matches the pattern used for Redis connection (connectRedisWithRetry).
-	tc := creds
-	if tc == nil {
-		var err error
-		tc, err = retrieverCredsFromEnv()
-		if err != nil {
-			return nil, err
-		}
-		if tc == nil {
-			tc = insecure.NewCredentials()
-		}
-	}
+    // Connect to retriever with retry logic - critical for Docker startup where
+    // DNS resolution + TLS handshake may take longer than a single 5s timeout.
+    // Use shared grpcutil helpers for creds and dial options.
+    retrieverAddr := config.RetrieverAddr()
+    tc := creds
+    if tc == nil {
+        if c, err := grpcutil.ClientTransportCredentials(retrieverAddr); err == nil {
+            tc = c
+        } else {
+            return nil, err
+        }
+    }
 
-	var conn *grpc.ClientConn
-	var connErr error
-	retrieverAddr := config.RetrieverAddr()
-	maxRetries := 5
-
-	for attempt := 1; attempt <= maxRetries; attempt++ {
-		// Increase timeout for Docker environments: DNS (1-2s) + TLS handshake (2-3s) + gRPC setup (0.5-1s)
-		dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
-
-		// enable client keepalive and a sane reconnect backoff so transient
-		// network issues do not stall requests silently
-		dOpts := []grpc.DialOption{
-			grpc.WithTransportCredentials(tc),
-			grpc.WithBlock(),
-			grpc.WithKeepaliveParams(keepalive.ClientParameters{
-				Time:    config.GRPCKeepaliveTime(),
-				Timeout: config.GRPCKeepaliveTimeout(),
-			}),
-			grpc.WithConnectParams(grpc.ConnectParams{
-				Backoff: backoff.Config{
-					BaseDelay:  100 * time.Millisecond,
-					Multiplier: 1.6,
-					Jitter:     0.2,
-					MaxDelay:   3 * time.Second,
-				},
-				MinConnectTimeout: 3 * time.Second,
-			}),
-		}
-
-		conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
-		cancelDial()
-
-		if connErr == nil {
-			logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
-			break
-		}
-
-		if attempt < maxRetries {
-			// Exponential backoff: 1s, 2s, 4s, 8s
-			backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
-			logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
-				retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
-			time.Sleep(backoffDuration)
-		}
-	}
-
-	if connErr != nil {
-		return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
-	}
+    var conn *grpc.ClientConn
+    var connErr error
+    maxRetries := 5
+    for attempt := 1; attempt <= maxRetries; attempt++ {
+        dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
+        dOpts := grpcutil.DefaultDialOptions(tc, grpc.WithBlock())
+        conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
+        cancelDial()
+        if connErr == nil {
+            logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
+            break
+        }
+        if attempt < maxRetries {
+            backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
+            logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
+                retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
+            time.Sleep(backoffDuration)
+        }
+    }
+    if connErr != nil {
+        return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
+    }
 
 	stub := pb.NewRetrieverClient(conn)
 
@@ -366,63 +274,25 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	// Initialize latent reasoner client
 	latentAddr := viper.GetString("LATENT_REASONER_ADDR")
 	if latentAddr == "" {
-		latentAddr = "localhost:5001" // Default latent reasoner port
+		latentAddr = "localhost:5001" // Default address for latent reasoner
 	}
 
 	latentCtx, latentCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer latentCancel()
 
-	// Load TLS credentials for latent reasoner connection
-	var latentDialOpts []grpc.DialOption
+    // Use shared TLS + dial helpers for latent reasoner
+    latentCreds, lerr := grpcutil.ClientTransportCredentials(latentAddr)
+    if lerr != nil {
+        logging.Logger.Sugar().Warnf("Failed to derive credentials for latent reasoner: %v (using defaults)", lerr)
+    }
+    latentDialOpts := grpcutil.DefaultDialOptions(latentCreds, grpc.WithBlock(),
+        grpc.WithDefaultCallOptions(
+            grpc.MaxCallRecvMsgSize(16*1024*1024),
+            grpc.MaxCallSendMsgSize(16*1024*1024),
+        ),
+    )
 
-	tlsCertFile := viper.GetString("GRPC_CERT_FILE")
-	tlsKeyFile := viper.GetString("GRPC_KEY_FILE")
-	tlsCAFile := viper.GetString("GRPC_CA_FILE")
-
-	if tlsCertFile != "" && tlsKeyFile != "" && tlsCAFile != "" {
-		cert, err := tls.LoadX509KeyPair(tlsCertFile, tlsKeyFile)
-		if err != nil {
-			logging.Logger.Sugar().Warnf("Failed to load TLS cert/key for latent reasoner: %v (falling back to insecure)", err)
-			latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
-		} else {
-			caCert, err := os.ReadFile(tlsCAFile)
-			if err != nil {
-				logging.Logger.Sugar().Warnf("Failed to load CA cert for latent reasoner: %v (falling back to insecure)", err)
-				latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
-			} else {
-				caPool := x509.NewCertPool()
-				if !caPool.AppendCertsFromPEM(caCert) {
-					logging.Logger.Sugar().Warn("Failed to append CA cert for latent reasoner (falling back to insecure)")
-					latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
-				} else {
-					tlsConfig := &tls.Config{
-						Certificates: []tls.Certificate{cert},
-						RootCAs:      caPool,
-						ServerName:   "latentreasoner", // Match the service name
-					}
-					latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
-					logging.Logger.Sugar().Info("TLS enabled for latent reasoner connection")
-				}
-			}
-		}
-	} else {
-		logging.Logger.Sugar().Warn("TLS not configured for latent reasoner (missing cert/key/ca files), using insecure connection")
-		latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	}
-
-	latentDialOpts = append(latentDialOpts,
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{
-			Time:                10 * time.Second,
-			Timeout:             3 * time.Second,
-			PermitWithoutStream: true,
-		}),
-		grpc.WithDefaultCallOptions(
-			grpc.MaxCallRecvMsgSize(16*1024*1024),
-			grpc.MaxCallSendMsgSize(16*1024*1024),
-		),
-	)
-
-	latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
+    latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
 
 	if err != nil {
 		logging.Logger.Sugar().Warnf("Failed to connect to latent reasoner at %s: %v", latentAddr, err)
@@ -964,7 +834,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		defer close(resultChan)
 		for {
 			res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
-			if err == redis.Nil {
+			if err == redislib.Nil {
 				if ctx.Err() != nil {
 					resultErr <- ctx.Err()
 					return
@@ -1041,7 +911,7 @@ func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb
 		return nil, status.Errorf(codes.Internal, "failed to marshal job: %v", err)
 	}
 
-	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{
+	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
 		Stream: s.QueueVoice,
 		Values: map[string]interface{}{"data": payload},
 	}).Err(); err != nil {
@@ -1237,7 +1107,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	// Collect matched keywords for better observability (use MathAnalysis results)
 	reasoningMatched := []string{}
 	for _, indicator := range reasoningIndicators {
-		if strings.Contains(queryLower, indicator) {
+		if strings.Contains(queryLower, indicator) { // Check if indicator is present in query
 			reasoningMatched = append(reasoningMatched, indicator)
 		}
 	}
@@ -2901,7 +2771,7 @@ func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, erro
 			return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
 		}
 		res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
-		if err == redis.Nil {
+		if err == redislib.Nil {
 			continue
 		}
 		if err != nil {
@@ -2968,7 +2838,7 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	}
 	// Add to the appropriate stream for the selected queue
 	// Include full job data in stream so workers don't need separate fetch
-	if err := s.RDB.XAdd(ctx, &redis.XAddArgs{
+	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
 		Stream: q,
 		Values: map[string]interface{}{
 			"job_id": j.JobID,

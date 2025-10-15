@@ -54,12 +54,11 @@ message TranscribeAudioRequest {
   AudioBlob audio = 1;
   string conversation_id = 2;
   string location_id = 3;
-  string hint_language = 4 [deprecated = true]; // optional BCP-47 code, e.g., "de" or "en"
-  string source = 5;       // optional: kiosk/mobile/browser identifier
-  string agent_id = 6;     // optional: agent instance identifier
-  string mime_type = 7;    // optional: declared audio content type
-  map<string, string> metadata = 8; // optional: free-form key/value pairs
-  string language_hint = 9; // optional BCP-47 code; preferred over hint_language
+  string source = 4;       // optional: kiosk/mobile/browser identifier
+  string agent_id = 5;     // optional: agent instance identifier
+  string mime_type = 6;    // optional: declared audio content type
+  map<string, string> metadata = 7; // optional: free-form key/value pairs
+  string language_hint = 8; // optional BCP-47 code
 }
 
 message TranscribeAudioResponse {

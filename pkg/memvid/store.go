@@ -1094,20 +1094,7 @@ func textVec(text string) []float64 {
 	return vec
 }
 
-func envBool(key string, def bool) bool {
-	v := strings.TrimSpace(strings.ToLower(viper.GetString(key)))
-	if v == "" {
-		return def
-	}
-	switch v {
-	case "0", "false", "no", "off":
-		return false
-	case "1", "true", "yes", "on":
-		return true
-	default:
-		return def
-	}
-}
+func envBool(key string, def bool) bool { return config.GetBoolWithFallback(key, def) }
 
 type segmentJob struct {
 	idx int

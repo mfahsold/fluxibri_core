@@ -309,12 +309,7 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 
-func envBool(key string, def bool) bool {
-	if viper.IsSet(key) {
-		return viper.GetBool(key)
-	}
-	return def
-}
+func envBool(key string, def bool) bool { return config.GetBoolWithFallback(key, def) }
 
 func startHealthWatch(h *health.Server, rdb *redis.Client, reg noderegistry.Registry, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())

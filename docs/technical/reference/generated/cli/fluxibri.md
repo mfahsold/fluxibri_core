@@ -27,7 +27,6 @@ fluxibri [flags]
 * [fluxibri dev-down](fluxibri_dev-down.md)	 - Gracefully stop Dev Up processes and cleanup
 * [fluxibri dev-up](fluxibri_dev-up.md)	 - Start Redis and worker processes
 * [fluxibri devstack](fluxibri_devstack.md)	 - Run prerequisite checks and start the dev stack
-* [fluxibri docgen](fluxibri_docgen.md)	 - Generate reference docs (CLI)
 * [fluxibri doctor](fluxibri_doctor.md)	 - Run environment diagnostics and auto-fix common issues
 * [fluxibri energy](fluxibri_energy.md)	 - Energy policy helpers
 * [fluxibri env](fluxibri_env.md)	 - Environment helpers

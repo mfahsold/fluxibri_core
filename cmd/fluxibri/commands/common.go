@@ -6,6 +6,7 @@ package commands
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -252,26 +253,36 @@ func OrchestratorAddrFromCompose() string {
 
 // ComposeServiceRunning returns true if the given compose service appears running.
 func ComposeServiceRunning(service string) bool {
-    cmd := exec.Command("docker", "compose", "ps", "--format", "json", service)
-    output, err := cmd.Output()
-    if err != nil {
-        return false
-    }
-    scanner := bufio.NewScanner(strings.NewReader(string(output)))
-    for scanner.Scan() {
-        var entry struct {
-            Name   string `json:"Name"`
-            State  string `json:"State"`
-            Status string `json:"Status"`
-        }
-        if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-            continue
-        }
-        if strings.Contains(entry.Name, service) && (entry.State == "running" || strings.Contains(entry.Status, "Up")) {
-            return true
-        }
-    }
-    return false
+	// Delegate to the error-returning variant and suppress errors here.
+	ok, _ := ComposeServiceRunningWithError(service)
+	return ok
+}
+
+// ComposeServiceRunningWithError returns whether the service appears running,
+// and the error from docker compose (if any) for callers that want to surface hints.
+func ComposeServiceRunningWithError(service string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", service)
+	output, err := cmd.Output()
+	if err != nil {
+		return false, err
+	}
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	for scanner.Scan() {
+		var entry struct {
+			Name   string `json:"Name"`
+			State  string `json:"State"`
+			Status string `json:"Status"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		if strings.Contains(entry.Name, service) && (entry.State == "running" || strings.Contains(entry.Status, "Up")) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // isOrchestratorInDockerNetwork checks if the orchestrator service is running in Docker
@@ -280,32 +291,69 @@ func isOrchestratorInDockerNetwork() bool { return ComposeServiceRunning("orches
 // detectComposeOrchestratorPort inspects docker compose ps for the orchestrator->9000 published port.
 // DetectComposePort returns host published port for a service's container port.
 func DetectComposePort(service string, internalPort int) int {
-    cmd := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", service)
-    output, err := cmd.Output()
-    if err != nil {
-        return 0
-    }
-    scanner := bufio.NewScanner(strings.NewReader(string(output)))
-    for scanner.Scan() {
-        var entry struct {
-            Publishers []struct {
-                PublishedPort int `json:"PublishedPort"`
-                TargetPort    int `json:"TargetPort"`
-            } `json:"Publishers"`
-        }
-        if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-            continue
-        }
-        for _, pub := range entry.Publishers {
-            if pub.TargetPort == internalPort && pub.PublishedPort > 0 {
-                return pub.PublishedPort
-            }
-        }
-    }
-    return 0
+	cmd := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", service)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	for scanner.Scan() {
+		var entry struct {
+			Publishers []struct {
+				PublishedPort int `json:"PublishedPort"`
+				TargetPort    int `json:"TargetPort"`
+			} `json:"Publishers"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		for _, pub := range entry.Publishers {
+			if pub.TargetPort == internalPort && pub.PublishedPort > 0 {
+				return pub.PublishedPort
+			}
+		}
+	}
+	return 0
 }
 
 func detectComposeOrchestratorPort() int { return DetectComposePort("orchestrator", 9000) }
+
+// ComposePSRow is a simplified view of docker compose ps output used by the TUI.
+type ComposePSRow struct {
+	Service string
+	Ports   string
+}
+
+// ComposePSListing returns a normalized listing of compose services with minimal fields.
+// It parses `docker compose ps --format json` line-oriented JSON.
+func ComposePSListing() ([]ComposePSRow, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json")
+	out, err := cmd.Output()
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	rows := make([]ComposePSRow, 0, 8)
+	scanner := bufio.NewScanner(strings.NewReader(string(out)))
+	for scanner.Scan() {
+		var entry struct {
+			Name    string `json:"Name"`
+			Service string `json:"Service"`
+			Ports   string `json:"Ports"`
+			Status  string `json:"Status"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		svc := strings.TrimSpace(entry.Service)
+		if svc == "" {
+			svc = strings.TrimSpace(entry.Name)
+		}
+		rows = append(rows, ComposePSRow{Service: svc, Ports: strings.TrimSpace(entry.Ports)})
+	}
+	return rows, nil
+}
 
 // DevUpStatePath returns the path to the dev-up state file, ensuring the logs directory exists.
 func DevUpStatePath() string {
@@ -344,10 +392,7 @@ func grpcDialOptionsWithKeepalive(addr string, kp keepalive.ClientParameters) ([
 		kp.Timeout = config.GRPCKeepaliveTimeout()
 	}
 	kp.PermitWithoutStream = true
-	opts := []grpc.DialOption{
-		grpc.WithTransportCredentials(creds),
-		grpc.WithKeepaliveParams(kp),
-	}
+	opts := grpcutil.DefaultDialOptions(creds, grpc.WithKeepaliveParams(kp))
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
