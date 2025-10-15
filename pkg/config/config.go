@@ -543,10 +543,14 @@ func Load() {
 	viper.SetEnvKeyReplacer(replacer)
 	viper.AutomaticEnv()
 
-	// Explicitly bind critical environment variables for embedding services
+	// Explicitly bind critical environment variables for embedding services and Redis
 	// This ensures they're read even if not in .env files or config.toml
 	// Workaround for docker-compose env_file propagation issues
-	criticalEmbedVars := []string{
+	// CRITICAL: Redis host must be explicitly bound because containers need "redis"
+	// but host tools need "localhost". Environment overrides in docker-compose.yml
+	// only work if Viper explicitly binds the variable with BindEnv().
+	criticalVars := []string{
+		// Embedding service
 		"EMBED_GRPC_ADDR",
 		"EMBED_INSECURE",
 		"EMBED_ENDPOINT",
@@ -554,8 +558,11 @@ func Load() {
 		"EMBED_TLS_CERT",
 		"EMBED_TLS_KEY",
 		"WARP_EMBED_ENDPOINT",
+		// Redis connection (critical for container vs host distinction)
+		"REDIS_HOST",
+		"REDIS_PORT",
 	}
-	for _, key := range criticalEmbedVars {
+	for _, key := range criticalVars {
 		if err := viper.BindEnv(key); err != nil {
 			logging.Logger.Sugar().Warnf("Failed to bind env var %s: %v", key, err)
 		}
@@ -843,6 +850,13 @@ func WebResearchEnabled() bool {
 
 // LatentReasonerEnabled reports whether routing to the latent reasoning worker is allowed.
 func LatentReasonerEnabled() bool { return viper.GetBool("LATENT_REASONER_ENABLED") }
+
+// LatentReasoningPipelineEnabled reports whether latent reasoning is enabled via LATENT_REASONING_ENABLE.
+// Empty or "1" are treated as enabled to match existing defaults; any other non-empty value disables it.
+func LatentReasoningPipelineEnabled() bool {
+	value := strings.TrimSpace(viper.GetString("LATENT_REASONING_ENABLE"))
+	return value == "" || value == "1"
+}
 
 // LatentReasonerEndpoint returns the HTTP endpoint for the latent reasoner service.
 func LatentReasonerEndpoint() string {
