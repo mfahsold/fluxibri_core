@@ -173,3 +173,27 @@ func StripInlineComment(s string) string {
 	}
 	return s
 }
+
+// HealthCheckMaxRetries returns the configured max retries for health checks.
+// Falls back to 5 if not set.
+func HealthCheckMaxRetries() int {
+	return GetIntWithFallback("HEALTH_CHECK_MAX_RETRIES", 5)
+}
+
+// HealthCheckRetryDelay returns the configured retry delay for health checks.
+// Falls back to 3 seconds if not set.
+func HealthCheckRetryDelay() time.Duration {
+	return GetDurationWithFallback("HEALTH_CHECK_RETRY_DELAY", 3*time.Second)
+}
+
+// HealthCheckTimeout returns the configured timeout for health checks.
+// Falls back to 5 seconds if not set.
+func HealthCheckTimeout() time.Duration {
+	return GetDurationWithFallback("HEALTH_CHECK_TIMEOUT", 5*time.Second)
+}
+
+// HealthCheckSkipTLSVerify returns whether TLS verification should be skipped for health checks.
+// Falls back to false if not set.
+func HealthCheckSkipTLSVerify() bool {
+	return GetBoolWithFallback("GRPC_SKIP_VERIFY", false)
+}

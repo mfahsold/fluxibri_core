@@ -580,10 +580,15 @@ func (l *llamaService) ApplySteering(cfg SteeringConfig) error {
 		return fmt.Errorf("model closed")
 	}
 
+	payload, err := cfg.payload()
+	if err != nil {
+		return err
+	}
+
 	// Use the new llama.cpp control vector API
 	return ApplySteeringVector(
 		l.model.ctx,
-		cfg.Vector,
+		payload,
 		int32(cfg.LayerStart),
 		int32(cfg.LayerEnd),
 		cfg.Gain,

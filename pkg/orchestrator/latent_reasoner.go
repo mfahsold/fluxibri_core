@@ -146,6 +146,7 @@ type Reasoner struct {
 	hiddenSize  int
 	maxLayers   int
 	defaultGain float32
+	gain        gainScheduler
 	steeringVec []float32 // Default steering vector
 
 	// Runtime state
@@ -156,12 +157,90 @@ type Reasoner struct {
 	sessionFeatures map[string]*FeatureHistory // sessionID -> feature history
 }
 
+type gainScheduler struct {
+	baseGain float32
+}
+
+func newGainScheduler(baseGain float32) gainScheduler {
+	return gainScheduler{baseGain: baseGain}
+}
+
+func (g gainScheduler) applyFeatureRules(advice *LatentAdvice, features map[string]float32, maxLayers int) {
+	if advice == nil || features == nil {
+		return
+	}
+
+	if complexity, ok := features["complexity"]; ok {
+		if complexity > 0.7 {
+			advice.Gain = g.baseGain * 1.5
+			advice.LayerStart = maxLayers / 3
+			advice.LayerEnd = maxLayers - 1
+			advice.Confidence = 0.8
+			advice.Reason = "high_complexity"
+		} else if complexity < 0.3 {
+			advice.Gain = g.baseGain * 0.5
+			advice.LayerStart = maxLayers * 2 / 3
+			advice.LayerEnd = maxLayers - 1
+			advice.Confidence = 0.3
+			advice.Reason = "low_complexity"
+		}
+	}
+
+	if mathScore, ok := features["math_indicators"]; ok && mathScore > 0.5 {
+		advice.LayerStart = maxLayers / 2
+		advice.LayerEnd = maxLayers - 1
+		advice.Gain = g.baseGain * 1.2
+		advice.Confidence = 0.9
+		advice.Reason = "mathematical_content"
+	}
+
+	if reasoningScore, ok := features["reasoning_indicators"]; ok && reasoningScore > 0.6 {
+		advice.LayerStart = maxLayers / 3
+		advice.LayerEnd = maxLayers - 1
+		advice.Gain = g.baseGain * 1.3
+		advice.Confidence = 0.85
+		advice.Reason = "strong_reasoning"
+	}
+}
+
+func (g gainScheduler) applyQueryTypeRules(advice *LatentAdvice, queryType QueryType, maxLayers int) {
+	if advice == nil {
+		return
+	}
+
+	switch queryType {
+	case QueryTypeMath:
+		advice.Gain = float32(math.Max(float64(g.baseGain*0.4), 0.02))
+		advice.LayerStart = maxLayers * 3 / 4
+		advice.LayerEnd = maxLayers - 1
+		advice.Confidence *= 0.9
+	case QueryTypeFactual:
+		advice.Gain = float32(math.Max(float64(g.baseGain*0.6), 0.03))
+		advice.LayerStart = maxLayers * 2 / 3
+		advice.LayerEnd = maxLayers - 1
+	case QueryTypeDefinition:
+		advice.Gain = float32(math.Min(float64(g.baseGain*1.2), 0.4))
+		advice.LayerStart = maxLayers / 2
+		advice.LayerEnd = maxLayers - 1
+	case QueryTypeReasoning:
+		advice.Gain = float32(math.Min(float64(g.baseGain*1.6), 0.6))
+		advice.LayerStart = maxLayers / 4
+		advice.LayerEnd = maxLayers - 1
+		advice.Confidence = float32(math.Min(float64(advice.Confidence*1.1), 0.95))
+	case QueryTypeCreative:
+		advice.Gain = float32(math.Min(float64(g.baseGain*1.1), 0.45))
+		advice.LayerStart = maxLayers / 2
+		advice.LayerEnd = maxLayers - 1
+	}
+}
+
 // NewReasoner creates a new latent reasoner instance
 func NewReasoner(hiddenSize, maxLayers int) *Reasoner {
 	r := &Reasoner{
 		hiddenSize:      hiddenSize,
 		maxLayers:       maxLayers,
 		defaultGain:     0.1,
+		gain:            newGainScheduler(0.1),
 		isEnabled:       true,
 		sessionFeatures: make(map[string]*FeatureHistory),
 	}
@@ -189,30 +268,7 @@ func (r *Reasoner) Advise(queryText string, topK int, queryType QueryType) (Late
 	advice := r.generateAdvice(queryText, topK, features)
 	advice.Reason = advice.Reason + "_" + queryType.String()
 
-	switch queryType {
-	case QueryTypeMath:
-		advice.Gain = float32(math.Max(float64(r.defaultGain*0.4), 0.02))
-		advice.LayerStart = r.maxLayers * 3 / 4
-		advice.LayerEnd = r.maxLayers - 1
-		advice.Confidence *= 0.9
-	case QueryTypeFactual:
-		advice.Gain = float32(math.Max(float64(r.defaultGain*0.6), 0.03))
-		advice.LayerStart = r.maxLayers * 2 / 3
-		advice.LayerEnd = r.maxLayers - 1
-	case QueryTypeDefinition:
-		advice.Gain = float32(math.Min(float64(r.defaultGain*1.2), 0.4))
-		advice.LayerStart = r.maxLayers / 2
-		advice.LayerEnd = r.maxLayers - 1
-	case QueryTypeReasoning:
-		advice.Gain = float32(math.Min(float64(r.defaultGain*1.6), 0.6))
-		advice.LayerStart = r.maxLayers / 4
-		advice.LayerEnd = r.maxLayers - 1
-		advice.Confidence = float32(math.Min(float64(advice.Confidence*1.1), 0.95))
-	case QueryTypeCreative:
-		advice.Gain = float32(math.Min(float64(r.defaultGain*1.1), 0.45))
-		advice.LayerStart = r.maxLayers / 2
-		advice.LayerEnd = r.maxLayers - 1
-	}
+	r.gain.applyQueryTypeRules(&advice, queryType, r.maxLayers)
 
 	// Store current advice for external access
 	r.currentAdvice = &advice
@@ -398,50 +454,13 @@ func (r *Reasoner) generateAdvice(queryText string, topK int, features map[strin
 		Reason:     "default_heuristic",
 	}
 
+	// Keep scheduler aligned with the latest default gain.
+	r.gain.baseGain = r.defaultGain
+
 	// Copy default steering vector
 	copy(advice.Vec, r.steeringVec)
 
-	// Adjust based on complexity
-	complexity, hasComplexity := features["complexity"]
-	if hasComplexity {
-		if complexity > 0.7 {
-			// High complexity: stronger steering, broader layer range
-			advice.Gain = r.defaultGain * 1.5
-			advice.LayerStart = r.maxLayers / 3
-			advice.LayerEnd = r.maxLayers - 1
-			advice.Confidence = 0.8
-			advice.Reason = "high_complexity"
-		} else if complexity < 0.3 {
-			// Low complexity: weaker steering, narrower range
-			advice.Gain = r.defaultGain * 0.5
-			advice.LayerStart = r.maxLayers * 2 / 3
-			advice.LayerEnd = r.maxLayers - 1
-			advice.Confidence = 0.3
-			advice.Reason = "low_complexity"
-		}
-	}
-
-	// Adjust based on mathematical content
-	mathScore, hasMath := features["math_indicators"]
-	if hasMath && mathScore > 0.5 {
-		// Mathematical queries benefit from steering in calculation layers
-		advice.LayerStart = r.maxLayers / 2
-		advice.LayerEnd = r.maxLayers - 1
-		advice.Gain = r.defaultGain * 1.2
-		advice.Confidence = 0.9
-		advice.Reason = "mathematical_content"
-	}
-
-	// Adjust based on reasoning requirements
-	reasoningScore, hasReasoning := features["reasoning_indicators"]
-	if hasReasoning && reasoningScore > 0.6 {
-		// Strong reasoning requirements: broader steering
-		advice.LayerStart = r.maxLayers / 3
-		advice.LayerEnd = r.maxLayers - 1
-		advice.Gain = r.defaultGain * 1.3
-		advice.Confidence = 0.85
-		advice.Reason = "strong_reasoning"
-	}
+	r.gain.applyFeatureRules(&advice, features, r.maxLayers)
 
 	// Ensure layer bounds are valid
 	if advice.LayerStart < 0 {
@@ -533,6 +552,7 @@ func (r *Reasoner) SetDefaultGain(gain float32) {
 		return
 	}
 	r.defaultGain = gain
+	r.gain = newGainScheduler(r.defaultGain)
 	logging.Logger.Sugar().Infow("Latent reasoner default gain updated", "gain", gain)
 }
 

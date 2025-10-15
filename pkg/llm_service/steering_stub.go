@@ -9,7 +9,11 @@ package llm_service
 import "fmt"
 
 func applySteering(cfg SteeringConfig) error {
-	if len(cfg.Vector) == 0 {
+	payload, err := cfg.payload()
+	if err != nil {
+		return err
+	}
+	if len(payload.DenseVector()) == 0 {
 		return fmt.Errorf("steering vector is empty")
 	}
 	return fmt.Errorf("activation steering not available in this build")

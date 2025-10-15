@@ -34,7 +34,7 @@ import (
 //
 // Args:
 //   - ctx: llama context (from Model.ctx field)
-//   - vector: steering vector (float32 slice, must match model's hidden dimension)
+//   - payload: steering payload (dense or sparse representation converted to dense)
 //   - layerStart: first layer to apply steering (inclusive, 0-indexed)
 //   - layerEnd: last layer to apply steering (inclusive)
 //   - gain: steering strength multiplier (typical range: 0.1-1.5, default: 0.15)
@@ -43,10 +43,15 @@ import (
 //   - ctx is nil
 //   - vector is empty or wrong size
 //   - llama_apply_adapter_cvec() fails
-func ApplySteeringVector(ctx *C.struct_llama_context, vector []float32, layerStart, layerEnd int32, gain float32) error {
+func ApplySteeringVector(ctx *C.struct_llama_context, payload SteeringPayload, layerStart, layerEnd int32, gain float32) error {
 	if ctx == nil {
 		return fmt.Errorf("llama context is nil")
 	}
+	if payload == nil {
+		return fmt.Errorf("steering payload is nil")
+	}
+
+	vector := payload.DenseVector()
 	if len(vector) == 0 {
 		return fmt.Errorf("steering vector is empty")
 	}
