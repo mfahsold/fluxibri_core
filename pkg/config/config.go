@@ -1306,10 +1306,20 @@ func StreamStopSequences() []string {
 	// See: docs/technical/troubleshooting/Worker_Backend_Empty_Output_Investigation.md
 	defaultSeqs := []string{}
 	if !viper.IsSet("STREAM_STOP_SEQUENCES") {
+		logging.Logger.Sugar().Infow("🔧 CONFIG_STOP_SEQUENCES",
+			"viper_is_set", false,
+			"returning", defaultSeqs,
+		)
 		return defaultSeqs
 	}
 	raw := viper.GetString("STREAM_STOP_SEQUENCES")
 	if strings.TrimSpace(raw) == "" {
+		logging.Logger.Sugar().Infow("🔧 CONFIG_STOP_SEQUENCES",
+			"viper_is_set", true,
+			"raw_value", raw,
+			"trimmed_empty", true,
+			"returning", defaultSeqs,
+		)
 		return defaultSeqs
 	}
 	parts := strings.FieldsFunc(raw, func(r rune) bool {

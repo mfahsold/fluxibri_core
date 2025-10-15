@@ -542,6 +542,7 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		if !cb(piece) {
 			finishReason = "callback_stop"
 			completionTokenCount = i
+			log.Printf("[DEBUG_CALLBACK_STOP] Callback returned false at token %d, piece=%q", i, piece)
 			break
 		}
 

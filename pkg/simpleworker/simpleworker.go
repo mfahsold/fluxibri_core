@@ -255,11 +255,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	baseCtx := context.WithoutCancel(ctx)
 	jobCtx := baseCtx
 	var cancel context.CancelFunc
+	var timeout time.Duration
+
 	if j.Timeout > 0 {
-		jobCtx, cancel = context.WithTimeout(baseCtx, time.Duration(j.Timeout)*jobTimeoutUnit)
+		timeout = time.Duration(j.Timeout) * jobTimeoutUnit
+		jobCtx, cancel = context.WithTimeoutCause(baseCtx, timeout, fmt.Errorf("job timeout %v exceeded", timeout))
 	} else {
 		// Use tier-specific timeout based on job role to match orchestrator expectations
-		timeout := cfgpkg.JobTimeout()
+		timeout = cfgpkg.JobTimeout()
 		switch strings.ToLower(j.Role) {
 		case "micro":
 			timeout = cfgpkg.JobTimeoutMicro()
@@ -290,9 +293,19 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				timeout = d
 			}
 		}
-		jobCtx, cancel = context.WithTimeout(baseCtx, timeout)
+		jobCtx, cancel = context.WithTimeoutCause(baseCtx, timeout, fmt.Errorf("role-based timeout %v exceeded for role=%s", timeout, j.Role))
 	}
 	defer cancel()
+
+	// DEBUG: Log context timeout configuration
+	if deadline, ok := jobCtx.Deadline(); ok {
+		logging.Logger.Sugar().Infow("🔧 JOB_CONTEXT_CREATED",
+			"job_id", j.JobID,
+			"timeout_seconds", timeout.Seconds(),
+			"deadline", deadline.Format(time.RFC3339),
+			"role", j.Role,
+		)
+	}
 
 	start := time.Now()
 	if j.Queue == "" {
@@ -410,6 +423,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		Role:          j.Role,
 		StopSequences: cfg.stopSeqs,
 	}
+	// DEBUG: Log actual stop sequences being used
+	logging.Logger.Sugar().Infow("🔍 DEBUG_STOP_SEQUENCES",
+		"job_id", j.JobID,
+		"stop_sequences", cfg.stopSeqs,
+		"stop_count", len(cfg.stopSeqs),
+		"max_stop_len", maxStopLen,
+	)
 	var steeringSvc llmservice.SteeringService
 	if advice := j.LatentAdvice; advice != nil && len(advice.Vector) > 0 {
 		if svc, ok := l.(llmservice.SteeringService); ok {
@@ -450,8 +470,35 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			)
 		}
 	}()
+
+	// DEBUG: Log before generation starts
+	logging.Logger.Sugar().Infow("🚀 STARTING_GENERATION",
+		"job_id", j.JobID,
+		"prompt_length", len(j.Prompt),
+		"max_tokens", opts.MaxTokens,
+		"temperature", opts.Temperature,
+		"ctx_valid", jobCtx.Err() == nil,
+	)
+
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
+		// DEBUG: Track callback invocations
+		if emittedTokens == 0 {
+			logging.Logger.Sugar().Infow("🔍 FIRST_TOKEN_CALLBACK",
+				"job_id", j.JobID,
+				"token", tok,
+				"ctx_err", jobCtx.Err(),
+				"ctx_cause", context.Cause(jobCtx),
+			)
+		}
+
 		if jobCtx.Err() != nil {
+			logging.Logger.Sugar().Warnw("🔴 CALLBACK_STOPPED_BY_CONTEXT",
+				"job_id", j.JobID,
+				"ctx_err", jobCtx.Err(),
+				"ctx_cause", context.Cause(jobCtx),
+				"emitted_tokens", emittedTokens,
+				"token_was", tok,
+			)
 			return false
 		}
 		if logTokens {
@@ -540,6 +587,17 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		return true
 	})
+
+	// DEBUG: Log generation completion
+	logging.Logger.Sugar().Infow("🏁 GENERATION_COMPLETED",
+		"job_id", j.JobID,
+		"error", err,
+		"emitted_tokens", emittedTokens,
+		"ctx_err", jobCtx.Err(),
+		"ctx_cause", context.Cause(jobCtx),
+		"duration_ms", time.Since(start).Milliseconds(),
+	)
+
 	if pendingTail != "" {
 		emitText(pendingTail)
 		pendingTail = ""
