@@ -221,7 +221,7 @@ ensure_docker_tag() {
   fi
   
   export TAG="$current_tag"
-  flux_log_info "Docker TAG set to git commit: $current_tag (exported, not persisted)"
+  flux_log_info "Docker TAG set to git commit: $current_tag (exported, Go code will persist to .env.runtime)"
 }
 
 # Ensure REGISTRY is set for local development

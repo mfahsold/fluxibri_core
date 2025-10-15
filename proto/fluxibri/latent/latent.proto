@@ -11,6 +11,19 @@ service LatentReasoner {
   rpc Reason(LatentRequest) returns (LatentReply) {}
 }
 
+// SamplingParams defines advanced sampling parameters for the LLM backend,
+// derived from the query type.
+message SamplingParams {
+    float temperature = 1;
+    int32 max_tokens = 2;
+    float min_p = 3;
+    float frequency_penalty = 4;
+    float presence_penalty = 5;
+    float repeat_penalty = 6;
+    int32 top_k = 7;
+    float top_p = 8;
+}
+
 // LatentRequest carries the problem statement and optional Warp-Core context
 // as flattened embeddings. Implementations may ignore fields they do not use.
 message LatentRequest {
@@ -20,6 +33,11 @@ message LatentRequest {
   repeated float embeds = 4; // Optional: concatenated embedding vector(s)
   int32 max_steps  = 5;    // Test-time compute budget for latent steps
   string mode      = 6;    // "steer" | "ccot" | "coconut" | "hrm"
+
+  // Phase 1: Query Classification Parameters
+  string query_type = 7;
+  string system_prompt_suffix = 8;
+  SamplingParams sampling_params = 9;
 }
 
 // LatentReply surfaces only the final answer and compact latent traces.

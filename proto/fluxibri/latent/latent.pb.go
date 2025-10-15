@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.9
 // 	protoc        v3.21.12
-// source: fluxibri/latent/latent.proto
+// source: proto/fluxibri/latent/latent.proto
 
 package latent
 
@@ -21,23 +21,129 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// SamplingParams defines advanced sampling parameters for the LLM backend,
+// derived from the query type.
+type SamplingParams struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Temperature      float32                `protobuf:"fixed32,1,opt,name=temperature,proto3" json:"temperature,omitempty"`
+	MaxTokens        int32                  `protobuf:"varint,2,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"`
+	MinP             float32                `protobuf:"fixed32,3,opt,name=min_p,json=minP,proto3" json:"min_p,omitempty"`
+	FrequencyPenalty float32                `protobuf:"fixed32,4,opt,name=frequency_penalty,json=frequencyPenalty,proto3" json:"frequency_penalty,omitempty"`
+	PresencePenalty  float32                `protobuf:"fixed32,5,opt,name=presence_penalty,json=presencePenalty,proto3" json:"presence_penalty,omitempty"`
+	RepeatPenalty    float32                `protobuf:"fixed32,6,opt,name=repeat_penalty,json=repeatPenalty,proto3" json:"repeat_penalty,omitempty"`
+	TopK             int32                  `protobuf:"varint,7,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`
+	TopP             float32                `protobuf:"fixed32,8,opt,name=top_p,json=topP,proto3" json:"top_p,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SamplingParams) Reset() {
+	*x = SamplingParams{}
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SamplingParams) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SamplingParams) ProtoMessage() {}
+
+func (x *SamplingParams) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SamplingParams.ProtoReflect.Descriptor instead.
+func (*SamplingParams) Descriptor() ([]byte, []int) {
+	return file_proto_fluxibri_latent_latent_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *SamplingParams) GetTemperature() float32 {
+	if x != nil {
+		return x.Temperature
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetMaxTokens() int32 {
+	if x != nil {
+		return x.MaxTokens
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetMinP() float32 {
+	if x != nil {
+		return x.MinP
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetFrequencyPenalty() float32 {
+	if x != nil {
+		return x.FrequencyPenalty
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetPresencePenalty() float32 {
+	if x != nil {
+		return x.PresencePenalty
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetRepeatPenalty() float32 {
+	if x != nil {
+		return x.RepeatPenalty
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetTopK() int32 {
+	if x != nil {
+		return x.TopK
+	}
+	return 0
+}
+
+func (x *SamplingParams) GetTopP() float32 {
+	if x != nil {
+		return x.TopP
+	}
+	return 0
+}
+
 // LatentRequest carries the problem statement and optional Warp-Core context
 // as flattened embeddings. Implementations may ignore fields they do not use.
 type LatentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // Correlates with chat/session memory
-	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`          // Correlates orchestration/job graphs
-	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`                            // Problem statement or instruction
-	Embeds        []float32              `protobuf:"fixed32,4,rep,packed,name=embeds,proto3" json:"embeds,omitempty"`               // Optional: concatenated embedding vector(s)
-	MaxSteps      int32                  `protobuf:"varint,5,opt,name=max_steps,json=maxSteps,proto3" json:"max_steps,omitempty"`   // Test-time compute budget for latent steps
-	Mode          string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`                            // "steer" | "ccot" | "coconut" | "hrm"
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // Correlates with chat/session memory
+	TaskId    string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`          // Correlates orchestration/job graphs
+	Text      string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`                            // Problem statement or instruction
+	Embeds    []float32              `protobuf:"fixed32,4,rep,packed,name=embeds,proto3" json:"embeds,omitempty"`               // Optional: concatenated embedding vector(s)
+	MaxSteps  int32                  `protobuf:"varint,5,opt,name=max_steps,json=maxSteps,proto3" json:"max_steps,omitempty"`   // Test-time compute budget for latent steps
+	Mode      string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`                            // "steer" | "ccot" | "coconut" | "hrm"
+	// Phase 1: Query Classification Parameters
+	QueryType          string          `protobuf:"bytes,7,opt,name=query_type,json=queryType,proto3" json:"query_type,omitempty"`
+	SystemPromptSuffix string          `protobuf:"bytes,8,opt,name=system_prompt_suffix,json=systemPromptSuffix,proto3" json:"system_prompt_suffix,omitempty"`
+	SamplingParams     *SamplingParams `protobuf:"bytes,9,opt,name=sampling_params,json=samplingParams,proto3" json:"sampling_params,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *LatentRequest) Reset() {
 	*x = LatentRequest{}
-	mi := &file_fluxibri_latent_latent_proto_msgTypes[0]
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -49,7 +155,7 @@ func (x *LatentRequest) String() string {
 func (*LatentRequest) ProtoMessage() {}
 
 func (x *LatentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latent_latent_proto_msgTypes[0]
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -62,7 +168,7 @@ func (x *LatentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LatentRequest.ProtoReflect.Descriptor instead.
 func (*LatentRequest) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latent_latent_proto_rawDescGZIP(), []int{0}
+	return file_proto_fluxibri_latent_latent_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *LatentRequest) GetSessionId() string {
@@ -107,6 +213,27 @@ func (x *LatentRequest) GetMode() string {
 	return ""
 }
 
+func (x *LatentRequest) GetQueryType() string {
+	if x != nil {
+		return x.QueryType
+	}
+	return ""
+}
+
+func (x *LatentRequest) GetSystemPromptSuffix() string {
+	if x != nil {
+		return x.SystemPromptSuffix
+	}
+	return ""
+}
+
+func (x *LatentRequest) GetSamplingParams() *SamplingParams {
+	if x != nil {
+		return x.SamplingParams
+	}
+	return nil
+}
+
 // LatentReply surfaces only the final answer and compact latent traces.
 type LatentReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -120,7 +247,7 @@ type LatentReply struct {
 
 func (x *LatentReply) Reset() {
 	*x = LatentReply{}
-	mi := &file_fluxibri_latent_latent_proto_msgTypes[1]
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -132,7 +259,7 @@ func (x *LatentReply) String() string {
 func (*LatentReply) ProtoMessage() {}
 
 func (x *LatentReply) ProtoReflect() protoreflect.Message {
-	mi := &file_fluxibri_latent_latent_proto_msgTypes[1]
+	mi := &file_proto_fluxibri_latent_latent_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -145,7 +272,7 @@ func (x *LatentReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LatentReply.ProtoReflect.Descriptor instead.
 func (*LatentReply) Descriptor() ([]byte, []int) {
-	return file_fluxibri_latent_latent_proto_rawDescGZIP(), []int{1}
+	return file_proto_fluxibri_latent_latent_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *LatentReply) GetFinalAnswer() string {
@@ -176,11 +303,21 @@ func (x *LatentReply) GetEvidenceNote() string {
 	return ""
 }
 
-var File_fluxibri_latent_latent_proto protoreflect.FileDescriptor
+var File_proto_fluxibri_latent_latent_proto protoreflect.FileDescriptor
 
-const file_fluxibri_latent_latent_proto_rawDesc = "" +
+const file_proto_fluxibri_latent_latent_proto_rawDesc = "" +
 	"\n" +
-	"\x1cfluxibri/latent/latent.proto\x12\x0ffluxibri.latent\"\xa4\x01\n" +
+	"\"proto/fluxibri/latent/latent.proto\x12\x0ffluxibri.latent\"\x8f\x02\n" +
+	"\x0eSamplingParams\x12 \n" +
+	"\vtemperature\x18\x01 \x01(\x02R\vtemperature\x12\x1d\n" +
+	"\n" +
+	"max_tokens\x18\x02 \x01(\x05R\tmaxTokens\x12\x13\n" +
+	"\x05min_p\x18\x03 \x01(\x02R\x04minP\x12+\n" +
+	"\x11frequency_penalty\x18\x04 \x01(\x02R\x10frequencyPenalty\x12)\n" +
+	"\x10presence_penalty\x18\x05 \x01(\x02R\x0fpresencePenalty\x12%\n" +
+	"\x0erepeat_penalty\x18\x06 \x01(\x02R\rrepeatPenalty\x12\x13\n" +
+	"\x05top_k\x18\a \x01(\x05R\x04topK\x12\x13\n" +
+	"\x05top_p\x18\b \x01(\x02R\x04topP\"\xbf\x02\n" +
 	"\rLatentRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x17\n" +
@@ -188,7 +325,11 @@ const file_fluxibri_latent_latent_proto_rawDesc = "" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
 	"\x06embeds\x18\x04 \x03(\x02R\x06embeds\x12\x1b\n" +
 	"\tmax_steps\x18\x05 \x01(\x05R\bmaxSteps\x12\x12\n" +
-	"\x04mode\x18\x06 \x01(\tR\x04mode\"\x8b\x01\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\x12\x1d\n" +
+	"\n" +
+	"query_type\x18\a \x01(\tR\tqueryType\x120\n" +
+	"\x14system_prompt_suffix\x18\b \x01(\tR\x12systemPromptSuffix\x12H\n" +
+	"\x0fsampling_params\x18\t \x01(\v2\x1f.fluxibri.latent.SamplingParamsR\x0esamplingParams\"\x8b\x01\n" +
 	"\vLatentReply\x12!\n" +
 	"\ffinal_answer\x18\x01 \x01(\tR\vfinalAnswer\x12\x1e\n" +
 	"\n" +
@@ -200,52 +341,54 @@ const file_fluxibri_latent_latent_proto_rawDesc = "" +
 	"\x06Reason\x12\x1e.fluxibri.latent.LatentRequest\x1a\x1c.fluxibri.latent.LatentReply\"\x00B@Z>github.com/mfahsold/fluxibri_core/proto/fluxibri/latent;latentb\x06proto3"
 
 var (
-	file_fluxibri_latent_latent_proto_rawDescOnce sync.Once
-	file_fluxibri_latent_latent_proto_rawDescData []byte
+	file_proto_fluxibri_latent_latent_proto_rawDescOnce sync.Once
+	file_proto_fluxibri_latent_latent_proto_rawDescData []byte
 )
 
-func file_fluxibri_latent_latent_proto_rawDescGZIP() []byte {
-	file_fluxibri_latent_latent_proto_rawDescOnce.Do(func() {
-		file_fluxibri_latent_latent_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_fluxibri_latent_latent_proto_rawDesc), len(file_fluxibri_latent_latent_proto_rawDesc)))
+func file_proto_fluxibri_latent_latent_proto_rawDescGZIP() []byte {
+	file_proto_fluxibri_latent_latent_proto_rawDescOnce.Do(func() {
+		file_proto_fluxibri_latent_latent_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_proto_fluxibri_latent_latent_proto_rawDesc), len(file_proto_fluxibri_latent_latent_proto_rawDesc)))
 	})
-	return file_fluxibri_latent_latent_proto_rawDescData
+	return file_proto_fluxibri_latent_latent_proto_rawDescData
 }
 
-var file_fluxibri_latent_latent_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
-var file_fluxibri_latent_latent_proto_goTypes = []any{
-	(*LatentRequest)(nil), // 0: fluxibri.latent.LatentRequest
-	(*LatentReply)(nil),   // 1: fluxibri.latent.LatentReply
+var file_proto_fluxibri_latent_latent_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_proto_fluxibri_latent_latent_proto_goTypes = []any{
+	(*SamplingParams)(nil), // 0: fluxibri.latent.SamplingParams
+	(*LatentRequest)(nil),  // 1: fluxibri.latent.LatentRequest
+	(*LatentReply)(nil),    // 2: fluxibri.latent.LatentReply
 }
-var file_fluxibri_latent_latent_proto_depIdxs = []int32{
-	0, // 0: fluxibri.latent.LatentReasoner.Reason:input_type -> fluxibri.latent.LatentRequest
-	1, // 1: fluxibri.latent.LatentReasoner.Reason:output_type -> fluxibri.latent.LatentReply
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+var file_proto_fluxibri_latent_latent_proto_depIdxs = []int32{
+	0, // 0: fluxibri.latent.LatentRequest.sampling_params:type_name -> fluxibri.latent.SamplingParams
+	1, // 1: fluxibri.latent.LatentReasoner.Reason:input_type -> fluxibri.latent.LatentRequest
+	2, // 2: fluxibri.latent.LatentReasoner.Reason:output_type -> fluxibri.latent.LatentReply
+	2, // [2:3] is the sub-list for method output_type
+	1, // [1:2] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
-func init() { file_fluxibri_latent_latent_proto_init() }
-func file_fluxibri_latent_latent_proto_init() {
-	if File_fluxibri_latent_latent_proto != nil {
+func init() { file_proto_fluxibri_latent_latent_proto_init() }
+func file_proto_fluxibri_latent_latent_proto_init() {
+	if File_proto_fluxibri_latent_latent_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_fluxibri_latent_latent_proto_rawDesc), len(file_fluxibri_latent_latent_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_fluxibri_latent_latent_proto_rawDesc), len(file_proto_fluxibri_latent_latent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_fluxibri_latent_latent_proto_goTypes,
-		DependencyIndexes: file_fluxibri_latent_latent_proto_depIdxs,
-		MessageInfos:      file_fluxibri_latent_latent_proto_msgTypes,
+		GoTypes:           file_proto_fluxibri_latent_latent_proto_goTypes,
+		DependencyIndexes: file_proto_fluxibri_latent_latent_proto_depIdxs,
+		MessageInfos:      file_proto_fluxibri_latent_latent_proto_msgTypes,
 	}.Build()
-	File_fluxibri_latent_latent_proto = out.File
-	file_fluxibri_latent_latent_proto_goTypes = nil
-	file_fluxibri_latent_latent_proto_depIdxs = nil
+	File_proto_fluxibri_latent_latent_proto = out.File
+	file_proto_fluxibri_latent_latent_proto_goTypes = nil
+	file_proto_fluxibri_latent_latent_proto_depIdxs = nil
 }

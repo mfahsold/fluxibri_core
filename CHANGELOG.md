@@ -8,6 +8,35 @@ updated: 2025-10-14
 
 ## [Unreleased]
 
+### Planned (LLM-27: Latent Reasoner Quality Improvements)
+
+**Research-based refactoring to improve latent reasoner answer quality by 80-110%**
+
+**Problem**: Latent reasoner correctly activates (confidence 0.686 > threshold 0.65) but produces poor quality answers:
+- Query: "What is 2+2?" → Expected: "4" → Actual: 860 characters of verbose philosophy (❌)
+- Performance: 25s latency (✅ 100× faster than cascade)
+
+**Root Cause**: Answer generation treats all queries as complex reasoning (verbose explanations instead of concise answers).
+
+**Solution** (5-phase rollout):
+1. **Query Type Classification** (Week 1): Detect math/factual/definition/reasoning/creative, apply task-specific temperature/length control (+40-50% improvement)
+2. **Self-Consistency** (Week 2): Sample multiple paths, majority vote on answer (Wang et al. ICLR 2023, +15-20%)
+3. **Verbalized Confidence** (Week 3): Request explicit confidence scores (Tian et al. arXiv:2305, +10-15% calibration)
+4. **Advanced Sampling** (Week 4): Min-P sampling, task-specific parameters (+10-15%)
+5. **CoT Tuning** (Week 5): Ensure CoT triggers reach latent path (Wei et al. NeurIPS 2022, +5-10%)
+
+**Expected Total Impact**: 80-110% quality improvement, ECE 0.25 → 0.08, answer length 200 → 3 tokens for simple queries.
+
+**Timeline**: 5 weeks (1 week per phase)
+
+**References**:
+- Plan: `docs/technical/guides/Latent_Reasoner_Quality_Improvement_Plan.md` (4000+ lines)
+- Changelog: `CHANGELOG_latent_reasoner_quality_refactoring.md`
+- Research: Wei NeurIPS 2022, Wang ICLR 2023, Tian arXiv:2305, Huang arXiv:2210
+- Validation: LLM-26 prompt engineering (40-70% improvement confirmed)
+
+---
+
 ### Fixed: ONNX Runtime API Version Mismatch (2025-10-14) 🔧
 
 **ONNX Backend Compilation and Runtime Fixes**:

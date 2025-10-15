@@ -58,9 +58,9 @@ func TestTimeoutForComplexity_LlamaServer(t *testing.T) {
 		BackendType:     "llama-server",
 		TokensPerSecond: 1.25,
 		BaseTimeouts: map[QueryComplexity]time.Duration{
-			ComplexitySimple:  calculateTimeout(25, 1.25),
-			ComplexityMedium:  calculateTimeout(75, 1.25),
-			ComplexityComplex: calculateTimeout(450, 1.25),
+			ComplexitySimple:  calculateTimeout(25, 1.25, 0.20, 40),
+			ComplexityMedium:  calculateTimeout(75, 1.25, 0.20, 40),
+			ComplexityComplex: calculateTimeout(450, 1.25, 0.20, 40),
 		},
 	}
 	logger.Metric("backend", tc.BackendType, "type")
@@ -140,9 +140,9 @@ func TestTimeoutForComplexity_Vulkan(t *testing.T) {
 		BackendType:     "vulkan",
 		TokensPerSecond: 2.34,
 		BaseTimeouts: map[QueryComplexity]time.Duration{
-			ComplexitySimple:  calculateTimeout(25, 2.34),
-			ComplexityMedium:  calculateTimeout(75, 2.34),
-			ComplexityComplex: calculateTimeout(450, 2.34),
+			ComplexitySimple:  calculateTimeout(25, 2.34, 0.20, 40),
+			ComplexityMedium:  calculateTimeout(75, 2.34, 0.20, 40),
+			ComplexityComplex: calculateTimeout(450, 2.34, 0.20, 40),
 		},
 	}
 	logger.Metric("backend", tc.BackendType, "type")
@@ -247,7 +247,7 @@ func TestCalculateTimeout(t *testing.T) {
 				"range":  map[string]float64{"min": tt.wantMin, "max": tt.wantMax},
 			})
 
-			timeout := calculateTimeout(tt.expectedTokens, tt.tps)
+			timeout := calculateTimeout(tt.expectedTokens, tt.tps, 0.20, 40)
 			seconds := timeout.Seconds()
 			logger.Metric("calculated_timeout", seconds, "seconds")
 
