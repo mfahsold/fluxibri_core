@@ -2919,26 +2919,75 @@ func (s *Server) selectWarmBigNode(backend string) string {
 // awaitJobResult waits for a job result to be published on its Redis channel.
 func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, error) {
 	resultKey := fmt.Sprintf("result:%s", jobID)
-	logging.Logger.Sugar().Infof("Awaiting result for job %s on list %s", jobID, resultKey)
+	logging.Logger.Sugar().Infow("📥 [AWAIT_RESULT_START] Waiting for job result",
+		"job_id", jobID,
+		"result_key", resultKey,
+		"timeout", fmt.Sprintf("%v", ctx.Err()),
+	)
 
+	attempts := 0
 	for {
+		attempts++
 		if ctx.Err() != nil {
+			logging.Logger.Sugar().Errorw("❌ [AWAIT_RESULT_TIMEOUT] Context cancelled/deadline exceeded",
+				"job_id", jobID,
+				"result_key", resultKey,
+				"attempts", attempts,
+				"error", ctx.Err().Error(),
+			)
 			return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
 		}
+
+		logging.Logger.Sugar().Debugw("🔍 [AWAIT_RESULT_POLL] Calling BLPop",
+			"job_id", jobID,
+			"result_key", resultKey,
+			"attempt", attempts,
+			"timeout", "1s",
+		)
+
 		res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
 		if err == redislib.Nil {
+			logging.Logger.Sugar().Debugw("⏳ [AWAIT_RESULT_EMPTY] BLPop returned Nil (no data yet)",
+				"job_id", jobID,
+				"result_key", resultKey,
+				"attempt", attempts,
+			)
 			continue
 		}
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				logging.Logger.Sugar().Warnw("⚠️ [AWAIT_RESULT_CANCELLED] BLPop cancelled",
+					"job_id", jobID,
+					"result_key", resultKey,
+					"attempts", attempts,
+					"error", err.Error(),
+				)
 				return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, err)
 			}
+			logging.Logger.Sugar().Errorw("❌ [AWAIT_RESULT_ERROR] BLPop failed",
+				"job_id", jobID,
+				"result_key", resultKey,
+				"attempts", attempts,
+				"error", err.Error(),
+				"error_type", fmt.Sprintf("%T", err),
+			)
 			return "", fmt.Errorf("failed to fetch result for job %s: %w", jobID, err)
 		}
 		if len(res) < 2 {
+			logging.Logger.Sugar().Warnw("⚠️ [AWAIT_RESULT_MALFORMED] BLPop returned invalid response",
+				"job_id", jobID,
+				"result_key", resultKey,
+				"response_length", len(res),
+				"response", res,
+			)
 			continue
 		}
-		logging.Logger.Sugar().Infof("Received result for job %s", jobID)
+		logging.Logger.Sugar().Infow("✅ [AWAIT_RESULT_SUCCESS] Received job result",
+			"job_id", jobID,
+			"result_key", resultKey,
+			"attempts", attempts,
+			"result_length", len(res[1]),
+		)
 		return res[1], nil
 	}
 }

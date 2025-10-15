@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/brave"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/extractor"
@@ -79,6 +80,13 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 	_ = guard
 
 	var providers []webresearch.SearchProvider
+
+	logging.Logger.Sugar().Infow("🔧 [WEBRESEARCH_INIT] Initializing web research providers",
+		"provider_priority", opts.ProviderPriority,
+		"searx_endpoint", opts.SearxEndpoint,
+		"brave_endpoint", opts.BraveEndpoint,
+	)
+
 	for _, name := range opts.ProviderPriority {
 		key := strings.ToLower(strings.TrimSpace(name))
 		switch key {
@@ -96,8 +104,17 @@ func New(opts webresearch.Options, archive webresearch.Archive) (*Service, error
 			})
 		case "searxng":
 			if strings.TrimSpace(opts.SearxEndpoint) == "" {
+				logging.Logger.Sugar().Warnw("⚠️ [WEBRESEARCH_INIT] SearxNG endpoint empty, skipping provider",
+					"endpoint", opts.SearxEndpoint,
+					"fallbacks_count", len(opts.SearxFallbacks),
+				)
 				continue
 			}
+			logging.Logger.Sugar().Infow("✅ [WEBRESEARCH_INIT] Initializing SearxNG provider",
+				"endpoint", opts.SearxEndpoint,
+				"fallbacks", opts.SearxFallbacks,
+				"has_api_key", opts.SearxAPIKey != "",
+			)
 			providers = append(providers, &searxng.Client{
 				Endpoint:  opts.SearxEndpoint,
 				APIKey:    opts.SearxAPIKey,
