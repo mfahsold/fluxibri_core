@@ -53,6 +53,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const (
+	errMsgEnqueueJob   = "failed to enqueue job"
+	errMsgAwaitJob     = "failed to await job result"
+	errMsgUnmarshalJob = "failed to unmarshal job result"
+)
+
 // job represents a generation task to be processed by a worker.
 type job struct {
 	JobID              string                   `json:"job_id"`
@@ -153,24 +159,54 @@ func (s *Server) CurrentMode() string {
 	return s.currentMode()
 }
 
+func (s *Server) contextWithRetrievalTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.RetrTimeout <= 0 {
+		return ctx, nil
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		if time.Until(deadline) <= s.RetrTimeout {
+			return ctx, nil
+		}
+	}
+	return context.WithTimeout(ctx, s.RetrTimeout)
+}
+
 // publishStatus publishes a status update to the client HUD.
 func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, payload map[string]any) {
 	if s.RDB == nil {
 		return
 	}
-	statusPayload := map[string]any{
-		"job_id":    jobID,
-		"event":     eventType,
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-		"payload":   payload,
-	}
-	payloadBytes, err := json.Marshal(statusPayload)
-	if err != nil {
+	msg := statusPayloadPool.Get().(*statusPayload)
+	msg.JobID = jobID
+	msg.Event = eventType
+	msg.Timestamp = time.Now().UTC().Format(time.RFC3339)
+	msg.Payload = payload
+	defer func() {
+		msg.JobID = ""
+		msg.Event = ""
+		msg.Timestamp = ""
+		msg.Payload = nil
+		statusPayloadPool.Put(msg)
+	}()
+
+	buf := borrowJSONBuffer()
+	defer releaseJSONBuffer(buf)
+
+	enc := json.NewEncoder(buf)
+	if err := enc.Encode(msg); err != nil {
 		logging.Logger.Sugar().Warnw("failed to marshal status payload", "error", err)
 		return
 	}
+	if buf.Len() > 0 {
+		data := buf.Bytes()
+		if data[len(data)-1] == '\n' {
+			buf.Truncate(len(data) - 1)
+		}
+	}
+
+	payloadStr := buf.String()
 	// Publish to a general status channel for the job
-	if err := s.RDB.Publish(ctx, "status:"+jobID, string(payloadBytes)).Err(); err != nil {
+	if err := s.RDB.Publish(ctx, "status:"+jobID, payloadStr).Err(); err != nil {
 		logging.Logger.Sugar().Warnw("failed to publish status update", "job_id", jobID, "event", eventType, "error", err)
 	}
 }
@@ -212,13 +248,21 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	// DNS resolution + TLS handshake may take longer than a single 5s timeout.
 	// Use shared grpcutil helpers for creds and dial options.
 	retrieverAddr := config.RetrieverAddr()
+	logging.Logger.Sugar().Infof("🎯 Retriever address resolved: %s (from env RETRIEVER_ADDR or RETRIEVER_HOST:RETRIEVER_PORT)", retrieverAddr)
+
 	tc := creds
 	if tc == nil {
+		logging.Logger.Sugar().Warnf("⚠️ No credentials provided to NewServer() - falling back to environment variables")
+		logging.Logger.Sugar().Infof("🔑 Loading TLS credentials for retriever connection from environment...")
 		if c, err := grpcutil.ClientTransportCredentials(retrieverAddr); err == nil {
 			tc = c
+			logging.Logger.Sugar().Infof("✅ TLS credentials loaded successfully from environment")
 		} else {
+			logging.Logger.Sugar().Errorf("❌ Failed to load TLS credentials from environment: %v", err)
 			return nil, err
 		}
+	} else {
+		logging.Logger.Sugar().Infof("✅ Using credentials provided to NewServer() (from command-line flags)")
 	}
 
 	var conn *grpc.ClientConn
@@ -227,20 +271,45 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	for attempt := 1; attempt <= maxRetries; attempt++ {
 		dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
 		dOpts := grpcutil.DefaultDialOptions(tc, grpc.WithBlock())
+
+		// Log detailed TLS config before dial attempt
+		if tc != nil {
+			// Extract TLS info from credentials if possible
+			tlsInfo := tc.Info()
+			logging.Logger.Sugar().Infof("🔐 Attempting gRPC dial: addr=%s, tls=enabled, protocol=%s, timeout=15s, attempt=%d/%d",
+				retrieverAddr, tlsInfo.SecurityProtocol, attempt, maxRetries)
+			logging.Logger.Sugar().Debugf("🔍 Dial options: WithBlock=true, KeepAlive=enabled, TLS=%v", tlsInfo)
+		} else {
+			logging.Logger.Sugar().Infof("🔓 Attempting gRPC dial: addr=%s, tls=disabled, timeout=15s, attempt=%d/%d",
+				retrieverAddr, attempt, maxRetries)
+		}
+
+		logging.Logger.Sugar().Debugf("🔌 Executing grpc.DialContext with %d options...", len(dOpts))
 		conn, connErr = grpc.DialContext(dialCtx, retrieverAddr, dOpts...)
 		cancelDial()
+
 		if connErr == nil {
-			logging.Logger.Sugar().Infof("connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
+			logging.Logger.Sugar().Infof("✅ Connected to retriever at %s (attempt %d/%d)", retrieverAddr, attempt, maxRetries)
+			// Log connection state details
+			state := conn.GetState()
+			logging.Logger.Sugar().Debugf("🔗 Connection state: %v", state)
 			break
 		}
+
+		// Enhanced error logging with error type analysis
+		logging.Logger.Sugar().Errorf("❌ gRPC dial failed: error_type=%T, error=%v", connErr, connErr)
 		if attempt < maxRetries {
 			backoffDuration := time.Duration(1<<uint(attempt-1)) * time.Second
-			logging.Logger.Sugar().Warnf("failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
+			logging.Logger.Sugar().Warnf("❌ Failed to connect to retriever at %s (attempt %d/%d): %v, retrying in %v",
 				retrieverAddr, attempt, maxRetries, connErr, backoffDuration)
 			time.Sleep(backoffDuration)
+		} else {
+			logging.Logger.Sugar().Errorf("❌ Final attempt failed - no more retries")
 		}
 	}
 	if connErr != nil {
+		logging.Logger.Sugar().Errorf("🚫 All connection attempts exhausted: addr=%s, attempts=%d, final_error=%v",
+			retrieverAddr, maxRetries, connErr)
 		return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
 	}
 
@@ -491,7 +560,8 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		)
 	}
 
-	if strings.TrimSpace(viper.GetString("RERANK_ENABLE")) == "1" && len(docs) > 1 {
+	rerankFlag := strings.TrimSpace(viper.GetString("RERANK_ENABLE"))
+	if rerankFlag == "1" && len(docs) > 1 {
 		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
 		logging.Logger.Sugar().Infow("[PROMPT_RERANKING] Reranking documents",
 			"session_id", sessionID,
@@ -786,17 +856,17 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	node := s.SelectWorker(req.GetRole(), "")
 	_, err := s.enqueueJob(ctx, j, node)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", errMsgEnqueueJob, err)
 	}
 
 	result, err := s.awaitJobResult(ctx, jobID)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to await job result: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", errMsgAwaitJob, err)
 	}
 
 	var jobRes jobResult
 	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", errMsgUnmarshalJob, err)
 	}
 
 	return &pb.GenerateResponse{
@@ -827,7 +897,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	node := s.SelectWorker(req.GetRole(), "")
 	if _, err := s.enqueueJob(ctx, j, node); err != nil {
-		return status.Errorf(codes.Internal, "failed to enqueue job: %v", err)
+		return status.Errorf(codes.Internal, "%s: %v", errMsgEnqueueJob, err)
 	}
 
 	streamKey := fmt.Sprintf("stream:%s", jobID)
@@ -925,7 +995,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 			}
 			var jobRes jobResult
 			if err := json.Unmarshal([]byte(payload), &jobRes); err != nil {
-				return status.Errorf(codes.Internal, "failed to unmarshal job result: %v", err)
+				return status.Errorf(codes.Internal, "%s: %v", errMsgUnmarshalJob, err)
 			}
 			if err := stream.Send(&pb.GenerateResponse{
 				OutputText: jobRes.Output,
@@ -1235,13 +1305,15 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 	}
 
 	retrieveStart := time.Now()
-	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
+	retrieveCtx, cancel := s.contextWithRetrievalTimeout(ctx)
+	if cancel != nil {
+		defer cancel()
+	}
 	if len(mdPairs) > 0 {
 		md := metadata.Pairs(mdPairs...)
-		c = metadata.NewOutgoingContext(c, md)
+		retrieveCtx = metadata.NewOutgoingContext(retrieveCtx, md)
 	}
-	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
-	cancel()
+	resp, err := s.Retriever.Retrieve(retrieveCtx, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
 	retrieveDuration := time.Since(retrieveStart)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("warp retrieval failed",
@@ -1273,9 +1345,15 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 	}
 	if allowTranslate && len(docs) == 0 && translate != nil {
 		if eng, tErr := translate(query); tErr == nil && eng != query {
-			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
-			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
-			cancel2()
+			retryCtx, retryCancel := s.contextWithRetrievalTimeout(ctx)
+			if len(mdPairs) > 0 {
+				md := metadata.Pairs(mdPairs...)
+				retryCtx = metadata.NewOutgoingContext(retryCtx, md)
+			}
+			resp, err = s.Retriever.Retrieve(retryCtx, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
+			if retryCancel != nil {
+				retryCancel()
+			}
 			if err != nil {
 				return nil, nil, nil, err
 			}
@@ -1285,17 +1363,21 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 		}
 	}
 	// Optional cross-encoder reranking (provider-selectable)
-	if viper.GetString("RERANK_ENABLE") == "1" && len(docs) > 1 {
-		provider := strings.ToLower(strings.TrimSpace(viper.GetString("RERANK_PROVIDER")))
+	rerankConfig := strings.TrimSpace(viper.GetString("RERANK_ENABLE"))
+	if rerankConfig == "1" && len(docs) > 1 {
+		providerValue := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
+		provider := strings.ToLower(providerValue)
 		if provider == "" {
 			provider = "overlap"
 		}
 		switch provider {
 		case "llama-server", "llamaserver":
-			endpoint := strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")), "/")
+			endpoint := strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT"))
+			endpoint = strings.TrimRight(endpoint, "/")
 			if endpoint == "" {
 				// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
-				endpoint = strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")), "/")
+				fallback := strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT"))
+				endpoint = strings.TrimRight(fallback, "/")
 			}
 			if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
 				reordered := make([]*pb.Document, len(docs))
