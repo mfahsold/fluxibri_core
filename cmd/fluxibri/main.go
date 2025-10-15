@@ -3505,18 +3505,7 @@ func RunE() error {
 	rootCmd.AddCommand(envInfoCmd)
 
 	// version command prints short git SHA and build info
-	var versionCmd = &cobra.Command{Use: "version", Short: "Print CLI version",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			sha := "dev"
-			if out, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
-				if s := strings.TrimSpace(string(out)); s != "" {
-					sha = s
-				}
-			}
-			fmt.Printf("fluxibri %s\n", sha)
-			return nil
-		}}
-	rootCmd.AddCommand(versionCmd)
+	rootCmd.AddCommand(commands.NewVersionCommand(execCommand))
 
 	// bootstrap-worker replicates scripts/bootstrap_worker_node.sh
 	rootCmd.AddCommand(bootstrapWorkerCmd())

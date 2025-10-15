@@ -16,6 +16,7 @@ updated: 2025-10-15updated: 2025-10-15
 **Date**: 2025-10-15  ## [Unreleased]
 
 - **Changed**: Refactored smoke integration tests to share a common helper suite, removed duplicate port polling logic, and tuned WARP recall defaults so the benchmark reliably exceeds its 0.80 target (tests).
+- **Changed**: Extracted the CLI `version` command into `cmd/fluxibri/commands` to start decomposing `cmd/fluxibri/main.go` (code).
 
 **Status**: ✅ **RESOLVED**  
 
