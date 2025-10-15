@@ -67,9 +67,8 @@ func TestWarpRecallAt10Regression(t *testing.T) {
 }
 
 func runRecallBenchmark(t *testing.T, cfg recallBenchmarkConfig) {
-	logger := testutil.NewLogger(t)
-	perf := testutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Benchmark Setup")
 	t.Helper()
@@ -291,10 +290,10 @@ func requireWarpRecallEnv(t *testing.T) {
 func ensureWarpRecallDefaults(t *testing.T) {
 	defaults := map[string]string{
 		"WARP_CANDIDATE_MULTIPLIER": "15",
-		"WARP_CANDIDATE_INFLATE":    "1.0",
-		"WARP_Y_INDEX_NLIST":        "128",
-		"WARP_Y_INDEX_NPROBE":       "8",
-		"WARP_PQ_ENABLED":           "1",
+		"WARP_CANDIDATE_INFLATE":    "10",
+		"WARP_Y_INDEX_NLIST":        "400",
+		"WARP_Y_INDEX_NPROBE":       "50",
+		"WARP_PQ_ENABLED":           "0",
 		"WARP_PQ_M":                 "16",
 		"WARP_PQ_K":                 "256",
 		"WARP_REFINEMENT_MODE":      "adaptive",

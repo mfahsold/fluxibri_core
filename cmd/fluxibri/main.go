@@ -1809,7 +1809,7 @@ func runSelfCheck() error {
 
 			// Check for success markers in logs
 			if err == nil && (strings.Contains(string(output), "Connected to retriever") ||
-				strings.Contains(string(output), "gRPC server accepting connections") ||
+				strings.Contains(string(output), "gRPC server listening on") ||
 				strings.Contains(string(output), "Orchestrator started")) {
 				dockerOrchestratorHealthCheckSuccess = true
 				orchOK = true

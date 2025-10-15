@@ -114,10 +114,21 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	return lis.Addr().String(), cleanup
 }
 
+func redisAddrFromEnv() string {
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	port := os.Getenv("REDIS_PORT")
+	if port == "" {
+		port = "6379"
+	}
+	return net.JoinHostPort(host, port)
+}
+
 func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
-	logger := fluxitestutil.NewLogger(t)
-	perf := fluxitestutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -132,19 +143,20 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := redisAddrFromEnv()
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
 	}
-	if err := ensureTestWorker(addr, "worker_micro", config.JobQueueMicro()); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
 		fluxitestutil.AssertNoError(t, err, "worker not registered")
 	}
-	if err := waitForQueueGroup(config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -156,13 +168,13 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- completeNextJob(config.JobQueueMicro(), "wrk-micro", "pong", 10*time.Second)
+		done <- completeNextJob(redisAddr, config.JobQueueMicro(), "wrk-micro", "pong", 10*time.Second)
 	}()
 
 	client := pb.NewLLMServiceClient(conn)
 	ctxGen, cancelGen := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelGen()
-	resp, err := client.Generate(ctxGen, &pb.GenerateRequest{Prompt: "hi"})
+	resp, err := client.Generate(ctxGen, NewQueryBuilder().WithPrompt("hi").Build())
 	fluxitestutil.AssertNoError(t, err, "generate request")
 
 	if err := <-done; err != nil {
@@ -174,9 +186,8 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 }
 
 func TestSmokeGenerateStreamIncremental(t *testing.T) {
-	logger := fluxitestutil.NewLogger(t)
-	perf := fluxitestutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -191,19 +202,20 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := redisAddrFromEnv()
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
 	}
-	if err := ensureTestWorker(addr, "worker_micro", config.JobQueueMicro()); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
 		fluxitestutil.AssertNoError(t, err, "worker not registered")
 	}
-	if err := waitForQueueGroup(config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -215,21 +227,21 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		job, err := dequeueNextJob(config.JobQueueMicro(), "wrk-micro", 10*time.Second)
+		job, err := dequeueNextJob(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second)
 		if err != nil {
 			errCh <- err
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
-		if err := publishTokens(job.Payload.JobID, []string{"p", "o", "n", "g"}); err != nil {
+		if err := publishTokens(redisAddr, job.Payload.JobID, []string{"p", "o", "n", "g"}); err != nil {
 			errCh <- err
 			return
 		}
-		errCh <- pushResult(job.Payload.JobID, "")
+		errCh <- pushResult(redisAddr, job.Payload.JobID, "")
 	}()
 
 	client := pb.NewLLMServiceClient(conn)
-	stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
 	fluxitestutil.AssertNoError(t, err, "generate stream")
 
 	var tokens []string
@@ -253,9 +265,8 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 }
 
 func TestSmokeGenerateStream(t *testing.T) {
-	logger := fluxitestutil.NewLogger(t)
-	perf := fluxitestutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -270,19 +281,20 @@ func TestSmokeGenerateStream(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := redisAddrFromEnv()
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
 	}
-	if err := ensureTestWorker(addr, "worker_micro", config.JobQueueMicro()); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
 		fluxitestutil.AssertNoError(t, err, "worker not registered")
 	}
-	if err := waitForQueueGroup(config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -294,21 +306,21 @@ func TestSmokeGenerateStream(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		job, err := dequeueNextJob(config.JobQueueMicro(), "wrk-micro", 10*time.Second)
+		job, err := dequeueNextJob(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second)
 		if err != nil {
 			errCh <- err
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
-		if err := publishTokens(job.Payload.JobID, []string{"p", "o", "n", "g", ""}); err != nil {
+		if err := publishTokens(redisAddr, job.Payload.JobID, []string{"p", "o", "n", "g", ""}); err != nil {
 			errCh <- err
 			return
 		}
-		errCh <- pushResult(job.Payload.JobID, "")
+		errCh <- pushResult(redisAddr, job.Payload.JobID, "")
 	}()
 
 	client := pb.NewLLMServiceClient(conn)
-	stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
 	fluxitestutil.AssertNoError(t, err, "generate stream")
 
 	var tokens []string
@@ -332,9 +344,8 @@ func TestSmokeGenerateStream(t *testing.T) {
 }
 
 func TestSmokeRoundRobinByJobs(t *testing.T) {
-	logger := fluxitestutil.NewLogger(t)
-	perf := fluxitestutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -349,6 +360,7 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := redisAddrFromEnv()
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
@@ -356,19 +368,19 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
 	}
 	queue := config.JobQueueSmall()
-	if err := ensureTestWorker(addr, "w1", queue); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "w1", queue); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register w1")
 	}
-	if err := ensureTestWorker(addr, "w2", queue); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "w2", queue); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register w2")
 	}
 	if err := waitForWorkers(addr, "w1", "w2"); err != nil {
 		fluxitestutil.AssertNoError(t, err, "workers not registered")
 	}
-	if err := waitForQueueGroup(queue, "wrk-w1", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, queue, "wrk-w1", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "group w1 not ready")
 	}
-	if err := waitForQueueGroup(queue, "wrk-w2", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, queue, "wrk-w2", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "group w2 not ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -384,11 +396,11 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 
 	done1 := make(chan error, 1)
 	go func() {
-		done1 <- completeNextJob(queue, "", "job1", 10*time.Second)
+		done1 <- completeNextJob(redisAddr, queue, "", "job1", 10*time.Second)
 	}()
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel1()
-	resp1, err := client.Generate(ctx1, &pb.GenerateRequest{Prompt: "hi"})
+	resp1, err := client.Generate(ctx1, NewQueryBuilder().WithPrompt("hi").Build())
 	fluxitestutil.AssertNoError(t, err, "generate 1")
 
 	if err := <-done1; err != nil {
@@ -396,11 +408,11 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 	}
 	done2 := make(chan error, 1)
 	go func() {
-		done2 <- completeNextJob(queue, "", "job2", 10*time.Second)
+		done2 <- completeNextJob(redisAddr, queue, "", "job2", 10*time.Second)
 	}()
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel2()
-	resp2, err := client.Generate(ctx2, &pb.GenerateRequest{Prompt: "hi"})
+	resp2, err := client.Generate(ctx2, NewQueryBuilder().WithPrompt("hi").Build())
 	fluxitestutil.AssertNoError(t, err, "generate 2")
 
 	if err := <-done2; err != nil {
@@ -416,9 +428,8 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 }
 
 func TestSmokeRoundRobinByJobsStream(t *testing.T) {
-	logger := fluxitestutil.NewLogger(t)
-	perf := fluxitestutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Setup Test Environment")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -433,6 +444,7 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
+	redisAddr := redisAddrFromEnv()
 	logger.SectionEnd("Setup Test Environment")
 
 	logger.SectionStart("Wait for Services")
@@ -440,19 +452,19 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
 	}
 	queue := config.JobQueueSmall()
-	if err := ensureTestWorker(addr, "w1", queue); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "w1", queue); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register w1")
 	}
-	if err := ensureTestWorker(addr, "w2", queue); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "w2", queue); err != nil {
 		fluxitestutil.AssertNoError(t, err, "register w2")
 	}
 	if err := waitForWorkers(addr, "w1", "w2"); err != nil {
 		fluxitestutil.AssertNoError(t, err, "workers not registered")
 	}
-	if err := waitForQueueGroup(queue, "wrk-w1", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, queue, "wrk-w1", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "group w1 not ready")
 	}
-	if err := waitForQueueGroup(queue, "wrk-w2", 10*time.Second); err != nil {
+	if err := waitForQueueGroup(redisAddr, queue, "wrk-w2", 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "group w2 not ready")
 	}
 	logger.SectionEnd("Wait for Services")
@@ -467,15 +479,15 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 	beforeW2 := testutil.ToFloat64(metrics.JobsScheduled.WithLabelValues("w2"))
 
 	send := func(token string) (string, error) {
-		job, err := dequeueNextJob(queue, "", 10*time.Second)
+		job, err := dequeueNextJob(redisAddr, queue, "", 10*time.Second)
 		if err != nil {
 			return "", err
 		}
 		time.Sleep(100 * time.Millisecond)
-		if err := publishTokens(job.Payload.JobID, []string{token, ""}); err != nil {
+		if err := publishTokens(redisAddr, job.Payload.JobID, []string{token, ""}); err != nil {
 			return "", err
 		}
-		if err := pushResult(job.Payload.JobID, ""); err != nil {
+		if err := pushResult(redisAddr, job.Payload.JobID, ""); err != nil {
 			return "", err
 		}
 		return token, nil
@@ -489,7 +501,7 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 		}()
 		ctxStream, cancelStream := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancelStream()
-		stream, err := client.GenerateStream(ctxStream, &pb.GenerateRequest{Prompt: "hi"})
+		stream, err := client.GenerateStream(ctxStream, NewQueryBuilder().WithPrompt("hi").Build())
 		fluxitestutil.AssertNoError(t, err, "generate stream")
 		var out string
 		for {

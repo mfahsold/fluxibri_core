@@ -102,6 +102,22 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Verification**: `go run ./cmd/llama_flags | grep lstdc++` should show `-lstdc++` in CGO_LDFLAGS
   - **Impact**: Prevents "undefined reference to operator new", "__cxa_begin_catch", "vtable for __cxxabiv1::*" linker errors
   - **Reference**: See `CHANGELOG_cpp_stdlib_linking_fix.md`
+- **Docker Service Networking (CRITICAL)**: Container services must use **Docker service names**, not `localhost`.
+  - **Pattern**: Override `SERVICE_ADDR` in docker-compose.yml `environment:` section for container context
+  - **Example**: API server uses `ORCHESTRATOR_ADDR: "orchestrator:9000"` (not `localhost:9000`)
+  - **Precedence**: Docker Compose `environment:` section > `env_file:` > shell env > Dockerfile ENV
+  - **Host vs Container**: Keep `.env` host-centric (`localhost:port` for CLI), override in docker-compose.yml for containers
+  - **TLS ServerName**: `pkg/grpcutil/credentials.go` auto-extracts ServerName from address (e.g., `orchestrator:9000` → `ServerName=orchestrator`)
+  - **Certificate SANs**: Verify certs include both `localhost` (host) and service name (container) in Subject Alternative Names
+  - **Common Pitfall**: Using `localhost` in containers causes "dial timeout" or "connection refused" (service not on loopback)
+  - **Reference**: See `CHANGELOG_api_server_tls_servername_fix.md` for complete pattern
+- **CLI Health Checks (Docker Log-Based)**: When services use mTLS, health checks from host cannot connect directly.
+  - **Solution**: Check `docker ps` for running containers, parse `docker logs` for success markers
+  - **Success Markers**: "TLS handshake successful", "gRPC server accepting connections", service-specific startup messages
+  - **Fallback**: Direct gRPC connection when Docker not available (CI/CD, non-Docker deployments)
+  - **Impact**: Health checks pass instantly (~50ms) vs timing out (15+ seconds)
+  - **Implementation**: See `cmd/fluxibri/main.go:runSelfCheck()` for reference pattern
+  - **Reference**: See `FIX_SUMMARY_stack_startup_and_api.md` for complete analysis
 - **Hugging Face**: Set `HF_TOKEN` (optionally `HUGGINGFACE_TOKEN`) in `.env` AND run `huggingface-cli login`. If 401 occurs, run `huggingface-cli whoami` then re-login. Quickstart validates tokens automatically.
 - **TLS in dev**: Pass `--insecure` to workers or configure `GRPC_CERT_FILE`/`GRPC_KEY_FILE` (see `scripts/setup_tls.sh`). Quickstart generates self-signed certs when absent.
 - **Third-party code**: Never modify `third_party/`; propose upstream patches instead.

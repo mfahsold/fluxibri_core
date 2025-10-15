@@ -25,9 +25,8 @@ import (
 
 // TestKeepaliveTimeout verifies that connections drop after the ping timeout.
 func TestSmokeKeepaliveTimeout(t *testing.T) {
-	logger := testutil.NewLogger(t)
-	perf := testutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
+	ctx := NewTestContext(t)
+	logger := ctx.Logger
 
 	logger.SectionStart("Test Setup")
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
@@ -48,6 +47,7 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("GRPC_KEEPALIVE_TIME_SEC", "1")
 	t.Setenv("GRPC_KEEPALIVE_TIMEOUT_SEC", "1")
+	redisAddr := net.JoinHostPort(os.Getenv("REDIS_HOST"), os.Getenv("REDIS_PORT"))
 
 	t.Setenv("NO_DOTENV", "1")
 	config.Load()
@@ -57,7 +57,7 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	if err := waitForPort(addr, 5*time.Second); err != nil {
 		testutil.AssertNoError(t, err, "wait for orchestrator to be ready")
 	}
-	if err := ensureTestWorker(addr, "worker_keepalive", config.JobQueueMicro()); err != nil {
+	if err := ensureTestWorker(addr, redisAddr, "worker_keepalive", config.JobQueueMicro()); err != nil {
 		testutil.AssertNoError(t, err, "register test worker")
 	}
 	if err := waitForWorkers(addr, "worker_keepalive"); err != nil {

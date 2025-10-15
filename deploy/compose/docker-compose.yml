@@ -118,9 +118,10 @@ services:
       <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
-      # TLS certificates (container paths)
-      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
-      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      # TLS certificates (container paths) - Use worker cert for CLIENT connections
+      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
@@ -146,9 +147,10 @@ services:
       <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
-      # TLS certificates (container paths)
-      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
-      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      # TLS certificates (container paths) - Use worker cert for CLIENT connections
+      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
@@ -175,9 +177,10 @@ services:
       <<: *container-env
       # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.3"
-      # TLS certificates (container paths)
-      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
-      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      # TLS certificates (container paths) - Use worker cert for CLIENT connections
+      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
