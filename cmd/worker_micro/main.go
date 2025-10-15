@@ -621,14 +621,43 @@ func registerAndProcessMicroJobs(ctx context.Context, opts *workerbase.WorkerOpt
 	// Micro's complex job processing loop
 	// Handles Perceiver-lite refinement, latent decoding, and dynamics
 
-	// CRITICAL: Worker currently uses BaseWorker.Run() which handles Redis polling internally.
-	// This goroutine is a legacy stub from the micro-specific job handler refactor.
-	// DO NOT add busy-wait polling here - the simpleworker XREADGROUP loop handles all job consumption.
-	// This function should only be called if we implement a separate micro-specific job queue.
+	// CRITICAL FIX: EnhancedSetup bypasses BaseWorker.Run(), so we MUST call simpleworker.Run() here
+	logging.Logger.Sugar().Infow("🚀 [WORKER_MICRO_START] Starting micro worker job processing loop",
+		"name", opts.Name,
+		"queue", opts.DefaultQueue,
+		"tier", opts.Tier,
+	)
 
-	// For now, just wait for context cancellation without spinning CPU
-	<-ctx.Done()
-	return
+	// Convert to simpleworker.Options and start the XREADGROUP polling loop
+	simpleOpts := simpleworker.Options{
+		Name:            opts.Name,
+		ModelEnv:        opts.ModelEnv,
+		AltModelEnv:     opts.AltModelEnv,
+		QueueEnv:        opts.QueueEnv,
+		DefaultQueue:    opts.DefaultQueue,
+		Creds:           opts.Creds,
+		Tier:            opts.Tier,
+		Models:          opts.Models,
+		EnableStreaming: opts.EnableStreaming,
+	}
+
+	logging.Logger.Sugar().Infow("🔧 [WORKER_MICRO_CONFIG] Worker configuration ready",
+		"name", simpleOpts.Name,
+		"queue", simpleOpts.DefaultQueue,
+		"model_env", simpleOpts.ModelEnv,
+		"alt_model_env", simpleOpts.AltModelEnv,
+	)
+
+	// Run the actual worker loop (this blocks until context is done)
+	if err := simpleworker.Run(ctx, simpleOpts, nil); err != nil && !errors.Is(err, context.Canceled) {
+		logging.Logger.Sugar().Errorw("❌ [WORKER_MICRO_ERROR] Worker loop failed",
+			"error", err.Error(),
+			"error_type", fmt.Sprintf("%T", err),
+		)
+		return
+	}
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_MICRO_STOP] Micro worker shutting down gracefully")
 }
 
 func processNextMicroJob(ctx context.Context, opts *workerbase.WorkerOptions) {

@@ -141,6 +141,146 @@ openssl x509 -in certs/worker.crt -noout -dates
 # Ensure current date is within validity period
 ```
 
+## UNIX Socket Configuration (Recommended for Local Communication)
+
+For local gRPC communication, UNIX sockets provide better performance and security compared to TCP/TLS:
+
+### Benefits of UNIX Sockets
+- **No TLS overhead** - Direct filesystem communication
+- **Better performance** - No network stack, lower latency
+- **Enhanced security** - Filesystem permissions instead of network exposure
+- **No port conflicts** - No need to manage port allocation
+
+### Configuration Example
+
+**Docker Compose with UNIX Sockets**:
+```yaml
+services:
+  orchestrator:
+    volumes:
+      - /tmp/fluxibri:/tmp/fluxibri  # Shared socket directory
+    environment:
+      # Use UNIX socket instead of TCP
+      ORCHESTRATOR_ADDR: "unix:///tmp/fluxibri/orchestrator.sock"
+      RETRIEVER_ADDR: "unix:///tmp/fluxibri/retriever.sock"
+
+  retriever:
+    volumes:
+      - /tmp/fluxibri:/tmp/fluxibri  # Shared socket directory
+    environment:
+      # Server binds to UNIX socket
+      GRPC_ADDR: "unix:///tmp/fluxibri/retriever.sock"
+```
+
+**Go Client Configuration**:
+```go
+// Use UNIX socket for local communication
+addr := "unix:///tmp/fluxibri/orchestrator.sock"
+
+// grpc.Dial automatically detects unix:// scheme
+conn, err := grpc.Dial(addr, 
+    grpc.WithTransportCredentials(insecure.NewCredentials()),
+    grpc.WithContextDialer(func(ctx context.Context, addr string) (net.Conn, error) {
+        return net.Dial("unix", addr)
+    }),
+)
+```
+
+### Socket Path Management
+
+**Recommended Socket Locations**:
+```bash
+# Container sockets (shared volume)
+SOCKET_DIR="/tmp/fluxibri"
+ORCHESTRATOR_SOCKET="$SOCKET_DIR/orchestrator.sock"
+RETRIEVER_SOCKET="$SOCKET_DIR/retriever.sock"
+
+# Host sockets (for CLI tools)
+HOST_SOCKET_DIR="/tmp/fluxibri-host"
+CLI_ORCHESTRATOR_SOCKET="$HOST_SOCKET_DIR/orchestrator.sock"
+```
+
+**Socket Cleanup**:
+```bash
+# Clean up orphaned sockets
+find /tmp/fluxibri* -name "*.sock" -delete
+
+# Or use in Docker healthcheck
+docker exec compose-orchestrator-1 rm -f /tmp/fluxibri/orchestrator.sock
+```
+
+### Migration from TCP to UNIX Sockets
+
+**Step 1: Update Docker Compose**
+```yaml
+# Before (TCP)
+environment:
+  ORCHESTRATOR_ADDR: "orchestrator:9000"
+  GRPC_ADDR: "0.0.0.0:9000"
+
+# After (UNIX)
+volumes:
+  - fluxibri_sockets:/tmp/fluxibri
+environment:
+  ORCHESTRATOR_ADDR: "unix:///tmp/fluxibri/orchestrator.sock"
+  GRPC_ADDR: "unix:///tmp/fluxibri/orchestrator.sock"
+```
+
+**Step 2: Update Client Code**
+```go
+// Before (TCP/TLS)
+addr := "orchestrator:9000"
+creds, _ := grpcutil.ClientTransportCredentials(addr)
+
+// After (UNIX socket)
+addr := "unix:///tmp/fluxibri/orchestrator.sock"
+conn, _ := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+```
+
+**Step 3: Test Connectivity**
+```bash
+# Check socket exists
+ls -la /tmp/fluxibri/orchestrator.sock
+
+# Test connection (from container)
+grpcurl -plaintext unix:///tmp/fluxibri/orchestrator.sock list
+```
+
+### Troubleshooting UNIX Socket Issues
+
+**Symptom: "no such file or directory"**
+```bash
+# Check socket path
+ls -la /tmp/fluxibri/orchestrator.sock
+
+# Verify volume mount
+docker inspect compose-orchestrator-1 | grep -A5 "/tmp/fluxibri"
+
+# Check socket creation logs
+docker logs compose-orchestrator-1 2>&1 | grep "socket"
+```
+
+**Symptom: "connection refused"**
+```bash
+# Check socket permissions
+stat /tmp/fluxibri/orchestrator.sock
+
+# Verify server is listening
+ss -lnx | grep orchestrator.sock
+
+# Check if another process is using socket
+lsof /tmp/fluxibri/orchestrator.sock
+```
+
+**Symptom: "permission denied"**
+```bash
+# Fix socket permissions
+chmod 666 /tmp/fluxibri/orchestrator.sock
+
+# Or run as same user
+docker exec --user $(id -u) compose-orchestrator-1 ...
+```
+
 ## Connection Testing
 
 ### 1. Test TCP Connectivity

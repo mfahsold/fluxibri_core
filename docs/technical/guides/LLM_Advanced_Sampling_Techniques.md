@@ -1,7 +1,7 @@
 ---
 title: "Advanced LLM Sampling Techniques for Quality Optimization"
 summary: "Research-backed advanced sampling methods beyond basic temperature/top-p: min-p, mirostat, frequency/presence penalties, dynamic temperature, and DRY sampler"
-updated: 2025-01-13
+updated: 2025-10-15
 ---
 
 # Advanced LLM Sampling Techniques for Quality Optimization
@@ -273,10 +273,12 @@ LLAMA_API struct llama_sampler * llama_sampler_init_penalties(
 );
 ```
 
-**Current Status**: 
+**Current Status** (2025-10-15):
 - ✅ `penalty_repeat` implemented (as `REPEAT_PENALTY=1.1`)
+- ✅ **Min-P Sampling IMPLEMENTED** - VERIFIED WORKING and PRODUCTION-READY
 - ❌ `penalty_freq` not yet exposed (currently hardcoded to 0.0)
 - ❌ `penalty_present` not yet exposed (currently hardcoded to 0.0)
+- ✅ **Advanced Sampling VERIFIED** - See `docs/technical/testing/Advanced_Sampling_Verification_Report.md`
 
 ---
 
