@@ -780,9 +780,30 @@ for a in "${ARCHES[@]}"; do
   pcdir="$install_dir/lib/pkgconfig"
   mkdir -p "$pcdir"
   version=$(git -C "$LLAMA_DIR" describe --tags --abbrev=0 2>/dev/null || git -C "$LLAMA_DIR" rev-parse --short HEAD)
-  # Link order matters for static archives: ggml depends on ggml-cpu in newer
-  # splits, so put ggml before ggml-cpu to satisfy symbols like ggml_backend_cpu_reg.
-  libs_line="-L\${libdir} -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++"
+  # Link order matters for static archives. Use --start-group to handle circular
+  # dependencies between llama.a, ggml.a, and backend libraries.
+  libs_line="-L\${libdir} -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a"
+
+  # Add optional backends to the group
+  if [[ -f "\${libdir}/libggml-vulkan.a" ]]; then
+    libs_line+=" -l:libggml-vulkan.a"
+  fi
+  if [[ -f "\${libdir}/libggml-opencl.a" ]]; then
+    libs_line+=" -l:libggml-opencl.a"
+  fi
+  libs_line+=" -Wl,--end-group"
+
+  # Add system libraries and C++ standard library AFTER the group.
+  # -lstdc++ is critical for linking C++ features used in llama.cpp.
+  libs_line+=" -lstdc++"
+  if [[ -f "\${libdir}/libggml-vulkan.a" ]]; then
+    libs_line+=" -lvulkan"
+  fi
+  if [[ -f "\${libdir}/libggml-opencl.a" ]]; then
+    libs_line+=" -lOpenCL"
+  fi
+  libs_line+=" -lcurl -lm -lpthread"
+
   if (( OPENMP )); then
     libs_line+=" -fopenmp -lgomp"
   fi
