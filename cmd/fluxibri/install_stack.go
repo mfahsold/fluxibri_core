@@ -267,6 +267,29 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["FLUXIBRI_BACKEND"] = "llama.cpp"
 	}
 
+	// TAG: Auto-derive from git commit hash for Docker image tagging
+	// Per AGENTS.md: Never hardcode TAG=latest, always use git hash for reproducibility
+	// This is the SINGLE SOURCE OF TRUTH for TAG - written once, used everywhere
+	if runtimeEnv["TAG"] == "" {
+		if gitHash, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output(); err == nil {
+			tag := strings.TrimSpace(string(gitHash))
+			if tag != "" {
+				// Check for uncommitted changes (warn but allow with -dirty suffix)
+				if statusOut, err := exec.Command("git", "status", "--porcelain").Output(); err == nil {
+					if len(strings.TrimSpace(string(statusOut))) > 0 {
+						tag += "-dirty"
+						fmt.Fprintf(os.Stderr, "⚠️  Warning: Uncommitted changes detected, TAG=%s\n", tag)
+					}
+				}
+				runtimeEnv["TAG"] = tag
+			}
+		}
+		// Fallback if git not available or not a repo
+		if runtimeEnv["TAG"] == "" {
+			runtimeEnv["TAG"] = "unknown"
+		}
+	}
+
 	// Validate required variables BEFORE writing .env.runtime
 	// This ensures clear errors if critical config is missing
 	requiredVars := []string{

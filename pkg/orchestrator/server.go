@@ -58,18 +58,26 @@ import (
 
 // job represents a generation task to be processed by a worker.
 type job struct {
-	JobID         string                   `json:"job_id"`
-	Prompt        string                   `json:"prompt"`
-	Timeout       int                      `json:"timeout"`
-	PreferBackend string                   `json:"prefer_backend,omitempty"`
-	Role          string                   `json:"role,omitempty"`
-	Attempts      int                      `json:"attempts,omitempty"`
-	Temperature   float32                  `json:"temperature,omitempty"`
-	Adapters      []string                 `json:"adapters,omitempty"`
-	Queue         string                   `json:"queue,omitempty"`
-	ClientID      string                   `json:"client_id,omitempty"`
-	MaxTokens     int                      `json:"max_tokens,omitempty"`
-	LatentAdvice  *workerutil.LatentAdvice `json:"latent_advice,omitempty"`
+	JobID              string                   `json:"job_id"`
+	Prompt             string                   `json:"prompt"`
+	Timeout            int                      `json:"timeout"`
+	PreferBackend      string                   `json:"prefer_backend,omitempty"`
+	Role               string                   `json:"role,omitempty"`
+	Attempts           int                      `json:"attempts,omitempty"`
+	Temperature        float32                  `json:"temperature,omitempty"`
+	Adapters           []string                 `json:"adapters,omitempty"`
+	Queue              string                   `json:"queue,omitempty"`
+	ClientID           string                   `json:"client_id,omitempty"`
+	MaxTokens          int                      `json:"max_tokens,omitempty"`
+	LatentAdvice       *workerutil.LatentAdvice `json:"latent_advice,omitempty"`
+	QueryType          string                   `json:"query_type,omitempty"`
+	SystemPromptSuffix string                   `json:"system_prompt_suffix,omitempty"`
+	MinP               float32                  `json:"min_p,omitempty"`
+	FrequencyPenalty   float32                  `json:"frequency_penalty,omitempty"`
+	PresencePenalty    float32                  `json:"presence_penalty,omitempty"`
+	RepeatPenalty      float32                  `json:"repeat_penalty,omitempty"`
+	TopK               int                      `json:"top_k,omitempty"`
+	TopP               float32                  `json:"top_p,omitempty"`
 }
 
 // jobResult is the payload returned by a worker.
@@ -540,6 +548,23 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		return nil, status.Error(codes.InvalidArgument, "query_text empty")
 	}
 
+	// ========================================================================
+	// Phase 1: Query Classification
+	// ========================================================================
+	queryType := ClassifyQuery(rawQuery)
+	samplingParams := queryType.GetOptimalSampling()
+	systemPromptSuffix := queryType.GetSystemPromptSuffix()
+	maxTokens := queryType.GetMaxTokens() // Get max_tokens separately
+
+	logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Query classified",
+		"session_id", sessionID,
+		"query", rawQuery,
+		"query_type", queryType.String(),
+		"temperature", samplingParams.Temperature,
+		"max_tokens", maxTokens,
+		"min_p", samplingParams.MinP,
+	)
+
 	// ENHANCED LOGGING: Track prompt from start
 	logging.Logger.Sugar().Infow("[PROMPT_START] Query received",
 		"session_id", sessionID,
@@ -547,7 +572,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"query_preview", truncateString(rawQuery, 100),
 	)
 
-	preparedQuery, plan := s.preprocessPrompt(ctx, rawQuery, "")
+	preparedQuery, plan := s.preprocessPrompt(ctx, rawQuery, systemPromptSuffix)
 
 	planType := "unknown"
 	if plan != nil {
@@ -780,10 +805,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			complexity,
 			"",
 			clientID,
-			0,
 			nil,
 			latentAdvice,
 			cascadeHints,
+			queryType.String(),
+			systemPromptSuffix,
+			maxTokens,
+			samplingParams,
 		)
 		if err != nil {
 			logging.Logger.Sugar().Errorw("[PROMPT_CASCADE_FAILED] Cascade execution failed",

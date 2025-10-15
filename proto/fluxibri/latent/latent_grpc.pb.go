@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             v3.21.12
-// source: fluxibri/latent/latent.proto
+// source: proto/fluxibri/latent/latent.proto
 
 package latent
 
@@ -125,5 +125,5 @@ var LatentReasoner_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/latent/latent.proto",
+	Metadata: "proto/fluxibri/latent/latent.proto",
 }

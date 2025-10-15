@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"google.golang.org/grpc/status"
+
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 // CascadeResult contains the outcome of a worker cascade attempt
@@ -48,10 +48,13 @@ func (s *Server) executeWorkerCascade(
 	complexity QueryComplexity,
 	backend string,
 	clientID string,
-	temperature float32,
 	adapters []string,
 	advice *workerutil.LatentAdvice,
 	hints *CascadeHints,
+	queryType string,
+	systemPromptSuffix string,
+	maxTokens int,
+	samplingParams SamplingParams,
 ) (*CascadeResult, error) {
 
 	startTime := time.Now()
@@ -93,7 +96,7 @@ func (s *Server) executeWorkerCascade(
 		"timeout_sec", complexity.TimeoutSeconds(),
 		"backend", backend,
 		"client_id", clientID,
-		"temperature", temperature,
+		"temperature", samplingParams.Temperature,
 		"latent_advice", advice != nil,
 		"latent_confidence", func() float64 {
 			if hints == nil {
@@ -199,16 +202,24 @@ func (s *Server) executeWorkerCascade(
 		// Build job for current tier
 		attemptJobID := fmt.Sprintf("%s-attempt%d", jobID, attempts)
 		j := job{
-			JobID:         attemptJobID,
-			Prompt:        promptText,
-			Timeout:       complexity.TimeoutSeconds(),
-			PreferBackend: backend,
-			Role:          currentTier,
-			ClientID:      clientID,
-			MaxTokens:     config.DefaultMaxTokens(),
-			Temperature:   temperature,
-			Adapters:      adapters,
-			LatentAdvice:  advice,
+			JobID:              attemptJobID,
+			Prompt:             promptText,
+			Timeout:            complexity.TimeoutSeconds(),
+			PreferBackend:      backend,
+			Role:               currentTier,
+			ClientID:           clientID,
+			Adapters:           adapters,
+			LatentAdvice:       advice,
+			QueryType:          queryType,
+			SystemPromptSuffix: systemPromptSuffix,
+			MaxTokens:          maxTokens,
+			Temperature:        samplingParams.Temperature,
+			MinP:               samplingParams.MinP,
+			FrequencyPenalty:   samplingParams.FrequencyPenalty,
+			PresencePenalty:    samplingParams.PresencePenalty,
+			RepeatPenalty:      samplingParams.RepeatPenalty,
+			TopK:               samplingParams.TopK,
+			TopP:               samplingParams.TopP,
 		}
 
 		// Log steering if present
