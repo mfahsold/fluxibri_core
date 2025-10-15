@@ -3,6 +3,13 @@ title: "Common Commands"
 summary: "Frequently used Fluxibri CLI commands and development workflows"
 importance: 8
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - health_cmds
+    - stack_control
+    - docker_compose
+  summary: "Canonical command reference; other guides should link here; move docker-compose specifics into advanced ops."
 ---
 
 # Common Commands

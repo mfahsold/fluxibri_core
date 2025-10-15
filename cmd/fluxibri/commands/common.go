@@ -250,64 +250,62 @@ func OrchestratorAddrFromCompose() string {
 	return ""
 }
 
-// isOrchestratorInDockerNetwork checks if the orchestrator service is running in Docker
-func isOrchestratorInDockerNetwork() bool {
-	cmd := exec.Command("docker", "compose", "ps", "--format", "json", "orchestrator")
-	output, err := cmd.Output()
-	if err != nil {
-		return false
-	}
-
-	// Parse JSON output line by line (each container is a JSON object)
-	scanner := bufio.NewScanner(strings.NewReader(string(output)))
-	for scanner.Scan() {
-		var entry struct {
-			Name   string `json:"Name"`
-			State  string `json:"State"`
-			Status string `json:"Status"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-			continue
-		}
-		// Check if orchestrator container is running
-		if strings.Contains(entry.Name, "orchestrator") &&
-			(entry.State == "running" || strings.Contains(entry.Status, "Up")) {
-			return true
-		}
-	}
-	return false
+// ComposeServiceRunning returns true if the given compose service appears running.
+func ComposeServiceRunning(service string) bool {
+    cmd := exec.Command("docker", "compose", "ps", "--format", "json", service)
+    output, err := cmd.Output()
+    if err != nil {
+        return false
+    }
+    scanner := bufio.NewScanner(strings.NewReader(string(output)))
+    for scanner.Scan() {
+        var entry struct {
+            Name   string `json:"Name"`
+            State  string `json:"State"`
+            Status string `json:"Status"`
+        }
+        if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+            continue
+        }
+        if strings.Contains(entry.Name, service) && (entry.State == "running" || strings.Contains(entry.Status, "Up")) {
+            return true
+        }
+    }
+    return false
 }
+
+// isOrchestratorInDockerNetwork checks if the orchestrator service is running in Docker
+func isOrchestratorInDockerNetwork() bool { return ComposeServiceRunning("orchestrator") }
 
 // detectComposeOrchestratorPort inspects docker compose ps for the orchestrator->9000 published port.
-func detectComposeOrchestratorPort() int {
-	// Try docker compose ps --format json first (modern docker compose)
-	cmd := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", "orchestrator")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
-	}
-
-	// Parse JSON output line by line (each container is a JSON object)
-	scanner := bufio.NewScanner(strings.NewReader(string(output)))
-	for scanner.Scan() {
-		var entry struct {
-			Publishers []struct {
-				PublishedPort int `json:"PublishedPort"`
-				TargetPort    int `json:"TargetPort"`
-			} `json:"Publishers"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-			continue
-		}
-		// Find the published port for container port 9000
-		for _, pub := range entry.Publishers {
-			if pub.TargetPort == 9000 && pub.PublishedPort > 0 {
-				return pub.PublishedPort
-			}
-		}
-	}
-	return 0
+// DetectComposePort returns host published port for a service's container port.
+func DetectComposePort(service string, internalPort int) int {
+    cmd := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "ps", "--format", "json", service)
+    output, err := cmd.Output()
+    if err != nil {
+        return 0
+    }
+    scanner := bufio.NewScanner(strings.NewReader(string(output)))
+    for scanner.Scan() {
+        var entry struct {
+            Publishers []struct {
+                PublishedPort int `json:"PublishedPort"`
+                TargetPort    int `json:"TargetPort"`
+            } `json:"Publishers"`
+        }
+        if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+            continue
+        }
+        for _, pub := range entry.Publishers {
+            if pub.TargetPort == internalPort && pub.PublishedPort > 0 {
+                return pub.PublishedPort
+            }
+        }
+    }
+    return 0
 }
+
+func detectComposeOrchestratorPort() int { return DetectComposePort("orchestrator", 9000) }
 
 // DevUpStatePath returns the path to the dev-up state file, ensuring the logs directory exists.
 func DevUpStatePath() string {

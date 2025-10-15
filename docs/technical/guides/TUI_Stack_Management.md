@@ -2,6 +2,12 @@
 title: "TUI Stack Management"
 summary: Integrated stack control directly in the Fluxibri TUI for one-stop management
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - stack_control
+    - quickstart_ref
+  summary: "Ensure this links to CommonCommands and quickstart snippet; avoid repeating flags and docker-compose details."
 ---
 
 # TUI Stack Management

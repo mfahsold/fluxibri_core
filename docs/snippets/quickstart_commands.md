@@ -1,7 +1,13 @@
 ---
 title: Quickstart Commands
 summary: Canonical shell snippet for the bootstrapping script
-updated: 2025-10-12
+updated: 2025-10-15
+canonical: quickstart
+review:
+  needed: false
+  tags:
+    - canonical_snippet
+  summary: "Single source of truth for quickstart commands; other docs should link here rather than duplicating."
 ---
 
 *A hummingbird zips along the keyboard, guiding feathers toward the fastest launch.*

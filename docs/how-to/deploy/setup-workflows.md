@@ -3,6 +3,12 @@ title: Setup Workflow Selection
 summary: Choose the optimal Fluxibri setup approach for your operational needs
 importance: 9
 updated: 2025-10-15
+review:
+  needed: true
+  tags:
+    - quickstart_ref
+    - stack_control
+  summary: "Point to canonical quickstart snippet and CommonCommands; keep flows DRY."
 ---
 
 # Setup Workflow Selection
