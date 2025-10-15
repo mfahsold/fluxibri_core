@@ -451,8 +451,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				if tier == "" {
 					tier = "unknown"
 				}
-				metrics.LatentSteeringApplied.WithLabelValues(tier).Inc()
-				metrics.LatentSteeringGain.WithLabelValues(tier).Observe(float64(advice.Gain))
+				steeringMetrics := metrics.PrepareLatentSteeringBatch(tier)
+				steeringMetrics.IncApplied()
+				steeringMetrics.ObserveGain(float64(advice.Gain))
 				logging.Logger.Sugar().Infow("[WORKER_STEERING_APPLIED] Steering vector applied successfully",
 					"job_id", j.JobID,
 					"layer_start", steerCfg.LayerStart,

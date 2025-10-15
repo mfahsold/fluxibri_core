@@ -462,7 +462,17 @@ func (r *Reasoner) generateAdvice(queryText string, topK int, features map[strin
 
 	r.gain.applyFeatureRules(&advice, features, r.maxLayers)
 
-	// Ensure layer bounds are valid
+	r.finalizeAdvice(&advice)
+
+	return advice
+}
+
+// finalizeAdvice enforces safe bounds on layer indices and gain.
+func (r *Reasoner) finalizeAdvice(advice *LatentAdvice) {
+	if advice == nil {
+		return
+	}
+
 	if advice.LayerStart < 0 {
 		advice.LayerStart = 0
 	}
@@ -472,16 +482,7 @@ func (r *Reasoner) generateAdvice(queryText string, topK int, features map[strin
 	if advice.LayerStart > advice.LayerEnd {
 		advice.LayerStart = advice.LayerEnd
 	}
-
-	// Ensure gain is reasonable
-	if advice.Gain < 0 {
-		advice.Gain = 0
-	}
-	if advice.Gain > 1.0 {
-		advice.Gain = 1.0
-	}
-
-	return advice
+	advice.Gain = clampFloat32(advice.Gain, 0, 1)
 }
 
 // ApplyAdvice applies the steering advice to the llama.cpp steering system
@@ -586,6 +587,26 @@ func (r *Reasoner) calculateVectorNorm(vec []float32) float32 {
 	return float32(math.Sqrt(float64(sum)))
 }
 
+// normalizeInPlace scales vec to unit norm and returns the original norm.
+func normalizeInPlace(vec []float32) (float32, error) {
+	var sum float64
+	for _, v := range vec {
+		sum += float64(v * v)
+	}
+
+	norm := float32(math.Sqrt(sum))
+	if norm == 0 {
+		return 0, fmt.Errorf("steering vector has zero norm")
+	}
+
+	inv := 1 / norm
+	for i := range vec {
+		vec[i] *= inv
+	}
+
+	return norm, nil
+}
+
 // LoadSteeringVectorFromFile loads a steering vector from a file
 func (r *Reasoner) LoadSteeringVectorFromFile(filepath string) error {
 	logging.Logger.Sugar().Infow("Loading steering vector from file",
@@ -617,12 +638,8 @@ func (r *Reasoner) LoadSteeringVectorFromFile(filepath string) error {
 	}
 
 	// Normalize the vector
-	norm := r.calculateVectorNorm(vec)
-	if norm == 0 {
-		return fmt.Errorf("steering vector has zero norm")
-	}
-	for i := range vec {
-		vec[i] /= norm
+	if _, err := normalizeInPlace(vec); err != nil {
+		return err
 	}
 
 	// Copy to internal storage
@@ -968,4 +985,14 @@ func abs32(x float32) float32 {
 		return -x
 	}
 	return x
+}
+
+func clampFloat32(value, minVal, maxVal float32) float32 {
+	if value < minVal {
+		return minVal
+	}
+	if value > maxVal {
+		return maxVal
+	}
+	return value
 }

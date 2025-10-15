@@ -8,7 +8,17 @@ updated: 2025-10-15
 
 ## [Unreleased]
 
+### Fixed
+- **Configuration**: Eliminated `.env.runtime` and migrated to direct `.env` + `.env.local` loading in Docker Compose (see `CHANGELOG_env_runtime_elimination.md`)
+  - Fixed TLS handshake failures caused by stale `WORKER_INSECURE=1` in `.env.runtime`
+  - Corrected certificate usage: CLI now uses `worker.crt` (clientAuth) instead of `orchestrator.crt` (serverAuth)
+  - Removed hardcoded TLS path overrides in worker services
+  - Retriever health check now passes with proper mutual TLS authentication ✅
+
 ### Changed
+- **Configuration**: Simplified hierarchy to ENV vars > `.env.local` > `.env` > Viper defaults (removed `.env.runtime` layer)
+- **Docker Compose**: Services now load `.env` and `.env.local` directly via `env_file:` directive
+- **Workers**: Explicit TLS certificate paths in `docker-compose.yml` environment section
 - CLEANUP: Remove deprecated `pkg/workercommon` (superseded by `pkg/workerbase`).
   - No active consumers; duplicated TLS/logging/config code consolidated under `workerbase.BaseWorker.Run()`.
 - REFACTOR: Consolidate gRPC TLS/dial to `pkg/grpcutil`.

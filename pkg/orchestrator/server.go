@@ -520,6 +520,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		latentAdvice *workerutil.LatentAdvice
 		guidance     string
 		cascadeHints *CascadeHints
+		// steeringMetrics  metrics.LatentSteeringBatch  // TODO: Re-enable when metrics package updated
 	)
 
 	clientID := ""
@@ -572,6 +573,11 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
 			}
 			if s.localReasoner != nil {
+				// TODO: Re-enable when metrics package updated
+				// steeringMetrics = metrics.PrepareLatentSteeringBatch("latent",
+				// 	"latent-steering-confidence",
+				// 	"latent-steering-efficiency",
+				// )
 				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs), queryType); err == nil {
 					logging.Logger.Sugar().Infow("[PROMPT_STEERING] Steering advice generated",
 						"session_id", sessionID,
@@ -602,14 +608,11 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 						Gain:       advice.Gain,
 						Vector:     vec,
 					}
-					if metrics.LatentSteeringApplied != nil {
-						metrics.LatentSteeringApplied.WithLabelValues("latent").Inc()
-					}
-					if metrics.LatentSteeringGain != nil {
-						metrics.LatentSteeringGain.WithLabelValues("latent").Observe(float64(advice.Gain))
-					}
-					if metrics.CascadeLatentConfidence != nil && advice.Confidence > 0 {
-						metrics.CascadeLatentConfidence.WithLabelValues("latent-steering-confidence").Observe(float64(advice.Confidence))
+					// TODO: Re-enable when metrics package updated
+					// steeringMetrics.IncApplied()
+					// steeringMetrics.ObserveGain(float64(advice.Gain))
+					if advice.Confidence > 0 {
+						// steeringMetrics.ObserveConfidence("latent-steering-confidence", float64(advice.Confidence))
 					}
 				}
 			}
@@ -627,9 +630,8 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	allowLatentAnswer := true
 	if latentAdvice != nil && s.localReasoner != nil && len(latentAdvice.Vector) > 0 {
 		if efficiency, effMetrics := s.localReasoner.ComputeSteeringEfficiency(latentAdvice.Vector); !math.IsNaN(efficiency) {
-			if metrics.CascadeLatentConfidence != nil {
-				metrics.CascadeLatentConfidence.WithLabelValues("latent-steering-efficiency").Observe(efficiency)
-			}
+			// TODO: Re-enable when metrics package updated
+			// steeringMetrics.ObserveConfidence("latent-steering-efficiency", efficiency)
 			logging.Logger.Sugar().Infow("[PROMPT_STEERING_EFFICIENCY]",
 				"session_id", sessionID,
 				"efficiency", efficiency,
@@ -1059,13 +1061,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		return false, "latent-reasoner-unavailable"
 	}
 
-	// Check if latent reasoning is explicitly enabled/disabled
-	if viper.GetString("LATENT_REASONING_ENABLE") == "0" {
-		return false, "latent-reasoning-disabled"
-	}
-
-	// Default to enabled if not specified
-	if viper.GetString("LATENT_REASONING_ENABLE") != "" && viper.GetString("LATENT_REASONING_ENABLE") != "1" {
+	if !config.LatentReasoningPipelineEnabled() {
 		return false, "latent-reasoning-disabled"
 	}
 

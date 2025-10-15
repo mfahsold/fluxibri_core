@@ -17,8 +17,15 @@ import "C"
 import (
 	"fmt"
 	"log"
+	"sync"
 	"unsafe"
 )
+
+var steeringBufferPool = sync.Pool{
+	New: func() any {
+		return make([]float32, 0, 4096)
+	},
+}
 
 // ApplySteeringVector applies a control vector to the model using llama.cpp's official cvec API.
 // This leverages the built-in control vector mechanism that's already integrated into the forward pass.
@@ -57,7 +64,8 @@ func ApplySteeringVector(ctx *C.struct_llama_context, payload SteeringPayload, l
 	}
 
 	// Apply gain to vector (create a temporary scaled copy)
-	scaledVec := make([]float32, len(vector))
+	scaledVec := getSteeringBuffer(len(vector))
+	defer putSteeringBuffer(scaledVec)
 	for i, v := range vector {
 		scaledVec[i] = v * gain
 	}
@@ -92,7 +100,9 @@ func RemoveSteeringVector(ctx *C.struct_llama_context, nEmbd int, nLayers int32)
 	}
 
 	// Apply zero vector to all layers
-	zeroVec := make([]float32, nEmbd)
+	zeroVec := getSteeringBuffer(nEmbd)
+	defer putSteeringBuffer(zeroVec)
+	clear(zeroVec)
 	cVec := (*C.float)(unsafe.Pointer(&zeroVec[0]))
 	cLen := C.size_t(len(zeroVec))
 	cEmbd := C.int32_t(nEmbd)
@@ -108,4 +118,23 @@ func RemoveSteeringVector(ctx *C.struct_llama_context, nEmbd int, nLayers int32)
 
 	log.Printf("[STEER] Successfully removed steering vector")
 	return nil
+}
+
+func getSteeringBuffer(size int) []float32 {
+	if size <= 0 {
+		return nil
+	}
+
+	buf := steeringBufferPool.Get().([]float32)
+	if cap(buf) < size {
+		return make([]float32, size)
+	}
+	return buf[:size]
+}
+
+func putSteeringBuffer(buf []float32) {
+	if buf == nil {
+		return
+	}
+	steeringBufferPool.Put(buf[:0])
 }

@@ -1,8 +1,11 @@
 name: fluxibri
 
+# Load .env and .env.local from repository root (relative to this file: ../../)
+# These files are loaded into EVERY container unless overridden by service-specific environment: directives
 x-service-defaults: &fluxibri-service
   env_file:
-    - .env.runtime
+    - ../../.env
+    - ../../.env.local
   restart: unless-stopped
   networks:
     - fluxibri_net
@@ -31,14 +34,24 @@ services:
     image: "${REGISTRY}/fluxibri-orchestrator:${TAG}"
     ports:
       - "${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
+    command: >
+      /usr/local/bin/orchestrator
+        --retriever-cert /app/certs/worker.crt
+        --retriever-key /app/certs/worker.key
+        --retriever-ca /app/certs/ca.crt
     environment:
       # Override for inter-container communication (use service names)
-      REDIS_HOST: "redis"
-      REDIS_PORT: "6379"
+      # Use REDIS_URL to override both host and port atomically
+      # This takes precedence over REDIS_HOST + REDIS_PORT from .env.local
+      REDIS_URL: "redis://redis:6379/0"
       RETRIEVER_ADDR: "retriever:9001"
       # Embedding service endpoint for evidence gating
       EMBED_GRPC_ADDR: "embed_server:8125"
       EMBED_INSECURE: "1"
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
     depends_on:
       redis:
         condition: service_healthy
@@ -86,10 +99,10 @@ services:
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Disable TLS for development (override .env.local settings)
-      GRPC_CERT_FILE: ""
-      GRPC_KEY_FILE: ""
-      GRPC_CA_FILE: ""
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
@@ -116,10 +129,10 @@ services:
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Disable TLS for development (override .env.local settings)
-      GRPC_CERT_FILE: ""
-      GRPC_KEY_FILE: ""
-      GRPC_CA_FILE: ""
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
@@ -147,10 +160,10 @@ services:
       # Override for inter-container communication
       ORCHESTRATOR_HOST: "orchestrator"
       ORCHESTRATOR_GRPC_PORT: "9000"
-      # Disable TLS for development (override .env.local settings)
-      GRPC_CERT_FILE: ""
-      GRPC_KEY_FILE: ""
-      GRPC_CA_FILE: ""
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
@@ -180,6 +193,10 @@ services:
       EMBED_GRPC_ADDR: "embed_server:8125"
       EMBED_INSECURE: "1"
       WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
+      # TLS certificates (container paths) - retriever is a gRPC server
+      GRPC_CERT_FILE: "/app/certs/retriever.crt"
+      GRPC_KEY_FILE: "/app/certs/retriever.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     depends_on:
