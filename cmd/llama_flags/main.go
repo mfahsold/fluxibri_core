@@ -13,10 +13,15 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
+// RunE generates the CGO flag environment variables.
+// It now prioritizes using pkg-config for robustness.
 func RunE() error {
+	// config.LlamaFlags now uses pkg-config internally.
 	cflags, ldflags, err := config.LlamaFlags()
 	if err != nil {
-		return err
+		// Fallback to manual generation if pkg-config fails, logging the error.
+		fmt.Fprintf(os.Stderr, "warning: pkg-config failed, falling back to manual flag generation: %v\n", err)
+		cflags, ldflags = config.LlamaFlagsManual()
 	}
 
 	arch := runtime.GOARCH
@@ -26,41 +31,28 @@ func RunE() error {
 	case "aarch64":
 		arch = "arm64"
 	}
+
+	// Point to the canonical location of the pkg-config file.
 	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
 	absPC, err := filepath.Abs(pcDir)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not get absolute path for pkg-config directory: %w", err)
 	}
+
 	pcLine := ""
-	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+	if fi, err := os.Stat(absPC); err == nil && fi.IsDir() {
 		pcLine = fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
 	}
 
-	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
-	// Order mirrors setup_llama_cpp.sh and resolves ggml registration symbols
-	// Base libraries (always required)
-	libs := []string{"libllama.a", "libggml.a", "libggml-cpu.a", "libggml-base.a"}
-
-	// Optional backend libraries - auto-detect and add if present
-	optionalBackends := []string{"libggml-vulkan.a", "libggml-opencl.a"}
-	for _, backend := range optionalBackends {
-		if _, err := os.Stat(filepath.Join(buildDir, backend)); err == nil {
-			libs = append(libs, backend)
-		}
-	}
-
-	// Validate that required libraries exist
-	for _, name := range libs {
-		if _, err := os.Stat(filepath.Join(buildDir, name)); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: %s missing\n", filepath.Join(buildDir, name))
-		}
-	}
-
-	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
+	// Print the generated flags for sourcing into the environment.
+	fmt.Printf("export CGO_CFLAGS=\"%s\"\n", cflags)
+	fmt.Printf("export CGO_CXXFLAGS=\"%s\"\n", cflags) // CXXFLAGS should generally match CFLAGS
+	fmt.Printf("export CGO_LDFLAGS=\"%s\"\n", ldflags)
 	fmt.Println("export CGO_LDFLAGS_ALLOW=\"-fopenmp|-flto(=.+)?\"")
 	if pcLine != "" {
 		fmt.Print(pcLine)
 	}
+
 	return nil
 }
 

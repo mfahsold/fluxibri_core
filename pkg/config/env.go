@@ -248,6 +248,67 @@ func LlamaFlags() (string, string, error) {
 	return cf, ld, nil
 }
 
+// LlamaFlagsManual provides a fallback mechanism for generating CGO flags
+// without relying on pkg-config. It manually constructs the CFLAGS and LDFLAGS
+// based on the repository structure and detected libraries.
+func LlamaFlagsManual() (string, string) {
+	root := repoRoot()
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+
+	// CFLAGS
+	cflags := fmt.Sprintf("-I%s -I%s/common -I%s/ggml/include", root, root, root)
+
+	// LDFLAGS
+	buildLib := filepath.Join(root, "third_party", "llama.cpp", "build", arch)
+	ldflags := fmt.Sprintf("-L%s", buildLib)
+
+	// Start library group to handle circular dependencies
+	ldflags += " -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a"
+
+	// Auto-detect and add optional backend libraries
+	if _, err := os.Stat(filepath.Join(buildLib, "libggml-vulkan.a")); err == nil {
+		ldflags += " -l:libggml-vulkan.a"
+	}
+	if _, err := os.Stat(filepath.Join(buildLib, "libggml-opencl.a")); err == nil {
+		ldflags += " -l:libggml-opencl.a"
+	}
+
+	// End library group
+	ldflags += " -Wl,--end-group"
+
+	// Add system libraries for backends
+	if strings.Contains(ldflags, "libggml-vulkan.a") {
+		ldflags += " -lvulkan"
+	}
+	if strings.Contains(ldflags, "libggml-opencl.a") {
+		ldflags += " -lOpenCL"
+	}
+
+	// Add other system libraries
+	ldflags += " -lcurl -lm -lpthread"
+
+	// Add OpenMP flags if enabled
+	if GetStringWithFallback("LLAMA_OPENMP", GetEnvDirect("LLAMA_OPENMP")) != "0" {
+		ldflags += " -fopenmp -lgomp"
+	}
+
+	// Add LTO plugin flags if present
+	if plugin := strings.TrimSpace(GetStringWithFallback("LLAMA_LTO_PLUGIN_FLAGS", GetEnvDirect("LLAMA_LTO_PLUGIN_FLAGS"))); plugin != "" {
+		ldflags += " " + plugin
+	}
+
+	// CRITICAL: Add C++ standard library at the end
+	ldflags += " -lstdc++"
+
+	return cflags, ldflags
+}
+
 func hasPathPrefix(path, prefix string) bool {
 	if path == prefix {
 		return true

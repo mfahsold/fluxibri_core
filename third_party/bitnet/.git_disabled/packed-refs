@@ -1,0 +1,7 @@
+# pack-refs with: peeled fully-peeled sorted 
+43e9b2d4a0b70423ca3f5ca458d00f7dca22d671 refs/remotes/origin/fix-convert-dev
+154c92b704152eddea677bf5674e106b0d8383d9 refs/remotes/origin/gpu-dev
+c1e9a9a237f847f8aac9f7015b756cf4faf66d0e refs/remotes/origin/gpu-readme-dev
+404980eecae38affa4871c3e419eae3f44536a95 refs/remotes/origin/main
+3dcfd14628995c74337c63302cab9f57f0270f20 refs/remotes/origin/paper
+6197e9feb06bdb625a71d3b65b1e53012403c2cd refs/remotes/origin/readme-dev

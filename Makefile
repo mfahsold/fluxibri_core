@@ -72,6 +72,7 @@ test-quick:
 		FLAGS="$${FLAGS:+$$FLAGS }-failfast"; \
 	fi; \
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $$FLAGS $$PKGS"; \
+	if [ -f "local_env/llama_env.sh" ]; then source "local_env/llama_env.sh"; fi; \
 	CGO_ENABLED=$${QUICK_TEST_CGO:-0} NO_DOTENV=1 go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $$FLAGS $$PKGS; \
 	mkdir -p logs; \
 	date -u '+%Y-%m-%dT%H:%M:%SZ' > "$$STAMP"
