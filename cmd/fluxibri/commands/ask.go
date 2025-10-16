@@ -45,7 +45,7 @@ func NewAskCommand() *cobra.Command {
 			EnsureAskDefaults()
 			addr := ResolveOrchestratorAddr()
 			fmt.Fprintf(os.Stderr, "[ask] Connecting to orchestrator at %s...\n", addr)
-			
+
 			conn, err := DialOrchestrator(addr)
 			if err != nil {
 				return fmt.Errorf("failed to connect to orchestrator at %s: %w", addr, err)
@@ -264,10 +264,10 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 		close(metaCh)
 		return func() {}, metaCh
 	}
-	
+
 	redisAddr := config.RedisAddr()
 	fmt.Fprintf(os.Stderr, "[HUD] Connecting to Redis at %s\n", redisAddr)
-	
+
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        redisAddr,
 		Password:    config.RedisPassword(),
@@ -292,7 +292,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 
 		announceChannel := "status-announce:" + clientID
 		fmt.Fprintf(os.Stderr, "[HUD] Subscribing to %s\n", announceChannel)
-		
+
 		annSub := rdb.Subscribe(ctx, announceChannel)
 		defer annSub.Close()
 
@@ -432,10 +432,10 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 			out <- streamOutcome{err: err}
 			return
 		}
-		
+
 		redisAddr := config.RedisAddr()
 		fmt.Fprintf(os.Stderr, "[STREAM] Connecting to Redis at %s\n", redisAddr)
-		
+
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        redisAddr,
 			Password:    config.RedisPassword(),
@@ -488,10 +488,10 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 					currentCh = nil
 					currentSub = nil
 				}
-				
+
 				streamChannel := "stream:" + nextStream
 				fmt.Fprintf(os.Stderr, "[STREAM] Subscribing to %s\n", streamChannel)
-				
+
 				sub := rdb.Subscribe(ctx, streamChannel)
 				if _, err := sub.Receive(ctx); err != nil {
 					fmt.Fprintf(os.Stderr, "[STREAM] Subscription failed: %v\n", err)
@@ -527,7 +527,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 				tokenCount++
 				builder.WriteString(payload)
 				fmt.Print(payload)
-				
+
 				// Log first token and periodic updates
 				if tokenCount == 1 {
 					fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received\n")
