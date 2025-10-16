@@ -302,15 +302,21 @@ func printVoiceStatus(w io.Writer, status voice.Status) {
 		fmt.Fprintf(w, "Temp dir: %s\n", status.TempDir)
 	}
 	if status.WakeSource != "" {
-		fmt.Fprintf(w, "Wake source: %s\n", status.WakeSource)
+		if status.WakeKind != "" {
+			fmt.Fprintf(w, "Wake source: %s (%s)\n", status.WakeSource, status.WakeKind)
+		} else {
+			fmt.Fprintf(w, "Wake source: %s\n", status.WakeSource)
+		}
 		if status.WakeLastUnix > 0 {
-			fmt.Fprintf(w, "Wake last unix: %d\n", status.WakeLastUnix)
+			fmt.Fprintf(w, "Last wake: %s\n", time.Unix(status.WakeLastUnix, 0).Format(time.RFC3339))
 		}
 		if status.WakeError != "" {
 			fmt.Fprintf(w, "Wake issue: %s\n", status.WakeError)
 		}
+	} else {
+		fmt.Fprintln(w, "Wake source: disabled")
 	}
-	for _, issue := range status.Issues() {
-		fmt.Fprintf(w, "Issue: %s\n", issue)
+	if issues := status.Issues(); len(issues) > 0 {
+		fmt.Fprintf(w, "Warnings: %s\n", strings.Join(issues, "; "))
 	}
 }

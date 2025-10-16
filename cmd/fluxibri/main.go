@@ -39,7 +39,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
-	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	wr "github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	wrsearx "github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
@@ -3512,19 +3511,10 @@ func RunE() error {
 
 	rootCmd.AddCommand(commands.NewNodesCommand(commands.NodesDeps{}))
 
-	var cleanupCmd = &cobra.Command{
-		Use:   "cleanup",
-		Short: "Clean up Docker resources",
-		RunE:  runCleanup,
-	}
-	cleanupCmd.Flags().BoolVarP(&cleanForce, "force", "f", false, "skip confirmation prompts")
-	cleanupCmd.Flags().BoolVar(&cleanPruneVol, "prune-volumes", false, "remove unused volumes")
-	cleanupCmd.Flags().StringSliceVar(&cleanProfiles, "profile", nil, "docker compose profile to clean")
-	cleanupCmd.Flags().BoolVar(&cleanPruneBuild, "prune-builder", false, "remove BuildKit cache")
-	cleanupCmd.Flags().BoolVar(&cleanSkipPrune, "skip-prune", false, "skip docker system prune")
-	cleanupCmd.Flags().BoolVar(&cleanResetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
-	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
-	rootCmd.AddCommand(cleanupCmd)
+	rootCmd.AddCommand(commands.NewCleanupCommand(commands.CleanupDeps{
+		ExecCommand: execCommand,
+		LookPath:    lookPath,
+	}))
 
 	// voice helpers
 	rootCmd.AddCommand(commands.NewVoiceCommand(commands.VoiceDeps{
@@ -4643,71 +4633,6 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
-}
-
-func printVoiceStatus(w io.Writer, status voice.Status) {
-	_, _ = fmt.Fprintf(w, "Ready: %t\n", status.Ready)
-	if status.BinaryExec != "" {
-		_, _ = fmt.Fprintf(w, "Binary: %s\n", status.BinaryExec)
-	} else if status.BinaryPath != "" {
-		_, _ = fmt.Fprintf(w, "Binary: %s\n", status.BinaryPath)
-	}
-	if status.BinaryVersion != "" {
-		_, _ = fmt.Fprintf(w, "Binary version: %s\n", status.BinaryVersion)
-	}
-	if status.BinaryError != "" {
-		_, _ = fmt.Fprintf(w, "Binary issue: %s\n", status.BinaryError)
-	}
-	if status.ModelPath != "" {
-		_, _ = fmt.Fprintf(w, "Model: %s\n", status.ModelPath)
-	}
-	if status.ModelName != "" {
-		_, _ = fmt.Fprintf(w, "Model name: %s\n", status.ModelName)
-	}
-	if status.ModelSize > 0 {
-		_, _ = fmt.Fprintf(w, "Model size: %d bytes\n", status.ModelSize)
-	}
-	if status.ModelError != "" {
-		_, _ = fmt.Fprintf(w, "Model issue: %s\n", status.ModelError)
-	}
-	if status.FFmpegPath != "" {
-		_, _ = fmt.Fprintf(w, "FFmpeg: %s\n", status.FFmpegPath)
-	}
-	if status.FFmpegError != "" {
-		_, _ = fmt.Fprintf(w, "FFmpeg issue: %s\n", status.FFmpegError)
-	}
-	if status.Threads > 0 {
-		_, _ = fmt.Fprintf(w, "Threads: %d\n", status.Threads)
-	}
-	if status.Backend != "" {
-		_, _ = fmt.Fprintf(w, "Transcriber backend: %s\n", status.Backend)
-	}
-	if status.Corrector != "" {
-		_, _ = fmt.Fprintf(w, "Transcript corrector: %s\n", status.Corrector)
-	}
-	_, _ = fmt.Fprintf(w, "Sample rate: %d Hz\n", status.SampleRate)
-	_, _ = fmt.Fprintf(w, "Channels: %d\n", status.Channels)
-	if len(status.ExtraArgs) > 0 {
-		_, _ = fmt.Fprintf(w, "Extra args: %s\n", strings.Join(status.ExtraArgs, " "))
-	}
-	if status.TempDir != "" {
-		_, _ = fmt.Fprintf(w, "Temp dir: %s\n", status.TempDir)
-	}
-	if status.WakeSource != "" {
-		if status.WakeKind != "" {
-			_, _ = fmt.Fprintf(w, "Wake source: %s (%s)\n", status.WakeSource, status.WakeKind)
-		} else {
-			_, _ = fmt.Fprintf(w, "Wake source: %s\n", status.WakeSource)
-		}
-		if status.WakeLastUnix > 0 {
-			_, _ = fmt.Fprintf(w, "Last wake: %s\n", time.Unix(status.WakeLastUnix, 0).Format(time.RFC3339))
-		}
-	} else {
-		_, _ = fmt.Fprintf(w, "Wake source: disabled\n")
-	}
-	if issues := status.Issues(); len(issues) > 0 {
-		_, _ = fmt.Fprintf(w, "Warnings: %s\n", strings.Join(issues, "; "))
-	}
 }
 
 // testWebResearchCapability performs a test web search during startup to verify

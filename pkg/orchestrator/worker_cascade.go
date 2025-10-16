@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,6 +18,18 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 )
+
+// containsStandaloneZero detects if a query contains the token "0" that triggers llama.cpp grammar bug
+// Matches: "0 *", "0\n", "0?", "zero", etc.
+// Workaround for: "Unexpected empty grammar stack after accepting piece: 0" (SIGABRT)
+// See: docs/testing/CRITICAL_zero_operation_crash_RESOLVED.md
+func containsStandaloneZero(s string) bool {
+	// Match "0" as standalone token (word boundary) or semantic "zero"
+	// \b0\b matches: "0 * 99", "What is 0?", "Result: 0"
+	// zero matches: "zero times five", "zero plus ten"
+	matched, _ := regexp.MatchString(`\b0\b|zero`, strings.ToLower(s))
+	return matched
+}
 
 // CascadeResult contains the outcome of a worker cascade attempt
 type CascadeResult struct {
@@ -234,13 +247,29 @@ func (s *Server) executeWorkerCascade(
 		grammar := llm_service.GetGrammarForQueryType(queryType)
 		var grammarRules string
 		if grammar != nil {
-			grammarRules = grammar.Rules
-			logging.Logger.Sugar().Infow("[GRAMMAR] Grammar selected for query type",
-				"job_id", attemptJobID,
-				"query_type", queryType,
-				"grammar_name", grammar.Name,
-				"tier", currentTier,
-			)
+			// WORKAROUND: Disable grammar for queries containing standalone "0" token
+			// Root cause: llama.cpp grammar engine bug causes SIGABRT when processing "0"
+			// Error: "Unexpected empty grammar stack after accepting piece: 0"
+			// See: docs/testing/CRITICAL_zero_operation_crash_RESOLVED.md
+			// TODO: Remove after upstream llama.cpp fix (track issue: TBD)
+			if containsStandaloneZero(promptText) {
+				logging.Logger.Sugar().Warnw("⚠️ [GRAMMAR_WORKAROUND] Disabling grammar for zero-containing query",
+					"job_id", attemptJobID,
+					"query_type", queryType,
+					"reason", "llama.cpp_grammar_bug_with_token_0",
+					"impact", "may_reduce_format_compliance",
+					"tracking", "docs/testing/CRITICAL_zero_operation_crash_RESOLVED.md",
+				)
+				grammarRules = "" // Disable grammar constraints
+			} else {
+				grammarRules = grammar.Rules
+				logging.Logger.Sugar().Infow("[GRAMMAR] Grammar selected for query type",
+					"job_id", attemptJobID,
+					"query_type", queryType,
+					"grammar_name", grammar.Name,
+					"tier", currentTier,
+				)
+			}
 		}
 
 		j := job{
@@ -684,12 +713,12 @@ func (s *Server) escalateTier(currentTier string) string {
 }
 
 // estimateConfidence provides a research-backed confidence score
-// 
+//
 // Based on state-of-the-art research (2022-2024):
 // - Orca 2 (Microsoft, 2023): Grammar-constrained output = high confidence for structured tasks
 // - Self-Consistency (Google, 2022): Format compliance >> length for math/code
 // - Semantic Uncertainty (Oxford/DeepMind, 2023): Task-specific strategies outperform generic heuristics
-// 
+//
 // See: docs/research/Confidence_Estimation_Research.md for full analysis
 func (s *Server) estimateConfidence(answer string, tier string, queryType string) float64 {
 	// Heuristic factors:
@@ -722,12 +751,12 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	// For structured tasks (math, code), grammar-constrained output = high confidence
 	// Format compliance is MORE reliable than length for deterministic tasks
 	isStructuredTask := queryType == "math" || queryType == "code"
-	
+
 	if isStructuredTask {
 		// Grammar-constrained output already verified format
 		// Boost confidence for instruction-tuned models on structured tasks
 		taskBonus = 1.4 // 40% boost (based on Orca 2 findings)
-		
+
 		// Remove length penalty for structured tasks
 		// Short answers ("56", "def foo()") are EXPECTED and CORRECT
 		lengthPenalty = 1.0
@@ -740,7 +769,7 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 			lengthPenalty = 0.85
 		}
 	}
-	
+
 	confidence *= lengthPenalty
 	confidence *= taskBonus
 

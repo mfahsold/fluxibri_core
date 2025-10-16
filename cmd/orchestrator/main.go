@@ -37,6 +37,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/apifetcher"
 	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
+	"github.com/mfahsold/fluxibri_core/pkg/discovery"
 	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
@@ -285,6 +286,43 @@ func RunE() error {
 		return fmt.Errorf("init server: %w", err)
 	}
 
+	var (
+		serviceRegistry   *discovery.RedisRegistry
+		serviceInstanceID string
+		stopRegistry      context.CancelFunc
+	)
+	if config.ServiceRegistryEnabled() {
+		serviceRegistry = discovery.NewRedisRegistry(srv.RDB, config.ServiceRegistryTTL())
+		baseID := config.ServiceInstanceTag()
+		serviceInstanceID = fmt.Sprintf("%s-%s", discovery.ServiceOrchestrator, baseID)
+		advertiseAddr := config.OrchestratorAdvertiseAddr()
+		hostname, _ := os.Hostname()
+		meta := map[string]string{
+			"hostname": hostname,
+			"port":     port,
+		}
+		registerTimeout := config.ServiceRegistryDiscoverTimeout()
+		if registerTimeout <= 0 {
+			registerTimeout = 2 * time.Second
+		}
+		regCtx, regCancel := context.WithTimeout(ctx, registerTimeout)
+		if err := serviceRegistry.Register(regCtx, discovery.Instance{
+			Service:  discovery.ServiceOrchestrator,
+			ID:       serviceInstanceID,
+			Addr:     advertiseAddr,
+			Metadata: meta,
+		}); err != nil {
+			logging.Logger.Sugar().Warnw("service registry registration failed", "addr", advertiseAddr, "instance", serviceInstanceID, "error", err)
+			serviceInstanceID = ""
+		} else {
+			logging.Logger.Sugar().Infow("registered orchestrator service instance", "addr", advertiseAddr, "instance", serviceInstanceID)
+			hbCtx, hbCancel := context.WithCancel(ctx)
+			stopRegistry = hbCancel
+			go runServiceRegistryHeartbeat(hbCtx, serviceRegistry, discovery.ServiceOrchestrator, serviceInstanceID)
+		}
+		regCancel()
+	}
+
 	pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterOrchestratorServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
@@ -311,6 +349,18 @@ func RunE() error {
 	grace := envDuration("ORCHESTRATOR_GRACEFUL_STOP_SEC", 10*time.Second)
 	force := envDuration("ORCHESTRATOR_FORCE_STOP_SEC", 5*time.Second)
 	stopGRPCServerWithTimeout(s, grace, force)
+	if stopRegistry != nil {
+		stopRegistry()
+	}
+	if serviceRegistry != nil && serviceInstanceID != "" {
+		dCtx, cancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
+		if err := serviceRegistry.Deregister(dCtx, discovery.ServiceOrchestrator, serviceInstanceID); err != nil {
+			logging.Logger.Sugar().Warnw("service registry deregistration failed", "instance", serviceInstanceID, "error", err)
+		} else {
+			logging.Logger.Sugar().Infow("deregistered orchestrator service instance", "instance", serviceInstanceID)
+		}
+		cancel()
+	}
 	cancelHealth()
 	nrSvc.Close()
 	srv.Close()
@@ -352,6 +402,31 @@ func envDuration(key string, def time.Duration) time.Duration {
 }
 
 func envBool(key string, def bool) bool { return config.GetBoolWithFallback(key, def) }
+
+func runServiceRegistryHeartbeat(ctx context.Context, reg *discovery.RedisRegistry, service, instance string) {
+	interval := config.ServiceRegistryHeartbeatInterval()
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			timeout := config.ServiceRegistryDiscoverTimeout()
+			if timeout <= 0 {
+				timeout = 2 * time.Second
+			}
+			hbCtx, cancel := context.WithTimeout(context.Background(), timeout)
+			if err := reg.Heartbeat(hbCtx, service, instance); err != nil {
+				logging.Logger.Sugar().Warnw("service registry heartbeat failed", "service", service, "instance", instance, "error", err)
+			}
+			cancel()
+		}
+	}
+}
 
 func startHealthWatch(h *health.Server, srv *orchestratorpkg.Server, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
