@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -439,6 +440,68 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"timeout_sec", timeoutSec,
 		)
 
+		// ✨ TOKEN STREAMING: Subscribe to worker token stream and forward to CLI status channel
+		// Workers publish tokens to stream:<jobID>, we republish to status:<originalJobID> for HUD
+		streamKey := fmt.Sprintf("stream:%s", j.JobID)
+		tokenSub := s.RDB.Subscribe(attemptCtx, streamKey)
+
+		// Start goroutine to forward tokens to status channel
+		tokenForwardDone := make(chan struct{})
+		go func() {
+			defer close(tokenForwardDone)
+			defer tokenSub.Close()
+
+			// Wait for subscription to be ready
+			if _, err := tokenSub.Receive(attemptCtx); err != nil {
+				if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+					logging.Logger.Sugar().Warnw("📡 [TOKEN_STREAM_SUBSCRIPTION_FAILED] Could not subscribe to token stream",
+						"job_id", j.JobID,
+						"tier", currentTier,
+						"error", err,
+					)
+				}
+				return
+			}
+
+			tokenCh := tokenSub.Channel()
+			tokenCount := 0
+			for {
+				select {
+				case <-attemptCtx.Done():
+					return
+				case msg, ok := <-tokenCh:
+					if !ok {
+						return
+					}
+					if msg.Payload == "" {
+						continue
+					}
+					tokenCount++
+
+					// Forward token to CLI via status channel
+					s.publishStatus(attemptCtx, jobID, "TOKEN_GENERATED", map[string]any{
+						"tier":  currentTier,
+						"token": msg.Payload,
+						"count": tokenCount,
+					})
+
+					// Log first and periodic tokens
+					if tokenCount == 1 || tokenCount%50 == 0 {
+						logging.Logger.Sugar().Debugw("📝 [TOKEN_FORWARDED] Streaming token to CLI",
+							"job_id", jobID,
+							"tier", currentTier,
+							"token_count", tokenCount,
+							"token_length", len(msg.Payload),
+						)
+					}
+				}
+			}
+		}()
+		defer func() {
+			// Wait for token forwarding to complete
+			<-tokenForwardDone
+		}()
+
 		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
 		awaitDuration := time.Since(awaitStart)
 
@@ -663,35 +726,57 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			return currentResult, nil
 		}
 
-		// Low confidence: escalate to next tier
-		logging.Logger.Sugar().Infow("⚠️ Low confidence, escalating to next tier",
+		// Low confidence: escalate to next tier with VERBOSE EXPLANATION
+		nextTier := s.escalateTier(currentTier)
+
+		// Build detailed rejection explanation (DRY: all factors in one place)
+		rejectionFactors := s.buildRejectionExplanation(result.Output, confidence, confidenceThreshold, currentTier, queryType)
+		verboseReason := fmt.Sprintf("Answer rejected from %s tier:\n"+
+			"  • Confidence: %.2f < threshold %.2f (gap: %.2f)\n"+
+			"  • Answer length: %d chars\n"+
+			"  • Rejection factors: %s\n"+
+			"  • Query type: %s\n"+
+			"  • Will preserve partial answer for %s tier context",
+			currentTier, confidence, confidenceThreshold, confidenceThreshold-confidence,
+			len(result.Output), rejectionFactors, queryType, nextTier)
+
+		logging.Logger.Sugar().Infow("⚠️ [CASCADE_REJECTION] Low confidence, escalating to next tier",
 			"current_tier", currentTier,
-			"next_tier", s.escalateTier(currentTier),
+			"next_tier", nextTier,
 			"confidence", confidence,
 			"threshold", confidenceThreshold,
 			"confidence_gap", confidenceThreshold-confidence,
 			"partial_answer_length", len(result.Output),
+			"rejection_factors", rejectionFactors,
+			"query_type", queryType,
 			"will_preserve_context", result.Output != "",
 			"elapsed_ms", time.Since(startTime).Milliseconds(),
+			"verbose_reason", verboseReason,
 		)
 
-		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f", confidence, confidenceThreshold)
+		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f (%s)", confidence, confidenceThreshold, rejectionFactors)
 		currentResult.EscalationReason = escalationReason
 		updateBest(currentResult, confidenceThreshold)
 		partialContext = result.Output // Preserve for context
-		nextTier := s.escalateTier(currentTier)
+
 		metrics.CascadeEscalationsTotal.WithLabelValues(
 			normalizeTier(currentTier),
 			normalizeTier(nextTier),
 			"low_confidence",
 		).Inc()
 
-		// Publish escalation event for HUD
+		// Publish escalation event for HUD with VERBOSE rejection details
 		s.publishStatus(ctx, jobID, "CASCADE_ESCALATE", map[string]any{
-			"from_tier":  currentTier,
-			"to_tier":    nextTier,
-			"reason":     escalationReason,
-			"confidence": confidence,
+			"from_tier":         currentTier,
+			"to_tier":           nextTier,
+			"reason":            escalationReason,
+			"confidence":        confidence,
+			"threshold":         confidenceThreshold,
+			"confidence_gap":    confidenceThreshold - confidence,
+			"rejection_factors": rejectionFactors,
+			"query_type":        queryType,
+			"answer_length":     len(result.Output),
+			"verbose_reason":    verboseReason,
 		})
 
 		currentTier = nextTier
@@ -850,6 +935,68 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	)
 
 	return confidence
+}
+
+// buildRejectionExplanation constructs human-readable explanation of why answer was rejected
+// Returns string listing all factors that reduced confidence below threshold
+func (s *Server) buildRejectionExplanation(answer string, confidence float64, threshold float64, tier string, queryType string) string {
+	factors := []string{}
+
+	// Base confidence check
+	baseConf := map[string]float64{
+		"micro": 0.6,
+		"small": 0.75,
+		"big":   0.85,
+	}[tier]
+	if baseConf > 0 && confidence < baseConf {
+		factors = append(factors, fmt.Sprintf("base tier confidence (%.2f) below tier minimum (%.2f)", confidence, baseConf))
+	}
+
+	// Length penalties
+	answerLen := len(answer)
+	isStructuredTask := queryType == "math" || queryType == "code" || queryType == "structured"
+	if !isStructuredTask {
+		if answerLen < 10 {
+			factors = append(factors, "answer too short (<10 chars)")
+		} else if answerLen > 2000 {
+			lengthPenalty := 1.0 - (float64(answerLen-2000) / 8000.0)
+			if lengthPenalty < 0.8 {
+				factors = append(factors, fmt.Sprintf("answer too long (%d chars, penalty: %.2f)", answerLen, lengthPenalty))
+			}
+		}
+	}
+
+	// Uncertainty markers
+	uncertaintyMarkers := []string{
+		"I'm not sure", "I think", "maybe", "possibly", "probably",
+		"might be", "could be", "unclear", "uncertain", "don't know",
+	}
+	lowerAnswer := strings.ToLower(answer)
+	foundMarkers := []string{}
+	for _, marker := range uncertaintyMarkers {
+		if strings.Contains(lowerAnswer, marker) {
+			foundMarkers = append(foundMarkers, fmt.Sprintf("'%s'", marker))
+		}
+	}
+	if len(foundMarkers) > 0 {
+		factors = append(factors, fmt.Sprintf("uncertainty markers detected: %s (0.7× penalty)", strings.Join(foundMarkers, ", ")))
+	}
+
+	// Task mismatch check
+	if !isStructuredTask && queryType != "general" {
+		factors = append(factors, fmt.Sprintf("task type '%s' may need structured output", queryType))
+	}
+
+	// Gap analysis
+	gap := threshold - confidence
+	if gap > 0.2 {
+		factors = append(factors, fmt.Sprintf("large confidence gap (%.2f) requires higher-tier model", gap))
+	}
+
+	if len(factors) == 0 {
+		return "marginal confidence score"
+	}
+	return strings.Join(factors, "; ")
 }
 
 // estimateCascadeDuration estimates worst-case cascade duration in seconds

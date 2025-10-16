@@ -458,7 +458,33 @@ func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
 	return &copyMetrics
 }
 
-// NewFromEnv selects the backend based on environment variables.
+// NewFromEnv selects the backend based on environment variables and returns an appropriate Service implementation.
+//
+// This function automatically detects the available LLM backend based on the FLUXIBRI_BACKEND
+// environment variable and configures it with the provided model path. It supports multiple
+// backend types including llama.cpp, ONNX, vLLM, and llama-server with automatic fallback.
+//
+// Parameters:
+//   - modelPath: Path to the model file or directory (can be empty for HTTP backends)
+//
+// Returns:
+//   - Service: Configured LLM service implementation
+//   - error: Any error that occurred during backend initialization
+//
+// Supported backends:
+//   - llama.cpp: Native CGO integration (default)
+//   - onnx: ONNX Runtime backend
+//   - vllm: vLLM HTTP API
+//   - llama-server: llama-server REST API
+//   - bitnet: Experimental CPU-first backend
+//
+// Example:
+//
+//	service, err := llm_service.NewFromEnv("/path/to/model.bin")
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	defer service.Close()
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(viper.GetString("FLUXIBRI_BACKEND"))
 	if backend == "" {

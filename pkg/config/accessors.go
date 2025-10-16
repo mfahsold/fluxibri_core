@@ -72,7 +72,19 @@ type ConfigAccessors struct {
 var globalAccessors *ConfigAccessors
 var globalAccessorsOnce sync.Once
 
-// GetConfigAccessors returns the global configuration accessors instance
+// GetConfigAccessors returns the global configuration accessors instance with thread-safe singleton initialization.
+//
+// This function implements the singleton pattern to ensure only one configuration accessors
+// instance exists throughout the application lifecycle. The instance is lazily initialized
+// on first access and reused thereafter.
+//
+// Returns:
+//   - *ConfigAccessors: Global configuration accessors instance
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	redisHost := accessors.RedisHost()
 func GetConfigAccessors() *ConfigAccessors {
 	globalAccessorsOnce.Do(func() {
 		cfg, err := LoadStructured()
@@ -87,14 +99,33 @@ func GetConfigAccessors() *ConfigAccessors {
 	return globalAccessors
 }
 
-// GetConfig returns the current structured configuration
+// GetConfig returns the current structured configuration with thread-safe access.
+//
+// Returns:
+//   - *FluxibriConfig: Complete configuration structure containing all settings
+//
+// Example:
+//
+//	accessors := GetConfigAccessors()
+//	cfg := accessors.GetConfig()
+//	fmt.Printf("Redis host: %s\n", cfg.Redis.Host)
 func (ca *ConfigAccessors) GetConfig() *FluxibriConfig {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg
 }
 
-// Core configuration accessors
+// Environment returns the current application environment (development, production, etc.).
+//
+// Returns:
+//   - string: Current environment name
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	if accessors.Environment() == "production" {
+//	    // Production-specific logic
+//	}
 func (ca *ConfigAccessors) Environment() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
@@ -125,7 +156,16 @@ func (ca *ConfigAccessors) ContextStore() string {
 	return ca.cfg.Core.ContextStore
 }
 
-// Redis configuration accessors
+// RedisHost returns the Redis server hostname for connection.
+//
+// Returns:
+//   - string: Redis server hostname (default: "localhost")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	host := accessors.RedisHost()
+//	fmt.Printf("Connecting to Redis at: %s\n", host)
 func (ca *ConfigAccessors) RedisHost() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
@@ -193,6 +233,19 @@ func (ca *ConfigAccessors) JobQueueVoice() string {
 	return ca.cfg.Workers.JobQueues.Voice
 }
 
+// GetTimeout returns the timeout duration for the specified worker tier.
+//
+// Parameters:
+//   - tier: Worker tier name ("micro", "small", "big", "voice")
+//
+// Returns:
+//   - time.Duration: Timeout duration for the specified tier
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	timeout := accessors.GetTimeout("big")
+//	fmt.Printf("Big worker timeout: %v\n", timeout)
 func (ca *ConfigAccessors) GetTimeout(tier string) time.Duration {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
