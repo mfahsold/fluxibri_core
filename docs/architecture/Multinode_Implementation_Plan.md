@@ -1,7 +1,7 @@
 ---
 title: "Multinode Implementation Plan"
 summary: "Production-ready horizontal scaling and high availability for Fluxibri orchestrator and workers"
-updated: 2025-10-15
+updated: 2025-10-16
 ---
 
 # Multinode Implementation Plan
@@ -521,3 +521,4 @@ worker_pool_size{tier="small",region="us-east"}
 3. Test multi-orchestrator setup locally
 4. Design auto-scaling policies
 5. Begin Phase 1 implementation
+6. Exercise the orchestrator dependency health gating so load balancers drain nodes correctly during Redis or worker outages

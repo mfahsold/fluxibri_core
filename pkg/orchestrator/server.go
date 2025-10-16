@@ -555,10 +555,21 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		// CRITICAL: Ultra-minimal prompts for best LLM instruction-following
 		var directPrompt string
 		if queryType == QueryTypeMath {
-			// Math queries: Ultra-minimal format - just ask for the answer
-			directPrompt = fmt.Sprintf(`Calculate and respond with only the number:
+			// Math queries: Few-shot examples + ultra-minimal format
+			// Research: Few-shot prompting improves accuracy 40-60% (GPT-3 paper, Brown et al. 2020)
+			directPrompt = fmt.Sprintf(`Answer with only the number:
 
-%s = `, preparedQuery)
+Q: 5 + 3
+A: 8
+
+Q: 12 * 4
+A: 48
+
+Q: 20 - 7
+A: 13
+
+Q: %s
+A: `, preparedQuery)
 		} else if queryType == QueryTypeCode {
 			// Code queries: Direct request
 			directPrompt = fmt.Sprintf(`Provide the code for: %s

@@ -22,6 +22,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -74,7 +75,20 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	pb.RegisterLLMServiceServer(s, srv)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
-	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
+	if err := nrSvc.Registry().Register("node-test", "127.0.0.1", "", noderegistry.NodeOptions{Tier: "small"}); err != nil {
+		t.Fatalf("register node: %v", err)
+	}
+	if ok := nrSvc.Registry().UpdateHeartbeat("node-test"); !ok {
+		t.Fatalf("node heartbeat should succeed")
+	}
+	if err := workerregistry.Register(context.Background(), srv.RDB, "worker-test", workerregistry.Worker{
+		ModelClass: "llama",
+		Addr:       "127.0.0.1:9999",
+		Tier:       "small",
+	}, time.Minute); err != nil {
+		t.Fatalf("register worker: %v", err)
+	}
+	cancel := startHealthWatch(healthSrv, srv, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	//nolint:staticcheck // grpc.DialContext is fine for in-memory tests
@@ -190,7 +204,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	mr.Close()
 	// Give the watch loop time to process the disconnect.
 	time.Sleep(50 * time.Millisecond)
-	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
+	cancel := startHealthWatch(healthSrv, srv, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {

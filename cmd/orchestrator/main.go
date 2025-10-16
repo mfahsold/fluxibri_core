@@ -29,7 +29,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -298,7 +297,7 @@ func RunE() error {
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
 	interval := envDuration("REDIS_HEALTH_INTERVAL_SEC", 10*time.Second)
-	cancelHealth := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), interval)
+	cancelHealth := startHealthWatch(healthSrv, srv, interval)
 	logging.Logger.Sugar().Infof("gRPC server listening on %s", lis.Addr())
 
 	go func() {
@@ -354,7 +353,7 @@ func envDuration(key string, def time.Duration) time.Duration {
 
 func envBool(key string, def bool) bool { return config.GetBoolWithFallback(key, def) }
 
-func startHealthWatch(h *health.Server, rdb *redis.Client, reg noderegistry.Registry, interval time.Duration) context.CancelFunc {
+func startHealthWatch(h *health.Server, srv *orchestratorpkg.Server, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	services := []string{
@@ -376,20 +375,26 @@ func startHealthWatch(h *health.Server, rdb *redis.Client, reg noderegistry.Regi
 	setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
 
 	check := func() {
-		c, cancelPing := context.WithTimeout(ctx, time.Second)
-		defer cancelPing()
-		status := healthpb.HealthCheckResponse_SERVING
-		if err := rdb.Ping(c).Err(); err != nil {
-			logging.Logger.Sugar().Warnf("healthcheck redis ping failed: %v", err)
-			status = healthpb.HealthCheckResponse_NOT_SERVING
+		if srv == nil {
+			setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
+			logging.Logger.Sugar().Error("healthcheck: orchestrator server not initialised")
+			return
 		}
-		if status == healthpb.HealthCheckResponse_SERVING && reg != nil {
-			if err := reg.HealthCheck(c); err != nil {
-				logging.Logger.Sugar().Warnf("healthcheck registry failed: %v", err)
-				status = healthpb.HealthCheckResponse_NOT_SERVING
+
+		depCtx, cancelDeps := context.WithTimeout(ctx, 2*time.Second)
+		healthy, statuses := srv.AllDependenciesHealthy(depCtx)
+		cancelDeps()
+		if healthy {
+			setStatus(healthpb.HealthCheckResponse_SERVING)
+			return
+		}
+		setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
+		for _, st := range statuses {
+			if st.Healthy {
+				continue
 			}
+			logging.Logger.Sugar().Warnw("dependency unhealthy", "dependency", st.Name, "detail", st.Detail)
 		}
-		setStatus(status)
 	}
 
 	check()

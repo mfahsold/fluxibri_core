@@ -28,7 +28,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"text/tabwriter"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -38,9 +37,9 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
-	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	wr "github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	wrsearx "github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
@@ -57,10 +56,7 @@ import (
 	honeybadgerpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	"golang.org/x/term"
 
-	"github.com/mfahsold/fluxibri_core/pkg/model"
-	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -3506,162 +3502,15 @@ func RunE() error {
 	// bootstrap-worker replicates scripts/bootstrap_worker_node.sh
 	rootCmd.AddCommand(bootstrapWorkerCmd())
 
-	var logsPlain bool
-	var logsFilter string
-	var logsCmd = &cobra.Command{
-		Use:   "logs",
-		Short: "Stream orchestrator, worker and retriever logs",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if logsPlain {
-				err := runLogsFollower(cmd.Context(), logsFilter)
-				if errors.Is(err, context.Canceled) {
-					return nil
-				}
-				return err
-			}
-			return runLogsViewerTUI(logsFilter)
-		},
-	}
-	logsCmd.Flags().BoolVar(&logsPlain, "plain", false, "stream logs to stdout instead of opening the TUI")
-	logsCmd.Flags().StringVar(&logsFilter, "filter", "all", "restrict output to a service (all|orchestrator|retriever|worker)")
-	rootCmd.AddCommand(logsCmd)
+	rootCmd.AddCommand(commands.NewLogsCommand(commands.LogsDeps{
+		Viewer:   runLogsViewerTUI,
+		Follower: runLogsFollower,
+	}))
 
-	var monitorCmd = &cobra.Command{
-		Use:   "monitor",
-		Short: "Monitor service health and status",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runMonitorTUI()
-		},
-	}
-	rootCmd.AddCommand(monitorCmd)
+	// monitor opens the service health TUI
+	rootCmd.AddCommand(commands.NewMonitorCommand(runMonitorTUI))
 
-	var nodesAddr string
-	var nodesJSON bool
-	var nodesActiveWindow time.Duration
-	var nodesSkipHardware bool
-	nodesCmd := &cobra.Command{Use: "nodes", Short: "Inspect orchestrator node registry"}
-	nodesCmd.PersistentFlags().StringVar(&nodesAddr, "addr", "", "orchestrator gRPC address (defaults to env configuration)")
-	nodesListCmd := &cobra.Command{Use: "list", Short: "List registered nodes", RunE: func(cmd *cobra.Command, args []string) error {
-		addr := nodesAddr
-		conn, err := commands.DialOrchestrator(addr)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = conn.Close() }()
-		client := pb.NewNodeRegistryClient(conn)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		var resp *pb.ListNodesReply
-		if nodesActiveWindow > 0 {
-			secs := int64(nodesActiveWindow.Seconds())
-			if secs <= 0 {
-				secs = 1
-			}
-			req := &pb.ActiveSinceRequest{Seconds: secs}
-			r, err := client.ActiveSince(ctx, req)
-			if err != nil {
-				return err
-			}
-			resp = r
-		} else {
-			r, err := client.ListNodes(ctx, &pb.ListNodesRequest{})
-			if err != nil {
-				return err
-			}
-			resp = r
-		}
-		nodes := resp.GetNodes()
-		sort.Slice(nodes, func(i, j int) bool {
-			return strings.ToLower(nodes[i].GetName()) < strings.ToLower(nodes[j].GetName())
-		})
-		var hardware map[string]*pb.HardwareInfo
-		if !nodesSkipHardware {
-			hctx, hcancel := context.WithTimeout(context.Background(), 3*time.Second)
-			hr, err := client.ListHardwareInfo(hctx, &pb.ListHardwareInfoRequest{})
-			hcancel()
-			if err != nil {
-				if !quiet {
-					fmt.Fprintf(os.Stderr, "hardware metadata unavailable: %v\n", err)
-				}
-			} else {
-				hardware = hr.GetInfo()
-			}
-		}
-		if nodesJSON {
-			out := make([]map[string]any, 0, len(nodes))
-			for _, n := range nodes {
-				entry := map[string]any{
-					"name":       n.GetName(),
-					"tier":       n.GetTier(),
-					"ip":         n.GetIp(),
-					"mac":        n.GetMac(),
-					"models":     n.GetModels(),
-					"backends":   n.GetBackends(),
-					"warm_cache": n.GetWarmCache(),
-				}
-				if hw := hardware[n.GetName()]; hw != nil {
-					entry["hardware"] = map[string]any{
-						"cores":     hw.GetCores(),
-						"memory_gb": hw.GetMemoryGb(),
-						"has_gpu":   hw.GetHasGpu(),
-					}
-				}
-				out = append(out, entry)
-			}
-			enc := json.NewEncoder(os.Stdout)
-			if !quiet {
-				enc.SetIndent("", "  ")
-			}
-			return enc.Encode(out)
-		}
-		if len(nodes) == 0 {
-			if !quiet {
-				fmt.Println("No nodes registered.")
-			}
-			return nil
-		}
-		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "NAME\tTIER\tIP\tMODELS\tBACKENDS\tWARM\tCORES\tMEM(GB)\tGPU")
-		for _, n := range nodes {
-			warm := "no"
-			if n.GetWarmCache() {
-				warm = "yes"
-			}
-			cores := "-"
-			mem := "-"
-			gpu := "-"
-			if hw := hardware[n.GetName()]; hw != nil {
-				if hw.GetCores() > 0 {
-					cores = fmt.Sprintf("%d", hw.GetCores())
-				}
-				if hw.GetMemoryGb() > 0 {
-					mem = fmt.Sprintf("%d", hw.GetMemoryGb())
-				}
-				if hw.GetHasGpu() {
-					gpu = "yes"
-				} else {
-					gpu = "no"
-				}
-			}
-			models := strings.Join(n.GetModels(), ",")
-			if models == "" {
-				models = "-"
-			}
-			backends := strings.Join(n.GetBackends(), ",")
-			if backends == "" {
-				backends = "-"
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-				n.GetName(), n.GetTier(), firstNonEmpty(n.GetIp(), "-"), models, backends, warm, cores, mem, gpu)
-		}
-		tw.Flush()
-		return nil
-	}}
-	nodesListCmd.Flags().BoolVar(&nodesJSON, "json", false, "print nodes as JSON")
-	nodesListCmd.Flags().DurationVar(&nodesActiveWindow, "active", 0, "only include nodes seen within the provided window (e.g. 2m)")
-	nodesListCmd.Flags().BoolVar(&nodesSkipHardware, "no-hardware", false, "skip hardware metadata lookup")
-	nodesCmd.AddCommand(nodesListCmd)
-	rootCmd.AddCommand(nodesCmd)
+	rootCmd.AddCommand(commands.NewNodesCommand(commands.NodesDeps{}))
 
 	var cleanupCmd = &cobra.Command{
 		Use:   "cleanup",
@@ -3678,132 +3527,9 @@ func RunE() error {
 	rootCmd.AddCommand(cleanupCmd)
 
 	// voice helpers
-	var voiceStatusJSON bool
-	var voiceStatusWatch bool
-	var voiceStatusRefresh time.Duration
-	var voiceLanguage string
-	var voicePrompt string
-	var voiceSampleRate int
-	var voiceChannels int
-	var voiceTimeout int
-	voiceCmd := &cobra.Command{Use: "voice", Short: "Voice transcription helpers"}
-	voiceStatusCmd := &cobra.Command{Use: "status", Short: "Inspect voice pipeline readiness",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if voiceStatusWatch {
-				if voiceStatusRefresh <= 0 {
-					voiceStatusRefresh = 5 * time.Second
-				}
-				return runVoiceStatusTUI(voiceStatusRefresh)
-			}
-			status := voice.StatusFromEnv()
-			if voiceStatusJSON {
-				enc := json.NewEncoder(os.Stdout)
-				enc.SetIndent("", "  ")
-				return enc.Encode(status)
-			}
-			printVoiceStatus(os.Stdout, status)
-			return nil
-		},
-	}
-	voiceStatusCmd.Flags().BoolVar(&voiceStatusJSON, "json", false, "print status as JSON")
-	voiceStatusCmd.Flags().BoolVar(&voiceStatusWatch, "watch", false, "watch status in a live TUI")
-	voiceStatusCmd.Flags().DurationVar(&voiceStatusRefresh, "refresh", 5*time.Second, "refresh interval when watching")
-	voiceTranscribeCmd := &cobra.Command{Use: "transcribe <audio-path>", Short: "Send an audio file for transcription (tries VoiceService, falls back to orchestrator)", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// First try the dedicated VoiceService (blob-based).
-			if err := func() error {
-				addr := viper.GetString("VOICE_SERVICE_ADDR")
-				if addr == "" {
-					host := config.GetStringWithFallback("VOICE_SERVICE_HOST", "localhost")
-					port := config.GetStringWithFallback("VOICE_SERVICE_PORT", "59052")
-					addr = net.JoinHostPort(host, port)
-				}
-				ctx := context.Background()
-				if voiceTimeout > 0 {
-					var cancel context.CancelFunc
-					ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
-					defer cancel()
-				}
-				opts, err := commands.GRPCDialOptions(addr)
-				if err != nil {
-					return err
-				}
-				conn, err := grpc.DialContext(ctx, addr, append(opts, grpc.WithBlock())...)
-				if err != nil {
-					return err
-				}
-				defer func() { _ = conn.Close() }()
-				vclient := voicepb.NewVoiceServiceClient(conn)
-				// Lightweight health probe to avoid long dial time when service is absent.
-				hctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
-				_, herr := vclient.Health(hctx, &voicepb.HealthRequest{})
-				cancel()
-				if herr != nil {
-					return herr
-				}
-				data, err := os.ReadFile(args[0])
-				if err != nil {
-					return err
-				}
-				// Assume WAV/LINEAR16 when file ends with .wav; otherwise still pass as LINEAR16.
-				req := &voicepb.TranscribeAudioRequest{
-					Audio: &voicepb.AudioBlob{
-						Data:         data,
-						Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
-						SampleRateHz: int32(voiceSampleRate),
-						Channels:     int32(voiceChannels),
-					},
-					LanguageHint: voiceLanguage,
-				}
-				resp, err := vclient.TranscribeAudio(ctx, req)
-				if err != nil {
-					return err
-				}
-				fmt.Println(strings.TrimSpace(resp.GetTranscript()))
-				return nil
-			}(); err == nil {
-				return nil
-			}
-			addr := commands.ResolveOrchestratorAddr()
-			conn, err := commands.DialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = conn.Close() }()
-			client := pb.NewLLMServiceClient(conn)
-			ctx := context.Background()
-			if voiceTimeout > 0 {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, time.Duration(voiceTimeout)*time.Second)
-				defer cancel()
-			}
-			req := &pb.TranscribeRequest{
-				AudioPath:  args[0],
-				Language:   voiceLanguage,
-				Prompt:     voicePrompt,
-				SampleRate: int32(voiceSampleRate),
-				Channels:   int32(voiceChannels),
-			}
-			resp, err := client.Transcribe(ctx, req)
-			if err != nil {
-				return err
-			}
-			fmt.Println(strings.TrimSpace(resp.GetTranscript()))
-			if segs := resp.GetSegments(); len(segs) > 0 {
-				for _, seg := range segs {
-					fmt.Printf("[%05.2f-%05.2f] %s\n", seg.GetStart(), seg.GetEnd(), seg.GetText())
-				}
-			}
-			return nil
-		},
-	}
-	voiceTranscribeCmd.Flags().StringVar(&voiceLanguage, "lang", "", "language hint (e.g. en)")
-	voiceTranscribeCmd.Flags().StringVar(&voicePrompt, "prompt", "", "optional initial prompt to steer transcription")
-	voiceTranscribeCmd.Flags().IntVar(&voiceSampleRate, "sample-rate", 0, "override sample rate (Hz)")
-	voiceTranscribeCmd.Flags().IntVar(&voiceChannels, "channels", 0, "override channel count")
-	voiceTranscribeCmd.Flags().IntVar(&voiceTimeout, "timeout", 90, "timeout in seconds")
-	voiceCmd.AddCommand(voiceStatusCmd, voiceTranscribeCmd)
-	rootCmd.AddCommand(voiceCmd)
+	rootCmd.AddCommand(commands.NewVoiceCommand(commands.VoiceDeps{
+		RunStatusTUI: runVoiceStatusTUI,
+	}))
 
 	// Use the new modular ask command
 	rootCmd.AddCommand(commands.NewAskCommand())
@@ -4157,116 +3883,17 @@ func RunE() error {
 	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
 	rootCmd.AddCommand(pullCmd)
 
-	modelCmd := &cobra.Command{Use: "model", Short: "Manage GGUF models"}
-	modelDir := config.ModelCacheDir()
-	modelPull := &cobra.Command{
-		Use:   "pull [id]",
-		Short: "Download model from HuggingFace or URL",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			info, err := model.Pull(cmd.Context(), args[0], modelDir)
+	rootCmd.AddCommand(commands.NewModelCommand(commands.ModelDeps{
+		ModelDir: config.ModelCacheDir(),
+		Debug:    debug,
+		StartProcess: func(subCmd string, extraEnv map[string]string, dbg bool, args ...string) (commands.WaitFunc, error) {
+			proc, err := startGoProcess(subCmd, extraEnv, dbg, args...)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			fmt.Printf("%s %s\n", info.File, info.SHA256)
-			return nil
+			return func() error { return <-proc.done }, nil
 		},
-	}
-	modelList := &cobra.Command{
-		Use:   "list",
-		Short: "List downloaded models",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			infos, err := model.List(modelDir)
-			if err != nil {
-				return err
-			}
-			for _, i := range infos {
-				fmt.Printf("%s %s\n", i.File, i.SHA256)
-			}
-			return nil
-		},
-	}
-	modelRemove := &cobra.Command{
-		Use:   "remove [file]",
-		Short: "Remove model file",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return model.Remove(modelDir, args[0])
-		},
-	}
-
-	// model ensure: ensure env-configured models exist locally (download if needed)
-	var ensureVerify bool
-	modelEnsure := &cobra.Command{
-		Use:   "ensure",
-		Short: "Ensure models from .env or MODELS_FILE exist locally",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := config.LoadAll(); err != nil {
-				return err
-			}
-			mods, err := modelupdate.Load()
-			if err != nil {
-				return err
-			}
-			if len(mods) == 0 {
-				return fmt.Errorf("no models configured; set SMALL_MODEL_REPO/BIG_MODEL_REPO or MODELS_FILE")
-			}
-			sts := modelupdate.EnsureAll(mods, viper.GetString("MODEL_REGISTRY"), ensureVerify || viper.GetBool("VERIFY_MODEL_HEADER"))
-			failed := []string{}
-			for p, st := range sts {
-				if st.Error != "" {
-					failed = append(failed, fmt.Sprintf("%s: %s", p, st.Error))
-				}
-			}
-			if len(failed) > 0 {
-				return fmt.Errorf("model ensure failed:\n%s", strings.Join(failed, "\n"))
-			}
-			return nil
-		},
-	}
-	modelEnsure.Flags().BoolVar(&ensureVerify, "verify-header", false, "validate GGUF headers of existing/downloaded models")
-	var envDownload bool
-	modelEnv := &cobra.Command{
-		Use:   "env",
-		Short: "Manage models defined in .env (use --download to fetch)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			extraArgs := []string{}
-			if envDownload {
-				extraArgs = append(extraArgs, "--download")
-			}
-			p, err := startGoProcess("./cmd/download_models_env", nil, debug, extraArgs...)
-			if err != nil {
-				return err
-			}
-			return <-p.done
-		},
-	}
-	modelEnv.Flags().BoolVar(&envDownload, "download", false, "download configured weights")
-	var setupDownload bool
-	modelSetup := &cobra.Command{
-		Use:   "setup",
-		Short: "Run interactive setup and optionally fetch weights",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := startGoProcess("./cmd/model_setup", nil, debug)
-			if err != nil {
-				return err
-			}
-			if err := <-p.done; err != nil {
-				return err
-			}
-			if !setupDownload {
-				return nil
-			}
-			p, err = startGoProcess("./cmd/download_models_env", nil, debug)
-			if err != nil {
-				return err
-			}
-			return <-p.done
-		},
-	}
-	modelSetup.Flags().BoolVar(&setupDownload, "download", false, "download models after setup")
-	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup, modelEnsure)
-	rootCmd.AddCommand(modelCmd)
+	}))
 
 	// env helpers
 	envCmd := &cobra.Command{Use: "env", Short: "Environment helpers"}
