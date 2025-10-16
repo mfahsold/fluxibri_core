@@ -16,10 +16,14 @@ ARG EXTRA_RUNTIME_PACKAGES=""
 WORKDIR /src
 
 # Install GPU-capable toolchain (always present because ggml registers Vulkan/OpenCL backends)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libvulkan1 libvulkan-dev \
-        ocl-icd-libopencl1 ocl-icd-opencl-dev \
-    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    apt-get update; \
+    packages="libvulkan1 libvulkan-dev ocl-icd-libopencl1 ocl-icd-opencl-dev"; \
+    if [ "${ENABLE_GPU}" = "true" ]; then \
+        packages="$packages mesa-vulkan-drivers"; \
+    fi; \
+    apt-get install -y --no-install-recommends $packages; \
+    rm -rf /var/lib/apt/lists/*
 
 # Copy llama.cpp build artifacts
 COPY --from=llama-build /src/third_party/llama.cpp /src/third_party/llama.cpp
@@ -85,13 +89,17 @@ ARG ENABLE_GPU=false
 ARG EXTRA_RUNTIME_PACKAGES=""
 
 # Install runtime libraries
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgomp1 \
-    curl \
-    procps \
-    libvulkan1 ocl-icd-libopencl1 \
-    $(if [ -n "$EXTRA_RUNTIME_PACKAGES" ]; then echo "$EXTRA_RUNTIME_PACKAGES"; fi) \
-    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    apt-get update; \
+    packages="libgomp1 curl procps libvulkan1 ocl-icd-libopencl1"; \
+    if [ "${ENABLE_GPU}" = "true" ]; then \
+        packages="$packages mesa-vulkan-drivers vulkan-tools"; \
+    fi; \
+    if [ -n "${EXTRA_RUNTIME_PACKAGES}" ]; then \
+        packages="$packages ${EXTRA_RUNTIME_PACKAGES}"; \
+    fi; \
+    apt-get install -y --no-install-recommends $packages; \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

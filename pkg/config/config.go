@@ -68,7 +68,6 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
-	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
@@ -715,40 +714,6 @@ func stripInlineComment(s string) string {
 	return s
 }
 
-// helper to read a string with a fallback
-func getString(key, def string) string {
-	if v := viper.GetString(key); v != "" {
-		return v
-	}
-	return def
-}
-
-// helper to read an int with a fallback
-func getInt(key string, def int) int {
-	if v := viper.GetInt(key); v != 0 {
-		return v
-	}
-	return def
-}
-
-// RedisURL returns the full URL for the Redis server.
-func RedisURL() string {
-	return viper.GetString("REDIS_URL")
-}
-
-// RedisAddr returns host:port for the redis server.
-// When REDIS_URL is set it is parsed with redis.ParseURL.
-func RedisAddr() string {
-	if u := RedisURL(); u != "" {
-		if opts, err := redis.ParseURL(u); err == nil {
-			return opts.Addr
-		}
-	}
-	host := getString("REDIS_HOST", "localhost")
-	port := getString("REDIS_PORT", "6379")
-	return host + ":" + port
-}
-
 // DocsRoot returns the path to the documentation folder.
 func DocsRoot() string {
 	return viper.GetString("DOCS_ROOT")
@@ -1326,102 +1291,6 @@ func OrchestratorPortInt() int {
 
 func RetrieverPortInt() int {
 	return getInt("RETRIEVER_PORT", 9001)
-}
-
-func RedisSkipStart() bool { return viper.GetBool("REDIS_SKIP_START") }
-
-func RedisHost() string {
-	return getString("REDIS_HOST", "localhost")
-}
-
-func RedisPort() int {
-	return getInt("REDIS_PORT", 6379)
-}
-
-func RedisPassword() string {
-	return viper.GetString("REDIS_PASSWORD")
-}
-
-// RedisOptions builds redis.Options using the repository configuration.
-
-func RedisOptions() (*redis.Options, error) {
-	poolSize := RedisPoolSize()
-	poolTimeout := RedisPoolTimeout()
-	if u := RedisURL(); u != "" {
-		opts, err := redis.ParseURL(u)
-		if err != nil {
-			return nil, err
-		}
-		if opts.Password == "" {
-			if pw := RedisPassword(); pw != "" {
-				opts.Password = pw
-			}
-		}
-		if poolSize > 0 {
-			opts.PoolSize = poolSize
-		}
-		if poolTimeout > 0 {
-			opts.PoolTimeout = poolTimeout
-		}
-		return opts, nil
-	}
-	addr := fmt.Sprintf("%s:%d", RedisHost(), RedisPort())
-	opts := &redis.Options{
-		Addr:        addr,
-		DB:          viper.GetInt("REDIS_DB"),
-		PoolSize:    poolSize,
-		PoolTimeout: poolTimeout,
-	}
-	if opts.Password == "" {
-		if pw := RedisPassword(); pw != "" {
-			opts.Password = pw
-		}
-	}
-	return opts, nil
-}
-
-func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
-func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
-func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
-func RedisConf() string      { return viper.GetString("REDIS_CONF") }
-func RedisContainerName() string {
-	return getString("REDIS_CONTAINER_NAME", "redis")
-}
-func RedisPoolSize() int { return getInt("REDIS_POOL_SIZE", 0) }
-func RedisPoolTimeout() time.Duration {
-	ms := getInt("REDIS_POOL_TIMEOUT_MS", 0)
-	if ms <= 0 {
-		return 0
-	}
-	return time.Duration(ms) * time.Millisecond
-}
-
-// RedisPubSubTimeout returns the Pub/Sub timeout duration.
-// Values are interpreted as seconds with fractional support.
-func RedisPubSubTimeout() time.Duration {
-	sec := viper.GetFloat64("REDIS_PUBSUB_TIMEOUT")
-	if sec <= 0 {
-		sec = 1
-	}
-	return time.Duration(sec * float64(time.Second))
-}
-
-// RedisStreamBlock returns the XREAD block duration (defaults to 5 seconds).
-func RedisStreamBlock() time.Duration {
-	ms := viper.GetInt("REDIS_STREAM_BLOCK_MS")
-	if ms <= 0 {
-		ms = 5000
-	}
-	return time.Duration(ms) * time.Millisecond
-}
-
-// RedisStreamBackoff returns the maximum backoff applied after Redis errors.
-func RedisStreamBackoff() time.Duration {
-	ms := viper.GetInt("REDIS_STREAM_BACKOFF_MS")
-	if ms <= 0 {
-		ms = 2000
-	}
-	return time.Duration(ms) * time.Millisecond
 }
 
 // StreamFlushInterval returns the interval between partial token flushes.

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-17
+updated: 2025-10-18
 ---
 
 # Changelog
@@ -32,6 +32,10 @@ updated: 2025-10-17
     - ARM64 optimizations: dotprod, i8mm instructions, KleidiAI microkernels
   - **Testing**: See `INVESTIGATION_llama_cpp_performance.md` and `FIX_SUMMARY_llama_cpp_performance.md`
   - **Related**: Fixes deep pipeline logging timeout issue discovered during testing
+- **Vulkan-backed workers ship ready-to-run** (2025-10-18)
+  - Worker images now install `mesa-vulkan-drivers` and `vulkan-tools` when GPU builds are enabled (`infra/docker/worker-base.dockerfile`, `docker-bake.hcl`).
+  - `docker-compose.yml` and `docker-compose.multinode.yml` expose `/dev/dri` to every worker and set `GGML_USE_VULKAN=1` so llama.cpp automatically offloads layers to the host GPU.
+  - Enables Snapdragon X Elite deployments to use Adreno Vulkan without manual container tweaks; rerun `./scripts/quickstart.sh --force-build --prebuild-all` to rebuild images with the new packages.
 
 ### Changed
 - **Configuration (DRY/KISS enforcement)**: Consolidated 7 .env files (1510 lines) down to 2 files + template (1011 lines). Eliminated 499 lines of duplicate configuration. Docker Compose now reads directly from root `.env` and `.env.local` via `env_file:` directive. See `REFACTOR_env_files_DRY.md` for migration guide.

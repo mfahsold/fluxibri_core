@@ -132,7 +132,7 @@ services:
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
       GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "0"
+      GGML_USE_VULKAN: "1"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Gemma-3n-E2B-it 2B: Instruction-tuned for better math/reasoning accuracy
       MICRO_MODEL_PATH: "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
@@ -144,6 +144,9 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ../../models:/models:ro
+    devices:
+      # Expose DRM render nodes so llama.cpp Vulkan backend can talk to the host GPU
+      - /dev/dri:/dev/dri
 
   worker_small:
     <<: *fluxibri-service
@@ -161,7 +164,7 @@ services:
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
       GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "0"
+      GGML_USE_VULKAN: "1"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Phi-3.5 Mini 3.8B: Better quality for complex queries
       SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
@@ -173,6 +176,8 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ../../models:/models:ro
+    devices:
+      - /dev/dri:/dev/dri
 
   worker_big:
     <<: *fluxibri-service
@@ -191,7 +196,7 @@ services:
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
       GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "0"
+      GGML_USE_VULKAN: "1"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
       # Mistral 7B: High quality for complex reasoning tasks
       BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
@@ -203,6 +208,8 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ../../models:/models:ro
+    devices:
+      - /dev/dri:/dev/dri
 
   retriever:
     <<: *fluxibri-service
