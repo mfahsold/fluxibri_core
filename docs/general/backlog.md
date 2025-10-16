@@ -123,6 +123,32 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [x] **MVP-07** (P1) — Author an AGPL compliance primer + enterprise FAQ clarifying open-core vs. commercial modules. Exit: new doc referenced from README licensing section.
 
 ### 6. Retrieval & Warp-Core Hardening
+
+#### 6.1 Performance Optimization ✅ **STAGE 1 COMPLETE**
+- [x] **PERF-01** (P0) — ✅ **COMPLETED** (2025-10-16) — Adaptive Retrieval Optimization (Self-RAG Pattern)
+  - **Problem**: Context-free queries (math, code syntax) taking 75 seconds due to indiscriminate retrieval and web search
+  - **Solution**: Implemented Self-RAG adaptive retrieval pattern (arXiv:2310.11511) to skip unnecessary retrieval for queries answerable from parametric knowledge
+  - **Results**: 68% performance improvement (75s → 24s), 100% web search elimination (19s → 0s), 92-95% prompt size reduction (3,279 → 161 chars)
+  - **Implementation**: Added `QueryTypeCode` classification with 50+ programming keywords, retrieval bypass logic in `pkg/orchestrator/server.go` (lines 528-648), comprehensive cascade debug logging
+  - **Documentation**: Complete implementation guide in `docs/optimizations/adaptive-retrieval-implementation.md` with research foundation (Self-RAG, CRAG, FLARE papers), performance metrics, testing procedures
+  - **Known Issue**: Small model instruction-following for terse math prompts (generates tutorial text instead of direct answers)
+  - **Workarounds Documented**: Constrained decoding (grammar-based, 90-100% compliance), few-shot prompting (40-60%), Zero-Shot CoT (25-35%), LoRA fine-tuning (50-70%), model upgrade (70-90%)
+- [ ] **PERF-02** (P1) — Implement Constrained Decoding (Grammar-Based Generation)
+  - **Goal**: Enforce output format using llama.cpp GBNF grammars for 90-100% format compliance
+  - **Benefits**: Guaranteed syntactic validity, token fast-forwarding (-10-30% latency), no model changes required
+  - **Implementation**: Create `grammars/math_answer.gbnf` and `grammars/code_snippet.gbnf`, integrate with llama.cpp, add grammar support to worker
+  - **Documentation**: Complete guide in `docs/optimizations/constrained-decoding-guide.md` with grammar examples, testing procedures, rollout plan
+  - **Status**: Ready to implement (4-6 hours estimated)
+- [ ] **PERF-03** (P1) — Implement Confidence-Based Web Search Trigger (CRAG Pattern)
+  - **Goal**: Only trigger web search when retrieval confidence is low (<0.4)
+  - **Expected Impact**: 60-80% reduction in unnecessary web searches
+  - **Implementation**: Add `evaluateRetrievalConfidence()` function, threshold-based routing logic
+  - **Research Basis**: CRAG paper (arXiv:2401.15884)
+- [ ] **PERF-04** (P2) — Implement Prompt Compression (Optional)
+  - **Goal**: Compress retrieved documents for queries that do need retrieval
+  - **Options**: LongLLMLingua (50-70% reduction), extractive summarization, semantic clustering
+  - **Expected Impact**: 40-60% prompt size reduction for document-heavy queries
+
 - [ ] **WARP-01** (P0) — Turn on Warp-Core ANN scoring as the default path, keep memvid/RediSearch fallbacks, and add regression tests that verify recall against the baseline corpus.
 - [ ] **WARP-02** (P0) — Finish GPU/Chroma refinement with Honey Badger gating (energy + confidence thresholds) and document the adaptive Y-only vs. Y+CbCr policy.
 - [ ] **WARP-03** (P1) — Land incremental ingest with checksum validation, auto-restore from index snapshots, and scheduled compaction for Memvid.

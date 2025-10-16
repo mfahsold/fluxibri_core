@@ -44,7 +44,14 @@ const (
 	// QueryTypeMath: Mathematical calculations, arithmetic, formulas
 	// Examples: "What is 2+2?", "Calculate 15 * 3", "Solve x^2 + 5x + 6 = 0"
 	// Strategy: Greedy decoding (temp=0), minimal tokens, high precision
+	// IMPORTANT: Context-free - SKIP retrieval entirely (Self-RAG adaptive retrieval)
 	QueryTypeMath QueryType = iota
+
+	// QueryTypeCode: Programming syntax, code examples, technical queries
+	// Examples: "Python for loop syntax", "SQL SELECT statement", "JavaScript array methods"
+	// Strategy: Greedy decoding (temp=0), code-focused, high precision
+	// IMPORTANT: Context-free - SKIP retrieval entirely (Self-RAG adaptive retrieval)
+	QueryTypeCode
 
 	// QueryTypeFactual: Factual information retrieval, simple questions
 	// Examples: "What is the capital of France?", "Who invented the telephone?"
@@ -69,7 +76,7 @@ const (
 
 // String returns the string representation of a QueryType.
 func (qt QueryType) String() string {
-	return [...]string{"math", "factual", "definition", "reasoning", "creative"}[qt]
+	return [...]string{"math", "code", "factual", "definition", "reasoning", "creative"}[qt]
 }
 
 // GetSystemPromptSuffix returns a task-specific instruction to append to system prompts.
@@ -78,7 +85,9 @@ func (qt QueryType) String() string {
 func (qt QueryType) GetSystemPromptSuffix() string {
 	switch qt {
 	case QueryTypeMath:
-		return "Provide only the numeric answer without explanation. Use exact values."
+		return "Answer with ONLY the final numeric result. No explanation, no newlines, no spaces before the number. Example: if asked '5+5', respond with exactly: 10"
+	case QueryTypeCode:
+		return "Provide the code directly without preamble. Start immediately with the code syntax. Use proper formatting but no explanatory text before the code."
 	case QueryTypeFactual:
 		return "Provide a direct, concise answer in 1-2 sentences maximum. Be factual and precise."
 	case QueryTypeDefinition:
@@ -106,6 +115,8 @@ func (qt QueryType) GetOptimalTemperature() float32 {
 	switch qt {
 	case QueryTypeMath:
 		return 0.0 // Greedy decoding for deterministic math
+	case QueryTypeCode:
+		return 0.0 // Greedy decoding for correct code syntax
 	case QueryTypeFactual:
 		return 0.2 // Low randomness for factual recall
 	case QueryTypeDefinition:
@@ -130,7 +141,9 @@ func (qt QueryType) GetOptimalTemperature() float32 {
 func (qt QueryType) GetMaxTokens() int {
 	switch qt {
 	case QueryTypeMath:
-		return 10 // Just the number
+		return 100 // Allow full explanation (was 10, too small for tutorial-style models)
+	case QueryTypeCode:
+		return 256 // Extended code snippets with explanations (was 100)
 	case QueryTypeFactual:
 		return 50 // 1-2 sentences
 	case QueryTypeDefinition:
@@ -207,6 +220,17 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 	case QueryTypeMath:
 		return SamplingParams{
 			Temperature:      0.0, // Greedy decoding (deterministic)
+			MinP:             0.0, // Disabled (greedy mode)
+			TopK:             0,   // Disabled
+			TopP:             0.0, // Disabled
+			RepeatPenalty:    1.0, // Disabled
+			FrequencyPenalty: 0.0, // Disabled
+			PresencePenalty:  0.0, // Disabled
+			MaxTokens:        qt.GetMaxTokens(),
+		}
+	case QueryTypeCode:
+		return SamplingParams{
+			Temperature:      0.0, // Greedy decoding (deterministic code)
 			MinP:             0.0, // Disabled (greedy mode)
 			TopK:             0,   // Disabled
 			TopP:             0.0, // Disabled
@@ -365,6 +389,61 @@ func ClassifyQuery(query string) QueryType {
 				"symbol", string(symbol),
 			)
 			return QueryTypeMath
+		}
+	}
+
+	// ========================================================================
+	// Priority 1.5: Code Detection
+	// ========================================================================
+	// Programming syntax, code examples, technical queries
+	// IMPORTANT: Context-free queries - skip retrieval entirely (Self-RAG)
+
+	// Programming language keywords
+	programmingLanguages := []string{
+		"python", "javascript", "java", "c++", "c#", "ruby", "go", "golang",
+		"rust", "swift", "kotlin", "typescript", "php", "sql", "html", "css",
+		"bash", "shell", "powershell", "r ", " r programming",
+	}
+
+	for _, lang := range programmingLanguages {
+		if strings.Contains(queryLower, lang) {
+			// Check for syntax/example keywords
+			codeSyntaxKeywords := []string{
+				"syntax", "code", "example", "function", "method", "class",
+				"loop", "for loop", "while loop", "if statement", "array",
+				"list", "dictionary", "map", "variable", "const", "let",
+				"import", "package", "module", "library", "framework",
+			}
+			for _, keyword := range codeSyntaxKeywords {
+				if strings.Contains(queryLower, keyword) {
+					logging.Logger.Sugar().Debugw("Query classified as CODE (language + keyword)",
+						"query", query,
+						"language", lang,
+						"keyword", keyword,
+					)
+					return QueryTypeCode
+				}
+			}
+		}
+	}
+
+	// Code pattern keywords (even without language name)
+	codeKeywords := []string{
+		"api endpoint", "rest api", "graphql", "json", "xml",
+		"regex", "regular expression", "sql query", "select statement",
+		"git command", "docker", "kubernetes", "yaml", "config file",
+		"function signature", "method signature", "type annotation",
+		"async/await", "promise", "callback", "event handler",
+		"dependency injection", "design pattern", "algorithm implementation",
+	}
+
+	for _, keyword := range codeKeywords {
+		if strings.Contains(queryLower, keyword) {
+			logging.Logger.Sugar().Debugw("Query classified as CODE (code keyword)",
+				"query", query,
+				"keyword", keyword,
+			)
+			return QueryTypeCode
 		}
 	}
 

@@ -477,9 +477,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	logging.Logger.Sugar().Infow("🚀 STARTING_GENERATION",
 		"job_id", j.JobID,
 		"prompt_length", len(j.Prompt),
+		"prompt_preview", truncatePreview(j.Prompt, 300),
 		"max_tokens", opts.MaxTokens,
 		"temperature", opts.Temperature,
+		"role", opts.Role,
+		"threads", opts.Threads,
+		"stop_sequences", opts.StopSequences,
 		"ctx_valid", jobCtx.Err() == nil,
+		"service_type", fmt.Sprintf("%T", l),
 	)
 
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
@@ -590,17 +595,27 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		return true
 	})
 
-	// DEBUG: Log generation completion
+	// DEBUG: Log generation completion WITH builder state
+	currentBuilderContent := builder.String()
 	logging.Logger.Sugar().Infow("🏁 GENERATION_COMPLETED",
 		"job_id", j.JobID,
 		"error", err,
 		"emitted_tokens", emittedTokens,
+		"builder_length", len(currentBuilderContent),
+		"builder_preview", truncatePreview(currentBuilderContent, 200),
+		"pending_tail_length", len(pendingTail),
+		"pending_tail", pendingTail,
 		"ctx_err", jobCtx.Err(),
 		"ctx_cause", context.Cause(jobCtx),
 		"duration_ms", time.Since(start).Milliseconds(),
 	)
 
 	if pendingTail != "" {
+		logging.Logger.Sugar().Infow("🔧 EMITTING_PENDING_TAIL",
+			"job_id", j.JobID,
+			"pending_tail_length", len(pendingTail),
+			"pending_tail", pendingTail,
+		)
 		emitText(pendingTail)
 		pendingTail = ""
 	}
@@ -709,6 +724,15 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	flush()
 	answer := builder.String()
 
+	// DEBUG: Log answer extraction and validation
+	logging.Logger.Sugar().Infow("📝 ANSWER_EXTRACTED",
+		"job_id", j.JobID,
+		"answer_length", len(answer),
+		"answer_preview", truncatePreview(answer, 500),
+		"answer_is_empty", answer == "",
+		"emitted_tokens_total", emittedTokens,
+	)
+
 	// Extract token metrics from LLM service if available
 	tokenMetrics := l.GetLastMetrics()
 
@@ -720,9 +744,39 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		resultData["total_tokens"] = tokenMetrics.TotalTokens
 		resultData["tokens_per_second"] = tokenMetrics.TokensPerSecond
 		resultData["generation_ms"] = tokenMetrics.GenerationMS
+
+		// DEBUG: Log token metrics
+		logging.Logger.Sugar().Infow("📊 TOKEN_METRICS",
+			"job_id", j.JobID,
+			"prompt_tokens", tokenMetrics.PromptTokens,
+			"completion_tokens", tokenMetrics.CompletionTokens,
+			"total_tokens", tokenMetrics.TotalTokens,
+			"tokens_per_second", tokenMetrics.TokensPerSecond,
+			"generation_ms", tokenMetrics.GenerationMS,
+		)
+	} else {
+		logging.Logger.Sugar().Warnw("⚠️ NO_TOKEN_METRICS",
+			"job_id", j.JobID,
+			"service_type", fmt.Sprintf("%T", l),
+		)
 	}
 
-	res, _ := json.Marshal(resultData)
+	res, marshalErr := json.Marshal(resultData)
+	if marshalErr != nil {
+		logging.Logger.Sugar().Errorw("❌ RESULT_MARSHAL_FAILED",
+			"job_id", j.JobID,
+			"error", marshalErr,
+			"result_data_keys", getMapKeys(resultData),
+		)
+	}
+
+	// DEBUG: Log serialized result
+	logging.Logger.Sugar().Infow("📦 RESULT_MARSHALED",
+		"job_id", j.JobID,
+		"result_bytes", len(res),
+		"result_preview", truncatePreview(string(res), 300),
+		"marshal_error", marshalErr,
+	)
 	// use the parent context so the partial result is stored even when the
 	// job times out
 	saveCtx, cancelSave := context.WithTimeout(baseCtx, 2*time.Second)
@@ -1472,6 +1526,23 @@ func needsImmediateFlush(text string) bool {
 		}
 	}
 	return false
+}
+
+// truncatePreview truncates a string for logging preview
+func truncatePreview(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "... (truncated)"
+}
+
+// getMapKeys returns keys from a map for debugging
+func getMapKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
 }
 
 func normalizeModels(values []string) []string {

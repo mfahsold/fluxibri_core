@@ -461,6 +461,8 @@ func (s *Server) Close() {
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	startTime := time.Now()
+
 	if s.RDB == nil {
 		return nil, status.Error(codes.Internal, "redis client not initialized")
 	}
@@ -475,9 +477,16 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		return nil, status.Error(codes.InvalidArgument, "query_text empty")
 	}
 
+	logging.Logger.Sugar().Infow("🚀 [ASK_START] Processing query",
+		"session_id", sessionID,
+		"query_length", len(rawQuery),
+		"query_preview", truncateString(rawQuery, 100),
+	)
+
 	// ========================================================================
 	// Phase 1: Query Classification
 	// ========================================================================
+	phase1Start := time.Now()
 	queryType := ClassifyQuery(rawQuery)
 	samplingParams := queryType.GetOptimalSampling()
 	systemPromptSuffix := queryType.GetSystemPromptSuffix()
@@ -488,6 +497,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 
 	logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Query classified",
 		"session_id", sessionID,
+		"elapsed_ms", time.Since(phase1Start).Milliseconds(),
 		"query", rawQuery,
 		"query_type", queryType.String(),
 		"temperature", samplingParams.Temperature,
@@ -516,6 +526,147 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"plan_summary", planType,
 	)
 
+	// ========================================================================
+	// OPTIMIZATION: Adaptive Retrieval (Self-RAG Pattern)
+	// ========================================================================
+	// Research Basis: Self-RAG (arXiv:2310.11511) - "adaptively retrieves passages on-demand"
+	// Skip retrieval entirely for context-free queries (math, code syntax)
+	// Expected Impact: 75s → <10s for 30-40% of queries
+	//
+	// Context-Free Query Types:
+	//   - QueryTypeMath: Mathematical calculations (e.g., "5+5", "sqrt(144)")
+	//   - QueryTypeCode: Programming syntax (e.g., "Python for loop", "SQL SELECT")
+	//
+	// These queries are answerable from LLM's parametric knowledge alone.
+	// Retrieval adds unnecessary latency (19s web search + 56-88s worker processing huge prompts).
+	//
+	if queryType == QueryTypeMath || queryType == QueryTypeCode {
+		logging.Logger.Sugar().Infow("🚀 [RETRIEVAL_BYPASS] Context-free query detected, skipping retrieval",
+			"session_id", sessionID,
+			"query_type", queryType.String(),
+			"query_preview", truncateString(rawQuery, 50),
+			"rationale", "query_answerable_from_parametric_knowledge",
+			"research_basis", "Self-RAG_arXiv_2310_11511",
+		)
+
+		// Build minimal prompt without retrieval context
+		// No need for web search, evidence gating, or document context
+		// CRITICAL: Ultra-minimal prompts for best LLM instruction-following
+		var directPrompt string
+		if queryType == QueryTypeMath {
+			// Math queries: Ultra-minimal format - just ask for the answer
+			directPrompt = fmt.Sprintf(`Calculate and respond with only the number:
+
+%s = `, preparedQuery)
+		} else if queryType == QueryTypeCode {
+			// Code queries: Direct request
+			directPrompt = fmt.Sprintf(`Provide the code for: %s
+
+Code:`, preparedQuery)
+		} else {
+			// Fallback for other context-free types
+			systemPrompt := fmt.Sprintf("You are a helpful AI assistant specializing in %s queries. %s",
+				queryType.String(),
+				systemPromptSuffix,
+			)
+			directPrompt = fmt.Sprintf("%s\n\nQuery: %s\n\nAnswer:", systemPrompt, preparedQuery)
+		}
+
+		logging.Logger.Sugar().Infow("📝 [DIRECT_PROMPT] Built minimal prompt for context-free query",
+			"session_id", sessionID,
+			"prompt_length", len(directPrompt),
+			"query_type", queryType.String(),
+		)
+
+		// Execute worker cascade with minimal prompt (no retrieval needed)
+		jobID := generateID()
+		cascadeStart := time.Now()
+
+		// Use ComplexitySimple for context-free queries (no docs to analyze)
+		complexity := ComplexitySimple
+
+		// Extract clientID from metadata (same pattern as main flow)
+		clientID := ""
+		if md, ok := metadata.FromIncomingContext(ctx); ok {
+			if vals := md.Get("x-client-id"); len(vals) > 0 {
+				clientID = strings.TrimSpace(vals[0])
+			}
+		}
+
+		logging.Logger.Sugar().Infow("🚀 [PROMPT_CASCADE_START] Starting worker cascade (direct generation)",
+			"session_id", sessionID,
+			"job_id", jobID,
+			"query_type", queryType.String(),
+			"complexity", complexity.String(),
+			"prompt_length", len(directPrompt),
+		)
+
+		cascadeRes, err := s.executeWorkerCascade(
+			ctx,
+			sessionID,
+			jobID,
+			preparedQuery,
+			directPrompt,
+			complexity,
+			"",
+			clientID,
+			nil,
+			nil,
+			nil,
+			queryType.String(),
+			systemPromptSuffix,
+			maxTokens,
+			samplingParams,
+		)
+
+		cascadeDuration := time.Since(cascadeStart)
+		logging.Logger.Sugar().Infow("⏱️ [PROMPT_CASCADE_COMPLETE] Cascade finished (direct generation)",
+			"session_id", sessionID,
+			"elapsed_ms", cascadeDuration.Milliseconds(),
+			"worker_tier", cascadeRes.WorkerTier,
+		)
+
+		if err != nil {
+			logging.Logger.Sugar().Errorw("❌ [DIRECT_GENERATION_FAILED] Worker cascade failed",
+				"session_id", sessionID,
+				"error", err,
+				"elapsed_ms", cascadeDuration.Milliseconds(),
+			)
+			return nil, status.Errorf(codes.Internal, "direct generation failed: %v", err)
+		}
+
+		// Extract final answer
+		finalAnswer := strings.TrimSpace(cascadeRes.AnswerText)
+		if finalAnswer == "" {
+			finalAnswer = "I'm sorry, I was unable to answer this query."
+			logging.Logger.Sugar().Warnw("⚠️ [EMPTY_ANSWER] Direct generation returned empty answer",
+				"session_id", sessionID,
+				"query_type", queryType.String(),
+			)
+		}
+
+		totalDuration := time.Since(startTime)
+		logging.Logger.Sugar().Infow("✅ [PROMPT_COMPLETE] Direct generation complete (retrieval bypassed)",
+			"session_id", sessionID,
+			"total_duration_ms", totalDuration.Milliseconds(),
+			"query_type", queryType.String(),
+			"answer_length", len(finalAnswer),
+			"optimization", "Self-RAG_adaptive_retrieval",
+			"retrieval_skipped", true,
+		)
+
+		return &pb.QueryResponse{
+			AnswerText:    finalAnswer,
+			RetrievedDocs: nil, // No docs retrieved
+			SessionId:     sessionID,
+		}, nil
+	}
+
+	// ========================================================================
+	// Phase 2: Document Retrieval & Embedding
+	// ========================================================================
+	phase2Start := time.Now()
+
 	// Compute embedding for the query to enable latent-aware evidence gating
 	var queryEmbeds32 []float32
 	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
@@ -524,6 +675,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			"embedder_endpoint", emb.Endpoint,
 			"embedder_source", emb.Source,
 		)
+		embStart := time.Now()
 		if vec64, eerr := emb.Embed(preparedQuery); eerr == nil && len(vec64) > 0 {
 			queryEmbeds32 = make([]float32, len(vec64))
 			for i, v := range vec64 {
@@ -533,6 +685,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 				"session_id", sessionID,
 				"embedding_dims", len(queryEmbeds32),
 				"query_preview", truncateString(preparedQuery, 50),
+				"elapsed_ms", time.Since(embStart).Milliseconds(),
 			)
 		} else {
 			logging.Logger.Sugar().Errorw("❌ [QUERY_EMBEDDING] Failed to compute query embedding",
@@ -557,22 +710,29 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 	}
 
+	retrievalStart := time.Now()
 	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, queryEmbeds32)
+	retrievalDuration := time.Since(retrievalStart)
+
 	if err != nil {
 		logging.Logger.Sugar().Warnw("[PROMPT_RETRIEVAL_FAILED] Document retrieval failed",
 			"session_id", sessionID,
 			"query", preparedQuery,
 			"error", err,
+			"elapsed_ms", retrievalDuration.Milliseconds(),
 		)
 	} else {
 		logging.Logger.Sugar().Infow("[PROMPT_RETRIEVAL_SUCCESS] Documents retrieved",
 			"session_id", sessionID,
 			"doc_count", len(docs),
+			"elapsed_ms", retrievalDuration.Milliseconds(),
+			"phase2_total_ms", time.Since(phase2Start).Milliseconds(),
 		)
 	}
 
 	rerankFlag := strings.TrimSpace(viper.GetString("RERANK_ENABLE"))
 	if rerankFlag == "1" && len(docs) > 1 {
+		rerankStart := time.Now()
 		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
 		logging.Logger.Sugar().Infow("[PROMPT_RERANKING] Reranking documents",
 			"session_id", sessionID,
@@ -583,6 +743,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		logging.Logger.Sugar().Infow("[PROMPT_RERANKED] Reranking complete",
 			"session_id", sessionID,
 			"final_doc_count", len(docs),
+			"elapsed_ms", time.Since(rerankStart).Milliseconds(),
 		)
 	}
 
@@ -758,16 +919,34 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			"answer_length", len(latentAnswer),
 		)
 	} else {
+		// ========================================================================
+		// Phase 3: Prompt Assembly
+		// ========================================================================
+		phase3Start := time.Now()
+
 		logging.Logger.Sugar().Infow("[PROMPT_CASCADE_START] Starting worker cascade",
 			"session_id", sessionID,
 			"complexity", complexity.String(),
 			"doc_count", len(docs),
 			"has_latent_advice", latentAdvice != nil,
 		)
+
 		prompt := s.renderPromptFromDocs(preparedQuery, docs, PromptOptions{
 			Plan:     plan,
 			Guidance: guidance,
 		})
+
+		logging.Logger.Sugar().Infow("📝 [PROMPT_ASSEMBLED] Prompt constructed from documents",
+			"session_id", sessionID,
+			"prompt_length", len(prompt),
+			"doc_count", len(docs),
+			"elapsed_ms", time.Since(phase3Start).Milliseconds(),
+		)
+
+		// ========================================================================
+		// Phase 4: Worker Cascade Execution
+		// ========================================================================
+		phase4Start := time.Now()
 
 		jobID := generateID()
 		cascadeRes, err := s.executeWorkerCascade(
@@ -787,11 +966,15 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			maxTokens,
 			samplingParams,
 		)
+
+		cascadeDuration := time.Since(phase4Start)
+
 		if err != nil {
 			logging.Logger.Sugar().Errorw("[PROMPT_CASCADE_FAILED] Cascade execution failed",
 				"session_id", sessionID,
 				"job_id", jobID,
 				"error", err,
+				"elapsed_ms", cascadeDuration.Milliseconds(),
 			)
 			return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
 		}
@@ -801,6 +984,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 			"worker_tier", cascadeRes.WorkerTier,
 			"confidence", cascadeRes.Confidence,
 			"escalated", cascadeRes.Escalated,
+			"elapsed_ms", cascadeDuration.Milliseconds(),
 		)
 		finalAnswer = strings.TrimSpace(cascadeRes.AnswerText)
 		if finalAnswer == "" {
@@ -838,6 +1022,16 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		}
 		s.appendLatentAnswer(ctx, sessionID, finalAnswer, finalConfidence, tierLabel, escalationReason, escalated)
 	}
+
+	totalDuration := time.Since(startTime)
+	logging.Logger.Sugar().Infow("✅ [ASK_COMPLETE] Query processing complete",
+		"session_id", sessionID,
+		"total_elapsed_ms", totalDuration.Milliseconds(),
+		"answer_length", len(finalAnswer),
+		"retrieved_docs", len(docs),
+		"final_tier", finalTier,
+		"escalated", escalated,
+	)
 
 	return &pb.QueryResponse{
 		AnswerText:    finalAnswer,
