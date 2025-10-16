@@ -607,6 +607,15 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		tokensPerSec,
 	)
 
+	// Store token metrics for GetLastMetrics()
+	l.setLastMetrics(&TokenMetrics{
+		PromptTokens:     int(promptTokenCount),
+		CompletionTokens: completionTokenCount,
+		TotalTokens:      int(promptTokenCount) + completionTokenCount,
+		TokensPerSecond:  tokensPerSec,
+		GenerationMS:     float64(duration.Milliseconds()),
+	})
+
 	return nil
 }
 
