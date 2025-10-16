@@ -6,13 +6,16 @@ package workerregistry
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
+
+// Worker holds registration info.
+const keyPrefix = "nodes:"
 
 // Worker holds registration info.
 type Worker struct {
@@ -51,7 +54,7 @@ return val
 `)
 )
 
-func key(id string) string { return fmt.Sprintf("nodes:%s", id) }
+func key(id string) string { return keyPrefix + id }
 
 // Register creates an entry with the given TTL.
 func Register(ctx context.Context, rdb *redis.Client, id string, w Worker, ttl time.Duration) error {
@@ -156,6 +159,28 @@ func DecActiveJobs(ctx context.Context, rdb *redis.Client, id string) error {
 	defer cancel()
 	_, err := decActiveJobsScript.Run(callCtx, rdb, []string{key(id)}, time.Now().Unix()).Result()
 	return err
+}
+
+// ActiveIDs returns the IDs for workers that currently have registry entries.
+// Entries expire automatically when heartbeats stop, so the result represents
+// workers seen within the configured TTL window.
+func ActiveIDs(ctx context.Context, rdb *redis.Client) ([]string, error) {
+	if rdb == nil {
+		return nil, errors.New("redis client is nil")
+	}
+	iter := rdb.Scan(ctx, 0, keyPrefix+"*", 128).Iterator()
+	var ids []string
+	for iter.Next(ctx) {
+		key := iter.Val()
+		if !strings.HasPrefix(key, keyPrefix) {
+			continue
+		}
+		ids = append(ids, strings.TrimPrefix(key, keyPrefix))
+	}
+	if err := iter.Err(); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 // ActiveJobCounts returns the active job counts for the requested worker IDs.

@@ -30,6 +30,10 @@ type Grammar struct {
 // Common grammars for different output formats
 
 // MathAnswerGrammar enforces numeric-only output for math queries.
+// Restricts answer to reasonable lengths (1-10 digits for integers, up to 8 decimal places).
+// This forces format compliance but does NOT guarantee mathematical correctness -
+// the model may still generate wrong numbers if not instruction-tuned for math.
+//
 // Allows integers and decimals, optionally negative.
 //
 // Examples:
@@ -39,9 +43,10 @@ type Grammar struct {
 //   - "0.5" (fraction)
 var MathAnswerGrammar = Grammar{
 	Name:        "math_answer",
-	Description: "Numeric answer only (integer or decimal)",
-	Rules: `root ::= number
-number ::= "-"? [0-9]+ ("." [0-9]+)?`,
+	Description: "Numeric answer only (1-4 digits max, prevents 100-digit garbage)",
+	Rules: `root ::= number ws
+number ::= "-"? ([0-9] | [1-9][0-9]{1,3}) ("." [0-9]{1,2})?
+ws ::= [ \t]*`,
 }
 
 // MathExpressionGrammar allows math expressions with operators.

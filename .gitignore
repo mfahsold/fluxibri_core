@@ -1,5 +1,9 @@
+# =============================================================================
+# Fluxibri ignore rules (structured by category)
+# =============================================================================
+
 # -----------------------------------------------------------------------------
-# Business / proprietary documents
+# 0. Restricted or proprietary content
 # -----------------------------------------------------------------------------
 docs/business/
 docs/legal/
@@ -10,7 +14,7 @@ migrate_business_docs.sh
 add_spdx_headers.sh
 
 # -----------------------------------------------------------------------------
-# Operating system and editor cruft
+# 1. OS, editor & IDE artefacts
 # -----------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
@@ -21,25 +25,25 @@ Thumbs.db
 !.vscode/tasks.json
 *.code-workspace
 .fleet/
-*.swp
-*.swo
-*~
-*.orig
-*.rej
 
 # -----------------------------------------------------------------------------
-# General temporary files
+# 2. Generic temporary & backup files
 # -----------------------------------------------------------------------------
 *.tmp
 *.temp
 *.bak
 *.backup
 *~
+*.orig
+*.rej
+*.swp
+*.swo
 .~lock.*
 
 # -----------------------------------------------------------------------------
-# Build artifacts (C/C++/Go)
+# 3. Build artefacts & compiled outputs
 # -----------------------------------------------------------------------------
+# 3.1 Generic build directories and objects
 build/
 cmake-build-*/
 CMakeCache.txt
@@ -60,9 +64,7 @@ fluxibri
 !proto/fluxibri/
 go.work.sum
 
-# -----------------------------------------------------------------------------
-# Go test/build outputs
-# -----------------------------------------------------------------------------
+# 3.2 Go tooling outputs
 *.test
 *.pprof
 *.prof
@@ -70,34 +72,9 @@ go.work.sum
 cpu.prof
 mem.prof
 
-# Root-level binaries (should be in build/)
-# Exceptions: keep scripts and specific binaries
-/*.test
-/api_server
-/orchestrator
-/retriever
-/worker_*
-/latentreasoner*
-/warp_pca_refit
-/warpbench
-/warpclient
-/check_llama_env
-/check_prereqs
-/embed_server
-/search_endpoint
-/test_latent_panel
-/test_latent_reasoning
-# Keep important scripts and directories
-!scripts/
-!cmd/
-!pkg/
-
-# -----------------------------------------------------------------------------
-# Node / JavaScript tooling
-# -----------------------------------------------------------------------------
+# 3.3 JavaScript / TypeScript tooling outputs
 node_modules/
 dist/
-build/
 .vite/
 .vite-cache/
 .npm/
@@ -117,9 +94,7 @@ npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# -----------------------------------------------------------------------------
-# Python tooling
-# -----------------------------------------------------------------------------
+# 3.4 Python tooling outputs
 __pycache__/
 *.py[cod]
 *.pyo
@@ -138,7 +113,7 @@ ENV/
 pip-wheel-metadata/
 
 # -----------------------------------------------------------------------------
-# Generated documentation and site artefacts
+# 4. Generated documentation & site artefacts
 # -----------------------------------------------------------------------------
 site/
 docs_index.json
@@ -152,7 +127,7 @@ public/tags/index.xml
 wasm_exec.js
 
 # -----------------------------------------------------------------------------
-# Logs, coverage & diagnostics
+# 5. Logs, coverage & diagnostics
 # -----------------------------------------------------------------------------
 logs/
 **/test-logs*/
@@ -172,7 +147,7 @@ devstack_error.log
 nohup.out
 
 # -----------------------------------------------------------------------------
-# Runtime data, caches & local overrides
+# 6. Runtime assets, caches & local overrides
 # -----------------------------------------------------------------------------
 redis_data/
 registry-data/
@@ -188,17 +163,6 @@ redis-stack-server_7.4.0-v5_amd64.deb
 *.tar.gz
 check_prereqs
 check_llama_env
-/api_server
-/api_server.test
-/bitnet_cli
-/build_coordinator
-/chatui
-/devstack
-/llama_runner
-/llm_service.test
-/menu
-/orchestrator
-/voice_service
 cmd/**/build/
 cmd/**/dist/
 cmd/**/logs/
@@ -206,31 +170,57 @@ cmd/**/local_env/
 cmd/**/redis_data/
 pkg/**/local_env/
 scripts/build/
-logs/
 certs/*.crt
 certs/*.key
 certs/*.srl
 !certs/.gitkeep
 
-# Benchmark datasets (download via scripts/download_sift1m.sh)
+# 6.1 Root-level binaries and tooling wrappers
+/*.test
+/api_server
+/api_server.test
+/bitnet_cli
+/build_coordinator
+/chatui
+/check_llama_env
+/check_prereqs
+/devstack
+/embed_server
+/latentreasoner*
+/llama_runner
+/llm_service.test
+/menu
+/orchestrator
+/retriever
+/search_endpoint
+/test_latent_panel
+/test_latent_reasoning
+/voice_service
+/warp_pca_refit
+/warpbench
+/warpclient
+/worker_*
+!scripts/
+!cmd/
+!pkg/
+
+# -----------------------------------------------------------------------------
+# 7. Benchmark datasets & generated test fixtures
+# -----------------------------------------------------------------------------
 testdata/sift/
 !testdata/sift/README.md
-
-# Local environment files (never commit secrets)
-.env
-.env.local
-
-# Produced binaries (keep out of Git)
-/retriever
-/worker_small
-/worker_big
-
-# Segment files from benchmarks/tests
 _segments/
 
 # -----------------------------------------------------------------------------
-# Model weights and large artefacts
+# 8. Local environment configuration (never commit secrets)
 # -----------------------------------------------------------------------------
+.env
+.env.local
+
+# -----------------------------------------------------------------------------
+# 9. Model weights and large artefacts
+# -----------------------------------------------------------------------------
+models/**
 models/**/*.gguf
 models/**/*.safetensors
 models/**/*.bin
@@ -242,11 +232,13 @@ models/latent/
 models/phi-3-mini-4bit/
 models/phi-1_5/
 models/tinyllama/
+!models/.gitkeep
 !models/**/*.py
 !models/**/*.md
 **/llama.pc
 
-# Compose models directory (should use MODEL_CACHE env var to map external dir)
+# 9.1 Compose model caches (prefer external MODEL_CACHE)
+deploy/compose/models/**
 deploy/compose/models/**/*.gguf
 deploy/compose/models/**/*.safetensors
 deploy/compose/models/**/*.bin
@@ -257,15 +249,15 @@ deploy/compose/models/llama*/
 !deploy/compose/models/README.md
 
 # -----------------------------------------------------------------------------
-# Generated module paths from codegen
+# 10. Generated module paths from codegen
 # -----------------------------------------------------------------------------
 github.com/
 proto/github.com/
 
 # -----------------------------------------------------------------------------
-# Third-party vendored sources
+# 11. Third-party vendored sources (keep clean for submodules)
 # -----------------------------------------------------------------------------
-# llama.cpp is a Git submodule - ignore build artifacts and modifications
+# llama.cpp is a Git submodule - ignore local build artefacts and archives
 third_party/llama.cpp/build/
 third_party/llama.cpp/models/
 third_party/llama.cpp/.cache/
@@ -275,21 +267,15 @@ third_party/llama.cpp.backup.*
 third_party/llama.cpp.tar.gz
 
 # -----------------------------------------------------------------------------
-# Miscellaneous
+# 12. Miscellaneous artefacts
 # -----------------------------------------------------------------------------
 docs/business/.~lock.nda_deutsch.odt#
 pkg/warpstore/test_warp.gob
 ~/.cache/ko/bin/
 ~/.cache/ko/img/
-
-# Protobuf generated files (optional if committed)
-# proto/**/*.pb.go
-# proto/**/*_grpc.pb.go
-
-# Downloaded external tools
 protoc.zip
 go*.linux-*.tar.gz
 
-# Test segments and temporary test data
-_segments/
-COUNT
+# Optional protobuf generated files (uncomment if codegen output is transient)
+# proto/**/*.pb.go
+# proto/**/*_grpc.pb.go

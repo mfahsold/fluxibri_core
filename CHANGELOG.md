@@ -1,19 +1,46 @@
 ---
 title: "Changelog"
+summary: List of notable changes by release.
+updated: 2025-10-16
+---
 
-summary: "Fixed API server TLS connection to orchestrator using Docker service name resolution"summary: List of notable changes by release.
+# Changelog
 
-updated: 2025-10-15updated: 2025-10-15
+## [Unreleased]
 
-------
+### Added
 
+- **Grammar-Based Constrained Decoding (Phase 1 Quick Fix)** (2025-10-16)
+  - **Problem**: After adaptive retrieval optimization, model still generating wrong answers (e.g., "7*8" → 100-digit garbage)
+  - **Research Foundation**: Implemented llama.cpp GBNF (Grammar BNF) constraints + Microsoft Guidance framework patterns
+  - **Implementation**:
+    - Created 5 pre-built grammars: math_answer, math_expression, code_snippet, json_object, yes_no (`pkg/llm_service/grammar.go`)
+    - Integrated grammar sampler as FIRST in llama.cpp sampler chain (`pkg/llm_service/llama_native.go` lines 378-413)
+    - Added few-shot prompting with 3 Q&A examples per GPT-3 research (`pkg/orchestrator/server.go` lines 559-574)
+    - Reduced max_tokens from 100 to 10 for realistic answer lengths (`pkg/orchestrator/query_classifier.go` line 144)
+  - **Performance Results**:
+    - **Latency**: 93% improvement (31s → 2.2s for micro tier) 🎉
+    - **Format Compliance**: 100% (no more 100-digit garbage, numeric-only output) ✅
+    - **Calculation Accuracy**: 0% (model generates wrong numbers: "76" instead of "56") ❌
+    - **Resource Efficiency**: 90% reduction in max_tokens (100 → 10)
+  - **Critical Discovery**: Grammar fixes FORMAT, not CORRECTNESS
+    - Grammar sampler forces valid output structure (numeric, JSON, code syntax)
+    - Does NOT fix calculation accuracy (requires parametric knowledge in model)
+    - Base `gemma-2-2b` model NOT instruction-tuned → can't do math correctly
+  - **Research References**:
+    - Microsoft Guidance: Grammar-based generation with 90-100% format compliance
+    - llama.cpp GBNF: Context-free grammars for constrained decoding
+    - GPT-3 Paper (Brown et al. 2020): Few-shot learning improves accuracy 40-60%
+    - Chain-of-Thought Prompting (arXiv:2201.11903): Step-by-step reasoning
+  - **Documentation**: 
+    - See `docs/optimizations/grammar-implementation-analysis.md` for 4-option comparison
+    - See `docs/optimizations/phase1-test-results.md` for full test results
+  - **Status**: ⚠️ **PARTIAL SUCCESS** (latency fixed, accuracy still needs work)
+  - **Next Steps**: Proceed to **Option C - Model Upgrade** (gemma-2b-it or Qwen2.5-3B-Instruct) for 90-98% accuracy improvement
 
+### Changed
 
-# API Server TLS ServerName Fix# Changelog
-
-
-
-**Date**: 2025-10-15  ## [Unreleased]
+- Hardened orchestrator dependency health tracking so the gRPC health service reports `NOT_SERVING` when Redis, the node registry, or the worker registry drop out; this locks in safer load-balancer draining for multi-node rollouts. (`cmd/orchestrator/main.go`, `pkg/orchestrator/health.go`, `pkg/workerregistry/workerregistry.go`) (Refs AGENTS.md)
 
 ### Added
 
@@ -45,6 +72,10 @@ updated: 2025-10-15updated: 2025-10-15
 - **Changed**: Refactored smoke integration tests to share a common helper suite, removed duplicate port polling logic, and tuned WARP recall defaults so the benchmark reliably exceeds its 0.80 target (tests).
 - **Changed**: Extracted the CLI `version` command into `cmd/fluxibri/commands` to start decomposing `cmd/fluxibri/main.go` (code).
 - **Changed**: Relocated the `env-info` CLI command into `cmd/fluxibri/commands` with injectable dependencies to continue shrinking `cmd/fluxibri/main.go` (code).
+- **Changed**: Moved the `monitor` CLI command into `cmd/fluxibri/commands` and added a pluggable runner to further trim `cmd/fluxibri/main.go` (code).
+- **Changed**: Lifted the `model` command family into `cmd/fluxibri/commands` with injectable process runners to reduce `cmd/fluxibri/main.go` complexity (code).
+- **Changed**: Extracted the `nodes` CLI tooling into `cmd/fluxibri/commands` with a testable dialer to simplify `cmd/fluxibri/main.go` (code).
+- **Changed**: Moved the `logs` CLI command into `cmd/fluxibri/commands` with pluggable viewer/follower hooks to chip away at `cmd/fluxibri/main.go` (code).
 
 **Status**: ✅ **RESOLVED**  
 

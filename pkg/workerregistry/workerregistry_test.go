@@ -169,3 +169,47 @@ func TestActiveJobCounts(t *testing.T) {
 	logger.Success("Job count query handles existing and missing workers")
 	logger.SectionEnd("Query Job Counts")
 }
+
+func TestActiveIDs(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() {
+		logger.Summary()
+		perf.Report()
+	}()
+
+	cleanRedisForTest(t, "nodes:*")
+	ctx := context.Background()
+
+	logger.SectionStart("Register workers with TTLs")
+	err := Register(ctx, testRedisClient, "alpha", Worker{ModelClass: "phi", Addr: "10.1.0.2:9200"}, 30*time.Second)
+	testutil.AssertNoError(t, err, "register worker alpha")
+	err = Register(ctx, testRedisClient, "bravo", Worker{ModelClass: "phi", Addr: "10.1.0.3:9200"}, 30*time.Second)
+	testutil.AssertNoError(t, err, "register worker bravo")
+	logger.SectionEnd("Register workers with TTLs")
+
+	logger.SectionStart("List active worker IDs")
+	ids, err := ActiveIDs(ctx, testRedisClient)
+	testutil.AssertNoError(t, err, "list active worker ids")
+	testutil.AssertEqual(t, len(ids), 2, "active worker count")
+	testutil.AssertTrue(t, contains(ids, "alpha"), "alpha should be active")
+	testutil.AssertTrue(t, contains(ids, "bravo"), "bravo should be active")
+	logger.SectionEnd("List active worker IDs")
+
+	logger.SectionStart("Heartbeat expiry removes worker")
+	testutil.AssertNoError(t, testRedisClient.Del(ctx, "nodes:alpha").Err(), "delete worker alpha key")
+	ids, err = ActiveIDs(ctx, testRedisClient)
+	testutil.AssertNoError(t, err, "list ids after deletion")
+	testutil.AssertEqual(t, len(ids), 1, "active worker count after deletion")
+	testutil.AssertTrue(t, contains(ids, "bravo"), "bravo should remain active")
+	logger.SectionEnd("Heartbeat expiry removes worker")
+}
+
+func contains(items []string, target string) bool {
+	for _, item := range items {
+		if item == target {
+			return true
+		}
+	}
+	return false
+}

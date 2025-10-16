@@ -132,8 +132,8 @@ services:
       GGML_ATTACH_OPENCL: "0"
       GGML_USE_VULKAN: "0"
       # Model path: Container path /models/ maps to host ../../models (relative to compose file)
-      # TinyLlama 1.1B: Fast inference for simple queries
-      MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
+      # Gemma-3n-E2B-it 2B: Instruction-tuned for better math/reasoning accuracy
+      MICRO_MODEL_PATH: "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy

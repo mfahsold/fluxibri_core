@@ -141,7 +141,7 @@ func (qt QueryType) GetOptimalTemperature() float32 {
 func (qt QueryType) GetMaxTokens() int {
 	switch qt {
 	case QueryTypeMath:
-		return 100 // Allow full explanation (was 10, too small for tutorial-style models)
+		return 10 // Short answer: 1-4 digits + safety margin (was 100, caused 100-digit garbage)
 	case QueryTypeCode:
 		return 256 // Extended code snippets with explanations (was 100)
 	case QueryTypeFactual:
