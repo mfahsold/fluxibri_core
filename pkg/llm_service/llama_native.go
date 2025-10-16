@@ -375,6 +375,42 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 	}
 	defer C.llama_sampler_free(sampler)
 
+	// === GRAMMAR-BASED CONSTRAINED DECODING ===
+	// If a grammar is specified, add a grammar sampler to the chain FIRST
+	// (before penalties/temperature) so all subsequent samplers operate on
+	// grammar-constrained tokens. This guarantees output conforms to the
+	// specified format (e.g., numeric-only for math, valid Python for code).
+	//
+	// Research: Microsoft Guidance framework shows 90-100% format compliance
+	// vs 40-60% for few-shot prompting. llama.cpp implements GBNF (Grammar BNF)
+	// via llama_sampler_init_grammar() - see llama.h for full API.
+	if opts.Grammar != nil {
+		log.Printf("[GRAMMAR] Enabling constrained decoding: %s (%s)",
+			opts.Grammar.Name, opts.Grammar.Description)
+
+		// Convert Go grammar string to C string
+		grammarStr := C.CString(opts.Grammar.Rules)
+		defer C.free(unsafe.Pointer(grammarStr))
+
+		// Grammar root symbol (typically "root" for GBNF grammars)
+		grammarRoot := C.CString("root")
+		defer C.free(unsafe.Pointer(grammarRoot))
+
+		// Get model from context, then vocab from model
+		model := C.llama_get_model(l.model.ctx)
+		vocab := C.llama_model_get_vocab(model)
+
+		// Initialize grammar sampler
+		grammarSampler := C.llama_sampler_init_grammar(vocab, grammarStr, grammarRoot)
+
+		if grammarSampler != nil {
+			C.llama_sampler_chain_add(sampler, grammarSampler)
+			log.Printf("[GRAMMAR] Successfully initialized grammar sampler: %s", opts.Grammar.Name)
+		} else {
+			log.Printf("[GRAMMAR] WARNING: Failed to initialize grammar sampler: %s", opts.Grammar.Name)
+		}
+	}
+
 	// Read inference parameters from Viper configuration
 	temperature := opts.Temperature
 	if temperature <= 0 {

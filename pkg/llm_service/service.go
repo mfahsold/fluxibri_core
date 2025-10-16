@@ -33,6 +33,7 @@ type GenerateOptions struct {
 	Temperature   float32
 	Role          string
 	StopSequences []string // Token sequences that should stop generation
+	Grammar       *Grammar // Optional GBNF grammar for constrained decoding
 }
 
 // SteeringConfig tunes activation steering for backends that support it.

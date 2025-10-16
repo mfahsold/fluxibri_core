@@ -416,12 +416,27 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			}
 		}
 	}
+
+	// Parse grammar rules if provided for constrained decoding
+	var grammar *llmservice.Grammar
+	if j.GrammarRules != "" {
+		grammar = &llmservice.Grammar{
+			Name:  "job_grammar",
+			Rules: j.GrammarRules,
+		}
+		logging.Logger.Sugar().Infow("[GRAMMAR] Using constrained decoding for job",
+			"job_id", j.JobID,
+			"rules_length", len(j.GrammarRules),
+		)
+	}
+
 	opts := llmservice.GenerateOptions{
 		Threads:       cfg.threads,
 		MaxTokens:     j.MaxTokens,
 		Temperature:   j.Temperature,
 		Role:          j.Role,
 		StopSequences: cfg.stopSeqs,
+		Grammar:       grammar,
 	}
 	// DEBUG: Log actual stop sequences being used
 	logging.Logger.Sugar().Infow("🔍 DEBUG_STOP_SEQUENCES",
@@ -1379,6 +1394,7 @@ type job struct {
 	Queue         string                   `json:"queue,omitempty"`
 	Attempts      int                      `json:"attempts,omitempty"`
 	LatentAdvice  *workerutil.LatentAdvice `json:"latent_advice,omitempty"`
+	GrammarRules  string                   `json:"grammar_rules,omitempty"` // GBNF grammar for constrained decoding
 }
 
 // loraCache stores loaded adapters to avoid repeated file I/O.
