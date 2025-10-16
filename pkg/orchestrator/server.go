@@ -1722,7 +1722,7 @@ func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK 
 		s, _ := ranker.Score(ctx, query, d)
 		scoredDocs = append(scoredDocs, scored{d: d, s: s})
 	}
-	
+
 	// Track position changes for reranking quality metrics
 	improved, degraded, unchanged := 0, 0, 0
 	for i := range scoredDocs {
@@ -1740,7 +1740,7 @@ func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK 
 		}
 	}
 	RecordRerankingPositionChange(improved, degraded, unchanged)
-	
+
 	sort.Slice(scoredDocs, func(i, j int) bool { return scoredDocs[i].s > scoredDocs[j].s })
 	for i := range scoredDocs {
 		docs[i] = scoredDocs[i].d
@@ -3111,7 +3111,7 @@ func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []
 			if topK > 0 && len(docs) > topK {
 				docs = docs[:topK]
 			}
-			
+
 			// Record reranking metrics
 			duration := time.Since(startTime)
 			RecordReranking("llama-server", duration, top1Changed)
@@ -3119,14 +3119,14 @@ func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []
 			// Fallback to overlap on error
 			logging.Logger.Sugar().Warnf("llama-server rerank failed, falling back to overlap: %v", rerr)
 			docs = overlapRerank(ctx, query, docs, topK)
-			
+
 			// Record failed reranking attempt
 			duration := time.Since(startTime)
 			RecordReranking("llama-server-fallback", duration, false)
 		}
 	default:
 		docs = overlapRerank(ctx, query, docs, topK)
-		
+
 		// Record overlap reranking
 		duration := time.Since(startTime)
 		RecordReranking("overlap", duration, false)
