@@ -1814,7 +1814,7 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 
 	// Record retrieval quality metrics for web research
 	RecordRetrievalQuality("web_research", len(pack.Snippets), false)
-	
+
 	// Record source distribution for multi-provider analytics
 	sourceDistribution := map[string]int{pack.Provider: len(pack.Snippets)}
 	UpdateSourceDistribution(sourceDistribution)
