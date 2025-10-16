@@ -1793,17 +1793,31 @@ func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK 
 		}
 	}
 
+	// Extract additional metadata for detailed inspection
+	snippetScores := make([]float32, 0, len(pack.Snippets))
+	snippetLengths := make([]int, 0, len(pack.Snippets))
+	for _, snippet := range pack.Snippets {
+		snippetScores = append(snippetScores, snippet.Score)
+		snippetLengths = append(snippetLengths, len(snippet.Text))
+	}
+
 	logging.Logger.Sugar().Infow("webresearch augmentation successful",
 		"query", logQuery,
 		"provider", strings.TrimSpace(pack.Provider),
 		"snippet_count", len(pack.Snippets),
 		"source_urls", sourceURLs,
 		"source_titles", sourceTitles,
+		"snippet_scores", snippetScores,
+		"snippet_lengths", snippetLengths,
 		"generated_at", pack.GeneratedAt.Format(time.RFC3339),
 	)
 
 	// Record retrieval quality metrics for web research
 	RecordRetrievalQuality("web_research", len(pack.Snippets), false)
+	
+	// Record source distribution for multi-provider analytics
+	sourceDistribution := map[string]int{pack.Provider: len(pack.Snippets)}
+	UpdateSourceDistribution(sourceDistribution)
 
 	extra := convertWebPackToDocs(pack, len(docs))
 	if len(extra) == 0 {
