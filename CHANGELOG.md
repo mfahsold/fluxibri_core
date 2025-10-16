@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-16
+updated: 2025-10-17
 ---
 
 # Changelog
@@ -291,6 +291,7 @@ updated: 2025-10-16
 
 ### Changed
 
+- Wired Warp-Core tuning knobs (candidate multiplier, tau floor/scale, residual cache size, log level) into the Viper-backed configuration path so operators can tune recall and observability without rebuilding binaries. (`pkg/warpstore/store.go`, `pkg/warpstore/store_test.go`; see docs/technical/performance/Warp_Core_Optimization_Plan.md) (Refs AGENTS.md)
 - Hardened orchestrator dependency health tracking so the gRPC health service reports `NOT_SERVING` when Redis, the node registry, or the worker registry drop out; this locks in safer load-balancer draining for multi-node rollouts. (`cmd/orchestrator/main.go`, `pkg/orchestrator/health.go`, `pkg/workerregistry/workerregistry.go`) (Refs AGENTS.md)
 - Refactored the CLI `status` command into the shared `commands` package and exported the status HUD helpers so every entry point (CLI, Quick Up TUI, streaming prompts) shares a single implementation. (`cmd/fluxibri/commands/status.go`, `cmd/fluxibri/commands/statushud.go`, `cmd/fluxibri/main.go`, `cmd/fluxibri/tui_quickup.go`)
 

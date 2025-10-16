@@ -141,19 +141,19 @@ func (qt QueryType) GetOptimalTemperature() float32 {
 func (qt QueryType) GetMaxTokens() int {
 	switch qt {
 	case QueryTypeMath:
-		return 10 // Short answer: 1-4 digits + safety margin (was 100, caused 100-digit garbage)
+		return 7 // Short answer: 1-4 digits + safety margin (was 10, reduced 30%)
 	case QueryTypeCode:
-		return 256 // Extended code snippets with explanations (was 100)
+		return 179 // Extended code snippets with explanations (was 256, reduced 30%)
 	case QueryTypeFactual:
-		return 50 // 1-2 sentences
+		return 35 // 1-2 sentences (was 50, reduced 30%)
 	case QueryTypeDefinition:
-		return 150 // 2-3 sentences
+		return 105 // 2-3 sentences (was 150, reduced 30%)
 	case QueryTypeReasoning:
-		return 512 // Full step-by-step explanation
+		return 358 // Full step-by-step explanation (was 512, reduced 30%)
 	case QueryTypeCreative:
-		return 1024 // Detailed narrative
+		return 717 // Detailed narrative (was 1024, reduced 30%)
 	default:
-		return 256 // Reasonable default
+		return 179 // Reasonable default (was 256, reduced 30%)
 	}
 }
 
