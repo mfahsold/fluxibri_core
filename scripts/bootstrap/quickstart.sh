@@ -153,11 +153,17 @@ qs_apply_arch_profile() {
   flux_log_info "${msg[*]}"
 
   # Use all CPUs for builds when MAKE_JOBS or CMAKE_BUILD_PARALLEL_LEVEL are unset or zero
+  local n_proc
+  if command -v nproc >/dev/null 2>&1; then
+    n_proc=$(nproc)
+  else
+    n_proc=1
+  fi
   if [[ -z "${MAKE_JOBS:-}" ]] || [[ "$MAKE_JOBS" -le 0 ]]; then
-    export MAKE_JOBS=$(nproc)
+    export MAKE_JOBS=$n_proc
   fi
   if [[ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]] || [[ "$CMAKE_BUILD_PARALLEL_LEVEL" -le 0 ]]; then
-    export CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)
+    export CMAKE_BUILD_PARALLEL_LEVEL=$n_proc
   fi
 }
 
