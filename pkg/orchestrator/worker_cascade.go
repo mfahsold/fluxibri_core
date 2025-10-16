@@ -597,12 +597,29 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		if confidence >= confidenceThreshold || currentTier == "big" {
 			decision = "accept"
 		}
+		
+		// CRITICAL DEBUG: Log what we're about to publish
+		logging.Logger.Sugar().Infow("📡 [PUBLISHING_CONFIDENCE_EVENT] About to publish CASCADE_CONFIDENCE event",
+			"job_id", jobID,
+			"tier", currentTier,
+			"confidence", confidence,
+			"threshold", confidenceThreshold,
+			"decision", decision,
+			"confidence_type", fmt.Sprintf("%T", confidence),
+			"threshold_type", fmt.Sprintf("%T", confidenceThreshold),
+		)
+		
 		s.publishStatus(ctx, jobID, "CASCADE_CONFIDENCE", map[string]any{
 			"tier":       currentTier,
 			"confidence": confidence,
 			"threshold":  confidenceThreshold,
 			"decision":   decision,
 		})
+		
+		logging.Logger.Sugar().Infow("✅ [PUBLISHED_CONFIDENCE_EVENT] CASCADE_CONFIDENCE event published",
+			"job_id", jobID,
+			"tier", currentTier,
+		)
 
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
@@ -726,12 +743,23 @@ func (s *Server) escalateTier(currentTier string) string {
 //
 // See: docs/research/Confidence_Estimation_Research.md for full analysis
 func (s *Server) estimateConfidence(answer string, tier string, queryType string) float64 {
+	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_START] Starting confidence estimation",
+		"tier", tier,
+		"query_type", queryType,
+		"answer_length", len(answer),
+		"answer_preview", truncateString(answer, 100),
+	)
+	
 	// Heuristic factors:
 	// 1. Answer length (too short = low confidence)
 	// 2. Tier capability (higher tier = higher base confidence)
 	// 3. Presence of uncertainty markers ("I'm not sure", "maybe", etc.)
 
 	if answer == "" {
+		logging.Logger.Sugar().Warnw("⚠️ [CONFIDENCE_ZERO] Empty answer, returning 0.0 confidence",
+			"tier", tier,
+			"query_type", queryType,
+		)
 		return 0.0
 	}
 
@@ -745,6 +773,10 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	confidence := baseConfidence[tier]
 	if confidence == 0 {
 		confidence = 0.7 // Default
+		logging.Logger.Sugar().Warnw("⚠️ [CONFIDENCE_DEFAULT] Unknown tier, using default confidence",
+			"tier", tier,
+			"default_confidence", confidence,
+		)
 	}
 
 	// Track modifiers for logging
@@ -802,7 +834,7 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	}
 
 	// Log confidence calculation details (enhanced with research-backed metrics)
-	logging.Logger.Sugar().Debugw("🧮 Confidence estimation",
+	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_COMPLETE] Confidence estimation finished",
 		"tier", tier,
 		"query_type", queryType,
 		"is_structured_task", isStructuredTask,
@@ -813,6 +845,8 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		"uncertainty_detected", uncertaintyDetected,
 		"uncertainty_penalty", uncertaintyPenalty,
 		"final_confidence", confidence,
+		"calculation_breakdown", fmt.Sprintf("%.2f (base) × %.2f (length) × %.2f (task) × %.2f (uncertainty) = %.2f",
+			baseConfidence[tier], lengthPenalty, taskBonus, uncertaintyPenalty, confidence),
 	)
 
 	return confidence
