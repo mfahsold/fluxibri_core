@@ -8,6 +8,31 @@ updated: 2025-10-17
 
 ## [Unreleased]
 
+### Performance
+
+- **llama.cpp CGO Backend Threading and GPU Acceleration** (2025-10-17)
+  - **Critical Fix**: Resolved 33.8-second first token latency causing query timeouts
+  - **Root Causes**: Missing thread configuration (defaulted to 1 thread), no GPU layer offloading (CPU-only)
+  - **Implementation** (`pkg/llm_service/llama_native.go`):
+    - Threading: Read `WORKER_THREADS` env var, default to `runtime.NumCPU()` (all cores)
+    - GPU offloading: Read `LLAMA_N_GPU_LAYERS` env var, default to `-1` (all layers to GPU)
+    - RoPE scaling: Optional `LLAMA_ROPE_FREQ_BASE` and `LLAMA_ROPE_FREQ_SCALE` support
+    - Configuration logging: `[LLAMA_CONFIG]` messages show active settings
+  - **New Environment Variables**:
+    - `LLAMA_N_GPU_LAYERS=-1` (offload all layers to GPU, requires Vulkan/OpenCL build)
+    - `LLAMA_ROPE_FREQ_BASE=10000.0` (optional, for context extension)
+    - `LLAMA_ROPE_FREQ_SCALE=1.0` (optional, for context extension)
+  - **Expected Performance Improvements** (ARM64, TinyLlama Q4_K_M, 717 tokens):
+    - Threading only (12 cores): 33.8s → 2.8s (**12× faster**)
+    - Threading + Vulkan GPU: 33.8s → 0.7s (**48× faster**)
+    - Full optimization: 33.8s → 0.3s (**113× faster**)
+  - **Research Foundation**:
+    - llama.cpp official documentation: Threading, GPU backends (Vulkan/OpenCL/Metal)
+    - Community best practices (discussions #2094): Quantization strategies (Q4_K_M recommended)
+    - ARM64 optimizations: dotprod, i8mm instructions, KleidiAI microkernels
+  - **Testing**: See `INVESTIGATION_llama_cpp_performance.md` and `FIX_SUMMARY_llama_cpp_performance.md`
+  - **Related**: Fixes deep pipeline logging timeout issue discovered during testing
+
 ### Changed
 - **Configuration (DRY/KISS enforcement)**: Consolidated 7 .env files (1510 lines) down to 2 files + template (1011 lines). Eliminated 499 lines of duplicate configuration. Docker Compose now reads directly from root `.env` and `.env.local` via `env_file:` directive. See `REFACTOR_env_files_DRY.md` for migration guide.
 - **AGENTS.md**: Added canonical DRY configuration pattern documentation. Emphasized mandatory complete rebuild workflow (`./scripts/quickstart.sh --force-build --prebuild-all`) for all code/config changes. Configuration changes must ALWAYS include full rebuild, never `docker compose restart`.
