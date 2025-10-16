@@ -40,9 +40,10 @@ type TimeoutConfig struct {
 //   - COMPLEXITY_COMPLEX_TOKENS: Expected tokens for complex queries (default: 450)
 //
 // DRY Optimization: Use explicit timeout overrides to skip calculation entirely:
-//   COMPLEXITY_SIMPLE_TIMEOUT_SEC=25
-//   COMPLEXITY_MEDIUM_TIMEOUT_SEC=25
-//   COMPLEXITY_COMPLEX_TIMEOUT_SEC=25
+//
+//	COMPLEXITY_SIMPLE_TIMEOUT_SEC=25
+//	COMPLEXITY_MEDIUM_TIMEOUT_SEC=25
+//	COMPLEXITY_COMPLEX_TIMEOUT_SEC=25
 //
 // Example: For faster hardware, set INFERENCE_TOKENS_PER_SECOND=5.0
 // Example: For slower startup, set TIMEOUT_COLD_START_SEC=60
