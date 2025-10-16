@@ -291,9 +291,9 @@ func BenchmarkMetricsGather(b *testing.B) {
 		for _, status := range statuses {
 			requestsTotal.WithLabelValues(tier, status).Add(10000) // 10K requests per tier/status
 		}
-		requestDuration.WithLabelValues(tier).Observe(0.050) // 50ms avg
+		requestDuration.WithLabelValues(tier).Observe(0.050)             // 50ms avg
 		activeRequests.WithLabelValues(tier).Set(float64(5 + len(tier))) // 5-8 active
-		tokensGenerated.WithLabelValues(tier).Add(500000) // 500K tokens per tier
+		tokensGenerated.WithLabelValues(tier).Add(500000)                // 500K tokens per tier
 	}
 
 	for _, qtype := range queryTypes {
@@ -343,11 +343,11 @@ func BenchmarkMetricsGather(b *testing.B) {
 		for _, reranked := range []string{"true", "false"} {
 			retrievalDocsReturned.WithLabelValues(src, reranked).Observe(float64(5 + len(src))) // 5-14 docs
 		}
-		retrievalEmptyResults.WithLabelValues(src).Add(50)              // 50 empty results per source
-		retrievalRelevanceScore.WithLabelValues(src).Observe(0.75)      // 0.75 avg relevance
-		sourceDistribution.WithLabelValues(src).Set(float64(1000))      // 1000 docs per source
-		answerCitations.WithLabelValues(src).Add(3000)                  // 3000 citations per source
-		retrievalDuration.WithLabelValues(src).Observe(0.005)           // 5ms
+		retrievalEmptyResults.WithLabelValues(src).Add(50)         // 50 empty results per source
+		retrievalRelevanceScore.WithLabelValues(src).Observe(0.75) // 0.75 avg relevance
+		sourceDistribution.WithLabelValues(src).Set(float64(1000)) // 1000 docs per source
+		answerCitations.WithLabelValues(src).Add(3000)             // 3000 citations per source
+		retrievalDuration.WithLabelValues(src).Observe(0.005)      // 5ms
 	}
 
 	for _, provider := range rerankProviders {
@@ -502,12 +502,12 @@ func BenchmarkProductionLoadSimulation(b *testing.B) {
 		timer := prometheus.NewTimer(requestDuration.WithLabelValues(tier))
 		activeRequests.WithLabelValues(tier).Inc()
 
-		selectionDuration.WithLabelValues().Observe(0.0001)                              // 100µs
+		selectionDuration.WithLabelValues().Observe(0.0001) // 100µs
 		queryTypeTotal.WithLabelValues(queryTypes[i%len(queryTypes)]).Inc()
 
 		// Retrieval phase
 		src := getSource(i)
-		retrievalDuration.WithLabelValues(src).Observe(0.005)                            // 5ms
+		retrievalDuration.WithLabelValues(src).Observe(0.005) // 5ms
 		numDocs := 5 + (i % 10)
 		retrievalDocsReturned.WithLabelValues(src, "false").Observe(float64(numDocs))
 		if numDocs == 0 {
@@ -680,12 +680,12 @@ func BenchmarkMultiNodeConcurrentLoad(b *testing.B) {
 // BenchmarkRetrievalQualityMetricsOverhead benchmarks the overhead of retrieval quality tracking.
 //
 // Scenario: Full retrieval pipeline with quality instrumentation
-//   1. Initial retrieval (Warp-Core) → RecordRetrievalQuality
-//   2. Web research fallback → RecordRetrievalQuality
-//   3. Reranking (llama-server) → RecordReranking
-//   4. Position delta tracking → RecordRerankingPositionChange
-//   5. Relevance scoring → RecordRelevanceScore
-//   6. Citation extraction → RecordCitation
+//  1. Initial retrieval (Warp-Core) → RecordRetrievalQuality
+//  2. Web research fallback → RecordRetrievalQuality
+//  3. Reranking (llama-server) → RecordReranking
+//  4. Position delta tracking → RecordRerankingPositionChange
+//  5. Relevance scoring → RecordRelevanceScore
+//  6. Citation extraction → RecordCitation
 //
 // Target: <1ms total overhead for full quality instrumentation
 func BenchmarkRetrievalQualityMetricsOverhead(b *testing.B) {
