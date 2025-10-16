@@ -11,6 +11,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -27,15 +28,17 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/discovery"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
+	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
-	"github.com/redis/go-redis/v9"
+	redisclient "github.com/redis/go-redis/v9"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
@@ -134,18 +137,44 @@ func RunE() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	// Optional Redis client for chat memory
-	var rdb *redis.Client
-	if opts, err := config.RedisOptions(); err == nil && opts != nil {
-		rdb = redis.NewClient(opts)
-		defer func() {
-			if rdb != nil {
+	// Optional Redis client for chat memory and service discovery
+	var rdb *redisclient.Client
+	if opts, err := config.RedisOptions(); err != nil {
+		logging.Logger.Sugar().Warnw("redis options unavailable", "error", err)
+	} else if opts != nil {
+		if client, connErr := redisutil.ConnectWithRetry(opts, 3); connErr != nil {
+			logging.Logger.Sugar().Warnw("redis connection failed", "error", connErr)
+		} else {
+			rdb = client
+			defer func() {
 				_ = rdb.Close()
-			}
-		}()
+			}()
+		}
 	}
 
-	orch := config.GetStringWithFallback("ORCHESTRATOR_ADDR", "localhost:9000")
+	orch := ""
+	resolvedViaRegistry := false
+	if config.ServiceRegistryEnabled() && rdb != nil {
+		reg := discovery.NewRedisRegistry(rdb, config.ServiceRegistryTTL())
+		lookupCtx, cancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
+		addr, err := reg.ResolveAddr(lookupCtx, discovery.ServiceOrchestrator)
+		cancel()
+		if err == nil {
+			orch = addr
+			resolvedViaRegistry = true
+		} else if !errors.Is(err, redisclient.Nil) {
+			logging.Logger.Sugar().Warnw("service discovery orchestrator lookup failed", "error", err)
+		}
+	}
+	if orch == "" {
+		orch = config.GetStringWithFallback("ORCHESTRATOR_ADDR", "localhost:9000")
+	}
+	if resolvedViaRegistry {
+		logging.Logger.Sugar().Infow("orchestrator endpoint resolved via service registry", "addr", orch)
+	} else {
+		logging.Logger.Sugar().Infow("orchestrator endpoint resolved via configuration", "addr", orch)
+	}
+
 	creds, err := grpcutil.ClientTransportCredentials(orch)
 	if err != nil {
 		return fmt.Errorf("configure orchestrator TLS: %w", err)
@@ -635,7 +664,7 @@ func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message s
 
 // buildHistoryPrompt reads recent chat messages from Redis and formats them
 // into a lightweight conversation preamble for LLM prompts.
-func buildHistoryPrompt(ctx context.Context, rdb *redis.Client, convID string) string {
+func buildHistoryPrompt(ctx context.Context, rdb *redisclient.Client, convID string) string {
 	if rdb == nil || strings.TrimSpace(convID) == "" {
 		return ""
 	}
@@ -672,7 +701,7 @@ func buildHistoryPrompt(ctx context.Context, rdb *redis.Client, convID string) s
 
 // persistChatTurn appends the user and assistant messages to the Redis chat
 // list for the given conversation id and applies TTL + size trimming.
-func persistChatTurn(ctx context.Context, rdb *redis.Client, convID, user, assistant string) {
+func persistChatTurn(ctx context.Context, rdb *redisclient.Client, convID, user, assistant string) {
 	if rdb == nil || strings.TrimSpace(convID) == "" {
 		return
 	}

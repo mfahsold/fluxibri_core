@@ -38,6 +38,12 @@ updated: 2025-10-16
   - **Status**: ⚠️ **PARTIAL SUCCESS** (latency fixed, accuracy still needs work)
   - **Next Steps**: Proceed to **Option C - Model Upgrade** (gemma-2b-it or Qwen2.5-3B-Instruct) for 90-98% accuracy improvement
 
+- **Service Discovery Foundation** (2025-10-16)
+  - Added `pkg/discovery` Redis registry with TTL-backed entries plus unit tests for register, heartbeat, and deregister flows.
+  - Orchestrator now registers/deregisters itself via `ORCHESTRATOR_ADVERTISE_ADDR`, emitting heartbeats at `SERVICE_REGISTRY_HEARTBEAT_INTERVAL` and storing hostname metadata.
+  - API server resolves the orchestrator endpoint through the registry before falling back to `ORCHESTRATOR_ADDR`, logging the selected pathway.
+  - New config helpers (`SERVICE_REGISTRY_*`, `SERVICE_INSTANCE_ID`) and deployment docs clarify tuning knobs for multi-node rollouts. (Refs AGENTS.md)
+
 ### Changed
 
 - Hardened orchestrator dependency health tracking so the gRPC health service reports `NOT_SERVING` when Redis, the node registry, or the worker registry drop out; this locks in safer load-balancer draining for multi-node rollouts. (`cmd/orchestrator/main.go`, `pkg/orchestrator/health.go`, `pkg/workerregistry/workerregistry.go`) (Refs AGENTS.md)
@@ -76,6 +82,8 @@ updated: 2025-10-16
 - **Changed**: Lifted the `model` command family into `cmd/fluxibri/commands` with injectable process runners to reduce `cmd/fluxibri/main.go` complexity (code).
 - **Changed**: Extracted the `nodes` CLI tooling into `cmd/fluxibri/commands` with a testable dialer to simplify `cmd/fluxibri/main.go` (code).
 - **Changed**: Moved the `logs` CLI command into `cmd/fluxibri/commands` with pluggable viewer/follower hooks to chip away at `cmd/fluxibri/main.go` (code).
+- **Changed**: Broke out the `voice` CLI helpers into `cmd/fluxibri/commands` with injectable status/transcribe backends for improved testability and a leaner `cmd/fluxibri/main.go` (code).
+- **Changed**: Shifted the `cleanup` CLI command into `cmd/fluxibri/commands` with injectable docker exec stubs, continuing the modularisation of `cmd/fluxibri/main.go` (code).
 
 **Status**: ✅ **RESOLVED**  
 

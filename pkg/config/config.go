@@ -7,6 +7,7 @@ package config
 import (
 	"bufio"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	mapstructure "github.com/go-viper/mapstructure/v2"
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
@@ -729,6 +731,98 @@ func NodeRegistryTTL() time.Duration {
 		return 45 * time.Second
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// ServiceRegistryEnabled controls whether Redis-backed service discovery is used.
+func ServiceRegistryEnabled() bool {
+	return GetBoolWithFallback("SERVICE_REGISTRY_ENABLED", true)
+}
+
+// ServiceRegistryTTL returns the TTL applied to service registry entries.
+func ServiceRegistryTTL() time.Duration {
+	if dur := viper.GetDuration("SERVICE_REGISTRY_TTL"); dur > 0 {
+		return dur
+	}
+	if sec := viper.GetInt("SERVICE_REGISTRY_TTL_SEC"); sec > 0 {
+		return time.Duration(sec) * time.Second
+	}
+	return 30 * time.Second
+}
+
+// ServiceRegistryDiscoverTimeout bounds registry lookups to avoid blocking startups.
+func ServiceRegistryDiscoverTimeout() time.Duration {
+	if dur := viper.GetDuration("SERVICE_REGISTRY_DISCOVER_TIMEOUT"); dur > 0 {
+		return dur
+	}
+	if ms := viper.GetInt("SERVICE_REGISTRY_DISCOVER_TIMEOUT_MS"); ms > 0 {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return 2 * time.Second
+}
+
+// ServiceRegistryHeartbeatInterval sets how frequently services refresh TTLs.
+func ServiceRegistryHeartbeatInterval() time.Duration {
+	if dur := viper.GetDuration("SERVICE_REGISTRY_HEARTBEAT_INTERVAL"); dur > 0 {
+		return dur
+	}
+	ttl := ServiceRegistryTTL()
+	interval := ttl / 2
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	if interval > ttl {
+		interval = ttl
+	}
+	return interval
+}
+
+// OrchestratorAdvertiseAddr returns the address the orchestrator should publish.
+func OrchestratorAdvertiseAddr() string {
+	if addr := strings.TrimSpace(viper.GetString("ORCHESTRATOR_ADVERTISE_ADDR")); addr != "" {
+		return addr
+	}
+	host := getString("ORCHESTRATOR_HOST", "localhost")
+	port := getString("ORCHESTRATOR_GRPC_PORT", "9000")
+	return net.JoinHostPort(host, port)
+}
+
+// ServiceInstanceTag produces a stable identifier component for this process.
+func ServiceInstanceTag() string {
+	if tag := sanitizeInstanceTag(viper.GetString("SERVICE_INSTANCE_ID")); tag != "" {
+		return tag
+	}
+	if host, err := os.Hostname(); err == nil {
+		if tag := sanitizeInstanceTag(host); tag != "" {
+			return tag
+		}
+	}
+	return sanitizeInstanceTag(uuid.NewString())
+}
+
+func sanitizeInstanceTag(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	replacements := []struct {
+		old string
+		new string
+	}{
+		{" ", "-"},
+		{":", "-"},
+		{"/", "-"},
+		{"\\", "-"},
+		{"@", "-"},
+	}
+	for _, repl := range replacements {
+		value = strings.ReplaceAll(value, repl.old, repl.new)
+	}
+	value = strings.ToLower(value)
+	value = strings.Trim(value, "-")
+	for strings.Contains(value, "--") {
+		value = strings.ReplaceAll(value, "--", "-")
+	}
+	return value
 }
 
 // HardwareFile returns the path to the hardware info file.

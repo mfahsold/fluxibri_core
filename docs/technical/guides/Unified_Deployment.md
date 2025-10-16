@@ -1,7 +1,7 @@
 ---
 title: "Unified Deployment System"
 summary: Consolidated deployment logic following DRY and KISS principles
-updated: 2025-10-13
+updated: 2025-10-16
 ---
 
 # Unified Deployment System
@@ -38,6 +38,19 @@ scripts/
 cmd/fluxibri/
 └── tui_quickup.go         ← TUI (uses deploy.sh via shell)
 ```
+
+## Service Discovery Integration
+
+- Redis-backed registry (`pkg/discovery`) now publishes orchestrator instances with `services:orchestrator:<id>` keys and TTL-based pruning.
+- `cmd/orchestrator` registers on startup using `ORCHESTRATOR_ADVERTISE_ADDR` (defaults to `<ORCHESTRATOR_HOST>:<ORCHESTRATOR_GRPC_PORT>`) and refreshes TTL via heartbeat.
+- `cmd/api_server` resolves the orchestrator endpoint through the registry first; falls back to `ORCHESTRATOR_ADDR` when discovery is disabled or empty.
+- Configuration knobs (all Viper-backed):
+  - `SERVICE_REGISTRY_ENABLED` (default `true`)
+  - `SERVICE_REGISTRY_TTL` / `SERVICE_REGISTRY_TTL_SEC`
+  - `SERVICE_REGISTRY_HEARTBEAT_INTERVAL`
+  - `SERVICE_REGISTRY_DISCOVER_TIMEOUT`
+  - `SERVICE_INSTANCE_ID` (per-process suffix) and `ORCHESTRATOR_ADVERTISE_ADDR`
+- Set `SERVICE_REGISTRY_ENABLED=0` to revert to direct env-based resolution for air-gapped or single-node setups.
 
 ## Core Functions
 
