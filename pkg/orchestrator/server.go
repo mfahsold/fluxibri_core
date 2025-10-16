@@ -259,14 +259,14 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 	if s.RDB == nil {
 		return
 	}
-	
+
 	// CRITICAL DEBUG: Log what we're publishing
 	logging.Logger.Sugar().Infow("📤 [PUBLISH_STATUS_START] Publishing status event",
 		"job_id", jobID,
 		"event_type", eventType,
 		"payload", payload,
 	)
-	
+
 	msg := statusPayloadPool.Get().(*statusPayload)
 	msg.JobID = jobID
 	msg.Event = eventType
@@ -296,7 +296,7 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 	}
 
 	payloadStr := buf.String()
-	
+
 	// CRITICAL DEBUG: Log the actual JSON being published
 	logging.Logger.Sugar().Infow("📤 [PUBLISH_STATUS_JSON] Marshaled JSON payload",
 		"job_id", jobID,
@@ -304,7 +304,7 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 		"json_payload", payloadStr,
 		"json_length", len(payloadStr),
 	)
-	
+
 	// Publish to a general status channel for the job
 	if err := s.RDB.Publish(ctx, "status:"+jobID, payloadStr).Err(); err != nil {
 		logging.Logger.Sugar().Warnw("failed to publish status update", "job_id", jobID, "event", eventType, "error", err)
