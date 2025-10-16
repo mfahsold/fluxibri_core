@@ -6,10 +6,12 @@
 package orchestrator
 
 import (
+	"fmt"
 	"sync"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // TimeoutConfig holds backend-aware timeout settings for different complexity tiers.
@@ -120,6 +122,29 @@ func DefaultTimeoutConfig() *TimeoutConfig {
 		baseTimeouts[ComplexityComplex] = calculateTimeout(complexTokens, tps, safetyMargin, coldStartSec)
 	}
 
+	// Structured logging: Show complete timeout configuration (DRY: all config in one place)
+	logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CONFIG_INITIALIZED] Timeout configuration loaded",
+		"backend", backend,
+		"tokens_per_second", tps,
+		"safety_margin_percent", safetyMargin * 100,
+		"cold_start_sec", coldStartSec,
+		"simple_timeout_sec", int(baseTimeouts[ComplexitySimple].Seconds()),
+		"medium_timeout_sec", int(baseTimeouts[ComplexityMedium].Seconds()),
+		"complex_timeout_sec", int(baseTimeouts[ComplexityComplex].Seconds()),
+		"simple_override", simpleTimeoutOverride > 0,
+		"medium_override", mediumTimeoutOverride > 0,
+		"complex_override", complexTimeoutOverride > 0,
+		"config_source", map[string]string{
+			"FLUXIBRI_BACKEND":                backend,
+			"INFERENCE_TOKENS_PER_SECOND":     fmt.Sprintf("%.2f", tps),
+			"TIMEOUT_SAFETY_MARGIN":           fmt.Sprintf("%.2f", safetyMargin),
+			"TIMEOUT_COLD_START_SEC":          fmt.Sprintf("%d", coldStartSec),
+			"COMPLEXITY_SIMPLE_TIMEOUT_SEC":   fmt.Sprintf("%d", simpleTimeoutOverride),
+			"COMPLEXITY_MEDIUM_TIMEOUT_SEC":   fmt.Sprintf("%d", mediumTimeoutOverride),
+			"COMPLEXITY_COMPLEX_TIMEOUT_SEC":  fmt.Sprintf("%d", complexTimeoutOverride),
+		},
+	)
+
 	return &TimeoutConfig{
 		BackendType:     backend,
 		TokensPerSecond: tps,
@@ -142,7 +167,21 @@ func DefaultTimeoutConfig() *TimeoutConfig {
 func calculateTimeout(expectedTokens int, tokensPerSecond float64, safetyMargin float64, coldStartSec int) time.Duration {
 	baseSeconds := float64(expectedTokens) / tokensPerSecond
 	marginSeconds := baseSeconds * safetyMargin
-	totalSeconds := baseSeconds + marginSeconds
+	// CRITICAL FIX: Add cold start penalty (was missing!)
+	totalSeconds := baseSeconds + marginSeconds + float64(coldStartSec)
+	
+	// Structured logging for timeout calculation (DRY: centralized formula)
+	logging.Logger.Sugar().Debugw("⏱️ [TIMEOUT_CALCULATION] Calculated timeout for inference",
+		"expected_tokens", expectedTokens,
+		"tokens_per_second", tokensPerSecond,
+		"base_seconds", baseSeconds,
+		"safety_margin_percent", safetyMargin * 100,
+		"margin_seconds", marginSeconds,
+		"cold_start_seconds", coldStartSec,
+		"total_seconds", totalSeconds,
+		"formula", fmt.Sprintf("%.2f (base) + %.2f (margin) + %d (cold) = %.2f", baseSeconds, marginSeconds, coldStartSec, totalSeconds),
+	)
+	
 	return time.Duration(totalSeconds) * time.Second
 }
 

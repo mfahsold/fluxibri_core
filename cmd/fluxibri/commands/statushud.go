@@ -81,16 +81,26 @@ func DecodeStatusPayload(line string) (*statusEvent, error) {
 		return nil, fmt.Errorf("decode status: %w", err)
 	}
 	ev := &statusEvent{
-		Timestamp: fmt.Sprint(raw["ts"]),
+		Timestamp: fmt.Sprint(raw["timestamp"]), // Changed from "ts" to match orchestrator
 		Event:     strings.ToUpper(fmt.Sprint(raw["event"])),
-		Fields:    make(map[string]any, len(raw)),
+		Fields:    make(map[string]any),
 	}
-	for k, v := range raw {
-		if k == "event" || k == "job_id" || k == "ts" {
-			continue
+
+	// Extract the nested "payload" object into ev.Fields
+	if nestedPayload, ok := raw["payload"].(map[string]any); ok {
+		for k, v := range nestedPayload {
+			ev.Fields[k] = v
 		}
-		ev.Fields[k] = v
+	} else {
+		// Fallback: put all root-level fields into ev.Fields (for backward compatibility)
+		for k, v := range raw {
+			if k == "event" || k == "job_id" || k == "timestamp" || k == "ts" {
+				continue
+			}
+			ev.Fields[k] = v
+		}
 	}
+
 	if ev.Event == "" {
 		ev.Event = "UNKNOWN"
 	}
