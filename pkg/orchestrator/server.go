@@ -736,15 +736,17 @@ Code:`, preparedQuery)
 			"answer_length", len(finalAnswer),
 			"optimization", "Self-RAG_adaptive_retrieval",
 			"retrieval_skipped", true,
+			"total_tokens", cascadeRes.TotalTokens,
+			"tokens_per_second", cascadeRes.TokensPerSecond,
 		)
 
 		return &pb.QueryResponse{
 			AnswerText:       finalAnswer,
 			RetrievedDocs:    nil, // No docs retrieved
 			SessionId:        sessionID,
-			TotalTokens:      0, // Direct generation doesn't track tokens yet
-			TokensPerSecond:  0,
-			GenerationTimeMs: 0,
+			TotalTokens:      int32(cascadeRes.TotalTokens),
+			TokensPerSecond:  cascadeRes.TokensPerSecond,
+			GenerationTimeMs: int64(cascadeRes.GenerationMS),
 		}, nil
 	}
 
