@@ -40,23 +40,27 @@ func NewAskCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.LoadAll(); err != nil {
-				return err
+				return fmt.Errorf("config load failed: %w", err)
 			}
 			EnsureAskDefaults()
 			addr := ResolveOrchestratorAddr()
+			fmt.Fprintf(os.Stderr, "[ask] Connecting to orchestrator at %s...\n", addr)
+			
 			conn, err := DialOrchestrator(addr)
 			if err != nil {
-				return err
+				return fmt.Errorf("failed to connect to orchestrator at %s: %w", addr, err)
 			}
 			defer func() {
 				_ = conn.Close()
 			}()
+			fmt.Fprintf(os.Stderr, "[ask] ✓ Connected to orchestrator\n")
 
 			ctx := context.Background()
 			if askTimeout > 0 {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
 				defer cancel()
+				fmt.Fprintf(os.Stderr, "[ask] Timeout set to %ds\n", askTimeout)
 			}
 
 			question := strings.TrimSpace(args[0])
@@ -83,6 +87,7 @@ func NewAskCommand() *cobra.Command {
 			clientID := ""
 			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
 				clientID = uuid.NewString()
+				fmt.Fprintf(os.Stderr, "[ask] Starting HUD (client ID: %s)\n", clientID[:8])
 				hudCtx, hudCancel = context.WithCancel(context.Background())
 				hudStop, hudMeta = startAskHUD(hudCtx, clientID)
 				defer func() {
@@ -93,11 +98,14 @@ func NewAskCommand() *cobra.Command {
 						hudCancel()
 					}
 				}()
+			} else {
+				fmt.Fprintf(os.Stderr, "[ask] HUD disabled (non-interactive mode)\n")
 			}
 
 			var streamCancel context.CancelFunc
 			var streamOutcomeCh <-chan streamOutcome
 			if hudMeta != nil {
+				fmt.Fprintf(os.Stderr, "[ask] Starting token stream listener\n")
 				streamCtx, cancel := context.WithCancel(context.Background())
 				streamCancel = cancel
 				streamOutcomeCh = startTokenStream(streamCtx, hudMeta)
@@ -108,6 +116,7 @@ func NewAskCommand() *cobra.Command {
 				}()
 			}
 
+			fmt.Fprintf(os.Stderr, "[ask] Sending query to orchestrator...\n")
 			req := &pb.QueryRequest{QueryText: question}
 			if sessionID != "" {
 				req.SessionId = sessionID
@@ -123,8 +132,10 @@ func NewAskCommand() *cobra.Command {
 			if clientID != "" {
 				md := metadata.New(map[string]string{"x-client-id": clientID})
 				ctx = metadata.NewOutgoingContext(ctx, md)
+				fmt.Fprintf(os.Stderr, "[ask] Client ID attached to request\n")
 			}
 
+			fmt.Fprintf(os.Stderr, "[ask] Waiting for response...\n")
 			resp, err := orchClient.Ask(ctx, req)
 			if hudCancel != nil {
 				hudCancel()
@@ -135,16 +146,19 @@ func NewAskCommand() *cobra.Command {
 				streamCancel = nil
 			}
 			if err != nil {
-				return err
+				return fmt.Errorf("orchestrator ask failed: %w", err)
 			}
+			fmt.Fprintf(os.Stderr, "[ask] ✓ Received response from orchestrator\n")
 
 			var streamedText string
 			if streamOutcomeCh != nil {
+				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
 				outcome := <-streamOutcomeCh
 				if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
 					fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
 				}
 				streamedText = outcome.text
+				fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
 			}
 
 			answer := strings.TrimSpace(resp.GetAnswerText())
@@ -246,11 +260,16 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 		return func() {}, metaCh
 	}
 	if err := config.LoadAll(); err != nil {
+		fmt.Fprintf(os.Stderr, "[HUD] Config load error: %v\n", err)
 		close(metaCh)
 		return func() {}, metaCh
 	}
+	
+	redisAddr := config.RedisAddr()
+	fmt.Fprintf(os.Stderr, "[HUD] Connecting to Redis at %s\n", redisAddr)
+	
 	rdb := redis.NewClient(&redis.Options{
-		Addr:        config.RedisAddr(),
+		Addr:        redisAddr,
 		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
@@ -258,25 +277,30 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 	pingCtx, cancelPing := context.WithTimeout(ctx, 750*time.Millisecond)
 	if err := rdb.Ping(pingCtx).Err(); err != nil {
 		cancelPing()
-		fmt.Fprintf(os.Stderr, "[ask] HUD disabled — Redis %s unreachable (%v). Ensure REDIS_PORT in .env.local matches your running stack.\n", config.RedisAddr(), err)
+		fmt.Fprintf(os.Stderr, "[HUD] HUD disabled — Redis %s unreachable (%v). Ensure REDIS_PORT in .env.local matches your running stack.\n", redisAddr, err)
 		_ = rdb.Close()
 		close(metaCh)
 		return func() {}, metaCh
 	}
 	cancelPing()
+	fmt.Fprintf(os.Stderr, "[HUD] ✓ Connected to Redis\n")
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		defer rdb.Close()
 		defer close(metaCh)
 
-		annSub := rdb.Subscribe(ctx, "status-announce:"+clientID)
+		announceChannel := "status-announce:" + clientID
+		fmt.Fprintf(os.Stderr, "[HUD] Subscribing to %s\n", announceChannel)
+		
+		annSub := rdb.Subscribe(ctx, announceChannel)
 		defer annSub.Close()
 
 		if _, err := annSub.Receive(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "[ask] HUD subscription failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "[HUD] HUD subscription failed: %v\n", err)
 			return
 		}
+		fmt.Fprintf(os.Stderr, "[HUD] ✓ Subscribed to status announcements\n")
 
 		annCh := annSub.Channel()
 		var (
@@ -332,7 +356,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 				}
 
 				if !printed {
-					notice := "[ask] job:" + jobID
+					notice := "[HUD] ✓ Job assigned: " + jobID
 					if targetNode != "" {
 						notice += " node:" + targetNode
 					}
@@ -344,7 +368,9 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 				}
 
 				if hud == nil {
-					statusSub = rdb.Subscribe(ctx, "status:"+jobID)
+					statusChannel := "status:" + jobID
+					fmt.Fprintf(os.Stderr, "[HUD] Subscribing to %s\n", statusChannel)
+					statusSub = rdb.Subscribe(ctx, statusChannel)
 					if _, err := statusSub.Receive(ctx); err != nil {
 						fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
 						_ = statusSub.Close()
@@ -402,11 +428,16 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 	go func() {
 		defer close(out)
 		if err := config.LoadAll(); err != nil {
+			fmt.Fprintf(os.Stderr, "[STREAM] Config load error: %v\n", err)
 			out <- streamOutcome{err: err}
 			return
 		}
+		
+		redisAddr := config.RedisAddr()
+		fmt.Fprintf(os.Stderr, "[STREAM] Connecting to Redis at %s\n", redisAddr)
+		
 		rdb := redis.NewClient(&redis.Options{
-			Addr:        config.RedisAddr(),
+			Addr:        redisAddr,
 			Password:    config.RedisPassword(),
 			PoolSize:    config.RedisPoolSize(),
 			PoolTimeout: config.RedisPoolTimeout(),
@@ -417,6 +448,9 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		var currentSub *redis.PubSub
 		var currentCh <-chan *redis.Message
 		var currentStream string
+		var tokenCount int
+
+		fmt.Fprintf(os.Stderr, "[STREAM] Waiting for job metadata...\n")
 
 		for {
 			select {
@@ -425,6 +459,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 					_ = currentSub.Close()
 				}
 				if ctx.Err() != context.Canceled {
+					fmt.Fprintf(os.Stderr, "[STREAM] Context done: %v\n", ctx.Err())
 					out <- streamOutcome{text: builder.String(), err: ctx.Err()}
 				} else {
 					out <- streamOutcome{text: builder.String(), err: context.Canceled}
@@ -434,6 +469,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 				if !ok {
 					metaCh = nil
 					if currentSub == nil {
+						fmt.Fprintf(os.Stderr, "[STREAM] Metadata channel closed, no active stream\n")
 						out <- streamOutcome{text: builder.String()}
 						return
 					}
@@ -447,19 +483,27 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 					continue
 				}
 				if currentSub != nil {
+					fmt.Fprintf(os.Stderr, "[STREAM] Closing previous stream: %s\n", currentStream)
 					_ = currentSub.Close()
 					currentCh = nil
 					currentSub = nil
 				}
-				sub := rdb.Subscribe(ctx, "stream:"+nextStream)
+				
+				streamChannel := "stream:" + nextStream
+				fmt.Fprintf(os.Stderr, "[STREAM] Subscribing to %s\n", streamChannel)
+				
+				sub := rdb.Subscribe(ctx, streamChannel)
 				if _, err := sub.Receive(ctx); err != nil {
+					fmt.Fprintf(os.Stderr, "[STREAM] Subscription failed: %v\n", err)
 					out <- streamOutcome{text: builder.String(), err: err}
 					_ = sub.Close()
 					return
 				}
+				fmt.Fprintf(os.Stderr, "[STREAM] ✓ Subscribed, waiting for tokens...\n")
 				currentSub = sub
 				currentCh = sub.Channel()
 				currentStream = nextStream
+				tokenCount = 0
 				if builder.Len() > 0 {
 					fmt.Println()
 				}
@@ -480,8 +524,16 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 				if payload == "" {
 					continue
 				}
+				tokenCount++
 				builder.WriteString(payload)
 				fmt.Print(payload)
+				
+				// Log first token and periodic updates
+				if tokenCount == 1 {
+					fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received\n")
+				} else if tokenCount%50 == 0 {
+					fmt.Fprintf(os.Stderr, "[STREAM] Received %d tokens (%d chars)\n", tokenCount, builder.Len())
+				}
 			}
 		}
 	}()

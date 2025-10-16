@@ -37,6 +37,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -131,6 +132,25 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, int32, error) {
 	defer C.free(unsafe.Pointer(cPath))
 
 	mparams := C.llama_model_default_params()
+	
+	// CRITICAL FIX: GPU offloading configuration
+	// Without this, llama.cpp defaults to CPU-only (0 GPU layers)
+	// Set to -1 to offload all layers to GPU (Vulkan/OpenCL/Metal)
+	// Requires llama.cpp built with GGML_VULKAN=ON or GGML_OPENCL=ON
+	if v := viper.GetString("LLAMA_N_GPU_LAYERS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			mparams.n_gpu_layers = C.int32_t(n)
+			log.Printf("[LLAMA_CONFIG] GPU layers: %d (-1 = all layers)", n)
+		}
+	} else {
+		// Default: offload all layers to GPU for maximum performance
+		mparams.n_gpu_layers = -1
+		log.Printf("[LLAMA_CONFIG] GPU layers: -1 (all layers, default)")
+	}
+	
+	// Primary GPU device (0 = first GPU)
+	mparams.main_gpu = 0
+	
 	model := C.llama_model_load_from_file(cPath, mparams)
 	if model == nil {
 		return nil, 0, fmt.Errorf("llama_model_load_from_file failed for %s", path)
@@ -149,6 +169,42 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, int32, error) {
 		}
 	}
 	cparams.n_batch = C.uint32_t(nBatch)
+	
+	// CRITICAL FIX: Multi-threading configuration
+	// Without this, llama.cpp defaults to 1 thread (single-core inference!)
+	// This is the #1 cause of slow performance on multi-core systems
+	nThreads := runtime.NumCPU() // Default: use all available CPU cores
+	if v := viper.GetString("WORKER_THREADS"); v != "" && v != "0" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			nThreads = n
+		}
+	}
+	cparams.n_threads = C.int32_t(nThreads)
+	cparams.n_threads_batch = C.int32_t(nThreads) // Use same thread count for batch processing
+	log.Printf("[LLAMA_CONFIG] Threads: %d (generation) %d (batch)", nThreads, nThreads)
+	
+	// Flash Attention: 2× speedup for prompt processing (reduces O(n²) to O(n log n))
+	// Enable by default for modern models, disable with LLAMA_FLASH_ATTN=0
+	// NOTE: flash_attn field may not be available in older llama.cpp versions
+	// Uncomment when using llama.cpp with Flash Attention support
+	/*
+	flashAttn := true
+	if v := viper.GetString("LLAMA_FLASH_ATTN"); v == "0" || v == "false" {
+		flashAttn = false
+	}
+	cparams.flash_attn = C.bool(flashAttn)
+	log.Printf("[LLAMA_CONFIG] Flash Attention: %v", flashAttn)
+	*/
+	
+	// Optional: RoPE frequency scaling (for context extension)
+	if v := viper.GetFloat64("LLAMA_ROPE_FREQ_BASE"); v > 0 {
+		cparams.rope_freq_base = C.float(v)
+		log.Printf("[LLAMA_CONFIG] RoPE freq base: %.1f", v)
+	}
+	if v := viper.GetFloat64("LLAMA_ROPE_FREQ_SCALE"); v > 0 {
+		cparams.rope_freq_scale = C.float(v)
+		log.Printf("[LLAMA_CONFIG] RoPE freq scale: %.2f", v)
+	}
 
 	ctx := C.llama_init_from_model(model, cparams)
 	if ctx == nil {
