@@ -2,6 +2,60 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package workerregistry provides worker registration and health monitoring for Fluxibri Core.
+//
+// This package manages the distributed worker registry that tracks active workers,
+// their capabilities, and current workload. It provides Redis-based registration
+// with automatic TTL expiration, active job counting, and health monitoring
+// for the Fluxibri distributed inference system.
+//
+// # Key Features
+//
+//   - Worker Registration: Redis-based worker registration with TTL expiration
+//   - Active Job Tracking: Atomic increment/decrement of active job counts
+//   - Health Monitoring: Worker status tracking and heartbeat management
+//   - Load Balancing: Worker selection based on current workload and capabilities
+//   - Automatic Cleanup: TTL-based cleanup of stale worker registrations
+//
+// # Worker Information
+//
+// Each registered worker tracks:
+//   - ModelClass: Type of models the worker can handle
+//   - Addr: Network address for job distribution
+//   - Status: Current operational status (idle, busy, error)
+//   - ActiveJobs: Current number of jobs being processed
+//   - LastUpdate: Timestamp of last heartbeat or status update
+//   - Tier: Worker capability tier (micro, small, big, voice)
+//   - Models: Specific model names the worker supports
+//   - Backends: Supported inference backends (llama.cpp, vLLM, etc.)
+//   - WarmCache: Whether the worker has pre-loaded models
+//
+// # Usage
+//
+//	// Register a new worker
+//	err := workerregistry.Register(ctx, rdb, "worker-001", workerregistry.Worker{
+//	    ModelClass: "llama",
+//	    Addr:       "192.168.1.100:8080",
+//	    Tier:       "small",
+//	    Models:     []string{"llama-7b", "llama-13b"},
+//	}, time.Hour)
+//
+//	// Update active job count
+//	err := workerregistry.IncActiveJobs(ctx, rdb, "worker-001")
+//
+//	// Get worker information
+//	worker, err := workerregistry.Info(ctx, rdb, "worker-001")
+//
+//	// Get all active worker IDs
+//	ids, err := workerregistry.ActiveIDs(ctx, rdb)
+//
+// # Performance
+//
+// All operations use Redis pipelines and Lua scripts for atomicity:
+//   - Active job counts are atomically incremented/decremented
+//   - Worker registration uses single Redis operations
+//   - Batch operations minimize network round-trips
+//   - TTL expiration provides automatic cleanup of stale workers
 package workerregistry
 
 import (

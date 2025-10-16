@@ -2157,7 +2157,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 			notice += " queue:" + targetQueue
 		}
 		fmt.Fprintln(os.Stderr, notice)
-		hud := newStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
+		hud := commands.NewStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
 		sub := rdb.Subscribe(ctx, "status:"+jobID)
 		if _, err := sub.Receive(ctx); err != nil {
 			fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
@@ -2175,11 +2175,11 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 					_ = sub.Close()
 					return
 				}
-				ev, err := decodeStatusPayload(strings.TrimSpace(msg.Payload))
+				ev, err := commands.DecodeStatusPayload(strings.TrimSpace(msg.Payload))
 				if err != nil {
 					continue
 				}
-				if !hud.handleEvent(ev) {
+				if !hud.HandleEvent(ev) {
 					_ = sub.Close()
 					return
 				}
@@ -3508,6 +3508,7 @@ func RunE() error {
 
 	// monitor opens the service health TUI
 	rootCmd.AddCommand(commands.NewMonitorCommand(runMonitorTUI))
+	rootCmd.AddCommand(commands.NewStatusCommand())
 
 	rootCmd.AddCommand(commands.NewNodesCommand(commands.NodesDeps{}))
 
@@ -3733,7 +3734,7 @@ func RunE() error {
 					if jobID != "" && !quiet {
 						fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
 					}
-					if cancelWatch, werr := startStatusPrinter(jobID, quiet); werr != nil {
+					if cancelWatch, werr := commands.StartStatusPrinter(jobID, quiet); werr != nil {
 						if !quiet {
 							fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
 						}
@@ -3779,59 +3780,6 @@ func RunE() error {
 	promptCmd.Flags().BoolVar(&translateQuery, "translate", translateQuery, "translate query before retrieval")
 	promptCmd.Flags().DurationVar(&timeout, "timeout", config.ClientTimeout(), "request timeout")
 	rootCmd.AddCommand(promptCmd)
-
-	// status: subscribe to Redis status:<job_id> pub/sub and print compact updates
-	var statusCmd = &cobra.Command{
-		Use:   "status <job_id>",
-		Short: "Watch job status via Redis Pub/Sub",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			jobID := strings.TrimSpace(args[0])
-			if jobID == "" {
-				return fmt.Errorf("job_id required")
-			}
-			if err := config.LoadAll(); err != nil {
-				return err
-			}
-			rdb := redis.NewClient(&redis.Options{
-				Addr:        config.RedisAddr(),
-				Password:    config.RedisPassword(),
-				PoolSize:    config.RedisPoolSize(),
-				PoolTimeout: config.RedisPoolTimeout(),
-			})
-			defer rdb.Close()
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			initCtx, initCancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
-			if hash, err := rdb.HGetAll(initCtx, "job_status:"+jobID).Result(); err == nil && len(hash) > 0 {
-				if line := formatStatusHash(hash); line != "" {
-					fmt.Println(line)
-				}
-			}
-			initCancel()
-			sub := rdb.Subscribe(ctx, "status:"+jobID)
-			defer sub.Close()
-			// Confirm subscription before reading the channel
-			if _, err := sub.Receive(ctx); err != nil {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "Subscribed to status:%s\n", jobID)
-			ch := sub.Channel()
-			for msg := range ch {
-				line := strings.TrimSpace(msg.Payload)
-				ev, err := decodeStatusPayload(line)
-				if err != nil {
-					if line != "" {
-						fmt.Println(line)
-					}
-					continue
-				}
-				fmt.Println(formatStatusEvent(ev))
-			}
-			return nil
-		},
-	}
-	rootCmd.AddCommand(statusCmd)
 
 	var registry string
 	var checkHeader bool

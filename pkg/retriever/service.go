@@ -2,6 +2,69 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package retriever provides document retrieval services for Fluxibri Core.
+//
+// This package implements high-performance document retrieval from multiple
+// storage backends including RediSearch, Warp-Core, and Memvid. It provides
+// a unified gRPC interface for document search with automatic fallback,
+// health monitoring, and performance metrics collection.
+//
+// # Backend Support
+//
+// The retriever supports multiple document storage backends:
+//   - RediSearch: Redis-based full-text search with vector similarity
+//   - Warp-Core: High-performance vector indexing with SIMD optimizations
+//   - Memvid: Video-based document storage with temporal search
+//   - Qdrant: External vector database integration (planned)
+//
+// # Key Features
+//
+//   - Multi-Backend Fallback: Automatic failover between storage backends
+//   - Health Monitoring: Continuous monitoring of backend availability
+//   - Performance Metrics: Detailed latency and success rate tracking
+//   - Energy Hints: Power consumption tracking for energy-aware scheduling
+//   - Metadata Extraction: Rich document metadata and source information
+//   - Context Propagation: Warp hints and query optimization metadata
+//
+// # Retrieval Pipeline
+//
+// The retrieval process follows this pipeline:
+//  1. Query preprocessing and normalization
+//  2. Backend selection and health checking
+//  3. Parallel search across available backends
+//  4. Result aggregation and deduplication
+//  5. Metadata enrichment and source attribution
+//  6. Energy consumption tracking and optimization
+//
+// # Configuration
+//
+// Backend selection is controlled by CTX_STORE environment variable:
+//   - "warp": Warp-Core (default, with fallbacks to memvid and redis)
+//   - "memvid": Memvid (with redis fallback)
+//   - "redis": Redis only (legacy mode)
+//   - "redis_only": Redis only (explicit)
+//
+// # Usage
+//
+//	// Create retriever service with automatic backend selection
+//	svc := retriever.NewService()
+//
+//	// Retrieve documents with energy tracking
+//	response, err := svc.Retrieve(ctx, &pb.RetrievalRequest{
+//	    QueryText: "machine learning algorithms",
+//	    TopK: 10,
+//	})
+//
+//	// Access results with metadata
+//	for _, doc := range response.Results {
+//	    fmt.Printf("Document: %s\n", doc.Content)
+//	    fmt.Printf("Source: %s\n", doc.Metadata)
+//	}
+//
+//	// Check energy consumption
+//	if response.Energy != nil {
+//	    fmt.Printf("Energy: %f joules\n", response.Energy.Joules)
+//	}
 package retriever
 
 import (

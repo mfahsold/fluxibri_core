@@ -2,6 +2,57 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package config provides type definitions and structured configuration for Fluxibri Core.
+//
+// This package defines all configuration structures used throughout the application,
+// providing type-safe access to configuration values with validation and environment
+// variable mapping. The types ensure compile-time safety and clear contracts for
+// configuration management.
+//
+// # Configuration Structure
+//
+// The main configuration is organized hierarchically:
+//   - FluxibriConfig: Root configuration containing all subsystems
+//   - CoreConfig: Basic application settings (environment, logging, etc.)
+//   - RedisConfig: Redis connection and pooling configuration
+//   - WorkerConfig: Worker tier definitions and job queue settings
+//   - ModelConfig: Model paths, repositories, and LLM settings
+//   - WebResearchConfig: Web search and research pipeline settings
+//   - FeatureConfig: Feature flags and experimental options
+//
+// # Type Safety
+//
+// All configuration types include:
+//   - Struct tags for environment variable mapping (env)
+//   - Struct tags for YAML/JSON serialization (yaml, json)
+//   - Validation tags for required fields and constraints (validate)
+//   - Default values for optional fields (env-default)
+//
+// # Usage Example
+//
+//	// Load structured configuration with validation
+//	cfg, err := config.LoadStructured()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	// Access typed configuration
+//	redisConfig := cfg.Redis
+//	workerConfig := cfg.Workers
+//
+//	// Type-safe timeout access
+//	timeout := workerConfig.GetTimeout("big")
+//
+// # Validation
+//
+// Configuration validation ensures:
+//   - Required fields are present
+//   - Port numbers are in valid range (1-65535)
+//   - Time durations are parseable
+//   - Enum values are from allowed set
+//   - Numeric constraints are met
+//
+// Validation errors include helpful messages and suggestions for fixing issues.
 package config
 
 import (

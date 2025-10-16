@@ -29,6 +29,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -335,7 +336,17 @@ func RunE() error {
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
 	interval := envDuration("REDIS_HEALTH_INTERVAL_SEC", 10*time.Second)
-	cancelHealth := startHealthWatch(healthSrv, srv, interval)
+	cancelHealth := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), interval)
+
+	// Start Prometheus metrics HTTP server
+	metricsPort := config.GetStringWithFallback("METRICS_PORT", "9090")
+	go func() {
+		logging.Logger.Sugar().Infof("Starting Prometheus metrics server on :%s", metricsPort)
+		if err := metrics.ServeMetrics(metricsPort); err != nil {
+			logging.Logger.Sugar().Errorf("Metrics server failed: %v", err)
+		}
+	}()
+
 	logging.Logger.Sugar().Infof("gRPC server listening on %s", lis.Addr())
 
 	go func() {
@@ -428,7 +439,7 @@ func runServiceRegistryHeartbeat(ctx context.Context, reg *discovery.RedisRegist
 	}
 }
 
-func startHealthWatch(h *health.Server, srv *orchestratorpkg.Server, interval time.Duration) context.CancelFunc {
+func startHealthWatch(h *health.Server, rdb *redis.Client, registry noderegistry.Registry, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	services := []string{
@@ -450,26 +461,33 @@ func startHealthWatch(h *health.Server, srv *orchestratorpkg.Server, interval ti
 	setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
 
 	check := func() {
-		if srv == nil {
+		// Simple health check: verify Redis connectivity and node registry
+		if rdb == nil {
 			setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
-			logging.Logger.Sugar().Error("healthcheck: orchestrator server not initialised")
+			logging.Logger.Sugar().Error("healthcheck: redis client not initialised")
 			return
 		}
 
-		depCtx, cancelDeps := context.WithTimeout(ctx, 2*time.Second)
-		healthy, statuses := srv.AllDependenciesHealthy(depCtx)
-		cancelDeps()
-		if healthy {
-			setStatus(healthpb.HealthCheckResponse_SERVING)
+		// Test Redis connectivity
+		pingCtx, pingCancel := context.WithTimeout(ctx, 2*time.Second)
+		err := rdb.Ping(pingCtx).Err()
+		pingCancel()
+
+		if err != nil {
+			setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
+			logging.Logger.Sugar().Warnw("healthcheck: redis ping failed", "error", err)
 			return
 		}
-		setStatus(healthpb.HealthCheckResponse_NOT_SERVING)
-		for _, st := range statuses {
-			if st.Healthy {
-				continue
+
+		// Check if registry has any nodes (basic functionality test)
+		if registry != nil {
+			nodes := registry.List()
+			if len(nodes) == 0 {
+				logging.Logger.Sugar().Debug("healthcheck: no nodes registered yet")
 			}
-			logging.Logger.Sugar().Warnw("dependency unhealthy", "dependency", st.Name, "detail", st.Detail)
 		}
+
+		setStatus(healthpb.HealthCheckResponse_SERVING)
 	}
 
 	check()

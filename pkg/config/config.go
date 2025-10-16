@@ -2,6 +2,55 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package config provides centralized configuration management for Fluxibri Core.
+//
+// This package handles loading, validation, and access to all application configuration
+// from multiple sources including environment variables, .env files, and config files.
+// It provides type-safe configuration structures and validation to ensure proper
+// application startup and runtime behavior.
+//
+// # Configuration Sources
+//
+// Configuration is loaded in the following order of precedence:
+//  1. Environment variables (highest priority)
+//  2. .env files (if present)
+//  3. config.toml file (if present)
+//  4. Default values (lowest priority)
+//
+// # Key Components
+//
+//   - Load(): Main configuration loader with environment variable support
+//   - LoadStructured(): Type-safe configuration loading with validation
+//   - FluxibriConfig: Complete application configuration structure
+//   - Validation functions: Configuration validation and error reporting
+//   - Helper functions: Type-safe accessors for common configuration values
+//
+// # Usage
+//
+// Basic usage for loading configuration:
+//
+//	config.Load()
+//	addr := config.RedisAddr()
+//	timeout := config.JobTimeout()
+//
+// Structured configuration with validation:
+//
+//	cfg, err := config.LoadStructured()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	redisConfig := cfg.Redis
+//
+// # Environment Variables
+//
+// The package supports extensive environment variable configuration.
+// See individual function documentation for supported variables.
+//
+// # Validation
+//
+// Configuration validation ensures all required fields are present and
+// have valid values. Validation errors provide helpful messages and
+// suggestions for fixing configuration issues.
 package config
 
 import (
@@ -24,7 +73,24 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// LoadStructured loads configuration into structured types with validation
+// LoadStructured loads configuration into structured types with validation.
+//
+// This function loads all configuration sources (environment variables, .env files,
+// config.toml) and unmarshals them into a strongly-typed FluxibriConfig structure.
+// It performs comprehensive validation to ensure all required fields are present
+// and have valid values.
+//
+// Returns:
+//   - *FluxibriConfig: Complete validated configuration structure
+//   - error: Validation errors with detailed messages and suggestions
+//
+// Example:
+//
+//	cfg, err := config.LoadStructured()
+//	if err != nil {
+//	    log.Fatal("Configuration error:", err)
+//	}
+//	fmt.Printf("Redis host: %s\n", cfg.Redis.Host)
 func LoadStructured() (*FluxibriConfig, error) {
 	Load()
 	ensureStructuredDefaults()

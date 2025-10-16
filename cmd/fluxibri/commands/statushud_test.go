@@ -1,4 +1,4 @@
-package main
+package commands
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestStatusHUDContextSummaryIncludesFallback(t *testing.T) {
-	h := &statusHUD{
+	h := &StatusHUD{
 		contextReady:        true,
 		contextDocCount:     3,
 		retrievedDocCount:   2,

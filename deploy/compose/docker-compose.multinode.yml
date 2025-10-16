@@ -1,0 +1,367 @@
+# Multi-Node Deployment Configuration for Fluxibri
+# Purpose: High-availability setup with load-balanced orchestrator instances
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.multinode.yml up
+#
+# Architecture:
+#   HAProxy (9000, 8100) → orchestrator-1, orchestrator-2 (9000)
+#                        → api-server-1, api-server-2 (8100)
+#   All services connect to shared Redis (6379)
+#
+# Research Foundation:
+# - Docker Compose Override: https://docs.docker.com/compose/multiple-compose-files/
+# - Service Discovery: pkg/discovery/redis_registry.go (existing)
+# - Load Balancing: HAProxy gRPC support (HTTP/2)
+
+name: fluxibri
+
+x-service-defaults: &fluxibri-service
+  env_file:
+    - ../../.env
+    - ../../.env.local
+  restart: unless-stopped
+  networks:
+    - fluxibri_net
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-container-env: &container-env
+  REDIS_URL: "redis://redis:6379/0"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  # Service discovery configuration
+  SERVICE_REGISTRY_ENABLED: "1"
+  SERVICE_REGISTRY_TTL: "30s"
+  SERVICE_REGISTRY_DISCOVER_TIMEOUT: "5s"
+  # Multi-node environment
+  MULTINODE_ENABLED: "1"
+
+services:
+  # ============================================================================
+  # HAProxy Load Balancer
+  # Entry point for all external traffic
+  # ============================================================================
+  haproxy:
+    <<: *fluxibri-service
+    image: ${HAPROXY_IMAGE:-haproxy:3.2-alpine}
+    ports:
+      - "9000:9000"  # Orchestrator gRPC (load balanced)
+      - "8100:8100"  # API HTTP (load balanced)
+      - "8404:8404"  # HAProxy stats dashboard
+    volumes:
+      - ../haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ../../certs:/app/certs:ro
+    depends_on:
+      orchestrator-1:
+        condition: service_started
+      orchestrator-2:
+        condition: service_started
+      api-server-1:
+        condition: service_started
+      api-server-2:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - fluxibri_net
+
+  # ============================================================================
+  # Orchestrator Instances (2 replicas for HA)
+  # ============================================================================
+  orchestrator-1:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-orchestrator:${TAG}"
+    command: >
+      /usr/local/bin/orchestrator
+        --retriever-cert /app/certs/worker.crt
+        --retriever-key /app/certs/worker.key
+        --retriever-ca /app/certs/ca.crt
+    environment:
+      <<: *container-env
+      # Instance-specific configuration
+      NODE_ID: "orchestrator-1"
+      NODE_IP: "orchestrator-1"
+      ORCHESTRATOR_ADVERTISE_ADDR: "orchestrator-1:9000"
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      TLS_CERT: "/app/certs/worker.crt"
+      TLS_KEY: "/app/certs/worker.key"
+      # Retriever endpoint (shared across instances)
+      RETRIEVER_ADDR: "retriever:9001"
+      # SearxNG endpoint (shared)
+      SEARXNG_ENDPOINT: "http://searxng:8080/search"
+    depends_on:
+      redis:
+        condition: service_healthy
+      retriever:
+        condition: service_started
+      searxng:
+        condition: service_started
+    volumes:
+      - ../../certs:/app/certs:ro
+      - ../../deploy/config:/app/deploy/config:ro
+      - ../../models:/models:ro
+    networks:
+      - fluxibri_net
+
+  orchestrator-2:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-orchestrator:${TAG}"
+    command: >
+      /usr/local/bin/orchestrator
+        --retriever-cert /app/certs/worker.crt
+        --retriever-key /app/certs/worker.key
+        --retriever-ca /app/certs/ca.crt
+    environment:
+      <<: *container-env
+      # Instance-specific configuration
+      NODE_ID: "orchestrator-2"
+      NODE_IP: "orchestrator-2"
+      ORCHESTRATOR_ADVERTISE_ADDR: "orchestrator-2:9000"
+      # TLS certificates (container paths)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      TLS_CERT: "/app/certs/worker.crt"
+      TLS_KEY: "/app/certs/worker.key"
+      # Retriever endpoint (shared across instances)
+      RETRIEVER_ADDR: "retriever:9001"
+      # SearxNG endpoint (shared)
+      SEARXNG_ENDPOINT: "http://searxng:8080/search"
+    depends_on:
+      redis:
+        condition: service_healthy
+      retriever:
+        condition: service_started
+      searxng:
+        condition: service_started
+    volumes:
+      - ../../certs:/app/certs:ro
+      - ../../deploy/config:/app/deploy/config:ro
+      - ../../models:/models:ro
+    networks:
+      - fluxibri_net
+
+  # ============================================================================
+  # API Server Instances (2 replicas for HA)
+  # ============================================================================
+  api-server-1:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-api_server:${TAG}"
+    environment:
+      <<: *container-env
+      # Instance-specific configuration
+      NODE_ID: "api-server-1"
+      # Disable direct TLS (HAProxy terminates)
+      TLS_CERT: ""
+      TLS_KEY: ""
+      # Discovery client will resolve orchestrator via service registry
+      # When SERVICE_REGISTRY_ENABLED=1, api_server uses pkg/discovery client
+      # See cmd/api_server/main.go:102-114 for resolution logic
+      ORCHESTRATOR_ADDR: ""  # Empty = use service discovery
+      # Client certificates for orchestrator connection
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      # API port (internal, HAProxy forwards to this)
+      API_PORT: "8100"
+    depends_on:
+      haproxy:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
+
+  api-server-2:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-api_server:${TAG}"
+    environment:
+      <<: *container-env
+      # Instance-specific configuration
+      NODE_ID: "api-server-2"
+      # Disable direct TLS (HAProxy terminates)
+      TLS_CERT: ""
+      TLS_KEY: ""
+      # Discovery client will resolve orchestrator via service registry
+      ORCHESTRATOR_ADDR: ""  # Empty = use service discovery
+      # Client certificates for orchestrator connection
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      # API port (internal, HAProxy forwards to this)
+      API_PORT: "8100"
+    depends_on:
+      haproxy:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+    networks:
+      - fluxibri_net
+
+  # ============================================================================
+  # Shared Infrastructure (single instances, stateful)
+  # ============================================================================
+  redis:
+    <<: *fluxibri-service
+    image: ${REDIS_IMAGE:-redis/redis-stack-server:7.2.0-v9}
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    networks:
+      - fluxibri_net
+
+  retriever:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-retriever:${TAG}"
+    working_dir: /app
+    environment:
+      <<: *container-env
+      CTX_PERSIST_PATH: /app/context_builder/llama_index.json
+      WARP_STORE_PATH: /app/context_builder/llama_index.warp.gob
+      WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
+      GRPC_CERT_FILE: "/app/certs/retriever.crt"
+      GRPC_KEY_FILE: "/app/certs/retriever.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+    ports:
+      - "9001:9001"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+      - ../../context_builder:/app/context_builder:ro
+      - ../../docs:/app/docs:ro
+      - ../../search_index.json:/app/search_index.json:ro
+      - ../../docs_index.json:/app/docs_index.json:ro
+    networks:
+      - fluxibri_net
+
+  searxng:
+    <<: *fluxibri-service
+    image: ${SEARXNG_IMAGE:-searxng/searxng:latest}
+    ports:
+      - "8888:8080"
+    environment:
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://localhost:8888}
+      INSTANCE_NAME: Fluxibri Local Search
+      AUTOCOMPLETE: google
+      SEARXNG_SECRET: fluxibri_development_secret_change_in_production
+    volumes:
+      - searxng_data:/etc/searxng
+      - ../searxng/settings.yml:/etc/searxng/settings.yml:ro
+    networks:
+      - fluxibri_net
+
+  # ============================================================================
+  # Worker Pool (shared across orchestrator instances via Redis registry)
+  # ============================================================================
+  worker_micro:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
+    environment:
+      <<: *container-env
+      NODE_IP: "worker_micro"
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      FLUXIBRI_BACKEND: "llama.cpp"
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
+      MICRO_MODEL_PATH: "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+      - ../../models:/models:ro
+    networks:
+      - fluxibri_net
+
+  worker_small:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
+    environment:
+      <<: *container-env
+      NODE_IP: "worker_small"
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      FLUXIBRI_BACKEND: "llama.cpp"
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
+      SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../certs:/app/certs:ro
+      - ../../models:/models:ro
+    networks:
+      - fluxibri_net
+
+volumes:
+  redis_data:
+  searxng_data:
+
+networks:
+  fluxibri_net:
+    driver: bridge
+
+# ============================================================================
+# Deployment Notes
+# ============================================================================
+# 
+# 1. Start multi-node deployment:
+#    docker compose -f docker-compose.yml -f docker-compose.multinode.yml up
+#
+# 2. Monitor HAProxy stats:
+#    http://localhost:8404/stats
+#
+# 3. Test failover:
+#    docker compose -f docker-compose.multinode.yml stop orchestrator-1
+#    # Traffic should automatically route to orchestrator-2
+#
+# 4. Check service registry:
+#    docker exec -it fluxibri-redis-1 redis-cli
+#    redis> KEYS services:orchestrator:*
+#    redis> HGETALL services:orchestrator:orchestrator-1
+#
+# 5. Scale workers horizontally:
+#    docker compose -f docker-compose.multinode.yml up --scale worker_micro=3
+#
+# Known Issues:
+# - Chat memory requires session affinity (enable cookie in HAProxy)
+# - Redis is single point of failure (use redis-cluster.yml for HA)
+# - No automatic orchestrator registration yet (manual ENV var)
+#
+# Troubleshooting:
+# - Check HAProxy logs: docker logs fluxibri-haproxy-1
+# - Verify orchestrator registration: Redis KEYS services:orchestrator:*
+# - Test direct connection: grpcurl -insecure orchestrator-1:9000 list
+#
+# Performance Tuning:
+# - Adjust HAProxy maxconn in haproxy.cfg
+# - Increase Redis max clients: CONFIG SET maxclients 10000
+# - Enable TCP keepalive for long-lived gRPC connections

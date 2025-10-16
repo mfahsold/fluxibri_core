@@ -2,6 +2,34 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package config provides helper functions for configuration management.
+//
+// This package contains utility functions for type-safe configuration access,
+// validation helpers, and environment variable processing. These helpers
+// complement the main config package by providing convenient accessors
+// and validation utilities.
+//
+// # Key Functions
+//
+//   - GetBoolWithFallback: Type-safe boolean configuration access
+//   - GetIntWithFallback: Type-safe integer configuration access
+//   - GetFloatWithFallback: Type-safe float configuration access
+//   - GetStringWithFallback: Type-safe string configuration access
+//   - ValidateConfiguration: Configuration validation with detailed error reporting
+//   - PrintValidationResult: Human-readable validation error formatting
+//
+// # Usage
+//
+//	// Type-safe configuration access
+//	enabled := config.GetBoolWithFallback("FEATURE_ENABLED", false)
+//	port := config.GetIntWithFallback("SERVER_PORT", 8080)
+//	threshold := config.GetFloatWithFallback("CONFIDENCE_THRESHOLD", 0.8)
+//
+//	// Configuration validation
+//	result := config.ValidateConfiguration(cfg)
+//	if !result.Valid {
+//	    fmt.Println(config.PrintValidationResult(result))
+//	}
 package config
 
 import (

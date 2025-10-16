@@ -2,7 +2,65 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// pkg/llm_service/service.go
+// Package llm_service provides language model backend abstractions and implementations.
+//
+// This package defines the core interfaces and implementations for interacting with
+// various language model backends including llama.cpp, ONNX, vLLM, and llama-server.
+// It provides a unified API for text generation, embedding computation, and activation
+// steering across different inference engines.
+//
+// # Backend Support
+//
+// The package supports multiple LLM backends:
+//   - llama.cpp: Native CGO integration with high-performance CPU/GPU inference
+//   - ONNX: ONNX Runtime for optimized model execution
+//   - vLLM: High-performance HTTP API for large model serving
+//   - llama-server: REST API integration for remote inference
+//   - BitNet: Experimental CPU-first backend (build tag required)
+//
+// # Key Interfaces
+//
+//   - Service: Core interface for text generation and embedding
+//   - SteeringService: Extended interface for activation steering
+//   - SteeringPayload: Abstraction for steering vector storage
+//
+// # Steering Support
+//
+// Advanced backends support activation steering for latent space control:
+//   - Dense vector steering for fine-grained behavioral modification
+//   - Layer-specific activation with configurable gain parameters
+//   - Sparse feature representations for memory-efficient steering
+//   - Real-time steering vector switching during generation
+//
+// # Performance Features
+//
+//   - Streaming generation with token-level callbacks
+//   - Concurrent request handling with connection pooling
+//   - Automatic backend selection based on model requirements
+//   - Metrics collection and performance monitoring
+//   - Graceful fallback between backend implementations
+//
+// # Usage
+//
+//	// Initialize backend from environment
+//	backend, err := llm_service.NewFromEnv(modelPath)
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	// Generate text with streaming
+//	err = backend.Generate(ctx, prompt, options, func(token string) bool {
+//	    fmt.Print(token)
+//	    return true // continue generation
+//	})
+//
+//	// Compute embeddings
+//	embedding, err := backend.Embed("text to embed")
+//
+//	// Apply steering (if supported)
+//	if steerer, ok := backend.(llm_service.SteeringService); ok {
+//	    err = steerer.ApplySteering(steeringConfig)
+//	}
 package llm_service
 
 import (
