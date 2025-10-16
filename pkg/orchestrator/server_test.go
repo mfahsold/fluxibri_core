@@ -29,8 +29,10 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )
@@ -921,4 +923,39 @@ func TestRecordFallbackTelemetryIgnoresEmpty(t *testing.T) {
 	testutil.AssertFalse(t, ok, "no fallback keys for inactive hint")
 	logger.Success("Empty hint telemetry ignored correctly")
 	logger.SectionEnd("Test Execution")
+}
+
+type noopLatentClient struct{}
+
+func (noopLatentClient) Reason(ctx context.Context, in *latentpb.LatentRequest, opts ...grpc.CallOption) (*latentpb.LatentReply, error) {
+	return &latentpb.LatentReply{}, nil
+}
+
+func TestLocalReasonerBoostsLatentDecision(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	t.Cleanup(viper.Reset)
+	viper.Reset()
+	viper.Set("LATENT_REASONING_ENABLE", "1")
+	viper.Set("LATENT_REASONING_MODE", "auto")
+	viper.Set("LATENT_REASONING_MIN_DOCS", "5")
+
+	server := &Server{
+		LatentReasoner: noopLatentClient{},
+		localReasoner:  NewReasoner(128, 32),
+	}
+
+	query := "Explain how and why the plant cell processes low-light energy; analyze, evaluate, compare, contrast strategies, and consider logical evidence."
+	advice, err := server.localReasoner.Advise(query, 0, QueryTypeReasoning)
+	testutil.AssertNoError(t, err, "local reasoner advice should succeed")
+	t.Logf("local reasoner advice: gain=%.2f confidence=%.2f reason=%s",
+		advice.Gain, advice.Confidence, advice.Reason)
+
+	shouldUse, reason := server.shouldUseLatentReasoning(query, 0, QueryTypeReasoning)
+
+	testutil.AssertTrue(t, shouldUse, "local reasoner should enable latent reasoning for high-confidence advice")
+	testutil.AssertTrue(t, strings.Contains(reason, "local-confidence-boost"), "reason string should record local reasoner promotion")
+	logger.Success("Local reasoner confidence boosts latent routing as expected")
 }

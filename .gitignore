@@ -217,6 +217,11 @@ _segments/
 .env
 .env.local
 
+# Deploy/compose generated/duplicate .env files (docker-compose reads from repo root)
+deploy/compose/.env
+deploy/compose/.env.local
+deploy/compose/.env.runtime
+
 # -----------------------------------------------------------------------------
 # 9. Model weights and large artefacts
 # -----------------------------------------------------------------------------

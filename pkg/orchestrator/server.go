@@ -831,7 +831,7 @@ Code:`, preparedQuery)
 	}
 
 	complexity := evaluateQueryComplexity(preparedQuery, len(docs))
-	useLatent, latentReason := s.shouldUseLatentReasoning(preparedQuery, len(docs))
+	useLatent, latentReason := s.shouldUseLatentReasoning(preparedQuery, len(docs), queryType)
 
 	logging.Logger.Sugar().Infow("[PROMPT_COMPLEXITY] Complexity evaluated",
 		"session_id", sessionID,
@@ -932,6 +932,9 @@ Code:`, preparedQuery)
 						LayerEnd:   advice.LayerEnd,
 						Gain:       advice.Gain,
 						Vector:     vec,
+					}
+					if features := s.localReasoner.LastFeatures(); len(features) > 0 {
+						s.localReasoner.TrackFeatureStability(sessionID, features)
 					}
 					// TODO: Re-enable when metrics package updated
 					// steeringMetrics.IncApplied()
@@ -1414,7 +1417,7 @@ func getIntEnv(key string, def int) int {
 }
 
 // shouldUseLatentReasoning determines if latent reasoning should be used for a given query
-func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, string) {
+func (s *Server) shouldUseLatentReasoning(query string, docCount int, queryType QueryType) (bool, string) {
 	if s.LatentReasoner == nil {
 		return false, "latent-reasoner-unavailable"
 	}
@@ -1457,7 +1460,7 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	// 2. High mathematical complexity (score ≥ 0.5) - traditional use case
 	// 3. Complex multi-step queries (reasoning + math) - hybrid reasoning
 	shouldUse := false
-	reason := ""
+	var reasons []string
 
 	// Use the shared math detector's overall score (0.0-1.0)
 	// and operation count for better granularity
@@ -1470,21 +1473,49 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	if mathScore >= 0.3 { // Threshold for "is this math?"
 		shouldUse = true
 		if mathScore >= 0.7 || mathOps >= 5 {
-			reason = "high-math-complexity"
+			reasons = append(reasons, "high-math-complexity")
 		} else {
-			reason = "math-query-latent-capable"
+			reasons = append(reasons, "math-query-latent-capable")
 		}
 	} else if docCount >= docCountThreshold {
 		// PRIORITY 2: Reasoning effort with sufficient context
 		// Lower threshold from ≥3 to ≥1 for broader activation
 		if reasoningScore >= 1 {
 			shouldUse = true
-			reason = "reasoning-preprocessing"
+			reasons = append(reasons, "reasoning-preprocessing")
 			// Latent will produce intermediate reasoning that small model refines
 		} else if mathScore >= 0.2 && docCount >= 3 {
 			// PRIORITY 3: Hybrid with sufficient context (lower math threshold with docs)
 			shouldUse = true
-			reason = "hybrid-reasoning-with-context"
+			reasons = append(reasons, "hybrid-reasoning-with-context")
+		}
+	}
+
+	localConfidence := -1.0
+	localReason := ""
+	if s.localReasoner != nil {
+		if advice, err := s.localReasoner.Advise(query, docCount, queryType); err != nil {
+			logging.Logger.Sugar().Warnw("local reasoner advice failed",
+				"query_preview", truncateString(query, 80),
+				"doc_count", docCount,
+				"error", err,
+			)
+		} else {
+			localConfidence = float64(advice.Confidence)
+			localReason = advice.Reason
+			if strings.TrimSpace(advice.Reason) != "" {
+				reasons = append(reasons, "local-advice:"+advice.Reason)
+			}
+
+			// Confidence-based adjustments (research-backed thresholds from plan)
+			switch {
+			case !shouldUse && advice.Confidence >= 0.6:
+				shouldUse = true
+				reasons = append(reasons, "local-confidence-boost")
+			case shouldUse && advice.Confidence <= 0.2:
+				shouldUse = false
+				reasons = append(reasons, "local-confidence-suppress")
+			}
 		}
 	}
 
@@ -1493,10 +1524,10 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		switch explicitMode {
 		case "always":
 			shouldUse = true
-			reason = "explicit-always-mode"
+			reasons = append(reasons, "explicit-always-mode")
 		case "never":
 			shouldUse = false
-			reason = "explicit-never-mode"
+			reasons = append(reasons, "explicit-never-mode")
 		case "auto":
 			// Use our heuristic logic (already computed above)
 		}
@@ -1511,6 +1542,11 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 	}
 
 	// Changed from Debugw to Infow for critical visibility
+	reason := strings.Join(reasons, "|")
+	if reason == "" {
+		reason = "heuristic-none"
+	}
+
 	logging.Logger.Sugar().Infow("latent reasoning decision",
 		"query", query,
 		"doc_count", docCount,
@@ -1523,6 +1559,9 @@ func (s *Server) shouldUseLatentReasoning(query string, docCount int) (bool, str
 		"math_symbols_matched", mathAnalysis.MatchedSymbols,
 		"math_keywords_matched", mathAnalysis.MatchedKeywords,
 		"reasoning_indicators_matched", reasoningMatched,
+		"query_type", queryType.String(),
+		"local_reasoner_confidence", localConfidence,
+		"local_reasoner_reason", localReason,
 	)
 
 	return shouldUse, reason
