@@ -265,39 +265,13 @@ ensure_model_cache_absolute() {
   fi
 }
 
-# Sync .env.local to deploy/compose directory
-# Docker Compose doesn't follow symlinks for .env files, so we must copy
-# Docker Compose also only reads ".env" by default, not ".env.local"
-sync_env_local_to_compose() {
-  local repo_root env_local compose_env compose_env_local
-  repo_root="$(cd "$(dirname "$BASH_SOURCE")/../.." && pwd)"
-  env_local="$repo_root/.env.local"
-  compose_env="$repo_root/deploy/compose/.env"
-  compose_env_local="$repo_root/deploy/compose/.env.local"
-  
-  if [[ ! -f "$env_local" ]]; then
-    flux_log_warn ".env.local not found in repo root - skipping compose sync"
-    return 0
-  fi
-  
-  # Remove symlink if it exists (Docker Compose ignores symlinks)
-  if [[ -L "$compose_env_local" ]]; then
-    rm -f "$compose_env_local"
-    flux_log_info "Removed symlink at deploy/compose/.env.local"
-  fi
-  
-  # Copy .env.local to both .env and .env.local in deploy/compose/
-  # Docker Compose reads .env by default, but we keep .env.local for manual inspection
-  cp "$env_local" "$compose_env"
-  cp "$env_local" "$compose_env_local"
-  flux_log_info "Synced .env.local to deploy/compose/.env (Docker Compose reads .env by default)"
-}
+
 
 # Run Docker configuration setup
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
-sync_env_local_to_compose
+# sync_env_local_to_compose removed - docker-compose reads from repo root directly
 
 normalize_persist_model_paths() {
   # Persist absolute paths into .env.local when .env contains unexpanded /fluxibri-models prefixed entries

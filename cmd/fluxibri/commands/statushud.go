@@ -51,6 +51,7 @@ type StatusHUD struct {
 	warpFallbackUsed    bool
 	warpFallbackChain   string
 	warpFallbackReasons string
+	echoTokens          bool
 
 	// Cascade tracking
 	cascadeComplexity  string
@@ -118,7 +119,13 @@ func NewStatusHUD(jobID string, interactive bool, w io.Writer) *StatusHUD {
 		writer:      w,
 		workers:     make(map[string]*workerProgress),
 		active:      true,
+		echoTokens:  true,
 	}
+}
+
+// SetTokenEcho toggles whether the HUD should print token payloads directly.
+func (h *StatusHUD) SetTokenEcho(enabled bool) {
+	h.echoTokens = enabled
 }
 
 // HandleEvent processes a status event and updates the HUD display.
@@ -207,8 +214,10 @@ func (h *StatusHUD) HandleEvent(ev *statusEvent) bool {
 		token := stringField(ev.Fields["token"])
 		count, _ := intField(ev.Fields["count"])
 
-		// Print token immediately (real-time streaming)
-		fmt.Fprint(h.writer, token)
+		// Print token immediately (real-time streaming) when enabled
+		if h.echoTokens && token != "" {
+			fmt.Fprint(h.writer, token)
+		}
 
 		// Optional: Show tier prefix on first token
 		if count == 1 && tier != "" {

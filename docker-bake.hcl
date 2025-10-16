@@ -139,7 +139,7 @@ target "worker_small" {
   )
   args = merge(
     {
-      ENABLE_GPU             = "false"
+      ENABLE_GPU             = "true"
       EXTRA_RUNTIME_PACKAGES = ""
     },
     { WORKER_CMD = "worker_small" }
@@ -159,7 +159,7 @@ target "worker_micro" {
   )
   args = merge(
     {
-      ENABLE_GPU             = "false"
+      ENABLE_GPU             = "true"
       EXTRA_RUNTIME_PACKAGES = ""
     },
     { WORKER_CMD = "worker_micro" }

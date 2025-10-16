@@ -379,6 +379,8 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 					}
 					statusCh = statusSub.Channel()
 					hud = NewStatusHUD(jobID, interactive, os.Stderr)
+					hud.SetTokenEcho(false)
+					fmt.Fprintf(os.Stderr, "[HUD] Token echo disabled; dedicated stream will render tokens\n")
 				}
 
 				ann := hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue, AttemptJobID: attemptID}

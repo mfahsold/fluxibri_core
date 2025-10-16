@@ -66,6 +66,7 @@ func ConnectWithRetry(opts *redis.Options, maxRetries int) (*redis.Client, error
 			)
 			return client, nil
 		}
+		_ = client.Close()
 
 		if i < maxRetries-1 { // Don't sleep on last attempt
 			logging.Logger.Sugar().Warnw("Redis connection attempt failed, retrying",
@@ -133,4 +134,15 @@ func GetJobQueues() []string {
 		config.JobQueueBig(),
 		config.JobQueueVoice(),
 	}
+}
+
+// ConnectFromConfig loads Redis options from Viper-backed configuration and attempts
+// to establish a connection using ConnectWithRetry. This provides a single entrypoint
+// for services that rely on the canonical configuration stack.
+func ConnectFromConfig(maxRetries int) (*redis.Client, error) {
+	opts, err := config.RedisOptions()
+	if err != nil {
+		return nil, fmt.Errorf("build redis options: %w", err)
+	}
+	return ConnectWithRetry(opts, maxRetries)
 }

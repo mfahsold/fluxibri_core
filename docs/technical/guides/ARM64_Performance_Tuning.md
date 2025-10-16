@@ -1,7 +1,7 @@
 ---
 title: "ARM64 CPU-Only Performance Tuning Guide"
 summary: "Comprehensive guide for optimizing Fluxibri on ARM64 systems running llama.cpp CGO backend with CPU-only inference"
-updated: 2025-10-16
+updated: 2025-10-18
 ---
 
 # ARM64 CPU-Only Performance Tuning Guide
@@ -273,6 +273,11 @@ export GGML_VULKAN=ON
 ```bash
 vulkaninfo | head -20  # Should show Adreno X1-85
 ```
+
+**Container setup**:
+
+- Worker images now bundle `mesa-vulkan-drivers`; run `./scripts/quickstart.sh --force-build --prebuild-all` after pulling the latest changes so the packages are baked into the images.
+- `docker-compose.yml` exposes `/dev/dri` to every worker and sets `GGML_USE_VULKAN=1` so llama.cpp picks the GPU backend automatically. If `docker compose up` fails with a "no such file or directory" error, confirm the host exports `/dev/dri/renderD*` and that your user belongs to the `video` group.
 
 **Expected improvement**: 2.34 tps → 5-8 tps
 
