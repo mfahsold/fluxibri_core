@@ -16,6 +16,9 @@ message QueryResponse {
   string answer_text = 1;               // final LLM answer
   repeated Document retrieved_docs = 2; // optional return of document context
   string session_id = 3;                // session id associated with this answer
+  int32 total_tokens = 4;               // total tokens generated in the response
+  double tokens_per_second = 5;         // generation speed (tokens/sec)
+  int64 generation_time_ms = 6;         // total generation time in milliseconds
 }
 
 // Structure of a document (context)
