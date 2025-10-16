@@ -70,6 +70,10 @@ if (( have_bin == 0 )); then
   srcdir="$tmpdir/whisper.cpp"
   git clone --depth 1 https://github.com/ggerganov/whisper.cpp "$srcdir" >/dev/null 2>&1 || git clone https://github.com/ggerganov/whisper.cpp "$srcdir"
   # Prefer faster build; rely on make default which builds CLI as 'main'
+  # Ensure CMAKE_BUILD_PARALLEL_LEVEL is unset or has a valid value
+  if [[ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]] || ! [[ "${CMAKE_BUILD_PARALLEL_LEVEL}" =~ ^[0-9]+$ ]] || [[ "$CMAKE_BUILD_PARALLEL_LEVEL" -le 0 ]]; then
+    export CMAKE_BUILD_PARALLEL_LEVEL=$(nproc || echo 2)
+  fi
   make -C "$srcdir" -j"$(nproc || echo 2)"
   for candidate in \
     "$srcdir/build/bin/whisper-cli" \
