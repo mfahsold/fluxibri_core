@@ -1251,8 +1251,8 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	store.tauFloor = float32(storeCfg.TauFloor)
 	store.tauScale = float32(storeCfg.TauScale)
 	store.lastTau = 0.35
-	store.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
-	store.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", true) // Keep legacy env var for now
+	store.tauAlpha = clampTauAlpha(float32(storeCfg.TauAlpha))
+	store.tauAdaptive = storeCfg.TauAdaptive
 	gpuEnabled := envBoolDefault("CUDA_ENABLED", opts.EnableMemvid) || envBoolDefault("VULKAN_ENABLED", false)
 	if accel := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
 		gpuEnabled = true
@@ -1268,7 +1268,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 	if store.clusterAlertTop <= 0 {
 		store.clusterAlertTop = 3
 	}
-	store.signalsTTL = parseEnvDuration("WARP_GPU_SIGNAL_TTL", 5*time.Second)
+	store.signalsTTL = storeCfg.GPUSignalTTL
 	if store.signalsTTL <= 0 {
 		store.signalsTTL = 5 * time.Second
 	}
@@ -3590,8 +3590,10 @@ func Load(path string) (*Store, error) {
 			logging.Logger.Sugar().Warnf("warpstore PQ restore failed: %v", err)
 		}
 	}
-	s.tauAlpha = clampTauAlpha(parseEnvFloat32("WARP_TAU_ALPHA", 0.3))
-	s.tauAdaptive = envBoolDefault("WARP_TAU_ADAPTIVE", s.tauAdaptive)
+	s.tauAlpha = clampTauAlpha(float32(s.cfg.TauAlpha))
+	if viper.IsSet("WARP_TAU_ADAPTIVE") {
+		s.tauAdaptive = s.cfg.TauAdaptive
+	}
 	gpuEnabled := envBoolDefault("CUDA_ENABLED", ds.UseMemvid) || envBoolDefault("VULKAN_ENABLED", false)
 	if accel := strings.ToLower(strings.TrimSpace(viper.GetString("MEMVID_HWACCEL"))); accel == "vulkan" || accel == "cuda" {
 		gpuEnabled = true
@@ -3599,11 +3601,7 @@ func Load(path string) (*Store, error) {
 	s.gpuEnabled = gpuEnabled
 	s.initGPUScratchPool()
 	s.SetEnergyProfile(s.cfg.Energy)
-	ttl := parseEnvDuration("WARP_GPU_SIGNAL_TTL", 5*time.Second)
-	if ttl <= 0 {
-		ttl = 5 * time.Second
-	}
-	s.signalsTTL = ttl
+	s.signalsTTL = s.cfg.GPUSignalTTL
 	s.clusterAlertPct = s.cfg.IVFClusterAlertPct
 	if s.clusterAlertPct <= 0 {
 		s.clusterAlertPct = 0.05

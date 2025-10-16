@@ -2,6 +2,78 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package voicesvc provides voice processing services for Fluxibri Core.
+//
+// This package implements real-time voice processing including speech-to-text
+// transcription, text-to-speech synthesis, and voice activity detection. It
+// supports both streaming and batch processing modes with WebRTC integration
+// for low-latency voice communication in kiosk and embedded applications.
+//
+// # Voice Processing Pipeline
+//
+// The voice service implements a comprehensive audio processing pipeline:
+//  1. Audio Reception: WebRTC or file-based audio input
+//  2. Voice Activity Detection: Real-time speech/silence detection
+//  3. Audio Normalization: Format conversion and quality optimization
+//  4. Speech Recognition: Whisper-based transcription with language detection
+//  5. Text Processing: Integration with main LLM pipeline
+//  6. Speech Synthesis: Text-to-speech with voice cloning support
+//
+// # Key Features
+//
+//   - Real-time Streaming: Sub-1.5s latency for live voice interaction
+//   - Multi-format Support: WAV, MP3, WebM, and raw PCM audio
+//   - Language Detection: Automatic language identification
+//   - Voice Activity Detection: Energy and Silero VAD algorithms
+//   - WebRTC Integration: Native WebRTC support for web applications
+//   - Wake Word Detection: Hotword detection for voice activation
+//   - Multi-language Support: 50+ languages with automatic detection
+//
+// # Performance Characteristics
+//
+//   - Transcription Latency: <1.5s for real-time conversation
+//   - VAD Accuracy: 95%+ accuracy with configurable sensitivity
+//   - Memory Usage: Streaming processing with bounded memory
+//   - CPU Usage: Optimized for embedded and edge deployment
+//   - Network Efficiency: Compressed audio transmission
+//
+// # Configuration
+//
+// Voice processing is configured via environment variables:
+//   - VOICE_WEBRTC_ENABLED: Enable WebRTC voice communication
+//   - VOICE_MODEL_PATH: Path to Whisper model for transcription
+//   - VOICE_VAD_MODEL: Voice activity detection model path
+//   - VOICE_SAMPLE_RATE: Audio sample rate (default 16kHz)
+//   - VOICE_LANGUAGE: Default language for transcription
+//
+// # Usage
+//
+//	// Create voice service
+//	svc := voicesvc.NewServer()
+//
+//	// Transcribe audio file
+//	response, err := svc.TranscribeAudio(ctx, &voicepb.TranscribeAudioRequest{
+//	    Audio: audioBlob,
+//	    LanguageHint: "en",
+//	})
+//
+//	// Stream real-time transcription
+//	stream, err := svc.TranscribeStream(ctx)
+//	for {
+//	    chunk, err := stream.Recv()
+//	    if err != nil {
+//	        break
+//	    }
+//	    // Process audio chunk
+//	}
+//
+// # Integration
+//
+// The voice service integrates with:
+//   - WebRTC for real-time communication
+//   - Main orchestrator for query processing
+//   - Audio processing pipeline for format conversion
+//   - Metrics collection for performance monitoring
 package voicesvc
 
 import (

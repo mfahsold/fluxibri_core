@@ -152,6 +152,7 @@ type Reasoner struct {
 	// Runtime state
 	currentAdvice *LatentAdvice
 	isEnabled     bool
+	lastFeatures  map[string]float32
 
 	// Temporal tracking (for session-level stability)
 	sessionFeatures map[string]*FeatureHistory // sessionID -> feature history
@@ -265,6 +266,7 @@ func (r *Reasoner) Advise(queryText string, topK int, queryType QueryType) (Late
 
 	// Analyze query characteristics
 	features := r.featurize(queryText, topK)
+	r.lastFeatures = copyFeatureMap(features)
 	advice := r.generateAdvice(queryText, topK, features)
 	advice.Reason = advice.Reason + "_" + queryType.String()
 
@@ -284,6 +286,14 @@ func (r *Reasoner) Advise(queryText string, topK int, queryType QueryType) (Late
 	)
 
 	return advice, nil
+}
+
+// LastFeatures returns a copy of the most recent feature vector used for advice.
+func (r *Reasoner) LastFeatures() map[string]float32 {
+	if r == nil || r.lastFeatures == nil {
+		return nil
+	}
+	return copyFeatureMap(r.lastFeatures)
 }
 
 // TrackFeatureStability tracks features for temporal stability analysis
@@ -337,6 +347,17 @@ func (r *Reasoner) GetSessionStability(sessionID string) map[string]float64 {
 // ClearSessionHistory clears feature history for a session
 func (r *Reasoner) ClearSessionHistory(sessionID string) {
 	delete(r.sessionFeatures, sessionID)
+}
+
+func copyFeatureMap(src map[string]float32) map[string]float32 {
+	if src == nil {
+		return nil
+	}
+	dest := make(map[string]float32, len(src))
+	for k, v := range src {
+		dest[k] = v
+	}
+	return dest
 }
 
 // featurize extracts features from the request context for reasoning decisions

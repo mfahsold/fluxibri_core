@@ -7,6 +7,7 @@ package warpstore
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
@@ -25,6 +26,9 @@ func TestDefaultConfig(t *testing.T) {
 	logger.SectionStart("Validate Default Values")
 	testutil.AssertEqual(t, 5, cfg.CandidateMultiplier, "CandidateMultiplier should default to 5")
 	testutil.AssertEqual(t, 0.12, cfg.TauFloor, "TauFloor should default to 0.12")
+	testutil.AssertEqual(t, 1.5, cfg.TauScale, "TauScale should default to 1.5")
+	testutil.AssertEqual(t, 0.3, cfg.TauAlpha, "TauAlpha should default to 0.3")
+	testutil.AssertTrue(t, cfg.TauAdaptive, "TauAdaptive should default to true")
 	testutil.AssertEqual(t, 10000, cfg.CbCrCacheSize, "CbCrCacheSize should default to 10000")
 	testutil.AssertEqual(t, "INFO", cfg.LogLevel, "LogLevel should default to INFO")
 	testutil.AssertEqual(t, defaultYIndexMaxError, cfg.YIndexMaxErr, "YIndexMaxErr should match default")
@@ -36,6 +40,7 @@ func TestDefaultConfig(t *testing.T) {
 	testutil.AssertEqual(t, 100000, cfg.PQAutoThreshold, "PQAutoThreshold should default to 100000")
 	testutil.AssertEqual(t, "", cfg.QuantizeMode, "QuantizeMode should default to empty (auto)")
 	testutil.AssertTrue(t, math.Abs(cfg.ANNRecallTarget-0.95) < 1e-6, "ANNRecallTarget should default to 0.95")
+	testutil.AssertEqual(t, 5*time.Second, cfg.GPUSignalTTL, "GPUSignalTTL should default to 5s")
 	logger.Success("All default configuration values validated")
 	logger.SectionEnd("Validate Default Values")
 }
@@ -63,6 +68,9 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	testutil.AssertEqual(t, 0, cfg.GPUScratchPerOpMB, "GPUScratchPerOpMB should default to 0")
 	testutil.AssertEqual(t, 0.05, cfg.IVFClusterAlertPct, "IVFClusterAlertPct should default to 0.05")
 	testutil.AssertEqual(t, 3, cfg.IVFClusterAlertTop, "IVFClusterAlertTop should default to 3")
+	testutil.AssertEqual(t, 0.3, cfg.TauAlpha, "TauAlpha should default to 0.3")
+	testutil.AssertTrue(t, cfg.TauAdaptive, "TauAdaptive should default to true")
+	testutil.AssertEqual(t, 5*time.Second, cfg.GPUSignalTTL, "GPUSignalTTL should default to 5s")
 	testutil.AssertEqual(t, "disabled", cfg.GraphFrontendMode, "GraphFrontendMode should default to disabled")
 	testutil.AssertEqual(t, 16, cfg.GraphHNSWM, "GraphHNSWM should default to 16")
 	testutil.AssertEqual(t, 200, cfg.GraphHNSWEfConstruction, "GraphHNSWEfConstruction should default to 200")
@@ -90,6 +98,8 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_TAU_FLOOR", "0.20")
 	viper.Set("WARP_CBCR_CACHE_SIZE", "50000")
 	viper.Set("WARP_LOG_LEVEL", "DEBUG")
+	viper.Set("WARP_TAU_ALPHA", "0.45")
+	viper.Set("WARP_TAU_ADAPTIVE", "0")
 	viper.Set("WARP_MEMVID_CRF", "18")
 	viper.Set("WARP_MEMVID_PRESET", "fast")
 	viper.Set("WARP_REFINER_MODE", "hybrid")
@@ -114,6 +124,7 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	viper.Set("WARP_PQ_K", "512")
 	viper.Set("WARP_PQ_OPQ", true)
 	viper.Set("WARP_ANN_RECALL_TARGET", "0.97")
+	viper.Set("WARP_GPU_SIGNAL_TTL", "7s")
 	logger.Success("Environment variables set for testing overrides")
 	logger.SectionEnd("Setup Environment Overrides")
 
@@ -132,6 +143,8 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"TauFloor", cfg.TauFloor, 0.20},
 		{"CbCrCacheSize", cfg.CbCrCacheSize, 50000},
 		{"LogLevel", cfg.LogLevel, "DEBUG"},
+		{"TauAlpha", cfg.TauAlpha, 0.45},
+		{"TauAdaptive", cfg.TauAdaptive, false},
 		{"MemvidCRF", cfg.MemvidCRF, 18},
 		{"MemvidPreset", cfg.MemvidPreset, "fast"},
 		{"RefinerMode", cfg.RefinerMode, "hybrid"},
@@ -156,6 +169,7 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 		{"PQCentroids", cfg.PQCentroids, 512},
 		{"PQUseRotation", cfg.PQUseRotation, true},
 		{"ANNRecallTarget", cfg.ANNRecallTarget, 0.97},
+		{"GPUSignalTTL", cfg.GPUSignalTTL, 7 * time.Second},
 	}
 
 	for _, tt := range tests {
@@ -200,6 +214,14 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 			envValue: "hyperspeed",
 			checkFunc: func(cfg *Config) bool {
 				return cfg.MemvidPreset == "medium" // Should fallback
+			},
+		},
+		{
+			name:     "Invalid GPUSignalTTL",
+			envKey:   "WARP_GPU_SIGNAL_TTL",
+			envValue: "invalid",
+			checkFunc: func(cfg *Config) bool {
+				return cfg.GPUSignalTTL == 5*time.Second
 			},
 		},
 		{

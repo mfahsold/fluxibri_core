@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/viper"
 
@@ -349,7 +350,10 @@ func TestConfigTuningOverridesDefaults(t *testing.T) {
 	viper.Set("WARP_CANDIDATE_MULTIPLIER", "9")
 	viper.Set("WARP_TAU_FLOOR", "0.25")
 	viper.Set("WARP_TAU_SCALE", "1.8")
+	viper.Set("WARP_TAU_ALPHA", "0.45")
+	viper.Set("WARP_TAU_ADAPTIVE", "false")
 	viper.Set("WARP_LOG_LEVEL", "debug")
+	viper.Set("WARP_GPU_SIGNAL_TTL", "9s")
 
 	embeds := [][]float32{{1, 1, 1}, {2, 2, 2}, {3, 3, 3}}
 	dir := t.TempDir()
@@ -373,6 +377,15 @@ func TestConfigTuningOverridesDefaults(t *testing.T) {
 	}
 	if store.cfg.LogLevel != "DEBUG" {
 		t.Fatalf("log level mismatch: got %s want DEBUG", store.cfg.LogLevel)
+	}
+	if diff := math.Abs(float64(store.tauAlpha) - 0.45); diff > 1e-6 {
+		t.Fatalf("tauAlpha mismatch: got %.4f want 0.45 (diff %.6f)", store.tauAlpha, diff)
+	}
+	if store.tauAdaptive {
+		t.Fatalf("expected tauAdaptive override to false")
+	}
+	if store.signalsTTL != 9*time.Second {
+		t.Fatalf("signalsTTL mismatch: got %s want 9s", store.signalsTTL)
 	}
 }
 

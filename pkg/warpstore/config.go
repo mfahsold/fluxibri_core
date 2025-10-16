@@ -11,6 +11,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	cfgutil "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
@@ -29,6 +30,8 @@ type Config struct {
 	CandidateMultiplier int     // WARP_CANDIDATE_MULTIPLIER: Candidates per cluster = k × multiplier (default: 5)
 	TauFloor            float64 // WARP_TAU_FLOOR: Minimum adaptive threshold (default: 0.12)
 	TauScale            float64 // WARP_TAU_SCALE: Threshold scaling factor (default: 1.5)
+	TauAlpha            float64 // WARP_TAU_ALPHA: Exponential smoothing factor for adaptive tau (default: 0.3)
+	TauAdaptive         bool    // WARP_TAU_ADAPTIVE: Enable adaptive tau updates (default: true)
 
 	// Memory management
 	CbCrCacheSize int // WARP_CBCR_CACHE_SIZE: LRU cache capacity for residuals (default: 10000)
@@ -67,14 +70,15 @@ type Config struct {
 	Energy energy.Profile // Derived from ENERGY_MODE (default: balanced)
 
 	// Video decode preferences
-	ForceCPUDecode     bool    // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
-	PreferredGPUDecode string  // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
-	GPUProfile         string  // WARP_GPU_PROFILE: pre-defined GPU profile (e.g. adreno)
-	GPUMaxInFlight     int     // WARP_GPU_MAX_INFLIGHT: maximum concurrent GPU refinements (0 = unlimited, default: 4)
-	GPUScratchMB       int     // WARP_GPU_SCRATCH_MB: total GPU scratch workspace in MB (0 = disabled, default: 1024)
-	GPUScratchPerOpMB  int     // WARP_GPU_SCRATCH_PER_OP_MB: per-operation scratch reservation (0 = auto)
-	IVFClusterAlertPct float64 // WARP_IVF_CLUSTER_ALERT_PCT: fraction threshold for heavy IVF clusters (default: 0.05)
-	IVFClusterAlertTop int     // WARP_IVF_CLUSTER_ALERT_TOP: number of heavy clusters to expose (default: 3)
+	ForceCPUDecode     bool          // WARP_FORCE_CPU_DECODE: force CPU residual decoding (default: false)
+	PreferredGPUDecode string        // WARP_GPU_DECODER: preferred GPU backend (cuda/vulkan)
+	GPUProfile         string        // WARP_GPU_PROFILE: pre-defined GPU profile (e.g. adreno)
+	GPUMaxInFlight     int           // WARP_GPU_MAX_INFLIGHT: maximum concurrent GPU refinements (0 = unlimited, default: 4)
+	GPUScratchMB       int           // WARP_GPU_SCRATCH_MB: total GPU scratch workspace in MB (0 = disabled, default: 1024)
+	GPUScratchPerOpMB  int           // WARP_GPU_SCRATCH_PER_OP_MB: per-operation scratch reservation (0 = auto)
+	IVFClusterAlertPct float64       // WARP_IVF_CLUSTER_ALERT_PCT: fraction threshold for heavy IVF clusters (default: 0.05)
+	IVFClusterAlertTop int           // WARP_IVF_CLUSTER_ALERT_TOP: number of heavy clusters to expose (default: 3)
+	GPUSignalTTL       time.Duration // WARP_GPU_SIGNAL_TTL: TTL for cached GPU signals (default: 5s)
 
 	// ThreeStage multipliers (Phase 5.7.4)
 	ThreeStageM1 float64 // WARP_THREESTAGE_M1: Stage 1→2 candidate multiplier (default: 3.5)
@@ -103,6 +107,8 @@ func DefaultConfig() *Config {
 		CandidateMultiplier:        5,
 		TauFloor:                   0.12,
 		TauScale:                   1.5,
+		TauAlpha:                   0.3,
+		TauAdaptive:                true,
 		CbCrCacheSize:              10000,
 		LogLevel:                   "INFO",
 		MemvidCRF:                  23,
@@ -132,6 +138,7 @@ func DefaultConfig() *Config {
 		GPUScratchPerOpMB:          0,
 		IVFClusterAlertPct:         0.05,
 		IVFClusterAlertTop:         3,
+		GPUSignalTTL:               5 * time.Second,
 		ThreeStageM1:               3.5, // Balanced default
 		ThreeStageM2:               2.0, // Balanced default
 		AutoRebuildEnabled:         false,
@@ -155,6 +162,8 @@ func LoadConfig() *Config {
 	cfg.CandidateMultiplier = getConfigInt("WARP_CANDIDATE_MULTIPLIER", cfg.CandidateMultiplier)
 	cfg.TauFloor = getConfigFloat("WARP_TAU_FLOOR", cfg.TauFloor)
 	cfg.TauScale = getConfigFloat("WARP_TAU_SCALE", cfg.TauScale)
+	cfg.TauAlpha = getConfigFloat("WARP_TAU_ALPHA", cfg.TauAlpha)
+	cfg.TauAdaptive = getConfigBool("WARP_TAU_ADAPTIVE", cfg.TauAdaptive)
 
 	// Memory
 	cfg.CbCrCacheSize = getConfigInt("WARP_CBCR_CACHE_SIZE", cfg.CbCrCacheSize)
@@ -280,6 +289,10 @@ func LoadConfig() *Config {
 	if cfg.GPUScratchPerOpMB < 0 {
 		cfg.GPUScratchPerOpMB = 0
 	}
+	cfg.GPUSignalTTL = getConfigDuration("WARP_GPU_SIGNAL_TTL", cfg.GPUSignalTTL)
+	if cfg.GPUSignalTTL <= 0 {
+		cfg.GPUSignalTTL = 5 * time.Second
+	}
 	cfg.IVFClusterAlertPct = getConfigFloat("WARP_IVF_CLUSTER_ALERT_PCT", cfg.IVFClusterAlertPct)
 	cfg.IVFClusterAlertTop = getConfigInt("WARP_IVF_CLUSTER_ALERT_TOP", cfg.IVFClusterAlertTop)
 
@@ -385,6 +398,24 @@ func getConfigBool(key string, fallback bool) bool {
 		return fallback
 	}
 	return viper.GetBool(key)
+}
+
+func getConfigDuration(key string, fallback time.Duration) time.Duration {
+	if !viper.IsSet(key) {
+		return fallback
+	}
+	raw := strings.TrimSpace(viper.GetString(key))
+	if raw == "" {
+		return fallback
+	}
+	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+		return d
+	}
+	if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+		return time.Duration(n) * time.Millisecond
+	}
+	log.Printf("[WARN] Invalid duration for %s=%s, using default %s", key, raw, fallback)
+	return fallback
 }
 
 // EnergyProfile returns the parsed energy profile corresponding to the
