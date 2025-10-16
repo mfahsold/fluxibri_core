@@ -88,7 +88,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	}, time.Minute); err != nil {
 		t.Fatalf("register worker: %v", err)
 	}
-	cancel := startHealthWatch(healthSrv, srv, 10*time.Millisecond)
+	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	//nolint:staticcheck // grpc.DialContext is fine for in-memory tests
@@ -204,7 +204,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	mr.Close()
 	// Give the watch loop time to process the disconnect.
 	time.Sleep(50 * time.Millisecond)
-	cancel := startHealthWatch(healthSrv, srv, 10*time.Millisecond)
+	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {

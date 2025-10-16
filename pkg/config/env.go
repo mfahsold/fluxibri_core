@@ -2,6 +2,55 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package config provides environment setup and build configuration utilities.
+//
+// This package handles environment variable processing, llama.cpp build configuration,
+// prerequisite validation, and local development environment setup. It ensures
+// that all necessary build dependencies and runtime requirements are properly
+// configured for Fluxibri development and deployment.
+//
+// # Key Components
+//
+//   - Environment Loading: .env file processing and variable normalization
+//   - Build Configuration: llama.cpp and ONNX build flag generation
+//   - Prerequisite Checking: Validation of build dependencies and runtime requirements
+//   - Path Resolution: Repository root detection and architecture-specific paths
+//
+// # Build System Integration
+//
+// The package integrates with the llama.cpp build system to:
+//   - Generate correct CGO flags for the current architecture
+//   - Validate that required libraries are present and correctly built
+//   - Set up pkg-config paths for proper library detection
+//   - Handle optional backends (Vulkan, OpenCL) when available
+//
+// # Environment Variables
+//
+// Key environment variables handled by this package:
+//   - Build configuration: LLAMA_OPENMP, LLAMA_LTO, CMAKE_BUILD_TYPE
+//   - Model paths: MODEL_CACHE, SMALL_MODEL_PATH, MICRO_MODEL_PATH, etc.
+//   - Runtime settings: FLUXIBRI_REPO_ROOT, NO_DOTENV, CTX_STORE
+//   - Development flags: ENABLE_PPROF, GRPC_LOGGING, FLUXIBRI_DEBUG
+//
+// # Usage
+//
+//	// Load environment with validation and build setup
+//	err := config.LoadAll()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	// Check that all prerequisites are met
+//	err = config.CheckPrerequisites(ctx)
+//	if err != nil {
+//	    log.Fatal("Prerequisites not met:", err)
+//	}
+//
+//	// Generate build environment files
+//	err = config.WriteLocalEnv()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
 package config
 
 import (

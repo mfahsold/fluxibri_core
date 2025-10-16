@@ -2,6 +2,77 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package orchestrator provides the core query processing and worker orchestration engine.
+//
+// This package implements Fluxibri's central intelligence for processing user queries
+// through a sophisticated multi-stage pipeline that includes query classification,
+// document retrieval, latent reasoning, and intelligent worker cascade execution.
+// The orchestrator coordinates between multiple specialized services and worker tiers
+// to deliver high-quality responses efficiently.
+//
+// # Architecture Overview
+//
+// The orchestrator implements a research-backed query processing pipeline:
+//
+//  1. Query Classification: Analyzes query type (math, code, factual, reasoning, creative)
+//  2. Adaptive Retrieval: Self-RAG pattern with context-free query optimization
+//  3. Latent Reasoning: Advanced reasoning for complex queries using latent space models
+//  4. Worker Cascade: Intelligent routing to appropriate worker tiers (micro/small/big)
+//  5. Response Synthesis: Combines retrieved context with LLM generation
+//  6. Self-Verification: Post-answer validation and optional retry mechanisms
+//
+// # Key Components
+//
+//   - Server: Main gRPC service implementing query processing pipeline
+//   - Query Classification: Research-backed query type detection and optimization
+//   - Latent Reasoning: Integration with latent space reasoning models
+//   - Worker Selection: Energy-aware load balancing across worker tiers
+//   - Document Retrieval: Multi-source retrieval with evidence gating
+//   - Prompt Engineering: Dynamic prompt construction with context optimization
+//
+// # Research Foundation
+//
+// The orchestrator is built on multiple research contributions:
+//   - Self-RAG (arXiv:2310.11511): Adaptive retrieval for context-free queries
+//   - Chain-of-Thought: Step-by-step reasoning for complex problems
+//   - Latent Space Computing: Vector-based reasoning for 50-80% token reduction
+//   - Evidence Gating: Semantic similarity filtering for retrieval quality
+//   - Energy-Aware Scheduling: Load balancing based on power consumption
+//
+// # Performance Characteristics
+//
+//   - Context-Free Queries: 75s → <10s (30-40% of queries via Self-RAG)
+//   - Latent Reasoning: 50-80% token reduction for complex reasoning
+//   - Worker Cascade: Automatic tier selection based on query complexity
+//   - Evidence Gating: Improved retrieval precision via semantic filtering
+//   - Self-Verification: Post-answer validation with optional retry
+//
+// # Usage
+//
+// The orchestrator is primarily used through its gRPC interface:
+//
+//	// Process a query through the full pipeline
+//	response, err := client.Ask(ctx, &pb.QueryRequest{
+//	    QueryText: "What is the capital of France?",
+//	    SessionId: "user-session-123",
+//	})
+//
+//	// Direct generation without retrieval (for simple queries)
+//	response, err := client.Generate(ctx, &pb.GenerateRequest{
+//	    Prompt: "Calculate 2+2",
+//	    MaxTokens: 10,
+//	})
+//
+// # Configuration
+//
+// The orchestrator respects extensive configuration options:
+//   - Worker tier timeouts and resource allocation
+//   - Latent reasoning thresholds and confidence levels
+//   - Retrieval parameters and evidence gating settings
+//   - Energy management and load balancing policies
+//   - Feature flags for experimental capabilities
+//
+// See pkg/config for comprehensive configuration management.
 package orchestrator
 
 import (

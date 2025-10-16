@@ -24,6 +24,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
@@ -133,7 +134,7 @@ type hudDoneMsg struct {
 
 type jobHUDWatcher struct {
 	jobID  string
-	hud    *statusHUD
+	hud    *commands.StatusHUD
 	rdb    *redis.Client
 	sub    *redis.PubSub
 	ctx    context.Context
@@ -1000,14 +1001,14 @@ func (m quickUpModel) startHUDWatcher(jobID string) tea.Cmd {
 		ctx, cancel := context.WithCancel(context.Background())
 		watcher := &jobHUDWatcher{
 			jobID:  id,
-			hud:    newStatusHUD(id, false, nil),
+			hud:    commands.NewStatusHUD(id, false, nil),
 			rdb:    rdb,
 			ctx:    ctx,
 			cancel: cancel,
 		}
 		if hash, err := rdb.HGetAll(ctx, "job_status:"+id).Result(); err == nil && len(hash) > 0 {
-			if ev := hashToEvent(hash); ev != nil {
-				watcher.hud.handleEvent(ev)
+			if ev := commands.HashToEvent(hash); ev != nil {
+				watcher.hud.HandleEvent(ev)
 			}
 		}
 		sub := rdb.Subscribe(ctx, "status:"+id)
@@ -1016,7 +1017,7 @@ func (m quickUpModel) startHUDWatcher(jobID string) tea.Cmd {
 			return hudReadyMsg{err: err}
 		}
 		watcher.sub = sub
-		line := strings.TrimSpace(watcher.hud.render())
+		line := strings.TrimSpace(watcher.hud.Render())
 		if line == "" {
 			line = fmt.Sprintf("job %s awaiting status", id)
 		}
@@ -1035,15 +1036,15 @@ func waitHUDEvent(w *jobHUDWatcher) tea.Cmd {
 			return hudDoneMsg{err: err}
 		}
 		var done bool
-		if ev, derr := decodeStatusPayload(msg.Payload); derr == nil && ev != nil {
-			w.hud.handleEvent(ev)
+		if ev, derr := commands.DecodeStatusPayload(msg.Payload); derr == nil && ev != nil {
+			w.hud.HandleEvent(ev)
 			if ev.Event == "COMPLETED" || ev.Event == "FAILED" {
 				done = true
 			}
 		}
-		line := strings.TrimSpace(w.hud.render())
+		line := strings.TrimSpace(w.hud.Render())
 		if done {
-			w.hud.finish()
+			w.hud.Finish()
 			w.close()
 			return hudDoneMsg{line: line}
 		}

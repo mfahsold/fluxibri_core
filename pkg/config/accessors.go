@@ -2,6 +2,56 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package config provides type-safe configuration accessors with caching.
+//
+// This package offers thread-safe, cached access to structured configuration
+// values, providing convenient methods to access configuration settings without
+// repeatedly parsing environment variables or configuration files. The accessors
+// provide a clean API for configuration access throughout the application.
+//
+// # Key Features
+//
+//   - Thread-safe configuration access with read/write locking
+//   - Cached configuration values for performance
+//   - Type-safe accessors for all configuration sections
+//   - Global singleton instance for easy migration
+//   - Automatic configuration reloading capabilities
+//
+// # Configuration Sections
+//
+// The accessors provide organized access to all configuration areas:
+//   - Core: Environment, logging, debug settings
+//   - Redis: Connection, pooling, and authentication
+//   - Workers: Job queues, timeouts, and tier configurations
+//   - Models: Paths, repositories, and LLM settings
+//   - Web Research: Search providers and caching
+//   - Latent: Reasoning model configuration
+//   - Features: Feature flags and experimental options
+//   - Health Check: Monitoring and validation settings
+//
+// # Usage
+//
+//	// Get global configuration accessors
+//	accessors := config.GetConfigAccessors()
+//
+//	// Access configuration values
+//	redisHost := accessors.RedisHost()
+//	timeout := accessors.GetTimeout("big")
+//	enabled := accessors.IsWebResearchEnabled()
+//
+//	// Get complete configuration structure
+//	cfg := accessors.GetConfig()
+//
+// # Thread Safety
+//
+// All accessor methods are thread-safe using read/write mutexes.
+// Multiple goroutines can safely read configuration values simultaneously,
+// while write operations (configuration reloading) are serialized.
+//
+// # Performance
+//
+// Configuration values are cached after initial load, eliminating
+// repeated environment variable lookups and string parsing operations.
 package config
 
 import (
