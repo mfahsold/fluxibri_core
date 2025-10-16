@@ -159,10 +159,10 @@ qs_apply_arch_profile() {
   else
     n_proc=1
   fi
-  if [[ -z "${MAKE_JOBS:-}" ]] || [[ "$MAKE_JOBS" -le 0 ]]; then
+  if [[ -z "${MAKE_JOBS:-}" ]] || ! [[ "${MAKE_JOBS}" =~ ^[0-9]+$ ]] || [[ "$MAKE_JOBS" -le 0 ]]; then
     export MAKE_JOBS=$n_proc
   fi
-  if [[ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]] || [[ "$CMAKE_BUILD_PARALLEL_LEVEL" -le 0 ]]; then
+  if [[ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]] || ! [[ "${CMAKE_BUILD_PARALLEL_LEVEL}" =~ ^[0-9]+$ ]] || [[ "$CMAKE_BUILD_PARALLEL_LEVEL" -le 0 ]]; then
     export CMAKE_BUILD_PARALLEL_LEVEL=$n_proc
   fi
 }
