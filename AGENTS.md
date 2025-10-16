@@ -1,20 +1,7 @@
 ---
-title: "Repo ## Required Workflow
-
-- Tests: For code changes, run the full suite locally. Use `make test` when CGO/llama is available, or `make test-quick` for docs‑only or nocgo validation.
-  - **Global Test Infrastructure**: When writing tests that use Redis/miniredis, database connections, or other expensive resources, use the `TestMain` pattern with shared fixtures. See `docs/technical/guides/Global_Test_Infrastructure.md` for the canonical pattern. Example: `pkg/orchestrator/server_test.go` achieved 6000× speedup by migrating to shared miniredis instance.
-  - **Test Isolation**: Use `cleanRedisForTest(t, keys...)` helper to clean state between tests. Use `t.TempDir()` for directories, `t.Cleanup()` for resources, `t.Setenv()` for environment variables.
-  - **Migration Rule**: Tests with `miniredis.RunT(t)` should migrate to global `TestMain` unless testing connection/initialization logic (e.g., `TestNewServer`).
-  - **Integration Tests**: Always test actual end-to-end functionality, not just configuration presence. Integration tests should verify:
-    1. Services start correctly with proper configuration
-    2. Health checks pass (Redis PING, gRPC endpoints, HTTP endpoints)
-    3. Core workflows execute successfully (inference requests, data retrieval, etc.)
-    4. Clear pass/fail criteria with specific subsystem status
-    See `scripts/tests/run_integration.sh` for reference implementation.
-- Pre‑commit: Run `make precommit` (or `pre-commit run --all-files`) before committing. The `check-front-matter` hook validates Markdown and skips gracefully when no Markdown files are staged.
-- Static checks: Prefer `make static` for vet + staticcheck; it skips CGO‑gated packages if llama isn't present. Guidelines"
-summary: Canonical rules for automated contributors (tests, docs, changelog)
-updated: 2025-10-07
+title: "Repo Agent Guidelines"
+summary: Canonical rules for automated contributors (tests, docs, changelog, configuration)
+updated: 2025-10-16
 ---
 
 ## Repo Agent Guidelines
@@ -78,6 +65,53 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Helpers**: Use `config.GetStringWithFallback()`, `config.GetIntWithFallback()` for explicit fallbacks. Use `config.MustGetString()` for required config.
   - **Tests**: Use `viper.Reset()` and `t.Setenv()` for isolation. **Do not** use `NO_DOTENV` workaround.
   - **Reference**: See `docs/technical/guides/Config_Pattern_Comparison.md` for before/after examples.
+- **Configuration Management (DRY/KISS - CANONICAL PATTERN)**:
+  - **Single Source of Truth**: Use **EXACTLY 2 .env files** (+ 1 template):
+    1. `/.env` - Production defaults for all deployments (tracked in git for team consistency)
+    2. `/.env.local` - Local overrides ONLY (gitignored, developer-specific)
+    3. `/.env.example` - Template for onboarding new developers (tracked in git)
+  - **Anti-Patterns to AVOID**:
+    - ❌ **NEVER** create duplicate `.env` files in subdirectories (e.g., `deploy/compose/.env`)
+    - ❌ **NEVER** copy `.env.local` to other locations (violates DRY)
+    - ❌ **NEVER** use shell variable substitution in docker-compose.yml `environment:` (e.g., `${VAR:-default}`)
+    - ❌ **NEVER** hardcode values that override `.env` (defeats configuration hierarchy)
+    - ❌ **NEVER** use `docker compose restart` after `.env` changes (must rebuild)
+  - **Docker Compose Pattern** (Correct):
+    ```yaml
+    x-service-defaults: &fluxibri-service
+      env_file:
+        - ../../.env        # Production defaults
+        - ../../.env.local  # Local overrides (optional)
+    services:
+      orchestrator:
+        <<: *fluxibri-service
+        environment:
+          # ONLY put container-specific overrides here (service names, paths)
+          # Docker Compose env_file: directive loads ALL variables automatically
+          # NO need to duplicate timeout/config values here!
+          REDIS_URL: "redis://redis:6379/0"  # Override for containers (not localhost)
+    ```
+  - **Viper Precedence** (lowest to highest):
+    1. Built-in defaults (`viper.SetDefault()` in `pkg/config/config.go`)
+    2. `.env` (repository root - production defaults)
+    3. `.env.local` (repository root - developer overrides)
+    4. Process env vars (runtime, CI/CD)
+    5. `config.toml` (optional structured config)
+    6. `viper.AutomaticEnv()` (final pass for ENV vars)
+  - **Configuration Changes Workflow**:
+    1. Edit `/.env` or `/.env.local`
+    2. **MANDATORY**: Run complete rebuild (`./scripts/quickstart.sh --force-build --prebuild-all`)
+    3. Restart stack (`./fluxibri down && ./fluxibri up`)
+    4. Test changes (`./fluxibri ask "test query"`)
+  - **Validation**:
+    ```bash
+    # Should show EXACTLY 3 files (.env, .env.local, .env.example)
+    find . -name ".env*" -type f ! -path "./node_modules/*" | wc -l
+    
+    # Verify container has config (use docker inspect, not docker exec env)
+    docker inspect <container> --format='{{range .Config.Env}}{{println .}}{{end}}' | grep YOUR_VAR
+    ```
+  - **Reference**: See `REFACTOR_env_files_DRY.md` for complete migration guide
 - **Build Configuration**: **Never hardcode build parallelism**. Use Viper-based config for `MAKE_JOBS` and `CMAKE_BUILD_PARALLEL_LEVEL`.
   - **In Go code**: Call `config.MakeJobs()` or `config.CMakeBuildParallelLevel()` helper functions.
   - **In shell scripts**: Use `go run ./cmd/config_helper make_jobs` to query Viper config from bash.
@@ -140,10 +174,11 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 
 ### 🎯 Canonical Enduser Workflow (ALWAYS USE THIS FOR TESTING)
 
-**Test all changes exactly as the enduser would:**
+**CRITICAL**: Always use complete rebuild for validation. This is the ONLY supported test path.
 
 ```bash
-# 1. Build everything (CLI + all Docker images)
+# 1. COMPLETE REBUILD (MANDATORY for all code/config changes)
+#    This ensures clean build state, picks up .env changes, rebuilds Docker images
 ./scripts/quickstart.sh --force-build --prebuild-all
 
 # 2. Launch interactive TUI
@@ -159,10 +194,23 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
 ./fluxibri ask "hello world"
 ```
 
-**Important**: 
-- **Never use manual `docker compose` commands** - the TUI manages orchestration
-- **Never use manual `go build` for testing** - quickstart.sh is the only supported build path
-- The TUI requires a real terminal (TTY) - use `--quick` or `--non-interactive` for scripts
+**WHY complete rebuild is mandatory**:
+- `.env` changes don't propagate to containers without rebuild
+- Docker Compose caches environment variables from build time
+- Configuration drift is the #1 source of "works locally but fails in container"
+- Partial rebuilds (`docker compose restart`) may use stale environment state
+
+**NEVER**:
+- Use manual `docker compose` commands - the TUI manages orchestration
+- Use manual `go build` for testing - quickstart.sh is the only supported build path
+- Use `docker compose restart` after config changes - always full rebuild
+- Skip `--force-build --prebuild-all` when testing config/env changes
+
+**Quick validation path** (for docs-only changes):
+```bash
+# Skip rebuild for markdown/comment-only changes
+./fluxibri up --quick
+```
 
 ### Detailed Build Options
 

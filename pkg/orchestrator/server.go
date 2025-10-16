@@ -739,9 +739,12 @@ Code:`, preparedQuery)
 		)
 
 		return &pb.QueryResponse{
-			AnswerText:    finalAnswer,
-			RetrievedDocs: nil, // No docs retrieved
-			SessionId:     sessionID,
+			AnswerText:       finalAnswer,
+			RetrievedDocs:    nil, // No docs retrieved
+			SessionId:        sessionID,
+			TotalTokens:      0, // Direct generation doesn't track tokens yet
+			TokensPerSecond:  0,
+			GenerationTimeMs: 0,
 		}, nil
 	}
 
@@ -993,6 +996,9 @@ Code:`, preparedQuery)
 	finalTier := ""
 	escalated := false
 	escalationReason := ""
+	totalTokens := 0
+	tokensPerSecond := 0.0
+	generationMS := 0.0
 
 	if acceptLatent {
 		finalAnswer = latentAnswer
@@ -1080,6 +1086,9 @@ Code:`, preparedQuery)
 		finalTier = cascadeRes.WorkerTier
 		escalated = cascadeRes.Escalated
 		escalationReason = cascadeRes.EscalationReason
+		totalTokens = cascadeRes.TotalTokens
+		tokensPerSecond = cascadeRes.TokensPerSecond
+		generationMS = cascadeRes.GenerationMS
 		if useLatent && latentAnswer != "" {
 			logging.Logger.Sugar().Infow("latent answer superseded by cascade",
 				"session_id", sessionID,
@@ -1120,9 +1129,12 @@ Code:`, preparedQuery)
 	)
 
 	return &pb.QueryResponse{
-		AnswerText:    finalAnswer,
-		RetrievedDocs: docs,
-		SessionId:     sessionID,
+		AnswerText:       finalAnswer,
+		RetrievedDocs:    docs,
+		SessionId:        sessionID,
+		TotalTokens:      int32(totalTokens),
+		TokensPerSecond:  tokensPerSecond,
+		GenerationTimeMs: int64(generationMS),
 	}, nil
 }
 

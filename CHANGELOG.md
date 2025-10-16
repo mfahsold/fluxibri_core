@@ -8,6 +8,15 @@ updated: 2025-10-17
 
 ## [Unreleased]
 
+### Changed
+- **Configuration (DRY/KISS enforcement)**: Consolidated 7 .env files (1510 lines) down to 2 files + template (1011 lines). Eliminated 499 lines of duplicate configuration. Docker Compose now reads directly from root `.env` and `.env.local` via `env_file:` directive. See `REFACTOR_env_files_DRY.md` for migration guide.
+- **AGENTS.md**: Added canonical DRY configuration pattern documentation. Emphasized mandatory complete rebuild workflow (`./scripts/quickstart.sh --force-build --prebuild-all`) for all code/config changes. Configuration changes must ALWAYS include full rebuild, never `docker compose restart`.
+- **docker-compose.yml**: Removed redundant timeout environment variable overrides (COMPLEXITY_*_TIMEOUT_SEC). These are now loaded automatically from root `.env` via `env_file:` directive, following DRY principle.
+
+### Fixed
+- **Redis HUD connection**: CLI now correctly overrides `REDIS_URL=redis://localhost:6379/0` in `.env.local` to connect to localhost instead of Docker service name. See `CHANGELOG_redis_hud_fix.md`.
+- **Timeout configuration**: Environment variables (COMPLEXITY_SIMPLE_TIMEOUT_SEC=30, COMPLEXITY_MEDIUM_TIMEOUT_SEC=60, COMPLEXITY_COMPLEX_TIMEOUT_SEC=90) now load correctly into containers via `env_file:` directive instead of failing shell variable substitution.
+
 ### Added
 
 - **Phase 3.1: Multinode Metrics Foundation** (2025-10-16)

@@ -68,13 +68,8 @@ services:
       # SearxNG endpoint override for container-to-container communication
       # NOTE: Containers reach SearxNG via Docker network (searxng:8080), not host port (localhost:8888)
       SEARXNG_ENDPOINT: "http://searxng:8080/search"
-      # Timeout configuration (tiered for ARM64 CPU-only performance)
-      # Read from .env.local for consistency with host CLI
-      COMPLEXITY_SIMPLE_TIMEOUT_SEC: "${COMPLEXITY_SIMPLE_TIMEOUT_SEC:-30}"
-      COMPLEXITY_MEDIUM_TIMEOUT_SEC: "${COMPLEXITY_MEDIUM_TIMEOUT_SEC:-60}"
-      COMPLEXITY_COMPLEX_TIMEOUT_SEC: "${COMPLEXITY_COMPLEX_TIMEOUT_SEC:-90}"
-      # Latent reasoner configuration
-      LATENT_REASONER_ENABLED: "${LATENT_REASONER_ENABLED:-0}"
+      # Timeout and latent reasoner config loaded from ../../.env via env_file directive above
+      # No need to duplicate here - DRY principle!
     depends_on:
       redis:
         condition: service_healthy

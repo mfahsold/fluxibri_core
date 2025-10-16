@@ -39,6 +39,9 @@ type CascadeResult struct {
 	EscalationReason string
 	Attempts         int
 	TotalLatency     time.Duration
+	TotalTokens      int     // Total tokens generated (prompt + completion)
+	TokensPerSecond  float64 // Generation speed in tokens/sec
+	GenerationMS     float64 // Generation time in milliseconds
 }
 
 // CascadeHints allows upstream signals to adjust cascade routing heuristics.
@@ -584,6 +587,9 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			EscalationReason: escalationReason,
 			Attempts:         attempts,
 			TotalLatency:     time.Since(startTime),
+			TotalTokens:      result.TotalTokens,
+			TokensPerSecond:  result.TokensPerSecond,
+			GenerationMS:     result.GenerationMS,
 		}
 
 		// Determine decision and publish confidence event
@@ -689,6 +695,9 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 				EscalationReason: "max_attempts_exceeded",
 				Attempts:         attempts,
 				TotalLatency:     time.Since(startTime),
+				TotalTokens:      result.TotalTokens,
+				TokensPerSecond:  result.TokensPerSecond,
+				GenerationMS:     result.GenerationMS,
 			}, nil
 		}
 	}
