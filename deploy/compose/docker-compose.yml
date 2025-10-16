@@ -78,7 +78,7 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ../../deploy/config:/app/deploy/config:ro
-      - ../../models:/models:ro
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
 
   searxng:
     <<: *fluxibri-service
@@ -143,7 +143,7 @@ services:
         condition: service_started
     volumes:
       - ../../certs:/app/certs:ro
-      - ../../models:/models:ro
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
       # Expose DRM render nodes so llama.cpp Vulkan backend can talk to the host GPU
       - /dev/dri:/dev/dri
@@ -175,7 +175,7 @@ services:
         condition: service_started
     volumes:
       - ../../certs:/app/certs:ro
-      - ../../models:/models:ro
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
       - /dev/dri:/dev/dri
 
@@ -207,7 +207,7 @@ services:
         condition: service_started
     volumes:
       - ../../certs:/app/certs:ro
-      - ../../models:/models:ro
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
       - /dev/dri:/dev/dri
 
@@ -257,7 +257,7 @@ services:
       GRPC_CA_FILE: "/app/certs/ca.crt"
     volumes:
       - ../../certs:/app/certs:ro
-      - ../../models:/models:ro
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
       - ../../logs:/app/logs
 
   embed_server:
@@ -286,7 +286,7 @@ services:
       EMBED_TLS_CERT: /app/certs/worker.crt
       EMBED_TLS_KEY: /app/certs/worker.key
     volumes:
-      - ../../models:/models
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
       - ../../certs:/app/certs:ro
       - ../../embed_server:/app/embed_server:ro
       - /usr/local/lib:/usr/local/lib:ro
