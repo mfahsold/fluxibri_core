@@ -422,6 +422,24 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		return fmt.Errorf("decode prompt: %w", err)
 	}
 
+	traceTokens := viper.GetBool("LLAMA_TRACE_TOKENS")
+	if traceTokens {
+		promptPreviewCount := 10
+		if promptPreviewCount > int(nTok) {
+			promptPreviewCount = int(nTok)
+		}
+		log.Printf("[TRACE_PROMPT] tokens=%d preview_count=%d", nTok, promptPreviewCount)
+		for i := 0; i < promptPreviewCount; i++ {
+			buf := make([]C.char, 128)
+			nPiece := C.llama_token_to_piece(vocab, tokBuf[i], &buf[0], C.int32_t(len(buf)), 0, true)
+			piece := "<token_err>"
+			if nPiece >= 0 {
+				piece = C.GoStringN(&buf[0], C.int(nPiece))
+			}
+			log.Printf("[TRACE_PROMPT_TOKEN] idx=%d id=%d piece=%q", i, int(int32(tokBuf[i])), piece)
+		}
+	}
+
 	// Configure sampler chain with quality parameters from environment
 	// See docs/technical/guides/LLM_Output_Quality_Best_Practices.md (LLM-24)
 	sparams := C.llama_sampler_chain_default_params()
@@ -593,6 +611,9 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		if bool(C.llama_vocab_is_eog(vocab, id)) {
 			finishReason = "eog_token"
 			completionTokenCount = i
+			if traceTokens {
+				log.Printf("[TRACE_STOP_EOG] step=%d id=%d", i, int(int32(id)))
+			}
 			break
 		}
 
@@ -615,19 +636,32 @@ func (l *llamaService) Generate(goctx context.Context, prompt string, opts Gener
 		}
 
 		shouldStop := false
+		matchedStop := ""
 		for _, stopSeq := range opts.StopSequences {
 			if stopSeq != "" && strings.HasSuffix(tailToCheck, stopSeq) {
 				// Stop sequence found at the end - stop generation immediately
 				shouldStop = true
 				finishReason = "stop_sequence"
 				completionTokenCount = i
+				matchedStop = stopSeq
 				break
 			}
 		}
 
 		// Don't emit the piece if we hit a stop sequence
 		if shouldStop {
+			if traceTokens {
+				log.Printf("[TRACE_STOP_SEQUENCE] step=%d id=%d piece=%q match=%q", i, int(int32(id)), piece, matchedStop)
+			}
 			break
+		}
+
+		if traceTokens {
+			tailPreview := currentText
+			if len(tailPreview) > 64 {
+				tailPreview = tailPreview[len(tailPreview)-64:]
+			}
+			log.Printf("[TRACE_SAMPLE] step=%d id=%d piece=%q tail=%q", i, int(int32(id)), piece, tailPreview)
 		}
 
 		// Emit the piece via callback

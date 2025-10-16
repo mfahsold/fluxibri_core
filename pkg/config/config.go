@@ -510,6 +510,9 @@ func Load() {
 	viper.SetDefault("MIN_P", 0.05)       // 5% of top token probability (recommended)
 	viper.SetDefault("MIN_P_MIN_KEEP", 1) // Always keep at least 1 token
 
+	// LLM trace logging (disabled by default to avoid noisy logs)
+	viper.SetDefault("LLAMA_TRACE_TOKENS", false)
+
 	// Frequency & Presence Penalties: Advanced repetition control
 	// Frequency scales by count, Presence is binary - mutually exclusive with basic repeat_penalty
 	viper.SetDefault("FREQUENCY_PENALTY", 0.0) // Scaled penalty (0-0.5 safe, 0.5-2.0 dangerous)
