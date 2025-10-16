@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -25,7 +25,42 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-// newGRPCEmbedder dials a gRPC embedding service.
+// newGRPCEmbedder creates a new gRPC-based embedding client with secure connection handling.
+//
+// This function establishes a gRPC connection to an embedding service with comprehensive
+// security configuration, connection pooling, and error handling. It supports both TLS
+// and insecure connections based on environment configuration.
+//
+// Parameters:
+//   - addr: Target gRPC server address (host:port format)
+//
+// Returns:
+//   - *EnvEmbedder: Configured embedding client with connection management
+//   - error: Connection or authentication errors
+//
+// Security Configuration:
+//   - TLS Support: Full TLS with custom CA, client certificates
+//   - Insecure Mode: Plaintext connection when EMBED_INSECURE=1
+//   - Certificate Validation: Proper server name verification
+//   - Connection Timeout: 5-second dial timeout with context cancellation
+//
+// Connection Features:
+//   - Keepalive: Automatic connection health monitoring
+//   - Blocking Dial: Ensures connection is ready before returning
+//   - Error Recovery: Detailed error logging and context propagation
+//   - Performance Monitoring: Request timing and success rate tracking
+//
+// Example:
+//
+//	embedder, err := newGRPCEmbedder("embed-server:9002")
+//	if err != nil {
+//	    log.Fatal("Failed to connect to embedding service:", err)
+//	}
+//
+//	vector, err := embedder.Embed("sample text")
+//	if err != nil {
+//	    log.Fatal("Embedding computation failed:", err)
+//	}
 func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 	logging.Logger.Sugar().Infof("🔌 Initializing gRPC embedder: addr=%s", addr)
 

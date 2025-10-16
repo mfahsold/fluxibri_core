@@ -66,9 +66,60 @@ import (
 	"github.com/spf13/viper"
 )
 
-// SelectEmbedder prefers a gRPC embedder when EMBED_GRPC_ADDR is set,
-// then falls back to the HTTP phi-mini endpoint selection.
-// Returns ErrEnvEmbedderUnavailable when neither mode is configured.
+// SelectEmbedder automatically selects and returns the best available embedding backend.
+//
+// This function implements intelligent backend selection for text embedding operations,
+// prioritizing gRPC-based embedding servers for performance when available, with
+// automatic fallback to HTTP-based endpoints. It handles connection management,
+// error recovery, and logging for embedding service discovery.
+//
+// Backend Selection Priority:
+//  1. gRPC Embedding Server (EMBED_GRPC_ADDR) - Preferred for performance
+//  2. HTTP API Endpoints (EMBED_ENDPOINT) - Fallback for compatibility
+//  3. Warp-Core Integration (WARP_EMBED_ENDPOINT) - Local embedding storage
+//
+// Parameters: None (configuration driven by environment variables)
+//
+// Returns:
+//   - *EnvEmbedder: Configured embedding client with connection management
+//   - error: ErrEnvEmbedderUnavailable if no backend is available
+//
+// Environment Variables:
+//   - EMBED_GRPC_ADDR: gRPC server address (e.g., "localhost:9002")
+//   - EMBED_ENDPOINT: HTTP API endpoint for fallback embedding
+//   - WARP_EMBED_ENDPOINT: Warp-Core embedding service address
+//   - EMBED_INSECURE: Disable TLS verification ("1" to disable)
+//
+// Example:
+//
+//	embedder, err := embedding.SelectEmbedder()
+//	if err != nil {
+//	    if errors.Is(err, embedding.ErrEnvEmbedderUnavailable) {
+//	        log.Fatal("No embedding backend configured")
+//	    }
+//	    log.Fatal("Embedding backend error:", err)
+//	}
+//
+//	vector, err := embedder.Embed("text to embed")
+//	if err != nil {
+//	    log.Fatal("Embedding computation failed:", err)
+//	}
+//
+//	fmt.Printf("Embedding vector: %v (dimension: %d)\n", vector, len(vector))
+//
+// # Performance Characteristics
+//
+//   - gRPC Mode: Low latency, high throughput for production deployments
+//   - HTTP Mode: Compatible fallback with higher network overhead
+//   - Connection Reuse: Automatic connection pooling and keepalive
+//   - Error Recovery: Automatic retry with exponential backoff
+//
+// # Error Handling
+//
+// The function returns specific errors:
+//   - ErrEnvEmbedderUnavailable: No embedding backend is configured
+//   - Connection errors: Network or authentication failures
+//   - Timeout errors: Backend service unavailable or overloaded
 func SelectEmbedder() (*EnvEmbedder, error) {
 	if addr := strings.TrimSpace(viper.GetString("EMBED_GRPC_ADDR")); addr != "" {
 		if emb, err := newGRPCEmbedder(addr); err == nil && emb != nil {

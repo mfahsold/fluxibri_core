@@ -78,11 +78,13 @@ package orchestrator
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
 	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -572,10 +574,40 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		return nil, status.Error(codes.InvalidArgument, "query_text empty")
 	}
 
-	logging.Logger.Sugar().Infow("🚀 [ASK_START] Processing query",
+	// ========================================================================
+	// 📊 DEEP INSIGHTS: Query Ingestion Analysis
+	// ========================================================================
+	// Log comprehensive query characteristics for debugging and optimization
+	wordCount := len(strings.Fields(rawQuery))
+	hasQuestion := strings.Contains(rawQuery, "?")
+	hasNumbers := regexp.MustCompile(`\d+`).MatchString(rawQuery)
+	hasCode := regexp.MustCompile(`[{}()\[\];]|def |class |import |function |const |var |let `).MatchString(rawQuery)
+	hasURL := regexp.MustCompile(`https?://`).MatchString(rawQuery)
+
+	// Detect query language (basic heuristic)
+	queryLang := "en"
+	if regexp.MustCompile(`[äöüÄÖÜß]`).MatchString(rawQuery) {
+		queryLang = "de"
+	} else if regexp.MustCompile(`[àâäéèêëïîôùûüÿçÀÂÄÉÈÊËÏÎÔÙÛÜŸÇ]`).MatchString(rawQuery) {
+		queryLang = "fr"
+	} else if regexp.MustCompile(`[áéíóúüñÁÉÍÓÚÜÑ¿¡]`).MatchString(rawQuery) {
+		queryLang = "es"
+	}
+
+	logging.Logger.Sugar().Infow("🚀 [ASK_START] Processing query with deep analysis",
 		"session_id", sessionID,
 		"query_length", len(rawQuery),
+		"query_word_count", wordCount,
 		"query_preview", truncateString(rawQuery, 100),
+		"query_hash", fmt.Sprintf("%x", md5.Sum([]byte(rawQuery)))[:8],
+		"has_question_mark", hasQuestion,
+		"has_numbers", hasNumbers,
+		"has_code_syntax", hasCode,
+		"has_url", hasURL,
+		"detected_language", queryLang,
+		"session_new", req.GetSessionId() == "",
+		"top_k_override", req.GetTopK(),
+		"client_metadata", extractClientMetadata(ctx),
 	)
 
 	// ========================================================================
@@ -825,20 +857,82 @@ Code:`, preparedQuery)
 	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, queryEmbeds32)
 	retrievalDuration := time.Since(retrievalStart)
 
+	// ========================================================================
+	// 📊 DEEP INSIGHTS: Context Retrieval Analysis
+	// ========================================================================
 	if err != nil {
-		logging.Logger.Sugar().Warnw("[PROMPT_RETRIEVAL_FAILED] Document retrieval failed",
+		logging.Logger.Sugar().Warnw("❌ [CONTEXT_RETRIEVAL_FAILED] Document retrieval failed",
 			"session_id", sessionID,
-			"query", preparedQuery,
+			"query_preview", truncateString(preparedQuery, 100),
+			"top_k_requested", ctxTopK(),
 			"error", err,
-			"elapsed_ms", retrievalDuration.Milliseconds(),
-		)
-	} else {
-		logging.Logger.Sugar().Infow("[PROMPT_RETRIEVAL_SUCCESS] Documents retrieved",
-			"session_id", sessionID,
-			"doc_count", len(docs),
+			"error_type", fmt.Sprintf("%T", err),
 			"elapsed_ms", retrievalDuration.Milliseconds(),
 			"phase2_total_ms", time.Since(phase2Start).Milliseconds(),
 		)
+	} else {
+		// Calculate retrieval statistics
+		totalChars := 0
+		totalTokensEst := 0
+		sources := make(map[string]int)
+
+		for _, doc := range docs {
+			content := doc.GetContent()
+			totalChars += len(content)
+			// Rough token estimate: ~4 chars per token
+			totalTokensEst += len(content) / 4
+
+			// Track source distribution
+			source := doc.GetDocId()
+			if source == "" {
+				source = "unknown"
+			}
+			sources[source]++
+		}
+
+		avgDocLength := 0
+		if len(docs) > 0 {
+			avgDocLength = totalChars / len(docs)
+		}
+
+		retrievalEfficiency := 0.0
+		if ctxTopK() > 0 {
+			retrievalEfficiency = (float64(len(docs)) / float64(ctxTopK())) * 100
+		}
+
+		tokensPerMs := 0.0
+		if retrievalDuration.Milliseconds() > 0 {
+			tokensPerMs = float64(totalTokensEst) / float64(retrievalDuration.Milliseconds())
+		}
+
+		logging.Logger.Sugar().Infow("✅ [CONTEXT_RETRIEVAL_SUCCESS] Documents retrieved with deep analysis",
+			"session_id", sessionID,
+			"doc_count", len(docs),
+			"total_chars", totalChars,
+			"total_tokens_est", totalTokensEst,
+			"avg_doc_length_chars", avgDocLength,
+			"source_distribution", sources,
+			"top_k_requested", ctxTopK(),
+			"retrieval_efficiency_pct", retrievalEfficiency,
+			"elapsed_ms", retrievalDuration.Milliseconds(),
+			"tokens_per_ms", tokensPerMs,
+			"phase2_total_ms", time.Since(phase2Start).Milliseconds(),
+		)
+
+		// Log preview of top documents
+		for i, doc := range docs {
+			if i >= 3 { // Only log top 3
+				break
+			}
+			logging.Logger.Sugar().Debugw("📄 [RETRIEVED_DOC] Top document preview",
+				"session_id", sessionID,
+				"rank", i+1,
+				"doc_id", doc.GetDocId(),
+				"content_length", len(doc.GetContent()),
+				"content_preview", truncateString(doc.GetContent(), 150),
+				"has_metadata", doc.GetMetadata() != "",
+			)
+		}
 	}
 
 	rerankFlag := strings.TrimSpace(viper.GetString("RERANK_ENABLE"))
@@ -3225,7 +3319,10 @@ func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []
 }
 
 func (s *Server) SelectWorker(role, backend string) string {
+	selectionStart := time.Now()
+
 	// In performance mode, default to 'big' tier if no role is specified.
+	originalRole := role
 	if role == "" && s.currentMode() == "performance" {
 		role = "big"
 	}
@@ -3265,17 +3362,35 @@ func (s *Server) SelectWorker(role, backend string) string {
 		}
 	}
 
+	// ========================================================================
+	// 📊 DEEP INSIGHTS: Worker Selection Analysis
+	// ========================================================================
+	logging.Logger.Sugar().Infow("🎯 [WORKER_SELECTION_START] Selecting worker for job",
+		"requested_role", originalRole,
+		"effective_role", role,
+		"backend_preference", backend,
+		"performance_mode", s.currentMode(),
+		"requirements", fmt.Sprintf("cores=%d mem=%dGB gpu=%v tiers=%v",
+			req.MinCores, req.MinMemoryGB, req.RequiresGPU, req.AllowedTiers),
+	)
+
 	// The 'backend' parameter could be used to set PreferredModels in the future.
 	// For now, we'll just log it.
-	logging.Logger.Sugar().Infof("Selecting worker for role '%s' and backend preference '%s'", role, backend)
-
 	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
+	selectionDuration := time.Since(selectionStart)
+
 	if err != nil {
-		logging.Logger.Sugar().Warnf("failed to select node with scheduler for role %s: %v. Falling back to simple role-based worker name.", role, err)
+		logging.Logger.Sugar().Warnw("⚠️ [WORKER_SELECTION_FAILED] Scheduler failed to select node, falling back",
+			"requested_role", role,
+			"error", err,
+			"error_type", fmt.Sprintf("%T", err),
+			"fallback_strategy", "simple_role_based_name",
+			"elapsed_ms", selectionDuration.Milliseconds(),
+		)
+
 		// Fallback to simple role-based worker name
 		if role == "big" {
-			// If big is requested and fails, try small as a fallback
-			logging.Logger.Sugar().Infof("Scheduler failed for 'big' tier, attempting fallback to 'small' tier.")
+			// If big is requested and fails, try small as a fallback			logging.Logger.Sugar().Infof("Scheduler failed for 'big' tier, attempting fallback to 'small' tier.")
 			req.AllowedTiers = []string{"small"}
 			node, err = scheduler.SelectNode(s.Registry, hwInfo, req)
 			if err != nil {
@@ -3294,7 +3409,12 @@ func (s *Server) SelectWorker(role, backend string) string {
 		}
 	}
 
-	logging.Logger.Sugar().Infof("Scheduler selected node '%s' for role '%s'", node, role)
+	logging.Logger.Sugar().Infow("✅ [WORKER_SELECTION_SUCCESS] Node selected by scheduler",
+		"selected_node", node,
+		"requested_role", role,
+		"elapsed_ms", selectionDuration.Milliseconds(),
+		"selection_method", "scheduler",
+	)
 	return node
 }
 
@@ -3464,4 +3584,23 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	metrics.JobsScheduled.WithLabelValues(nodeLabel).Inc()
 
 	return q, nil
+}
+
+// extractClientMetadata extracts useful metadata from gRPC incoming context for logging
+func extractClientMetadata(ctx context.Context) map[string]string {
+	result := make(map[string]string)
+
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if clientID := md.Get("x-client-id"); len(clientID) > 0 {
+			result["client_id"] = clientID[0]
+		}
+		if userAgent := md.Get("user-agent"); len(userAgent) > 0 {
+			result["user_agent"] = userAgent[0]
+		}
+		if requestID := md.Get("x-request-id"); len(requestID) > 0 {
+			result["request_id"] = requestID[0]
+		}
+	}
+
+	return result
 }

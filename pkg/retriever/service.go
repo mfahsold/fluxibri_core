@@ -259,6 +259,37 @@ func (b *memvidBackend) Search(_ context.Context, query string, topK int) (*Sear
 
 func (b *memvidBackend) Name() string { return "memvid" }
 
+// Encode computes vector embeddings for the given text using available backend embedders.
+//
+// This function attempts to compute embeddings using backends that support the embedding
+// interface, falling back to the global embedding service if no backend provides embedding
+// capabilities. It serves as a bridge between the retriever's document storage and the
+// embedding computation services.
+//
+// Parameters:
+//   - ctx: Context for cancellation and timeout handling
+//   - req: Embedding request containing the text to embed
+//
+// Returns:
+//   - *embeddingpb.EmbedResponse: Vector embedding as float32 slice
+//   - error: Any error that occurred during embedding computation
+//
+// The function prioritizes:
+//  1. Backend-specific embedders (e.g., Warp-Core with native embeddings)
+//  2. Global embedding service (e.g., embed_server gRPC service)
+//  3. Returns appropriate error if no embedding service is available
+//
+// Example:
+//
+//	response, err := retriever.Encode(ctx, &embeddingpb.EmbedRequest{
+//	    Text: "machine learning algorithms",
+//	})
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	embedding := response.Vector
+//	fmt.Printf("Embedding dimension: %d\n", len(embedding))
 func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*embeddingpb.EmbedResponse, error) {
 	// Try to use a backend that supports embedding first
 	for _, backend := range s.backends {
@@ -295,8 +326,28 @@ func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*e
 	return &embeddingpb.EmbedResponse{Vector: f32vec}, nil
 }
 
-// NewService picks a backend based on CTX_STORE.
-
+// NewService creates a new retriever service with automatic backend selection based on configuration.
+//
+// This function initializes the document retrieval service by selecting appropriate
+// storage backends based on the CTX_STORE environment variable. It supports multiple
+// backend types with automatic fallback chains and health monitoring.
+//
+// Supported backend configurations:
+//   - "warp": Warp-Core (default) with memvid and redis fallbacks
+//   - "memvid": Memvid with redis fallback
+//   - "redis": Redis only (legacy mode)
+//   - "redis_only": Redis only (explicit)
+//
+// Returns:
+//   - *Service: Configured retriever service with health monitoring
+//
+// Example:
+//
+//	service := retriever.NewService()
+//	response, err := service.Retrieve(ctx, &pb.RetrievalRequest{
+//	    QueryText: "machine learning",
+//	    TopK: 10,
+//	})
 func NewService() *Service {
 	backends := selectBackends()
 	if len(backends) == 0 {
@@ -392,7 +443,41 @@ func (s *Service) BatchEncode(ctx context.Context, req *embeddingpb.BatchEmbedRe
 	return nil, status.Error(codes.Unimplemented, "BatchEncode not implemented")
 }
 
-// Retrieve queries the RediSearch index and returns matching documents.
+// Retrieve performs document retrieval across available backends with automatic fallback and health monitoring.
+//
+// This function implements the core retrieval pipeline, attempting to retrieve documents
+// from each configured backend in order until successful results are found. It includes
+// automatic fallback, health checking, performance metrics, and energy consumption tracking.
+//
+// Parameters:
+//   - ctx: Context for cancellation and timeout handling
+//   - req: Retrieval request containing query text and parameters
+//
+// Returns:
+//   - *pb.RetrievalResponse: Retrieved documents with metadata and energy hints
+//   - error: Any error that occurred during retrieval (no fallbacks available)
+//
+// The function automatically:
+//   - Determines optimal TopK value from request or environment configuration
+//   - Processes Warp hints from gRPC metadata for query optimization
+//   - Attempts retrieval from each backend in the configured chain
+//   - Tracks performance metrics and fallback behavior
+//   - Aggregates energy consumption data across backend attempts
+//   - Returns results from the first successful backend
+//
+// Example:
+//
+//	response, err := retriever.Retrieve(ctx, &pb.RetrievalRequest{
+//	    QueryText: "machine learning algorithms",
+//	    TopK: 10,
+//	})
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	for _, doc := range response.Results {
+//	    fmt.Printf("Document: %s\n", doc.Content)
+//	}
 func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
 	topK := int(req.GetTopK())
 	if topK <= 0 {

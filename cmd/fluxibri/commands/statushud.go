@@ -167,8 +167,24 @@ func (h *StatusHUD) HandleEvent(ev *statusEvent) bool {
 		fromTier := stringField(ev.Fields["from_tier"])
 		toTier := stringField(ev.Fields["to_tier"])
 		reason := stringField(ev.Fields["reason"])
+
+		// Display verbose rejection explanation if available
+		verboseReason := stringField(ev.Fields["verbose_reason"])
+		rejectionFactors := stringField(ev.Fields["rejection_factors"])
+
 		h.cascadeEscalated = true
-		fmt.Fprintf(h.writer, "↗️ Escalate %s → %s: %s\n", fromTier, toTier, reason)
+
+		if verboseReason != "" {
+			// Multi-line verbose output
+			fmt.Fprintf(h.writer, "\n⚠️  ANSWER REJECTED ⚠️\n")
+			fmt.Fprintf(h.writer, "%s\n", verboseReason)
+		} else if rejectionFactors != "" {
+			// Single-line with factors
+			fmt.Fprintf(h.writer, "↗️ Escalate %s → %s: %s (%s)\n", fromTier, toTier, reason, rejectionFactors)
+		} else {
+			// Minimal fallback
+			fmt.Fprintf(h.writer, "↗️ Escalate %s → %s: %s\n", fromTier, toTier, reason)
+		}
 		return true
 
 	case "CASCADE_COMPLETE":
@@ -183,6 +199,23 @@ func (h *StatusHUD) HandleEvent(ev *statusEvent) bool {
 		}
 		fmt.Fprintf(h.writer, "✓ Final tier: %s (%d attempts, %dms total, confidence: %.2f)%s\n",
 			finalTier, attempts, latencyMs, finalConf, escalateMsg)
+		return true
+
+	case "TOKEN_GENERATED":
+		// Display streaming tokens as they arrive
+		tier := stringField(ev.Fields["tier"])
+		token := stringField(ev.Fields["token"])
+		count, _ := intField(ev.Fields["count"])
+
+		// Print token immediately (real-time streaming)
+		fmt.Fprint(h.writer, token)
+
+		// Optional: Show tier prefix on first token
+		if count == 1 && tier != "" {
+			logging := fmt.Sprintf(" [%s]", tier)
+			fmt.Fprint(os.Stderr, logging)
+		}
+
 		return true
 
 	case "CLAIMED":
