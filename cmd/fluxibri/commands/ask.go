@@ -185,7 +185,7 @@ func NewAskCommand() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
 				}
 			}
-			
+
 			// Display token metrics (if available)
 			if !quiet && resp.GetTotalTokens() > 0 {
 				fmt.Fprintf(os.Stderr, "\n📊 Performance:\n")
@@ -197,7 +197,7 @@ func NewAskCommand() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "   Time: %dms\n", resp.GetGenerationTimeMs())
 				}
 			}
-			
+
 			if sessionUsed != "" {
 				if err := AppendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
 					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
