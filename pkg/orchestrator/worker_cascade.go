@@ -60,8 +60,33 @@ func (s *Server) executeWorkerCascade(
 	startTime := time.Now()
 	currentTier := complexity.WorkerTier()
 	confidenceThreshold := complexity.ConfidenceThreshold()
+
+	// CRITICAL DEBUG: Log initial tier selection
+	logging.Logger.Sugar().Infow("🔍 [CASCADE_INIT] Initial tier selection",
+		"job_id", jobID,
+		"complexity", complexity.String(),
+		"complexity_value", int(complexity),
+		"worker_tier_from_complexity", currentTier,
+		"confidence_threshold_base", confidenceThreshold,
+		"hints_provided", hints != nil,
+	)
+
 	if hints != nil {
+		logging.Logger.Sugar().Infow("🔍 [CASCADE_HINTS] Cascade hints detected",
+			"job_id", jobID,
+			"initial_tier_override", hints.InitialTier,
+			"confidence_delta", hints.ConfidenceDelta,
+			"confidence_floor", hints.ConfidenceFloor,
+			"confidence_ceiling", hints.ConfidenceCeiling,
+			"latent_confidence", hints.LatentConfidence,
+		)
+
 		if hints.InitialTier != "" {
+			logging.Logger.Sugar().Warnw("⚠️ [CASCADE_OVERRIDE] Initial tier overridden by hints",
+				"job_id", jobID,
+				"original_tier", currentTier,
+				"override_tier", hints.InitialTier,
+			)
 			currentTier = hints.InitialTier
 		}
 		if hints.ConfidenceDelta != 0 {
@@ -248,6 +273,15 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		// Select worker node for current tier
 		node := s.SelectWorker(currentTier, backend)
 
+		// CRITICAL DEBUG: Log worker selection
+		logging.Logger.Sugar().Infow("🔍 [WORKER_SELECT] Worker node selected for tier",
+			"job_id", attemptJobID,
+			"tier", currentTier,
+			"selected_node", node,
+			"backend_preference", backend,
+			"attempt", attempts,
+		)
+
 		if currentTier == "big" {
 			nodeTier := s.nodeTier(node)
 			if nodeTier == "" && !s.hasActiveWorkerTier("big") {
@@ -271,7 +305,8 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			}
 		}
 
-		logging.Logger.Sugar().Infow("📤 Enqueuing to worker tier",
+		enqueueStart := time.Now()
+		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_START] Enqueuing to worker tier",
 			"tier", currentTier,
 			"node", node,
 			"attempt", attempts,
@@ -279,7 +314,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"partial_context_length", len(partialContext),
 			"timeout_sec", complexity.TimeoutSeconds(),
 			"job_id", j.JobID,
-			"elapsed_ms", time.Since(startTime).Milliseconds(),
+			"elapsed_since_cascade_start_ms", time.Since(startTime).Milliseconds(),
 		)
 
 		// Publish cascade attempt event for HUD
@@ -293,6 +328,12 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Enqueue job
 		_, err := s.enqueueJob(ctx, j, node)
+		enqueueDuration := time.Since(enqueueStart)
+		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_COMPLETE] Job enqueued",
+			"tier", currentTier,
+			"enqueue_duration_ms", enqueueDuration.Milliseconds(),
+			"job_id", j.JobID,
+		)
 		if err != nil {
 			logging.Logger.Sugar().Errorw("cascade enqueue failed",
 				"tier", currentTier,
@@ -333,7 +374,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		totalTimeoutSec := baseTimeoutSec + coldStartBufferSec
 		timeout := time.Duration(totalTimeoutSec) * time.Second
 
-		logging.Logger.Sugar().Infow("⏱️ TIMEOUT_CALCULATION",
+		logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CALCULATION] Setting timeout for worker",
 			"job_id", j.JobID,
 			"tier", currentTier,
 			"base_timeout_sec", baseTimeoutSec,
@@ -345,17 +386,28 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
 		defer attemptCancel()
 
+		awaitStart := time.Now()
+		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"timeout_sec", totalTimeoutSec,
+		)
+
 		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
+		awaitDuration := time.Since(awaitStart)
+
 		if err != nil {
 			nextTier := s.escalateTier(currentTier)
-			logging.Logger.Sugar().Warnw("worker tier failed",
+			logging.Logger.Sugar().Warnw("⚠️ [CASCADE_ESCALATION] Worker tier failed, escalating",
 				"tier", currentTier,
 				"attempt", attempts,
 				"error", err,
 				"error_type", fmt.Sprintf("%T", err),
+				"await_duration_ms", awaitDuration.Milliseconds(),
 				"will_escalate", currentTier != "big",
 				"next_tier", nextTier,
-				"elapsed_ms", time.Since(startTime).Milliseconds(),
+				"elapsed_since_cascade_start_ms", time.Since(startTime).Milliseconds(),
+				"reason", "await_job_result_failed",
 			)
 
 			// Timeout or error: escalate if not at big tier
@@ -366,19 +418,41 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 					"worker_error",
 				).Inc()
 				escalationReason = fmt.Sprintf("tier_failed: %v", err)
+
+				logging.Logger.Sugar().Infow("🔄 [CASCADE_RETRY] Retrying with escalated tier",
+					"previous_tier", currentTier,
+					"new_tier", nextTier,
+					"attempt", attempts+1,
+					"escalation_reason", escalationReason,
+				)
+
 				currentTier = nextTier
 				escalated = true
 				continue
 			}
 
 			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+			logging.Logger.Sugar().Errorw("❌ [CASCADE_FAILED] Cascade failed at big tier",
+				"job_id", j.JobID,
+				"tier", currentTier,
+				"attempts", attempts,
+				"error", err,
+			)
 			return nil, status.Error(codes.DeadlineExceeded, "cascade timeout at big tier")
 		}
+
+		logging.Logger.Sugar().Infow("✅ [AWAIT_RESULT_COMPLETE] Worker returned result",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"await_duration_ms", awaitDuration.Milliseconds(),
+			"result_length", len(resultStr),
+		)
 
 		var result jobResult
 
 		// CRITICAL DEBUG LOGGING: Log raw JSON before unmarshal
-		logging.Logger.Sugar().Infow("🔍 RAW_RESULT_JSON",
+		unmarshallStart := time.Now()
+		logging.Logger.Sugar().Infow("🔍 [RAW_RESULT_JSON] Parsing worker response",
 			"job_id", j.JobID,
 			"tier", currentTier,
 			"attempt", attempts,
@@ -387,7 +461,13 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		)
 
 		if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
-			logging.Logger.Sugar().Errorw("failed to unmarshal job result", "error", err, "job_id", j.JobID)
+			unmarshallDuration := time.Since(unmarshallStart)
+			logging.Logger.Sugar().Errorw("❌ [UNMARSHAL_FAILED] Failed to unmarshal job result",
+				"error", err,
+				"job_id", j.JobID,
+				"tier", currentTier,
+				"unmarshall_duration_ms", unmarshallDuration.Milliseconds(),
+			)
 			// Handle unmarshal error, maybe escalate
 			if currentTier != "big" {
 				nextTier := s.escalateTier(currentTier)
@@ -406,10 +486,12 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		}
 
 		// CRITICAL DEBUG LOGGING: Log unmarshaled struct fields
-		logging.Logger.Sugar().Infow("🔍 UNMARSHALED_RESULT",
+		unmarshallDuration := time.Since(unmarshallStart)
+		logging.Logger.Sugar().Infow("🔍 [UNMARSHALED_RESULT] Successfully parsed worker response",
 			"job_id", j.JobID,
 			"tier", currentTier,
 			"attempt", attempts,
+			"unmarshall_duration_ms", unmarshallDuration.Milliseconds(),
 			"output_length", len(result.Output),
 			"output_preview", truncateString(result.Output, 200),
 			"prompt_tokens", result.PromptTokens,
@@ -421,24 +503,33 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Estimate confidence (simplified heuristic)
 		// In production, this would use actual model confidence scores
+		confidenceStart := time.Now()
 		confidence := s.estimateConfidence(result.Output, currentTier)
+		confidenceDuration := time.Since(confidenceStart)
 
-		logging.Logger.Sugar().Infow("✅ Worker tier completed",
+		logging.Logger.Sugar().Infow("📊 [CONFIDENCE_SCORED] Confidence estimation complete",
 			"tier", currentTier,
 			"attempt", attempts,
 			"confidence", confidence,
 			"threshold", confidenceThreshold,
 			"confidence_delta", confidence-confidenceThreshold,
+			"confidence_calculation_ms", confidenceDuration.Milliseconds(),
 			"answer_length", len(result.Output),
 			"answer_preview", truncateString(result.Output, 100),
-			"tier_latency_ms", time.Since(startTime).Milliseconds(),
-			"total_elapsed_ms", time.Since(startTime).Milliseconds(),
+			"elapsed_since_cascade_start_ms", time.Since(startTime).Milliseconds(),
 			// Token generation metrics
 			"prompt_tokens", result.PromptTokens,
 			"completion_tokens", result.CompletionTokens,
 			"total_tokens", result.TotalTokens,
 			"tokens_per_second", result.TokensPerSecond,
 			"generation_ms", result.GenerationMS,
+			// Breakdown
+			"time_breakdown", map[string]int64{
+				"enqueue_ms":    enqueueDuration.Milliseconds(),
+				"await_ms":      awaitDuration.Milliseconds(),
+				"unmarshal_ms":  unmarshallDuration.Milliseconds(),
+				"confidence_ms": confidenceDuration.Milliseconds(),
+			},
 		)
 
 		currentResult := &CascadeResult{
@@ -465,20 +556,30 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
-			logging.Logger.Sugar().Infow("🏁 WORKER CASCADE COMPLETE",
+			totalLatency := time.Since(startTime)
+			logging.Logger.Sugar().Infow("🏁 [CASCADE_COMPLETE_SUCCESS] Worker cascade completed successfully",
 				"job_id", jobID,
 				"final_tier", currentTier,
 				"attempts", attempts,
 				"escalated", escalated,
-				"total_latency_ms", currentResult.TotalLatency.Milliseconds(),
+				"total_latency_ms", totalLatency.Milliseconds(),
 				"final_confidence", confidence,
 				"answer_length", len(result.Output),
 				"confidence_surplus", confidence-confidenceThreshold,
+				// Token metrics
 				"prompt_tokens", result.PromptTokens,
 				"completion_tokens", result.CompletionTokens,
 				"total_tokens", result.TotalTokens,
 				"tokens_per_second", result.TokensPerSecond,
 				"generation_ms", result.GenerationMS,
+				// Time breakdown
+				"time_breakdown_ms", map[string]int64{
+					"enqueue":    enqueueDuration.Milliseconds(),
+					"await":      awaitDuration.Milliseconds(),
+					"unmarshal":  unmarshallDuration.Milliseconds(),
+					"confidence": confidenceDuration.Milliseconds(),
+					"total":      totalLatency.Milliseconds(),
+				},
 			)
 
 			s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
