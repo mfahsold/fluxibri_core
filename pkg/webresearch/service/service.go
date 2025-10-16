@@ -2,6 +2,70 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package service provides web research pipeline coordination for Fluxibri Core.
+//
+// This package implements the web research orchestration layer that coordinates
+// multiple search providers, content extraction, ranking, and archival. It provides
+// a unified interface for web-based research with automatic provider failover,
+// content quality filtering, and performance optimization.
+//
+// # Research Pipeline
+//
+// The web research service implements a comprehensive pipeline:
+//  1. Provider Selection: Multi-provider search with automatic failover
+//  2. Content Fetching: Robots.txt aware web scraping with rate limiting
+//  3. Content Extraction: HTML to clean text conversion using Readability
+//  4. Quality Filtering: Content moderation and PII detection
+//  5. Result Ranking: Relevance scoring and duplicate removal
+//  6. Archive Storage: Persistent storage with configurable TTL
+//
+// # Provider Support
+//
+// The service supports multiple search providers:
+//   - Brave Search: Commercial search API with high-quality results
+//   - SearxNG: Privacy-focused metasearch engine
+//   - Local Search: Development endpoint for testing
+//   - Extensible: Plugin architecture for additional providers
+//
+// # Key Features
+//
+//   - Multi-Provider Failover: Automatic fallback when providers fail
+//   - Content Quality: Readability extraction and content filtering
+//   - Rate Limiting: Respectful crawling with robots.txt compliance
+//   - Caching: Response caching with configurable TTL
+//   - Health Monitoring: Provider availability and performance tracking
+//   - Archive Integration: Seamless integration with document storage
+//
+// # Configuration
+//
+// Provider priority and configuration via environment variables:
+//   - WEB_RESEARCH_PROVIDER_PRIORITY: Comma-separated provider list
+//   - BRAVE_API_KEY: API key for Brave Search
+//   - SEARXNG_ENDPOINT: SearxNG instance URL
+//   - WEB_RESEARCH_CACHE_TTL: Response cache duration
+//   - WEB_RESEARCH_MAX_PARALLEL_FETCHES: Concurrent request limit
+//
+// # Usage
+//
+//	// Create web research service with archive
+//	svc, err := service.New(options, archive)
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//
+//	// Execute research query
+//	pack, err := svc.Research(ctx, webresearch.QueryRequest{
+//	    Query: "machine learning algorithms",
+//	    TopK: 10,
+//	    Tier: "balanced",
+//	})
+//
+//	// Access results with metadata
+//	for _, snippet := range pack.Snippets {
+//	    fmt.Printf("Title: %s\n", snippet.Title)
+//	    fmt.Printf("Content: %s\n", snippet.Text)
+//	    fmt.Printf("URL: %s\n", snippet.SourceURL)
+//	}
 package service
 
 import (

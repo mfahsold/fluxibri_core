@@ -3641,14 +3641,30 @@ func Load(path string) (*Store, error) {
 	if len(s.residuals) != len(ds.IndexY) {
 		s.residuals = nil
 	}
+	fallbackCfg := DefaultConfig()
+	if s.cfg == nil {
+		s.cfg = fallbackCfg
+	}
 	if ds.CandidateInflate == 0 {
-		s.candidateInflate = parseEnvInt("WARP_CANDIDATE_INFLATE", 10)
+		candidateMultiplier := fallbackCfg.CandidateMultiplier
+		if s.cfg != nil && s.cfg.CandidateMultiplier > 0 {
+			candidateMultiplier = s.cfg.CandidateMultiplier
+		}
+		s.candidateInflate = candidateMultiplier
 	}
 	if ds.TauScale == 0 {
-		s.tauScale = 1.5
+		tauScale := fallbackCfg.TauScale
+		if s.cfg != nil && s.cfg.TauScale > 0 {
+			tauScale = s.cfg.TauScale
+		}
+		s.tauScale = float32(tauScale)
 	}
 	if ds.TauFloor == 0 {
-		s.tauFloor = 0.12
+		tauFloor := fallbackCfg.TauFloor
+		if s.cfg != nil && s.cfg.TauFloor > 0 {
+			tauFloor = s.cfg.TauFloor
+		}
+		s.tauFloor = float32(tauFloor)
 	}
 	if s.lastTau == 0 {
 		s.lastTau = s.refineThreshold

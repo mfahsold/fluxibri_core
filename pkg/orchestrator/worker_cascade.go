@@ -15,7 +15,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
-	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 )
 
@@ -408,25 +407,22 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 
 		// Await result with tier-specific timeout
 		// CRITICAL FIX: Use attemptCtx instead of overwriting ctx to prevent cascade context cancellation
-		// RAG-FIX-01 (2025-10-13): Add cold-start buffer for CGO llama.cpp initialization
-		// Context: llama.cpp CGO model loading takes 10-15s on first query after worker restart
-		// Solution: Add configurable buffer (default 30s) to base timeout
+		// DRY refactoring (2025-10-16): Timeout calculation moved to pkg/orchestrator/timeout_config.go
+		// Benefits:
+		//   - Centralized timeout logic (COMPLEXITY_*_TIMEOUT_SEC env vars)
+		//   - Backend-aware calculation (llama.cpp vs llama-server vs onnx)
+		//   - Explicit overrides supported (skip calculation when user provides exact timeout)
+		//   - Cold-start buffer integrated (TIMEOUT_COLD_START_SEC, defaults to 0 for warm models)
+		//
+		// Configuration: See timeout_config.go:DefaultTimeoutConfig() for all env vars
 
-		baseTimeoutSec := complexity.TimeoutSeconds()
-		coldStartBufferSec := viper.GetInt("WORKER_COLD_START_BUFFER_SEC")
-		if coldStartBufferSec == 0 {
-			coldStartBufferSec = 30 // fallback if not configured
-		}
-
-		totalTimeoutSec := baseTimeoutSec + coldStartBufferSec
-		timeout := time.Duration(totalTimeoutSec) * time.Second
+		timeout := GetTimeoutConfig().TimeoutForComplexity(complexity)
+		timeoutSec := int(timeout.Seconds())
 
 		logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CALCULATION] Setting timeout for worker",
 			"job_id", j.JobID,
 			"tier", currentTier,
-			"base_timeout_sec", baseTimeoutSec,
-			"cold_start_buffer_sec", coldStartBufferSec,
-			"total_timeout_sec", totalTimeoutSec,
+			"timeout_sec", timeoutSec,
 			"complexity_level", complexity.String(),
 		)
 
@@ -437,7 +433,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete",
 			"job_id", j.JobID,
 			"tier", currentTier,
-			"timeout_sec", totalTimeoutSec,
+			"timeout_sec", timeoutSec,
 		)
 
 		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)

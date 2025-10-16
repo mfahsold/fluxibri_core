@@ -343,6 +343,39 @@ func TestCbCrCacheRespectsConfig(t *testing.T) {
 	}
 }
 
+func TestConfigTuningOverridesDefaults(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set("WARP_CANDIDATE_MULTIPLIER", "9")
+	viper.Set("WARP_TAU_FLOOR", "0.25")
+	viper.Set("WARP_TAU_SCALE", "1.8")
+	viper.Set("WARP_LOG_LEVEL", "debug")
+
+	embeds := [][]float32{{1, 1, 1}, {2, 2, 2}, {3, 3, 3}}
+	dir := t.TempDir()
+	opts := DefaultBuildOptions(filepath.Join(dir, "warp_config.gob"))
+	opts.EnableMemvid = false
+	store, err := BuildWithOptions(opts, embeds)
+	if err != nil {
+		t.Fatalf("build err: %v", err)
+	}
+	if store.candidateInflate != 9 {
+		t.Fatalf("candidateInflate mismatch: got %d want %d", store.candidateInflate, 9)
+	}
+	if diff := math.Abs(float64(store.tauFloor) - 0.25); diff > 1e-6 {
+		t.Fatalf("tauFloor mismatch: got %.4f want 0.25 (diff %.6f)", store.tauFloor, diff)
+	}
+	if diff := math.Abs(float64(store.tauScale) - 1.8); diff > 1e-6 {
+		t.Fatalf("tauScale mismatch: got %.4f want 1.8 (diff %.6f)", store.tauScale, diff)
+	}
+	if store.cfg == nil {
+		t.Fatalf("expected config to be loaded")
+	}
+	if store.cfg.LogLevel != "DEBUG" {
+		t.Fatalf("log level mismatch: got %s want DEBUG", store.cfg.LogLevel)
+	}
+}
+
 func TestRetrieveTokensCapturesBounds(t *testing.T) {
 	embeds := [][]float32{
 		{3, 0, 0, 0, 5},
