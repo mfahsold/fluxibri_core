@@ -3497,12 +3497,8 @@ func RunE() error {
 
 	rootCmd.AddCommand(builderCmd())
 
-	var envInfoCmd = &cobra.Command{
-		Use:   "env-info",
-		Short: "Print environment details",
-		Run:   runEnvInfo,
-	}
-	rootCmd.AddCommand(envInfoCmd)
+	// env-info prints environment details like go version and Docker install
+	rootCmd.AddCommand(commands.NewEnvInfoCommand(execCommand, nil))
 
 	// version command prints short git SHA and build info
 	rootCmd.AddCommand(commands.NewVersionCommand(execCommand))

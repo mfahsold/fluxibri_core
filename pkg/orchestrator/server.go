@@ -81,6 +81,7 @@ type job struct {
 	RepeatPenalty      float32                  `json:"repeat_penalty,omitempty"`
 	TopK               int                      `json:"top_k,omitempty"`
 	TopP               float32                  `json:"top_p,omitempty"`
+	GrammarRules       string                   `json:"grammar_rules,omitempty"` // GBNF grammar for constrained decoding
 }
 
 // jobResult is the payload returned by a worker.

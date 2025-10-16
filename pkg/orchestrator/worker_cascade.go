@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
@@ -226,6 +227,22 @@ func (s *Server) executeWorkerCascade(
 
 		// Build job for current tier
 		attemptJobID := fmt.Sprintf("%s-attempt%d", jobID, attempts)
+
+		// Select grammar rules based on query type for constrained decoding
+		// This forces output to conform to expected format (numeric for math, valid syntax for code, etc.)
+		// Expected: 90-100% format compliance vs 40-60% for few-shot prompting
+		grammar := llm_service.GetGrammarForQueryType(queryType)
+		var grammarRules string
+		if grammar != nil {
+			grammarRules = grammar.Rules
+			logging.Logger.Sugar().Infow("[GRAMMAR] Grammar selected for query type",
+				"job_id", attemptJobID,
+				"query_type", queryType,
+				"grammar_name", grammar.Name,
+				"tier", currentTier,
+			)
+		}
+
 		j := job{
 			JobID:              attemptJobID,
 			Prompt:             promptText,
@@ -245,6 +262,7 @@ func (s *Server) executeWorkerCascade(
 			RepeatPenalty:      samplingParams.RepeatPenalty,
 			TopK:               samplingParams.TopK,
 			TopP:               samplingParams.TopP,
+			GrammarRules:       grammarRules,
 		}
 
 		// Log steering if present
