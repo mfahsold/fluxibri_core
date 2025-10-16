@@ -597,7 +597,7 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 		if confidence >= confidenceThreshold || currentTier == "big" {
 			decision = "accept"
 		}
-		
+
 		// CRITICAL DEBUG: Log what we're about to publish
 		logging.Logger.Sugar().Infow("📡 [PUBLISHING_CONFIDENCE_EVENT] About to publish CASCADE_CONFIDENCE event",
 			"job_id", jobID,
@@ -608,14 +608,14 @@ Continue the answer above with more detail and precision.`, partialContext, prom
 			"confidence_type", fmt.Sprintf("%T", confidence),
 			"threshold_type", fmt.Sprintf("%T", confidenceThreshold),
 		)
-		
+
 		s.publishStatus(ctx, jobID, "CASCADE_CONFIDENCE", map[string]any{
 			"tier":       currentTier,
 			"confidence": confidence,
 			"threshold":  confidenceThreshold,
 			"decision":   decision,
 		})
-		
+
 		logging.Logger.Sugar().Infow("✅ [PUBLISHED_CONFIDENCE_EVENT] CASCADE_CONFIDENCE event published",
 			"job_id", jobID,
 			"tier", currentTier,
@@ -749,7 +749,7 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		"answer_length", len(answer),
 		"answer_preview", truncateString(answer, 100),
 	)
-	
+
 	// Heuristic factors:
 	// 1. Answer length (too short = low confidence)
 	// 2. Tier capability (higher tier = higher base confidence)
