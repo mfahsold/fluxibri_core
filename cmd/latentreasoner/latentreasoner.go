@@ -1,5 +1,3 @@
-//go:build latentpb
-
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -22,6 +20,8 @@
 //   - Integrates with Warp-Core for compressed vector retrieval
 //
 // Performance: Designed for 100-500ms latency, 50-80% fewer tokens than CoT.
+//
+// Build-tags removed to enable full functionality (2025-10-17)
 package main
 
 import (

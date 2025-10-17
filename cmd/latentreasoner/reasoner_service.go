@@ -1,11 +1,10 @@
-//go:build latentpb
-
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 package main
 
+// NOTE: Build-tags removed to enable full functionality (2025-10-17)
 import (
 	"context"
 	"errors"
