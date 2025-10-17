@@ -1,5 +1,14 @@
 # Quickstart.sh Modernization Plan (2025-10-17)
 
+## 🚫 Scope Exclusions
+
+**IMPORTANT**: This plan explicitly **EXCLUDES** the following:
+- ❌ **GitHub Actions integration** (too expensive for current use-case)
+- ❌ **CI/CD cloud services** (actions/cache, AWS S3, etc.)
+- ❌ **Remote build execution** (GitHub Codespaces, cloud builders)
+
+**Focus**: Local developer experience optimization with **zero external costs**.
+
 ## Executive Summary
 
 The `scripts/bootstrap/quickstart.sh` is already well-structured (modular phases, cache mechanism, parallel execution) but can be significantly improved with:
@@ -10,6 +19,8 @@ The `scripts/bootstrap/quickstart.sh` is already well-structured (modular phases
 4. **Better ENV variable handling** (atomic loading, validation)
 
 **Priority**: Phase 1 (Git-based change detection) addresses the most critical issue encountered today: Docker cache not being properly invalidated when Dockerfile changes.
+
+**Cost**: $0 (all optimizations are local filesystem-based)
 
 ## Current Architecture Analysis
 
@@ -469,18 +480,18 @@ qs_load_env_atomic() {
 4. Add request IDs for traceability
 5. Test: Parse JSON logs with jq
 
-### Sprint 4: CI/CD Integration (2-3 days)
+### Sprint 4: Local Cache Optimization (2-3 days) [OPTIONAL]
 
 **Goals:**
-- GitHub Actions cache integration
-- Artifact upload/download
-- CI-optimized modes
+- Local filesystem cache for builds
+- Team cache sharing via NFS/SMB
+- Zero-cost performance optimization
 
 **Tasks:**
-1. Add `--ci-mode` flag for reduced output
-2. Integrate with actions/cache for Docker layers
-3. Upload build artifacts (binaries, images)
-4. Test: Run in GitHub Actions, verify cache reuse
+1. Implement content-addressed local cache (`~/.cache/fluxibri/`)
+2. Add cache archiving for successful builds
+3. Support shared cache via network mounts (optional)
+4. Test: Verify 70-90% speedup on repeat builds
 
 ## Testing Strategy
 
