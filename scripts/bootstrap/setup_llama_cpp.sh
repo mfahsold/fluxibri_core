@@ -26,9 +26,9 @@ flux_silence_mise
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(flux_repo_root)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
-# Use stable llama.cpp tag b6743 (latest tested version)
-# This tag includes Vulkan support and has been tested with Fluxibri
-DEFAULT_LLAMA_REV="b6743"
+# Use submodule HEAD as default (respects git submodule commit)
+# Set LLAMA_CPP_REV env var to override (e.g., LLAMA_CPP_REV=b6743)
+DEFAULT_LLAMA_REV="HEAD"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 
@@ -275,11 +275,13 @@ if (( UPDATE_REMOTE )); then
 fi
 
 TARGET_LLAMA_REV="${LLAMA_CPP_REV:-$DEFAULT_LLAMA_REV}"
-if [[ $TARGET_LLAMA_REV != "latest" && $TARGET_LLAMA_REV != "master" ]]; then
+if [[ $TARGET_LLAMA_REV != "latest" && $TARGET_LLAMA_REV != "master" && $TARGET_LLAMA_REV != "HEAD" ]]; then
   echo "▶ pinning llama.cpp to $TARGET_LLAMA_REV" >&2
   if (( ! DRY )); then
     (cd "$LLAMA_DIR" && git fetch --tags origin && git checkout "$TARGET_LLAMA_REV")
   fi
+elif [[ $TARGET_LLAMA_REV == "HEAD" ]]; then
+  echo "▶ using llama.cpp at submodule commit (HEAD)" >&2
 fi
 
 # ensure common.h exists for the bindings
