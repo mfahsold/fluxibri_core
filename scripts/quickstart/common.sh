@@ -213,6 +213,62 @@ qs_llama_artifacts_ready() {
   return 0
 }
 
+# Centralized intelligent Go build for tools that may depend on llama.cpp
+# Returns 0 on success, 1 if llama.cpp needed but not ready, 2 on build failure
+# Usage: qs_go_build_smart [-o output] [-tags tags] ./cmd/toolname
+qs_go_build_smart() {
+  local output_file="" build_tags="" cmd_path="" go_bin
+  local -a args=()
+  
+  # Parse arguments
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -o)
+        output_file="$2"
+        args+=("-o" "$2")
+        shift 2
+        ;;
+      -tags)
+        build_tags="$2"
+        args+=("-tags" "$2")
+        shift 2
+        ;;
+      ./cmd/*)
+        cmd_path="$1"
+        args+=("$1")
+        shift
+        ;;
+      *)
+        args+=("$1")
+        shift
+        ;;
+    esac
+  done
+  
+  # Detect if this command needs llama.cpp (based on build tags or command name)
+  local needs_llama=0
+  if [[ "$build_tags" == *"llama"* ]] || 
+     [[ "$cmd_path" == *"check_llama_env"* ]] || 
+     [[ "$cmd_path" == *"fluxibri"* ]] || 
+     [[ "$cmd_path" == *"llama_flags"* ]]; then
+    needs_llama=1
+  fi
+  
+  # If llama.cpp is needed but not ready, skip gracefully
+  if (( needs_llama )) && ! qs_llama_artifacts_ready; then
+    if [[ -n "$output_file" ]]; then
+      flux_log_warn "Skipping build of $output_file: llama.cpp artifacts not ready"
+    else
+      flux_log_warn "Skipping build of $cmd_path: llama.cpp artifacts not ready"
+    fi
+    return 1
+  fi
+  
+  # Build the tool
+  go_bin="$(qs_go_bin)"
+  GOTOOLCHAIN=auto "$go_bin" build "${args[@]}"
+}
+
 # Dev-only: Start a local phi-mini embed HTTP stub when CTX_STORE=warp and no endpoint is set.
 # Sets QS_PHI_STUB_PID and exports PHI_MINI_ENDPOINT/WARP_EMBED_ENDPOINT on success.
 # Note: Internal system communication should use gRPC; this HTTP stub is limited to local dev.

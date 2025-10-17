@@ -21,6 +21,8 @@ shopt -s inherit_errexit 2>/dev/null || true
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/../lib/common.sh"
+# shellcheck disable=SC1091
+source "$script_dir/../quickstart/common.sh"
 flux_silence_mise
 
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
@@ -215,7 +217,7 @@ check_cross_compilers() {
 }
 
 check_cross_compilers
-(( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
+(( DRY )) || qs_go_build_smart -o check_llama_env ./cmd/check_llama_env
 
 copy_if_different() {
   local src="$1" dest="$2"
@@ -901,4 +903,4 @@ if [[ -f "$ROOT/local_env/llama_env.sh" ]]; then
 fi
 
 echo "▶ building check_llama_env"
-(( DRY )) || GOTOOLCHAIN=auto "$GO_BIN" build -tags llama -o check_llama_env ./cmd/check_llama_env
+(( DRY )) || qs_go_build_smart -tags llama -o check_llama_env ./cmd/check_llama_env
