@@ -33,7 +33,10 @@
 //	}
 package errors
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Base error variables for common error categories.
 // These are package-level sentinel errors that can be used with errors.Is()
@@ -217,4 +220,89 @@ func (e ValidationError) Error() string {
 
 func (e ValidationError) Unwrap() error {
 	return ErrValidationFailed
+}
+
+// ErrorKind represents a category of error for structured error handling.
+type ErrorKind string
+
+const (
+	TimeoutError         ErrorKind = "timeout"
+	InputValidationError ErrorKind = "validation"
+	NetworkError         ErrorKind = "network"
+	ConfigurationError   ErrorKind = "configuration"
+	BackendUnavailable   ErrorKind = "backend_unavailable"
+	InvalidInput         ErrorKind = "invalid_input"
+	CircuitOpen          ErrorKind = "circuit_open"
+	QueueFull            ErrorKind = "queue_full"
+	ResourceExhausted    ErrorKind = "resource_exhausted"
+)
+
+// ContextualError wraps errors with additional context and metadata.
+// This implements advanced error handling patterns inspired by Uber and Google practices.
+// Provides fluent builder methods: WithKind(), WithContext(), Wrap().
+type ContextualError struct {
+	Op      string         // operation being performed
+	Kind    ErrorKind      // category of error
+	Context map[string]any // structured context
+	Err     error          // underlying error
+	Time    time.Time      // when error occurred
+}
+
+func (e ContextualError) Error() string {
+	msg := fmt.Sprintf("%s", e.Op)
+	if e.Err != nil {
+		msg += fmt.Sprintf(": %v", e.Err)
+	}
+	return msg
+}
+
+func (e ContextualError) Unwrap() error {
+	if e.Err != nil {
+		return e.Err
+	}
+	return nil
+}
+
+// Error creates a new ContextualError with the given operation name.
+// Returns a builder for fluent error construction.
+func Error(op string) *ContextualError {
+	return &ContextualError{
+		Op:      op,
+		Time:    time.Now(),
+		Context: make(map[string]any),
+	}
+}
+
+// WithKind sets the error category for structured error handling.
+func (e *ContextualError) WithKind(kind ErrorKind) *ContextualError {
+	e.Kind = kind
+	return e
+}
+
+// WithContext adds structured context information to the error.
+// Useful for debugging and observability.
+func (e *ContextualError) WithContext(key string, value any) *ContextualError {
+	e.Context[key] = value
+	return e
+}
+
+// Wrap wraps an underlying error, preserving the original error chain.
+func (e *ContextualError) Wrap(err error) *ContextualError {
+	e.Err = err
+	return e
+}
+
+// GetContext returns the structured context map.
+func (e *ContextualError) GetContext() map[string]any {
+	return e.Context
+}
+
+// GetKind returns the error category.
+func (e *ContextualError) GetKind() ErrorKind {
+	return e.Kind
+}
+
+// GetTime returns when the error occurred.
+func (e *ContextualError) GetTime() time.Time {
+	return e.Time
 }
