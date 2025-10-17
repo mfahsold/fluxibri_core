@@ -16,8 +16,10 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/viper"
@@ -173,6 +175,39 @@ func RunE() error {
 		logging.Logger.Sugar().Infow("orchestrator endpoint resolved via service registry", "addr", orch)
 	} else {
 		logging.Logger.Sugar().Infow("orchestrator endpoint resolved via configuration", "addr", orch)
+	}
+
+	// Service Registry Registration for API Server instances
+	var serviceRegistry *discovery.RedisRegistry
+	var serviceInstanceID string
+	var stopRegistry context.CancelFunc
+	if config.ServiceRegistryEnabled() && rdb != nil {
+		serviceRegistry = discovery.NewRedisRegistry(rdb, config.ServiceRegistryTTL())
+		hostname, _ := os.Hostname()
+		port := config.GetStringWithFallback("API_PORT", "8100")
+		serviceInstanceID = fmt.Sprintf("api_server-%s-%d", hostname, os.Getpid())
+
+		regCtx, regCancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
+		if err := serviceRegistry.Register(regCtx, discovery.Instance{
+			Service: "api_server",
+			ID:      serviceInstanceID,
+			Addr:    fmt.Sprintf("%s:%s", hostname, port),
+			Metadata: map[string]string{
+				"hostname": hostname,
+				"port":     port,
+				"type":     "http",
+				"version":  "openai-compatible",
+			},
+		}); err != nil {
+			logging.Logger.Sugar().Warnw("service registry registration failed", "service", "api_server", "instance", serviceInstanceID, "error", err)
+			serviceInstanceID = ""
+		} else {
+			logging.Logger.Sugar().Infow("registered api_server service instance", "service", "api_server", "instance", serviceInstanceID, "addr", fmt.Sprintf("%s:%s", hostname, port))
+			hbCtx, hbCancel := context.WithCancel(context.Background())
+			stopRegistry = hbCancel
+			go runAPIServerHeartbeat(hbCtx, serviceRegistry, serviceInstanceID)
+		}
+		regCancel()
 	}
 
 	creds, err := grpcutil.ClientTransportCredentials(orch)
@@ -618,6 +653,63 @@ func RunE() error {
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
+		case "/health":
+			// Liveness probe - always return 200 if service is running
+			ctx.Response.SetStatusCode(fasthttp.StatusOK)
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyString(`{"status":"healthy"}`)
+
+		case "/ready":
+			// Readiness probe - check critical dependencies
+			readiness := map[string]interface{}{
+				"status": "ready",
+				"checks": []map[string]interface{}{},
+			}
+
+			// Check Redis connection if available
+			if rdb != nil {
+				redisCheck := map[string]interface{}{
+					"service": "redis",
+					"status":  "failed",
+				}
+				c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				if result := rdb.Ping(c); result.Err() == nil {
+					redisCheck["status"] = "ok"
+				} else {
+					redisCheck["status"] = "error"
+					redisCheck["error"] = result.Err().Error()
+					readiness["status"] = "not ready"
+				}
+				cancel()
+				readiness["checks"] = append(readiness["checks"].([]map[string]interface{}), redisCheck)
+			}
+
+			// Check Orchestrator connection
+			orchCheck := map[string]interface{}{
+				"service": "orchestrator",
+				"status":  "failed",
+			}
+			// Simple ping test to orchestrator
+			c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			if _, err := orchClient.Ask(c, &pb.QueryRequest{QueryText: "ping"}); err == nil {
+				orchCheck["status"] = "ok"
+			} else {
+				orchCheck["status"] = "error"
+				orchCheck["error"] = "ping failed"
+				readiness["status"] = "not ready"
+			}
+			cancel()
+			readiness["checks"] = append(readiness["checks"].([]map[string]interface{}), orchCheck)
+
+			body, _ := json.Marshal(readiness)
+			if readiness["status"] == "ready" {
+				ctx.Response.SetStatusCode(fasthttp.StatusOK)
+			} else {
+				ctx.Response.SetStatusCode(fasthttp.StatusServiceUnavailable)
+			}
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
+
 		default:
 			ctx.Error("not found", fasthttp.StatusNotFound)
 		}
@@ -631,10 +723,60 @@ func RunE() error {
 	// Emit a plain stdout line so integration tests waiting on the ready message do not
 	// depend on the structured logger configuration.
 	fmt.Printf("OpenAI-compatible API listening on :%s\n", port)
+
+	// Graceful shutdown handling
+	shutdownCtx, shutdownCancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer shutdownCancel()
+
+	// Stop service registry heartbeat and deregister on shutdown
+	go func() {
+		<-shutdownCtx.Done()
+		logging.Logger.Sugar().Info("shutting down api_server gracefully")
+
+		if stopRegistry != nil {
+			stopRegistry()
+		}
+		if serviceRegistry != nil && serviceInstanceID != "" {
+			dCtx, cancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
+			if err := serviceRegistry.Deregister(dCtx, "api_server", serviceInstanceID); err != nil {
+				logging.Logger.Sugar().Warnw("service registry deregistration failed", "service", "api_server", "instance", serviceInstanceID, "error", err)
+			} else {
+				logging.Logger.Sugar().Infow("deregistered api_server service instance", "service", "api_server", "instance", serviceInstanceID)
+			}
+			cancel()
+		}
+	}()
+
 	if err := listenAndServe(":"+port, handler); err != nil {
 		return err
 	}
 	return nil
+}
+
+// runAPIServerHeartbeat runs a heartbeat loop to keep the API server registration alive
+func runAPIServerHeartbeat(ctx context.Context, registry *discovery.RedisRegistry, instanceID string) {
+	interval := config.ServiceRegistryHeartbeatInterval()
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			timeout := config.ServiceRegistryDiscoverTimeout()
+			if timeout <= 0 {
+				timeout = 2 * time.Second
+			}
+			hbCtx, cancel := context.WithTimeout(ctx, timeout)
+			if err := registry.Heartbeat(hbCtx, "api_server", instanceID); err != nil {
+				logging.Logger.Sugar().Warnw("service registry heartbeat failed", "service", "api_server", "instance", instanceID, "error", err)
+			}
+			cancel()
+		}
+	}
 }
 
 type legacyFallbackPayload struct {
