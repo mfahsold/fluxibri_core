@@ -161,8 +161,10 @@ func NewAskCommand() *cobra.Command {
 			if streamOutcomeCh != nil {
 				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
 
-				// Wait for stream completion with timeout
-				streamTimeout := time.NewTimer(10 * time.Second)
+				// Wait for stream completion with config-driven timeout
+				// Default: 120 seconds (accommodates slow generation like 29s quantum physics query)
+				// Override via: STREAM_COMPLETION_TIMEOUT_MS environment variable
+				streamTimeout := time.NewTimer(config.StreamCompletionTimeout())
 				defer streamTimeout.Stop()
 
 				select {
@@ -173,7 +175,8 @@ func NewAskCommand() *cobra.Command {
 					streamedText = outcome.text
 					fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
 				case <-streamTimeout.C:
-					fmt.Fprintf(os.Stderr, "\n[ask] ⚠️ Stream timeout after 10s\n")
+					timeoutSec := config.StreamCompletionTimeout().Seconds()
+					fmt.Fprintf(os.Stderr, "\n[ask] ⚠️ Stream timeout after %.0fs (set STREAM_COMPLETION_TIMEOUT_MS to increase)\n", timeoutSec)
 					if streamCancel != nil {
 						streamCancel()
 					}

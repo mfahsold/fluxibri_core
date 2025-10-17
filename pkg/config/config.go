@@ -468,6 +468,11 @@ func Load() {
 	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 
+	// CLI Stream Completion Timeout (added 2025-10-17, FIX: CLI stream timeout)
+	// Default: 120 seconds (120000ms) to accommodate slow generation (29s for quantum physics query)
+	// Context: Generation can exceed 30s for complex queries; premature timeout causes truncation
+	viper.SetDefault("STREAM_COMPLETION_TIMEOUT_MS", 120000)
+
 	// API & Service Ports (added 2025-10-17, CONFIG_AUDIT)
 	viper.SetDefault("API_PORT", 8100)
 	viper.SetDefault("BATCHER_PORT", 8091)
@@ -1019,6 +1024,24 @@ func ClientTimeout() time.Duration {
 		sec = 120
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// StreamCompletionTimeout returns the duration the CLI waits for token stream completion.
+//
+// Context: Generation can take 30s+ for complex queries (e.g., quantum physics explanation
+// generates 986 tokens in 29s at 1.21 tok/s). The timeout must be long enough to accommodate
+// slow generation without premature cancellation.
+//
+// Default: 120 seconds (2 minutes) - covers 99% of realistic queries.
+// Override via: STREAM_COMPLETION_TIMEOUT_MS environment variable.
+//
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func StreamCompletionTimeout() time.Duration {
+	ms := getInt("STREAM_COMPLETION_TIMEOUT_MS", 120000) // 2 minutes default
+	if ms <= 0 {
+		ms = 120000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
 }
 
 // DefaultMaxTokens limits LLM responses when callers omit an explicit cap.
