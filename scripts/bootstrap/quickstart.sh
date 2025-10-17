@@ -369,6 +369,14 @@ normalize_model_env() {
   local root="$(qs_repo_root)"
   local go_bin="$(qs_go_bin)"
   local exports
+  
+  # Check if llama.cpp artifacts are available before trying to run Go tools that depend on them
+  if ! qs_llama_artifacts_ready; then
+    flux_log_warn "Skipping model environment normalization: llama.cpp artifacts not ready"
+    flux_log_info "Run with --force-build --prebuild-all to build llama.cpp first"
+    return
+  fi
+  
   if ! exports=$(cd "$root" && "$go_bin" run ./cmd/model_env_normalize --export); then
     flux_log_warn "Model environment normalization failed"
     return

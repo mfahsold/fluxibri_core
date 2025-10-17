@@ -133,6 +133,15 @@ qs_collect_build_tags() {
   fi
   local go_bin tags
   go_bin="$(qs_go_bin)"
+  
+  # Check if llama.cpp artifacts are available before trying to run Go tools that depend on them
+  if ! qs_llama_artifacts_ready; then
+    # Return empty tags if llama not ready - this allows the script to continue
+    QS_BUILD_TAGS_CACHE=""
+    printf '%s\n' "$QS_BUILD_TAGS_CACHE"
+    return 0
+  fi
+  
   if ! tags=$("$go_bin" run ./cmd/build_tags); then
     return 1
   fi
