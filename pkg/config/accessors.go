@@ -148,18 +148,49 @@ func (ca *ConfigAccessors) LogLevel() string {
 	return ca.cfg.Core.LogLevel
 }
 
+// IsDebug returns whether debug mode is enabled.
+//
+// Returns:
+//   - bool: True if debug mode is enabled, false otherwise
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	if accessors.IsDebug() {
+//	    // Enable verbose logging and additional checks
+//	}
 func (ca *ConfigAccessors) IsDebug() bool {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Core.Debug
 }
 
+// DocsRoot returns the root directory path for documentation files.
+//
+// Returns:
+//   - string: Path to the documentation root directory
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	docsPath := accessors.DocsRoot()
+//	readmePath := filepath.Join(docsPath, "README.md")
 func (ca *ConfigAccessors) DocsRoot() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Core.DocRoot
 }
 
+// ContextStore returns the directory path for storing context data.
+//
+// Returns:
+//   - string: Path to the context storage directory
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	storePath := accessors.ContextStore()
+//	// Use for persisting session or context data
 func (ca *ConfigAccessors) ContextStore() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
