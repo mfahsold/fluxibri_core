@@ -182,7 +182,6 @@ nohup.out
 # -----------------------------------------------------------------------------
 redis_data/
 registry-data/
-.git-backup/
 pkg/noderegistry/infra/
 share/
 bin/
@@ -324,3 +323,5 @@ go*.linux-*.tar.gz
 # proto/**/*.pb.go
 # proto/**/*_grpc.pb.go
 *.latent.json
+scripts/check_docs.go
+tools/

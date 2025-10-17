@@ -32,37 +32,21 @@ COPY --from=llama-build /src/build/libggml*.a /src/build/
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
 
-# Setup pkg-config for llama
+# Setup pkg-config for llama (dynamic generation based on built libraries)
+COPY scripts/generate_llama_pkgconfig.sh /tmp/
 RUN --mount=type=bind,from=llama-build,src=/src/third_party/llama.cpp/build,target=/mnt/llama,ro \
-    mkdir -p /usr/local/lib/pkgconfig && \
-    pc=$(find /mnt/llama -maxdepth 4 -path '*/install/lib/pkgconfig/llama.pc' -print -quit || true) && \
-    version="1.0" && \
-    if [ -n "$pc" ]; then \
-        version=$(grep '^Version:' "$pc" | head -n1 | cut -d' ' -f2- || echo "1.0"); \
-    fi && \
-    printf '%s\n' "prefix=/src" \
-                   "libdir=\${prefix}/build" \
-                   "includedir=\${prefix}/third_party/llama.cpp" \
-                   '' \
-                   'Name: llama' \
-                   'Description: llama.cpp' \
-                   "Version: ${version}" \
-                   'Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm -lpthread -ldl' \
-                   'Cflags: -I${includedir} -I${includedir}/common -I${includedir}/ggml/include' \
-        > /usr/local/lib/pkgconfig/llama.pc
+    set -eux; \
+    pc=$(find /mnt/llama -maxdepth 4 -path '*/install/lib/pkgconfig/llama.pc' -print -quit || true); \
+    LLAMA_UPSTREAM_PC="${pc}" \
+    LLAMA_PREFIX=/src \
+    LLAMA_LIBDIR=/src/build \
+    LLAMA_INCLUDEDIR=/src/third_party/llama.cpp \
+    LLAMA_PKGCONFIG_OUTPUT=/usr/local/lib/pkgconfig/llama.pc \
+    bash /tmp/generate_llama_pkgconfig.sh
 
-# Sanity-check the generated pkg-config entry to catch missing dependencies early
-RUN pkg-config --libs llama && pkg-config --libs --static llama
-
-# Set CGO environment
+# Set CGO environment (pkgconfig will provide LDFLAGS automatically)
 ENV CGO_ENABLED=1 \
-    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
-    CGO_LDFLAGS="-L/src/build -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm -lpthread -ldl"
-
-# Export CGO_LDFLAGS for interactive shells
-RUN echo '#!/bin/sh' > /etc/profile.d/cgo.sh && \
-    echo 'export CGO_LDFLAGS="$CGO_LDFLAGS"' >> /etc/profile.d/cgo.sh && \
-    chmod +x /etc/profile.d/cgo.sh
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
 
 # Download Go dependencies
 COPY go.mod go.sum ./
@@ -76,11 +60,11 @@ COPY pkg/ ./pkg/
 COPY internal/ ./internal/
 COPY proto/ ./proto/
 
-# Build the worker binary
+# Build the worker binary (CGO_LDFLAGS automatically set by pkgconfig)
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     if [ -z "$WORKER_CMD" ]; then echo "ERROR: WORKER_CMD not set" && exit 1; fi && \
-    CGO_LDFLAGS="$CGO_LDFLAGS" go build -tags llama -trimpath -ldflags "-s -w" -o /usr/local/bin/worker ./cmd/${WORKER_CMD}
+    go build -tags llama -trimpath -ldflags "-s -w" -o /usr/local/bin/worker ./cmd/${WORKER_CMD}
 
 # Runtime stage - slim Python base with minimal dependencies
 FROM python:3.13-slim AS runtime

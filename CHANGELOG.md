@@ -10,6 +10,27 @@ updated: 2025-10-18
 
 ### Added
 
+- **Centralized pkgconfig Generation (DRY/KISS)** (2025-10-17)
+  - **Problem**: Go linker failed with "cannot find -lggml-vulkan -lggml-opencl" on CPU-only builds. Pkgconfig generation was duplicated across 2+ Dockerfiles with hardcoded library references, violating DRY principle.
+  - **Solution**: Created `scripts/generate_llama_pkgconfig.sh` - single source of truth that dynamically detects which llama.cpp libraries exist and generates pkgconfig accordingly.
+  - **Benefits**: 
+    - ✅ CPU-only builds work (only links existing libraries)
+    - ✅ GPU builds work automatically (includes Vulkan/OpenCL when present)
+    - ✅ DRY: Library detection logic in ONE place (not duplicated)
+    - ✅ KISS: Simple file existence checks, no complex CMake introspection
+    - ✅ Maintainable: New libraries = edit one script, not multiple Dockerfiles
+  - **Files Changed**:
+    - NEW: `scripts/generate_llama_pkgconfig.sh` - 95 lines, dynamic pkgconfig generation with validation
+    - UPDATED: `infra/docker/worker-base.dockerfile` - removed 20+ lines of hardcoded pkgconfig, now calls script
+    - UPDATED: `infra/docker/worker_big/Dockerfile` - removed heredoc pkgconfig generation, now calls script
+    - Removed hardcoded `CGO_LDFLAGS` from ENV (now automatic via pkgconfig)
+  - **Technical Details**: Script checks for `lib{llama,ggml,ggml-base,ggml-cpu}.a` (required) and conditionally includes `libggml-{vulkan,opencl}.a` (optional GPU). Exits with clear error if core libraries missing. Self-validates with `pkg-config --libs llama`.
+  - **Testing**: See `CHANGELOG_pkgconfig_dry_kiss.md` for comprehensive testing guide, migration instructions, and performance metrics.
+  - **Related**: Fixes linker errors from `CHANGELOG_arm64_timeout_config.md` (CPU-only llama.cpp build)
+  - **Refs**: AGENTS.md (DRY/KISS configuration pattern), commit d2326641b
+
+### Added
+
 - **Advanced Go Maintainability Patterns Research & Implementation** (2025-10-17)
   - **Research Results Document**: Created comprehensive analysis (`docs/technical/guides/Advanced_Go_Maintainability_Patterns_Research_Update_2025.md`)
     - Critical finding: Warp Core already implements enterprise-grade `sync.Pool` memory management with measured 3× performance improvements

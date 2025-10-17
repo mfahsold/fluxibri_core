@@ -150,6 +150,44 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Default behavior**: Set to `0` for auto-detection (respects `nproc`/`sysctl` fallback).
   - **User override**: Users configure via `.env.local`, `config.toml`, or env vars (per standard hierarchy).
   - **Reference**: See `docs/technical/guides/Build_Configuration.md` for complete guide.
+- **Pkgconfig Generation (DRY/KISS Pattern - CANONICAL)**: **Never hardcode library references in Dockerfiles**. Use centralized dynamic generation.
+  - **Single Source of Truth**: `scripts/generate_llama_pkgconfig.sh` - detects which llama.cpp libraries exist and generates pkgconfig accordingly
+  - **Problem it solves**: CPU-only builds failed with "cannot find -lggml-vulkan" because pkgconfig was hardcoded with Vulkan/OpenCL references
+  - **Usage in Dockerfiles** (2-3 lines replaces 20+ lines of hardcoded config):
+    ```dockerfile
+    COPY scripts/generate_llama_pkgconfig.sh /tmp/
+    RUN LLAMA_LIBDIR=/src/build \
+        LLAMA_PKGCONFIG_OUTPUT=/usr/lib/pkgconfig/llama.pc \
+        bash /tmp/generate_llama_pkgconfig.sh
+    ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig
+    ```
+  - **Script behavior**:
+    - Checks for `lib{llama,ggml,ggml-base,ggml-cpu}.a` (required, exits if missing)
+    - Conditionally includes `libggml-{vulkan,opencl}.a` (optional, skips if not built)
+    - Automatically adds runtime libs (`-lvulkan -lOpenCL`) only when GPU libs present
+    - Self-validates with `pkg-config --libs llama` if available
+  - **Benefits**: CPU-only builds work, GPU builds work automatically, DRY (one script), KISS (simple file checks), maintainable (new libraries = edit one script)
+  - **Anti-Patterns to AVOID**:
+    - ❌ **NEVER** hardcode `CGO_LDFLAGS` with library list in Dockerfile ENV
+    - ❌ **NEVER** duplicate pkgconfig generation logic across worker Dockerfiles
+    - ❌ **NEVER** use heredoc `cat <<'EOF' > llama.pc` with hardcoded Libs line
+    - ❌ **NEVER** reference libraries in pkgconfig that may not exist (e.g., `-lggml-vulkan` on CPU-only builds)
+  - **Validation**:
+    ```bash
+    # Check generated pkgconfig matches built libraries
+    docker run --rm <image> sh -c '
+      pkg-config --libs llama | grep -o -- "-l[^ ]*" | while read lib; do
+        libname=$(echo $lib | sed "s/-l/lib/").a
+        if ! find /src/build -name "$libname" | grep -q .; then
+          echo "ERROR: $lib referenced but $libname not found"; exit 1
+        fi
+      done
+      echo "All referenced libraries exist ✅"
+    '
+    ```
+  - **Reference**: See `CHANGELOG_pkgconfig_dry_kiss.md` for migration guide, testing instructions, and troubleshooting
+  - **Related**: Fixes linker errors from `CHANGELOG_arm64_timeout_config.md` (CPU-only llama.cpp)
+  - **Commit**: d2326641b (2025-10-17)
 - **Docker Image Tagging (CRITICAL)**: **Never hardcode TAG=latest** in `.env`. Images must be versioned with git commit hash for reproducibility.
   - **Default behavior**: `TAG` auto-derives from `git rev-parse --short HEAD` when unset, "auto", or "latest"
   - **Override**: Set `TAG=v1.2.3` explicitly for releases or `TAG=$CI_COMMIT_SHA` in CI/CD

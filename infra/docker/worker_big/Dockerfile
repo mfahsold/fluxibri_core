@@ -22,27 +22,27 @@ COPY --from=llama-build /src/build/libllama*.a /src/build/
 COPY --from=llama-build /src/build/libggml*.a /src/build/
 COPY --from=llama-build /usr/lib/libcurl*.so* /usr/lib/
 COPY --from=llama-build /usr/lib/*/libcurl*.so* /usr/lib/
+
+# Generate pkgconfig dynamically based on built libraries
+COPY scripts/generate_llama_pkgconfig.sh /tmp/
+RUN LLAMA_PREFIX=/src \
+    LLAMA_LIBDIR=/src/build \
+    LLAMA_INCLUDEDIR=/src/third_party/llama.cpp \
+    LLAMA_PKGCONFIG_OUTPUT=/usr/lib/pkgconfig/llama.pc \
+    bash /tmp/generate_llama_pkgconfig.sh
+
 ENV CGO_ENABLED=1 \
     CGO_CFLAGS="-I/src/third_party/llama.cpp -I/src/third_party/llama.cpp/common -I/src/third_party/llama.cpp/ggml/include -I/src/internal/llama/hooks" \
-    CGO_LDFLAGS="-L/src/build -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lvulkan -lOpenCL -lcurl -lgomp -lstdc++ -lm -lpthread -ldl"
-ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig
+    PKG_CONFIG_PATH=/usr/lib/pkgconfig
+
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build go mod download
 COPY cmd/worker_big ./cmd/worker_big
 COPY proto ./proto
 COPY pkg ./pkg
 COPY internal ./internal
-RUN mkdir -p /usr/lib/pkgconfig && cat <<'EOF' >/usr/lib/pkgconfig/llama.pc
-prefix=/src
-libdir=${prefix}/build
-includedir=${prefix}/third_party/llama.cpp
 
-Name: llama
-Description: Fluxibri llama static library
-Version: 0
-Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lvulkan -lOpenCL -lcurl -lgomp -lstdc++ -lm -lpthread -ldl
-Cflags: -I${includedir}/include -I${includedir}/common -I${includedir}/ggml/include
-EOF
+# Build worker binary (CGO_LDFLAGS automatically set by pkgconfig)
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go build -trimpath -tags llama -ldflags "-s -w" -o /usr/local/bin/worker_big ./cmd/worker_big
 
