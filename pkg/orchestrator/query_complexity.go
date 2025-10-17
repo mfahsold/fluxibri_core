@@ -1,3 +1,15 @@
+// Package orchestrator implements multi-backend LLM inference orchestration,
+// providing intelligent selection between different model backends based on
+// query complexity, hardware constraints, and performance optimization.
+// Key components include:
+//   - Query complexity analysis and tier-based routing (Simple/Medium/Complex)
+//   - Backend selection with feature/hardware matching
+//   - Latency-aware worker management and cascading
+//   - Latent space reasoning for complex queries
+//   - Session-aware prompt engineering and preprocessing
+//
+// The package integrates research from FrugalGPT cascade routing and implements
+// cost-effective LLM inference through tiered backend utilization.
 package orchestrator
 
 import (
