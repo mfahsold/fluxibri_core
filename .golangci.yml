@@ -1,0 +1,106 @@
+run:
+  timeout: 5m
+  go: '1.25'
+
+linters:
+  enable:
+    # Core formatting and style
+    - gofmt          # Enforce consistent formatting
+    - goimports      # Enforce import organization
+    - misspell       # Typos detection
+
+    # Documentation & clarity
+    - golint         # Documentation enforcement (we need this!)
+    - godox          # TODO/FIXME detection
+
+    # Code quality
+    - errcheck       # Unchecked errors (critical)
+    - ineffassign    # Inefficient assignments
+    - staticcheck    # Advanced bug detection
+    - unused         # Detect dead code
+    - gocyclo        # Complexity limits
+    - goconst        # Magic number detection
+
+    # Type safety improvements
+    - unconvert      # Unnecessary type conversions
+    - govet          # Standard go vet checks
+
+    # Security & best practices
+    - gosec          # Security issues
+    - errname        # Named error return values
+
+linters-settings:
+  gocyclo:
+    min-complexity: 15  # Allow reasonable complexity
+
+  errcheck:
+    check-type-assertions: true
+    check-blank: true
+
+  govet:
+    enable:
+      - asmdecl
+      - assign
+      - atomic
+      - bools
+      - buildtag
+      - cgocall
+      - composites
+      - copylocks
+      - defers
+      - directive
+      - errorsas
+      - fieldalignment
+      - findcall
+      - httpresponse
+      - ifaceassert
+      - loopclosure
+      - lostcancel
+      - nilfunc
+      - nilness
+      - printf
+      - range
+      - shadow
+      - shift
+      - sigchanyzer
+      - sloglint
+      - sortslice
+      - stdmethods
+      - stringintconv
+      - structtag
+      - testinggoroutine
+      - tests
+      - timeformat
+      - unmarshal
+      - unreachable
+      - unsafeptr
+      - unusedresult
+
+issues:
+  # Don't hide multiple issues per linter
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+  # Only show new issues in diffs (when used with --new-from-rev)
+  new: false
+
+  exclude-use-default: false
+
+  # Include rules for better Go practices
+  exclude-rules:
+    # Allow longer function names for clarity
+    - path: _test\.go
+      linters:
+        - gocyclo
+        - goconst
+
+    # Allow interface{} in generated protobuf files only
+    - path: proto/
+      text: "should not use interface{}"
+      linters:
+        - staticcheck
+
+    # Allow TODO comments in code
+    - text: "TODO:"
+      linters:
+        - godox
