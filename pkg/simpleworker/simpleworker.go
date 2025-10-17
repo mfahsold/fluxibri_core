@@ -502,9 +502,22 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		"service_type", fmt.Sprintf("%T", l),
 	)
 
+	// TIMING: Track Time-to-First-Token (TTFT) and token generation rate
+	genStart := time.Now()
+	var ttft time.Duration
+	ttftRecorded := false
+	var tokenTimes []time.Time
+
 	err := l.Generate(jobCtx, j.Prompt, opts, func(tok string) bool {
-		// DEBUG: Track callback invocations
-		if emittedTokens == 0 {
+		// TIMING: Record TTFT on first token
+		if !ttftRecorded {
+			ttft = time.Since(genStart)
+			ttftRecorded = true
+			logging.Logger.Sugar().Infow("⏱️ TIMING_TTFT",
+				"job_id", j.JobID,
+				"ttft_ms", ttft.Milliseconds(),
+				"prompt_length", len(j.Prompt),
+			)
 			logging.Logger.Sugar().Infow("🔍 FIRST_TOKEN_CALLBACK",
 				"job_id", j.JobID,
 				"token", tok,
@@ -512,6 +525,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 				"ctx_cause", context.Cause(jobCtx),
 			)
 		}
+
+		// TIMING: Track token generation times for windowed rate calculation
+		tokenTimes = append(tokenTimes, time.Now())
 
 		if jobCtx.Err() != nil {
 			logging.Logger.Sugar().Warnw("🔴 CALLBACK_STOPPED_BY_CONTEXT",
@@ -531,6 +547,23 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		}
 		pendingTail += tok
 		emittedTokens++
+
+		// TIMING: Log windowed token generation rate every 10 tokens
+		if len(tokenTimes) >= 10 && len(tokenTimes)%10 == 0 {
+			window := tokenTimes[len(tokenTimes)-10:]
+			windowDuration := window[len(window)-1].Sub(window[0])
+			if windowDuration > 0 {
+				windowRate := float64(len(window)-1) / windowDuration.Seconds()
+				logging.Logger.Sugar().Infow("⏱️ TIMING_TOKEN_RATE",
+					"job_id", j.JobID,
+					"tokens_emitted", emittedTokens,
+					"window_tokens", len(window)-1,
+					"window_duration_ms", windowDuration.Milliseconds(),
+					"window_rate_tps", windowRate,
+				)
+			}
+		}
+
 		logNow := time.Since(lastProgressLog) >= progressInterval
 		if !logNow && emittedTokens-lastProgressTokens >= progressTokens {
 			logNow = true
@@ -611,7 +644,29 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	})
 
 	// DEBUG: Log generation completion WITH builder state
+	genEnd := time.Now()
+	totalGenDuration := genEnd.Sub(genStart)
+	tokenGenDuration := totalGenDuration - ttft
 	currentBuilderContent := builder.String()
+
+	// TIMING: Log comprehensive latency breakdown
+	var avgTokenRate float64
+	if emittedTokens > 0 && tokenGenDuration > 0 {
+		avgTokenRate = float64(emittedTokens) / tokenGenDuration.Seconds()
+	}
+	logging.Logger.Sugar().Infow("⏱️ TIMING_BREAKDOWN",
+		"job_id", j.JobID,
+		"ttft_ms", ttft.Milliseconds(),
+		"token_gen_ms", tokenGenDuration.Milliseconds(),
+		"total_gen_ms", totalGenDuration.Milliseconds(),
+		"tokens_emitted", emittedTokens,
+		"avg_rate_tps", avgTokenRate,
+		"breakdown_pct", map[string]float64{
+			"ttft":       float64(ttft) / float64(totalGenDuration) * 100,
+			"token_gen":  float64(tokenGenDuration) / float64(totalGenDuration) * 100,
+		},
+	)
+
 	logging.Logger.Sugar().Infow("🏁 GENERATION_COMPLETED",
 		"job_id", j.JobID,
 		"error", err,
