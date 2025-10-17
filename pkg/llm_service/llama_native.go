@@ -64,19 +64,19 @@ func ensureLlamaLogSquelch() {
 func ensureLlamaBackendInit() {
 	backendInitOnce.Do(func() {
 		log.Println("[LLAMA_BACKEND] Initializing llama.cpp backends...")
-		
+
 		// ensure built-in CPU backend is registered even when only static archives are linked
 		log.Println("[LLAMA_BACKEND] Registering CPU backend...")
 		C.ggml_backend_cpu_init()
-		
+
 		log.Println("[LLAMA_BACKEND] Loading all available backends (Vulkan, OpenCL, etc.)...")
 		C.ggml_backend_load_all()
-		
+
 		log.Println("[LLAMA_BACKEND] Initializing llama backend...")
 		C.llama_backend_init()
-		
+
 		log.Println("[LLAMA_BACKEND] Backend initialization complete")
-		
+
 		// Log environment variables for debugging
 		if vulkanDev := os.Getenv("GGML_VULKAN_DEVICE"); vulkanDev != "" {
 			log.Printf("[LLAMA_BACKEND] GGML_VULKAN_DEVICE=%s", vulkanDev)
