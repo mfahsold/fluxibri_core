@@ -244,6 +244,13 @@ models/tinyllama/
 
 # 9.1 Compose model caches (prefer external MODEL_CACHE)
 deploy/compose/models/**
+
+# 9.2 Config file sprawl prevention (added 2025-10-17, CONFIG_AUDIT)
+**/.env.runtime
+**/.env.backup
+**/.env.bak
+**/.env.example.bak
+**/config.local.*
 deploy/compose/models/**/*.gguf
 deploy/compose/models/**/*.safetensors
 deploy/compose/models/**/*.bin

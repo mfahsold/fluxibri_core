@@ -25,10 +25,15 @@ type RedisStore struct{ client *redis.Client }
 // NewRedisStore wraps a redis client.
 func NewRedisStore(c *redis.Client) *RedisStore { return &RedisStore{client: c} }
 
+// Get retrieves the cached value for the given key from Redis.
+// Returns the cached data as bytes, or an error if the key doesn't exist
+// or if there's a connection/encoding issue.
 func (r *RedisStore) Get(ctx context.Context, key string) ([]byte, error) {
 	return r.client.Get(ctx, key).Bytes()
 }
 
+// Set stores the provided data under the given key in Redis with the specified TTL.
+// The data will automatically expire after the TTL duration.
 func (r *RedisStore) Set(ctx context.Context, key string, data []byte, ttl time.Duration) error {
 	return r.client.Set(ctx, key, data, ttl).Err()
 }
