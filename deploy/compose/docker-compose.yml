@@ -18,8 +18,9 @@ x-service-defaults: &fluxibri-service
 # Global container environment overrides (inherited by all services)
 # NOTE: These MUST be in service-level environment: sections to override env_file values
 # Docker Compose precedence: service environment: > env_file > anchor environment:
-x-container-env: &container-env
+x-container-env:
   # Redis connection: use service name instead of localhost (overrides .env.local)
+  &container-env
   REDIS_URL: "redis://redis:6379/0"
   REDIS_HOST: "redis"
   REDIS_PORT: "6379"
@@ -37,7 +38,7 @@ services:
     ports:
       - "6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -171,7 +172,7 @@ services:
 
   worker_big:
     <<: *fluxibri-service
-    profiles: ["single", "gpu"]
+    profiles: [ "single", "gpu" ]
     image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
     environment:
       <<: *container-env
@@ -246,7 +247,7 @@ services:
 
   embed_server:
     <<: *fluxibri-service
-    profiles: ["embedding", "single"]
+    profiles: [ "embedding", "single" ]
     image: "${REGISTRY}/fluxibri-base:${TAG}"
     pull_policy: always
     command: >
@@ -279,12 +280,12 @@ services:
 
   sglang_server:
     <<: *fluxibri-service
-    profiles: ["backends", "sglang"]
+    profiles: [ "backends", "sglang" ]
     image: ${SGLANG_IMAGE:-lmsysorg/sglang:0.3.3}
     ports:
       - "${SGLANG_PORT:-30000}:30000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:30000/health || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:30000/health || exit 1" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -294,6 +295,7 @@ volumes:
   redis_data:
 
   searxng_data:
+
 
 networks:
   fluxibri_net:
