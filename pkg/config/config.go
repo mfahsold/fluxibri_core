@@ -474,33 +474,33 @@ func Load() {
 	viper.SetDefault("SEARCH_ENDPOINT_PORT", 8888)
 
 	// Web Research Configuration (added 2025-10-17, CONFIG_AUDIT)
-	viper.SetDefault("BRAVE_API_KEY", "")                                     // Empty = not configured
+	viper.SetDefault("BRAVE_API_KEY", "") // Empty = not configured
 	viper.SetDefault("BRAVE_ENDPOINT", "https://api.search.brave.com")
 	viper.SetDefault("SEARXNG_ENDPOINT", "http://searxng:8080/search")
 	viper.SetDefault("WEB_RESEARCH_ENABLED", false)
 	viper.SetDefault("WEB_RESEARCH_PROVIDER_PRIORITY", "brave,searxng")
 
 	// Context Builder Configuration (added 2025-10-17, CONFIG_AUDIT)
-	viper.SetDefault("CTX_BUILD_WARP", 1)                                     // Build Warp-Core index (1 = yes)
-	viper.SetDefault("CTX_CACHE_TTL", 3600)                                   // Cache TTL in seconds (1 hour)
-	viper.SetDefault("CTX_DOC_DIR", "docs")                                   // Documentation root directory
-	viper.SetDefault("CTX_INCREMENTAL", true)                                 // Incremental indexing
-	viper.SetDefault("CTX_INDEX_REDIS", false)                                // Use Redis for index storage
-	viper.SetDefault("CTX_INGEST_LOCK", "fluxibri:ingest:lock")              // Redis lock key for ingestion
-	viper.SetDefault("CTX_ONESHOT", false)                                    // One-shot mode (exit after indexing)
+	viper.SetDefault("CTX_BUILD_WARP", 1)                       // Build Warp-Core index (1 = yes)
+	viper.SetDefault("CTX_CACHE_TTL", 3600)                     // Cache TTL in seconds (1 hour)
+	viper.SetDefault("CTX_DOC_DIR", "docs")                     // Documentation root directory
+	viper.SetDefault("CTX_INCREMENTAL", true)                   // Incremental indexing
+	viper.SetDefault("CTX_INDEX_REDIS", false)                  // Use Redis for index storage
+	viper.SetDefault("CTX_INGEST_LOCK", "fluxibri:ingest:lock") // Redis lock key for ingestion
+	viper.SetDefault("CTX_ONESHOT", false)                      // One-shot mode (exit after indexing)
 	viper.SetDefault("CTX_PERSIST_PATH", "context_builder/.warp.gob")
 
 	// Model Configuration (added 2025-10-17, CONFIG_AUDIT)
-	viper.SetDefault("BIG_MODEL_PATH", "")                                    // Empty = not configured
-	viper.SetDefault("BIG_MODEL_REPO", "")                                    // Empty = not configured
-	viper.SetDefault("BATCH_SIZE", 2048)                                      // llama.cpp batch size
+	viper.SetDefault("BIG_MODEL_PATH", "") // Empty = not configured
+	viper.SetDefault("BIG_MODEL_REPO", "") // Empty = not configured
+	viper.SetDefault("BATCH_SIZE", 2048)   // llama.cpp batch size
 
 	// Build Configuration (added 2025-10-17, CONFIG_AUDIT)
-	viper.SetDefault("BUILD_USER", "builder")                                 // Docker build user
+	viper.SetDefault("BUILD_USER", "builder") // Docker build user
 	viper.SetDefault("BACKEND_CONFIG_PATH", "deploy/config/backends.yaml")
 
 	// TLS/Security (added 2025-10-17, CONFIG_AUDIT)
-	viper.SetDefault("CA_CERT", "")                                           // Empty = system CA bundle
+	viper.SetDefault("CA_CERT", "") // Empty = system CA bundle
 
 	// Redis Stream Consumer (added 2025-10-17, CONFIG_AUDIT)
 	viper.SetDefault("CONSUMER_GROUP", "fluxibri-workers")
