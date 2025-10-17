@@ -137,15 +137,22 @@ func NewAskCommand() *cobra.Command {
 
 			fmt.Fprintf(os.Stderr, "[ask] Waiting for response...\n")
 			resp, err := orchClient.Ask(ctx, req)
+			
+			// CRITICAL: Do NOT cancel stream immediately!
+			// The gRPC response comes back BEFORE all tokens are streamed from Redis.
+			// We must wait for the stream to complete naturally or timeout.
+			
 			if hudCancel != nil {
 				hudCancel()
 				hudCancel = nil
 			}
-			if streamCancel != nil {
-				streamCancel()
-				streamCancel = nil
-			}
+			// Note: streamCancel will be called AFTER we finish reading tokens below
+			
 			if err != nil {
+				if streamCancel != nil {
+					streamCancel()
+					streamCancel = nil
+				}
 				return fmt.Errorf("orchestrator ask failed: %w", err)
 			}
 			fmt.Fprintf(os.Stderr, "[ask] ✓ Received response from orchestrator\n")
@@ -153,12 +160,30 @@ func NewAskCommand() *cobra.Command {
 			var streamedText string
 			if streamOutcomeCh != nil {
 				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
-				outcome := <-streamOutcomeCh
-				if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
-					fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
+				
+				// Wait for stream completion with timeout
+				streamTimeout := time.NewTimer(10 * time.Second)
+				defer streamTimeout.Stop()
+				
+				select {
+				case outcome := <-streamOutcomeCh:
+					if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
+						fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
+					}
+					streamedText = outcome.text
+					fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+				case <-streamTimeout.C:
+					fmt.Fprintf(os.Stderr, "\n[ask] ⚠️ Stream timeout after 10s\n")
+					if streamCancel != nil {
+						streamCancel()
+					}
 				}
-				streamedText = outcome.text
-				fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+			}
+			
+			// NOW it's safe to cancel stream context
+			if streamCancel != nil {
+				streamCancel()
+				streamCancel = nil
 			}
 
 			answer := strings.TrimSpace(resp.GetAnswerText())
@@ -511,15 +536,22 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 				}
 			case msg, ok := <-currentCh:
 				if !ok {
+					// Stream closed (likely due to escalation or completion)
+					// Flush accumulated tokens before switching streams
+					if builder.Len() > 0 {
+						fmt.Fprintf(os.Stderr, "[STREAM] Stream closed, flushing %d chars\n", builder.Len())
+					}
 					if currentSub != nil {
 						_ = currentSub.Close()
 					}
 					currentSub = nil
 					currentCh = nil
+					// If no more metadata expected, return accumulated text
 					if metaCh == nil {
 						out <- streamOutcome{text: builder.String()}
 						return
 					}
+					// Otherwise continue waiting for next tier's stream
 					continue
 				}
 				payload := msg.Payload
