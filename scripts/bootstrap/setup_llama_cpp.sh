@@ -217,7 +217,6 @@ check_cross_compilers() {
 }
 
 check_cross_compilers
-(( DRY )) || qs_go_build_smart -o check_llama_env ./cmd/check_llama_env
 
 copy_if_different() {
   local src="$1" dest="$2"
