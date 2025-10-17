@@ -1,0 +1,191 @@
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package errors
+
+import "fmt"
+
+// Base error variables for common error categories.
+// These are package-level sentinel errors that can be used with errors.Is()
+// and provide consistent error handling patterns across the codebase.
+
+var (
+	// Configuration errors - when configuration lookup or parsing fails
+	ErrConfigNotFound = fmt.Errorf("configuration not found")
+	ErrInvalidConfig  = fmt.Errorf("invalid configuration")
+
+	// Service errors - when services are not ready or available
+	ErrServiceUnavailable = fmt.Errorf("service unavailable")
+	ErrServiceTimeout     = fmt.Errorf("service timeout")
+
+	// Backend errors - when backend services or external dependencies fail
+	ErrBackendNotFound    = fmt.Errorf("backend not found")
+	ErrBackendUnavailable = fmt.Errorf("backend unavailable")
+
+	// Connection errors - when network or transport layer fails
+	ErrConnectionFailed  = fmt.Errorf("connection failed")
+	ErrConnectionTimeout = fmt.Errorf("connection timeout")
+
+	// Resource errors - when required resources are not available
+	ErrResourceNotFound    = fmt.Errorf("resource not found")
+	ErrResourceUnavailable = fmt.Errorf("resource unavailable")
+
+	// Validation errors - when input or state validation fails
+	ErrValidationFailed = fmt.Errorf("validation failed")
+)
+
+// ConfigNotFoundError wraps configuration lookup failures with additional context.
+type ConfigNotFoundError struct {
+	Key   string // Configuration key that was not found
+	Scope string // Optional scope/context (e.g., "environment", "file")
+}
+
+func (e ConfigNotFoundError) Error() string {
+	if e.Scope != "" {
+		return fmt.Sprintf("configuration key '%s' not found in %s", e.Key, e.Scope)
+	}
+	return fmt.Sprintf("configuration key '%s' not found", e.Key)
+}
+
+func (e ConfigNotFoundError) Unwrap() error {
+	return ErrConfigNotFound
+}
+
+// InvalidConfigError wraps configuration parsing or validation failures.
+type InvalidConfigError struct {
+	Key    string // Configuration key that failed validation
+	Value  any    // The invalid value (may be nil)
+	Reason string // Human-readable explanation of why it's invalid
+}
+
+func (e InvalidConfigError) Error() string {
+	msg := fmt.Sprintf("invalid configuration for key '%s': %s", e.Key, e.Reason)
+	if e.Value != nil {
+		msg += fmt.Sprintf(" (value: %v)", e.Value)
+	}
+	return msg
+}
+
+func (e InvalidConfigError) Unwrap() error {
+	return ErrInvalidConfig
+}
+
+// ServiceUnavailableError indicates a service is temporarily not available.
+type ServiceUnavailableError struct {
+	Service string // Name of the unavailable service
+	Reason  string // Optional reason for unavailability
+}
+
+func (e ServiceUnavailableError) Error() string {
+	if e.Reason != "" {
+		return fmt.Sprintf("%s service unavailable: %s", e.Service, e.Reason)
+	}
+	return fmt.Sprintf("%s service unavailable", e.Service)
+}
+
+func (e ServiceUnavailableError) Unwrap() error {
+	return ErrServiceUnavailable
+}
+
+// BackendError wraps backend-specific errors with additional context.
+type BackendError struct {
+	Backend   string // Name/type of the backend (e.g., "redis", "llama.cpp")
+	Operation string // Operation that failed (e.g., "connect", "query")
+	URL       string // Optional endpoint URL for the backend
+	original  error  // The original error from the backend
+}
+
+func (e BackendError) Error() string {
+	msg := fmt.Sprintf("%s backend %s failed", e.Backend, e.Operation)
+	if e.URL != "" {
+		msg += fmt.Sprintf(" at %s", e.URL)
+	}
+	if e.original != nil {
+		msg += fmt.Sprintf(": %v", e.original)
+	}
+	return msg
+}
+
+func (e BackendError) Unwrap() error {
+	if e.original != nil {
+		return e.original
+	}
+	return ErrBackendUnavailable
+}
+
+// ConnectionError wraps network/connection related failures.
+type ConnectionError struct {
+	Target   string // Connection target (host:port, URL)
+	Timeout  int    // Timeout in seconds (0 if not applicable)
+	original error  // Original connection error
+}
+
+func (e ConnectionError) Error() string {
+	msg := fmt.Sprintf("connection to %s failed", e.Target)
+	if e.Timeout > 0 {
+		msg += fmt.Sprintf(" (timeout: %ds)", e.Timeout)
+	}
+	if e.original != nil {
+		msg += fmt.Sprintf(": %v", e.original)
+	}
+	return msg
+}
+
+func (e ConnectionError) Unwrap() error {
+	if e.original != nil {
+		return e.original
+	}
+	return ErrConnectionFailed
+}
+
+// ResourceError wraps resource-related failures (disk, memory, etc.).
+type ResourceError struct {
+	Resource  string // Type of resource (e.g., "disk", "memory", "file")
+	Operation string // Operation that failed (e.g., "read", "write", "allocate")
+	Path      string // Optional file path for file-related resources
+	original  error  // Original resource error
+}
+
+func (e ResourceError) Error() string {
+	msg := fmt.Sprintf("resource %s %s failed", e.Resource, e.Operation)
+	if e.Path != "" {
+		msg += fmt.Sprintf(" (%s)", e.Path)
+	}
+	if e.original != nil {
+		msg += fmt.Sprintf(": %v", e.original)
+	}
+	return msg
+}
+
+func (e ResourceError) Unwrap() error {
+	if e.original != nil {
+		return e.original
+	}
+	return ErrResourceUnavailable
+}
+
+// ValidationError wraps input/state validation failures.
+type ValidationError struct {
+	Field   string // Field or input that failed validation
+	Value   any    // The invalid value (may be nil)
+	Rule    string // Validation rule that was violated
+	Message string // Human-readable error message
+}
+
+func (e ValidationError) Error() string {
+	msg := fmt.Sprintf("validation failed for %s", e.Field)
+	if e.Rule != "" {
+		msg += fmt.Sprintf(" (%s)", e.Rule)
+	}
+	if e.Message != "" {
+		msg += fmt.Sprintf(": %s", e.Message)
+	} else if e.Value != nil {
+		msg += fmt.Sprintf(" (value: %v)", e.Value)
+	}
+	return msg
+}
+
+func (e ValidationError) Unwrap() error {
+	return ErrValidationFailed
+}
