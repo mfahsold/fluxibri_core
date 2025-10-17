@@ -41,6 +41,8 @@ func loadConfig() builderConfig {
 	return builderConfig{docsDir: dir, indexPath: path}
 }
 
+// Index represents a collection of document snippets for context processing.
+// Each document is broken into 512-character chunks for efficient indexing.
 type Index struct {
 	Docs []string `json:"docs"`
 }
@@ -71,6 +73,8 @@ func buildIndex(cfg builderConfig) (*Index, error) {
 	return &Index{Docs: docs}, nil
 }
 
+// Save persists the index to disk as JSON.
+// Creates parent directories if they don't exist.
 func (idx *Index) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -82,6 +86,7 @@ func (idx *Index) Save(path string) error {
 	return os.WriteFile(path, b, 0o644)
 }
 
+// Load populates the index from a JSON file on disk.
 func (idx *Index) Load(path string) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
