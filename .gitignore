@@ -182,6 +182,7 @@ nohup.out
 # -----------------------------------------------------------------------------
 redis_data/
 registry-data/
+.git-backup/
 pkg/noderegistry/infra/
 share/
 bin/
@@ -325,3 +326,8 @@ go*.linux-*.tar.gz
 *.latent.json
 scripts/check_docs.go
 tools/
+
+
+# Local build artifacts and compose overrides
+context_builder_bin
+deploy/compose/docker-compose.override.yml

@@ -29,8 +29,6 @@ updated: 2025-10-18
   - **Related**: Fixes linker errors from `CHANGELOG_arm64_timeout_config.md` (CPU-only llama.cpp build)
   - **Refs**: AGENTS.md (DRY/KISS configuration pattern), commit d2326641b
 
-### Added
-
 - **Advanced Go Maintainability Patterns Research & Implementation** (2025-10-17)
   - **Research Results Document**: Created comprehensive analysis (`docs/technical/guides/Advanced_Go_Maintainability_Patterns_Research_Update_2025.md`)
     - Critical finding: Warp Core already implements enterprise-grade `sync.Pool` memory management with measured 3× performance improvements
