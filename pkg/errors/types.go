@@ -2,6 +2,35 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Package errors provides a comprehensive error handling framework for Fluxibri Core,
+// supporting structured errors with Go 1.13+ error wrapping and inspection capabilities.
+// This package enables consistent error categorization and chaining across the distributed
+// AI inference system.
+//
+// # Error Types
+//
+// The package defines both sentinel errors and structured error types:
+//
+//   - Sentinel errors: package-level variables for errors.Is() comparison
+//   - Structured errors: typed errors with additional context and Unwrap() methods
+//
+// # Usage Examples
+//
+//	// Check for specific error categories
+//	if errors.Is(err, errors.ErrBackendUnavailable) {
+//	    // Handle backend-specific issues
+//	}
+//
+//	// Wrap errors with context
+//	return fmt.Errorf("failed to connect to redis: %w", errors.ErrConnectionFailed)
+//
+//	// Use structured errors for rich context
+//	return errors.BackendError{
+//	    Backend:   "redis",
+//	    Operation: "connect",
+//	    URL:       "localhost:6379",
+//	    original:  originalError,
+//	}
 package errors
 
 import "fmt"
