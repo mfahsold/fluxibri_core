@@ -457,8 +457,8 @@ func (ce *ContentExtractor) validateContent(content *ExtractedContent) error {
 }
 
 // GetStats returns extraction statistics
-func (ce *ContentExtractor) GetStats() map[string]interface{} {
-	return map[string]interface{}{
+func (ce *ContentExtractor) GetStats() map[string]any {
+	return map[string]any{
 		"max_content_length": ce.config.MaxContentLength,
 		"timeout":            ce.config.Timeout.String(),
 		"strip_scripts":      ce.config.StripScripts,

@@ -174,11 +174,11 @@ type searchCandidate struct {
 
 type candidateMinHeap []searchCandidate
 
-func (h candidateMinHeap) Len() int            { return len(h) }
-func (h candidateMinHeap) Less(i, j int) bool  { return h[i].distance < h[j].distance }
-func (h candidateMinHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *candidateMinHeap) Push(x interface{}) { *h = append(*h, x.(searchCandidate)) }
-func (h *candidateMinHeap) Pop() interface{} {
+func (h candidateMinHeap) Len() int           { return len(h) }
+func (h candidateMinHeap) Less(i, j int) bool { return h[i].distance < h[j].distance }
+func (h candidateMinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *candidateMinHeap) Push(x any)        { *h = append(*h, x.(searchCandidate)) }
+func (h *candidateMinHeap) Pop() any {
 	old := *h
 	n := len(old)
 	item := old[n-1]
@@ -188,11 +188,11 @@ func (h *candidateMinHeap) Pop() interface{} {
 
 type candidateMaxHeap []searchCandidate
 
-func (h candidateMaxHeap) Len() int            { return len(h) }
-func (h candidateMaxHeap) Less(i, j int) bool  { return h[i].distance > h[j].distance }
-func (h candidateMaxHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *candidateMaxHeap) Push(x interface{}) { *h = append(*h, x.(searchCandidate)) }
-func (h *candidateMaxHeap) Pop() interface{} {
+func (h candidateMaxHeap) Len() int           { return len(h) }
+func (h candidateMaxHeap) Less(i, j int) bool { return h[i].distance > h[j].distance }
+func (h candidateMaxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *candidateMaxHeap) Push(x any)        { *h = append(*h, x.(searchCandidate)) }
+func (h *candidateMaxHeap) Pop() any {
 	old := *h
 	n := len(old)
 	item := old[n-1]

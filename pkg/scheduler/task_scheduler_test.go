@@ -27,7 +27,7 @@ func TestPriorityScheduler(t *testing.T) {
 	ps.Schedule(Task{Name: "low", Action: func() error { ch <- 1; return nil }}, 2)
 	ps.Schedule(Task{Name: "high", Action: func() error { ch <- 2; return nil }}, 1)
 	logger.Metric("tasks_scheduled", 2, "count")
-	testutil.TableRow(t, "Task Priorities", map[string]interface{}{
+	testutil.TableRow(t, "Task Priorities", map[string]any{
 		"low_priority":  2,
 		"high_priority": 1,
 	})

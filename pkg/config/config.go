@@ -154,9 +154,9 @@ func ensureStructuredDefaults() {
 	applyDefaultValues("", defaults)
 }
 
-func applyDefaultValues(prefix string, value interface{}) {
+func applyDefaultValues(prefix string, value any) {
 	switch v := value.(type) {
-	case map[string]interface{}:
+	case map[string]any:
 		for key, sub := range v {
 			next := key
 			if prefix != "" {
@@ -164,7 +164,7 @@ func applyDefaultValues(prefix string, value interface{}) {
 			}
 			applyDefaultValues(next, sub)
 		}
-	case []interface{}:
+	case []any:
 		if prefix != "" {
 			viper.SetDefault(prefix, v)
 		}
@@ -177,7 +177,7 @@ func applyDefaultValues(prefix string, value interface{}) {
 	}
 }
 
-func structToMap(val reflect.Value) map[string]interface{} {
+func structToMap(val reflect.Value) map[string]any {
 	if !val.IsValid() {
 		return nil
 	}
@@ -191,7 +191,7 @@ func structToMap(val reflect.Value) map[string]interface{} {
 		return nil
 	}
 
-	result := make(map[string]interface{})
+	result := make(map[string]any)
 	typ := val.Type()
 	for i := 0; i < val.NumField(); i++ {
 		field := typ.Field(i)
@@ -207,7 +207,7 @@ func structToMap(val reflect.Value) map[string]interface{} {
 	return result
 }
 
-func valueToInterface(val reflect.Value) interface{} {
+func valueToInterface(val reflect.Value) any {
 	if !val.IsValid() {
 		return nil
 	}
@@ -222,14 +222,14 @@ func valueToInterface(val reflect.Value) interface{} {
 		return structToMap(val)
 	case reflect.Slice, reflect.Array:
 		length := val.Len()
-		out := make([]interface{}, length)
+		out := make([]any, length)
 		for i := 0; i < length; i++ {
 			out[i] = valueToInterface(val.Index(i))
 		}
 		return out
 	case reflect.Map:
 		iter := val.MapRange()
-		out := make(map[string]interface{}, val.Len())
+		out := make(map[string]any, val.Len())
 		for iter.Next() {
 			key := fmt.Sprintf("%v", iter.Key().Interface())
 			out[key] = valueToInterface(iter.Value())

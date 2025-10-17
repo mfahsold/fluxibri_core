@@ -121,7 +121,7 @@ func Register(ctx context.Context, rdb *redis.Client, id string, w Worker, ttl t
 	// Join list fields for compact storage
 	models := strings.Join(w.Models, ",")
 	backs := strings.Join(w.Backends, ",")
-	fields := map[string]interface{}{
+	fields := map[string]any{
 		"modelClass": w.ModelClass,
 		"addr":       w.Addr,
 		"status":     w.Status,

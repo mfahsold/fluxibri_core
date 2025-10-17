@@ -98,7 +98,7 @@ func TestTimeoutForComplexity_LlamaServer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+			testutil.TableRow(t, "Timeout Range", map[string]any{
 				"complexity": tt.complexity.String(),
 				"min":        tt.minSeconds,
 				"max":        tt.maxSeconds,
@@ -180,7 +180,7 @@ func TestTimeoutForComplexity_Vulkan(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+			testutil.TableRow(t, "Timeout Range", map[string]any{
 				"complexity": tt.complexity.String(),
 				"min":        tt.minSeconds,
 				"max":        tt.maxSeconds,
@@ -241,7 +241,7 @@ func TestCalculateTimeout(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, "Calculation", map[string]interface{}{
+			testutil.TableRow(t, "Calculation", map[string]any{
 				"tokens": tt.expectedTokens,
 				"tps":    tt.tps,
 				"range":  map[string]float64{"min": tt.wantMin, "max": tt.wantMax},

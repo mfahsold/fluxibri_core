@@ -13,12 +13,12 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-type fakeClient struct{ calls [][]interface{} }
+type fakeClient struct{ calls [][]any }
 
-func (f *fakeClient) Do(ctx context.Context, args ...interface{}) *redis.Cmd {
+func (f *fakeClient) Do(ctx context.Context, args ...any) *redis.Cmd {
 	f.calls = append(f.calls, args)
 	if args[0] == "FT._LIST" {
-		return redis.NewCmdResult([]interface{}{}, nil)
+		return redis.NewCmdResult([]any{}, nil)
 	}
 	return redis.NewCmdResult(nil, nil)
 }
@@ -33,7 +33,7 @@ func TestEnsureIndexUsesMetric(t *testing.T) {
 	if err := EnsureIndex(context.Background(), fc, "idx"); err != nil {
 		testutil.AssertNoError(t, err, "EnsureIndex")
 	}
-	want := []interface{}{"FT.CREATE", "idx", "ON", "HASH", "PREFIX", "1", "doc:", "SCHEMA", "text", "TEXT", "content", "VECTOR", "HNSW", "12", "TYPE", "FLOAT32", "DIM", "384", "DISTANCE_METRIC", "L2", "INITIAL_CAP", "1000", "M", "16", "EF_CONSTRUCTION", "200"}
+	want := []any{"FT.CREATE", "idx", "ON", "HASH", "PREFIX", "1", "doc:", "SCHEMA", "text", "TEXT", "content", "VECTOR", "HNSW", "12", "TYPE", "FLOAT32", "DIM", "384", "DISTANCE_METRIC", "L2", "INITIAL_CAP", "1000", "M", "16", "EF_CONSTRUCTION", "200"}
 	testutil.AssertTrue(t, reflect.DeepEqual(fc.calls[1], want), "unexpected args")
 }
 

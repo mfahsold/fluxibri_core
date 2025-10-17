@@ -227,7 +227,7 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, "Test Parameters", map[string]interface{}{
+			testutil.TableRow(t, "Test Parameters", map[string]any{
 				"query":        tt.query,
 				"contextCount": tt.contextCount,
 				"expected":     tt.expected.String(),
@@ -299,7 +299,7 @@ func TestQueryComplexity_ConfidenceThreshold(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
-			testutil.TableRow(t, "Confidence Policy", map[string]interface{}{
+			testutil.TableRow(t, "Confidence Policy", map[string]any{
 				"complexity": tt.complexity.String(),
 				"threshold":  tt.expected,
 				"reason":     tt.reason,
@@ -348,7 +348,7 @@ func TestQueryComplexity_TimeoutSeconds(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.complexity.String(), func(t *testing.T) {
-			testutil.TableRow(t, "Timeout Range", map[string]interface{}{
+			testutil.TableRow(t, "Timeout Range", map[string]any{
 				"complexity": tt.complexity.String(),
 				"min":        tt.minSeconds,
 				"max":        tt.maxSeconds,

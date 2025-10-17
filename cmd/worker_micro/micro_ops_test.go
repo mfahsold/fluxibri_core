@@ -91,7 +91,7 @@ func TestMicroOperationsUsesRunner(t *testing.T) {
 	if !runner.refineCalled {
 		t.Fatalf("expected runner Refine to be called")
 	}
-	resultMap, ok := res.Result.(map[string]interface{})
+	resultMap, ok := res.Result.(map[string]any)
 	if !ok {
 		t.Fatalf("unexpected result payload: %#v", res.Result)
 	}
@@ -128,7 +128,7 @@ func TestMicroOperationsFallbackOnRunnerFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refine error: %v", err)
 	}
-	resultMap := res.Result.(map[string]interface{})
+	resultMap := res.Result.(map[string]any)
 	if provider, _ := resultMap["provider"].(string); provider != "fallback" {
 		t.Fatalf("expected fallback provider, got %v", provider)
 	}

@@ -74,7 +74,7 @@ func (r *RedisRegistry) Register(ctx context.Context, inst Instance) error {
 	if err := validateInstance(inst); err != nil {
 		return err
 	}
-	fields := map[string]interface{}{
+	fields := map[string]any{
 		serviceAddrField:     inst.Addr,
 		serviceLastSeenField: time.Now().Unix(),
 	}

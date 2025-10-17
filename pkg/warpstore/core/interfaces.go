@@ -158,10 +158,10 @@ type DistanceMetric interface {
 type CachePolicy interface {
 	// Get retrieves a value from the cache.
 	// Returns (value, true) if present, (nil, false) if not.
-	Get(key int) (interface{}, bool)
+	Get(key int) (any, bool)
 
 	// Put adds or updates a value in the cache.
-	Put(key int, value interface{})
+	Put(key int, value any)
 
 	// Evict removes the least important items from the cache.
 	// The exact eviction strategy depends on the policy.

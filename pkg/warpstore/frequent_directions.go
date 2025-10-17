@@ -371,8 +371,8 @@ func (spca *StreamingPCAWithFD) Components() [][]float32 {
 }
 
 // Stats returns combined statistics.
-func (spca *StreamingPCAWithFD) Stats() interface{} {
-	return map[string]interface{}{
+func (spca *StreamingPCAWithFD) Stats() any {
+	return map[string]any{
 		"oja": spca.oja.Stats(),
 		"fd":  spca.fd.Stats(),
 	}

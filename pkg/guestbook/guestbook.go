@@ -19,13 +19,13 @@ import (
 )
 
 type Entry struct {
-	ID        interface{} `bson:"_id,omitempty"`
-	Guestbook string      `bson:"guestbook"`
-	X         int         `bson:"x"`
-	Y         int         `bson:"y"`
-	Content   string      `bson:"content"`
-	Removed   bool        `bson:"removed"`
-	CreatedAt time.Time   `bson:"created_at"`
+	ID        any       `bson:"_id,omitempty"`
+	Guestbook string    `bson:"guestbook"`
+	X         int       `bson:"x"`
+	Y         int       `bson:"y"`
+	Content   string    `bson:"content"`
+	Removed   bool      `bson:"removed"`
+	CreatedAt time.Time `bson:"created_at"`
 }
 
 type EntryStore interface {

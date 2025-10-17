@@ -119,7 +119,7 @@ func TestConfigDebugger(t *testing.T) {
 	assert.True(t, debugger.IsEnabled())
 
 	// Log some messages
-	debugger.Log("info", "Test message", map[string]interface{}{
+	debugger.Log("info", "Test message", map[string]any{
 		"test": "value",
 	})
 

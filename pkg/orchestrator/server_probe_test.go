@@ -19,7 +19,7 @@ func TestComputeWarpProbeScaleSimple(t *testing.T) {
 	contextCount := 5
 	complexity := ComplexitySimple
 
-	testutil.TableRow(t, "Test Parameters", map[string]interface{}{
+	testutil.TableRow(t, "Test Parameters", map[string]any{
 		"query":        query,
 		"contextCount": contextCount,
 		"complexity":   complexity.String(),
@@ -45,7 +45,7 @@ func TestComputeWarpProbeScaleComplexKeyword(t *testing.T) {
 	contextCount := 12
 	complexity := ComplexityComplex
 
-	testutil.TableRow(t, "Test Parameters", map[string]interface{}{
+	testutil.TableRow(t, "Test Parameters", map[string]any{
 		"query":        query,
 		"contextCount": contextCount,
 		"complexity":   complexity.String(),

@@ -14,14 +14,14 @@ import (
 
 // EnhancedConfigError provides detailed context for configuration errors
 type EnhancedConfigError struct {
-	Field      string                 `json:"field"`
-	Value      interface{}            `json:"value"`
-	Message    string                 `json:"message"`
-	Suggestion string                 `json:"suggestion"`
-	Context    map[string]interface{} `json:"context"`
-	File       string                 `json:"file"`
-	Line       int                    `json:"line"`
-	Timestamp  time.Time              `json:"timestamp"`
+	Field      string         `json:"field"`
+	Value      any            `json:"value"`
+	Message    string         `json:"message"`
+	Suggestion string         `json:"suggestion"`
+	Context    map[string]any `json:"context"`
+	File       string         `json:"file"`
+	Line       int            `json:"line"`
+	Timestamp  time.Time      `json:"timestamp"`
 }
 
 // Error implements the error interface
@@ -39,7 +39,7 @@ func (e *EnhancedConfigError) Error() string {
 }
 
 // NewEnhancedError creates a new enhanced configuration error with caller information
-func NewEnhancedError(field string, value interface{}, message, suggestion string) *EnhancedConfigError {
+func NewEnhancedError(field string, value any, message, suggestion string) *EnhancedConfigError {
 	_, file, line, ok := runtime.Caller(1)
 	if !ok {
 		file = "unknown"
@@ -56,7 +56,7 @@ func NewEnhancedError(field string, value interface{}, message, suggestion strin
 		Value:      value,
 		Message:    message,
 		Suggestion: suggestion,
-		Context:    make(map[string]interface{}),
+		Context:    make(map[string]any),
 		File:       file,
 		Line:       line,
 		Timestamp:  time.Now(),
@@ -64,7 +64,7 @@ func NewEnhancedError(field string, value interface{}, message, suggestion strin
 }
 
 // WithContext adds context information to the error
-func (e *EnhancedConfigError) WithContext(key string, value interface{}) *EnhancedConfigError {
+func (e *EnhancedConfigError) WithContext(key string, value any) *EnhancedConfigError {
 	e.Context[key] = value
 	return e
 }
@@ -77,10 +77,10 @@ type ConfigDebugger struct {
 
 // DebugLogEntry represents a configuration debugging log entry
 type DebugLogEntry struct {
-	Timestamp time.Time              `json:"timestamp"`
-	Level     string                 `json:"level"`
-	Message   string                 `json:"message"`
-	Context   map[string]interface{} `json:"context"`
+	Timestamp time.Time      `json:"timestamp"`
+	Level     string         `json:"level"`
+	Message   string         `json:"message"`
+	Context   map[string]any `json:"context"`
 }
 
 // NewConfigDebugger creates a new configuration debugger
@@ -107,13 +107,13 @@ func (cd *ConfigDebugger) IsEnabled() bool {
 }
 
 // Log logs a debug message
-func (cd *ConfigDebugger) Log(level, message string, context map[string]interface{}) {
+func (cd *ConfigDebugger) Log(level, message string, context map[string]any) {
 	if !cd.enabled {
 		return
 	}
 
 	if context == nil {
-		context = make(map[string]interface{})
+		context = make(map[string]any)
 	}
 
 	entry := DebugLogEntry{
@@ -151,7 +151,7 @@ func GetConfigDebugger() *ConfigDebugger {
 
 // Debug logging functions
 func DebugConfigLoad(source string, duration time.Duration) {
-	GetConfigDebugger().Log("info", "Configuration loaded", map[string]interface{}{
+	GetConfigDebugger().Log("info", "Configuration loaded", map[string]any{
 		"source":   source,
 		"duration": duration.String(),
 	})
@@ -162,15 +162,15 @@ func DebugConfigValidation(field string, valid bool, message string) {
 	if !valid {
 		level = "error"
 	}
-	GetConfigDebugger().Log(level, "Configuration validation", map[string]interface{}{
+	GetConfigDebugger().Log(level, "Configuration validation", map[string]any{
 		"field":   field,
 		"valid":   valid,
 		"message": message,
 	})
 }
 
-func DebugConfigAccess(key string, value interface{}) {
-	GetConfigDebugger().Log("debug", "Configuration access", map[string]interface{}{
+func DebugConfigAccess(key string, value any) {
+	GetConfigDebugger().Log("debug", "Configuration access", map[string]any{
 		"key":   key,
 		"value": fmt.Sprintf("%v", value),
 	})

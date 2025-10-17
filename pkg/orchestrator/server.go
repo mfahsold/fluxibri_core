@@ -1451,7 +1451,7 @@ func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb
 
 	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
 		Stream: s.QueueVoice,
-		Values: map[string]interface{}{"data": payload},
+		Values: map[string]any{"data": payload},
 	}).Err(); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to enqueue voice job: %v", err)
 	}
@@ -3569,7 +3569,7 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	// Include full job data in stream so workers don't need separate fetch
 	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
 		Stream: q,
-		Values: map[string]interface{}{
+		Values: map[string]any{
 			"job_id": j.JobID,
 			"data":   string(data), // Add full job JSON payload
 		},

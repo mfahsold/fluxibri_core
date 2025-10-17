@@ -237,7 +237,7 @@ func TestCheckModelPathFatal(t *testing.T) {
 	logger.SectionStart("Setup Phase")
 	called := false
 	old := Fatalf
-	Fatalf = func(string, ...interface{}) { called = true }
+	Fatalf = func(string, ...any) { called = true }
 	defer func() { Fatalf = old }()
 	logger.SectionEnd("Setup Phase")
 

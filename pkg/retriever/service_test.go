@@ -28,12 +28,12 @@ import (
 
 type mockConn struct {
 	cmd   string
-	args  []interface{}
-	reply interface{}
+	args  []any
+	reply any
 	err   error
 }
 
-func (m *mockConn) Do(cmd string, args ...interface{}) (interface{}, error) {
+func (m *mockConn) Do(cmd string, args ...any) (any, error) {
 	if cmd != "" {
 		m.cmd = cmd
 		m.args = args
@@ -42,17 +42,17 @@ func (m *mockConn) Do(cmd string, args ...interface{}) (interface{}, error) {
 		return nil, m.err
 	}
 	if m.reply == nil {
-		m.reply = []interface{}{int64(0)}
+		m.reply = []any{int64(0)}
 	}
 	return m.reply, nil
 }
-func (m *mockConn) Close() error                      { return nil }
-func (m *mockConn) Err() error                        { return m.err }
-func (m *mockConn) Send(string, ...interface{}) error { return nil }
-func (m *mockConn) Flush() error                      { return nil }
-func (m *mockConn) Receive() (interface{}, error)     { return nil, nil }
+func (m *mockConn) Close() error              { return nil }
+func (m *mockConn) Err() error                { return m.err }
+func (m *mockConn) Send(string, ...any) error { return nil }
+func (m *mockConn) Flush() error              { return nil }
+func (m *mockConn) Receive() (any, error)     { return nil, nil }
 
-func newTestService(reply interface{}, err error) (*Service, *mockConn) {
+func newTestService(reply any, err error) (*Service, *mockConn) {
 	mc := &mockConn{reply: reply, err: err}
 	pool := &redis.Pool{Dial: func() (redis.Conn, error) { return mc, nil }}
 	client := redisearch.NewClientFromPool(pool, "idx")
@@ -66,7 +66,7 @@ func TestRetrieveDefaultTopK(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup test service")
-	svc, conn := newTestService([]interface{}{int64(0)}, nil)
+	svc, conn := newTestService([]any{int64(0)}, nil)
 	logger.SectionEnd("Setup test service")
 
 	logger.SectionStart("Test retrieve with default topK")
@@ -92,10 +92,10 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup test data and service")
-	reply := []interface{}{
+	reply := []any{
 		int64(1),
 		[]byte("d1"),
-		[]interface{}{
+		[]any{
 			[]byte("text"), []byte("hello"),
 			[]byte("title"), []byte("doc"),
 		},
@@ -114,7 +114,7 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	logger.SectionEnd("Test document retrieval and mapping")
 
 	logger.SectionStart("Verify metadata parsing")
-	var meta map[string]interface{}
+	var meta map[string]any
 	err = json.Unmarshal([]byte(doc.GetMetadata()), &meta)
 	testutil.AssertNoError(t, err, "metadata should unmarshal correctly")
 	testutil.AssertEqual(t, "hello", meta["text"], "text metadata should match")
@@ -141,7 +141,7 @@ func TestRetrieveZeroResultsIncrementsMetric(t *testing.T) {
 	logger.SectionEnd("Reset metrics")
 
 	logger.SectionStart("Create test service")
-	svc, _ := newTestService([]interface{}{int64(0)}, nil)
+	svc, _ := newTestService([]any{int64(0)}, nil)
 	logger.SectionEnd("Create test service")
 
 	logger.SectionStart("Retrieve with zero results")

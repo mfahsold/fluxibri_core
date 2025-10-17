@@ -121,23 +121,14 @@ services:
     image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
     environment:
       <<: *container-env
-      # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.1"
-      # TLS certificates (container paths) - Use worker cert for CLIENT connections
-      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
+      # TLS certificates (container paths)
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
-      FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
-      LLAMA_ALLOW_WARNINGS: "1"  # Enable llama.cpp verbose logging to see backend selection
-      GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "1"
-      GGML_VULKAN_DEVICE: "0"  # Force Adreno GPU (device 0), not llvmpipe (device 1)
-      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
-      # TinyLlama 1.1B Q4_0: Vulkan-compatible quantization for ARM64 GPU acceleration
-      MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
+      # CRITICAL DRY/KISS: GPU settings loaded from .env.local via env_file: directive
+      # No need to duplicate GGML_ATTACH_OPENCL, GGML_USE_VULKAN, etc here!
+      # Model paths loaded from .env.local (or .env defaults)
     depends_on:
       redis:
         condition: service_healthy
@@ -147,10 +138,8 @@ services:
       - ../../certs:/app/certs:ro
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
-      # Expose DRM render nodes so llama.cpp Vulkan backend can talk to the host GPU
       - /dev/dri:/dev/dri
     group_add:
-      # Grant video (44) and render (991) group access for GPU device permissions
       - "44"
       - "991"
 
@@ -159,22 +148,10 @@ services:
     image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
     environment:
       <<: *container-env
-      # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.2"
-      # TLS certificates (container paths) - Use worker cert for CLIENT connections
-      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
-      FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
-      GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "1"
-      GGML_VULKAN_DEVICE: "0"  # Force Adreno GPU (device 0), not llvmpipe (device 1)
-      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
-      # TinyLlama 1.1B Q4_0: Vulkan-compatible quantization for ARM64 GPU acceleration
-      SMALL_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -186,7 +163,6 @@ services:
     devices:
       - /dev/dri:/dev/dri
     group_add:
-      # Grant video (44) and render (991) group access for GPU device permissions
       - "44"
       - "991"
 
@@ -196,22 +172,10 @@ services:
     image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
     environment:
       <<: *container-env
-      # Each worker needs unique NODE_IP to avoid duplicate IP registration errors
       NODE_IP: "127.0.0.3"
-      # TLS certificates (container paths) - Use worker cert for CLIENT connections
-      # worker.crt has clientAuth ExtKeyUsage for mTLS authentication with orchestrator
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
-      FLUXIBRI_BACKEND: "llama.cpp"
-      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
-      GGML_ATTACH_OPENCL: "0"
-      GGML_USE_VULKAN: "1"
-      GGML_VULKAN_DEVICE: "0"  # Force Adreno GPU (device 0), not llvmpipe (device 1)
-      # Model path: Container path /models/ maps to host ../../models (relative to compose file)
-      # Mistral 7B Q4_0: Vulkan-compatible quantization for ARM64 GPU acceleration
-      BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_0.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -223,7 +187,6 @@ services:
     devices:
       - /dev/dri:/dev/dri
     group_add:
-      # Grant video (44) and render (991) group access for GPU device permissions
       - "44"
       - "991"
 

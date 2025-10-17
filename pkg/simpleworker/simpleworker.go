@@ -49,7 +49,7 @@ import (
 )
 
 // Fatalf is used for unrecoverable errors and can be replaced in tests.
-var Fatalf = func(format string, args ...interface{}) {
+var Fatalf = func(format string, args ...any) {
 	logging.Logger.Sugar().Fatalf(format, args...)
 }
 
@@ -64,7 +64,7 @@ var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32
 var (
 	bcClient    *backchannel.Client
 	builderPool = &sync.Pool{
-		New: func() interface{} {
+		New: func() any {
 			return &strings.Builder{}
 		},
 	}

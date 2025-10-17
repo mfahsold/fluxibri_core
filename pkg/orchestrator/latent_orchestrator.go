@@ -593,7 +593,7 @@ func (lsm *LatentSessionManager) UpdateSession(session *LatentSession) {
 }
 
 // GetSessionStats returns statistics for all sessions
-func (lsm *LatentSessionManager) GetSessionStats() map[string]interface{} {
+func (lsm *LatentSessionManager) GetSessionStats() map[string]any {
 	totalSessions := len(lsm.sessions)
 	totalQueries := 0
 	totalTokens := 0
@@ -603,7 +603,7 @@ func (lsm *LatentSessionManager) GetSessionStats() map[string]interface{} {
 		totalTokens += session.TotalTokens
 	}
 
-	return map[string]interface{}{
+	return map[string]any{
 		"total_sessions":          totalSessions,
 		"total_queries":           totalQueries,
 		"total_tokens":            totalTokens,

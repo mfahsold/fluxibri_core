@@ -22,37 +22,37 @@ type SimpleLogger struct {
 }
 
 // Log logs a simple message
-func (l *SimpleLogger) Log(format string, args ...interface{}) {
+func (l *SimpleLogger) Log(format string, args ...any) {
 	l.t.Helper()
 	l.t.Logf(format, args...)
 }
 
 // Step logs a test step (simplified)
-func (l *SimpleLogger) Step(format string, args ...interface{}) {
+func (l *SimpleLogger) Step(format string, args ...any) {
 	l.t.Helper()
 	l.t.Logf("▶ "+format, args...)
 }
 
 // Debug logs debug information
-func (l *SimpleLogger) Debug(format string, args ...interface{}) {
+func (l *SimpleLogger) Debug(format string, args ...any) {
 	l.t.Helper()
 	l.t.Logf("🔍 "+format, args...)
 }
 
 // Success logs success information
-func (l *SimpleLogger) Success(format string, args ...interface{}) {
+func (l *SimpleLogger) Success(format string, args ...any) {
 	l.t.Helper()
 	l.t.Logf("✅ "+format, args...)
 }
 
 // Warning logs warning information
-func (l *SimpleLogger) Warning(format string, args ...interface{}) {
+func (l *SimpleLogger) Warning(format string, args ...any) {
 	l.t.Helper()
 	l.t.Logf("⚠️  "+format, args...)
 }
 
 // Metric logs a metric (simplified - just logs the value)
-func (l *SimpleLogger) Metric(name string, value interface{}, unit string) {
+func (l *SimpleLogger) Metric(name string, value any, unit string) {
 	l.t.Helper()
 	l.t.Logf("📊 %s: %v %s", name, value, unit)
 }
@@ -76,7 +76,7 @@ func (l *SimpleLogger) Summary() {
 }
 
 // TableRow logs table-driven test parameters
-func TableRow(t *testing.T, name string, params map[string]interface{}) {
+func TableRow(t *testing.T, name string, params map[string]any) {
 	t.Helper()
 	t.Logf("🧪 %s", name)
 }
@@ -122,7 +122,7 @@ func (p *SimplePerformanceTracker) Report() {
 }
 
 // RecordMetric records a metric (no-op for KISS)
-func (p *SimplePerformanceTracker) RecordMetric(name string, value interface{}, unit string) {
+func (p *SimplePerformanceTracker) RecordMetric(name string, value any, unit string) {
 	p.t.Helper()
 	// No-op for KISS
 }

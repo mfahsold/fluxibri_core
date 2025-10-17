@@ -811,18 +811,18 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 
 	// Parse JSON header
 	headerData := data[8 : 8+headerLen]
-	var header map[string]interface{}
+	var header map[string]any
 	if err := json.Unmarshal(headerData, &header); err != nil {
 		return nil, fmt.Errorf("parse JSON header: %w", err)
 	}
 
 	// Find the tensor (assume first tensor or look for "cot_vector" / "steering_vector")
-	var tensorInfo map[string]interface{}
+	var tensorInfo map[string]any
 	for key, value := range header {
 		if key == "__metadata__" {
 			continue
 		}
-		if info, ok := value.(map[string]interface{}); ok {
+		if info, ok := value.(map[string]any); ok {
 			tensorInfo = info
 			break
 		}
@@ -839,7 +839,7 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 	}
 
 	// Extract data offsets
-	dataOffsets, ok := tensorInfo["data_offsets"].([]interface{})
+	dataOffsets, ok := tensorInfo["data_offsets"].([]any)
 	if !ok || len(dataOffsets) != 2 {
 		return nil, fmt.Errorf("invalid data_offsets")
 	}
@@ -870,8 +870,8 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 }
 
 // GetStats returns statistics about the latent reasoner
-func (r *Reasoner) GetStats() map[string]interface{} {
-	stats := map[string]interface{}{
+func (r *Reasoner) GetStats() map[string]any {
+	stats := map[string]any{
 		"enabled":       r.isEnabled,
 		"hidden_size":   r.hiddenSize,
 		"max_layers":    r.maxLayers,
