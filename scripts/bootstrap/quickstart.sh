@@ -922,7 +922,6 @@ fi
 # For NVIDIA/AMD: only check on first run or when explicitly requested
 if [[ "${QUICKSTART_SKIP_GPU_CHECK:-0}" != "1" ]]; then
   # Only run if tools are actually missing
-  local gpu_vendor
   gpu_vendor="$(qs_detect_gpu_vendor)"
   case "$gpu_vendor" in
     adreno)
