@@ -2,15 +2,3 @@ services:
   retriever:
     ports:
       - "9001:9001"
-
-  worker_micro:
-    volumes:
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-
-  worker_small:
-    volumes:
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-
-  worker_big:
-    volumes:
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
