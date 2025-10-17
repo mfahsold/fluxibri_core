@@ -139,8 +139,11 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    devices:
-      - /dev/dri:/dev/dri
+    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
+    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
+    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
+    # devices:
+    #   - /dev/dri:/dev/dri
     group_add:
       - "44"
       - "991"
@@ -164,8 +167,11 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    devices:
-      - /dev/dri:/dev/dri
+    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
+    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
+    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
+    # devices:
+    #   - /dev/dri:/dev/dri
     group_add:
       - "44"
       - "991"
@@ -190,8 +196,11 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    devices:
-      - /dev/dri:/dev/dri
+    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
+    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
+    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
+    # devices:
+    #   - /dev/dri:/dev/dri
     group_add:
       - "44"
       - "991"
