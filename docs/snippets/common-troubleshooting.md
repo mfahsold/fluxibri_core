@@ -141,6 +141,56 @@ docker logs <service> 2>&1 | grep ERROR | cut -d' ' -f1-3
 
 ## Network and Connectivity Issues
 
+### Host-to-Docker Connectivity Issues
+
+**Pattern**: Host tools fail to connect to services running in Docker
+
+**Symptom**: `./fluxibri up` hangs at "Waiting for Warp-Core index" or logs show:
+```
+dial tcp 127.0.0.1:8125: connect: connection refused
+warp build skipped (embedding service unavailable)
+```
+
+**Root Cause**: Host tools (like context_builder, CLI) tried to connect using Docker service names (e.g., `embed_server:8125`) instead of `localhost` with port mappings.
+
+**Solution**:
+```bash
+# 1. Identify which tool is failing (check logs)
+ls -lt logs/context_ingest_*.log | head -1
+
+# 2. Add to .env.local (for host tools):
+cat >> .env.local << 'EOF'
+# Host tools must use localhost, not Docker service names
+EMBED_GRPC_ADDR=localhost:8125
+EMBED_INSECURE=1
+EOF
+
+# 3. Verify port mapping exists
+docker ps | grep embed_server | grep "0.0.0.0:8125->8125"
+
+# 4. Test connection
+nc -zv localhost 8125
+
+# 5. Rebuild and restart
+./scripts/quickstart.sh --force-build --prebuild-all
+./fluxibri up
+```
+
+**Verification**: Check `logs/context_ingest_*.log` for:
+```json
+{"msg":"✅ gRPC connection established to localhost:8125"}
+{"msg":"warp index written to context_builder/llama_index.warp.gob"}
+```
+
+**Key Pattern**:
+- **Host tools** (.env.local): Use `localhost:<port>` (e.g., `localhost:8125`, `localhost:6379`)
+- **Docker containers** (docker-compose.yml): Use `<service>:<port>` (e.g., `embed_server:8125`, `redis:6379`)
+
+**See Also**: 
+- `.env.example` EMBED_GRPC_ADDR section
+- `AGENTS.md` → Docker Service Networking (CRITICAL)
+- Similar pattern for Redis: `REDIS_URL=redis://localhost:6379/0` (host) vs `redis://redis:6379/0` (container)
+
 ### DNS Resolution Problems
 
 ```bash
@@ -270,11 +320,16 @@ fluxibri env info
 - Service not running: `docker ps | grep <service>`
 - Wrong port: Check `.env` file settings
 - Network issues: `docker network inspect fluxibri_net`
+- **Host-to-Docker mismatch**: Host tool using Docker service name instead of `localhost` (COMMON)
 
 **Solutions**:
 - Start required services: `docker compose up -d <service>`
 - Check port configuration: Verify `*_PORT` variables
 - Test connectivity: `telnet localhost <port>`
+- **For host tools**: Add to `.env.local`:
+  - `EMBED_GRPC_ADDR=localhost:8125` (not `embed_server:8125`)
+  - `REDIS_URL=redis://localhost:6379/0` (not `redis://redis:6379/0`)
+  - See "Host-to-Docker Connectivity Issues" section above for complete guide
 
 ### "Out of memory"
 
