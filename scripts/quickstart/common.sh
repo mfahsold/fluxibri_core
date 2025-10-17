@@ -134,10 +134,17 @@ qs_collect_build_tags() {
   local go_bin tags
   go_bin="$(qs_go_bin)"
   
-  # Check if llama.cpp artifacts are available before trying to run Go tools that depend on them
-  if ! qs_llama_artifacts_ready; then
-    # Return empty tags if llama not ready - this allows the script to continue
+  # Check if llama.cpp libraries are available before trying to run Go tools that depend on them
+  if ! qs_llama_libraries_ready; then
+    # Return basic tags if llama libraries not ready - this allows basic builds to continue
     QS_BUILD_TAGS_CACHE=""
+    printf '%s\n' "$QS_BUILD_TAGS_CACHE"
+    return 0
+  fi
+  
+  # If libraries are ready but binary is missing, return default llama tag for builds
+  if ! qs_fluxibri_binary_ready; then
+    QS_BUILD_TAGS_CACHE="llama"
     printf '%s\n' "$QS_BUILD_TAGS_CACHE"
     return 0
   fi
@@ -196,11 +203,10 @@ qs_build_go_bin() {
   flux_run_step "$title" "${cmd[@]}" "$pkg"
 }
 
-# Check whether llama artifacts are present for the host arch and the CLI exists.
+# Check whether llama.cpp libraries are present for the host arch.
 # Returns 0 when ready, 1 otherwise.
-qs_llama_artifacts_ready() {
+qs_llama_libraries_ready() {
   local root="$(qs_repo_root)"
-  [[ -x "$root/fluxibri" ]] || return 1
   [[ -f "$root/local_env/llama_env.sh" ]] || return 1
   local go_bin arch libdir lib
   go_bin="$(qs_go_bin)"
@@ -211,6 +217,20 @@ qs_llama_artifacts_ready() {
     [[ -f "$libdir/$lib" ]] || return 1
   done
   return 0
+}
+
+# Check whether fluxibri binary exists and is executable.
+# Returns 0 when ready, 1 otherwise.
+qs_fluxibri_binary_ready() {
+  local root="$(qs_repo_root)"
+  [[ -x "$root/fluxibri" ]] || return 1
+  return 0
+}
+
+# Check whether llama artifacts are present for the host arch and the CLI exists.
+# Returns 0 when ready, 1 otherwise.
+qs_llama_artifacts_ready() {
+  qs_llama_libraries_ready && qs_fluxibri_binary_ready
 }
 
 # Centralized intelligent Go build for tools that may depend on llama.cpp
@@ -254,12 +274,12 @@ qs_go_build_smart() {
     needs_llama=1
   fi
   
-  # If llama.cpp is needed but not ready, skip gracefully
-  if (( needs_llama )) && ! qs_llama_artifacts_ready; then
+  # If llama.cpp is needed but libraries not ready, skip gracefully
+  if (( needs_llama )) && ! qs_llama_libraries_ready; then
     if [[ -n "$output_file" ]]; then
-      flux_log_warn "Skipping build of $output_file: llama.cpp artifacts not ready"
+      flux_log_warn "Skipping build of $output_file: llama.cpp libraries not ready"
     else
-      flux_log_warn "Skipping build of $cmd_path: llama.cpp artifacts not ready"
+      flux_log_warn "Skipping build of $cmd_path: llama.cpp libraries not ready"
     fi
     return 1
   fi
