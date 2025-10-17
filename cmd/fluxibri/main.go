@@ -3486,6 +3486,9 @@ func RunE() error {
 	// doctor: diagnostics and optional auto-fix
 	rootCmd.AddCommand(doctorCmd())
 
+	// config: configuration validation and management
+	rootCmd.AddCommand(configCmd())
+
 	// build wraps scripts/build_everything.sh for a Go-native entrypoint
 	buildCmd := buildCmd()
 	rootCmd.AddCommand(buildCmd)
