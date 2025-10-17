@@ -889,7 +889,7 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		// Length penalty: very short answers are suspicious
 		shortThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT")   // Default: 50
 		mediumThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM") // Default: 100
-		
+
 		if len(answer) < shortThreshold {
 			lengthPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT") // Default: 0.7
 		} else if len(answer) < mediumThreshold {

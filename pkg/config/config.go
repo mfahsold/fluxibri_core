@@ -531,19 +531,19 @@ func Load() {
 	// Phase 1 Quick Win (2025-10-17): Task-aware confidence parameters
 	// Based on: Orca 2 (arXiv:2311.11045), FrugalGPT (arXiv:2305.05176)
 	// See: docs/research/Confidence_Estimation_Research.md
-	
+
 	// Base confidence by tier (0.0-1.0, higher = more confident)
 	viper.SetDefault("CASCADE_CONFIDENCE_BASE_MICRO", 0.6)  // Fast but simple models
 	viper.SetDefault("CASCADE_CONFIDENCE_BASE_SMALL", 0.75) // Balanced RAG-enhanced
 	viper.SetDefault("CASCADE_CONFIDENCE_BASE_BIG", 0.9)    // Full LLM power
-	
+
 	// Task-aware modifiers
-	viper.SetDefault("CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST", 1.5) // 50% boost for math/code (grammar-constrained)
-	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT", 0.7)  // Penalty for answers < 50 chars (non-structured)
+	viper.SetDefault("CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST", 1.5)  // 50% boost for math/code (grammar-constrained)
+	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT", 0.7)   // Penalty for answers < 50 chars (non-structured)
 	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM", 0.85) // Penalty for 50-100 chars
-	viper.SetDefault("CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY", 0.6)   // Penalty for uncertainty markers
-	viper.SetDefault("CASCADE_CONFIDENCE_MAX", 0.95)                  // Cap confidence (never 100% certain)
-	
+	viper.SetDefault("CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY", 0.6)    // Penalty for uncertainty markers
+	viper.SetDefault("CASCADE_CONFIDENCE_MAX", 0.95)                   // Cap confidence (never 100% certain)
+
 	// Length thresholds (chars)
 	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT", 50)   // Below this = short answer
 	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM", 100) // Below this = medium answer
