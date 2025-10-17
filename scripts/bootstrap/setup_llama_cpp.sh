@@ -549,6 +549,41 @@ build_arch() {
     
     echo "▶ Installing llama.cpp to $install_dir ..."
     cmake --install "build/$arch" --prefix "$install_dir"
+    
+    # CRITICAL FIX: Patch llama.pc to include Vulkan/OpenCL backends
+    # The upstream llama.pc.in template only lists core libraries (libllama, libggml, libggml-cpu, libggml-base)
+    # but omits GPU backends. This causes workers to link without GPU support despite build flags.
+    # See: https://github.com/ggerganov/llama.cpp/issues/xxxxx (upstream bug)
+    local pkgconfig_file="$install_dir/lib/pkgconfig/llama.pc"
+    if [[ -f "$pkgconfig_file" ]]; then
+      echo "▶ Patching llama.pc to include GPU backends..." >&2
+      # Check which backends were actually built
+      local extra_libs=""
+      if [[ -f "$install_dir/lib/libggml-vulkan.a" ]]; then
+        extra_libs+=" -l:libggml-vulkan.a -lvulkan"
+        echo "  ✓ Added Vulkan backend to llama.pc" >&2
+      fi
+      if [[ -f "$install_dir/lib/libggml-opencl.a" ]]; then
+        extra_libs+=" -l:libggml-opencl.a -lOpenCL"
+        echo "  ✓ Added OpenCL backend to llama.pc" >&2
+      fi
+      
+      if [[ -n "$extra_libs" ]]; then
+        # Insert GPU backend libraries between libggml-cpu.a and libggml-base.a
+        # Pattern: "-lggml-cpu -lggml-base" → "-lggml-cpu <GPU_LIBS> -lggml-base"
+        if grep -q -- "-lggml-cpu -lggml-base" "$pkgconfig_file"; then
+          sed -i "s|-lggml-cpu -lggml-base|-lggml-cpu$extra_libs -lggml-base|g" "$pkgconfig_file"
+          echo "  ✅ llama.pc patched successfully" >&2
+        elif grep -q -- "-l:libggml-cpu.a -l:libggml-base.a" "$pkgconfig_file"; then
+          sed -i "s|-l:libggml-cpu.a -l:libggml-base.a|-l:libggml-cpu.a$extra_libs -l:libggml-base.a|g" "$pkgconfig_file"
+          echo "  ✅ llama.pc patched successfully" >&2
+        else
+          echo "  ⚠️  Could not patch llama.pc - unexpected Libs format" >&2
+        fi
+      else
+        echo "  ℹ️  No GPU backends found - skipping llama.pc patch" >&2
+      fi
+    fi
   popd >/dev/null
   local src
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then
