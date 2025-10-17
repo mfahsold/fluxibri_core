@@ -609,6 +609,7 @@ while [[ $# -gt 0 ]]; do
       run_quick=0
       run_smoke=0
       do_launch=0
+      build_check_env=0  # Skip model downloads for build-only
       ;;
     --skip-tests|--no-tests)
       run_quick=0
@@ -1103,6 +1104,7 @@ if (( run_build )); then
   (( build_install_prereqs )) && args+=(--install-prereqs)
   (( build_check_env )) && args+=(--check-env)
   (( build_stack_images )) && args+=(--build-stack)
+  flux_log_info "🔧 Debug: build_check_env=$build_check_env, args=(${args[*]})"
   "$qs_dir/build.sh" "${args[@]}"
 fi
 
