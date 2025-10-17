@@ -1,13 +1,99 @@
 {
-  "gopls": {
-    "buildFlags": ["-tags=llama"],
-    "env": {
-      "PKG_CONFIG_PATH": "/home/matthias/fluxibri_core/third_party/llama.cpp/build/arm64:${env:PKG_CONFIG_PATH}"
-    }
+  // === GO DEVELOPMENT SETTINGS ===
+  // Go extension settings for enhanced development experience
+
+  // Code Quality & Linting
+  "go.lintTool": "golangci-lint",
+  "go.lintOnSave": "package",
+  "go.lintFlags": ["--fast"],
+  "go.lintTimeout": "5s",
+
+  // Formatting - Use gofumpt for better formatting (installed with golangci-lint)
+  "go.formatTool": "gofumpt",
+  "go.useLanguageServer": true,
+
+  // Testing
+  "go.testOnSave": false,
+  "go.testFlags": ["-v", "-short"],
+  "go.testTimeout": "30s",
+
+  // Build & Compilation
+  "go.buildOnSave": "package",
+  "go.buildFlags": [],
+  "go.vetOnSave": "package",
+
+  // Imports & Organization
+  "go.organizeImports": "on-save",
+  "go.formatOnSave": "gofumpt",
+
+  // Editor Integration
+  "go.addTags": {
+    "tags": "json",
+    "options": "json=omitempty",
+    "promptForTags": false,
+    "transform": "snakecase"
   },
-  "go.testEnvVars": {
-    "PKG_CONFIG_PATH": "/home/matthias/fluxibri_core/third_party/llama.cpp/build/arm64:${env:PKG_CONFIG_PATH}"
+  "go.alternateTools": {
+    "go": "go",
+    "gofmt": "gofumpt"
   },
-  "chatgpt.openOnStartup": true,
-  "chatgpt.commentCodeLensEnabled": true
+
+  // Code Actions
+  "go.codeAction.generateTestForFunction": true,
+  "go.codeAction.testFunctions": true,
+
+  // === EDITOR SETTINGS ===
+  // Workspace-specific editor settings for consistency
+
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "explicit",
+    "source.fixAll": "explicit"
+  },
+  "editor.formatOnSave": true,
+  "editor.formatOnPaste": true,
+  "editor.rulers": [80, 120],
+
+  // Go-specific editor settings
+  "go.toolsEnvVars": {
+    "CGO_ENABLED": "1"
+  },
+
+  // File associations (helpful for .env files, etc.)
+  "files.associations": {
+    ".env*": "properties",
+    "Dockerfile*": "dockerfile",
+    "*.tmpl": "go-template"
+  },
+
+  // === FLUXIBRI SPECIFIC OVERRIDES ===
+  // Custom settings for Fluxibri development workflow
+
+  "go.env": {
+    "FLUXIBRI_LOG_LEVEL": "debug",
+    "FLUXIBRI_DEBUG": "true"
+  },
+
+  // Exclude build artifacts from search and navigation
+  "files.exclude": {
+    "**/build/**": true,
+    "**/bin/**": true,
+    "**/third_party/**": true,
+    "**/.git/**": true,
+    "**/models/**": true,
+    "**/testbin/**": true
+  },
+
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/build/**": true,
+    "**/third_party/**": true,
+    "**/.git/**": true
+  },
+
+  // Git integration
+  "git.autofetch": true,
+  "git.confirmSync": false,
+
+  // Extensions recommendations for team consistency
+  "extensions.ignoreRecommendations": false
 }
