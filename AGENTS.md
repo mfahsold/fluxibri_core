@@ -103,6 +103,38 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
     2. **MANDATORY**: Run complete rebuild (`./scripts/quickstart.sh --force-build --prebuild-all`)
     3. Restart stack (`./fluxibri down && ./fluxibri up`)
     4. Test changes (`./fluxibri ask "test query"`)
+  - **Configuration Change Decision Tree** (added 2025-10-17, CONFIG_AUDIT):
+    ```
+    ┌─ Need to configure something? ────────────────────────────────────┐
+    │                                                                    │
+    ├─ Adding NEW feature flag/setting?                                 │
+    │  1. Add default: pkg/config/config.go (viper.SetDefault)          │
+    │  2. Document: .env.example (commented example)                    │
+    │  3. Use in code: viper.GetBool("FEATURE_FLAG")                    │
+    │                                                                    │
+    ├─ Machine-specific override (GPU, timeouts, local paths)?          │
+    │  1. Edit: .env.local (gitignored)                                 │
+    │  2. Example: .env.local.example (for other developers)            │
+    │  3. Test: ./scripts/quickstart.sh --force-build --prebuild-all    │
+    │                                                                    │
+    ├─ Container networking override (service addresses)?               │
+    │  1. Edit: deploy/compose/docker-compose.yml (environment: section)│
+    │  2. Pattern: Use Docker service names (redis:6379, not localhost) │
+    │  3. Document: Add comment why override needed                     │
+    │                                                                    │
+    ├─ Production secret (API key, password, token)?                    │
+    │  1. Set: Environment variable in deployment (CI/CD, K8s secret)   │
+    │  2. Fallback: .env.local for local dev ONLY                       │
+    │  3. NEVER: .env (tracked in git - security risk!)                 │
+    │                                                                    │
+    ├─ Changing DEFAULT for all developers?                             │
+    │  1. Edit: .env (tracked, public defaults)                         │
+    │  2. Update: .env.example (keep in sync)                           │
+    │  3. Commit: Both files together                                   │
+    │  4. Document: CHANGELOG.md with rationale                         │
+    │                                                                    │
+    └─ When in doubt: Use .env.local (safe, gitignored, won't break CI)│
+    ```
   - **Validation**:
     ```bash
     # Should show EXACTLY 3 files (.env, .env.local, .env.example)

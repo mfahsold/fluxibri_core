@@ -155,11 +155,17 @@ type BackendCapabilities struct {
 type BackendType string
 
 const (
-	BackendLlamaCpp   BackendType = "llama.cpp"
-	BackendVLLM       BackendType = "vllm"
-	BackendSGLang     BackendType = "sglang"
+	// BackendLlamaCpp represents the llama.cpp backend implementation.
+	// This backend supports GGUF models with CPU and GPU acceleration.
+	BackendLlamaCpp BackendType = "llama.cpp"
+	// BackendVLLM represents the vLLM backend for serving models via HTTP API.
+	BackendVLLM BackendType = "vllm"
+	// BackendSGLang represents the SGLang backend for structured generation.
+	BackendSGLang BackendType = "sglang"
+	// BackendPowerInfer represents the PowerInfer backend for efficient inference.
 	BackendPowerInfer BackendType = "powerinfer"
-	BackendBitnet     BackendType = "bitnet"
+	// BackendBitnet represents the BitNet backend optimized for 1-bit quantization.
+	BackendBitnet BackendType = "bitnet"
 )
 
 // BackendFactory creates backend instances.
