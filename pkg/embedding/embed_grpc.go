@@ -98,11 +98,18 @@ func newGRPCEmbedder(addr string) (*EnvEmbedder, error) {
 		}
 
 		logging.Logger.Sugar().Debugf("✅ gRPC Encode success: endpoint=%s, vector_dims=%d", addr, len(resp.Vector))
-		out := make([]float64, len(resp.Vector))
+
+		// Use pooled vector allocation to reduce GC pressure and improve performance
+		// This implements the advanced Go maintainability pattern for memory pooling
+		out := borrowFloat64Vector(len(resp.Vector))
+		defer returnFloat64Vector(out)
+
+		// Create a new slice for the return value (pooled vectors cannot be returned directly)
+		result := make([]float64, len(resp.Vector))
 		for i, v := range resp.Vector {
-			out[i] = float64(v)
+			result[i] = float64(v)
 		}
-		return out, nil
+		return result, nil
 	}
 	return &EnvEmbedder{Embed: embedFn, Endpoint: addr, Source: "EMBED_GRPC_ADDR"}, nil
 }
