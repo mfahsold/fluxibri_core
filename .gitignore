@@ -182,6 +182,7 @@ nohup.out
 # -----------------------------------------------------------------------------
 redis_data/
 registry-data/
+.git-backup/
 pkg/noderegistry/infra/
 share/
 bin/
