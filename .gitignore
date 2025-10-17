@@ -98,6 +98,37 @@ pnpm-debug.log*
 __pycache__/
 *.py[cod]
 *.pyo
+
+# 3.5 Warp-Core artifacts (vector indices, embeddings, metadata)
+*.warp.gob
+*.warp.mp4
+*.warp.mp4.sha256
+*.warp.y.bin
+*.warp.y.bin.sha256
+*_segments/
+context_builder/*.warp.gob
+context_builder/*.warp.mp4
+context_builder/*.warp.mp4.sha256
+context_builder/*.warp.y.bin
+context_builder/*.warp.y.bin.sha256
+context_builder/*_segments/
+
+# 3.6 Build artifacts (local builds, not Docker)
+build/
+third_party/*/build/
+!third_party/llama.cpp/build/  # Keep llama.cpp build for Docker builds
+
+# 3.7 Local development artifacts
+bin/
+testbin/
+local_tools/
+local_env/
+.cache/
+.coverage/
+*.prof
+*.pprof
+coverage.xml
+junit.xml
 *.pyd
 .mypy_cache/
 .pytest_cache/
@@ -291,3 +322,4 @@ go*.linux-*.tar.gz
 # Optional protobuf generated files (uncomment if codegen output is transient)
 # proto/**/*.pb.go
 # proto/**/*_grpc.pb.go
+*.latent.json
