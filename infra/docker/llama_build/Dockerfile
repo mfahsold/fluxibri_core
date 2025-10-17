@@ -5,11 +5,12 @@ WORKDIR /src
 ARG TARGETARCH
 ARG LLAMA_CMAKE_ARGS
 COPY third_party/llama.cpp /src/third_party/llama.cpp
-RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
-    --mount=type=cache,id=llama-apt-lists,target=/var/lib/apt/lists \
-    --mount=type=cache,id=llama-build-tree,target=/opt/llama-build \
-    --mount=type=cache,id=llama-ccache,target=/opt/llama-ccache \
-    set -eux; \
+# TEMPORARY: Cache mounts disabled to force clean rebuild (2025-10-17)
+# RUN --mount=type=cache,id=llama-apt-cache,target=/var/cache/apt \
+#     --mount=type=cache,id=llama-apt-lists,target=/var/lib/apt/lists \
+#     --mount=type=cache,id=llama-build-tree,target=/opt/llama-build \
+#     --mount=type=cache,id=llama-ccache,target=/opt/llama-ccache \
+RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
