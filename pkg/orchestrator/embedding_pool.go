@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package orchestrator
+package orchestrator_test
 
 import (
 	"math"
