@@ -208,7 +208,10 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - **Reference**: See `CHANGELOG_cpp_stdlib_linking_fix.md`
 - **Docker Service Networking (CRITICAL)**: Container services must use **Docker service names**, not `localhost`.
   - **Pattern**: Override `SERVICE_ADDR` in docker-compose.yml `environment:` section for container context
-  - **Example**: API server uses `ORCHESTRATOR_ADDR: "orchestrator:9000"` (not `localhost:9000`)
+  - **Examples**: 
+    - API server: `ORCHESTRATOR_ADDR: "orchestrator:9000"` (not `localhost:9000`)
+    - Redis: `.env` uses `redis://localhost:6379/0` (host), docker-compose.yml uses `redis://redis:6379/0` (container)
+    - embed_server: `.env.local` uses `EMBED_GRPC_ADDR=localhost:8125` (host tools like context_builder), docker-compose.yml uses `embed_server:8125` (containers)
   - **Precedence**: Docker Compose `environment:` section > `env_file:` > shell env > Dockerfile ENV
   - **Host vs Container**: Keep `.env` host-centric (`localhost:port` for CLI), override in docker-compose.yml for containers
   - **TLS ServerName**: `pkg/grpcutil/credentials.go` auto-extracts ServerName from address (e.g., `orchestrator:9000` → `ServerName=orchestrator`)
@@ -332,6 +335,13 @@ Document your changes, run tests and pre‑commit, and keep the changelog and ba
   - Llama CMake complains about `-mno-dotprod` or `-mno-i8mm`: the build now exports an explicit `GGML_CPU_ARM_ARCH` baseline. Override `LLAMA_ARM_BASELINE` when targeting newer ARM cores that expect dotprod/i8mm instructions.
   - Missing `up` subcommand: ensure you invoke the freshly built binary (`./fluxibri`). Legacy copies in `bin/` do not auto-update.
   - Worker TLS fatal in dev (`no TLS credentials; pass --insecure`): start workers with `--insecure` locally or set `GRPC_CERT_FILE`/`GRPC_KEY_FILE` for TLS.
+  - **Context builder "connection refused" to embed_server** (common host-to-Docker issue):
+    - **Symptom**: `./fluxibri up` hangs at "Waiting for Warp-Core index", logs show `dial tcp 127.0.0.1:8125: connect: connection refused` or `warp build skipped (embedding service unavailable)`
+    - **Root cause**: context_builder runs on HOST (not in Docker), tried to connect via Docker service name `embed_server:8125` instead of `localhost:8125`
+    - **Solution**: Add to `.env.local`: `EMBED_GRPC_ADDR=localhost:8125` and `EMBED_INSECURE=1` (for dev mode)
+    - **Verification**: Check `logs/context_ingest_*.log` for `✅ gRPC connection established to localhost:8125` and `warp index written to context_builder/llama_index.warp.gob`
+    - **Pattern**: Host tools (CLI, context_builder) use `localhost:<port>` with Docker port mappings; containers use `<service>:<port>` names
+    - **Reference**: See `.env.example` for complete EMBED_GRPC_ADDR documentation
   - **TLS/mTLS issues** (see `CHANGELOG_tls_orchestrator_retriever_fix.md` for complete analysis):
     - **Orchestrator can't connect to Redis**: Use `REDIS_URL` in docker-compose.yml `environment:` section to override `.env.local` atomically (Docker Compose `env_file` has higher precedence than `environment`)
     - **Services use wrong certificate paths**: Set absolute paths (`/app/certs/`) explicitly in docker-compose.yml `environment:` section; relative paths from `.env.local` don't work for containers
