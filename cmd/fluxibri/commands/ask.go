@@ -137,17 +137,17 @@ func NewAskCommand() *cobra.Command {
 
 			fmt.Fprintf(os.Stderr, "[ask] Waiting for response...\n")
 			resp, err := orchClient.Ask(ctx, req)
-			
+
 			// CRITICAL: Do NOT cancel stream immediately!
 			// The gRPC response comes back BEFORE all tokens are streamed from Redis.
 			// We must wait for the stream to complete naturally or timeout.
-			
+
 			if hudCancel != nil {
 				hudCancel()
 				hudCancel = nil
 			}
 			// Note: streamCancel will be called AFTER we finish reading tokens below
-			
+
 			if err != nil {
 				if streamCancel != nil {
 					streamCancel()
@@ -160,11 +160,11 @@ func NewAskCommand() *cobra.Command {
 			var streamedText string
 			if streamOutcomeCh != nil {
 				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
-				
+
 				// Wait for stream completion with timeout
 				streamTimeout := time.NewTimer(10 * time.Second)
 				defer streamTimeout.Stop()
-				
+
 				select {
 				case outcome := <-streamOutcomeCh:
 					if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
@@ -179,7 +179,7 @@ func NewAskCommand() *cobra.Command {
 					}
 				}
 			}
-			
+
 			// NOW it's safe to cancel stream context
 			if streamCancel != nil {
 				streamCancel()
