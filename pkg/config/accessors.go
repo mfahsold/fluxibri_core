@@ -213,30 +213,92 @@ func (ca *ConfigAccessors) RedisHost() string {
 	return ca.cfg.Redis.Host
 }
 
+// RedisPort returns the Redis server connection port.
+//
+// Returns:
+//   - int: Redis server port number (default: 6379)
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	redisClient := redis.NewClient(&redis.Options{
+//	    Addr: fmt.Sprintf("%s:%d", accessors.RedisHost(), accessors.RedisPort()),
+//	    Password: accessors.RedisPassword(),
+//	})
 func (ca *ConfigAccessors) RedisPort() int {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Redis.Port
 }
 
+// RedisPassword returns the Redis server authentication password.
+//
+// Returns:
+//   - string: Redis server password (may be empty if no authentication required)
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	password := accessors.RedisPassword()
+//	if password != "" {
+//	    // Enable Redis authentication
+//	}
 func (ca *ConfigAccessors) RedisPassword() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Redis.Password
 }
 
+// RedisDatabase returns the Redis database index to connect to.
+//
+// Returns:
+//   - int: Redis database number (default: 0)
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	db := accessors.RedisDatabase()
+//	// Connect to specific Redis database
 func (ca *ConfigAccessors) RedisDatabase() int {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Redis.Database
 }
 
+// RedisPoolSize returns the maximum number of connections in the Redis connection pool.
+//
+// Returns:
+//   - int: Maximum Redis connection pool size
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	pool := redis.NewPool(func() (redis.Conn, error) {
+//	    return redis.Dial("tcp", fmt.Sprintf("%s:%d", accessors.RedisHost(), accessors.RedisPort()),
+//	        redis.DialDatabase(accessors.RedisDatabase()),
+//	        redis.DialPassword(accessors.RedisPassword()),
+//	    )
+//	}, accessors.RedisPoolSize())
+//	defer pool.Close()
 func (ca *ConfigAccessors) RedisPoolSize() int {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Redis.PoolSize
 }
 
+// RedisURL returns the complete Redis connection URL string.
+//
+// Returns:
+//   - string: Redis connection URL (e.g., "redis://localhost:6379/0")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	opt, err := redis.ParseURL(accessors.RedisURL())
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	rdb := redis.NewClient(opt)
 func (ca *ConfigAccessors) RedisURL() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
@@ -244,30 +306,80 @@ func (ca *ConfigAccessors) RedisURL() string {
 }
 
 // Worker configuration accessors
+// WorkerThreads returns the number of background worker threads.
+//
+// Returns:
+//   - int: Number of worker threads for job processing
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	workerPool := NewWorkerPool(accessors.WorkerThreads())
+//	// Processing jobs across multiple threads
 func (ca *ConfigAccessors) WorkerThreads() int {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Workers.Threads
 }
 
+// JobQueueMicro returns the Redis queue name for micro-tier processing jobs.
+//
+// Returns:
+//   - string: Queue name for light processing tasks (e.g., "fluxibri:queue:micro")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	microQueue := accessors.JobQueueMicro()
+//	// Process lightweight tasks like text analysis
 func (ca *ConfigAccessors) JobQueueMicro() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Workers.JobQueues.Micro
 }
 
+// JobQueueSmall returns the Redis queue name for small-tier processing jobs.
+//
+// Returns:
+//   - string: Queue name for small processing tasks (e.g., "fluxibri:queue:small")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	smallQueue := accessors.JobQueueSmall()
+//	// Process medium complexity tasks like basic LLM inference
 func (ca *ConfigAccessors) JobQueueSmall() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Workers.JobQueues.Small
 }
 
+// JobQueueBig returns the Redis queue name for big-tier processing jobs.
+//
+// Returns:
+//   - string: Queue name for heavy processing tasks (e.g., "fluxibri:queue:big")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	bigQueue := accessors.JobQueueBig()
+//	// Process heavy tasks like complex reasoning or large model inference
 func (ca *ConfigAccessors) JobQueueBig() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
 	return ca.cfg.Workers.JobQueues.Big
 }
 
+// JobQueueVoice returns the Redis queue name for voice processing jobs.
+//
+// Returns:
+//   - string: Queue name for voice/audio processing tasks (e.g., "fluxibri:queue:voice")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	voiceQueue := accessors.JobQueueVoice()
+//	// Process audio transcription and voice synthesis tasks
 func (ca *ConfigAccessors) JobQueueVoice() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
