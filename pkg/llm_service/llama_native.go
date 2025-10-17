@@ -173,11 +173,20 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, int32, error) {
 	log.Printf("[LLAMA_CONFIG] Primary GPU device: %d", mparams.main_gpu)
 
 	log.Printf("[LLAMA_CONFIG] Loading model from: %s", abs)
+
+	// TIMING: Track model load duration
+	modelLoadStart := time.Now()
 	model := C.llama_model_load_from_file(cPath, mparams)
+	modelLoadDuration := time.Since(modelLoadStart)
+
 	if model == nil {
 		return nil, 0, fmt.Errorf("llama_model_load_from_file failed for %s", path)
 	}
+
+	// TIMING: Log model load timing
 	log.Printf("[LLAMA_CONFIG] ✅ Model loaded successfully")
+	log.Printf("⏱️ TIMING_MODEL_LOAD duration_ms=%d model_path=%s",
+		modelLoadDuration.Milliseconds(), abs)
 
 	cparams := C.llama_context_default_params()
 	cparams.n_ctx = C.uint32_t(nCtx)
