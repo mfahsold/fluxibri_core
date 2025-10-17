@@ -132,6 +132,16 @@ func (ca *ConfigAccessors) Environment() string {
 	return ca.cfg.Core.Environment
 }
 
+// LogLevel returns the current logging verbosity level.
+//
+// Returns:
+//   - string: Log level (e.g., "info", "debug", "warn", "error")
+//
+// Example:
+//
+//	accessors := config.GetConfigAccessors()
+//	level := accessors.LogLevel()
+//	logger.SetLevel(level)
 func (ca *ConfigAccessors) LogLevel() string {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
