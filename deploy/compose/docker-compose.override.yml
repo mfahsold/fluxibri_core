@@ -1,4 +1,0 @@
-services:
-  retriever:
-    ports:
-      - "9001:9001"
