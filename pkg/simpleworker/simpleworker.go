@@ -662,8 +662,8 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		"tokens_emitted", emittedTokens,
 		"avg_rate_tps", avgTokenRate,
 		"breakdown_pct", map[string]float64{
-			"ttft":       float64(ttft) / float64(totalGenDuration) * 100,
-			"token_gen":  float64(tokenGenDuration) / float64(totalGenDuration) * 100,
+			"ttft":      float64(ttft) / float64(totalGenDuration) * 100,
+			"token_gen": float64(tokenGenDuration) / float64(totalGenDuration) * 100,
 		},
 	)
 
