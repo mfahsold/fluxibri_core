@@ -16,6 +16,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 )
 
@@ -848,11 +849,11 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		return 0.0
 	}
 
-	// Base confidence by tier
+	// Base confidence by tier (from config)
 	baseConfidence := map[string]float64{
-		"micro": 0.6,  // Fast but simple
-		"small": 0.75, // Balanced RAG
-		"big":   0.9,  // Full LLM power
+		"micro": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_MICRO"),
+		"small": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_SMALL"),
+		"big":   viper.GetFloat64("CASCADE_CONFIDENCE_BASE_BIG"),
 	}
 
 	confidence := baseConfidence[tier]
@@ -872,12 +873,13 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	// RESEARCH-BACKED: Task-aware confidence (Orca 2, Self-Consistency)
 	// For structured tasks (math, code), grammar-constrained output = high confidence
 	// Format compliance is MORE reliable than length for deterministic tasks
+	// Phase 1 Quick Win (2025-10-17): Boost confidence for deterministic tasks
 	isStructuredTask := queryType == "math" || queryType == "code"
 
 	if isStructuredTask {
 		// Grammar-constrained output already verified format
 		// Boost confidence for instruction-tuned models on structured tasks
-		taskBonus = 1.4 // 40% boost (based on Orca 2 findings)
+		taskBonus = viper.GetFloat64("CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST") // From config (default: 1.5 = 50% boost)
 
 		// Remove length penalty for structured tasks
 		// Short answers ("56", "def foo()") are EXPECTED and CORRECT
@@ -885,10 +887,13 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	} else {
 		// For open-ended tasks, use length-based heuristic
 		// Length penalty: very short answers are suspicious
-		if len(answer) < 50 {
-			lengthPenalty = 0.7
-		} else if len(answer) < 100 {
-			lengthPenalty = 0.85
+		shortThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT")   // Default: 50
+		mediumThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM") // Default: 100
+		
+		if len(answer) < shortThreshold {
+			lengthPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT") // Default: 0.7
+		} else if len(answer) < mediumThreshold {
+			lengthPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM") // Default: 0.85
 		}
 	}
 
@@ -906,16 +911,17 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 	uncertaintyDetected := false
 	for _, marker := range uncertaintyMarkers {
 		if contains(answerLower, marker) {
-			uncertaintyPenalty = 0.6
+			uncertaintyPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY") // From config (default: 0.6)
 			uncertaintyDetected = true
 			break
 		}
 	}
 	confidence *= uncertaintyPenalty
 
-	// Cap at 0.95 (never 100% certain)
-	if confidence > 0.95 {
-		confidence = 0.95
+	// Cap at configured maximum (never 100% certain)
+	maxConfidence := viper.GetFloat64("CASCADE_CONFIDENCE_MAX") // Default: 0.95
+	if confidence > maxConfidence {
+		confidence = maxConfidence
 	}
 
 	// Log confidence calculation details (enhanced with research-backed metrics)
