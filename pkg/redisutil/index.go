@@ -20,7 +20,7 @@ import (
 const embedDim = 384
 
 type cmdAble interface {
-	Do(context.Context, ...interface{}) *redis.Cmd
+	Do(context.Context, ...any) *redis.Cmd
 }
 
 func EnsureIndex(ctx context.Context, rdb cmdAble, name string) error {

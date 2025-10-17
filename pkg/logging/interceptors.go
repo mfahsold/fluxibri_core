@@ -16,7 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func logf(ctx context.Context, err error, format string, args ...interface{}) {
+func logf(ctx context.Context, err error, format string, args ...any) {
 	// Logger is set up by each main package before any interceptors run.
 	l := LoggerFromContext(ctx)
 	if err != nil {
@@ -37,7 +37,7 @@ func GRPCEnabled() bool {
 }
 
 // UnaryServerInterceptor logs the method name and duration for unary RPCs.
-func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+func UnaryServerInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 	ctx = inheritRequestID(ctx)
 	ctx, reqID := EnsureRequestID(ctx)
 	_ = grpc.SetHeader(ctx, metadata.Pairs("x-request-id", reqID))
@@ -52,7 +52,7 @@ func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.Una
 }
 
 // StreamServerInterceptor logs the method name and duration for streaming RPCs.
-func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+func StreamServerInterceptor(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 	ctx := inheritRequestID(ss.Context())
 	ctx, reqID := EnsureRequestID(ctx)
 	_ = grpc.SetHeader(ctx, metadata.Pairs("x-request-id", reqID))
@@ -68,7 +68,7 @@ func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.S
 }
 
 // UnaryClientInterceptor logs outgoing unary RPC calls.
-func UnaryClientInterceptor(ctx context.Context, method string, req, reply interface{}, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+func UnaryClientInterceptor(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 	ctx, reqID := EnsureRequestID(ctx)
 	ctx = metadata.AppendToOutgoingContext(ctx, "x-request-id", reqID)
 	start := time.Now()

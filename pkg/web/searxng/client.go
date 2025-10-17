@@ -81,7 +81,7 @@ type SearchResponse struct {
 	Results         []SearchResult `json:"results"`
 	Suggestions     []string       `json:"suggestions"`
 	Answers         []string       `json:"answers"`
-	Infoboxes       []interface{}  `json:"infoboxes"`
+	Infoboxes       []any          `json:"infoboxes"`
 	NumberOfResults int            `json:"number_of_results"`
 }
 
@@ -256,8 +256,8 @@ func (c *Client) Health(ctx context.Context) error {
 }
 
 // GetStats returns client statistics
-func (c *Client) GetStats() map[string]interface{} {
-	return map[string]interface{}{
+func (c *Client) GetStats() map[string]any {
+	return map[string]any{
 		"base_url":        c.config.BaseURL,
 		"timeout":         c.config.Timeout.String(),
 		"retry_attempts":  c.config.RetryAttempts,

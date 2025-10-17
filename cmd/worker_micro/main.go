@@ -70,16 +70,16 @@ type MicroJob struct {
 
 // MicroResult represents the result of a Perceiver-lite operation
 type MicroResult struct {
-	JobID       string      `json:"job_id"`
-	SessionID   string      `json:"session_id"`
-	Operation   string      `json:"operation"`
-	Success     bool        `json:"success"`
-	Result      interface{} `json:"result,omitempty"`
-	ShortAnswer string      `json:"short_answer,omitempty"` // For decode operations
-	Error       string      `json:"error,omitempty"`
-	Duration    int64       `json:"duration_ns"`
-	Confidence  float32     `json:"confidence"`
-	Timestamp   time.Time   `json:"timestamp"`
+	JobID       string    `json:"job_id"`
+	SessionID   string    `json:"session_id"`
+	Operation   string    `json:"operation"`
+	Success     bool      `json:"success"`
+	Result      any       `json:"result,omitempty"`
+	ShortAnswer string    `json:"short_answer,omitempty"` // For decode operations
+	Error       string    `json:"error,omitempty"`
+	Duration    int64     `json:"duration_ns"`
+	Confidence  float32   `json:"confidence"`
+	Timestamp   time.Time `json:"timestamp"`
 }
 
 // LatentDynamics implements simple planning rollouts in latent space
@@ -355,7 +355,7 @@ func (mo *MicroOperations) PerceiverRefine(ctx context.Context, job MicroJob) (*
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"input_vectors":   len(inputVectors),
 			"refined_vectors": len(refined),
 			"latent_array":    mo.fallback.LatentSize(),
@@ -449,7 +449,7 @@ func (mo *MicroOperations) LatentDecode(ctx context.Context, job MicroJob) (*Mic
 		Operation:   job.Operation,
 		Success:     true,
 		ShortAnswer: shortAnswer,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"answer_length": len(shortAnswer),
 			"confidence":    confidence,
 			"provider":      provider,
@@ -506,7 +506,7 @@ func (mo *MicroOperations) DynamicsRollout(ctx context.Context, job MicroJob) (*
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"rollout_steps": job.RolloutSteps,
 			"best_score":    bestScore,
 			"final_state":   len(bestState),

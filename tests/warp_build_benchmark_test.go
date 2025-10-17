@@ -216,7 +216,7 @@ func BenchmarkWarpBuild_Datasets(b *testing.B) {
 }
 
 // sprintf is a helper to avoid importing fmt in tests
-func sprintf(format string, a ...interface{}) string {
+func sprintf(format string, a ...any) string {
 	// Simple implementation for our use case
 	result := format
 	for _, arg := range a {

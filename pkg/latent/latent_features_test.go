@@ -83,9 +83,9 @@ func TestComputeIntensiveReasoningProducesTraceAndConfidence(t *testing.T) {
 			"Photosynthese wandelt Lichtenergie in chemische Energie um.",
 			"Zellatmung setzt die gespeicherte Energie in Form von ATP frei.",
 		},
-		96,  // reduced dimension for faster test execution
-		6,   // number of heads
-		3,   // transformer-like layers
+		96, // reduced dimension for faster test execution
+		6,  // number of heads
+		3,  // transformer-like layers
 	)
 
 	require.Equal(t, 96, len(trace), "trace must match configured hidden dimension")

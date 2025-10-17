@@ -136,8 +136,8 @@ func TestLoadConfig_EnvOverrides(t *testing.T) {
 	logger.SectionStart("Validate Environment Overrides")
 	tests := []struct {
 		name     string
-		got      interface{}
-		expected interface{}
+		got      any
+		expected any
 	}{
 		{"CandidateMultiplier", cfg.CandidateMultiplier, 10},
 		{"TauFloor", cfg.TauFloor, 0.20},
@@ -190,7 +190,7 @@ func TestLoadConfig_InvalidValues(t *testing.T) {
 		envKey    string
 		envValue  string
 		checkFunc func(*Config) bool
-		expected  interface{}
+		expected  any
 	}{
 		{
 			name:     "Invalid LogLevel",

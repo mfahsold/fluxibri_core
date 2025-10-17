@@ -55,11 +55,11 @@ func (r *RedisHelper) Close() error {
 // GrpcHelper provides simple gRPC client setup for tests
 type GrpcHelper struct {
 	Conn   *grpc.ClientConn
-	Client interface{}
+	Client any
 }
 
 // NewGrpcHelper creates a new gRPC client connection
-func NewGrpcHelper(t *testing.T, addr string, clientFactory func(*grpc.ClientConn) interface{}) *GrpcHelper {
+func NewGrpcHelper(t *testing.T, addr string, clientFactory func(*grpc.ClientConn) any) *GrpcHelper {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

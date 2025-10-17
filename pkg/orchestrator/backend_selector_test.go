@@ -138,7 +138,7 @@ func TestComplexityBasedSelection(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, tt.name, map[string]interface{}{
+			testutil.TableRow(t, tt.name, map[string]any{
 				"complexity":       tt.queryInfo.Complexity,
 				"tokens":           tt.queryInfo.TextTokens,
 				"expected_backend": tt.expectedBackend,
@@ -206,7 +206,7 @@ func TestEnergyAwareSelection(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testutil.TableRow(t, tt.name, map[string]interface{}{
+			testutil.TableRow(t, tt.name, map[string]any{
 				"energy_budget_mWs": tt.energyBudget,
 				"max_mW_per_token":  tt.maxEnergyPerToken,
 			})
@@ -471,7 +471,7 @@ func TestFallbackChains(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run("Fallback from "+tt.primaryBackend, func(t *testing.T) {
-			testutil.TableRow(t, "Fallback from "+tt.primaryBackend, map[string]interface{}{
+			testutil.TableRow(t, "Fallback from "+tt.primaryBackend, map[string]any{
 				"primary":           tt.primaryBackend,
 				"min_fallbacks":     tt.minFallbacks,
 				"expected_contains": tt.expectedFallbacks,

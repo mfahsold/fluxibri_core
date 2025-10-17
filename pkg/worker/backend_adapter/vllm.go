@@ -53,7 +53,7 @@ func (a *VLLMAdapter) Initialize(ctx context.Context, config BackendConfig) erro
 // GenerateStream performs streaming generation via OpenAI-compatible API.
 func (a *VLLMAdapter) GenerateStream(ctx context.Context, req GenerateRequest) (<-chan StreamToken, error) {
 	// Convert to OpenAI ChatCompletion format
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"model":       a.config.Model,
 		"messages":    a.buildMessages(req),
 		"max_tokens":  req.MaxTokens,
@@ -200,7 +200,7 @@ func (a *VLLMAdapter) Generate(ctx context.Context, req GenerateRequest) (*Gener
 	startTime := time.Now()
 
 	// Convert to OpenAI ChatCompletion format
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"model":       a.config.Model,
 		"messages":    a.buildMessages(req),
 		"max_tokens":  req.MaxTokens,

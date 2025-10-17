@@ -371,8 +371,8 @@ func TestSelectStrategy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-		exactCfg := tt.exactCfg
-		strategy := SelectStrategy(tt.candidateCount, tt.k, tt.profile, tt.hasPQ, tt.hasAVQ, tt.hasExact, tt.mode, exactCfg)
+			exactCfg := tt.exactCfg
+			strategy := SelectStrategy(tt.candidateCount, tt.k, tt.profile, tt.hasPQ, tt.hasAVQ, tt.hasExact, tt.mode, exactCfg)
 			if strategy != tt.expected {
 				t.Errorf("expected strategy %v, got %v", tt.expected, strategy)
 			}

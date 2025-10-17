@@ -8,7 +8,7 @@ import (
 )
 
 // AssertEqual fails the test if got != want using reflect.DeepEqual.
-func AssertEqual(t *testing.T, got, want interface{}, msgAndArgs ...interface{}) {
+func AssertEqual(t *testing.T, got, want any, msgAndArgs ...any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		msg := formatMessage("Values not equal", msgAndArgs...)
@@ -17,7 +17,7 @@ func AssertEqual(t *testing.T, got, want interface{}, msgAndArgs ...interface{})
 }
 
 // AssertNotEqual fails the test if got == want.
-func AssertNotEqual(t *testing.T, got, unwanted interface{}, msgAndArgs ...interface{}) {
+func AssertNotEqual(t *testing.T, got, unwanted any, msgAndArgs ...any) {
 	t.Helper()
 	if reflect.DeepEqual(got, unwanted) {
 		msg := formatMessage("Values should not be equal", msgAndArgs...)
@@ -26,7 +26,7 @@ func AssertNotEqual(t *testing.T, got, unwanted interface{}, msgAndArgs ...inter
 }
 
 // AssertNil fails the test if value is not nil.
-func AssertNil(t *testing.T, value interface{}, msgAndArgs ...interface{}) {
+func AssertNil(t *testing.T, value any, msgAndArgs ...any) {
 	t.Helper()
 	if !isNil(value) {
 		msg := formatMessage("Expected nil", msgAndArgs...)
@@ -35,7 +35,7 @@ func AssertNil(t *testing.T, value interface{}, msgAndArgs ...interface{}) {
 }
 
 // AssertNotNil fails the test if value is nil.
-func AssertNotNil(t *testing.T, value interface{}, msgAndArgs ...interface{}) {
+func AssertNotNil(t *testing.T, value any, msgAndArgs ...any) {
 	t.Helper()
 	if isNil(value) {
 		msg := formatMessage("Expected non-nil value", msgAndArgs...)
@@ -44,7 +44,7 @@ func AssertNotNil(t *testing.T, value interface{}, msgAndArgs ...interface{}) {
 }
 
 // AssertNoError fails the test if err is not nil.
-func AssertNoError(t *testing.T, err error, msgAndArgs ...interface{}) {
+func AssertNoError(t *testing.T, err error, msgAndArgs ...any) {
 	t.Helper()
 	if err != nil {
 		msg := formatMessage("Expected no error", msgAndArgs...)
@@ -53,7 +53,7 @@ func AssertNoError(t *testing.T, err error, msgAndArgs ...interface{}) {
 }
 
 // AssertError fails the test if err is nil.
-func AssertError(t *testing.T, err error, msgAndArgs ...interface{}) {
+func AssertError(t *testing.T, err error, msgAndArgs ...any) {
 	t.Helper()
 	if err == nil {
 		msg := formatMessage("Expected an error", msgAndArgs...)
@@ -62,7 +62,7 @@ func AssertError(t *testing.T, err error, msgAndArgs ...interface{}) {
 }
 
 // AssertErrorContains fails if err is nil or doesn't contain the substring.
-func AssertErrorContains(t *testing.T, err error, substring string, msgAndArgs ...interface{}) {
+func AssertErrorContains(t *testing.T, err error, substring string, msgAndArgs ...any) {
 	t.Helper()
 	if err == nil {
 		msg := formatMessage("Expected error containing substring", msgAndArgs...)
@@ -75,7 +75,7 @@ func AssertErrorContains(t *testing.T, err error, substring string, msgAndArgs .
 }
 
 // AssertTrue fails the test if condition is false.
-func AssertTrue(t *testing.T, condition bool, msgAndArgs ...interface{}) {
+func AssertTrue(t *testing.T, condition bool, msgAndArgs ...any) {
 	t.Helper()
 	if !condition {
 		msg := formatMessage("Expected condition to be true", msgAndArgs...)
@@ -84,7 +84,7 @@ func AssertTrue(t *testing.T, condition bool, msgAndArgs ...interface{}) {
 }
 
 // AssertFalse fails the test if condition is true.
-func AssertFalse(t *testing.T, condition bool, msgAndArgs ...interface{}) {
+func AssertFalse(t *testing.T, condition bool, msgAndArgs ...any) {
 	t.Helper()
 	if condition {
 		msg := formatMessage("Expected condition to be false", msgAndArgs...)
@@ -93,7 +93,7 @@ func AssertFalse(t *testing.T, condition bool, msgAndArgs ...interface{}) {
 }
 
 // AssertLen fails if the length of value doesn't match expected.
-func AssertLen(t *testing.T, value interface{}, expectedLen int, msgAndArgs ...interface{}) {
+func AssertLen(t *testing.T, value any, expectedLen int, msgAndArgs ...any) {
 	t.Helper()
 	v := reflect.ValueOf(value)
 	if v.Kind() != reflect.Slice && v.Kind() != reflect.Array && v.Kind() != reflect.Map && v.Kind() != reflect.String && v.Kind() != reflect.Chan {
@@ -109,7 +109,7 @@ func AssertLen(t *testing.T, value interface{}, expectedLen int, msgAndArgs ...i
 }
 
 // AssertContains fails if haystack doesn't contain needle.
-func AssertContains(t *testing.T, haystack, needle string, msgAndArgs ...interface{}) {
+func AssertContains(t *testing.T, haystack, needle string, msgAndArgs ...any) {
 	t.Helper()
 	if !strings.Contains(haystack, needle) {
 		msg := formatMessage("String doesn't contain substring", msgAndArgs...)
@@ -118,7 +118,7 @@ func AssertContains(t *testing.T, haystack, needle string, msgAndArgs ...interfa
 }
 
 // AssertNotContains fails if haystack contains needle.
-func AssertNotContains(t *testing.T, haystack, needle string, msgAndArgs ...interface{}) {
+func AssertNotContains(t *testing.T, haystack, needle string, msgAndArgs ...any) {
 	t.Helper()
 	if strings.Contains(haystack, needle) {
 		msg := formatMessage("String should not contain substring", msgAndArgs...)
@@ -127,7 +127,7 @@ func AssertNotContains(t *testing.T, haystack, needle string, msgAndArgs ...inte
 }
 
 // AssertPanics fails if fn doesn't panic.
-func AssertPanics(t *testing.T, fn func(), msgAndArgs ...interface{}) {
+func AssertPanics(t *testing.T, fn func(), msgAndArgs ...any) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r == nil {
@@ -139,7 +139,7 @@ func AssertPanics(t *testing.T, fn func(), msgAndArgs ...interface{}) {
 }
 
 // AssertNoPanic fails if fn panics.
-func AssertNoPanic(t *testing.T, fn func(), msgAndArgs ...interface{}) {
+func AssertNoPanic(t *testing.T, fn func(), msgAndArgs ...any) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
@@ -152,7 +152,7 @@ func AssertNoPanic(t *testing.T, fn func(), msgAndArgs ...interface{}) {
 
 // Helper functions
 
-func formatMessage(defaultMsg string, msgAndArgs ...interface{}) string {
+func formatMessage(defaultMsg string, msgAndArgs ...any) string {
 	if len(msgAndArgs) == 0 {
 		return defaultMsg
 	}
@@ -162,7 +162,7 @@ func formatMessage(defaultMsg string, msgAndArgs ...interface{}) string {
 	return fmt.Sprintf("%v", msgAndArgs[0])
 }
 
-func isNil(value interface{}) bool {
+func isNil(value any) bool {
 	if value == nil {
 		return true
 	}

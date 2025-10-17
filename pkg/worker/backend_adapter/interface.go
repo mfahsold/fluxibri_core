@@ -71,7 +71,7 @@ type BackendConfig struct {
 	SkipVerify bool
 
 	// Backend-specific options (JSON-encoded)
-	Options map[string]interface{}
+	Options map[string]any
 }
 
 // GenerateRequest is the unified request format for all backends.

@@ -28,7 +28,7 @@ type ParallelTask struct {
 	Sampling     SamplingParams
 	SystemSuffix string
 	DependsOn    []string
-	Result       interface{}
+	Result       any
 	Error        error
 	Duration     time.Duration
 	StartTime    time.Time

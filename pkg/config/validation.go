@@ -434,7 +434,7 @@ func isValidEnum(value string, validValues []string) bool {
 	return false
 }
 
-func addError(result *ValidationResult, field string, value interface{}, message, suggestion string) {
+func addError(result *ValidationResult, field string, value any, message, suggestion string) {
 	result.Valid = false
 	result.Errors = append(result.Errors, ValidationError{
 		Field:      field,
@@ -444,7 +444,7 @@ func addError(result *ValidationResult, field string, value interface{}, message
 	})
 }
 
-func addWarning(result *ValidationResult, field string, value interface{}, message, suggestion string) {
+func addWarning(result *ValidationResult, field string, value any, message, suggestion string) {
 	result.Warnings = append(result.Warnings, ValidationError{
 		Field:      field,
 		Value:      value,

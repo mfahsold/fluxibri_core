@@ -277,7 +277,7 @@ func (ivf *IVFIndex) Search(query []float32, k int, candidateMultiplier int, nPr
 }
 
 // Stats returns statistics about the IVF index.
-func (ivf *IVFIndex) Stats() map[string]interface{} {
+func (ivf *IVFIndex) Stats() map[string]any {
 	ivf.mu.RLock()
 	defer ivf.mu.RUnlock()
 
@@ -305,7 +305,7 @@ func (ivf *IVFIndex) Stats() map[string]interface{} {
 		avgListSize = totalVectors / ivf.nLists
 	}
 
-	return map[string]interface{}{
+	return map[string]any{
 		"dims":         ivf.dims,
 		"nLists":       ivf.nLists,
 		"nProbe":       ivf.nProbe,

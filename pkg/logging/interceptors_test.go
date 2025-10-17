@@ -23,7 +23,7 @@ func TestUnaryServerInterceptorAddsID(t *testing.T) {
 	logger.SectionEnd("Setup gRPC Interceptor Test")
 
 	logger.SectionStart("Execute Unary Server Interceptor")
-	_, err := UnaryServerInterceptor(ctx, nil, info, func(ctx context.Context, req interface{}) (interface{}, error) {
+	_, err := UnaryServerInterceptor(ctx, nil, info, func(ctx context.Context, req any) (any, error) {
 		requestID := RequestID(ctx)
 		testutil.AssertNotEqual(t, requestID, "", "request ID should be set")
 		logger.Metric("request_id_length", len(requestID), "characters")

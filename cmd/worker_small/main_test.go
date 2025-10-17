@@ -28,7 +28,7 @@ func TestCheckModelPathEmpty(t *testing.T) {
 	logger.SectionStart("Setup Phase")
 	t.Setenv("PROM_PORT", "0")
 	called := false
-	simpleworker.Fatalf = func(string, ...interface{}) { called = true }
+	simpleworker.Fatalf = func(string, ...any) { called = true }
 	defer func() { simpleworker.Fatalf = log.Fatalf }()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

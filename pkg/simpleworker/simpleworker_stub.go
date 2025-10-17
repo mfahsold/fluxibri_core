@@ -18,17 +18,17 @@ import (
 
 // Options configures a simple llama worker.
 type Options struct {
-    Name         string
-    ModelEnv     string
-    AltModelEnv  string
-    QueueEnv     string
-    DefaultQueue string
-    Creds        credentials.TransportCredentials
-    Tier         string
-    Models       []string
-    WarmCache    bool
-    Backends     []string
-    EnableStreaming bool
+	Name            string
+	ModelEnv        string
+	AltModelEnv     string
+	QueueEnv        string
+	DefaultQueue    string
+	Creds           credentials.TransportCredentials
+	Tier            string
+	Models          []string
+	WarmCache       bool
+	Backends        []string
+	EnableStreaming bool
 }
 
 // WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even
@@ -44,13 +44,13 @@ func Run(context.Context, Options, chan<- struct{}) error {
 }
 
 // Fatalf is a stub logging function using the standard logger.
-var Fatalf = func(format string, args ...interface{}) {
+var Fatalf = func(format string, args ...any) {
 	log.Fatalf(format, args...)
 }
 
 // LlamaNew is undefined without CGO and only provided to satisfy compile-time
 // references when building without the native backend.
-var LlamaNew = func(string, ...interface{}) (interface{}, error) {
+var LlamaNew = func(string, ...any) (any, error) {
 	return nil, errors.New("simpleworker requires cgo")
 }
 

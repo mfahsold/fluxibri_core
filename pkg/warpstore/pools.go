@@ -15,7 +15,7 @@ const MaxDims = 4096
 // projectionPool provides temporary buffers for PCA projection calculations.
 // Used by StreamingPCA.Update() to avoid repeated allocations of small slices.
 var projectionPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		// Allocate worst-case (k components)
 		// Typical k=3 (Y/Cb/Cr), so this over-allocates slightly but avoids bounds checks
 		return make([]float32, 32) // Support up to 32 components
@@ -25,7 +25,7 @@ var projectionPool = sync.Pool{
 // vectorPool provides temporary buffers for full-dimensional vectors.
 // Used in AVQ dequantization and other per-vector operations.
 var vectorPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return make([]float32, MaxDims)
 	},
 }
@@ -66,7 +66,7 @@ func putVectorBuffer(buf []float32) {
 // Each table is [M][K]float32 where M=subquantizers, K=centroids.
 // Typical: M=8, K=256 → 8KB per table.
 var pqTablePool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		// Conservative allocation: support up to M=32, K=256
 		table := make([][]float32, 32)
 		for i := range table {

@@ -136,7 +136,7 @@ type QueryInfo struct {
 	RequiresRAG      bool
 	StructuredOutput bool
 	VoiceMode        bool
-	UserPreferences  map[string]interface{}
+	UserPreferences  map[string]any
 }
 
 // SelectionOptions defines runtime constraints and preferences

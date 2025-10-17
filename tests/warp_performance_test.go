@@ -179,7 +179,7 @@ func runInsertBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 	// Get stats
 	driftEvents := int64(0)
 	if useFD {
-		statsMap := pcaFD.Stats().(map[string]interface{})
+		statsMap := pcaFD.Stats().(map[string]any)
 		if ojaStats, ok := statsMap["oja"].(warpstore.StreamingPCAStats); ok {
 			driftEvents = ojaStats.DriftEvents
 		}

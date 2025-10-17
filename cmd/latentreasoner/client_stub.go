@@ -20,7 +20,7 @@ import (
 )
 
 type LatentReasonerClient interface {
-	Reason(ctx context.Context, in *LatentRequest, opts ...interface{}) (*LatentReply, error)
+	Reason(ctx context.Context, in *LatentRequest, opts ...any) (*LatentReply, error)
 	Close() error
 }
 
@@ -31,7 +31,7 @@ type latentClient struct {
 	addr   string
 }
 
-func (c *latentClient) Reason(ctx context.Context, req *LatentRequest, opts ...interface{}) (*LatentReply, error) {
+func (c *latentClient) Reason(ctx context.Context, req *LatentRequest, opts ...any) (*LatentReply, error) {
 	// Check if connection is ready
 	if c.conn.GetState() != connectivity.Ready {
 		logging.Logger.Sugar().Warnf("Latent reasoner connection not ready, state: %v", c.conn.GetState())

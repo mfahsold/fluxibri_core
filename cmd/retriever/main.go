@@ -40,8 +40,8 @@ import (
 type loggingListener struct {
 	net.Listener
 	logger interface {
-		Infof(template string, args ...interface{})
-		Debugf(template string, args ...interface{})
+		Infof(template string, args ...any)
+		Debugf(template string, args ...any)
 	}
 }
 
@@ -49,7 +49,7 @@ type loggingListener struct {
 type loggingConn struct {
 	net.Conn
 	logger interface {
-		Debugf(template string, args ...interface{})
+		Debugf(template string, args ...any)
 	}
 	remoteAddr string
 }
@@ -207,7 +207,7 @@ func RunE() error {
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.ChainUnaryInterceptor(
-				func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+				func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 					// Log TLS peer info for debugging
 					if p, ok := peer.FromContext(ctx); ok {
 						if p.AuthInfo != nil {

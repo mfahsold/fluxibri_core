@@ -299,10 +299,10 @@ type ConfigMetadata struct {
 
 // ValidationError represents a configuration validation error
 type ValidationError struct {
-	Field      string      `json:"field"`
-	Value      interface{} `json:"value"`
-	Message    string      `json:"message"`
-	Suggestion string      `json:"suggestion,omitempty"`
+	Field      string `json:"field"`
+	Value      any    `json:"value"`
+	Message    string `json:"message"`
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 // ValidationResult contains the result of configuration validation

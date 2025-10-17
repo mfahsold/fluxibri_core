@@ -30,11 +30,11 @@ func (h pqScoreMaxHeap) Swap(i, j int) {
 	h[i], h[j] = h[j], h[i]
 }
 
-func (h *pqScoreMaxHeap) Push(x interface{}) {
+func (h *pqScoreMaxHeap) Push(x any) {
 	*h = append(*h, x.(pqScore))
 }
 
-func (h *pqScoreMaxHeap) Pop() interface{} {
+func (h *pqScoreMaxHeap) Pop() any {
 	old := *h
 	n := len(old)
 	item := old[n-1]

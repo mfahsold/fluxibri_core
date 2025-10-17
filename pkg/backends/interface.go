@@ -61,7 +61,7 @@ type BackendConfig struct {
 	TensorParallelSize int `yaml:"tensor_parallel_size,omitempty"`
 
 	// AdditionalParams for backend-specific options
-	AdditionalParams map[string]interface{} `yaml:"additional_params,omitempty"`
+	AdditionalParams map[string]any `yaml:"additional_params,omitempty"`
 }
 
 // GenerateRequest contains parameters for text generation.

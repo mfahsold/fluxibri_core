@@ -27,7 +27,7 @@ type searxResponse struct {
 	Results         []searxResult `json:"results"`
 	Suggestions     []string      `json:"suggestions"`
 	Answers         []string      `json:"answers"`
-	Infoboxes       []interface{} `json:"infoboxes"`
+	Infoboxes       []any         `json:"infoboxes"`
 	NumberOfResults int           `json:"number_of_results"`
 }
 

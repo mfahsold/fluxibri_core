@@ -77,16 +77,16 @@ type PicoJob struct {
 
 // PicoResult represents the result of a latent operation.
 type PicoResult struct {
-	JobID     string      `json:"job_id"`
-	SessionID string      `json:"session_id"`
-	Operation string      `json:"operation"`
-	Success   bool        `json:"success"`
-	Result    interface{} `json:"result,omitempty"` // Operation-specific result
-	Error     string      `json:"error,omitempty"`
-	Duration  int64       `json:"duration_ns"`          // Operation duration in nanoseconds
-	PanelSize int         `json:"panel_size,omitempty"` // Final panel size
-	VectorDim int         `json:"vector_dim,omitempty"` // Vector dimension
-	Timestamp time.Time   `json:"timestamp"`
+	JobID     string    `json:"job_id"`
+	SessionID string    `json:"session_id"`
+	Operation string    `json:"operation"`
+	Success   bool      `json:"success"`
+	Result    any       `json:"result,omitempty"` // Operation-specific result
+	Error     string    `json:"error,omitempty"`
+	Duration  int64     `json:"duration_ns"`          // Operation duration in nanoseconds
+	PanelSize int       `json:"panel_size,omitempty"` // Final panel size
+	VectorDim int       `json:"vector_dim,omitempty"` // Vector dimension
+	Timestamp time.Time `json:"timestamp"`
 }
 
 // LatentOperations handles all pico-level latent space operations.
@@ -245,7 +245,7 @@ func (lo *LatentOperations) BuildPanel(ctx context.Context, job PicoJob) (*PicoR
 		}
 	}
 
-	result := map[string]interface{}{
+	result := map[string]any{
 		"chunks_added": added,
 		"panel_size":   len(panel.Vectors),
 	}
@@ -427,13 +427,13 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 		k = maxNeighbors
 	}
 
-	neighbors := make([]map[string]interface{}, 0, k)
+	neighbors := make([]map[string]any, 0, k)
 	if k > 0 {
 		for _, candidate := range distances {
 			if candidate.index == selfIndex {
 				continue
 			}
-			neighbors = append(neighbors, map[string]interface{}{
+			neighbors = append(neighbors, map[string]any{
 				"index":    candidate.index,
 				"distance": candidate.dist,
 				"source":   panel.Metadata[candidate.index].Source,
@@ -451,7 +451,7 @@ func (lo *LatentOperations) KNNHop(ctx context.Context, job PicoJob) (*PicoResul
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"neighbors":    neighbors,
 			"query_source": getQuerySource(queryVec, panel),
 		},
@@ -504,7 +504,7 @@ func (lo *LatentOperations) Project(ctx context.Context, job PicoJob) (*PicoResu
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"original_dim":      job.VectorDim,
 			"projected_dim":     job.TargetDim,
 			"compression_ratio": float64(job.VectorDim) / float64(job.TargetDim),
@@ -551,7 +551,7 @@ func (lo *LatentOperations) Cluster(ctx context.Context, job PicoJob) (*PicoResu
 		SessionID: job.SessionID,
 		Operation: job.Operation,
 		Success:   true,
-		Result: map[string]interface{}{
+		Result: map[string]any{
 			"clusters":     len(clusters),
 			"centroid_dim": job.VectorDim,
 		},
