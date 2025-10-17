@@ -63,10 +63,30 @@ func ensureLlamaLogSquelch() {
 
 func ensureLlamaBackendInit() {
 	backendInitOnce.Do(func() {
+		log.Println("[LLAMA_BACKEND] Initializing llama.cpp backends...")
+		
 		// ensure built-in CPU backend is registered even when only static archives are linked
+		log.Println("[LLAMA_BACKEND] Registering CPU backend...")
 		C.ggml_backend_cpu_init()
+		
+		log.Println("[LLAMA_BACKEND] Loading all available backends (Vulkan, OpenCL, etc.)...")
 		C.ggml_backend_load_all()
+		
+		log.Println("[LLAMA_BACKEND] Initializing llama backend...")
 		C.llama_backend_init()
+		
+		log.Println("[LLAMA_BACKEND] Backend initialization complete")
+		
+		// Log environment variables for debugging
+		if vulkanDev := os.Getenv("GGML_VULKAN_DEVICE"); vulkanDev != "" {
+			log.Printf("[LLAMA_BACKEND] GGML_VULKAN_DEVICE=%s", vulkanDev)
+		}
+		if useVulkan := os.Getenv("GGML_USE_VULKAN"); useVulkan != "" {
+			log.Printf("[LLAMA_BACKEND] GGML_USE_VULKAN=%s", useVulkan)
+		}
+		if attachOcl := os.Getenv("GGML_ATTACH_OPENCL"); attachOcl != "" {
+			log.Printf("[LLAMA_BACKEND] GGML_ATTACH_OPENCL=%s", attachOcl)
+		}
 	})
 }
 
@@ -150,11 +170,14 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, int32, error) {
 
 	// Primary GPU device (0 = first GPU)
 	mparams.main_gpu = 0
+	log.Printf("[LLAMA_CONFIG] Primary GPU device: %d", mparams.main_gpu)
 
+	log.Printf("[LLAMA_CONFIG] Loading model from: %s", abs)
 	model := C.llama_model_load_from_file(cPath, mparams)
 	if model == nil {
 		return nil, 0, fmt.Errorf("llama_model_load_from_file failed for %s", path)
 	}
+	log.Printf("[LLAMA_CONFIG] ✅ Model loaded successfully")
 
 	cparams := C.llama_context_default_params()
 	cparams.n_ctx = C.uint32_t(nCtx)

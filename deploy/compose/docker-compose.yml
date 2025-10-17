@@ -131,6 +131,7 @@ services:
       # Use llama.cpp in CPU/Vulkan mode (OpenCL disabled)
       FLUXIBRI_BACKEND: "llama.cpp"
       LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      LLAMA_ALLOW_WARNINGS: "1"  # Enable llama.cpp verbose logging to see backend selection
       GGML_ATTACH_OPENCL: "0"
       GGML_USE_VULKAN: "1"
       GGML_VULKAN_DEVICE: "0"  # Force Adreno GPU (device 0), not llvmpipe (device 1)
@@ -148,6 +149,10 @@ services:
     devices:
       # Expose DRM render nodes so llama.cpp Vulkan backend can talk to the host GPU
       - /dev/dri:/dev/dri
+    group_add:
+      # Grant video (44) and render (991) group access for GPU device permissions
+      - "44"
+      - "991"
 
   worker_small:
     <<: *fluxibri-service
@@ -180,6 +185,10 @@ services:
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
       - /dev/dri:/dev/dri
+    group_add:
+      # Grant video (44) and render (991) group access for GPU device permissions
+      - "44"
+      - "991"
 
   worker_big:
     <<: *fluxibri-service
@@ -213,6 +222,10 @@ services:
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
     devices:
       - /dev/dri:/dev/dri
+    group_add:
+      # Grant video (44) and render (991) group access for GPU device permissions
+      - "44"
+      - "991"
 
   retriever:
     <<: *fluxibri-service
