@@ -322,7 +322,7 @@ func (s *Server) executeWorkerCascade(
 			} else if attempts == 3 {
 				prevTier = "small"
 			}
-			
+
 			j.Prompt = fmt.Sprintf(`╔════════════════════════════════════════════════════════════╗
 ║ CONTEXT FROM PREVIOUS TIER (%s)                           ║
 ║ The answer below was generated but needs enhancement      ║
@@ -345,7 +345,7 @@ INSTRUCTIONS:
 5. PROVIDE a MORE COMPLETE and PRECISE answer
 
 Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpper(currentTier), promptText)
-			
+
 			// Log the enhanced prompt injection
 			logging.Logger.Sugar().Infow("🔄 [PARTIAL_CONTEXT_INJECTED] Enhanced prompt with previous tier context",
 				"session_id", sessionID,
