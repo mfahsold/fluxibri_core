@@ -6,6 +6,50 @@ set -Eeuo pipefail
 current_phase="init"
 log_file=""
 
+# ══════════════════════════════════════════════════════════════════════════════
+# Sudo Management (IDEMPOTENT)
+# ══════════════════════════════════════════════════════════════════════════════
+# Request sudo access ONCE at the start if system packages may need installation.
+# This is cached for 5 minutes by sudo, avoiding repeated password prompts.
+# Skip if:
+#   - Running as root (EUID == 0)
+#   - QUICKSTART_NO_SUDO=1 set (user opts out of system package installation)
+#   - All required tools already installed (idempotent check)
+# ══════════════════════════════════════════════════════════════════════════════
+
+SUDO_CACHED=0
+
+qs_ensure_sudo_cached() {
+  # Skip if already cached or not needed
+  (( SUDO_CACHED )) && return 0
+  
+  # Skip if running as root
+  (( EUID == 0 )) && { SUDO_CACHED=1; return 0; }
+  
+  # Skip if user explicitly disabled sudo
+  [[ "${QUICKSTART_NO_SUDO:-0}" == "1" ]] && {
+    flux_log_debug "Sudo disabled via QUICKSTART_NO_SUDO=1"
+    return 0
+  }
+  
+  # Check if sudo is available
+  if ! command -v sudo >/dev/null 2>&1; then
+    flux_log_warn "sudo not available; system package installation may fail"
+    return 0
+  fi
+  
+  # Validate sudo with a quick -v (renews timestamp without running a command)
+  flux_log_info "🔐 Requesting sudo access for system package installation (cached for 5 min)..."
+  if sudo -v; then
+    SUDO_CACHED=1
+    flux_log_info "✅ Sudo access granted"
+    return 0
+  else
+    flux_log_warn "⚠️  Sudo validation failed; system package installation may fail"
+    return 1
+  fi
+}
+
 qs_fail_summary() {
   local phase="${current_phase:-unknown}"
   local hint=""
@@ -234,18 +278,25 @@ qs_apt_install_pkg_if_available() {
 }
 
 qs_ensure_gpu_telemetry_tools() {
+  # IDEMPOTENT: Only install if tools are missing and user allows installation
   local vendor
   vendor="$(qs_detect_gpu_vendor)"
+  
   case "$vendor" in
     adreno)
-      flux_log_info "GPU telemetry: using KGSL sysfs for Adreno (no packages required)"
+      # Adreno uses KGSL sysfs - no packages needed, always succeeds
+      flux_log_debug "GPU telemetry: using KGSL sysfs for Adreno (no packages required)"
+      return 0
       ;;
     nvidia)
+      # Check if nvidia-smi is already available (IDEMPOTENT)
       if command -v nvidia-smi >/dev/null 2>&1; then
-        flux_log_info "GPU telemetry: nvidia-smi present"
+        flux_log_debug "GPU telemetry: nvidia-smi present"
         return 0
       fi
-      if (( with_install )); then
+      
+      # Only attempt installation if with_install is set AND sudo is cached
+      if (( with_install )) && (( SUDO_CACHED )); then
         local pkg=""
         pkg=$(qs_first_apt_pkg '^nvidia-utils-[0-9]+$')
         if [[ -z "$pkg" ]]; then
@@ -256,14 +307,18 @@ qs_ensure_gpu_telemetry_tools() {
           return 0
         fi
       fi
-      flux_log_warn "nvidia-smi unavailable; install NVIDIA driver utilities to enable energy telemetry"
+      flux_log_debug "nvidia-smi unavailable; install NVIDIA driver utilities to enable energy telemetry"
+      return 0  # Not a fatal error
       ;;
     amd)
+      # Check if AMD SMI tools are already available (IDEMPOTENT)
       if command -v rocm-smi >/dev/null 2>&1 || command -v amd-smi >/dev/null 2>&1; then
-        flux_log_info "GPU telemetry: AMD SMI available"
+        flux_log_debug "GPU telemetry: AMD SMI available"
         return 0
       fi
-      if (( with_install )); then
+      
+      # Only attempt installation if with_install is set AND sudo is cached
+      if (( with_install )) && (( SUDO_CACHED )); then
         local pkg=""
         pkg=$(qs_first_apt_pkg '^rocm-smi$')
         if [[ -z "$pkg" ]]; then
@@ -846,11 +901,48 @@ ensure_llama_submodule() {
   git -C "$repo_root" submodule update --init --recursive third_party/llama.cpp
 }
 
+# ══════════════════════════════════════════════════════════════════════════════
+# System Prerequisites (IDEMPOTENT with early sudo caching)
+# ══════════════════════════════════════════════════════════════════════════════
+# Request sudo ONCE at the start if system packages may need installation.
+# This avoids password prompts appearing mid-script during builds.
+# Skip entirely if QUICKSTART_NO_SUDO=1 or running as root.
+# ══════════════════════════════════════════════════════════════════════════════
+
 if (( with_install )); then
+  # Cache sudo credentials BEFORE running install script
+  # This ensures password prompt happens at the beginning, not during build
+  qs_ensure_sudo_cached || flux_log_warn "Sudo caching failed; package installation may require password"
+  
   "$bootstrap_dir/install_system_prereqs.sh"
 fi
 
-qs_ensure_gpu_telemetry_tools
+# Skip GPU telemetry check if already installed or not needed (avoids sudo prompt on every run)
+# For Adreno: no packages needed (uses KGSL sysfs)
+# For NVIDIA/AMD: only check on first run or when explicitly requested
+if [[ "${QUICKSTART_SKIP_GPU_CHECK:-0}" != "1" ]]; then
+  # Only run if tools are actually missing
+  local gpu_vendor
+  gpu_vendor="$(qs_detect_gpu_vendor)"
+  case "$gpu_vendor" in
+    adreno)
+      # No packages needed for Adreno, skip entirely
+      ;;
+    nvidia)
+      if ! command -v nvidia-smi >/dev/null 2>&1; then
+        qs_ensure_gpu_telemetry_tools
+      fi
+      ;;
+    amd)
+      if ! command -v rocm-smi >/dev/null 2>&1 && ! command -v amd-smi >/dev/null 2>&1; then
+        qs_ensure_gpu_telemetry_tools
+      fi
+      ;;
+    *)
+      # Unknown GPU, skip check
+      ;;
+  esac
+fi
 
 ensure_llama_submodule
 
