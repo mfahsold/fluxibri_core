@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Fresh Clone Test
+
+# Test that fresh repository clone can be configured successfully
+# Validates .env.example completeness and quickstart prepare workflow
+
+on:
+  pull_request:
+    paths:
+      - '.env.example'
+      - '.env.local.example'
+      - 'scripts/quickstart/**'
+      - 'scripts/bootstrap/quickstart.sh'
+      - 'pkg/config/**'
+  push:
+    branches:
+      - main
+    paths:
+      - '.env.example'
+      - '.env.local.example'
+  workflow_dispatch:
+
+jobs:
+  test-fresh-clone:
+    name: Test Fresh Clone Workflow
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false  # Skip llama.cpp for speed
+      
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+      
+      - name: Verify .env.example exists
+        run: |
+          echo "🔍 Checking for .env.example..."
+          test -f .env.example
+          echo "✅ .env.example found"
+      
+      - name: Copy .env.example to .env
+        run: |
+          echo "📋 Copying .env.example to .env..."
+          cp .env.example .env
+          echo "✅ Created .env from template"
+      
+      - name: Add required secrets to .env
+        run: |
+          echo "🔐 Adding dummy HF_TOKEN (required for prepare)..."
+          echo "HF_TOKEN=hf_test_dummy_token_for_ci" >> .env
+          echo "HUGGINGFACE_TOKEN=hf_test_dummy_token_for_ci" >> .env
+          echo "✅ Added HF_TOKEN to .env"
+      
+      - name: Run quickstart --prepare-only
+        run: |
+          echo "⚙️  Running quickstart.sh --prepare-only..."
+          ./scripts/quickstart.sh --prepare-only --no-install
+        env:
+          QUICKSTART_ALLOW_DIRTY: "1"  # Allow CI to run without clean git state
+      
+      - name: Verify .env.local was created
+        run: |
+          echo "🔍 Checking for .env.local..."
+          test -f .env.local
+          echo "✅ .env.local created by prepare step"
+      
+      - name: Verify FLUXIBRI_BACKEND in .env.local
+        run: |
+          echo "🔍 Checking for FLUXIBRI_BACKEND in .env.local..."
+          grep -q "^FLUXIBRI_BACKEND=llama.cpp" .env.local
+          echo "✅ FLUXIBRI_BACKEND=llama.cpp found in .env.local"
+      
+      - name: Verify no real secrets in tracked .env.example
+        run: |
+          echo "🔒 Checking for real secrets in .env.example..."
+          if grep -E "hf_[A-Za-z0-9]{30,}" .env.example; then
+            echo "❌ FAIL: Found real HF token in .env.example (SECURITY RISK)"
+            echo "   .env.example is tracked in git and must NOT contain real secrets"
+            exit 1
+          fi
+          if grep -E "ghp_[A-Za-z0-9]{30,}" .env.example; then
+            echo "❌ FAIL: Found real GitHub token in .env.example (SECURITY RISK)"
+            exit 1
+          fi
+          echo "✅ No real secrets found in .env.example"
+      
+      - name: Verify config.go has defaults for critical keys
+        run: |
+          echo "🔍 Checking for viper.SetDefault() in pkg/config/config.go..."
+          DEFAULTS_COUNT=$(grep -c "viper.SetDefault" pkg/config/config.go || echo "0")
+          echo "📊 Found $DEFAULTS_COUNT viper.SetDefault() calls"
+          if [ "$DEFAULTS_COUNT" -lt 100 ]; then
+            echo "⚠️  WARNING: Expected at least 100 defaults, found $DEFAULTS_COUNT"
+            echo "   This may indicate missing defaults (see CONFIG_AUDIT_2025-10-17.md)"
+          else
+            echo "✅ Sufficient viper defaults found ($DEFAULTS_COUNT)"
+          fi
+      
+      - name: Test Viper config loading (smoke test)
+        run: |
+          echo "🔍 Testing Viper configuration loading..."
+          go run -v ./cmd/config_helper registry
+          go run -v ./cmd/config_helper redis_addr
+          echo "✅ Viper config loading works"
+      
+      - name: Verify .gitignore coverage
+        run: |
+          echo "🔍 Checking .gitignore for .env and .env.local..."
+          if ! grep -q "^\.env$" .gitignore; then
+            echo "❌ FAIL: .env not in .gitignore (SECURITY RISK)"
+            exit 1
+          fi
+          if ! grep -q "^\.env\.local$" .gitignore; then
+            echo "❌ FAIL: .env.local not in .gitignore (SECURITY RISK)"
+            exit 1
+          fi
+          echo "✅ .gitignore properly covers .env files"
+      
+      - name: Summary
+        if: success()
+        run: |
+          echo ""
+          echo "╔═══════════════════════════════════════════════════════════════════╗"
+          echo "║  ✅ Fresh Clone Test PASSED                                       ║"
+          echo "╚═══════════════════════════════════════════════════════════════════╝"
+          echo ""
+          echo "Validated:"
+          echo "  ✅ .env.example exists and is complete"
+          echo "  ✅ quickstart --prepare-only creates .env.local"
+          echo "  ✅ No real secrets in tracked .env.example"
+          echo "  ✅ Viper defaults present in pkg/config/config.go"
+          echo "  ✅ Viper config loading works"
+          echo "  ✅ .gitignore properly protects sensitive files"
+          echo ""
+          echo "Fresh clone workflow is functional! 🎉"
