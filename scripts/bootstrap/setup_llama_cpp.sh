@@ -402,8 +402,16 @@ build_arch() {
   fi
 
   # ── Vulkan GPU support ──────────────────────────────────────────────────────
+  # ENV override: LLAMA_VULKAN=0 forces Vulkan OFF even if detected
+  # ENV override: LLAMA_VULKAN=1 forces Vulkan ON (requires Vulkan SDK/drivers)
   local vulkan_available=0
-  if command -v vulkaninfo >/dev/null 2>&1; then
+  if [[ "${LLAMA_VULKAN:-}" == "0" ]]; then
+    echo "ℹ️  Vulkan DISABLED by LLAMA_VULKAN=0 override" >&2
+    vulkan_available=0
+  elif [[ "${LLAMA_VULKAN:-}" == "1" ]]; then
+    echo "▶ Vulkan ENABLED by LLAMA_VULKAN=1 override (skipping detection)" >&2
+    vulkan_available=1
+  elif command -v vulkaninfo >/dev/null 2>&1; then
     echo "▶ Vulkan detected (vulkaninfo found)" >&2
     vulkan_available=1
   elif [[ -f /usr/lib/aarch64-linux-gnu/libvulkan.so.1 ]] || [[ -f /usr/lib/x86_64-linux-gnu/libvulkan.so.1 ]]; then
@@ -422,10 +430,18 @@ build_arch() {
   fi
 
   # ── OpenCL GPU support (Adreno optimizations) ───────────────────────────────
+  # ENV override: LLAMA_OPENCL=0 forces OpenCL OFF even if detected
+  # ENV override: LLAMA_OPENCL=1 forces OpenCL ON (requires OpenCL SDK/drivers)
   # Note: OpenCL is primarily for ARM/Adreno GPUs. On x86_64, Vulkan is preferred for Intel/AMD GPUs.
   # Disable OpenCL on x86_64 due to upstream llama.cpp kernel issues (missing mul_mv_id_q8_0_f32.cl)
   local opencl_available=0
-  if [[ "$arch" == "arm64" ]]; then
+  if [[ "${LLAMA_OPENCL:-}" == "0" ]]; then
+    echo "ℹ️  OpenCL DISABLED by LLAMA_OPENCL=0 override" >&2
+    opencl_available=0
+  elif [[ "${LLAMA_OPENCL:-}" == "1" ]]; then
+    echo "▶ OpenCL ENABLED by LLAMA_OPENCL=1 override (skipping detection)" >&2
+    opencl_available=1
+  elif [[ "$arch" == "arm64" ]]; then
     if [[ -f /usr/lib/aarch64-linux-gnu/libOpenCL.so.1 ]]; then
       echo "▶ OpenCL library detected (ARM64)" >&2
       opencl_available=1
