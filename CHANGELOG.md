@@ -10,6 +10,17 @@ updated: 2025-10-18
 
 ### Added
 
+- **Centralized Go Build Dependency Management (DRY/KISS)** (2025-10-17)
+  - **Problem**: Go tools (build_tags, model_env_normalize, check_llama_env, fluxibri CLI) had circular dependency with llama.cpp libraries - they needed CGO bindings but were built before llama.cpp compilation, causing linker errors and scattered dependency checks violating DRY principle.
+  - **Solution**: Created centralized `qs_go_build_smart()` function in `scripts/quickstart/common.sh` - single source of truth that intelligently detects llama.cpp dependencies and handles graceful fallbacks.
+  - **Benefits**: 
+    - ✅ Eliminates circular dependencies (builds Go tools only when llama.cpp ready)
+    - ✅ DRY: All dependency logic in ONE place (not scattered across scripts)
+    - ✅ KISS: Simple detection using build tags and command names
+    - ✅ Graceful fallbacks with helpful guidance instead of crashes
+    - ✅ Fixes quickstart.sh to work without flags as requested
+  - **Impact**: Allows fresh repository clones to run `./scripts/quickstart.sh` without any flags and get proper dependency management automatically.
+
 - **Centralized pkgconfig Generation (DRY/KISS)** (2025-10-17)
   - **Problem**: Go linker failed with "cannot find -lggml-vulkan -lggml-opencl" on CPU-only builds. Pkgconfig generation was duplicated across 2+ Dockerfiles with hardcoded library references, violating DRY principle.
   - **Solution**: Created `scripts/generate_llama_pkgconfig.sh` - single source of truth that dynamically detects which llama.cpp libraries exist and generates pkgconfig accordingly.
