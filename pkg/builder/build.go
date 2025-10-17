@@ -55,7 +55,7 @@ func validateRegistryImages(tag string, verbose bool) error {
 	}
 
 	// Core services that must be present
-	coreServices := []string{"fluxibri-worker_big", "fluxibri-worker_small", "fluxibri-orchestrator"}
+	coreServices := []string{"fluxibri-worker_big", "fluxibri-worker_small", "fluxibri-orchestrator", "fluxibri-embed_server"}
 
 	client := &http.Client{Timeout: 5 * time.Second}
 	var missing []string
@@ -145,6 +145,7 @@ func ensureCacheLayout(root string) error {
 		"worker_small",
 		"worker_micro",
 		"worker_big",
+		"embed_server",
 		"context_builder",
 		"energy_manager",
 	}

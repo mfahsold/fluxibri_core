@@ -53,6 +53,7 @@ group "default" {
     "worker_small",
     "worker_micro",
     "worker_big",
+    "embed_server",
     "context_builder",
     "energy_manager"
   ]
@@ -270,6 +271,22 @@ target "latentreasoner" {
   dockerfile = "infra/docker/go/latentreasoner.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-latentreasoner:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
+}
+
+target "embed_server" {
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/embed_server"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-embed_server:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/embed_server,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-embed_server:${CACHE_TAG},mode=min"] : []
+  )
+  dockerfile = "infra/docker/embed_server/Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-embed_server:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
   provenance = PROVENANCE == "true"
 }

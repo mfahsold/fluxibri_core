@@ -257,13 +257,12 @@ services:
   embed_server:
     <<: *fluxibri-service
     profiles: [ "embedding", "single" ]
-    image: "${REGISTRY}/fluxibri-base:${TAG}"
+    image: "${REGISTRY}/fluxibri-embed_server:${TAG}"
     pull_policy: always
     command: >
-      /app/embed_server
-        --addr 0.0.0.0:8125
-        --insecure
-        --model ${EMBED_ONNX_MODEL_CONTAINER:-/models/embeddings/all-MiniLM-L6-v2_quantized.onnx}
+      --addr 0.0.0.0:8125
+      --insecure
+      --model ${EMBED_ONNX_MODEL_CONTAINER:-/models/embeddings/all-MiniLM-L6-v2_quantized.onnx}
     ports:
       - "8125:8125"
     depends_on:
@@ -282,7 +281,6 @@ services:
     volumes:
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
       - ../../certs:/app/certs:ro
-      - ../../embed_server:/app/embed_server:ro
       - /usr/local/lib:/usr/local/lib:ro
       - /usr/lib/aarch64-linux-gnu:/usr/lib/aarch64-linux-gnu:ro
       - /lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu:ro
