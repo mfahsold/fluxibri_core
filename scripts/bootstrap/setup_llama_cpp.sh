@@ -26,9 +26,9 @@ flux_silence_mise
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(flux_repo_root)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
-# Use Fluxibri's custom Vulkan-patched branch (based on b6719, fixes Ubuntu 24.04)
-# This branch includes the fix for VK_HEADER_VERSION 275 with vk::detail namespace.
-DEFAULT_LLAMA_REV="fluxibri-vulkan-ubuntu2404-fix"
+# Use stable llama.cpp tag b6743 (latest tested version)
+# This tag includes Vulkan support and has been tested with Fluxibri
+DEFAULT_LLAMA_REV="b6743"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 
