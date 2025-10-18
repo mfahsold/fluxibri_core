@@ -277,12 +277,48 @@ ensure_model_cache_absolute() {
   fi
 }
 
+# Derive and set model paths based on MODEL_CACHE if not already configured
+# This ensures end users don't need to manually configure all model paths
+ensure_model_paths_from_cache() {
+  local model_cache="${MODEL_CACHE:-}"
+  if [[ -z "$model_cache" ]]; then
+    return 0
+  fi
+  
+  local wrote=0
+  
+  # Define model path mappings (variable -> relative path)
+  declare -A path_mappings=(
+    [PHI3_PATH]="${model_cache}/phi-3.5-mini-instruct"
+    [MISTRAL_PATH]="${model_cache}/mistral-7b-instruct-v0.2"
+    [MICRO_PATH]="${model_cache}/tinyllama-1.1b-chat"
+    [SMALL_MODEL_PATH]="${model_cache}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
+    [MICRO_MODEL_PATH]="${model_cache}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
+    [BIG_MODEL_PATH]="${model_cache}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+  )
+  
+  # Set paths if not already in .env.local
+  local var path
+  for var in "${!path_mappings[@]}"; do
+    path="${path_mappings[$var]}"
+    if ! grep -q "^${var}=" .env.local 2>/dev/null; then
+      printf '%s=%s\n' "$var" "$path" >> .env.local
+      export "$var=$path"
+      wrote=1
+    fi
+  done
+  
+  if (( wrote )); then
+    flux_log_info "Derived model paths from MODEL_CACHE and added to .env.local"
+  fi
+}
 
 
 # Run Docker configuration setup
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
+ensure_model_paths_from_cache
 # sync_env_local_to_compose removed - docker-compose reads from repo root directly
 
 normalize_persist_model_paths() {
