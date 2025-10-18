@@ -405,3 +405,10 @@ if (( with_redis )); then
 fi
 
 qs_phase_complete "$phase_id" "$phase_label"
+
+# Write a stamp file so quickstart knows the build phase completed successfully.
+# This allows future quickstart runs to skip the build phase when sources
+# haven't changed, avoiding costly rebuilds.
+mkdir -p "$repo_root/logs"
+echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > "$repo_root/logs/.qs_build_stamp"
+flux_log_info "Wrote quickstart build stamp: $repo_root/logs/.qs_build_stamp"
