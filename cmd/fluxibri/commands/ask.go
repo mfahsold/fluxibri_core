@@ -149,9 +149,9 @@ func NewAskCommand() *cobra.Command {
 			// Note: streamCancel will be called AFTER we finish reading tokens below
 
 			if err != nil {
-				if streamCancel != nil {
-					streamCancel()
-					streamCancel = nil
+				if hudStop != nil {
+					hudStop()
+					hudStop = nil
 				}
 				return fmt.Errorf("orchestrator ask failed: %w", err)
 			}
@@ -161,29 +161,35 @@ func NewAskCommand() *cobra.Command {
 			if streamOutcomeCh != nil {
 				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
 
-				// Wait for stream completion with config-driven timeout
-				// Default: 120 seconds (accommodates slow generation like 29s quantum physics query)
-				// Override via: STREAM_COMPLETION_TIMEOUT_MS environment variable
-				streamTimeout := time.NewTimer(config.StreamCompletionTimeout())
-				defer streamTimeout.Stop()
+				// Give stream a grace period to receive final tokens after gRPC response
+				// The gRPC response arrives immediately but Redis pub/sub may have buffered tokens
+				graceTimeout := time.NewTimer(3 * time.Second)
+				defer graceTimeout.Stop()
 
 				select {
 				case outcome := <-streamOutcomeCh:
+					graceTimeout.Stop()
 					if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
 						fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
 					}
 					streamedText = outcome.text
 					fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
-				case <-streamTimeout.C:
-					timeoutSec := config.StreamCompletionTimeout().Seconds()
-					fmt.Fprintf(os.Stderr, "\n[ask] ⚠️ Stream timeout after %.0fs (set STREAM_COMPLETION_TIMEOUT_MS to increase)\n", timeoutSec)
+				case <-graceTimeout.C:
+					// Grace period expired - cancel stream and use whatever we have
+					fmt.Fprintf(os.Stderr, "[ask] ⏱️  Stream grace period elapsed, completing...\n")
 					if streamCancel != nil {
 						streamCancel()
 					}
+					// Wait briefly for cancellation to propagate
+					select {
+					case outcome := <-streamOutcomeCh:
+						streamedText = outcome.text
+						fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+					case <-time.After(500 * time.Millisecond):
+						fmt.Fprintf(os.Stderr, "[ask] ⚠️ Stream did not complete after cancellation\n")
+					}
 				}
-			}
-
-			// NOW it's safe to cancel stream context
+			}			// NOW it's safe to cancel stream context
 			if streamCancel != nil {
 				streamCancel()
 				streamCancel = nil
