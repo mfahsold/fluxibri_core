@@ -56,8 +56,8 @@ INCLUDE_DIR="/usr/local/include"
 
 echo "📦 Installing libraries to ${LIB_DIR}..."
 sudo mkdir -p "${LIB_DIR}"
-# Clean up any existing broken symlinks or directories
-sudo rm -rf "${LIB_DIR}/libonnxruntime.so"*
+# Clean up any existing broken symlinks, directories, or old files
+sudo rm -rf "${LIB_DIR}/libonnxruntime"* || true
 sudo cp -v "${EXTRACTED_DIR}"/lib/libonnxruntime.so.* "${LIB_DIR}/"
 
 # Create symlink
@@ -66,7 +66,8 @@ sudo ln -sf "$(basename ${ONNX_SO})" "${LIB_DIR}/libonnxruntime.so"
 
 echo "📦 Installing headers to ${INCLUDE_DIR}..."
 sudo mkdir -p "${INCLUDE_DIR}"
-sudo rm -rf "${INCLUDE_DIR}/onnxruntime"
+# Clean up any existing directory
+sudo rm -rf "${INCLUDE_DIR}/onnxruntime" || true
 sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/"
 
 # Update library cache
