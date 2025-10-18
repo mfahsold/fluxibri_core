@@ -8,6 +8,36 @@ updated: 2025-10-18
 
 ## [Unreleased]
 
+### Changed
+
+- **Product Requirements Document v2 (2025-10-18)** (PRD_V2_2025)
+  - **Problem**: Outdated PRD (Sept 2025) with unrealistic metrics (P90 <200ms for LLM!), missing multi-backend strategy, unvalidated Worker Cascade claims
+  - **Research**: Analyzed 100+ recent arXiv papers (cs.AI, cs.LG, cs.DC, cs.CY) to identify 2025 AI trends
+  - **Key Trends Integrated**:
+    * **Test-Time Compute Scaling** (arXiv:2510.14913): Budget-aware discriminative verification
+    * **Energy-Aware Multi-Backend** (HotCarbon 2024, FlashInfer, SGLang): 6 backends with dynamic selection
+    * **Federated Cooperative AI** (Helmsman arXiv:2510.14512): Community network vision
+    * **Privacy-Preserving Edge** (arXiv:2510.14151, arXiv:2510.14126): Zero-knowledge execution, data sovereignty
+  - **New Sections**:
+    * **Section 2: Minimal Lovable Product (MLP)**: 5 "lovable" user experiences with exit criteria
+      - Zero-Config Local AI (>90% setup success)
+      - Visible Energy Awareness (solar icon, mode switching <2s)
+      - Fast Answers (<15s P95 latency for simple queries)
+      - Transparent Reasoning (status streaming with <5ms overhead)
+      - Offline-First Reliability (100% core features work without Internet)
+    * **Section 8: Target Users & Use Cases**: 4 user groups (added Cooperative Community Networks)
+    * **Section 9: Research Integration**: 6 research areas with Fluxibri alignment
+  - **Updated Content**:
+    * **Realistic Metrics**: P95 <15s (validated 9.4s avg), removed impossible P90 <200ms claim
+    * **Validated Performance**: 92% latency improvement documented (123s → 9.4s)
+    * **Multi-Backend Strategy**: 981-line architecture doc integrated (6 backends, energy metrics)
+    * **Roadmap**: Marked completed items (Worker Cascade ✅, Latent Phase 1 ✅, Multi-Backend ✅)
+  - **Document Stats**: 600+ lines, ~10% expansion vs draft, research-grounded vision
+  - **Archive**: Old PRD → `docs/general/archive/Product_Requirements_Document_2025-10-13.md`
+  - **References**: 15+ arXiv papers cited (2510.14913, 2510.14512, 2510.14151, 2510.14126, 2510.14686, etc.)
+  - **Impact**: PRD now reflects production reality + forward-looking 2025-2030 vision
+  - **User Benefit**: Clear MLP definition guides Q1 2026 release (>80% satisfaction, >90% setup success)
+
 ### Added
 
 - **Automatic llama.cpp Building in Quickstart** (2025-10-18, AUTO_LLAMA_BUILD)
