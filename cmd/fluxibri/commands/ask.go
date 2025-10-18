@@ -149,9 +149,9 @@ func NewAskCommand() *cobra.Command {
 			// Note: streamCancel will be called AFTER we finish reading tokens below
 
 			if err != nil {
-				if hudStop != nil {
-					hudStop()
-					hudStop = nil
+				if streamCancel != nil {
+					streamCancel()
+					streamCancel = nil
 				}
 				return fmt.Errorf("orchestrator ask failed: %w", err)
 			}
@@ -189,7 +189,7 @@ func NewAskCommand() *cobra.Command {
 						fmt.Fprintf(os.Stderr, "[ask] ⚠️ Stream did not complete after cancellation\n")
 					}
 				}
-			}			// NOW it's safe to cancel stream context
+			} // NOW it's safe to cancel stream context
 			if streamCancel != nil {
 				streamCancel()
 				streamCancel = nil
@@ -509,7 +509,11 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 						out <- streamOutcome{text: builder.String()}
 						return
 					}
-					continue
+					// HUD signaled no more tier escalations, but we have an active stream
+					// Return immediately with what we have - the grace period in ask.go will handle stragglers
+					fmt.Fprintf(os.Stderr, "[STREAM] Metadata channel closed, returning accumulated tokens (%d chars)\n", builder.Len())
+					out <- streamOutcome{text: builder.String()}
+					return
 				}
 				nextStream := strings.TrimSpace(meta.AttemptJobID)
 				if nextStream == "" {
