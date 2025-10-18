@@ -63,7 +63,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -187,7 +187,7 @@ func (sr *ServiceRegistry) RegisterWorker(ctx context.Context, service, tier, ad
 	err = sr.redis.Set(ctx, key, data, sr.ttl).Err()
 	if err != nil {
 		metrics.RecordDiscoveryError(service, "registration_failed")
-		return "", fmt.Errorf("failed to register service: %w", err)
+		return "", fmt.Errorf("failed to register service=%s tier=%s at key=%s: %w", service, tier, key, err)
 	}
 
 	// Record metrics
@@ -214,7 +214,8 @@ func (sr *ServiceRegistry) RegisterWorker(ctx context.Context, service, tier, ad
 //
 // Behavior:
 //   - Runs in background until ctx is canceled
-//   - Refreshes TTL at heartbeatInterval (default: TTL/3)
+//   - Refreshes TTL at heartbeatInterval (default: TTL/3) with random jitter
+//   - Jitter prevents thundering herd when multiple workers start simultaneously
 //   - Records heartbeat metrics (success/failure)
 //   - Logs errors but doesn't crash on failure
 //
@@ -227,14 +228,21 @@ func (sr *ServiceRegistry) StartHeartbeat(ctx context.Context, service, tier, no
 		return
 	}
 
-	ticker := time.NewTicker(sr.heartbeatInt)
+	// Add random jitter (±10%) to prevent thundering herd
+	// Reference: Consul anti-entropy periodic sync with staggered start times
+	maxJitter := sr.heartbeatInt / 10
+	jitter := time.Duration(rand.Int64N(int64(maxJitter)))
+	interval := sr.heartbeatInt + jitter - (sr.heartbeatInt / 20) // ±10% range
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	logging.Logger.Sugar().Infow("Starting heartbeat goroutine",
 		"service", service,
 		"tier", tier,
 		"node_id", nodeID,
-		"interval", sr.heartbeatInt,
+		"base_interval", sr.heartbeatInt,
+		"actual_interval", interval,
+		"jitter", jitter,
 	)
 
 	for {
@@ -395,7 +403,7 @@ func (sr *ServiceRegistry) DiscoverWorkers(ctx context.Context, service, tier st
 	keys, err := sr.redis.Keys(ctx, pattern).Result()
 	if err != nil {
 		metrics.RecordDiscoveryError(service, "scan_failed")
-		return nil, fmt.Errorf("failed to scan registry keys: %w", err)
+		return nil, fmt.Errorf("failed to scan registry keys for service=%s tier=%s pattern=%s: %w", service, tier, pattern, err)
 	}
 
 	// Fetch all node data
