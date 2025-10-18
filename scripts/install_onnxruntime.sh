@@ -56,6 +56,8 @@ INCLUDE_DIR="/usr/local/include"
 
 echo "📦 Installing libraries to ${LIB_DIR}..."
 sudo mkdir -p "${LIB_DIR}"
+# Clean up any existing broken symlinks or directories
+sudo rm -rf "${LIB_DIR}/libonnxruntime.so"*
 sudo cp -v "${EXTRACTED_DIR}"/lib/libonnxruntime.so.* "${LIB_DIR}/"
 
 # Create symlink
