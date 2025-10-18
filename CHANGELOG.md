@@ -10,6 +10,42 @@ updated: 2025-10-18
 
 ### Added
 
+- **Zone Configuration Wiring** (2025-10-18, Task 4.5/10 - Multinode Improvements)
+  - **Purpose**: Wire zone metadata from environment variables through worker registration to enable zone-aware routing
+  - **Configuration Changes**:
+    * **Environment Variables**: Added `NODE_ZONE` to `.env` and `.env.example` (default: "default")
+    * **Viper Integration**: Workers read `NODE_ZONE` via `viper.GetString("NODE_ZONE")` with "default" fallback
+    * **Worker Metadata**: Extended `nodeMetadata` struct in `pkg/simpleworker/simpleworker.go` with `zone` field
+    * **Registration**: Updated `RegisterNode` RPC call to pass zone from `meta.zone` to protobuf request
+  - **Protobuf Changes**:
+    * Added `string zone = 8` to `RegisterNodeRequest` message (`proto/fluxibri/orchestrator/grpc_api.proto`)
+    * Regenerated protobuf Go code with `protoc --go_out --go-grpc_out` (creates `GetZone()` accessor)
+    * Updated `pkg/noderegistry/service.go` to set `Zone: req.GetZone()` in `NodeOptions`
+    * Updated `pkg/noderegistry/redis_service.go` to set `Zone: req.GetZone()` in `NodeOptions`
+  - **Configuration Pattern**:
+    ```go
+    // pkg/simpleworker/simpleworker.go:nodeMetadataFromEnv()
+    zone := strings.TrimSpace(viper.GetString("NODE_ZONE"))
+    if zone == "" {
+        zone = "default" // Default zone for backward compatibility
+    }
+    return nodeMetadata{
+        // ... existing fields ...
+        zone: zone,
+    }
+    ```
+  - **Deployment Configuration**:
+    * Single-zone deployment: Set `NODE_ZONE=default` (or omit - auto-defaults)
+    * Multi-zone deployment: Set `NODE_ZONE=zone-1`, `NODE_ZONE=zone-2`, etc. per node via `.env.local`
+    * Docker Compose: Override `NODE_ZONE` in `environment:` section per service
+    * Kubernetes: Set `NODE_ZONE` via Pod `env:` with node label selector
+  - **Backward Compatibility**:
+    * Existing deployments without `NODE_ZONE` → "default" zone (zero breaking changes)
+    * Workers without zone config automatically grouped in "default" zone
+    * Empty/whitespace `NODE_ZONE` → "default" zone (defensive parsing)
+  - **Testing**: All compilation checks passing (simpleworker + noderegistry builds successful)
+  - **Next Steps**: Deploy multi-zone test environment and validate zone-aware routing end-to-end
+
 - **Zone-Aware Load Balancing** (2025-10-18, Task 4/10 - Multinode Improvements)
   - **Purpose**: Route jobs to same-zone workers for 50% latency reduction (K8s EndpointSlices pattern) with cross-zone fallback for high availability
   - **Scheduler Changes**:
