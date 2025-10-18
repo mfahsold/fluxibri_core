@@ -44,7 +44,7 @@ cd fluxibri_core
 
 ### Optional: Preserve Existing Models
 
-If you have existing models from a previous installation:
+If you have existing models from a previous installation, Fluxibri can automatically detect and reuse them:
 
 ```bash
 # 1. Locate your existing model directory
@@ -53,9 +53,17 @@ ls -la ~/fluxibri-models/  # or wherever your models are stored
 # 2. After cloning, set MODEL_CACHE to point to existing models
 echo "MODEL_CACHE=/path/to/your/existing/models" >> .env.local
 
-# 3. Quickstart will detect and reuse existing models
-./scripts/quickstart.sh --skip-models  # Skip downloads, just validate
+# 3. Quickstart automatically derives individual model paths
+./scripts/quickstart.sh --skip-models  # Skip downloads, validate existing setup
 ```
+
+**Automatic Path Configuration**: When you set `MODEL_CACHE`, Fluxibri automatically configures:
+
+- `SMALL_MODEL_PATH` → `$MODEL_CACHE/small-model/`
+- `MICRO_MODEL_PATH` → `$MODEL_CACHE/micro-model/`  
+- `BIG_MODEL_PATH` → `$MODEL_CACHE/big-model/`
+
+No manual path configuration needed - just set `MODEL_CACHE` and run quickstart!
 
 ## Step 3: Configure Environment
 

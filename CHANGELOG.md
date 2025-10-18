@@ -328,6 +328,20 @@ updated: 2025-10-18
     * Research: 4 jitter patterns analyzed (Full, Equal, Decorrelated, Deterministic)
   - **Impact**: Easier maintenance, consistent behavior across all services, improved reliability
 
+### Fixed
+
+- **Automatic Model Path Configuration in Quickstart** (2025-10-18, MODEL_PATH_AUTO_CONFIG)
+  - **Problem**: Quickstart showed false warnings about missing model paths even when models existed, requiring manual configuration
+  - **Root Cause**: Model path derivation from `MODEL_CACHE` happened after model validation in prepare script
+  - **Solution**: Moved `ensure_model_paths_from_cache()` call before model checking operations
+  - **Implementation**:
+    - **Function**: Added `ensure_model_paths_from_cache()` in `scripts/quickstart/prepare.sh`
+    - **Timing Fix**: Call function before model validation, not after
+    - **Automatic Derivation**: `MODEL_CACHE` → `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH`, `BIG_MODEL_PATH`
+    - **User Experience**: Set `MODEL_CACHE` once, automatic configuration for all model paths
+  - **Fresh Clone Workflow**: Complete automation - clone, set `MODEL_CACHE`, run quickstart without manual path setup
+  - **Success Criteria**: No false model path warnings when `MODEL_CACHE` is properly configured
+
 ### Changed
 
 - **Service Registry: Heartbeat Jitter & Improved Error Messages** (2025-10-18)
