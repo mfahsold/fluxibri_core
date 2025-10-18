@@ -493,13 +493,9 @@ build_skip_whisper=0
 parallel_build=1
 prebuild_all=1
 
-if [[ -z "${QUICKSTART_PREBUILD_ALL:-}" ]]; then
-  build_stamp="$(qs_stamp_path build)"
-  if [[ -f "$build_stamp" ]]; then
-    prebuild_all=0
-  fi
-else
-  prebuild_all=${QUICKSTART_PREBUILD_ALL}
+# Only skip prebuilding if explicitly requested via --no-prebuild-all
+if [[ "${QUICKSTART_PREBUILD_ALL:-}" == "0" ]]; then
+  prebuild_all=0
 fi
 
 force_prepare=0

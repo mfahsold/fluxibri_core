@@ -56,6 +56,8 @@ INCLUDE_DIR="/usr/local/include"
 
 echo "📦 Installing libraries to ${LIB_DIR}..."
 sudo mkdir -p "${LIB_DIR}"
+# Clean up any existing broken symlinks, directories, or old files
+sudo rm -rf "${LIB_DIR}/libonnxruntime"* || true
 sudo cp -v "${EXTRACTED_DIR}"/lib/libonnxruntime.so.* "${LIB_DIR}/"
 
 # Create symlink
@@ -63,6 +65,9 @@ ONNX_SO=$(ls "${LIB_DIR}"/libonnxruntime.so.* | head -1)
 sudo ln -sf "$(basename ${ONNX_SO})" "${LIB_DIR}/libonnxruntime.so"
 
 echo "📦 Installing headers to ${INCLUDE_DIR}..."
+sudo mkdir -p "${INCLUDE_DIR}"
+# Clean up any existing directory
+sudo rm -rf "${INCLUDE_DIR}/onnxruntime" || true
 sudo mkdir -p "${INCLUDE_DIR}/onnxruntime"
 sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/onnxruntime/"
 
@@ -107,7 +112,7 @@ int main() {
 }
 EOF
 
-if gcc test_onnx_version.c -I"${INCLUDE_DIR}" -L"${LIB_DIR}" -lonnxruntime -o test_onnx_version 2>/dev/null; then
+if gcc test_onnx_version.c -I"${INCLUDE_DIR}/onnxruntime" -L"${LIB_DIR}" -lonnxruntime -o test_onnx_version 2>/dev/null; then
     LD_LIBRARY_PATH="${LIB_DIR}:${LD_LIBRARY_PATH:-}" ./test_onnx_version
     rm -f test_onnx_version test_onnx_version.c
 else

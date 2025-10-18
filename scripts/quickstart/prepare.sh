@@ -773,7 +773,7 @@ collect_model_requirements() {
     "LATENT_MODEL_REPO:LATENT_MODEL_PATH"
   )
   local entry repo_var path_var repo path expanded
-  for entry in "${model_pairs[@]}"; do
+  for entry in "${pairs[@]}"; do
     IFS=: read -r repo_var path_var <<< "$entry"
     repo="${!repo_var:-}"
     path="${!path_var:-}"

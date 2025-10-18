@@ -249,10 +249,16 @@ if (( skip_cli == 0 )); then
     # Note: CGO_CFLAGS, CGO_CXXFLAGS, CGO_LDFLAGS are already exported by llama_env.sh
     # We only need to ensure CGO_ENABLED is set for the build
     export CGO_ENABLED=1
-    # Use parallel builds: -p=$(nproc) enables parallel package compilation
+    # Use parallel builds: reduce parallelism for CGO builds to avoid linker issues
     ncpu=$(nproc 2>/dev/null || echo "4")
-    echo "▶ Compiling Go packages with $ncpu parallel workers ..."
-    flux_run_step "Building fluxibri CLI" "$go_bin" build -v -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+    # Reduce parallelism for CGO builds to avoid slow linking
+    if [[ -n "$tag_list" && "$tag_list" == *"llama"* ]]; then
+      build_parallelism=2
+    else
+      build_parallelism=$ncpu
+    fi
+    echo "▶ Compiling Go packages with $build_parallelism parallel workers ..."
+    flux_run_step "Building fluxibri CLI" "$go_bin" build -v -p="$build_parallelism" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
   else
     qs_phase_skip "fluxibri CLI" "binary up to date"
   fi
@@ -381,8 +387,14 @@ if (( build_stack )); then
   fi
   export CGO_ENABLED=1
   ncpu=$(nproc 2>/dev/null || echo "4")
-  echo "▶ Recompiling Go packages with $ncpu parallel workers ..."
-  flux_run_step "Rebuilding fluxibri CLI (post-stack-build sync)" "$go_bin" build -v -p="$ncpu" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
+  # Reduce parallelism for CGO builds to avoid slow linking
+  if [[ -n "$tag_list" && "$tag_list" == *"llama"* ]]; then
+    build_parallelism=2
+  else
+    build_parallelism=$ncpu
+  fi
+  echo "▶ Recompiling Go packages with $build_parallelism parallel workers ..."
+  flux_run_step "Rebuilding fluxibri CLI (post-stack-build sync)" "$go_bin" build -v -p="$build_parallelism" "${tag_args[@]}" -o fluxibri ./cmd/fluxibri
 fi
 
 if (( with_redis )); then
