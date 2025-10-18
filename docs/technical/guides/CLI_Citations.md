@@ -1,47 +1,120 @@
 ---
 title: "CLI Citations Feature"
-summary: "How to display web research sources and citations in the CLI"
-updated: 2025-10-17
+summary: "Automatic source citations with inline markers, publication dates, and authors"
+updated: 2025-10-18
 ---
 
 # CLI Citations Feature
 
 ## Overview
 
-The `--show-sources` flag displays web research citations and source URLs after the answer. This makes it easy to verify information and explore the sources that informed the response.
+Fluxibri automatically displays web research citations and source URLs after each answer. **No flag required** - citations appear whenever sources are used. The system includes:
 
-## Usage
+- ✅ **Inline citation markers** `[1]`, `[2]` in the answer text
+- ✅ **Publication dates** and **author names** when available
+- ✅ **Automatic display** (no `--show-sources` flag needed)
+- ✅ **Formatted output** with emojis for readability
+
+## Quick Examples
+
+### Basic Query (Automatic Citations)
 
 ```bash
-# Basic usage
-./fluxibri ask "explain quantum physics" --show-sources
+$ ./fluxibri ask "What is quantum entanglement?"
 
-# With no progress bar for cleaner output
-./fluxibri ask "what is fluxibri?" --show-sources --no-progress
+$ ./fluxibri ask "What is quantum entanglement?"
 
-# Combined with other flags
-./fluxibri ask "explain cascade system" --show-sources --docs 5 --verbose
-```
+Quantum entanglement is a phenomenon where particles become correlated [1][2]. 
+When measured, entangled particles show coordinated states even when separated [3].
 
-## Citation Format
-
-When sources are available, they appear after the answer:
-
-```
 📚 Sources:
 
 🌐 Web Research:
-   [1] Explain cascade refrigeration system
-       🔗 https://www.ques10.com/p/36058/explain-cascade-refrigeration-system-1/
-       📡 Provider: duckduckgo (score: 3.49)
+   [1] Quantum Entanglement Explained
+       ✍️  Dr. Jane Smith • 2024-03-15
+       🔗 https://example.com/quantum-entanglement
+       📡 Provider: searxng (score: 0.92)
    
-   [2] Web Source Title
-       🔗 https://example.com/article
-       📡 Provider: searxng (score: 0.85)
+   [2] Understanding Quantum States
+       📅 2024-02-10
+       🔗 https://physics.org/quantum-states
+       📡 Provider: brave (score: 0.85)
+```
 
-📖 Local Context:
-   [1] Fluxibri Architecture Overview
-       📄 docs/technical/architecture/Overview.md
+### With Progress Display
+
+```bash
+$ ./fluxibri ask "Explain cascade refrigeration"
+# Shows HUD progress bar, then answer with citations
+```
+
+### Quiet Mode (No Progress)
+
+```bash
+$ ./fluxibri ask "What is AI?" --no-progress
+# Answer and citations only, no progress bar
+```
+
+## Features
+
+### 1. Inline Citation Markers
+
+### 1. Inline Citation Markers
+
+The LLM is instructed to include `[doc-id]` markers in its answer. The CLI automatically:
+
+1. Extracts citations from retrieved documents
+2. Maps document IDs to citation numbers
+3. Replaces `[doc-id]` with `[1]`, `[2]`, etc.
+
+**Example**:
+```
+Answer: Cascade systems use multiple stages [doc-abc123] to achieve lower temperatures.
+Processed: Cascade systems use multiple stages [1] to achieve lower temperatures.
+```
+
+**How it works**:
+- LLM output: `"...phenomenon [doc-xyz789]..."`
+- CLI processing: Maps `doc-xyz789` → citation #2
+- Display: `"...phenomenon [2]..."`
+
+**Benefits**:
+- ✅ Know which sources support each claim
+- ✅ Verify information accuracy
+- ✅ Explore specific sources of interest
+
+### 2. Publication Dates and Authors
+
+Citations now include metadata when available:
+
+**Format variations**:
+```
+✍️  Author Name • 2024-03-15        # Both author and date
+📅 2024-02-10                        # Date only
+✍️  Dr. Jane Smith                  # Author only
+```
+
+**Extracted fields**:
+- `publishedDate`, `published_date`, `date` → Publication date
+- `author`, `authors` → Author name(s)
+
+### 3. Automatic Display (No Flag Needed)
+
+Citations appear automatically when:
+- ✅ Query triggers retrieval
+- ✅ Documents have metadata with URLs
+- ✅ Sources were used in the answer
+
+**Previous behavior** (deprecated):
+```bash
+# OLD: Required --show-sources flag
+./fluxibri ask "query" --show-sources
+```
+
+**Current behavior** (automatic):
+```bash
+# NEW: Citations always shown
+./fluxibri ask "query"
 ```
 
 ## Citation Types
@@ -66,29 +139,92 @@ Citations are extracted from `Document.Metadata` JSON:
   "url": "https://example.com/article",
   "title": "Article Title",
   "provider": "searxng",
-  "score": 0.87
+  "score": 0.87,
+  "publishedDate": "2024-03-15",
+  "author": "Dr. Jane Smith"
 }
 ```
 
-**Alternative field names** (for compatibility):
-- `citation_url` (fallback for `url`)
-- `citation_title` (fallback for `title`)
+**Field mappings** (with fallbacks):
+- **URL**: `url` → `citation_url`
+- **Title**: `title` → `citation_title`
+- **Provider**: `provider`
+- **Score**: `score`
+- **Date**: `publishedDate` → `published_date` → `date`
+- **Author**: `author` → `authors`
+
+## Inline Citation Processing
+
+### Algorithm
+
+1. **Prompt Template** (already configured):
+   ```
+   "...include inline citations like [doc-id] referencing the documents you rely on."
+   ```
+   (Located in: `pkg/orchestrator/server.go:2496`)
+
+2. **LLM Output**: Contains markers like `[doc-abc123]`
+
+3. **Citation Extraction**:
+   ```go
+   citations := extractCitationsFromDocs(resp.GetRetrievedDocs())
+   ```
+
+4. **Doc ID Mapping**:
+   ```go
+   docIDMap := buildDocIDToCitationMap(docs, citations)
+   // Maps: "doc-abc123" → 1, "doc-xyz789" → 2, etc.
+   ```
+
+5. **Marker Replacement**:
+   ```go
+   answer = processInlineCitations(answer, docIDMap)
+   // Regex: \[([a-zA-Z0-9_\-\.]+)\] → [N]
+   ```
+
+### Example Flow
+
+**LLM Output**:
+```
+Quantum entanglement occurs when particles interact [doc-quantum-2024].
+The phenomenon was first described [doc-einstein-1935].
+```
+
+**Processing**:
+```go
+docIDMap = {
+    "doc-quantum-2024": 1,
+    "doc-einstein-1935": 2
+}
+```
+
+**Final Display**:
+```
+Quantum entanglement occurs when particles interact [1].
+The phenomenon was first described [2].
+```
+
+### Graceful Handling
+
+- If `[unknown-doc-id]` not in map → Leave as-is (might be intentional bracket text)
+- If no markers found → Citations still displayed at end
+- If LLM doesn't follow citation instructions → Answer displays normally
 
 ## Behavior
 
 ### When Citations Appear
 
 Citations are displayed when:
-- ✅ `--show-sources` flag is set
 - ✅ Query triggered document retrieval
-- ✅ Retrieved documents have metadata with URLs
+- ✅ Retrieved documents have metadata
+- ✅ **Always shown** (no flag needed)
 
 ### When Citations Don't Appear
 
 No citations shown when:
 - ❌ Query is simple/factual (e.g., "what is 2+2?")
 - ❌ No retrieval needed (model answers from knowledge)
-- ❌ Retrieved documents lack URL metadata
+- ❌ Retrieved documents lack metadata
 
 ## Implementation Details
 
@@ -123,11 +259,11 @@ Each category is numbered independently: `[1]`, `[2]`, `[3]`, etc.
 
 ### No Sources Shown
 
-**Problem**: `--show-sources` flag set but no sources displayed
+**Problem**: No sources displayed after answer
 
 **Causes**:
 1. Query didn't trigger retrieval (simple factual question)
-2. Retrieved documents lack URL metadata
+2. Retrieved documents lack metadata
 3. Web research disabled (`WEB_RESEARCH_ENABLED=0`)
 
 **Solutions**:
@@ -135,24 +271,46 @@ Each category is numbered independently: `[1]`, `[2]`, `[3]`, etc.
 - Check web research is enabled in `.env`
 - Verify search providers are configured (SearxNG, Brave)
 
-### Missing URL/Title
+### No Inline Markers
 
-**Problem**: Source shown but missing URL or title
+**Problem**: Citations shown at end, but no `[1]`, `[2]` in answer text
 
-**Cause**: Document metadata incomplete
+**Causes**:
+1. LLM didn't follow citation instructions in prompt
+2. Model too small (doesn't understand citation format)
+3. Query too simple (no sources needed in reasoning)
 
-**Solution**: Check metadata extraction in web research module:
-- Verify search provider returns complete metadata
-- Check `cmd/search_endpoint/main.go` metadata mapping
-- Ensure `url` and `title` fields present in document metadata
+**Solutions**:
+- Try larger model (better instruction following)
+- Use more complex query requiring multiple sources
+- Check prompt template includes citation instructions
+- Verify `pkg/orchestrator/server.go:2496` has citation guidance
 
-### Duplicate Sources
+### Missing Author/Date
 
-**Problem**: Same source shown multiple times
+**Problem**: Source shown but missing author or publication date
 
-**Cause**: Documents have different URLs that resolve to same page (http vs https, www vs non-www)
+**Cause**: Search provider doesn't extract this metadata
 
-**Solution**: Citation extraction already deduplicates by exact URL. Different URL variants are treated as separate sources.
+**Solution**:
+- Check `cmd/search_endpoint/main.go` - `searxResult.PublishedDate` field
+- Verify search API returns date/author information
+- Some sources (blogs, news) have dates; academic papers may not
+
+### Incorrect Citation Numbers
+
+**Problem**: Inline markers `[1]`, `[2]` don't match source list
+
+**Cause**: Document ID mapping failed
+
+**Debug**:
+```bash
+# Check doc IDs in metadata
+./fluxibri ask "query" --docs
+# Should show doc_id for each retrieved document
+```
+
+**Solution**: Verify `buildDocIDToCitationMap()` logic in `ask.go`
 
 ## Related Features
 
@@ -176,7 +334,9 @@ API response includes `sources` array:
       "url": "https://example.com",
       "title": "Article Title",
       "provider": "searxng",
-      "score": 0.87
+      "score": 0.87,
+      "publishedDate": "2024-03-15",
+      "author": "Dr. Jane Smith"
     }
   ]
 }
@@ -200,34 +360,69 @@ SEARXNG_ENDPOINT=https://searx.be/search
 BRAVE_API_KEY=your_api_key_here
 ```
 
+## Implementation Summary
+
+**CLI Implementation**: `cmd/fluxibri/commands/ask.go`
+- Lines 599-613: `Citation` struct with metadata fields
+- Lines 615-697: `extractCitationsFromDocs()` - metadata parsing
+- Lines 776-851: `buildDocIDToCitationMap()` - doc ID to number mapping
+- Lines 853-871: `processInlineCitations()` - regex marker replacement
+- Lines 699-774: `displayCitations()` - formatted output
+
+**API Implementation**: `cmd/api_server/main.go`
+- Lines 880-942: `extractCitations()` with metadata extraction
+
+**Prompt Template**: `pkg/orchestrator/server.go:2496`
+- Instructs LLM: "include inline citations like [doc-id]"
+
+**Search Metadata**: `cmd/search_endpoint/main.go:21`
+- `searxResult.PublishedDate` field captured from search providers
+
+## Migration Notes
+
+**Breaking Change**: Removed `--show-sources` flag
+
+**Old behavior**:
+```bash
+# Citations only with flag
+./fluxibri ask "query" --show-sources
+```
+
+**New behavior**:
+```bash
+# Citations always shown
+./fluxibri ask "query"
+```
+
+**Impact**: Users relying on `--show-sources` flag can remove it (still works but deprecated).
+
 ## Future Enhancements
 
-**Inline Citation Markers** (planned):
-```
-The cascade system uses multiple stages [1][2] to achieve
-lower temperatures than single-stage systems [3].
+**Enhanced Citation Styles** (potential):
+- APA format: "(Smith, 2024)"
+- MLA format: "(Smith 15)"
+- Chicago format: "¹"
+- IEEE format: "[1]"
 
-📚 Sources:
-   [1] https://example.com/cascade-basics
-   [2] https://example.com/multi-stage
-   [3] https://example.com/temperature-limits
-```
+**Additional Metadata** (when available from sources):
+- DOI (Digital Object Identifier)
+- ISBN (for books)
+- Journal/Publisher information
+- Access dates
+- Abstract/Summary previews
 
-**Citation Styles** (planned):
-- APA format
-- MLA format
-- Chicago format
-- IEEE format
-
-**Additional Metadata** (when available):
-- Author names
-- Publication dates
-- Document types (article, paper, blog, etc.)
-- Preview snippets
+**Smart Citation Placement**:
+- Place markers at sentence ends automatically
+- Group related citations: `[1][2][3]` → `[1-3]`
+- Detect claim boundaries for more accurate placement
 
 ## References
 
-- **Implementation**: `cmd/fluxibri/commands/ask.go:597-737`
-- **API Server**: `cmd/api_server/main.go:882-932`
-- **Web Research**: `cmd/search_endpoint/`
-- **Commit**: 21ca65f0f (2025-10-17)
+- **CLI Implementation**: `cmd/fluxibri/commands/ask.go:599-871`
+- **API Server**: `cmd/api_server/main.go:880-942`
+- **Prompt Template**: `pkg/orchestrator/server.go:2496`
+- **Search Endpoint**: `cmd/search_endpoint/main.go:21`
+- **Commits**: 
+  - Initial feature: 21ca65f0f (2025-10-17)
+  - Enhancements: af43a6188 (2025-10-18)
+- **Related**: `docs/technical/guides/Writing_Style_Guide.md` (citation format)

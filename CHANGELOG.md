@@ -10,7 +10,48 @@ updated: 2025-10-18
 
 ### Added
 
-- **CLI Citations Feature (`--show-sources`)** (2025-10-17, Commit 21ca65f0f)
+- **Citation Enhancements: Auto-Display + Inline Markers + Metadata** (2025-10-18, Commit af43a6188)
+  - **User Request**: "Make sources visible by default, Add inline citation markers [1][2], Include more metadata (publish dates, authors)" - 3 enhancement tasks
+  - **Breaking Change**: Removed `--show-sources` flag requirement - citations now ALWAYS displayed when sources available
+  - **Inline Citation Markers**: 
+    * LLM instructed to include `[doc-id]` markers in answer (already in prompt template)
+    * CLI processes output: maps doc IDs → citation numbers, replaces `[doc-abc]` → `[1]`
+    * Regex pattern: `\[([a-zA-Z0-9_\-\.]+)\]` matches document ID markers
+    * `buildDocIDToCitationMap()` creates mapping from document metadata
+    * `processInlineCitations()` performs replacement in both answer text and streamed output
+    * **Benefit**: Users see which specific sources support each claim in real-time
+  - **Extended Metadata**:
+    * **Publication Dates**: Extracts `publishedDate`, `published_date`, or `date` fields
+    * **Author Names**: Extracts `author` or `authors` fields
+    * **Display Formats**: 
+      - ✍️ Author • Date (both present)
+      - 📅 Date (date only)
+      - ✍️ Author (author only)
+  - **CLI Changes** (`cmd/fluxibri/commands/ask.go`):
+    * Removed `askShowSources` flag variable and flag definition
+    * Updated `Citation` struct: added `PublishedDate` and `Author` fields
+    * Enhanced `extractCitationsFromDocs()`: parses date/author with fallbacks
+    * Enhanced `displayCitations()`: shows metadata with emoji formatting
+    * Added `buildDocIDToCitationMap()`: 77 lines, maps doc IDs to citation numbers
+    * Added `processInlineCitations()`: 18 lines, regex-based marker replacement
+    * Added `regexp` import for citation processing
+  - **API Server Changes** (`cmd/api_server/main.go`):
+    * Updated `extractCitations()`: includes `publishedDate` and `author` in sources array
+    * API responses now have complete metadata for client consumption
+  - **Testing**:
+    * ✅ Quantum entanglement query: Shows 3 sources with providers (no flag needed)
+    * ✅ Cascade query: Shows sources automatically with metadata
+    * ✅ Inline markers: Processed but depend on LLM following citation instructions
+    * ✅ Build successful: CLI and API server compile without errors
+  - **Documentation**: Updated `docs/technical/guides/CLI_Citations.md` with:
+    * Inline citation algorithm explanation
+    * Metadata field mappings with fallbacks
+    * Troubleshooting guide for missing markers/metadata
+    * Migration notes for removed `--show-sources` flag
+  - **Related**: Search endpoint already captures `publishedDate` (cmd/search_endpoint/main.go:21), prompt template instructs citations (pkg/orchestrator/server.go:2496)
+  - **Impact**: End users automatically see sources with full attribution (dates, authors, URLs) and inline markers show which sources support each claim
+
+- **CLI Citations Feature (`--show-sources`)** (2025-10-17, Commit 21ca65f0f) **[DEPRECATED - see above]**
   - **User Request**: "the enduser wants all 3 of these: 1. Add --show-sources flag, 2. Parse retrieved_docs, 3. Display formatted citations" - addressing "what i am still missing is the urls of the sources of the webresearch module"
   - **Implementation**: Added `--show-sources` flag to `fluxibri ask` command that displays web research citations with URLs, titles, providers, and relevance scores after the answer
   - **Citation Extraction**: `extractCitationsFromDocs()` parses JSON metadata from `Document.Metadata` field, extracts URL (from `url` or `citation_url`), title (from `title` or `citation_title`), provider, and score
