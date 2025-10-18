@@ -32,17 +32,81 @@ updated: 2025-10-18
 - ✅ **Load Balancer Simulation**: `LoadBalancerSuite` für realistic Distribution Testing
 - ✅ **Integration Framework**: Erweitert bestehende `IntegrationTestSuite` um multinode Capabilities
 
+### 4. Worker Service Registration hinzufügen ✅
+- ✅ **Service Registry Package**: Neues `pkg/registry/service_registry.go` (549 Zeilen)
+   - `RegisterWorker()`: TTL-basierte Registrierung mit Metadaten
+   - `StartHeartbeat()`: Automatische TTL-Erneuerung (TTL/3 Intervall)
+   - `DeregisterWorker()`: Graceful Cleanup bei Shutdown
+   - `DiscoverWorkers()`: Query peers nach Service + Tier
+   - `DiscoverAll()`: Vollständiger Cluster-Überblick
+   - `GetNodeInfo()`: Detaillierte Node-Inspektion
+- ✅ **BaseWorker Integration**: Automatische Registrierung bei Health-Port Konfiguration
+   - `initializeServiceRegistry()`: Registriert Worker mit Redis
+   - `cleanupServiceRegistry()`: Auto-Deregistrierung bei Shutdown
+   - Graceful Degradation: Registry-Fehler crashen Worker nicht
+   - Rückwärtskompatibel: Worker ohne HealthPort funktionieren wie zuvor
+- ✅ **Redis Backend**: TTL-basierte Einträge mit Heartbeat-Refresh
+   - Key-Format: `fluxibri:registry:{service}:{tier}:{nodeID}`
+   - Node-ID: `{service}-{tier}-{timestamp}` (eindeutig)
+   - Config: `SERVICE_REGISTRY_TTL`, `SERVICE_REGISTRY_HEARTBEAT_INTERVAL`
+- ✅ **Metrics Integration**: Vollständiges Tracking aller Operationen
+   - `metrics.RecordNodeRegistration()`: Service-Joins tracken
+   - `metrics.RecordHeartbeat()`: Keepalive Success/Failure
+   - `metrics.RecordDiscoveryEvent()`: Discovery-Latenz
+   - `metrics.RecordNodeDeregistration()`: Service-Leaves
+
+**Usage Example**:
+```go
+// Worker registriert sich automatisch bei Health-Port
+worker := workerbase.New("small").
+    WithHealthPort(8081).
+    Run(ctx, "")
+
+// Discovery vom Orchestrator
+reg, _ := registry.NewServiceRegistry(redisClient)
+workers, _ := reg.DiscoverWorkers(ctx, "worker", "small")
+for _, w := range workers {
+    fmt.Printf("Worker: %s at %s\n", w.NodeID, w.Address)
+}
+```
+
+**Architecture**:
+- Redis-Keys: `fluxibri:registry:{service}:{tier}:{nodeID}`
+- TTL: `ServiceRegistryTTL()` (default: 30s)
+- Heartbeat: `ServiceRegistryHeartbeatInterval()` (default: TTL/3 = 10s)
+- Discovery Timeout: `ServiceRegistryDiscoverTimeout()` (default: 2s)
+- Metadaten: health_endpoint, ready_endpoint, tier, version
+
 ## Next Steps 📋
 
-### 4. Worker Service Registration hinzufügen
-- ⏳ Discovery-Service Integration in Worker Startup integrieren
-- ⏳ Automatic Worker-Registrierung bei `WithHealthPort()`
-- ⏳ TTL-basierte Heartbeats für Service-Registry
+### 5. Registration Tests hinzufügen
+- ⏳ Unit tests für `pkg/registry/service_registry_test.go`
+   - `TestRegisterWorker`: Registrierung mit Metadaten
+   - `TestHeartbeat`: TTL-Refresh Funktionalität
+   - `TestDiscoverWorkers`: Peer Discovery nach Tier
+   - `TestDeregisterWorker`: Cleanup bei Shutdown
+   - `TestGracefulDegradation`: Verhalten bei Redis-Ausfall
+- ⏳ Integration tests in `tests/multinode_integration_test.go`
+   - `TestMultinodeWorkerDiscovery`: Cross-Orchestrator Discovery
+   - `TestWorkerRegistrationWithHealthPort`: Automatic Registration
+   - `TestHeartbeatFailover`: TTL-Expiration Handling
 
-### 5. Status-Dokumentation aktualisieren
-- ⏳ Multinode-Implementation-Plan mit neuen Fortschritten aktualisieren
-- ⏳ Operationale Runbooks für Health-Checks hinzufügen
-- ⏳ Test-Kommandos für Multinode Szenarien dokumentieren
+### 6. Operational Runbooks erstellen
+- ⏳ `docs/operational/multinode_health_checks.md`
+   - Health-Endpoint Verification Procedures
+   - Service-Registry Monitoring
+   - Heartbeat-Fehler Diagnose
+   - Worker-Discovery Troubleshooting
+- ⏳ `docs/operational/multinode_deployment_guide.md`
+   - Redis Setup Requirements
+   - Service-Registry Konfiguration
+   - Multi-Worker Deployment Patterns
+   - Kubernetes Integration Examples
+- ⏳ `docs/operational/troubleshooting_multinode.md`
+   - Common Failure Scenarios
+   - Registry Connectivity Issues
+   - TTL Expiration Problems
+   - Discovery Timeout Handling
 
 ## Implementation Details 🔧
 
