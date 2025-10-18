@@ -98,6 +98,27 @@ qs_dir="$bootstrap_dir/../quickstart"
 # shellcheck disable=SC1091
 source "$qs_dir/common.sh"
 
+# Auto-build llama.cpp if missing (used by multiple functions)
+auto_build_llama_if_needed() {
+  if qs_llama_artifacts_ready; then
+    return 0  # Already ready
+  fi
+  
+  flux_log_info "🔧 Auto-building missing llama.cpp libraries..."
+  if ! "$qs_dir/../bootstrap/setup_llama_cpp.sh" --force; then
+    flux_log_error "Failed to auto-build llama.cpp libraries"
+    return 1
+  fi
+  
+  if ! qs_llama_artifacts_ready; then
+    flux_log_error "llama.cpp auto-build completed but artifacts still not ready"
+    return 1
+  fi
+  
+  flux_log_info "✅ llama.cpp libraries built successfully"
+  return 0
+}
+
 # Ensure HOME and cache roots are defined for child tools (docker/buildx, bake)
 if [[ -z "${HOME:-}" ]]; then
   if h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); then
@@ -371,10 +392,10 @@ normalize_model_env() {
   local exports
   
   # Check if llama.cpp artifacts are available before trying to run Go tools that depend on them
-  if ! qs_llama_artifacts_ready; then
-    flux_log_warn "Skipping model environment normalization: llama.cpp artifacts not ready"
-    flux_log_info "Run with --force-build --prebuild-all to build llama.cpp first"
-    return
+  if ! auto_build_llama_if_needed; then
+    flux_log_error "Cannot proceed without llama.cpp libraries"
+    flux_log_info "You may need to run: ./scripts/quickstart.sh --force-build --prebuild-all"
+    return 1
   fi
   
   if ! exports=$(cd "$root" && "$go_bin" run ./cmd/model_env_normalize --export); then
@@ -883,8 +904,10 @@ preflight_sources=(
   "$repo_root/go.sum"
 )
 
-# Determine if preflight can run immediately (without waiting for build)
-can_run_preflight_now() { qs_llama_artifacts_ready; }
+# Determine if preflight can run immediately (with auto-build if needed)
+can_run_preflight_now() { 
+  auto_build_llama_if_needed
+}
 
 ensure_llama_submodule() {
   local dir="$repo_root/third_party/llama.cpp"
