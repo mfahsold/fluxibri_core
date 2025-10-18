@@ -63,8 +63,9 @@ ONNX_SO=$(ls "${LIB_DIR}"/libonnxruntime.so.* | head -1)
 sudo ln -sf "$(basename ${ONNX_SO})" "${LIB_DIR}/libonnxruntime.so"
 
 echo "📦 Installing headers to ${INCLUDE_DIR}..."
-sudo mkdir -p "${INCLUDE_DIR}/onnxruntime"
-sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/onnxruntime/"
+sudo mkdir -p "${INCLUDE_DIR}"
+sudo rm -rf "${INCLUDE_DIR}/onnxruntime"
+sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/"
 
 # Update library cache
 echo "🔄 Updating library cache..."
