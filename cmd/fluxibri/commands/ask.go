@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -30,7 +31,6 @@ func NewAskCommand() *cobra.Command {
 	var askSession string
 	var askTopK int
 	var askShowDocs bool
-	var askShowSources bool
 	var askShowHistory bool
 	var askDisableHUD bool
 	var askRaw bool
@@ -197,6 +197,20 @@ func NewAskCommand() *cobra.Command {
 			}
 
 			answer := strings.TrimSpace(resp.GetAnswerText())
+
+			// Process inline citations BEFORE displaying answer
+			citations := extractCitationsFromDocs(resp.GetRetrievedDocs())
+			var docIDMap map[string]int
+			if len(citations) > 0 {
+				docIDMap = buildDocIDToCitationMap(resp.GetRetrievedDocs(), citations)
+				// Process citations in the answer text
+				answer = processInlineCitations(answer, docIDMap)
+				// Also process citations in streamed text if available
+				if streamedText != "" {
+					streamedText = processInlineCitations(streamedText, docIDMap)
+				}
+			}
+
 			if streamedText == "" {
 				fmt.Println(answer)
 			} else {
@@ -227,6 +241,7 @@ func NewAskCommand() *cobra.Command {
 					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
 				}
 			}
+
 			sessionUsed := sessionID
 			if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
 				sessionUsed = respSession
@@ -247,10 +262,12 @@ func NewAskCommand() *cobra.Command {
 				}
 			}
 
-			// Display source citations if requested
-			if askShowSources && len(resp.GetRetrievedDocs()) > 0 {
+			// Display source citations (always show when available)
+			if len(resp.GetRetrievedDocs()) > 0 {
 				citations := extractCitationsFromDocs(resp.GetRetrievedDocs())
-				displayCitations(citations)
+				if len(citations) > 0 {
+					displayCitations(citations)
+				}
 			}
 
 			if sessionUsed != "" {
@@ -272,7 +289,6 @@ func NewAskCommand() *cobra.Command {
 	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
-	askCmd.Flags().BoolVar(&askShowSources, "show-sources", false, "display web research citations and source URLs")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
 	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
@@ -597,11 +613,13 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 
 // Citation represents a formatted source citation
 type Citation struct {
-	URL      string
-	Title    string
-	Provider string
-	Type     string // "web" or "local"
-	Score    float64
+	URL           string
+	Title         string
+	Provider      string
+	Type          string // "web" or "local"
+	Score         float64
+	PublishedDate string // Publication date (e.g., "2024-03-15")
+	Author        string // Author name(s)
 }
 
 // extractCitationsFromDocs parses document metadata to extract citation information
@@ -666,6 +684,22 @@ func extractCitationsFromDocs(docs []*pb.Document) []Citation {
 			citation.Score = score
 		}
 
+		// Extract publication date
+		if publishedDate, ok := meta["publishedDate"].(string); ok && publishedDate != "" {
+			citation.PublishedDate = publishedDate
+		} else if pubDate, ok := meta["published_date"].(string); ok && pubDate != "" {
+			citation.PublishedDate = pubDate
+		} else if date, ok := meta["date"].(string); ok && date != "" {
+			citation.PublishedDate = date
+		}
+
+		// Extract author
+		if author, ok := meta["author"].(string); ok && author != "" {
+			citation.Author = author
+		} else if authors, ok := meta["authors"].(string); ok && authors != "" {
+			citation.Author = authors
+		}
+
 		// Only add if we found meaningful data
 		if hasData {
 			citations = append(citations, citation)
@@ -703,6 +737,18 @@ func displayCitations(citations []Citation) {
 			} else {
 				fmt.Fprintf(os.Stderr, "Web Source\n")
 			}
+
+			// Display author if available
+			if cit.Author != "" {
+				fmt.Fprintf(os.Stderr, "       ✍️  %s", cit.Author)
+				if cit.PublishedDate != "" {
+					fmt.Fprintf(os.Stderr, " • %s", cit.PublishedDate)
+				}
+				fmt.Fprintf(os.Stderr, "\n")
+			} else if cit.PublishedDate != "" {
+				fmt.Fprintf(os.Stderr, "       📅 %s\n", cit.PublishedDate)
+			}
+
 			if cit.URL != "" {
 				fmt.Fprintf(os.Stderr, "       🔗 %s\n", cit.URL)
 			}
@@ -733,4 +779,87 @@ func displayCitations(citations []Citation) {
 	}
 
 	fmt.Fprintf(os.Stderr, "\n")
+}
+
+// buildDocIDToCitationMap creates a mapping from document IDs to citation numbers
+func buildDocIDToCitationMap(docs []*pb.Document, citations []Citation) map[string]int {
+	docIDMap := make(map[string]int)
+
+	// Create a map from URL to citation index (for web sources) and doc_id to index (for local sources)
+	urlToCitationIdx := make(map[string]int)
+	docIDToCitationIdx := make(map[string]int)
+
+	for i, cit := range citations {
+		citationNum := i + 1 // 1-indexed for display
+		if cit.URL != "" {
+			urlToCitationIdx[cit.URL] = citationNum
+		}
+	}
+
+	// Now map each document's doc_id to its citation number
+	for _, doc := range docs {
+		docID := doc.GetDocId()
+		if docID == "" {
+			continue
+		}
+
+		// Try to find this doc in citations by matching URL in metadata
+		metadata := doc.GetMetadata()
+		if metadata != "" {
+			var meta map[string]any
+			if err := json.Unmarshal([]byte(metadata), &meta); err == nil {
+				// Check for URL match
+				if url, ok := meta["url"].(string); ok && url != "" {
+					if citNum, found := urlToCitationIdx[url]; found {
+						docIDMap[docID] = citNum
+						continue
+					}
+				} else if url, ok := meta["citation_url"].(string); ok && url != "" {
+					if citNum, found := urlToCitationIdx[url]; found {
+						docIDMap[docID] = citNum
+						continue
+					}
+				}
+			}
+		}
+
+		// If no URL match, use sequential numbering for local docs
+		if _, exists := docIDToCitationIdx[docID]; !exists {
+			// Find the citation index for this doc (may be a local source without URL)
+			for i, cit := range citations {
+				if cit.Type == "local" {
+					// For local sources without URL match, use doc_id directly if available in title/metadata
+					docIDToCitationIdx[docID] = i + 1
+					break
+				}
+			}
+		}
+		if citNum, found := docIDToCitationIdx[docID]; found {
+			docIDMap[docID] = citNum
+		}
+	}
+
+	return docIDMap
+}
+
+// processInlineCitations replaces [doc-id] markers with [N] citation numbers
+func processInlineCitations(text string, docIDMap map[string]int) string {
+	// Match patterns like [doc-id], [abc123], [document-name], etc.
+	// The LLM is instructed to use [doc-id] format
+	re := regexp.MustCompile(`\[([a-zA-Z0-9_\-\.]+)\]`)
+
+	result := re.ReplaceAllStringFunc(text, func(match string) string {
+		// Extract doc-id from [doc-id]
+		docID := match[1 : len(match)-1] // Remove [ and ]
+
+		// Check if this is a known document ID
+		if citNum, found := docIDMap[docID]; found {
+			return fmt.Sprintf("[%d]", citNum)
+		}
+
+		// If not found, leave as-is (might be intentional bracketed text)
+		return match
+	})
+
+	return result
 }

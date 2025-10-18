@@ -919,6 +919,26 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 			hasData = true
 		}
 
+		// Extract additional metadata: publication date and author
+		if publishedDate, ok := meta["publishedDate"].(string); ok && publishedDate != "" {
+			source["publishedDate"] = publishedDate
+			hasData = true
+		} else if pubDate, ok := meta["published_date"].(string); ok && pubDate != "" {
+			source["publishedDate"] = pubDate
+			hasData = true
+		} else if date, ok := meta["date"].(string); ok && date != "" {
+			source["publishedDate"] = date
+			hasData = true
+		}
+
+		if author, ok := meta["author"].(string); ok && author != "" {
+			source["author"] = author
+			hasData = true
+		} else if authors, ok := meta["authors"].(string); ok && authors != "" {
+			source["author"] = authors
+			hasData = true
+		}
+
 		// Only add if we found at least one citation field
 		if hasData {
 			source["doc_id"] = doc.GetDocId()
