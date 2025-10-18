@@ -29,6 +29,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -419,7 +420,18 @@ func runServiceRegistryHeartbeat(ctx context.Context, reg *discovery.RedisRegist
 	if interval <= 0 {
 		interval = 10 * time.Second
 	}
-	ticker := time.NewTicker(interval)
+
+	// Add heartbeat jitter (±10%) to prevent thundering herd
+	// Equal Jitter pattern: 50% deterministic (instance hash) + 50% random
+	// Reference: AWS Architecture Blog, Consul anti-entropy, Kafka rebalancing
+	adjustedInterval := registry.CalculateHeartbeatJitter(interval, instance)
+
+	logging.Logger.Sugar().Debugw("service registry heartbeat started",
+		"base_interval", interval,
+		"jittered_interval", adjustedInterval,
+		"jitter_offset", adjustedInterval-interval)
+
+	ticker := time.NewTicker(adjustedInterval)
 	defer ticker.Stop()
 	for {
 		select {

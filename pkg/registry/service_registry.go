@@ -63,8 +63,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -83,6 +83,12 @@ type ServiceNode struct {
 	UpdatedAt time.Time         `json:"updated_at"` // Last heartbeat timestamp
 }
 
+// discoveryCacheEntry represents a cached discovery result with TTL
+type discoveryCacheEntry struct {
+	nodes    []ServiceNode
+	cachedAt time.Time
+}
+
 // ServiceRegistry manages service registration and discovery via Redis.
 type ServiceRegistry struct {
 	redis        *redis.Client
@@ -90,6 +96,11 @@ type ServiceRegistry struct {
 	heartbeatInt time.Duration
 	discoverTOut time.Duration
 	enabled      bool
+
+	// Discovery cache: reduces Redis load for frequent discoveries
+	// TTL: 1s (faster than service TTL refresh cycles)
+	discoveryCache map[string]discoveryCacheEntry // key: "service:tier"
+	cacheMutex     sync.RWMutex
 }
 
 // NewServiceRegistry creates a new service registry instance.
@@ -131,11 +142,12 @@ func NewServiceRegistry(redisClient *redis.Client) (*ServiceRegistry, error) {
 	)
 
 	return &ServiceRegistry{
-		redis:        redisClient,
-		ttl:          ttl,
-		heartbeatInt: heartbeatInt,
-		discoverTOut: discoverTOut,
-		enabled:      true,
+		redis:          redisClient,
+		ttl:            ttl,
+		heartbeatInt:   heartbeatInt,
+		discoverTOut:   discoverTOut,
+		enabled:        true,
+		discoveryCache: make(map[string]discoveryCacheEntry),
 	}, nil
 }
 
@@ -228,11 +240,10 @@ func (sr *ServiceRegistry) StartHeartbeat(ctx context.Context, service, tier, no
 		return
 	}
 
-	// Add random jitter (±10%) to prevent thundering herd
-	// Reference: Consul anti-entropy periodic sync with staggered start times
-	maxJitter := sr.heartbeatInt / 10
-	jitter := time.Duration(rand.Int64N(int64(maxJitter)))
-	interval := sr.heartbeatInt + jitter - (sr.heartbeatInt / 20) // ±10% range
+	// Add jitter (±10%) to prevent thundering herd
+	// Equal Jitter pattern: 50% deterministic (node ID hash) + 50% random
+	// Reference: AWS Architecture Blog, Consul anti-entropy periodic sync
+	interval := CalculateHeartbeatJitter(sr.heartbeatInt, nodeID)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -241,8 +252,8 @@ func (sr *ServiceRegistry) StartHeartbeat(ctx context.Context, service, tier, no
 		"tier", tier,
 		"node_id", nodeID,
 		"base_interval", sr.heartbeatInt,
-		"actual_interval", interval,
-		"jitter", jitter,
+		"jittered_interval", interval,
+		"jitter_offset", interval-sr.heartbeatInt,
 	)
 
 	for {
@@ -391,6 +402,25 @@ func (sr *ServiceRegistry) DiscoverWorkers(ctx context.Context, service, tier st
 		metrics.RecordDiscoveryEvent(service, true, duration)
 	}()
 
+	cacheKey := fmt.Sprintf("%s:%s", service, tier)
+
+	// Check cache first (TTL: 1s)
+	sr.cacheMutex.RLock()
+	if entry, exists := sr.discoveryCache[cacheKey]; exists && time.Since(entry.cachedAt) < time.Second {
+		nodes := make([]ServiceNode, len(entry.nodes))
+		copy(nodes, entry.nodes)
+		sr.cacheMutex.RUnlock()
+
+		logging.Logger.Sugar().Debugw("Service discovery cache hit",
+			"service", service,
+			"tier", tier,
+			"nodes_found", len(nodes),
+			"cache_age", time.Since(entry.cachedAt),
+		)
+		return nodes, nil
+	}
+	sr.cacheMutex.RUnlock()
+
 	// Apply discovery timeout if not already set
 	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
 		var cancel context.CancelFunc
@@ -426,6 +456,16 @@ func (sr *ServiceRegistry) DiscoverWorkers(ctx context.Context, service, tier st
 
 		nodes = append(nodes, node)
 	}
+
+	// Cache the result (1s TTL)
+	sr.cacheMutex.Lock()
+	entry := discoveryCacheEntry{
+		nodes:    make([]ServiceNode, len(nodes)),
+		cachedAt: time.Now(),
+	}
+	copy(entry.nodes, nodes)
+	sr.discoveryCache[cacheKey] = entry
+	sr.cacheMutex.Unlock()
 
 	logging.Logger.Sugar().Infow("Service discovery completed",
 		"service", service,
