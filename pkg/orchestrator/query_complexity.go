@@ -150,19 +150,9 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		mathOps := mathAnalysis.OperationCount
 		logicalOps := mathAnalysis.LogicalOpCount
 
-		// Check for problem-solving keywords (indicates active math task, not just calculation)
-		problemKeywords := []string{
-			"what is", "find", "solve", "calculate", "determine", "compute",
-			"was ist", "finde", "löse", "berechne", "bestimme",
-			"qu'est-ce que", "trouver", "résoudre", "calculer", "déterminer",
-		}
-		isProblemSolving := false
-		for _, kw := range problemKeywords {
-			if strings.Contains(queryLower, kw) {
-				isProblemSolving = true
-				break
-			}
-		}
+		// NOTE: We no longer check for problem-solving keywords to distinguish bare calculations
+		// from natural language queries because single-operation math is trivial regardless
+		// of phrasing. "7*8" and "What is 7*8?" have identical computational complexity.
 
 		// =========================================================================
 		// PRIORITY 1: Check for COMPLEX math first (system, calculus, proofs)
@@ -177,14 +167,15 @@ func evaluateQueryComplexity(query string, contextCount int) QueryComplexity {
 		}
 
 		// =========================================================================
-		// PRIORITY 2: Simple math (bare calculations, no problem-solving)
+		// PRIORITY 2: Simple math (bare calculations with or without natural language wrappers)
 		// =========================================================================
-		// Single-variable, single-operation math → SIMPLE (micro tier, direct answer)
-		// Examples: "2+2", "x=5"
-		// CRITICAL: Only classify as SIMPLE if it's a bare calculation (no problem-solving keywords)
-		// "sqrt(16)" → SIMPLE (bare calculation)
-		// "What is sqrt(16)?" → MEDIUM (problem-solving task)
-		if mathOps <= 1 && logicalOps == 0 && len(strings.Fields(query)) < 8 && !isProblemSolving {
+		// Single-operation math → SIMPLE (micro tier, direct answer)
+		// Examples: "2+2", "x=5", "What is 7*8?", "Calculate sqrt(16)"
+		// RATIONALE: Single arithmetic operation is trivial regardless of phrasing
+		// Natural language wrappers ("what is", "calculate") don't change computational complexity
+		// Task-aware confidence (worker_cascade.go) already boosts structured tasks by 50%
+		// so micro tier can handle these with high confidence (see Test 1 validation: 0.90 conf)
+		if mathOps <= 1 && logicalOps == 0 && len(query) < 100 {
 			return ComplexitySimple
 		}
 

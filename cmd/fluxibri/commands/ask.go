@@ -511,7 +511,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		// Research: Medusa (buffer accepted tokens), Skeleton-of-Thought (progressive refinement)
 		var globalBuffer strings.Builder  // Accumulate across ALL tiers
 		var activeStreams []*redis.PubSub // Keep ALL streams alive
-		var streamIDs []string             // Track stream names for logging
+		var streamIDs []string            // Track stream names for logging
 		var tokenCount int
 		var currentTier string
 
