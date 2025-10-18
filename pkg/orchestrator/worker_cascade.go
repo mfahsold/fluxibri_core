@@ -583,7 +583,7 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			"tier", currentTier,
 			"await_duration_ms", awaitDuration.Milliseconds(),
 		)
-		
+
 		// Actually cancel the context to stop token forwarding immediately
 		// The defer will still call attemptCancel() again (safe - idempotent)
 		attemptCancel()
