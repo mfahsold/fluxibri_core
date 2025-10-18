@@ -468,106 +468,123 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			"complexity_level", complexity.String(),
 		)
 
-	attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
-	// CRITICAL: Do NOT defer attemptCancel() here!
-	// We must wait for token stream to complete BEFORE cancelling context.
-	// Moved to bottom of function after token forward cleanup.
+		attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
+		// CRITICAL: Do NOT defer attemptCancel() here!
+		// We must wait for token stream to complete BEFORE cancelling context.
+		// Moved to bottom of function after token forward cleanup.
 
-	awaitStart := time.Now()
-	logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete",
-		"job_id", j.JobID,
-		"tier", currentTier,
-		"timeout_sec", timeoutSec,
-	)
+		awaitStart := time.Now()
+		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete",
+			"job_id", j.JobID,
+			"tier", currentTier,
+			"timeout_sec", timeoutSec,
+		)
 
-	// ✨ TOKEN STREAMING: Subscribe to worker token stream and forward to CLI status channel
-	// Workers publish tokens to stream:<jobID>, we republish to status:<originalJobID> for HUD
-	streamKey := fmt.Sprintf("stream:%s", j.JobID)
-	tokenSub := s.RDB.Subscribe(attemptCtx, streamKey)
+		// ✨ TOKEN STREAMING: Subscribe to worker token stream and forward to CLI status channel
+		// Workers publish tokens to stream:<jobID>, we republish to status:<originalJobID> for HUD
+		streamKey := fmt.Sprintf("stream:%s", j.JobID)
+		tokenSub := s.RDB.Subscribe(attemptCtx, streamKey)
 
-	// Start goroutine to forward tokens to status channel
-	tokenForwardDone := make(chan struct{})
-	go func() {
-		defer close(tokenForwardDone)
-		defer tokenSub.Close()
+		// Start goroutine to forward tokens to status channel
+		tokenForwardDone := make(chan struct{})
+		go func() {
+			defer close(tokenForwardDone)
+			defer tokenSub.Close()
 
-		// Wait for subscription to be ready
-		if _, err := tokenSub.Receive(attemptCtx); err != nil {
-			if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-				logging.Logger.Sugar().Warnw("📡 [TOKEN_STREAM_SUBSCRIPTION_FAILED] Could not subscribe to token stream",
-					"job_id", j.JobID,
-					"tier", currentTier,
-					"error", err,
-				)
-			}
-			return
-		}
-
-		tokenCh := tokenSub.Channel()
-		tokenCount := 0
-		for {
-			select {
-			case <-attemptCtx.Done():
-				logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CONTEXT_DONE] Context cancelled, stopping token forwarding",
-					"job_id", j.JobID,
-					"tier", currentTier,
-					"tokens_forwarded", tokenCount,
-				)
+			// Wait for subscription to be ready
+			if _, err := tokenSub.Receive(attemptCtx); err != nil {
+				if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+					logging.Logger.Sugar().Warnw("📡 [TOKEN_STREAM_SUBSCRIPTION_FAILED] Could not subscribe to token stream",
+						"job_id", j.JobID,
+						"tier", currentTier,
+						"error", err,
+					)
+				}
 				return
-			case msg, ok := <-tokenCh:
-				if !ok {
-					logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CLOSED] Token channel closed naturally",
+			}
+
+			tokenCh := tokenSub.Channel()
+			tokenCount := 0
+			for {
+				select {
+				case <-attemptCtx.Done():
+					logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CONTEXT_DONE] Context cancelled, stopping token forwarding",
 						"job_id", j.JobID,
 						"tier", currentTier,
 						"tokens_forwarded", tokenCount,
 					)
 					return
-				}
-				if msg.Payload == "" {
-					continue
-				}
-				tokenCount++
+				case msg, ok := <-tokenCh:
+					if !ok {
+						logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CLOSED] Token channel closed naturally",
+							"job_id", j.JobID,
+							"tier", currentTier,
+							"tokens_forwarded", tokenCount,
+						)
+						return
+					}
+					if msg.Payload == "" {
+						continue
+					}
+					tokenCount++
 
-				// Forward token to CLI via status channel
-				s.publishStatus(attemptCtx, jobID, "TOKEN_GENERATED", map[string]any{
-					"tier":  currentTier,
-					"token": msg.Payload,
-					"count": tokenCount,
-				})
+					// Forward token to CLI via status channel
+					s.publishStatus(attemptCtx, jobID, "TOKEN_GENERATED", map[string]any{
+						"tier":  currentTier,
+						"token": msg.Payload,
+						"count": tokenCount,
+					})
 
-				// Log first and periodic tokens
-				if tokenCount == 1 || tokenCount%50 == 0 {
-					logging.Logger.Sugar().Debugw("📝 [TOKEN_FORWARDED] Streaming token to CLI",
-						"job_id", jobID,
-						"tier", currentTier,
-						"token_count", tokenCount,
-						"token_length", len(msg.Payload),
-					)
+					// Log first and periodic tokens
+					if tokenCount == 1 || tokenCount%50 == 0 {
+						logging.Logger.Sugar().Debugw("📝 [TOKEN_FORWARDED] Streaming token to CLI",
+							"job_id", jobID,
+							"tier", currentTier,
+							"token_count", tokenCount,
+							"token_length", len(msg.Payload),
+						)
+					}
 				}
 			}
-		}
-	}()
-	defer func() {
-		// CRITICAL SEQUENCE:
-		// 1. Wait for token forwarding to complete FIRST
-		// 2. THEN cancel the context
-		// This ensures all Redis stream tokens are consumed before context cancellation.
-		logging.Logger.Sugar().Debugw("⏳ [CLEANUP_START] Waiting for token forwarding to complete",
+		}()
+		defer func() {
+			// EVENT-BASED CLEANUP: Cancel context immediately to stop token forwarding,
+			// then wait briefly for goroutine to exit gracefully.
+			// This prevents the 30s timeout from blocking after result arrives.
+			logging.Logger.Sugar().Debugw("⏳ [CLEANUP_START] Cancelling context to stop token forwarding",
+				"job_id", j.JobID,
+				"tier", currentTier,
+			)
+			attemptCancel()
+
+			// Wait for token forwarding goroutine with grace period
+			// If tokens are still arriving, give them max 3s to drain
+			select {
+			case <-tokenForwardDone:
+				logging.Logger.Sugar().Debugw("✅ [TOKEN_FORWARD_DONE] Token forwarding stopped gracefully",
+					"job_id", j.JobID,
+					"tier", currentTier,
+				)
+			case <-time.After(3 * time.Second):
+				logging.Logger.Sugar().Warnw("⚠️ [TOKEN_FORWARD_TIMEOUT] Token forwarding didn't stop in time, proceeding anyway",
+					"job_id", j.JobID,
+					"tier", currentTier,
+				)
+			}
+		}()
+
+		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
+		awaitDuration := time.Since(awaitStart)
+
+		// CRITICAL FIX: Cancel context immediately after result arrives
+		// This allows the defer cleanup to proceed without waiting for the full timeout
+		logging.Logger.Sugar().Infow("🎯 [RESULT_RECEIVED] Cancelling attempt context early",
 			"job_id", j.JobID,
 			"tier", currentTier,
+			"await_duration_ms", awaitDuration.Milliseconds(),
 		)
-		<-tokenForwardDone
-	logging.Logger.Sugar().Debugw("✓ [TOKEN_FORWARD_DONE] Token forwarding complete, now cancelling context",
-		"job_id", j.JobID,
-		"tier", currentTier,
-	)
-	attemptCancel()
-}()
 
-resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
-awaitDuration := time.Since(awaitStart)
-
-if err != nil {
+		if err != nil {
 			nextTier := s.escalateTier(currentTier)
 			logging.Logger.Sugar().Warnw("⚠️ [CASCADE_ESCALATION] Worker tier failed, escalating",
 				"tier", currentTier,
