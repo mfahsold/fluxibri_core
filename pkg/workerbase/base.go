@@ -46,8 +46,10 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 )
@@ -114,11 +116,13 @@ type CommonFlags struct {
 	Backend   BackendFlags
 }
 
-// BaseWorker provides the common foundation for all FluxiBri workers.
+// BaseWorker provides the common foundation for all FluxiBri worker implementations.
 // It handles all shared initialization, configuration, and lifecycle management.
 type BaseWorker struct {
-	tier    string
-	options *WorkerOptions
+	tier     string
+	options  *WorkerOptions
+	registry *registry.ServiceRegistry
+	nodeID   string
 }
 
 // New creates a new BaseWorker instance for the specified tier.
@@ -440,8 +444,17 @@ func (bw *BaseWorker) Run(ctx context.Context, workerName string) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Start health server if configured (parallel to worker functionality)
+	// Initialize service registry if health port is configured (multinode support)
 	if bw.options.HealthPort > 0 {
+		// Try to initialize registry (non-fatal if Redis unavailable)
+		if err := bw.initializeServiceRegistry(ctx); err != nil {
+			logging.Logger.Sugar().Warnw("Service registry initialization failed, continuing without multinode support",
+				"error", err,
+				"worker", bw.options.Name,
+			)
+		}
+
+		// Start health server (parallel to worker functionality)
 		go bw.startHealthServer(ctx)
 		logging.Logger.Sugar().Infow("worker health server started", "port", bw.options.HealthPort, "worker", bw.options.Name)
 	}
@@ -608,4 +621,90 @@ func (bw *BaseWorker) getMultinodeMetrics() interface {
 	// Return nil if we can't safely access the metrics (e.g., not initialized)
 	// This allows health endpoints to work even if multinode metrics aren't set up
 	return nil // Will be implemented by injection in future when integrating metrics fully
+}
+
+// initializeServiceRegistry initializes the service registry and registers the worker.
+// Called automatically when WithHealthPort() is set.
+// Non-fatal errors are logged but don't prevent worker startup.
+func (bw *BaseWorker) initializeServiceRegistry(ctx context.Context) error {
+	// Create Redis client for registry
+	redisURL := config.RedisURL()
+	opts, err := redis.ParseURL(redisURL)
+	if err != nil {
+		return fmt.Errorf("parse Redis URL: %w", err)
+	}
+
+	redisClient := redis.NewClient(opts)
+
+	// Test Redis connectivity
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := redisClient.Ping(pingCtx).Err(); err != nil {
+		return fmt.Errorf("Redis ping failed: %w", err)
+	}
+
+	// Create service registry
+	reg, err := registry.NewServiceRegistry(redisClient)
+	if err != nil {
+		return fmt.Errorf("create service registry: %w", err)
+	}
+
+	bw.registry = reg
+
+	// Register worker with service discovery
+	address := fmt.Sprintf(":%d", bw.options.HealthPort)
+	metadata := map[string]string{
+		"health_endpoint": fmt.Sprintf("http://localhost:%d/health", bw.options.HealthPort),
+		"ready_endpoint":  fmt.Sprintf("http://localhost:%d/ready", bw.options.HealthPort),
+		"tier":            bw.options.Tier,
+		"version":         "1.0.0", // TODO: Get from build info
+	}
+
+	nodeID, err := reg.RegisterWorker(ctx, "worker", bw.options.Tier, address, metadata)
+	if err != nil {
+		return fmt.Errorf("register worker: %w", err)
+	}
+
+	bw.nodeID = nodeID
+
+	logging.Logger.Sugar().Infow("Worker registered with service discovery",
+		"node_id", nodeID,
+		"service", "worker",
+		"tier", bw.options.Tier,
+		"address", address,
+	)
+
+	// Start heartbeat goroutine
+	go bw.registry.StartHeartbeat(ctx, "worker", bw.options.Tier, nodeID)
+
+	// Register cleanup on context cancellation
+	go func() {
+		<-ctx.Done()
+		bw.cleanupServiceRegistry()
+	}()
+
+	return nil
+}
+
+// cleanupServiceRegistry deregisters the worker from service discovery.
+// Called automatically on shutdown.
+func (bw *BaseWorker) cleanupServiceRegistry() {
+	if bw.registry == nil || bw.nodeID == "" {
+		return
+	}
+
+	// Use background context for cleanup (original context is cancelled)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := bw.registry.DeregisterWorker(ctx, "worker", bw.options.Tier, bw.nodeID); err != nil {
+		logging.Logger.Sugar().Errorw("Failed to deregister worker",
+			"error", err,
+			"node_id", bw.nodeID,
+		)
+	} else {
+		logging.Logger.Sugar().Infow("Worker deregistered from service discovery",
+			"node_id", bw.nodeID,
+		)
+	}
 }
