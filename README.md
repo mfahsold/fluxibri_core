@@ -166,6 +166,87 @@ Full details: `docs/business/strategy/Licensing_Overview.md`
 
 Note: Use the TUI to manage the stack; avoid manual `docker compose` commands. Start with [setup workflows](docs/how-to/deploy/) and browse the [operational docs](docs/how-to/).
 
+## Developer Onboarding
+
+New to the project? Follow this quick start guide to get up and running:
+
+### 🚀 Quick Setup (5 minutes)
+
+```bash
+# 1. Clone and enter the repository
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
+
+# 2. Set up Hugging Face token (required for model downloads)
+# Get token from: https://huggingface.co/settings/tokens
+echo "HF_TOKEN=hf_your_token_here" >> .env.local
+
+# 3. Run automated setup (builds everything, downloads models)
+./scripts/quickstart.sh
+
+# 4. Start the development stack
+./fluxibri up
+```
+
+### 🔧 Development Workflow
+
+```bash
+# Run tests
+make test
+
+# Build CLI
+go build -o fluxibri ./cmd/fluxibri
+
+# Format code
+make fmt
+
+# Lint code
+make lint
+
+# Pre-commit checks
+make precommit
+```
+
+### 📚 Key Files for New Developers
+
+| File | Purpose | When to read |
+|------|---------|--------------|
+| `AGENTS.md` | AI assistant guidelines and project rules | **First** - understand project conventions |
+| `.env.example` | Configuration template | When setting up environment |
+| `docs/technical/architecture/` | System architecture | Understanding the codebase |
+| `scripts/quickstart.sh` | Automated setup script | Troubleshooting setup issues |
+| `Makefile` | Build and test commands | Running development tasks |
+
+### 🐛 Common Issues & Solutions
+
+**"Missing model configuration" errors:**
+
+- Ensure `.env.local` exists with `HF_TOKEN`
+- Run `./scripts/quickstart.sh` to auto-configure models
+
+**Build fails with CGO errors:**
+
+- Check that llama.cpp libraries are built: `make llama`
+- Ensure Go 1.21+ is installed
+
+**Docker containers won't start:**
+
+- Verify Docker is running: `docker ps`
+- Check logs: `./fluxibri logs`
+
+**Model downloads fail:**
+
+- Verify HF_TOKEN in `.env.local`
+- Check internet connection and Hugging Face access
+
+### 🎯 Development Principles
+
+- **Follow AGENTS.md**: All contributions must comply with documented rules
+- **Test first**: Write tests before implementing features
+- **Document changes**: Update CHANGELOG.md for all changes
+- **Use conventional commits**: `feat:`, `fix:`, `docs:` prefixes
+- **Keep it simple**: Prefer straightforward solutions over complex abstractions
+
 ## Operational Documentation Navigation
 
 | Operational Context | Primary Guides | Key Workflows |
