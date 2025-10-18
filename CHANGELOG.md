@@ -10,6 +10,18 @@ updated: 2025-10-18
 
 ### Added
 
+- **CLI Citations Feature (`--show-sources`)** (2025-10-17, Commit 21ca65f0f)
+  - **User Request**: "the enduser wants all 3 of these: 1. Add --show-sources flag, 2. Parse retrieved_docs, 3. Display formatted citations" - addressing "what i am still missing is the urls of the sources of the webresearch module"
+  - **Implementation**: Added `--show-sources` flag to `fluxibri ask` command that displays web research citations with URLs, titles, providers, and relevance scores after the answer
+  - **Citation Extraction**: `extractCitationsFromDocs()` parses JSON metadata from `Document.Metadata` field, extracts URL (from `url` or `citation_url`), title (from `title` or `citation_title`), provider, and score
+  - **Display Format**: `displayCitations()` formats citations with emojis for readability, separates web research sources (🌐) from local context (📖), numbers each source, shows provider and score
+  - **Deduplication**: Automatically deduplicates by URL to avoid showing same source multiple times
+  - **Behavior**: Citations only shown when `--show-sources` flag set AND query triggered retrieval AND documents have metadata with URLs
+  - **Testing**: ✅ Simple queries (2+2): No sources (no retrieval). ✅ Complex queries (fluxibri cascade): Shows web sources with full URLs
+  - **API Parity**: CLI now has feature parity with API server (which already had `extractCitations()` in `cmd/api_server/main.go`)
+  - **Documentation**: See `docs/technical/guides/CLI_Citations.md` for usage, troubleshooting, and implementation details
+  - **Impact**: End users can now verify information sources and explore web research results directly from CLI
+
 - **Centralized Go Build Dependency Management (DRY/KISS)** (2025-10-17)
   - **Problem**: Go tools (build_tags, model_env_normalize, check_llama_env, fluxibri CLI) had circular dependency with llama.cpp libraries - they needed CGO bindings but were built before llama.cpp compilation, causing linker errors and scattered dependency checks violating DRY principle.
   - **Solution**: Created centralized `qs_go_build_smart()` function in `scripts/quickstart/common.sh` - single source of truth that intelligently detects llama.cpp dependencies and handles graceful fallbacks.
