@@ -346,7 +346,7 @@ func (sr *ServiceRegistry) DeregisterWorker(ctx context.Context, service, tier, 
 	key := sr.buildKey(service, tier, nodeID)
 	err := sr.redis.Del(ctx, key).Err()
 	if err != nil {
-		return fmt.Errorf("failed to deregister service: %w", err)
+		return fmt.Errorf("failed to deregister service=%s tier=%s nodeID=%s: %w", service, tier, nodeID, err)
 	}
 
 	// Record metrics
