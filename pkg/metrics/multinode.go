@@ -157,6 +157,31 @@ func InitMultinodeMetrics() {
 		"Total cluster partition/network split events",
 		[]string{"cluster_type", "resolution_type"}, // manual, automatic
 	)
+
+	// Service health metrics (newly added for health endpoints)
+	healthRequestsTotal = RegisterCounter(
+		"health", "requests_total",
+		"Total health endpoint requests",
+		[]string{LabelService, LabelTier, "endpoint"}, // endpoint: "health", "ready"
+	)
+
+	healthRequestsDurationSeconds = RegisterHistogram(
+		"health", "requests_duration_seconds",
+		"Health endpoint request duration",
+		[]string{LabelService, LabelTier, "endpoint"},
+	)
+
+	healthChecksFailedTotal = RegisterCounter(
+		"health", "checks_failed_total",
+		"Total failed health checks",
+		[]string{LabelService, LabelTier, "endpoint"},
+	)
+
+	serviceHealthStatus = RegisterGauge(
+		"service", "health_status",
+		"Current health status of service (0=unhealthy, 1=healthy)",
+		[]string{LabelService, LabelNode},
+	)
 }
 
 // Multinode metric variables (initialized by InitMultinodeMetrics)
@@ -179,6 +204,11 @@ var (
 	clusterNodesTotal             *prometheus.GaugeVec
 	clusterSlotCoverage           *prometheus.GaugeVec
 	clusterPartitionEventsTotal   *prometheus.CounterVec
+	// Health endpoint metrics
+	healthRequestsTotal           *prometheus.CounterVec
+	healthRequestsDurationSeconds *prometheus.HistogramVec
+	healthChecksFailedTotal       *prometheus.CounterVec
+	serviceHealthStatus           *prometheus.GaugeVec
 )
 
 // RecordDiscoveryEvent records a service discovery event.
@@ -415,4 +445,63 @@ func UpdateSlotCoverage(clusterType string, coverage float64) {
 //	metrics.RecordClusterPartition("redis", "automatic")
 func RecordClusterPartition(clusterType, resolutionType string) {
 	clusterPartitionEventsTotal.WithLabelValues(clusterType, resolutionType).Inc()
+}
+
+// RecordHealthRequest records a health endpoint request.
+//
+// Parameters:
+//   - service: Service name (e.g., "worker_big")
+//   - tier: Service tier (e.g., "big", empty for non-tiered services)
+//   - endpoint: Endpoint name ("health" or "ready")
+//   - success: Whether request was successful
+//   - duration: Request processing time
+//
+// Example:
+//
+//	timer := prometheus.NewTimer(prometheus.ObserverFunc(func(v float64) {
+//	    metrics.RecordHealthRequest("worker_small", "small", "health", true, time.Duration(v*float64(time.Second)))
+//	}))
+//	defer timer.ObserveDuration()
+//	// ... health check logic ...
+func RecordHealthRequest(service, tier, endpoint string, success bool, duration time.Duration) {
+	status := "success"
+	if !success {
+		status = "failure"
+	}
+	healthRequestsTotal.WithLabelValues(service, tier, endpoint, status).Inc()
+	healthRequestsDurationSeconds.WithLabelValues(service, tier, endpoint).Observe(duration.Seconds())
+}
+
+// RecordHealthCheckFailure records a failed health check.
+//
+// Use this when a health check returns an unhealthy status.
+//
+// Parameters:
+//   - service: Service name (e.g., "worker_small")
+//   - tier: Service tier (e.g., "small")
+//   - endpoint: Endpoint name ("health" or "ready")
+//
+// Example:
+//
+//	metrics.RecordHealthCheckFailure("orchestrator", "", "ready")
+func RecordHealthCheckFailure(service, tier, endpoint string) {
+	healthChecksFailedTotal.WithLabelValues(service, tier, endpoint).Inc()
+}
+
+// UpdateServiceHealthStatus updates the current health status of a service instance.
+//
+// Parameters:
+//   - service: Service name (e.g., "orchestrator")
+//   - node: Node/instance name (e.g., "orchestrator-1")
+//   - healthy: Current health status
+//
+// Example:
+//
+//	metrics.UpdateServiceHealthStatus("worker_small", "worker-001", true)
+func UpdateServiceHealthStatus(service, node string, healthy bool) {
+	value := float64(0)
+	if healthy {
+		value = 1
+	}
+	serviceHealthStatus.WithLabelValues(service, node).Set(value)
 }

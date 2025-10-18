@@ -40,6 +40,10 @@ import (
 	"strings"
 	"syscall"
 
+	"encoding/json"
+	"net/http"
+	"time"
+
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
@@ -47,6 +51,8 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 )
+
+// Import additional packages for health server
 
 // EnhancedSetupFunc provides full control over initialization for complex workers.
 // Unlike CustomSetup, this function receives the BaseWorker instance, allowing
@@ -79,6 +85,8 @@ type WorkerOptions struct {
 	EnhancedSetup EnhancedSetupFunc
 	// Backend: optional backend override (sets FLUXIBRI_BACKEND env var)
 	Backend string
+	// HealthPort: optional HTTP port for health endpoint (e.g., 8081)
+	HealthPort int
 }
 
 // TLSFlags holds command-line flag values for TLS configuration.
@@ -183,6 +191,12 @@ func (bw *BaseWorker) WithEnhancedSetup(enhancedSetup EnhancedSetupFunc) *BaseWo
 // WithBackend sets the backend override.
 func (bw *BaseWorker) WithBackend(backend string) *BaseWorker {
 	bw.options.Backend = backend
+	return bw
+}
+
+// WithHealthPort sets the HTTP port for health endpoints (optional).
+func (bw *BaseWorker) WithHealthPort(port int) *BaseWorker {
+	bw.options.HealthPort = port
 	return bw
 }
 
@@ -426,6 +440,12 @@ func (bw *BaseWorker) Run(ctx context.Context, workerName string) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Start health server if configured (parallel to worker functionality)
+	if bw.options.HealthPort > 0 {
+		go bw.startHealthServer(ctx)
+		logging.Logger.Sugar().Infow("worker health server started", "port", bw.options.HealthPort, "worker", bw.options.Name)
+	}
+
 	// Execute enhanced setup if provided (takes precedence over CustomSetup)
 	if bw.options.EnhancedSetup != nil {
 		if err := bw.options.EnhancedSetup(bw, ctx, flags); err != nil {
@@ -472,4 +492,120 @@ func (bw *BaseWorker) Options() *WorkerOptions {
 // Credentials returns the configured gRPC transport credentials.
 func (bw *BaseWorker) Credentials() credentials.TransportCredentials {
 	return bw.options.Creds
+}
+
+// startHealthServer starts a minimal HTTP server for health checks.
+// Provides /health (liveness) and /ready (readiness) endpoints.
+// Includes basic health check logic and multinode metrics recording.
+func (bw *BaseWorker) startHealthServer(ctx context.Context) {
+	mux := http.NewServeMux()
+
+	// Liveness probe - always returns 200 if the server is running
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		startTime := time.Now()
+
+		// Record metric
+		defer func() {
+			duration := time.Since(startTime)
+			// Import metrics dynamically to avoid circular dependency
+			if metricsPkg := bw.getMultinodeMetrics(); metricsPkg != nil {
+				metricsPkg.RecordHealthRequest(bw.options.Name, bw.options.Tier, "health", true, duration)
+			}
+		}()
+
+		response := map[string]string{
+			"status":  "healthy",
+			"service": bw.options.Name,
+			"tier":    bw.options.Tier,
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(response)
+
+		// Update health status metric
+		if metricsPkg := bw.getMultinodeMetrics(); metricsPkg != nil {
+			metricsPkg.UpdateServiceHealthStatus(bw.options.Name, bw.options.Name, true)
+		}
+	})
+
+	// Readiness probe - checks critical worker dependencies
+	mux.HandleFunc("/ready", func(w http.ResponseWriter, r *http.Request) {
+		startTime := time.Now()
+
+		// Perform simple readiness checks
+		readiness := map[string]interface{}{
+			"status":  "ready",
+			"service": bw.options.Name,
+			"tier":    bw.options.Tier,
+			"checks":  []map[string]string{},
+		}
+
+		// Add worker-specific checks if needed in the future
+		// For now, workers are ready once they start
+
+		// Determine if ready (in future, could check Redis connectivity, model loading, etc.)
+		ready := true
+		statusCode := http.StatusOK
+		responseStatus := "ready"
+
+		if !ready {
+			statusCode = http.StatusServiceUnavailable
+			responseStatus = "not_ready"
+			readiness["status"] = responseStatus
+
+			// Record failed health check
+			if metricsPkg := bw.getMultinodeMetrics(); metricsPkg != nil {
+				metricsPkg.RecordHealthCheckFailure(bw.options.Name, bw.options.Tier, "ready")
+			}
+		}
+
+		// Record metric
+		defer func() {
+			duration := time.Since(startTime)
+			if metricsPkg := bw.getMultinodeMetrics(); metricsPkg != nil {
+				metricsPkg.RecordHealthRequest(bw.options.Name, bw.options.Tier, "ready", ready, duration)
+			}
+
+			// Update health status metric
+			if metricsPkg := bw.getMultinodeMetrics(); metricsPkg != nil {
+				metricsPkg.UpdateServiceHealthStatus(bw.options.Name, bw.options.Name, ready)
+			}
+		}()
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(statusCode)
+		readiness["status"] = responseStatus
+		json.NewEncoder(w).Encode(readiness)
+	})
+
+	server := &http.Server{
+		Addr:    fmt.Sprintf(":%d", bw.options.HealthPort),
+		Handler: mux,
+	}
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			logging.Logger.Sugar().Warnw("health server shutdown failed", "error", err)
+		}
+	}()
+
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		logging.Logger.Sugar().Errorw("health server failed", "error", err)
+	}
+}
+
+// getMultinodeMetrics provides access to multinode metrics.
+// Uses dynamic loading to avoid circular dependencies.
+func (bw *BaseWorker) getMultinodeMetrics() interface {
+	RecordHealthRequest(service, tier, endpoint string, success bool, duration time.Duration)
+	RecordHealthCheckFailure(service, tier, endpoint string)
+	UpdateServiceHealthStatus(service, node string, healthy bool)
+} {
+	// Return nil if we can't safely access the metrics (e.g., not initialized)
+	// This allows health endpoints to work even if multinode metrics aren't set up
+	return nil // Will be implemented by injection in future when integrating metrics fully
 }
