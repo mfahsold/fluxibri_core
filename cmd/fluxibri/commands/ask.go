@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -504,106 +505,146 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		})
 		defer rdb.Close()
 
-		var builder strings.Builder
-		var currentSub *redis.PubSub
-		var currentCh <-chan *redis.Message
-		var currentStream string
+		// MULTI-STREAM BUFFER ACCUMULATION (Research-backed pattern)
+		// Keep ALL tier streams alive, accumulate tokens across attempts
+		// Pattern: Cursor AI buffered accumulation + RouteLLM partial context reuse
+		// Research: Medusa (buffer accepted tokens), Skeleton-of-Thought (progressive refinement)
+		var globalBuffer strings.Builder  // Accumulate across ALL tiers
+		var activeStreams []*redis.PubSub // Keep ALL streams alive
+		var streamIDs []string             // Track stream names for logging
 		var tokenCount int
+		var currentTier string
 
 		fmt.Fprintf(os.Stderr, "[STREAM] Waiting for job metadata...\n")
 
+		// Channel multiplexer: listen to ALL active streams + metadata updates
+		// Pattern: Cursor AI multi-stage streaming with graceful handoff
+		metaDone := false
 		for {
-			select {
-			case <-ctx.Done():
-				if currentSub != nil {
-					_ = currentSub.Close()
+			// Build dynamic select cases for all active streams
+			cases := []reflect.SelectCase{
+				{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(ctx.Done())},
+			}
+			if !metaDone && metaCh != nil {
+				cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(metaCh)})
+			}
+			// Add all active stream channels
+			for _, sub := range activeStreams {
+				cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(sub.Channel())})
+			}
+
+			chosen, recv, recvOK := reflect.Select(cases)
+
+			switch chosen {
+			case 0: // ctx.Done()
+				// Close all streams
+				for _, sub := range activeStreams {
+					_ = sub.Close()
 				}
 				if ctx.Err() != context.Canceled {
 					fmt.Fprintf(os.Stderr, "[STREAM] Context done: %v\n", ctx.Err())
-					out <- streamOutcome{text: builder.String(), err: ctx.Err()}
+					out <- streamOutcome{text: globalBuffer.String(), err: ctx.Err()}
 				} else {
-					out <- streamOutcome{text: builder.String(), err: context.Canceled}
+					out <- streamOutcome{text: globalBuffer.String(), err: context.Canceled}
 				}
 				return
-			case meta, ok := <-metaCh:
-				if !ok {
-					metaCh = nil
-					if currentSub == nil {
-						fmt.Fprintf(os.Stderr, "[STREAM] Metadata channel closed, no active stream\n")
-						out <- streamOutcome{text: builder.String()}
+
+			case 1: // metaCh (if not done)
+				if !recvOK {
+					// Metadata channel closed - no more tier escalations
+					metaDone = true
+					if len(activeStreams) == 0 {
+						fmt.Fprintf(os.Stderr, "[STREAM] Metadata closed, no active streams\n")
+						out <- streamOutcome{text: globalBuffer.String()}
 						return
 					}
-					// HUD signaled no more tier escalations, but we have an active stream
-					// Return immediately with what we have - the grace period in ask.go will handle stragglers
-					fmt.Fprintf(os.Stderr, "[STREAM] Metadata channel closed, returning accumulated tokens (%d chars)\n", builder.Len())
-					out <- streamOutcome{text: builder.String()}
-					return
+					// Continue draining active streams
+					fmt.Fprintf(os.Stderr, "[STREAM] Metadata closed, draining %d active streams (%d chars accumulated)\n", len(activeStreams), globalBuffer.Len())
+					continue
 				}
+
+				// New tier announced
+				meta := recv.Interface().(hudAnnounce)
 				nextStream := strings.TrimSpace(meta.AttemptJobID)
 				if nextStream == "" {
 					nextStream = strings.TrimSpace(meta.JobID)
 				}
-				if nextStream == "" || nextStream == currentStream {
+				if nextStream == "" {
 					continue
 				}
-				if currentSub != nil {
-					fmt.Fprintf(os.Stderr, "[STREAM] Closing previous stream: %s\n", currentStream)
-					_ = currentSub.Close()
-					currentCh = nil
-					currentSub = nil
+
+				// Check if already subscribed
+				alreadySubscribed := false
+				for _, id := range streamIDs {
+					if id == nextStream {
+						alreadySubscribed = true
+						break
+					}
+				}
+				if alreadySubscribed {
+					continue
 				}
 
+				// Visual separator between tiers (Cursor AI UX pattern)
+				if globalBuffer.Len() > 0 {
+					fmt.Fprintf(os.Stderr, "\n[STREAM] ━━━ Tier Escalation: %s → %s ━━━\n", currentTier, meta.Queue)
+					fmt.Println() // Add newline in output
+				}
+				currentTier = meta.Queue
+
+				// Subscribe to new tier's stream (DON'T close old ones)
 				streamChannel := "stream:" + nextStream
-				fmt.Fprintf(os.Stderr, "[STREAM] Subscribing to %s\n", streamChannel)
+				fmt.Fprintf(os.Stderr, "[STREAM] Subscribing to %s (tier %s)\n", streamChannel, currentTier)
 
 				sub := rdb.Subscribe(ctx, streamChannel)
 				if _, err := sub.Receive(ctx); err != nil {
 					fmt.Fprintf(os.Stderr, "[STREAM] Subscription failed: %v\n", err)
-					out <- streamOutcome{text: builder.String(), err: err}
+					// Continue with existing streams
 					_ = sub.Close()
-					return
-				}
-				fmt.Fprintf(os.Stderr, "[STREAM] ✓ Subscribed, waiting for tokens...\n")
-				currentSub = sub
-				currentCh = sub.Channel()
-				currentStream = nextStream
-				tokenCount = 0
-				if builder.Len() > 0 {
-					fmt.Println()
-				}
-			case msg, ok := <-currentCh:
-				if !ok {
-					// Stream closed (likely due to escalation or completion)
-					// Flush accumulated tokens before switching streams
-					if builder.Len() > 0 {
-						fmt.Fprintf(os.Stderr, "[STREAM] Stream closed, flushing %d chars\n", builder.Len())
-					}
-					if currentSub != nil {
-						_ = currentSub.Close()
-					}
-					currentSub = nil
-					currentCh = nil
-					// If no more metadata expected, return accumulated text
-					if metaCh == nil {
-						out <- streamOutcome{text: builder.String()}
-						return
-					}
-					// Otherwise continue waiting for next tier's stream
 					continue
 				}
+				fmt.Fprintf(os.Stderr, "[STREAM] ✓ Subscribed to tier %s, waiting for tokens...\n", currentTier)
+
+				// Add to active pool (keep old streams alive)
+				activeStreams = append(activeStreams, sub)
+				streamIDs = append(streamIDs, nextStream)
+
+			default: // Active stream message
+				if !recvOK {
+					// Stream closed - remove from pool
+					streamIdx := chosen - 2 // Adjust for ctx.Done() and metaCh
+					if streamIdx >= 0 && streamIdx < len(activeStreams) {
+						fmt.Fprintf(os.Stderr, "[STREAM] Stream %s closed\n", streamIDs[streamIdx])
+						_ = activeStreams[streamIdx].Close()
+						// Remove from pool
+						activeStreams = append(activeStreams[:streamIdx], activeStreams[streamIdx+1:]...)
+						streamIDs = append(streamIDs[:streamIdx], streamIDs[streamIdx+1:]...)
+					}
+					// If no more streams and metadata done, return
+					if len(activeStreams) == 0 && metaDone {
+						fmt.Fprintf(os.Stderr, "[STREAM] All streams closed, returning %d chars\n", globalBuffer.Len())
+						out <- streamOutcome{text: globalBuffer.String()}
+						return
+					}
+					continue
+				}
+
+				// Token received from any active stream
+				msg := recv.Interface().(*redis.Message)
 				payload := msg.Payload
 				if payload == "" {
 					continue
 				}
+
 				tokenCount++
-				builder.WriteString(payload)
-				fmt.Print(payload)
+				globalBuffer.WriteString(payload)
+				fmt.Print(payload) // Live display
 
 				// Log first token and periodic updates
 				if tokenCount == 1 {
-					fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received\n")
-				} else if tokenCount%50 == 0 {
-					fmt.Fprintf(os.Stderr, "[STREAM] Received %d tokens (%d chars)\n", tokenCount, builder.Len())
+					fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received (tier %s)\n", currentTier)
+				} else if tokenCount%100 == 0 {
+					fmt.Fprintf(os.Stderr, "[STREAM] Received %d tokens (%d chars) across %d tiers\n", tokenCount, globalBuffer.Len(), len(activeStreams))
 				}
 			}
 		}
