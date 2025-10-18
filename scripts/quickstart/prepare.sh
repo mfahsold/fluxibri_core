@@ -315,12 +315,13 @@ ensure_model_paths_from_cache() {
   fi
 }
 
+# Ensure model paths are derived from MODEL_CACHE before any model operations
+ensure_model_paths_from_cache
 
 # Run Docker configuration setup
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
-ensure_model_paths_from_cache
 # sync_env_local_to_compose removed - docker-compose reads from repo root directly
 
 normalize_persist_model_paths() {
