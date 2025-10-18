@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build smoke
+//go:build smoke || integration
 
 package tests
 
 import (
 	"context"
+
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 

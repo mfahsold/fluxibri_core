@@ -56,6 +56,37 @@ This document is the single source of truth for AI/LLM agents contributing to Fl
 
 Document your changes, run tests and pre‑commit, and keep the changelog and backlog in sync. When in doubt, prefer small, scoped PRs with clear notes.
 
+## Code Quality Standards (MANDATORY - ENFORCED BY CLINE RULES)
+
+**📋 Implementation Rules (CONCRETE PATTERNS - FOLLOW THESE):**
+
+See `.clinerules/go-code-quality-implementation-rules.md` for enforceable implementation standards:
+
+- **EH-001**: Error wrapping with `fmt.Errorf("context: %w", err)` (MANDATORY)
+- **EH-002**: No bare error returns in exported functions (context required)
+- **IF-001**: Maximum 5 methods per interface (avoid god interfaces)
+- **IF-002**: Interface composition over inheritance
+- **TS-001**: 80%+ test coverage required (CI/CD enforced)
+- **TS-002**: Table-driven tests for exported functions (82 patterns)
+- **TS-003**: Parallel test execution (`t.Parallel()` REQUIRED)
+- **CF-001**: Viper-only config access (`viper.GetString()`, never `os.Getenv()`)
+- **CF-002**: Environment variable precedence documentation (5-tier hierarchy)
+- **OB-001**: Structured logging with context (never `log.Printf()`)
+- **OB-002**: Health endpoints for all services (`/health`, `/ready`)
+- **PF-001**: `sync.Pool` for expensive object reuse (LLM contexts, buffers)
+- **CQ-001**: golangci-lint standardization (error wrapping, parallel tests)
+- **CQ-002**: Conventional commit format (`feat:`, `fix:`, `refactor:`)
+- **Migration Timeline**: Phase 1 (immediate) - EH/TS patterns → ongoing enforcement
+
+**📖 Quality Standards (HIGH-LEVEL GUIDANCE):**
+
+See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
+- Single-responsibility packages with clear boundaries
+- Modern Go 1.23+ features (generics, iterators, sync.Pool)
+- AI/ML system reliability (streaming, graceful shutdown, observability)
+- CI/CD integration (test coverage, security scanning, performance testing)
+- Incident response with runbooks for distributed system failures
+
 ## Integration Specifics
 
 - **Environment Configuration (MANDATORY)**: **Always use Viper** for config access.

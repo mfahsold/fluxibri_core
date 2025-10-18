@@ -54,6 +54,14 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ## Project-Specific Conventions
 
+**Code Quality Standards (MANDATORY)**:
+- **Implementation Rules**: See `.clinerules/go-code-quality-implementation-rules.md` for concrete enforceable patterns
+- **Quality Standards**: See `.clinerules/go-code-quality-standards.md` for high-level guidelines
+- **Error Handling**: Always use `fmt.Errorf("context: %w", err)` pattern (Rule EH-001)
+- **Interface Segregation**: Maximum 5 methods per interface (Rule IF-001) - **AVOID god interfaces!**
+- **Testing Standards**: 80%+ coverage, table-driven tests, parallel execution (Rule TS-001-003)
+- **Configuration**: Viper-only access, never `os.Getenv()` (Rule CF-001)
+
 **Configuration (MANDATORY Viper pattern)**:
 - **Init**: `config.LoadAll()` once in `main()`.
 - **Access**: `viper.GetString()`, `viper.GetInt()`, etc. **NEVER** use `os.Getenv()` for application config.
