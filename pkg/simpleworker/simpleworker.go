@@ -99,6 +99,7 @@ type nodeMetadata struct {
 	models   []string
 	warm     bool
 	backends []string
+	zone     string // Availability zone for zone-aware routing
 }
 
 type config struct {
@@ -1512,6 +1513,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, opt Options
 			Models:    meta.models,
 			WarmCache: meta.warm,
 			Backends:  meta.backends,
+			Zone:      meta.zone,
 		})
 		cancel()
 		if err == nil {
@@ -1549,11 +1551,16 @@ func nodeMetadataFromEnv(opt Options) nodeMetadata {
 	if len(backends) == 0 {
 		backends = defaultBackendList()
 	}
+	zone := strings.TrimSpace(viper.GetString("NODE_ZONE"))
+	if zone == "" {
+		zone = "default" // Default zone for backward compatibility
+	}
 	return nodeMetadata{
 		tier:     strings.ToLower(tier),
 		models:   models,
 		warm:     warm,
 		backends: backends,
+		zone:     zone,
 	}
 }
 

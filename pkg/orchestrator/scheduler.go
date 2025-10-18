@@ -41,6 +41,7 @@ func SelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sc
 type workerCandidate struct {
 	name    string
 	tierIdx int
+	zone    string // Availability zone for zone-aware routing
 }
 
 func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map[string]sched.HardwareInfo, policy UseCasePolicy, backend string) (string, error) {
@@ -56,7 +57,7 @@ func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map
 	if len(candidates) == 0 {
 		return "", errors.New("no suitable node found")
 	}
-	return chooseByLoadAndTier(candidates, rdb)
+	return chooseByLoadAndTier(candidates, rdb, policy.PreferZone)
 }
 
 func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareInfo, priority map[string]int, models map[string]struct{}, requireWarm bool, policy UseCasePolicy, backend string) []workerCandidate {
@@ -82,7 +83,11 @@ func collectCandidates(reg noderegistry.Registry, hw map[string]sched.HardwareIn
 			}
 			idx = p
 		}
-		candidates = append(candidates, workerCandidate{name: entry.Name, tierIdx: idx})
+		candidates = append(candidates, workerCandidate{
+			name:    entry.Name,
+			tierIdx: idx,
+			zone:    entry.Zone,
+		})
 	}
 	return candidates
 }
@@ -170,10 +175,31 @@ func modelMatch(nodeModels []string, required map[string]struct{}) bool {
 	return false
 }
 
-func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client) (string, error) {
+// filterByZone returns candidates in the specified zone.
+func filterByZone(candidates []workerCandidate, zone string) []workerCandidate {
+	var filtered []workerCandidate
+	for _, c := range candidates {
+		if c.zone == zone {
+			filtered = append(filtered, c)
+		}
+	}
+	return filtered
+}
+
+func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client, preferZone string) (string, error) {
 	if len(candidates) == 0 {
 		return "", errors.New("no candidates")
 	}
+
+	// Zone-aware filtering: prefer same-zone workers with cross-zone fallback
+	if preferZone != "" {
+		samezone := filterByZone(candidates, preferZone)
+		if len(samezone) > 0 {
+			candidates = samezone
+		}
+		// Fallback to cross-zone if same-zone unavailable (graceful degradation)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	names := make([]string, 0, len(candidates))
@@ -275,5 +301,5 @@ func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[str
 	for _, name := range candidates {
 		names = append(names, workerCandidate{name: name})
 	}
-	return chooseByLoadAndTier(names, rdb)
+	return chooseByLoadAndTier(names, rdb, "") // No zone preference for legacy fallback
 }

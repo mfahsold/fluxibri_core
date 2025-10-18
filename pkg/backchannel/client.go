@@ -6,6 +6,7 @@ package backchannel
 
 import (
 	"context"
+	"fmt"
 
 	json "github.com/goccy/go-json"
 
@@ -34,7 +35,7 @@ func StartClient(ctx context.Context, stub pb.BackchannelServiceClient, rdb *red
 	stream, err := stub.Backchannel(cctx)
 	if err != nil {
 		cancel()
-		return nil, err
+		return nil, fmt.Errorf("failed to establish backchannel gRPC stream: %w", err)
 	}
 	if logger == nil {
 		logger = logging.Logger
@@ -95,11 +96,14 @@ func SendRequest(ctx context.Context, rdb *redis.Client, jobID, query string, to
 	req := pb.BackchannelRequest{JobId: jobID, QueryText: query, TopK: int32(topK)}
 	data, err := json.Marshal(&req)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to marshal backchannel request for job %s: %w", jobID, err)
 	}
 	chName := viper.GetString("BACKCHANNEL_CHANNEL")
 	if chName == "" {
 		chName = "backchannel.requests"
 	}
-	return rdb.Publish(ctx, chName, string(data)).Err()
+	if err := rdb.Publish(ctx, chName, string(data)).Err(); err != nil {
+		return fmt.Errorf("failed to publish backchannel request to Redis channel %s: %w", chName, err)
+	}
+	return nil
 }

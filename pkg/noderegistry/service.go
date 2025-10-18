@@ -31,6 +31,7 @@ func (s *Service) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest)
 		Models:    req.GetModels(),
 		WarmCache: req.GetWarmCache(),
 		Backends:  req.GetBackends(),
+		Zone:      req.GetZone(),
 	}
 	if err := s.registry.Register(req.GetName(), req.GetIp(), req.GetMac(), opts); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())

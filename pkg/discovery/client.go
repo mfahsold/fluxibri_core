@@ -56,6 +56,10 @@ const (
 	// PreferFreshest always returns the most recently seen instance.
 	// Useful for cache warmth or avoiding stale backends.
 	PreferFreshest
+
+	// PreferZone filters instances by zone preference before selecting.
+	// Uses node metadata "zone" to prefer instances in the same zone as caller.
+	PreferZone
 )
 
 // Client provides dynamic service discovery with configurable load balancing.
@@ -77,9 +81,10 @@ const (
 //	}
 //	conn, err := grpc.Dial(addr, ...)
 type Client struct {
-	registry Registry
-	service  string
-	strategy LoadBalanceStrategy
+	registry      Registry
+	service       string
+	strategy      LoadBalanceStrategy
+	preferredZone string // Preferred zone for PreferZone strategy
 
 	mu       sync.Mutex
 	rrIndex  int // Round-robin counter
@@ -90,11 +95,18 @@ type Client struct {
 // The strategy parameter controls load balancing behavior.
 func NewClient(registry Registry, service string, strategy LoadBalanceStrategy) *Client {
 	return &Client{
-		registry: registry,
-		service:  service,
-		strategy: strategy,
-		rrIndex:  0,
+		registry:      registry,
+		service:       service,
+		strategy:      strategy,
+		preferredZone: "", // Can be set via SetPreferredZone
+		rrIndex:       0,
 	}
+}
+
+// SetPreferredZone sets the preferred zone for PreferZone strategy.
+// This allows zone-aware routing when multiple zones are available.
+func (c *Client) SetPreferredZone(zone string) {
+	c.preferredZone = zone
 }
 
 // GetAddress returns the address of a selected service instance.
@@ -213,6 +225,8 @@ func (c *Client) selectInstance(instances []Instance) Instance {
 		return c.selectRandom(instances)
 	case PreferFreshest:
 		return instances[0] // Instances are sorted by LastSeen descending
+	case PreferZone:
+		return c.selectZone(instances)
 	default:
 		return instances[0]
 	}
@@ -232,6 +246,32 @@ func (c *Client) selectRoundRobin(instances []Instance) Instance {
 func (c *Client) selectRandom(instances []Instance) Instance {
 	idx := rand.Intn(len(instances))
 	return instances[idx]
+}
+
+// selectZone prefers instances in the same zone as the caller.
+// If no preferred zone set, or no instances in preferred zone, falls back to PreferFreshest.
+func (c *Client) selectZone(instances []Instance) Instance {
+	// If no preferred zone set, use PreferFreshest strategy
+	if c.preferredZone == "" {
+		return instances[0] // PreferFreshest behavior
+	}
+
+	// First, try to find instances with matching zones in metadata
+	var zoneMatches []Instance
+	for _, inst := range instances {
+		// Look for zone metadata - check various possible metadata keys
+		if zone, exists := inst.Metadata["zone"]; exists && zone == c.preferredZone {
+			zoneMatches = append(zoneMatches, inst)
+		}
+	}
+
+	// If we found zone matches, prefer the freshest among them
+	if len(zoneMatches) > 0 {
+		return zoneMatches[0] // Already sorted by LastSeen descending
+	}
+
+	// No zone matches found - fall back to PreferFreshest among all instances
+	return instances[0]
 }
 
 // equalSlices compares two string slices for equality (order-independent).

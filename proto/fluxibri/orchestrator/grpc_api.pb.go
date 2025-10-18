@@ -1273,6 +1273,7 @@ type RegisterNodeRequest struct {
 	Models        []string               `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
 	WarmCache     bool                   `protobuf:"varint,6,opt,name=warm_cache,json=warmCache,proto3" json:"warm_cache,omitempty"`
 	Backends      []string               `protobuf:"bytes,7,rep,name=backends,proto3" json:"backends,omitempty"`
+	Zone          string                 `protobuf:"bytes,8,opt,name=zone,proto3" json:"zone,omitempty"` // Availability zone for zone-aware routing (e.g., "zone-1", "us-east-1a")
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1354,6 +1355,13 @@ func (x *RegisterNodeRequest) GetBackends() []string {
 		return x.Backends
 	}
 	return nil
+}
+
+func (x *RegisterNodeRequest) GetZone() string {
+	if x != nil {
+		return x.Zone
+	}
+	return ""
 }
 
 type RegisterNodeReply struct {
@@ -2167,7 +2175,7 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x06models\x18\x05 \x03(\tR\x06models\x12\x1d\n" +
 	"\n" +
 	"warm_cache\x18\x06 \x01(\bR\twarmCache\x12\x1a\n" +
-	"\bbackends\x18\a \x03(\tR\bbackends\"\xb2\x01\n" +
+	"\bbackends\x18\a \x03(\tR\bbackends\"\xc6\x01\n" +
 	"\x13RegisterNodeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02ip\x18\x02 \x01(\tR\x02ip\x12\x10\n" +
@@ -2176,7 +2184,8 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x06models\x18\x05 \x03(\tR\x06models\x12\x1d\n" +
 	"\n" +
 	"warm_cache\x18\x06 \x01(\bR\twarmCache\x12\x1a\n" +
-	"\bbackends\x18\a \x03(\tR\bbackends\"#\n" +
+	"\bbackends\x18\a \x03(\tR\bbackends\x12\x12\n" +
+	"\x04zone\x18\b \x01(\tR\x04zone\"#\n" +
 	"\x11RegisterNodeReply\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x12\n" +
 	"\x10ListNodesRequest\"G\n" +

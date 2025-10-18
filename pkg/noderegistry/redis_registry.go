@@ -40,10 +40,10 @@ const macMapKey = "node:macs"
 // Register adds or updates a node entry.
 func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	if err := validateIP(ip); err != nil {
-		return err
+		return fmt.Errorf("invalid IP address %s for node %s: %w", ip, name, err)
 	}
 	if err := validateMAC(mac); err != nil {
-		return err
+		return fmt.Errorf("invalid MAC address %s for node %s: %w", mac, name, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -72,6 +72,10 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	now := fmt.Sprint(time.Now().UnixMilli())
 	modelsJoined := strings.Join(opts.Models, ",")
 	backendsJoined := strings.Join(opts.Backends, ",")
+	zone := strings.TrimSpace(opts.Zone)
+	if zone == "" {
+		zone = "default" // Default zone for nodes without explicit zone
+	}
 	fields := map[string]string{
 		"ip":         ip,
 		"mac":        upperMAC,
@@ -80,13 +84,18 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 		"models":     modelsJoined,
 		"backends":   backendsJoined,
 		"warm_cache": strconv.FormatBool(opts.WarmCache),
+		"zone":       zone,
 	}
 	pipe.HSet(ctx, nodeKey(name), fields)
+	pipe.Expire(ctx, nodeKey(name), r.ttl)
 	pipe.HSet(ctx, ipMapKey, ip, name)
 	pipe.HSet(ctx, macMapKey, upperMAC, name)
 	pipe.Set(ctx, hbKey(name), "1", r.ttl)
 	_, err := pipe.Exec(ctx)
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to register node %s (ip=%s, mac=%s) in Redis: %w", name, ip, mac, err)
+	}
+	return nil
 }
 
 // List returns all registered nodes.
@@ -130,6 +139,10 @@ func (r *RedisRegistry) List() []NodeEntry {
 					last = ts
 				}
 				warm, _ := strconv.ParseBool(fields["warm_cache"])
+				zone := fields["zone"]
+				if zone == "" {
+					zone = "default" // Backward compatibility for nodes without zone
+				}
 				res = append(res, NodeEntry{
 					Name:      strings.TrimPrefix(k, "node:"),
 					IP:        fields["ip"],
@@ -138,6 +151,7 @@ func (r *RedisRegistry) List() []NodeEntry {
 					Models:    parseList(fields["models"]),
 					Backends:  parseList(fields["backends"]),
 					WarmCache: warm,
+					Zone:      zone,
 					LastSeen:  last,
 				})
 			}
@@ -164,7 +178,7 @@ func (r *RedisRegistry) Delete(name string) error {
 	return nil
 }
 
-// UpdateHeartbeat refreshes the TTL for the node heartbeat.
+// UpdateHeartbeat refreshes the TTL for the node heartbeat and extends instance TTL.
 func (r *RedisRegistry) UpdateHeartbeat(name string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -172,6 +186,7 @@ func (r *RedisRegistry) UpdateHeartbeat(name string) bool {
 		return false
 	}
 	r.rdb.Set(ctx, hbKey(name), "1", r.ttl)
+	r.rdb.Expire(ctx, nodeKey(name), r.ttl) // Extend instance key TTL
 	now := fmt.Sprint(time.Now().UnixMilli())
 	r.rdb.HSet(ctx, nodeKey(name), "last_seen", now)
 	return true
@@ -259,7 +274,7 @@ func (r *RedisRegistry) HealthCheck(ctx context.Context) error {
 	c, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := r.rdb.Ping(c).Err(); err != nil {
-		return err
+		return fmt.Errorf("Redis health check failed: %w", err)
 	}
 	return nil
 }

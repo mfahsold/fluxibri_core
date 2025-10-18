@@ -325,13 +325,13 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
 	opts, err := config.RedisOptions()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get Redis options from config: %w", err)
 	}
 
 	// Use retry logic for robust startup - tolerates slight timing variations
 	rdb, err := redis.ConnectWithRetry(opts, 5)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to connect to Redis after retries: %w", err)
 	}
 
 	// Initialize backend selector
@@ -367,7 +367,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			logging.Logger.Sugar().Infof("✅ TLS credentials loaded successfully from environment")
 		} else {
 			logging.Logger.Sugar().Errorf("❌ Failed to load TLS credentials from environment: %v", err)
-			return nil, err
+			return nil, fmt.Errorf("failed to load TLS credentials from environment for retriever '%s': %w", retrieverAddr, err)
 		}
 	} else {
 		logging.Logger.Sugar().Infof("✅ Using credentials provided to NewServer() (from command-line flags)")
@@ -1403,7 +1403,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 				continue
 			}
 			if err := stream.Send(&pb.GenerateResponse{OutputText: token}); err != nil {
-				return err
+				return fmt.Errorf("failed to send token to stream for job '%s': %w", jobID, err)
 			}
 		case err := <-tokenErrCh:
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
@@ -1423,7 +1423,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 				OutputText: jobRes.Output,
 				Eos:        true,
 			}); err != nil {
-				return err
+				return fmt.Errorf("failed to send final result to stream for job '%s': %w", jobID, err)
 			}
 			return nil
 		case err := <-resultErrCh:
@@ -1778,7 +1778,7 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 			"duration_ms", retrieveDuration.Milliseconds(),
 			"error", err,
 		)
-		return storedDocs, nil, nil, err
+		return storedDocs, nil, nil, fmt.Errorf("warp retrieval failed after %dms: %w", retrieveDuration.Milliseconds(), err)
 	}
 	logging.Logger.Sugar().Infow("warp retrieval completed",
 		"duration_ms", retrieveDuration.Milliseconds(),
@@ -1813,7 +1813,7 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 				retryCancel()
 			}
 			if err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, fmt.Errorf("translated retrieval failed for query '%s' (translated to '%s'): %w", query, eng, err)
 			}
 			metrics.RetrieverTranslations.Inc()
 			docs = mergeDocuments(storedDocs, resp.GetResults(), topK)
@@ -2236,13 +2236,13 @@ func llamaServerRerank(ctx context.Context, baseURL, query string, docs []*pb.Do
 	payload, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/rerank", bytes.NewReader(payload))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create rerank HTTP request for URL '%s': %w", baseURL+"/v1/rerank", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to execute rerank HTTP request to '%s': %w", baseURL+"/v1/rerank", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -2255,7 +2255,7 @@ func llamaServerRerank(ctx context.Context, baseURL, query string, docs []*pb.Do
 		} `json:"results"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to decode rerank response from '%s': %w", baseURL+"/v1/rerank", err)
 	}
 	// Build new order: convert ranked indices (relative to texts) back to original doc indices
 	order := make([]int, 0, len(docs))
@@ -2629,7 +2629,7 @@ func embedAnswerForPanel(answer string, dim int) ([]float32, string, error) {
 	}
 	embedder, err := embedding.SelectEmbedder()
 	if err != nil {
-		return latent.SimpleTextEmbedding(answer, dim), "simple", err
+		return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to select embedder: %w", err)
 	}
 	if embedder != nil && embedder.Embed != nil {
 		vec64, embedErr := embedder.Embed(answer)
@@ -2643,7 +2643,7 @@ func embedAnswerForPanel(answer string, dim int) ([]float32, string, error) {
 				if projErr == nil && len(projected) == 1 && len(projected[0]) == dim {
 					converted = projected[0]
 				} else {
-					return latent.SimpleTextEmbedding(answer, dim), "simple", projErr
+					return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to project embedding from dim %d to %d: %w", len(converted), dim, projErr)
 				}
 			}
 			if len(converted) > dim {
@@ -2655,7 +2655,7 @@ func embedAnswerForPanel(answer string, dim int) ([]float32, string, error) {
 			}
 			return converted, "embedder", nil
 		}
-		return latent.SimpleTextEmbedding(answer, dim), "simple", embedErr
+		return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to embed answer text (length %d): %w", len(answer), embedErr)
 	}
 	return latent.SimpleTextEmbedding(answer, dim), "simple", nil
 }
@@ -3557,13 +3557,13 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	j.Queue = q
 	data, err := json.Marshal(j)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to marshal job '%s' for queue '%s': %w", j.JobID, q, err)
 	}
 	key := fmt.Sprintf("job:%s", j.JobID)
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := s.RDB.Set(ctx, key, data, 0).Err(); err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to store job '%s' in Redis key '%s': %w", j.JobID, key, err)
 	}
 	// Add to the appropriate stream for the selected queue
 	// Include full job data in stream so workers don't need separate fetch
@@ -3574,7 +3574,7 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 			"data":   string(data), // Add full job JSON payload
 		},
 	}).Err(); err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to add job '%s' to Redis stream '%s': %w", j.JobID, q, err)
 	}
 
 	nodeLabel := strings.TrimSpace(node)

@@ -35,7 +35,8 @@ type NodeEntry struct {
 	Models    []string
 	Backends  []string
 	WarmCache bool
-	LastSeen  int64 `yaml:"-"`
+	Zone      string // Availability zone (e.g., "zone-1", "us-east-1a")
+	LastSeen  int64  `yaml:"-"`
 }
 
 // YAML helper structure; entries may optionally carry a name
@@ -47,6 +48,7 @@ type nodeFileEntry struct {
 	Models    []string `yaml:"models,omitempty"`
 	Backends  []string `yaml:"backends,omitempty"`
 	WarmCache bool     `yaml:"warm_cache,omitempty"`
+	Zone      string   `yaml:"zone,omitempty"` // Availability zone
 }
 
 func cloneModels(src []string) []string {
@@ -181,6 +183,10 @@ func (r *NodeRegistry) load() {
 				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
+			zone := strings.TrimSpace(val.Zone)
+			if zone == "" {
+				zone = "default" // Backward compatibility for nodes without zone
+			}
 			temp[name] = &NodeEntry{
 				Name:      name,
 				IP:        val.IP,
@@ -189,6 +195,7 @@ func (r *NodeRegistry) load() {
 				Models:    cloneModels(val.Models),
 				Backends:  cloneBackends(val.Backends),
 				WarmCache: val.WarmCache,
+				Zone:      zone,
 			}
 		}
 	case yaml.SequenceNode:
@@ -210,6 +217,10 @@ func (r *NodeRegistry) load() {
 			if name == "" {
 				name = fmt.Sprintf("node-%d", i)
 			}
+			zone := strings.TrimSpace(val.Zone)
+			if zone == "" {
+				zone = "default" // Backward compatibility
+			}
 			temp[name] = &NodeEntry{
 				Name:      name,
 				IP:        val.IP,
@@ -218,6 +229,7 @@ func (r *NodeRegistry) load() {
 				Models:    cloneModels(val.Models),
 				Backends:  cloneBackends(val.Backends),
 				WarmCache: val.WarmCache,
+				Zone:      zone,
 			}
 		}
 	}
@@ -237,6 +249,7 @@ func (r *NodeRegistry) load() {
 			existing.Models = cloneModels(n.Models)
 			existing.Backends = cloneBackends(n.Backends)
 			existing.WarmCache = n.WarmCache
+			existing.Zone = n.Zone // Update zone on reload
 		} else {
 			r.nodes[name] = n
 		}
@@ -336,6 +349,10 @@ func (r *NodeRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 			return errors.New("duplicate MAC")
 		}
 	}
+	zone := strings.TrimSpace(opts.Zone)
+	if zone == "" {
+		zone = "default" // Backward compatibility for nodes without zone
+	}
 	entry := &NodeEntry{
 		Name:      name,
 		IP:        ip,
@@ -344,6 +361,7 @@ func (r *NodeRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 		Models:    cloneModels(opts.Models),
 		Backends:  cloneBackends(opts.Backends),
 		WarmCache: opts.WarmCache,
+		Zone:      zone,
 		LastSeen:  time.Now().UnixMilli(),
 	}
 	r.nodes[name] = entry

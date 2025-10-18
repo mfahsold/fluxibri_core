@@ -15,6 +15,7 @@ type NodeOptions struct {
 	Models    []string
 	WarmCache bool
 	Backends  []string
+	Zone      string // Availability zone for zone-aware routing (e.g., "zone-1", "us-east-1a")
 }
 
 // Registry defines the behaviour that both YAML- and Redis-backed registries

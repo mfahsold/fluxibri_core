@@ -28,6 +28,7 @@ type JobRequirements struct {
 	AllowedTiers     []string
 	RequireWarmCache bool
 	PreferredModels  []string
+	PreferZone       string // Preferred availability zone for zone-aware routing (e.g., "zone-1", "us-east-1a")
 }
 
 const heartbeatWindow = time.Minute

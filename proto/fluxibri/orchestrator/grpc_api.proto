@@ -182,6 +182,7 @@ message RegisterNodeRequest {
   repeated string models = 5;
   bool warm_cache = 6;
   repeated string backends = 7;
+  string zone = 8; // Availability zone for zone-aware routing (e.g., "zone-1", "us-east-1a")
 }
 
 message RegisterNodeReply {
