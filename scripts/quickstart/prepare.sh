@@ -9,6 +9,14 @@ source "$script_dir/common.sh"
 # shellcheck disable=SC1091
 source "$script_dir/viper_bridge.sh"
 
+# Guard for optional debug logging (common.sh may not have flux_log_debug)
+if ! command -v flux_log_debug >/dev/null 2>&1; then
+  flux_log_debug() {
+    # Silent debug logging when function not available
+    return 0
+  }
+fi
+
 force=0
 skip_checks=0
 skip_voice=${QUICKSTART_SKIP_VOICE:-0}
