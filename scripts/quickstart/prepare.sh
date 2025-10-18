@@ -152,6 +152,8 @@ flux_load_dotenv .env.local
 if [[ ! -f .env ]] && [[ -f .env.example ]]; then
   flux_log_info "Copying .env.example to .env"
   cp .env.example .env
+  # Reload .env after copying to ensure variables are available
+  flux_load_dotenv .env
 fi
 
 touch .env.local
