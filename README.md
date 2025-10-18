@@ -47,6 +47,39 @@ Fluxibri Core is built on cutting-edge research in AI inference optimization:
 - **Chain-of-Thought**: 30-50% reasoning improvement for complex problems
 - **Min-P Sampling**: 15-25% quality improvement over traditional Top-P/Top-K
 
+## System Requirements
+
+### Minimum Requirements
+- **Operating System**: Linux (Ubuntu 22.04+, Debian 12+), macOS 13+, or Windows 10+ (WSL2)
+- **Architecture**: x86_64 (AMD64) or ARM64 (aarch64)
+- **RAM**: 16GB minimum (32GB recommended for 7B+ models)
+- **Storage**: 50GB+ free space (models + Docker images + build artifacts)
+- **CPU**: 4+ cores with AVX2 support (for optimal performance)
+
+### Software Dependencies
+- **Go**: 1.21 or later (`go version`)
+- **Docker**: 20.10 or later with Docker Compose (`docker --version`)
+- **CMake**: 3.16 or later (`cmake --version`)
+- **Git**: 2.30 or later (`git --version`)
+- **Python**: 3.8+ (optional, for some ML tools)
+
+### Network Requirements
+- **Internet**: Required for model downloads (3-4GB initial, resumable)
+- **Hugging Face**: Valid API token for model access
+- **Docker Registry**: Access to pull base images
+
+### Hardware Acceleration (Optional)
+- **NVIDIA GPU**: CUDA 11.8+ with 8GB+ VRAM (for vLLM/SGLang backends)
+- **AMD GPU**: ROCm 5.7+ or Vulkan 1.3+ (for llama.cpp GPU acceleration)
+- **Qualcomm/Adreno**: OpenCL or Vulkan support (for mobile/embedded)
+
+### Development Setup
+For contributors and developers:
+- **RAM**: 32GB+ recommended
+- **Storage**: 100GB+ for multiple model variants
+- **CPU**: 8+ cores for parallel builds
+- **Network**: Fast internet for frequent rebuilds and testing
+
 ## Documentation System
 
 Fluxibri features comprehensive, research-backed documentation:
@@ -92,6 +125,20 @@ Fluxibri features comprehensive, research-backed documentation:
 - `pkg/workerbase` - Common worker infrastructure and lifecycle management
 
 ## Getting Started
+
+⚠️ **Storage Requirements**: Fluxibri downloads ~50GB of AI models during setup. Ensure you have sufficient disk space before starting.
+
+### Reusing Existing Models
+
+If you have models from a previous installation:
+
+```bash
+# Set MODEL_CACHE to your existing model directory
+echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
+
+# Skip downloads during setup
+./scripts/quickstart.sh --skip-models
+```
 
 ### Option 1: Automated Quickstart
 ```bash

@@ -490,6 +490,7 @@ build_skip_cli=0
 build_skip_llama=0
 build_skip_go_mod=0
 build_skip_whisper=0
+skip_models=0
 parallel_build=1
 prebuild_all=1
 
@@ -554,6 +555,8 @@ Usage: quickstart.sh [options]
   --skip-llama        Skip llama.cpp rebuild checks
   --skip-go-mod       Skip 'go mod tidy' during build
   --skip-whisper      Skip Whisper Mini setup (voice prerequisites)
+  --skip-models       Skip all model downloads (manual setup later)
+  --minimal-models    Download only minimal models for testing (default)
   --prepare-only      Run prepare phase and exit
   --build-only        Run build phase and exit
   --help              Show this help text
@@ -722,6 +725,12 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-whisper)
       build_skip_whisper=1
+      ;;
+    --skip-models)
+      skip_models=1
+      ;;
+    --minimal-models)
+      skip_models=0  # Download minimal models (default behavior)
       ;;
     --no-silero|--start-model-server|--webrtc|--k3s-prepare|--k3s-apply|--no-preflight|--energy-profile)
       flux_log_warn "Option '$1' is no longer handled by quickstart. Consult Script Atlas for updated workflows."
@@ -992,6 +1001,9 @@ if (( run_prepare )); then
     args+=(--with-install)
   else
     args+=(--no-install)
+  fi
+  if (( skip_models )); then
+    args+=(--skip-models)
   fi
   "$qs_dir/prepare.sh" "${args[@]}"
 fi

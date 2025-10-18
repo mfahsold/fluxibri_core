@@ -21,6 +21,7 @@ force=0
 skip_checks=0
 skip_voice=${QUICKSTART_SKIP_VOICE:-0}
 with_install=${QUICKSTART_WITH_INSTALL:-1}
+skip_models=0
 
 # Enhanced preflight checks - validate prerequisites before doing any work
 quickstart_preflight() {
@@ -93,7 +94,7 @@ quickstart_preflight() {
 
 usage() {
   cat <<'EOF'
-Usage: prepare.sh [--force] [--skip-checks] [--skip-voice] [--with-install] [--no-install]
+Usage: prepare.sh [--force] [--skip-checks] [--skip-voice] [--with-install] [--no-install] [--skip-models]
 
 Validates the local environment for Fluxibri and installs missing dependencies by default.
 EOF
@@ -115,6 +116,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-install)
       with_install=0
+      ;;
+    --skip-models)
+      skip_models=1
       ;;
     -h|--help)
       usage
@@ -887,7 +891,13 @@ if [[ ! -x ./fluxibri ]]; then
   flux_cmd=("${go_run_flux_cmd[@]}")
 fi
 
-maybe_download_models
+if (( skip_models == 0 )); then
+  maybe_download_models
+else
+  flux_log_info "Skipping model downloads (--skip-models specified)"
+  collect_model_requirements
+  report_model_gaps
+fi
 
 if (( skip_checks == 0 )); then
   if ! "${flux_cmd[@]}" check --strict -v; then

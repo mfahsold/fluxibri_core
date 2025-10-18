@@ -8,12 +8,14 @@ updated: 2025-10-17
 
 This guide walks you through setting up Fluxibri on a **new machine** after cloning the repository.
 
+⚠️ **Critical Requirements**: Fluxibri requires ~50GB storage for AI models and 16GB+ RAM. Ensure your system meets these requirements before starting.
+
 ## Prerequisites
 
 - **Operating System**: Linux (Ubuntu 22.04+, Debian 12+) or macOS 13+
 - **Architecture**: x86_64 or ARM64 (aarch64)
-- **RAM**: Minimum 8GB (16GB+ recommended for 7B models)
-- **Storage**: 20GB free space for models + Docker images
+- **RAM**: Minimum 16GB (32GB+ recommended for 7B models)
+- **Storage**: 50GB+ free space for models + Docker images
 - **Internet**: For model downloads (3-4GB total)
 
 ## Step 1: Install Dependencies
@@ -38,6 +40,21 @@ docker compose version
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
+```
+
+### Optional: Preserve Existing Models
+
+If you have existing models from a previous installation:
+
+```bash
+# 1. Locate your existing model directory
+ls -la ~/fluxibri-models/  # or wherever your models are stored
+
+# 2. After cloning, set MODEL_CACHE to point to existing models
+echo "MODEL_CACHE=/path/to/your/existing/models" >> .env.local
+
+# 3. Quickstart will detect and reuse existing models
+./scripts/quickstart.sh --skip-models  # Skip downloads, just validate
 ```
 
 ## Step 3: Configure Environment
