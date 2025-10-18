@@ -68,7 +68,8 @@ echo "📦 Installing headers to ${INCLUDE_DIR}..."
 sudo mkdir -p "${INCLUDE_DIR}"
 # Clean up any existing directory
 sudo rm -rf "${INCLUDE_DIR}/onnxruntime" || true
-sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/"
+sudo mkdir -p "${INCLUDE_DIR}/onnxruntime"
+sudo cp -rv "${EXTRACTED_DIR}"/include/* "${INCLUDE_DIR}/onnxruntime/"
 
 # Update library cache
 echo "🔄 Updating library cache..."
@@ -111,7 +112,7 @@ int main() {
 }
 EOF
 
-if gcc test_onnx_version.c -I"${INCLUDE_DIR}" -L"${LIB_DIR}" -lonnxruntime -o test_onnx_version 2>/dev/null; then
+if gcc test_onnx_version.c -I"${INCLUDE_DIR}/onnxruntime" -L"${LIB_DIR}" -lonnxruntime -o test_onnx_version 2>/dev/null; then
     LD_LIBRARY_PATH="${LIB_DIR}:${LD_LIBRARY_PATH:-}" ./test_onnx_version
     rm -f test_onnx_version test_onnx_version.c
 else
