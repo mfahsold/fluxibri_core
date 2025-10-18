@@ -10,6 +10,19 @@ updated: 2025-10-18
 
 ### Added
 
+- **Automatic llama.cpp Building in Quickstart** (2025-10-18, AUTO_LLAMA_BUILD)
+  - **Problem**: Fresh clone required manual llama.cpp building when libraries missing, breaking "fresh clone works" promise
+  - **Solution**: Added `auto_build_llama_if_needed()` function with automatic detection and building
+  - **Implementation**:
+    - **Detection**: Check for existence of critical libraries (libllama.a, libggml.a, libggml-cpu.a, libggml-base.a)
+    - **Auto-Build**: Call `setup_llama_cpp.sh --force` when libraries missing
+    - **Vulkan Support**: Full GPU acceleration with 100+ Vulkan shaders compiled automatically
+    - **Error Handling**: Proper bash function placement and `set -euo pipefail` compliance
+    - **Integration**: Seamless integration in `can_run_preflight_now()` and model normalization checks
+  - **User Experience**: `./scripts/quickstart.sh --prepare-only` now automatically builds missing dependencies
+  - **Fresh Clone Workflow**: Complete automation - clone, configure, and run without manual intervention
+  - **Success Output**: `✅ llama.cpp libraries built successfully` + `✅ Quickstart pipeline complete`
+
 - **Multi-Stream Buffer Accumulation (Cascade Continuity Fix)** (2025-10-18, CASCADE_STREAMING_FIX)
   - **Problem**: CLI token stream closed on tier escalation, losing micro tier tokens. User saw only final tier output.
   - **Root Cause**: `cmd/fluxibri/commands/ask.go` closed previous Redis stream subscription when new tier announced.
