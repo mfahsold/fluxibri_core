@@ -30,6 +30,7 @@ func NewAskCommand() *cobra.Command {
 	var askSession string
 	var askTopK int
 	var askShowDocs bool
+	var askShowSources bool
 	var askShowHistory bool
 	var askDisableHUD bool
 	var askRaw bool
@@ -246,6 +247,12 @@ func NewAskCommand() *cobra.Command {
 				}
 			}
 
+			// Display source citations if requested
+			if askShowSources && len(resp.GetRetrievedDocs()) > 0 {
+				citations := extractCitationsFromDocs(resp.GetRetrievedDocs())
+				displayCitations(citations)
+			}
+
 			if sessionUsed != "" {
 				if err := AppendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
 					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
@@ -265,6 +272,7 @@ func NewAskCommand() *cobra.Command {
 	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
+	askCmd.Flags().BoolVar(&askShowSources, "show-sources", false, "display web research citations and source URLs")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
 	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
@@ -585,4 +593,144 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		}
 	}()
 	return out
+}
+
+// Citation represents a formatted source citation
+type Citation struct {
+	URL      string
+	Title    string
+	Provider string
+	Type     string // "web" or "local"
+	Score    float64
+}
+
+// extractCitationsFromDocs parses document metadata to extract citation information
+func extractCitationsFromDocs(docs []*pb.Document) []Citation {
+	if len(docs) == 0 {
+		return nil
+	}
+
+	var citations []Citation
+	seen := make(map[string]bool) // Deduplicate by URL
+
+	for _, doc := range docs {
+		metadata := doc.GetMetadata()
+		if metadata == "" {
+			continue
+		}
+
+		// Parse JSON metadata
+		var meta map[string]any
+		if err := json.Unmarshal([]byte(metadata), &meta); err != nil {
+			continue
+		}
+
+		citation := Citation{Type: "local"} // Default type
+		hasData := false
+
+		// Extract URL
+		if url, ok := meta["url"].(string); ok && url != "" {
+			if seen[url] {
+				continue // Skip duplicates
+			}
+			citation.URL = url
+			seen[url] = true
+			hasData = true
+		} else if url, ok := meta["citation_url"].(string); ok && url != "" {
+			if seen[url] {
+				continue
+			}
+			citation.URL = url
+			seen[url] = true
+			hasData = true
+		}
+
+		// Extract title
+		if title, ok := meta["title"].(string); ok && title != "" {
+			citation.Title = title
+			hasData = true
+		} else if title, ok := meta["citation_title"].(string); ok && title != "" {
+			citation.Title = title
+			hasData = true
+		}
+
+		// Extract provider
+		if provider, ok := meta["provider"].(string); ok && provider != "" {
+			citation.Provider = provider
+			citation.Type = "web" // If provider exists, it's from web research
+			hasData = true
+		}
+
+		// Extract score
+		if score, ok := meta["score"].(float64); ok {
+			citation.Score = score
+		}
+
+		// Only add if we found meaningful data
+		if hasData {
+			citations = append(citations, citation)
+		}
+	}
+
+	return citations
+}
+
+// displayCitations prints formatted citations to stderr
+func displayCitations(citations []Citation) {
+	if len(citations) == 0 {
+		return
+	}
+
+	fmt.Fprintf(os.Stderr, "\n📚 Sources:\n")
+
+	// Separate web and local sources
+	var webSources, localSources []Citation
+	for _, cit := range citations {
+		if cit.Type == "web" {
+			webSources = append(webSources, cit)
+		} else {
+			localSources = append(localSources, cit)
+		}
+	}
+
+	// Display web research sources first
+	if len(webSources) > 0 {
+		fmt.Fprintf(os.Stderr, "\n🌐 Web Research:\n")
+		for i, cit := range webSources {
+			fmt.Fprintf(os.Stderr, "   [%d] ", i+1)
+			if cit.Title != "" {
+				fmt.Fprintf(os.Stderr, "%s\n", cit.Title)
+			} else {
+				fmt.Fprintf(os.Stderr, "Web Source\n")
+			}
+			if cit.URL != "" {
+				fmt.Fprintf(os.Stderr, "       🔗 %s\n", cit.URL)
+			}
+			if cit.Provider != "" {
+				fmt.Fprintf(os.Stderr, "       📡 Provider: %s", cit.Provider)
+				if cit.Score > 0 {
+					fmt.Fprintf(os.Stderr, " (score: %.2f)", cit.Score)
+				}
+				fmt.Fprintf(os.Stderr, "\n")
+			}
+		}
+	}
+
+	// Display local context sources
+	if len(localSources) > 0 {
+		fmt.Fprintf(os.Stderr, "\n📖 Local Context:\n")
+		for i, cit := range localSources {
+			fmt.Fprintf(os.Stderr, "   [%d] ", i+1)
+			if cit.Title != "" {
+				fmt.Fprintf(os.Stderr, "%s\n", cit.Title)
+			} else {
+				fmt.Fprintf(os.Stderr, "Local Document\n")
+			}
+			if cit.URL != "" {
+				fmt.Fprintf(os.Stderr, "       📄 %s\n", cit.URL)
+			}
+		}
+	}
+
+	fmt.Fprintf(os.Stderr, "\n")
 }
