@@ -296,7 +296,7 @@ func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*e
 		if embedder, ok := backend.(embedding.Embedder); ok {
 			vec, err := embedder.Embed(req.Text)
 			if err != nil {
-				return nil, status.Errorf(codes.Internal, "embedding failed: %v", err)
+				return nil, status.Errorf(codes.Internal, "embedding failed: %w", err)
 			}
 			f32vec := make([]float32, len(vec))
 			for i, v := range vec {
@@ -317,7 +317,7 @@ func (s *Service) Encode(ctx context.Context, req *embeddingpb.EmbedRequest) (*e
 
 	vec, err := embedder.Embed(req.Text)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "embedding failed: %v", err)
+		return nil, status.Errorf(codes.Internal, "embedding failed: %w", err)
 	}
 	f32vec := make([]float32, len(vec))
 	for i, v := range vec {

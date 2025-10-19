@@ -1288,7 +1288,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 
 	var jobRes jobResult
 	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
-		return nil, status.Errorf(codes.Internal, "%s: %v", errMsgUnmarshalJob, err)
+		return nil, status.Errorf(codes.Internal, "%s: %w", errMsgUnmarshalJob, err)
 	}
 
 	return &pb.GenerateResponse{
@@ -1453,7 +1453,7 @@ func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb
 		Stream: s.QueueVoice,
 		Values: map[string]any{"data": payload},
 	}).Err(); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to enqueue voice job: %v", err)
+		return nil, status.Errorf(codes.Internal, "failed to enqueue voice job: %w", err)
 	}
 
 	result, err := s.awaitJobResult(ctx, jobID)
