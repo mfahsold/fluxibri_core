@@ -153,6 +153,23 @@ config management:
 - `STREAM_FLUSH_INTERVAL_MS` / `STREAM_FLUSH_CHARS` — tune streaming flush cadence.
 - OpenMP defaults — the worker exports `OMP_NUM_THREADS`, plus `OMP_PROC_BIND=close` and `OMP_PLACES=cores` to reduce thread migration on SMP/NUMA.
 
+#### Event-Based Timeout System (NEW)
+
+Fluxibri implements an event-based timeout system that accommodates ARM64 cold starts (69s TTFT) while maintaining P95 <15s latency:
+
+- `INACTIVITY_TIMEOUT_SIMPLE_SEC` — Inactivity timeout for simple queries (default: 210s). Job is killed if no progress (tokens/status) for this duration.
+- `INACTIVITY_TIMEOUT_MEDIUM_SEC` — Inactivity timeout for medium queries (default: 300s).
+- `INACTIVITY_TIMEOUT_COMPLEX_SEC` — Inactivity timeout for complex queries (default: 420s).
+- `ABSOLUTE_TIMEOUT_SIMPLE_SEC` — Absolute timeout for simple queries (default: 300s). Safety net for runaway jobs.
+- `ABSOLUTE_TIMEOUT_MEDIUM_SEC` — Absolute timeout for medium queries (default: 600s).
+- `ABSOLUTE_TIMEOUT_COMPLEX_SEC` — Absolute timeout for complex queries (default: 900s).
+
+**Architecture**: Two-tier timeout system replaces rigid deadline-based timeouts:
+1. **Inactivity Timeout**: Sliding window that resets on each token/status event (accommodates slow TTFT)
+2. **Absolute Timeout**: Safety net for runaway jobs (max total duration)
+
+**ARM64 Optimization**: 210s inactivity timeout allows for 69s TTFT on ARM64 CPU while maintaining performance on warm cache (9.4s avg).
+
 ### Reranker configuration
 
 *A focused glide lets the hummingbird choose the right bloom first.* The reranking stage shortlists search hits before the orchestrator spends tokens explaining them.

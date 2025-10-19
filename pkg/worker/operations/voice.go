@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/spf13/viper"
 )
 
 // VoiceOperations implements WorkerOperations for voice processing tasks.
@@ -98,7 +99,7 @@ func (v *VoiceOperations) handleSpeechToText(ctx context.Context, job Job, start
 	audioData := job.GetPayloadString("audio_data")
 	language := job.GetPayloadString("language")
 	if language == "" {
-		language = "en" // default
+		language = viper.GetString("VOICE_DEFAULT_LANGUAGE") // From Viper (default: "en" - WRK-CF-004)
 	}
 
 	// Placeholder implementation
@@ -134,11 +135,11 @@ func (v *VoiceOperations) handleTextToSpeech(ctx context.Context, job Job, start
 	text := job.GetPayloadString("text")
 	voice := job.GetPayloadString("voice")
 	if voice == "" {
-		voice = "default" // default voice
+		voice = viper.GetString("VOICE_DEFAULT_VOICE") // From Viper (default: "default" - WRK-CF-004)
 	}
 	language := job.GetPayloadString("language")
 	if language == "" {
-		language = "en" // default
+		language = viper.GetString("VOICE_DEFAULT_LANGUAGE") // From Viper (default: "en" - WRK-CF-004)
 	}
 
 	// Placeholder implementation
@@ -178,7 +179,7 @@ func (v *VoiceOperations) handleVoiceActivityDetection(ctx context.Context, job 
 	audioData := job.GetPayloadString("audio_data")
 	threshold := job.GetPayloadFloat32("threshold")
 	if threshold <= 0 {
-		threshold = 0.5 // default threshold
+		threshold = float32(viper.GetFloat64("VOICE_VAD_THRESHOLD")) // From Viper (default: 0.5 - WRK-CF-004)
 	}
 
 	// Placeholder implementation - simulate VAD

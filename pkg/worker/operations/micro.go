@@ -41,8 +41,8 @@ type MicroOperations struct {
 // NewMicroOperations creates a new micro operations handler.
 func NewMicroOperations() *MicroOperations {
 	return &MicroOperations{
-		latentSize: 32,  // default
-		vectorDim:  256, // default
+		latentSize: viper.GetInt("LATENT_MODEL_SIZE"),       // From Viper (default: 32)
+		vectorDim:  viper.GetInt("LATENT_MODEL_VECTOR_DIM"), // From Viper (default: 256)
 	}
 }
 
@@ -50,14 +50,14 @@ func NewMicroOperations() *MicroOperations {
 func (m *MicroOperations) Setup(ctx context.Context, cfg WorkerConfig) error {
 	m.config = cfg
 
-	// Connect to latent reasoner service
+	// Connect to latent reasoner service (from Viper config with defaults from init.go - WRK-CF-004)
 	latentHost := viper.GetString("LATENT_REASONER_HOST")
 	if latentHost == "" {
-		latentHost = "localhost"
+		latentHost = "localhost" // This should not happen, but safety fallback
 	}
 	latentPort := viper.GetString("LATENT_REASONER_PORT")
 	if latentPort == "" {
-		latentPort = "5001"
+		latentPort = "5001" // This should not happen, but safety fallback
 	}
 
 	latentTarget := latentHost + ":" + latentPort

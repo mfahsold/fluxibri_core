@@ -46,6 +46,7 @@ Fluxibri Core is built on cutting-edge research in AI inference optimization:
 - **Query Classification**: Research-backed task detection with 15-25% quality improvement
 - **Chain-of-Thought**: 30-50% reasoning improvement for complex problems
 - **Min-P Sampling**: 15-25% quality improvement over traditional Top-P/Top-K
+- **Event-Based Timeout System**: Sliding window timeout accommodates ARM64 cold starts (69s TTFT) while maintaining P95 <15s latency
 
 ## System Requirements
 

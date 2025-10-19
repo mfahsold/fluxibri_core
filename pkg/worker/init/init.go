@@ -86,6 +86,15 @@ func LoadConfig(tier string) WorkerConfig {
 	viper.SetDefault("WORKER_HEALTH_PORT_BIG", 8081)
 	viper.SetDefault("WORKER_HEALTH_PORT_PICO", 8084)
 
+	// Latent reasoner and micro operations defaults (extracted from hardcoded values - WRK-CF-004)
+	viper.SetDefault("LATENT_REASONER_HOST", "localhost")
+	viper.SetDefault("LATENT_REASONER_PORT", "5001")
+	viper.SetDefault("LATENT_MODEL_SIZE", 32)          // micro.go hardcoded default
+	viper.SetDefault("LATENT_MODEL_VECTOR_DIM", 256)   // micro.go hardcoded default
+	viper.SetDefault("VOICE_DEFAULT_LANGUAGE", "en")   // voice.go hardcoded default
+	viper.SetDefault("VOICE_DEFAULT_VOICE", "default") // voice.go hardcoded default
+	viper.SetDefault("VOICE_VAD_THRESHOLD", 0.5)       // voice.go hardcoded default
+
 	// Map tier to standard environment variables (backward compatible, but via Viper)
 	switch tier {
 	case "micro":
