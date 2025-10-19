@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/spf13/viper"
+
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
@@ -168,14 +170,10 @@ func (s *StandardOperations) Shutdown(ctx context.Context) error {
 
 // Helper methods
 
-// getModelPath retrieves the model path from configuration.
+// getModelPath retrieves the model path from configuration using Viper.
 func (s *StandardOperations) getModelPath() string {
-	// This would typically use the workerinit.GetModelPath function
-	// but for now we'll implement a simple version
 	if s.config.ModelEnv != "" {
-		// In a real implementation, this would check environment variables
-		// For now, return a placeholder
-		return "/models/default"
+		return viper.GetString(s.config.ModelEnv)
 	}
-	return ""
+	return viper.GetString("SMALL_MODEL_PATH")
 }

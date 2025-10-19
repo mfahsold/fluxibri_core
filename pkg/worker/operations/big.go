@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/spf13/viper"
+
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
@@ -172,14 +174,10 @@ func (b *BigOperations) Shutdown(ctx context.Context) error {
 
 // Helper methods
 
-// getModelPath retrieves the model path from configuration.
+// getModelPath retrieves the model path from configuration using Viper.
 func (b *BigOperations) getModelPath() string {
-	// This would typically use the workerinit.GetModelPath function
-	// but for now we'll implement a simple version
 	if b.config.ModelEnv != "" {
-		// In a real implementation, this would check environment variables
-		// For now, return a placeholder
-		return "/models/large"
+		return viper.GetString(b.config.ModelEnv)
 	}
-	return ""
+	return viper.GetString("BIG_MODEL_PATH")
 }
