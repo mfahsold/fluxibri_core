@@ -285,6 +285,30 @@ func SetupDefaultEnv(t *testing.T) {
 	SetDocumentPaths(t, "", "")
 }
 
+// RedisAddrFromEnv builds Redis address from environment variables.
+//
+// Returns the Redis connection address constructed from REDIS_HOST and REDIS_PORT
+// environment variables. Provides fallback defaults for local development.
+//
+// Returns:
+//   - addr: Redis address in "host:port" format (default: "localhost:6379")
+//
+// Example:
+//
+//	addr := RedisAddrFromEnv()
+//	client := redis.NewClient(&redis.Options{Addr: addr})
+func RedisAddrFromEnv() string {
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	port := os.Getenv("REDIS_PORT")
+	if port == "" {
+		port = "6379"
+	}
+	return fmt.Sprintf("%s:%s", host, port)
+}
+
 // AssertEnvCleared verifies that environment variables are properly cleaned up.
 //
 // Useful for testing that functions properly restore environment state.

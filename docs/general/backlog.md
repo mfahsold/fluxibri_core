@@ -4,7 +4,26 @@ summary: Collection of pending documentation tasks and ideas.
 updated: 2025-10-19
 ---
 
-### 1. TUI Stack Management
+### 1. CLI/TUI User Experience (P0) 🎯 **ACTIVE**
+- [ ] **UX-01** (P0) — ✅ **DESIGNED** — Implement Session-First CLI Design for `./fluxibri ask` command. Exit: Auto-session mode as default, conversational output, clean UX per PRD "Minimal Loveable Product" requirements.
+  - **Status**: ✅ DESIGNED (2025-10-19) - Session-first UX specification complete
+  - **Philosophy**: "Sessions should just work" - auto-generate session IDs, reuse context automatically
+  - **Default Behavior**: `./fluxibri ask "question"` → auto-session created, follow-ups automatically use context
+  - **Opt-out**: `--no-session` flag for stateless queries
+  - **Named Sessions**: `--session physics-chat` for multiple parallel conversations
+  - **Interactive Mode**: `./fluxibri ask --interactive` for continuous chat
+  - **UX Targets**: PRD >8/10 usability score, <5 min first-query time
+  - **Implementation Plan**:
+    1. Add auto-session ID generation (format: `auto-{short-uuid}`)
+    2. Store last session ID in `~/.config/fluxibri/last_session`
+    3. Clean minimal output (no `[ask]`/`[HUD]` prefixes)
+    4. Session info at end: `💬 Session: auto-1a2b3c4d (2 turns)`
+    5. Add flags: `--no-session`, `--new-session`, `--interactive`
+    6. Verbose mode behind `--verbose` flag
+  - **Reference**: PRD Section 1 "Core RAG Functionality", User Personas, Success Metrics
+  - **Next**: Begin implementation in `cmd/fluxibri/commands/ask.go`
+
+### 1.5 TUI Stack Management
 - [ ] **TUI-01** (P0) — Implement `pkg/stack.Controller` interface (start/stop/restart/status, StackMode enum, StartOptions/ServiceStatus structs). Exit: controller compiles, unit tests + docs ready.
 - [ ] **TUI-02** (P0) — Docker Compose backend (`pkg/stack/compose.go`) with status parsing, log streaming, profile/env injection. Exit: start/stop/status verified against local compose stack.
 - [ ] **TUI-05** (P0) — Stack control wizard (`tui_stack_control.go`) with progress UI, mode/profile selection, error handling. Exit: start/stop/restart flows usable end-to-end.

@@ -47,7 +47,7 @@ func TestSmokeKeepaliveTimeout(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	t.Setenv("GRPC_KEEPALIVE_TIME_SEC", "1")
 	t.Setenv("GRPC_KEEPALIVE_TIMEOUT_SEC", "1")
-	redisAddr := net.JoinHostPort(os.Getenv("REDIS_HOST"), os.Getenv("REDIS_PORT"))
+	redisAddr := testutils.RedisAddrFromEnv()
 
 	t.Setenv("NO_DOTENV", "1")
 	config.Load()

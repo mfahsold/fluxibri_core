@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -24,6 +25,50 @@ import (
 	"golang.org/x/term"
 	"google.golang.org/grpc/metadata"
 )
+
+// getLastSessionFile returns the path to the last_session file in ~/.config/fluxibri/
+func getLastSessionFile() (string, error) {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("get home directory: %w", err)
+	}
+	configDir := filepath.Join(homeDir, ".config", "fluxibri")
+	if err := os.MkdirAll(configDir, 0755); err != nil {
+		return "", fmt.Errorf("create config directory: %w", err)
+	}
+	return filepath.Join(configDir, "last_session"), nil
+}
+
+// loadLastSession reads the last used session ID from disk
+func loadLastSession() (string, error) {
+	sessionFile, err := getLastSessionFile()
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(sessionFile)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil // No previous session
+		}
+		return "", fmt.Errorf("read last session: %w", err)
+	}
+	return strings.TrimSpace(string(data)), nil
+}
+
+// saveLastSession writes the current session ID to disk
+func saveLastSession(sessionID string) error {
+	sessionFile, err := getLastSessionFile()
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(sessionFile, []byte(sessionID), 0644)
+}
+
+// generateAutoSessionID creates a new auto-session ID with format "auto-{short-uuid}"
+func generateAutoSessionID() string {
+	shortUUID := uuid.NewString()[:8] // Use first 8 chars of UUID
+	return fmt.Sprintf("auto-%s", shortUUID)
+}
 
 // NewAskCommand creates the ask command
 func NewAskCommand() *cobra.Command {

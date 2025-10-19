@@ -40,11 +40,15 @@ These features constitute the **Minimal Loveable Product**—the smallest featur
 - [x] **Worker Tiers:** Small workers (7B-13B models), micro workers (1B-3B), voice workers (Whisper STT)
 - [ ] **Basic Reranking:** Overlap-based reranking for top-K retrieval results (RRF/ONNX optional)
 - [x] **Redis Backbone:** Job queue, KV cache, session state via Redis Stack
+- [ ] **Session-First CLI UX:** `./fluxibri ask` with auto-session mode as default, conversational output, follow-up questions without flags
 
 **Exit Criteria:**
 - User can index 1000 documents (PDF/TXT), query with natural language, receive grounded answer with citations in <10s
 - System handles 10 concurrent requests without degradation
 - Context window utilization >70% (minimal padding waste)
+- CLI provides clean conversational output (no debug noise in default mode)
+- Follow-up questions work automatically without session flags (auto-session mode)
+- User Experience Score >8/10 on usability surveys
 
 #### 2. TUI Stack Management (Phase 2F)
 - [ ] **Start/Stop/Restart:** Control Docker Compose stack from TUI menu (keyboard shortcuts: 1/S, 2/D, 3/R)
