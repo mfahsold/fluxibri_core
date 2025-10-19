@@ -2,21 +2,57 @@
 
 This directory contains archived documentation that has been moved here because it's outdated or no longer needed.
 
-## Recent Archival Actions (2025-10-07)
+## Recent Archival Actions
 
-### Status Reports with Future Dates
+### 2025-10-19: PV Concept Paper Consolidation & Script Consolidation Phase 2 Completion
+
+#### Community PV Project Consolidation
+**Archived Files:**
+- `docs/archive/community_pv_duplicates/Fluxibri_PV_Concept_Paper.md` (89KB original German paper)
+- `docs/archive/community_pv_duplicates/Fluxibri_PV_Concept_Paper_EN.md` (90KB English translation)
+- `docs/archive/community_pv_duplicates/pv_concept_fluxibri_new.md` (56KB alternative format)
+
+**Archived Binaries (5MB saved):**
+- `docs/archive/community_pv_binaries/Fluxibri_PV_Concept_Paper_Update.odt` (4.5MB)
+- `docs/archive/community_pv_binaries/Fluxibri_PV_Concept_Paper_Update.pdf` (521KB)
+
+**Reason:** Multiple overlapping versions of the same concept paper were consolidated into the single, modern comprehensive version: `docs/business/community_pv/Fluxibri_PV_Concept_Paper_Update.md`
+
+**Stub Files Retained:**
+- `docs/business/community_pv/Economics.md`
+- `docs/business/community_pv/Integration.md`
+- `docs/business/community_pv/Regulations.md`
+
+**Retention Reason:** These are clearly marked placeholders for future development (313-322 bytes each) and serve as valid planning documentation.
+
+#### Script Consolidation Phase 2: Complete Implementation
+**Completed Tasks:**
+- ✅ Archive obsolete backup file (`scripts/quickstart.sh.bak`)
+- ✅ Archive redundant script (`build_linter.sh` → `scripts/build_linter_robust.sh`)
+- ✅ Remove root-level wrapper scripts (5 wrappers eliminated)
+- ✅ Update documentation references throughout codebase
+- ✅ Consolidate duplicate dev_check functionality
+- ✅ Test that functionality remains after removal
+- ✅ Final verification - ensure no broken references remain
+- ✅ **Consolidate outdated guides (community_pv project completed)**
+
+**Documentation:** `docs/archive/community_pv_concept_docs.md` tracks the consolidation details.
+
+### 2025-10-07: Previous Archival Actions
+
+#### Status Reports with Future Dates
 - `status_archives_2025/developer_log_2026-10-09.md` (future date - clearly placeholder content)
 - `status_archives_2025/developer_log_2026-12-27.md` (future date - clearly placeholder content)
 - `status_archives_2025/developer_log_2027-01-20.md` (future date - clearly placeholder content)
 
 **Reason for archiving:** These contain dates from 2026-2027, indicating they were placeholders or example files, not actual work logs.
 
-### Completed Phase 3 Implementation Notes
+#### Completed Phase 3 Implementation Notes
 - `phase3_implementation/Phase_3_3_and_3_4_Implementation_Notes.md` (detailed implementation notes for completed Phase 3)
 
 **Reason for archiving:** Phase 3 modularization was completed successfully, with current documentation available in `docs/optimization/Phase_3_Complete_Summary.md`.
 
-### Outdated Scripts
+#### Outdated Scripts
 - `outdated_scripts/update_llama.sh` (old wrapper script)
 - `outdated_scripts/start_local_stack.sh` (deprecated local stack starter)
 

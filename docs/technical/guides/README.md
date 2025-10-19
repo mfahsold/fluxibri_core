@@ -8,6 +8,8 @@ updated: 2025-10-12
 
 *A nimble hummingbird points to the right perch first.*
 
+**Note: Ongoing consolidation - outdated guides regularly archived to `docs/archive/outdated_guides/`**
+
 This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Run `fluxibri model env`, then `fluxibri build`, and finally `fluxibri up` to launch the services. The command chain verifies tools via `fluxibri check --strict` and prints each step when you add `-v`. The script `scripts/build_everything.sh` remains available for special cases. The main README now details the workflow in the **First time setup**, **Rebuild after code changes** and **Start without rebuilding** sections. Run `fluxibri up` on subsequent runs to reuse the images.
 
 Key beginner documents:
@@ -37,7 +39,7 @@ Key beginner documents:
 -Handy CLI commands:
 
 - `./fluxibri install --yes` – install prerequisites
-- `scripts/check_prereqs.sh` – validate `llama.cpp` and Redis Stack
+- `scripts/checks/check_prereqs.sh` – validate `llama.cpp` and Redis Stack
 - `./fluxibri logs [--plain]` – follow service output (TUI by default, stdout with `--plain`)
 - `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 

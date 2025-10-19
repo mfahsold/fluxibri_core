@@ -36,6 +36,8 @@ type WorkerConfigTemplate struct {
 	EnableLatentOps bool
 }
 
+var configRegistry = make(map[string]*WorkerConfigTemplate)
+
 // GetConfig retrieves the configuration template for the specified tier.
 func GetConfig(tier string) (*WorkerConfigTemplate, error) {
 	template, exists := configRegistry[tier]

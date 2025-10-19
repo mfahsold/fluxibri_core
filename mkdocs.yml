@@ -49,6 +49,7 @@ nav:
           - Development:
                 - CLI Quickstart: technical/guides/CLI_Quickstart.md
                 - Setup Options: technical/guides/Setup_Options.md
+                - Script Atlas: technical/guides/Script_Atlas.md
                 - Model Download: technical/guides/Model_Download.md
                 - Environment Variables: technical/guides/Environment.md
                 - Common Commands: technical/guides/CommonCommands.md

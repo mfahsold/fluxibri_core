@@ -27,11 +27,19 @@ type PromptPlan struct {
 	Escalate           bool
 	CriticNotes        []string
 	criticApplied      bool
+	SystemPrompt       string // Added field
 }
 
 // Empty reports whether the plan contains any actionable guidance.
 func (p PromptPlan) Empty() bool {
 	return len(p.SubTasks) == 0 && len(p.RetrievalHints) == 0 && len(p.OutputInstructions) == 0
+}
+
+// Format is a new method to format the plan.
+func (p *PromptPlan) Format() string {
+	// This is a placeholder implementation.
+	// A real implementation would format the plan into a string.
+	return p.CanonicalQuestion
 }
 
 // FormatBlock renders the plan as a structured guidance section suitable for

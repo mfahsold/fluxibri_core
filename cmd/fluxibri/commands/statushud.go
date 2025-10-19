@@ -229,34 +229,32 @@ func (h *StatusHUD) HandleEvent(ev *statusEvent) bool {
 
 	case "CLAIMED":
 		worker := stringField(ev.Fields["worker"])
-		if worker == "" {
-			return false
+		if worker != "" {
+			wp := h.ensureWorker(worker)
+			wp.queue = stringField(ev.Fields["queue"])
+			wp.state = "CLAIMED"
+			h.printLine()
 		}
-		wp := h.ensureWorker(worker)
-		wp.queue = stringField(ev.Fields["queue"])
-		wp.state = "CLAIMED"
-		h.printLine()
 		return true
 	case "PROGRESS":
 		worker := stringField(ev.Fields["worker"])
-		if worker == "" {
-			return false
+		if worker != "" {
+			wp := h.ensureWorker(worker)
+			wp.state = "PROGRESS"
+			if tokens, ok := intField(ev.Fields["tokens"]); ok {
+				wp.tokens = tokens
+			}
+			if rate, ok := floatField(ev.Fields["rate_tps"]); ok {
+				wp.rate = rate
+			}
+			if elapsed, ok := durationField(ev.Fields["elapsed_ms"]); ok {
+				wp.elapsed = elapsed
+			}
+			if q := stringField(ev.Fields["queue"]); q != "" {
+				wp.queue = q
+			}
+			h.printLine()
 		}
-		wp := h.ensureWorker(worker)
-		wp.state = "PROGRESS"
-		if tokens, ok := intField(ev.Fields["tokens"]); ok {
-			wp.tokens = tokens
-		}
-		if rate, ok := floatField(ev.Fields["rate_tps"]); ok {
-			wp.rate = rate
-		}
-		if elapsed, ok := durationField(ev.Fields["elapsed_ms"]); ok {
-			wp.elapsed = elapsed
-		}
-		if q := stringField(ev.Fields["queue"]); q != "" {
-			wp.queue = q
-		}
-		h.printLine()
 		return true
 	case "ESCALATED":
 		reason := stringField(ev.Fields["reason"])

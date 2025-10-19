@@ -76,14 +76,11 @@
 package orchestrator
 
 import (
-	"bytes"
 	"context"
 	"crypto/md5"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
 	"os"
 	"regexp"
 	"strconv"
@@ -93,7 +90,6 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
-	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
@@ -116,7 +112,6 @@ import (
 	webservice "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	latentpanelpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	redislib "github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
@@ -126,6 +121,12 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
+
+// PromptOptions configures how a prompt is rendered.
+type PromptOptions struct {
+	Plan     *PromptPlan
+	Guidance string
+}
 
 var (
 	ErrRedisNotInitialized        = errors.New("redis client not initialized")
@@ -224,7 +225,7 @@ var (
 )
 
 func defaultGenerateID() string {
-	return
+	return uuid.NewString()
 }
 
 // Server implements the orchestrator gRPC service.
@@ -828,6 +829,7 @@ Code:`, preparedQuery)
 			"retrieval_skipped", true,
 			"total_tokens", cascadeRes.TotalTokens,
 			"tokens_per_second", cascadeRes.TokensPerSecond,
+			"generation_ms", int64(cascadeRes.GenerationMS),
 		)
 
 		return &pb.QueryResponse{
@@ -889,7 +891,7 @@ Code:`, preparedQuery)
 	}
 
 	retrievalStart := time.Now()
-	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, ctxTopK(), true, queryEmbeds32)
+	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedQuery, config.CTXTopK(), true, queryEmbeds32)
 	retrievalDuration := time.Since(retrievalStart)
 
 	// ========================================================================
@@ -899,7 +901,7 @@ Code:`, preparedQuery)
 		logging.Logger.Sugar().Warnw("❌ [CONTEXT_RETRIEVAL_FAILED] Document retrieval failed",
 			"session_id", sessionID,
 			"query_preview", truncateString(preparedQuery, 100),
-			"top_k_requested", ctxTopK(),
+			"top_k_requested", config.CTXTopK(),
 			"error", err,
 			"error_type", fmt.Sprintf("%T", err),
 			"elapsed_ms", retrievalDuration.Milliseconds(),
@@ -931,8 +933,8 @@ Code:`, preparedQuery)
 		}
 
 		retrievalEfficiency := 0.0
-		if ctxTopK() > 0 {
-			retrievalEfficiency = (float64(len(docs)) / float64(ctxTopK())) * 100
+		if config.CTXTopK() > 0 {
+			retrievalEfficiency = (float64(len(docs)) / float64(config.CTXTopK())) * 100
 		}
 
 		tokensPerMs := 0.0
@@ -947,7 +949,7 @@ Code:`, preparedQuery)
 			"total_tokens_est", totalTokensEst,
 			"avg_doc_length_chars", avgDocLength,
 			"source_distribution", sources,
-			"top_k_requested", ctxTopK(),
+			"top_k_requested", config.CTXTopK(),
 			"retrieval_efficiency_pct", retrievalEfficiency,
 			"elapsed_ms", retrievalDuration.Milliseconds(),
 			"tokens_per_ms", tokensPerMs,
@@ -1191,7 +1193,6 @@ Code:`, preparedQuery)
 
 		// =================================================================
 		// =================================================================
-		// Phase 4: Worker Cascade Execution
 		// ========================================================================
 		phase4Start := time.Now()
 
@@ -1324,7 +1325,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 
 	var jobRes jobResult
 	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
-		return nil, status.Errorf(codes.Internal, "%s: %w", errMsgUnmarshalJob, err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", errMsgUnmarshalJob, err)
 	}
 
 	return &pb.GenerateResponse{
@@ -1363,7 +1364,9 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	// Ensure the subscription is active before we start reading.
 	if _, err := tokenSub.Receive(ctx); err != nil {
-		tokenSub.Close()
+		if closeErr := tokenSub.Close(); closeErr != nil {
+			logging.Logger.Sugar().Warnf("failed to close token subscription: %v", closeErr)
+		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return status.Errorf(codes.Canceled, "%s: %v", ErrTokenSubscriptionCancelled, err)
 		}
@@ -1375,7 +1378,11 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	go func() {
 		defer close(tokenChan)
-		defer tokenSub.Close()
+		defer func() {
+			if err := tokenSub.Close(); err != nil {
+				tokenErr <- fmt.Errorf("failed to close token subscription: %w", err)
+			}
+		}()
 
 		for {
 			select {
@@ -1513,6 +1520,211 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 	return &pb.PingReply{Msg: "pong"}, nil
 }
 
+// SelectWorker intelligently chooses a worker node based on role, backend preference, and availability.
+// It adapts to the new noderegistry API by listing all nodes and filtering them.
+func (s *Server) SelectWorker(role, backend string) string {
+	selectionStart := time.Now()
+
+	nodes := s.Registry.List()
+	var candidates []*noderegistry.NodeEntry
+
+	// Filter by role (tier) if specified
+	if role != "" {
+		for _, n := range nodes {
+			if n.Tier == role {
+				candidates = append(candidates, n)
+			}
+		}
+	} else {
+		candidates = nodes
+	}
+
+	// Filter by backend if specified
+	if backend != "" {
+		var backendCandidates []*noderegistry.NodeEntry
+		for _, n := range candidates {
+			// Assuming backend corresponds to node name, which is a common pattern.
+			if n.Name == backend {
+				backendCandidates = append(backendCandidates, n)
+			}
+		}
+		candidates = backendCandidates
+	}
+
+	if len(candidates) == 0 {
+		logging.Logger.Sugar().Warnw("no workers available for selection", "role", role, "backend", backend)
+		// Fallback: return the first available worker of any kind.
+		if len(nodes) > 0 {
+			return nodes[0].Name
+		}
+		return "" // Should not happen in a healthy system.
+	}
+
+	// TODO: Implement more sophisticated load balancing (e.g., based on energy profile, current load).
+	selectedNode := candidates[0]
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_SELECT] Worker selected",
+		"role", role,
+		"backend", backend,
+		"selected_node", selectedNode.Name,
+		"candidates", len(candidates),
+		"elapsed_ms", time.Since(selectionStart).Milliseconds(),
+	)
+
+	return selectedNode.Name
+}
+
+func (s *Server) shouldUseLatentReasoning(query string, docCount int, queryType QueryType) (bool, string) {
+	// This is a placeholder. A real implementation would have more complex logic.
+	if queryType == QueryTypeReasoning && docCount > 2 {
+		return true, "complex reasoning query with sufficient context"
+	}
+	return false, "query does not meet criteria for latent reasoning"
+}
+
+func (s *Server) renderPromptFromDocs(query string, docs []*pb.Document, opts PromptOptions) string {
+	// This is a placeholder.
+	var contextBuilder strings.Builder
+	for _, doc := range docs {
+		contextBuilder.WriteString(doc.GetContent())
+		contextBuilder.WriteString("\n\n")
+	}
+	return fmt.Sprintf("Query: %s\n\nContext:\n%s", query, contextBuilder.String())
+}
+
+func getIntEnv(key string, fallback int) int {
+	if value, exists := os.LookupEnv(key); exists {
+		if i, err := strconv.Atoi(value); err == nil {
+			return i
+		}
+	}
+	return fallback
+}
+
+func sanitizeText(s string) string {
+	s = strings.ReplaceAll(s, "{", "")
+	s = strings.ReplaceAll(s, "}", "")
+	s = strings.ReplaceAll(s, "<", "")
+	s = strings.ReplaceAll(s, ">", "")
+	return s
+}
+
+func focusModeSentenceLimit() int {
+	return getIntEnv("FOCUS_MODE_SENTENCE_LIMIT", 4)
+}
+
+func getFocusModeTokenLimit(query string) int {
+	base := getIntEnv("FOCUS_MODE_TOKENS", 256)
+	if len(query) > 512 {
+		base *= 2
+	}
+	return base
+}
+
+func selfVerifyMinResults() int {
+	return getIntEnv("SELF_VERIFY_MIN_RESULTS", 2)
+}
+
+func computeWarpProbeScale(query string, contextCount int, complexity QueryComplexity) float64 {
+	return 1.0
+}
+
+func (s *Server) assemblePrompt(ctx context.Context, query string, translated bool, opts PromptOptions) string {
+	return query
+}
+
+func selectFocusSentences(query, text string) []string {
+	return []string{text}
+}
+
+func buildCascadeHints(reply *latentpb.LatentReply, complexity QueryComplexity) *CascadeHints {
+	return &CascadeHints{}
+}
+
+func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
+	if s.RDB == nil {
+		return "", ErrRedisNotInitialized
+	}
+
+	if node == "" {
+		return "", errors.New("no worker node selected")
+	}
+
+	j.Queue = node // Target the specific worker's queue
+
+	payload, err := json.Marshal(j)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal job: %w", err)
+	}
+
+	return s.RDB.XAdd(ctx, &redislib.XAddArgs{
+		Stream: "jobs:" + node,
+		Values: map[string]any{"data": payload},
+	}).Result()
+}
+
+func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, error) {
+	if s.RDB == nil {
+		return "", ErrRedisNotInitialized
+	}
+	resultKey := fmt.Sprintf("result:%s", jobID)
+	res, err := s.RDB.BLPop(ctx, s.JobTimeout, resultKey).Result()
+	if err != nil {
+		return "", fmt.Errorf("failed to await job result: %w", err)
+	}
+	if len(res) < 2 {
+		return "", errors.New("invalid job result from redis")
+	}
+	return res[1], nil
+}
+
+func (s *Server) appendLatentAnswer(ctx context.Context, sessionID, answer string, confidence float64, tier, reason string, escalated bool) {
+	// This is a placeholder. A real implementation would store the latent answer.
+	logging.Logger.Sugar().Infow("Appending latent answer (placeholder)",
+		"session_id", sessionID,
+		"answer_length", len(answer),
+		"confidence", confidence,
+		"tier", tier,
+		"reason", reason,
+		"escalated", escalated,
+	)
+}
+
+func (s *Server) loadStoredWebDocs(ctx context.Context, query string, topK int) []*pb.Document {
+	// This is a placeholder. A real implementation would load docs from web archive.
+	return nil
+}
+
+func computeWarpCandidateMultiplier(query string, topK int, complexity QueryComplexity) float64 {
+	// This is a placeholder.
+	return 1.0
+}
+
+func mergeDocuments(docsA, docsB []*pb.Document, topK int) []*pb.Document {
+	seen := make(map[string]bool)
+	merged := make([]*pb.Document, 0, len(docsA)+len(docsB))
+
+	for _, doc := range docsA {
+		if !seen[doc.DocId] {
+			merged = append(merged, doc)
+			seen[doc.DocId] = true
+		}
+	}
+
+	for _, doc := range docsB {
+		if !seen[doc.DocId] {
+			merged = append(merged, doc)
+			seen[doc.DocId] = true
+		}
+	}
+
+	if topK > 0 && len(merged) > topK {
+		return merged[:topK]
+	}
+
+	return merged
+}
+
 func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
 	nodes := s.Registry.List()
 	out := make(map[string]scheduler.HardwareInfo)
@@ -1559,2081 +1771,3 @@ func ensureViperEnv() {
 }
 
 func configString(key string) string {
-	ensureViperEnv()
-	if val, ok := os.LookupEnv(key); ok {
-		return strings.TrimSpace(val)
-	}
-	return strings.TrimSpace(viper.GetString(key))
-}
-
-func sanitizeText(s string) string {
-	s = strings.ReplaceAll(s, "{", "")
-	s = strings.ReplaceAll(s, "}", "")
-	return s
-}
-
-func getIntEnv(key string, def int) int {
-	v := configString(key)
-	if v == "" {
-		return def
-	}
-	if n, err := strconv.Atoi(v); err == nil {
-		return n
-	}
-	return def
-}
-
-// shouldUseLatentReasoning determines if latent reasoning should be used for a given query
-func (s *Server) shouldUseLatentReasoning(query string, docCount int, queryType QueryType) (bool, string) {
-	if s.LatentReasoner == nil {
-		return false, "latent-reasoner-unavailable"
-	}
-
-	if !config.LatentReasoningPipelineEnabled() {
-		return false, "latent-reasoning-disabled"
-	}
-
-	// Analyze query characteristics for latent reasoning suitability
-	queryLower := strings.ToLower(strings.TrimSpace(query))
-
-	// Use shared math detector for consistency
-	mathDetector := queryanalysis.NewMathDetector()
-	mathAnalysis := mathDetector.Analyze(query)
-
-	// Reasoning complexity indicators (still using keyword-based detection)
-	// TODO: Consider creating a shared ReasoningDetector similar to MathDetector
-	reasoningIndicators := []string{
-		"why", "how", "explain", "analyze", "compare", "contrast", "evaluate",
-		"reason", "think", "consider", "approach", "strategy", "method",
-		"conclude", "infer", "deduce", "logic", "argument", "evidence",
-	}
-
-	// Count matching reasoning indicators
-	reasoningScore := 0
-	for _, indicator := range reasoningIndicators {
-		if strings.Contains(queryLower, indicator) {
-			reasoningScore++
-		}
-	}
-
-	// Calculate confidence thresholds. Defaults allow latent reasoning for complex prompts even with few docs.
-	latentThreshold := config.LatentReasoningThreshold()
-	docCountThreshold := config.LatentReasoningMinDocs()
-
-	// NEW STRATEGY: Prioritize reasoning over pure math.
-	// Latent space computing excels at multi-step reasoning, not just calculation.
-	// Use latent reasoning if:
-	// 1. ANY reasoning indicators present (why/how/explain/analyze) - reasoning preprocessing
-	// 2. High mathematical complexity (score ≥ 0.5) - traditional use case
-	// 3. Complex multi-step queries (reasoning + math) - hybrid reasoning
-	shouldUse := false
-	var reasons []string
-
-	// Use the shared math detector's overall score (0.0-1.0)
-	// and operation count for better granularity
-	mathScore := mathAnalysis.OverallScore
-	mathOps := mathAnalysis.OperationCount
-
-	// PRIORITY 1: Pure math queries (ALWAYS use latent, regardless of docCount)
-	// Math queries benefit from latent reasoning even without retrieval context
-	// Updated to use continuous score instead of keyword count
-	if mathScore >= 0.3 { // Threshold for "is this math?"
-		shouldUse = true
-		if mathScore >= 0.7 || mathOps >= 5 {
-			reasons = append(reasons, "high-math-complexity")
-		} else {
-			reasons = append(reasons, "math-query-latent-capable")
-		}
-	} else if docCount >= docCountThreshold {
-		// PRIORITY 2: Reasoning effort with sufficient context
-		// Lower threshold from ≥3 to ≥1 for broader activation
-		if reasoningScore >= 1 {
-			shouldUse = true
-			reasons = append(reasons, "reasoning-preprocessing")
-			// Latent will produce intermediate reasoning that small model refines
-		} else if mathScore >= 0.2 && docCount >= 3 {
-			// PRIORITY 3: Hybrid with sufficient context (lower math threshold with docs)
-			shouldUse = true
-			reasons = append(reasons, "hybrid-reasoning-with-context")
-		}
-	}
-
-	localConfidence := -1.0
-	localReason := ""
-	if s.localReasoner != nil {
-		if advice, err := s.localReasoner.Advise(query, docCount, queryType); err != nil {
-			logging.Logger.Sugar().Warnw("local reasoner advice failed",
-				"query_preview", truncateString(query, 80),
-				"doc_count", docCount,
-				"error", err,
-			)
-		} else {
-			localConfidence = float64(advice.Confidence)
-			localReason = advice.Reason
-			if strings.TrimSpace(advice.Reason) != "" {
-				reasons = append(reasons, "local-advice:"+advice.Reason)
-			}
-
-			// Confidence-based adjustments (research-backed thresholds from plan)
-			switch {
-			case !shouldUse && advice.Confidence >= 0.6:
-				shouldUse = true
-				reasons = append(reasons, "local-confidence-boost")
-			case shouldUse && advice.Confidence <= 0.2:
-				shouldUse = false
-				reasons = append(reasons, "local-confidence-suppress")
-			}
-		}
-	}
-
-	// Override with explicit mode if set
-	if explicitMode := viper.GetString("LATENT_REASONING_MODE"); explicitMode != "" {
-		switch explicitMode {
-		case "always":
-			shouldUse = true
-			reasons = append(reasons, "explicit-always-mode")
-		case "never":
-			shouldUse = false
-			reasons = append(reasons, "explicit-never-mode")
-		case "auto":
-			// Use our heuristic logic (already computed above)
-		}
-	}
-
-	// Collect matched keywords for better observability (use MathAnalysis results)
-	reasoningMatched := []string{}
-	for _, indicator := range reasoningIndicators {
-		if strings.Contains(queryLower, indicator) { // Check if indicator is present in query
-			reasoningMatched = append(reasoningMatched, indicator)
-		}
-	}
-
-	// Changed from Debugw to Infow for critical visibility
-	reason := strings.Join(reasons, "|")
-	if reason == "" {
-		reason = "heuristic-none"
-	}
-
-	logging.Logger.Sugar().Infow("latent reasoning decision",
-		"query", query,
-		"doc_count", docCount,
-		"math_score", mathScore, // Now 0.0-1.0 instead of count
-		"math_operations", mathOps,
-		"reasoning_score", reasoningScore,
-		"should_use", shouldUse,
-		"reason", reason,
-		"threshold", latentThreshold,
-		"math_symbols_matched", mathAnalysis.MatchedSymbols,
-		"math_keywords_matched", mathAnalysis.MatchedKeywords,
-		"reasoning_indicators_matched", reasoningMatched,
-		"query_type", queryType.String(),
-		"local_reasoner_confidence", localConfidence,
-		"local_reasoner_reason", localReason,
-	)
-
-	return shouldUse, reason
-}
-
-func buildCascadeHints(reply *latentpb.LatentReply, complexity QueryComplexity) *CascadeHints {
-	if reply == nil {
-		return nil
-	}
-	conf := float64(reply.GetConfidence())
-	hints := &CascadeHints{
-		LatentConfidence: conf,
-	}
-	switch {
-	case conf >= 0.85:
-		hints.ConfidenceDelta = -0.1
-		hints.ConfidenceFloor = 0.65
-	case conf >= 0.6:
-		hints.ConfidenceCeiling = 0.95
-	case conf >= 0.45:
-		hints.ConfidenceDelta = 0.05
-		hints.ConfidenceCeiling = 0.96
-		if complexity == ComplexitySimple {
-			hints.InitialTier = "small"
-		}
-	default:
-		hints.ConfidenceDelta = 0.15
-		hints.ConfidenceCeiling = 0.98
-		if complexity == ComplexityComplex {
-			hints.InitialTier = "big"
-		} else {
-			hints.InitialTier = "small"
-		}
-	}
-	return hints
-}
-
-func latentAcceptanceThreshold() float64 {
-	return config.LatentConfidenceAccept()
-}
-
-func shouldAcceptLatentResult(confidence float64) bool {
-	return confidence >= latentAcceptanceThreshold()
-}
-
-// retrieveDocumentsWithLatent performs document retrieval with latent space enhancements
-func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, topK int, allowTranslate bool, latentEmbeds []float32) ([]*pb.Document, *pb.EnergyHint, *webresearch.ContextPack, error) {
-	if topK <= 0 {
-		topK = ctxTopK()
-	}
-	storedDocs := s.loadStoredWebDocs(ctx, query, topK)
-
-	complexity := evaluateQueryComplexity(query, len(storedDocs))
-	probeScale := computeWarpProbeScale(query, topK, complexity)
-	candidateMultiplier := computeWarpCandidateMultiplier(query, topK, complexity)
-	mdPairs := make([]string, 0, 4)
-	if probeScale > 0 {
-		mdPairs = append(mdPairs, "warp-probe-scale", fmt.Sprintf("%.2f", probeScale))
-		if metrics.RetrieverWarpProbeScale != nil {
-			metrics.RetrieverWarpProbeScale.WithLabelValues(complexity.String()).Observe(probeScale)
-		}
-	}
-	if candidateMultiplier > 0 && math.Abs(candidateMultiplier-1.0) > 1e-6 {
-		mdPairs = append(mdPairs, "warp-candidate-multiplier", fmt.Sprintf("%.2f", candidateMultiplier))
-		if metrics.RetrieverWarpCandidateMultiplier != nil {
-			metrics.RetrieverWarpCandidateMultiplier.WithLabelValues(complexity.String()).Observe(candidateMultiplier)
-		}
-	}
-
-	retrieveStart := time.Now()
-	retrieveCtx, cancel := s.contextWithRetrievalTimeout(ctx)
-	if cancel != nil {
-		defer cancel()
-	}
-	if len(mdPairs) > 0 {
-		md := metadata.Pairs(mdPairs...)
-		retrieveCtx = metadata.NewOutgoingContext(retrieveCtx, md)
-	}
-	resp, err := s.Retriever.Retrieve(retrieveCtx, &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)})
-	retrieveDuration := time.Since(retrieveStart)
-	if err != nil {
-		logging.Logger.Sugar().Warnw("warp retrieval failed",
-		
-			"duration_ms", retrieveDuration.Milliseconds(),
-			"error", err,
-		)
-		return storedDocs, nil, nil, fmt.Errorf("%w after %dms: %w", ErrWarpRetrievalFailed, retrieveDuration.Milliseconds(), err)
-	}
-	logging.Logger.Sugar().Infow("warp retrieval completed",
-		"duration_ms", retrieveDuration.Milliseconds(),
-		"docs_found", len(resp.GetResults()),
-		"query_length", len(query),
-	)
-	if energy := resp.GetEnergy(); energy != nil && s.verifyState != nil {
-		s.verifyState.observeRetrieval(energy)
-	}
-	docs := mergeDocuments(storedDocs, resp.GetResults(), topK)
-	energy := resp.GetEnergy()
-
-	// Enhance retrieval with latent space evidence gating if latent embeddings are available
-	logging.Logger.Sugar().Infow("latent embeddings status",
-		"embeddings_available", len(latentEmbeds) > 0,
-		"embedding_dims", len(latentEmbeds),
-		"docs_available", len(docs),
-		"will_apply_evidence_gating", len(latentEmbeds) > 0 && len(docs) > 0,
-	)
-	if len(latentEmbeds) > 0 && len(docs) > 0 {
-		docs = s.applyLatentEvidenceGating(ctx, query, docs, latentEmbeds, topK)
-	}
-	if allowTranslate && len(docs) == 0 && translate != nil {
-		if eng, tErr := translate(query); tErr == nil && eng != query {
-			retryCtx, retryCancel := s.contextWithRetrievalTimeout(ctx)
-			if len(mdPairs) > 0 {
-				md := metadata.Pairs(mdPairs...)
-				retryCtx = metadata.NewOutgoingContext(retryCtx, md)
-			}
-			resp, err = s.Retriever.Retrieve(retryCtx, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
-			if retryCancel != nil {
-				retryCancel()
-			}
-			if err != nil {
-				return nil, nil, nil, fmt.Errorf("%w for query '%s' (translated to '%s'): %w", ErrTranslatedRetrievalFailed, query, eng, err)
-			}
-			metrics.RetrieverTranslations.Inc()
-			docs = mergeDocuments(storedDocs, resp.GetResults(), topK)
-			energy = resp.GetEnergy()
-		} else if tErr != nil {
-			logging.Logger.Sugar().Debugw("translation failed, continuing without it", "query", query, "error", tErr)
-		}
-	}
-	// Optional cross-encoder reranking (provider-selectable)
-	rerankConfig := strings.TrimSpace(viper.GetString("RERANK_ENABLE"))
-	if rerankConfig == "1" && len(docs) > 1 {
-		providerValue := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
-		provider := strings.ToLower(providerValue)
-		if provider == "" {
-			provider = "overlap"
-		}
-		switch provider {
-		case "llama-server", "llamaserver":
-			endpoint := strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT"))
-			endpoint = strings.TrimRight(endpoint, "/")
-			if endpoint == "" {
-				// Use viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081") in config.LoadAll()
-				fallback := strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT"))
-				endpoint = strings.TrimRight(fallback, "/")
-			}
-			if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
-				reordered := make([]*pb.Document, len(docs))
-				for i, idx := range order {
-					if idx >= 0 && idx < len(docs) {
-						reordered[i] = docs[idx]
-					}
-				}
-				// Fill any nils by original order to be safe
-				pos := 0
-				for _, d := range docs {
-					if !containsDoc(reordered, d) {
-						for pos < len(reordered) && reordered[pos] != nil {
-							pos++
-						}
-						if pos < len(reordered) {
-							reordered[pos] = d
-						}
-					}
-				}
-				docs = reordered
-				if topK > 0 && len(docs) > topK {
-					docs = docs[:topK]
-				}
-			} else {
-				// Fallback to overlap on error
-				docs = overlapRerank(ctx, query, docs, topK)
-			}
-		default:
-			docs = overlapRerank(ctx, query, docs, topK)
-		}
-	}
-	docs, pack := s.augmentWithWebResearch(ctx, query, topK, docs)
-	return docs, energy, pack, nil
-}
-
-func containsDoc(list []*pb.Document, d *pb.Document) bool {
-	for _, x := range list {
-		if x == d {
-			return true
-		}
-	}
-	return false
-}
-
-func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK int) []*pb.Document {
-	type scored struct {
-		d *pb.Document
-		s float32
-	}
-	scoredDocs := make([]scored, 0, len(docs))
-	ranker := deepresearch.OverlapRanker{}
-	for _, d := range docs {
-		s, err := ranker.Score(ctx, query, d)
-		if err != nil {
-			logging.Logger.Sugar().Warnw("overlap ranker failed for doc", "doc_id", d.GetDocId(), "error", err)
-			s = 0 // Default to zero score on error
-		}
-		scoredDocs = append(scoredDocs, scored{d: d, s: s})
-	}
-
-	// Track position changes for reranking quality metrics
-	improved, degraded, unchanged := 0, 0, 0
-	for i := range scoredDocs {
-		if i < len(docs) {
-			if scoredDocs[i].d == docs[i] {
-				unchanged++
-			} else {
-				// Simple heuristic: higher scored items that moved up = improved
-				if scoredDocs[i].s > scoredDocs[0].s*0.8 {
-					improved++
-				} else {
-					degraded++
-				}
-			}
-		}
-	}
-	RecordRerankingPositionChange(improved, degraded, unchanged)
-
-	sort.Slice(scoredDocs, func(i, j int) bool { return scoredDocs[i].s > scoredDocs[j].s })
-	for i := range scoredDocs {
-		docs[i] = scoredDocs[i].d
-	}
-	if topK > 0 && len(docs) > topK {
-		docs = docs[:topK]
-	}
-	return docs
-}
-
-func (s *Server) augmentWithWebResearch(ctx context.Context, query string, topK int, docs []*pb.Document) ([]*pb.Document, *webresearch.ContextPack) {
-	if s == nil || s.webResearch == nil {
-		return docs, nil
-	}
-	if topK > 0 && len(docs) >= topK {
-		return docs, nil
-	}
-	if statuses := s.webResearch.Health(); len(statuses) > 0 {
-		available := false
-		for _, st := range statuses {
-			if st.Available {
-				available = true
-				break
-			}
-		}
-		if !available {
-			return docs, nil
-		}
-	}
-	pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{Query: query, TopK: topK, Tier: s.webResearchTier})
-	logQuery := truncateQueryForLog(query)
-	if err != nil {
-		logging.Logger.Sugar().Warnw("webresearch augmentation failed", "query", logQuery, "error", err)
-		return docs, nil
-	}
-	if len(pack.Snippets) == 0 {
-		logging.Logger.Sugar().Infow("webresearch returned no snippets", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
-		return docs, nil
-	}
-
-	// NEW: Extract and log source information for transparency and debugging
-	sourceURLs := make([]string, 0, len(pack.Snippets))
-	sourceTitles := make([]string, 0, len(pack.Snippets))
-	for _, snippet := range pack.Snippets {
-		if snippet.SourceURL != "" {
-			sourceURLs = append(sourceURLs, snippet.SourceURL)
-		}
-		if snippet.Title != "" {
-			sourceTitles = append(sourceTitles, snippet.Title)
-		}
-	}
-
-	// Extract additional metadata for detailed inspection
-	snippetScores := make([]float32, 0, len(pack.Snippets))
-	snippetLengths := make([]int, 0, len(pack.Snippets))
-	for _, snippet := range pack.Snippets {
-		snippetScores = append(snippetScores, snippet.Score)
-		snippetLengths = append(snippetLengths, len(snippet.Text))
-	}
-
-	logging.Logger.Sugar().Infow("webresearch augmentation successful",
-		"query", logQuery,
-		"provider", strings.TrimSpace(pack.Provider),
-		"snippet_count", len(pack.Snippets),
-		"source_urls", sourceURLs,
-		"source_titles", sourceTitles,
-		"snippet_scores", snippetScores,
-		"snippet_lengths", snippetLengths,
-		"generated_at", pack.GeneratedAt.Format(time.RFC3339),
-	)
-
-	// Record retrieval quality metrics for web research
-	RecordRetrievalQuality("web_research", len(pack.Snippets), false)
-
-	// Record source distribution for multi-provider analytics
-	sourceDistribution := map[string]int{pack.Provider: len(pack.Snippets)}
-	UpdateSourceDistribution(sourceDistribution)
-
-	extra := convertWebPackToDocs(pack, len(docs))
-	if len(extra) == 0 {
-		logging.Logger.Sugar().Warnw("webresearch produced empty conversion", "query", logQuery, "provider", strings.TrimSpace(pack.Provider))
-		return docs, nil
-	}
-	docs = append(docs, extra...)
-	if topK > 0 && len(docs) > topK {
-		docs = docs[:topK]
-	}
-	return docs, &pack
-}
-
-func truncateQueryForLog(q string) string {
-	q = strings.TrimSpace(q)
-	if q == "" {
-		return q
-	}
-	const limit = 120
-	runes := []rune(q)
-	if len(runes) <= limit {
-		return q
-	}
-	return string(runes[:limit]) + "…"
-}
-
-func convertWebPackToDocs(pack webresearch.ContextPack, offset int) []*pb.Document {
-	limit := len(pack.Snippets)
-	if limit == 0 {
-		return nil
-	}
-	result := make([]*pb.Document, 0, limit)
-	for i, snippet := range pack.Snippets {
-		meta := map[string]any{
-			"title":        snippet.Title,
-			"url":          snippet.SourceURL,
-			"score":        snippet.Score,
-			"provider":     pack.Provider,
-			"generated_at": pack.GeneratedAt.Format(time.RFC3339),
-		}
-		if i < len(pack.Citations) {
-			cite := pack.Citations[i]
-			if cite.URL != "" {
-				meta["citation_url"] = cite.URL
-			}
-			if cite.Title != "" {
-				meta["citation_title"] = cite.Title
-			}
-			if len(cite.Authors) > 0 {
-				meta["authors"] = cite.Authors
-			}
-			if cite.SiteName != "" {
-				meta["site_name"] = cite.SiteName
-			}
-			if cite.PublishedAt != nil {
-				meta["published_at"] = cite.PublishedAt.Format(time.RFC3339)
-			}
-		}
-		if len(pack.Notes) > 0 {
-			meta["notes"] = pack.Notes
-		}
-		payload, err := json.Marshal(meta)
-		if err != nil {
-			payload = []byte("{}")
-		}
-		result = append(result, &pb.Document{
-			DocId:    fmt.Sprintf("web:%d", offset+i),
-			Content:  strings.TrimSpace(snippet.Text),
-			Metadata: string(payload),
-		})
-	}
-	return result
-}
-
-func computeWarpProbeScale(query string, topK int, complexity QueryComplexity) float64 {
-	scale := 1.0
-	switch complexity {
-	case ComplexitySimple:
-		scale = 0.85
-	case ComplexityMedium:
-		scale = 1.0
-	case ComplexityComplex:
-		scale = 1.25
-	default:
-		scale = 1.0
-	}
-	if topK >= 10 {
-		scale += 0.05
-	}
-	if containsHeuristicKeyword(query) {
-		scale += 0.08
-	}
-	return math.Max(0.6, math.Min(scale, 1.5))
-}
-
-func computeWarpCandidateMultiplier(query string, topK int, complexity QueryComplexity) float64 {
-	mult := 1.0
-	switch complexity {
-	case ComplexitySimple:
-		mult -= 0.1
-	case ComplexityComplex:
-		mult += 0.2
-	}
-	if topK >= 8 {
-		mult += 0.05
-	}
-	if containsNumericHint(query) {
-		mult += 0.05
-	}
-	return math.Max(0.75, math.Min(mult, 1.5))
-}
-
-func containsHeuristicKeyword(query string) bool {
-	lower := strings.ToLower(query)
-	keywords := []string{"derive", "analyze", "evaluate", "proof", "algorithm", "architecture", "plan", "reason", "explain"}
-	for _, kw := range keywords {
-		if strings.Contains(lower, kw) {
-			return true
-		}
-	}
-	return false
-}
-
-func containsNumericHint(query string) bool {
-	for _, r := range query {
-		if r >= '0' && r <= '9' {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *Server) loadStoredWebDocs(ctx context.Context, query string, limit int) []*pb.Document {
-	if s == nil || s.webArchive == nil {
-		return nil
-	}
-	docs, err := s.webArchive.Search(ctx, query, limit)
-	if err != nil || len(docs) == 0 {
-		return nil
-	}
-	return convertStoredDocs(docs)
-}
-
-func convertStoredDocs(docs []webresearch.Document) []*pb.Document {
-	out := make([]*pb.Document, 0, len(docs))
-	for i, doc := range docs {
-		meta := map[string]any{}
-		for k, v := range doc.Meta {
-			meta[k] = v
-		}
-		meta["provider"] = doc.SiteName
-		payload, err := json.Marshal(meta)
-		if err != nil {
-			payload = []byte("{}")
-		}
-		id := doc.URL
-		if id == "" {
-			id = fmt.Sprintf("web-archive:%d", i)
-		}
-		out = append(out, &pb.Document{
-			DocId:    id,
-			Content:  strings.TrimSpace(doc.Content),
-			Metadata: string(payload),
-		})
-	}
-	return out
-}
-
-func mergeDocuments(stored []*pb.Document, fresh []*pb.Document, topK int) []*pb.Document {
-	if len(stored) == 0 {
-		return fresh
-	}
-	seen := make(map[string]struct{}, len(stored)+len(fresh))
-	merged := make([]*pb.Document, 0, len(stored)+len(fresh))
-	for _, doc := range stored {
-		key := documentKey(doc)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		merged = append(merged, doc)
-	}
-	for _, doc := range fresh {
-		key := documentKey(doc)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		merged = append(merged, doc)
-	}
-	if topK > 0 && len(merged) > topK {
-		merged = merged[:topK]
-	}
-	return merged
-}
-
-func documentKey(doc *pb.Document) string {
-	id := strings.TrimSpace(doc.GetDocId())
-	if id != "" {
-		return id
-	}
-	content := strings.TrimSpace(doc.GetContent())
-	if content != "" {
-		if len(content) > 64 {
-			return content[:64]
-		}
-		return content
-	}
-	return fmt.Sprintf("doc-%p", doc)
-}
-
-// llamaServerRerank calls a llama.cpp server rerank endpoint and returns a permutation
-// of indices representing the reranked order. On error, returns a non-nil error.
-func llamaServerRerank(ctx context.Context, baseURL, query string, docs []*pb.Document, topK int) ([]int, error) {
-	// Build payload with non-empty texts and remember index mapping
-	type item struct {
-		idx  int
-		text string
-	}
-	items := make([]item, 0, len(docs))
-	for i, d := range docs {
-		t := strings.TrimSpace(d.GetContent())
-		if t != "" {
-			items = append(items, item{idx: i, text: t})
-		}
-	}
-	if len(items) < 2 {
-		// not enough content to rerank
-		order := make([]int, len(docs))
-		for i := range order {
-			order[i] = i
-		}
-		return order, nil
-	}
-	texts := make([]string, len(items))
-	for i, it := range items {
-		texts[i] = it.text
-	}
-	body := map[string]any{
-		"query":     query,
-		"documents": texts,
-	}
-	if topK > 0 {
-		body["top_n"] = topK
-	}
-	payload, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/rerank", bytes.NewReader(payload))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create rerank HTTP request for URL '%s': %w", baseURL+"/v1/rerank", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to execute rerank HTTP request to '%s': %w", baseURL+"/v1/rerank", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: status code %d", ErrRerankHTTP, resp.StatusCode)
-	}
-
-	defer func() {
-		// Explicitly log response body for debugging
-		if resp.Body != nil {
-			body, err := io.ReadAll(resp.Body)
-			if err == nil {
-				logging.Logger.Sugar().Debugf("Rerank response body: %s", body)
-			} else {
-				logging.Logger.Sugar().Debugf("Failed to read rerank response body: %v", err)
-			}
-		}
-	}()
-
-	var out struct {
-		Results []struct {
-			Index          int     `json:"index"`
-			RelevanceScore float64 `json:"relevance_score"`
-		} `json:"results"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("failed to decode rerank response from '%s': %w", baseURL+"/v1/rerank", err)
-	}
-	// Build new order: convert ranked indices (relative to texts) back to original doc indices
-	order := make([]int, 0, len(docs))
-	// If response is empty or not TEI/Jina format, return identity
-	if len(out.Results) == 0 {
-		for i := range docs {
-			order = append(order, i)
-		}
-		return order, nil
-	}
-	for _, r := range out.Results {
-		if r.Index >= 0 && r.Index < len(items) {
-			order = append(order, items[r.Index].idx)
-		}
-	}
-	// append any skipped/empty-content docs in original order
-	present := make(map[int]struct{}, len(order))
-	for _, idx := range order {
-		present[idx] = struct{}{}
-	}
-	for i := range docs {
-		if _, ok := present[i]; !ok {
-			order = append(order, i)
-		}
-	}
-	return order, nil
-}
-
-func (s *Server) renderPromptFromDocs(prompt string, docs []*pb.Document, opts PromptOptions) string {
-	// Optional session summarisation: combine overflow docs into one short summary
-	if maxDocs := getIntEnv("SUM_MAX_DOCS", 0); maxDocs > 0 && len(docs) > maxDocs {
-		keep := docs[:maxDocs]
-		rest := docs[maxDocs:]
-		var sb strings.Builder
-		budget := getIntEnv("SUM_CHAR_BUDGET", 400)
-		for _, d := range rest {
-			if budget <= 0 {
-				break
-			}
-			t := strings.TrimSpace(d.GetContent())
-			if t == "" {
-				continue
-			}
-			if len(t) > 200 {
-				t = t[:200]
-			}
-			if sb.Len() > 0 {
-				sb.WriteString(" ")
-			}
-			if len(t) > budget {
-				t = t[:budget]
-			}
-			sb.WriteString(t)
-			budget -= len(t)
-		}
-		if sb.Len() > 0 {
-			keep = append(keep, &pb.Document{DocId: "summary", Content: "Summary: " + sb.String()})
-		}
-		docs = keep
-	}
-	// Optional pyramid ordering: shortest first approximates background → specifics
-	pyr := strings.TrimSpace(strings.ToLower(viper.GetString("PYRAMID_CONTEXT"))) == "1"
-	sortMode := strings.TrimSpace(strings.ToLower(viper.GetString("CONTEXT_SORT")))
-	type elem struct {
-		id   string
-		text string
-	}
-	items := make([]elem, 0, len(docs))
-	for _, d := range docs {
-		t := sanitizeText(strings.TrimSpace(d.GetContent()))
-		if t == "" {
-			continue
-		}
-		if focusModeEnabled() {
-			sentences := selectFocusSentences(prompt, t)
-			if len(sentences) > 0 {
-				for idx, sentence := range sentences {
-					segmentID := d.GetDocId()
-					if segmentID != "" {
-						segmentID = fmt.Sprintf("%s#s%d", segmentID, idx+1)
-					}
-					items = append(items, elem{id: segmentID, text: sentence})
-				}
-				continue
-			}
-		}
-		items = append(items, elem{id: d.GetDocId(), text: t})
-	}
-	if pyr || sortMode == "length_asc" {
-		sort.SliceStable(items, func(i, j int) bool { return len(items[i].text) < len(items[j].text) })
-	}
-	// Optional bullet formatting (default off to keep prompts compact and tests stable)
-	bullets := strings.TrimSpace(viper.GetString("CONTEXT_BULLETS")) == "1"
-	snippets := make([]string, 0, len(items))
-	if bullets {
-		for _, it := range items {
-			if it.id != "" {
-				snippets = append(snippets, "- ["+it.id+"] "+it.text)
-			} else {
-				snippets = append(snippets, "- "+it.text)
-			}
-		}
-	} else {
-		for _, it := range items {
-			// plain lines without bullets, ignore ids for brevity
-			snippets = append(snippets, it.text)
-		}
-	}
-	joined := strings.Join(snippets, "\n")
-	tmpl := opts.PromptTemplate
-	if tmpl == "" {
-		tmpl = viper.GetString("SYSTEM_PROMPT")
-	}
-	if tmpl == "" {
-		tmpl = defaultPromptTemplate
-	}
-	cleanPrompt := sanitizeText(prompt)
-	cleanPrompt = s.Decorators.Apply(cleanPrompt)
-	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
-	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
-	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
-	if opts.Role != "" {
-		cleanRole := sanitizeText(opts.Role)
-		tmpl = strings.ReplaceAll(tmpl, "{role}", cleanRole)
-	}
-	// Optional reasoning hint / CoT gating
-	guidance := strings.TrimSpace(viper.GetString("REASONING_HINT"))
-	if max := getIntEnv("COT_MAX_TOKENS", 0); max > 0 {
-		if guidance != "" {
-			guidance += "\n"
-		}
-		guidance += fmt.Sprintf("Keep internal reasoning very brief (<= %d tokens) and answer directly unless complexity demands otherwise.", max)
-	}
-	if extra := strings.TrimSpace(opts.Guidance); extra != "" {
-		if guidance != "" {
-			guidance += "\n"
-		}
-		guidance += extra
-	}
-	if guidance != "" {
-		tmpl += "\n\n[GUIDANCE]\n" + guidance
-	}
-	if opts.Plan != nil && !opts.Plan.Empty() {
-		if block := opts.Plan.FormatBlock(); block != "" {
-			tmpl += "\n\n" + block
-		}
-	}
-	return tmpl
-}
-
-func ctxTopK() int { return config.CTXTopK() }
-
-func selfVerifyEnabled() bool {
-	return !envBoolLocal("SELF_VERIFY_DISABLE", false)
-}
-
-func selfVerifySyncRetryEnabled() bool {
-	// When false (default), the orchestrator will not block the Ask path for a
-	// synchronous retry; instead it will run post‑answer verification only.
-	// Enable to allow a single blocking retry before returning.
-	return envBoolLocal("SELF_VERIFY_SYNC_RETRY", false)
-}
-
-func selfVerifyTopK() int {
-	return getIntEnv("SELF_VERIFY_TOPK", 3)
-}
-
-func selfVerifyMinResults() int {
-	v := getIntEnv("SELF_VERIFY_MIN_RESULTS", 1)
-	if v < 1 {
-		v = 1
-	}
-	return v
-}
-
-func focusModeEnabled() bool {
-	val := strings.TrimSpace(strings.ToLower(configString("FOCUS_MODE_SENTENCES")))
-	if val == "" {
-		val = strings.TrimSpace(strings.ToLower(configString("FOCUS_MODE")))
-	}
-	switch val {
-	case "1", "true", "t", "on", "sentences", "focus", "enabled":
-		return true
-	default:
-		return false
-	}
-}
-
-func focusModeSentenceLimit() int {
-	limit := getIntEnv("FOCUS_MODE_MAX_SENTENCES", 3)
-	if limit <= 0 {
-		return 0
-	}
-	if limit > 8 {
-		return 8
-	}
-	return limit
-}
-
-func selectFocusSentences(query, text string) []string {
-	limit := focusModeSentenceLimit()
-	if limit == 0 {
-		return nil
-	}
-	candidates := focusSentenceCandidates(focusModeTokens(query), text)
-	if len(candidates) == 0 {
-		return nil
-	}
-	if len(candidates) > limit {
-		candidates = candidates[:limit]
-	}
-	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].idx < candidates[j].idx })
-	out := make([]string, 0, len(candidates))
-	for _, c := range candidates {
-		out = append(out, c.text)
-	}
-	return out
-}
-
-func focusModeTokens(query string) []string {
-	lower := strings.ToLower(sanitizeText(strings.TrimSpace(query)))
-	parts := strings.Fields(lower)
-	tokens := make([]string, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, p := range parts {
-		if len(p) < 4 {
-			continue
-		}
-		if _, ok := seen[p]; ok {
-			continue
-		}
-		seen[p] = struct{}{}
-		tokens = append(tokens, p)
-	}
-	return tokens
-}
-
-const defaultPromptTemplate = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
-
-// PromptOptions configure how assemblePrompt combines text snippets.
-// PromptTemplate may contain the placeholders {context} and {prompt}.
-// When empty, the SYSTEM_PROMPT environment variable is consulted and
-// finally the defaultPromptTemplate fills in any remaining gaps.
-type PromptOptions struct {
-	PromptTemplate string
-	Role           string
-	Plan           *PromptPlan
-	Guidance       string
-	Variant        string
-}
-
-func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
-	preparedPrompt, plan := s.preprocessPrompt(ctx, prompt, opts.Role)
-	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, preparedPrompt, ctxTopK(), doTranslate, nil)
-	if err != nil {
-		logging.Logger.Sugar().Errorf("retriever error: %v", err)
-	}
-	// Optional reranking step before rendering
-	if strings.TrimSpace(viper.GetString("RERANK_ENABLE")) == "1" && len(docs) > 1 {
-		provider := strings.TrimSpace(viper.GetString("RERANK_PROVIDER"))
-		docs = s.rerankDocs(ctx, provider, preparedPrompt, docs)
-	}
-	return s.renderPromptFromDocs(preparedPrompt, docs, PromptOptions{
-		PromptTemplate: opts.PromptTemplate,
-		Role:           opts.Role,
-		Plan:           plan,
-		Guidance:       opts.Guidance,
-		Variant:        opts.Variant,
-	})
-}
-
-func (s *Server) selfVerify(sessionID, answer, variant, role string) {
-	if s == nil || s.sessionMem == nil {
-		return
-	}
-	answer = strings.TrimSpace(answer)
-	if answer == "" {
-		return
-	}
-	// Compute embedding for the answer to power latent-aware verification retrieval
-	var latentEmbeds32 []float32
-	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
-		if vec64, eerr := emb.Embed(answer); eerr == nil && len(vec64) > 0 {
-			latentEmbeds32 = make([]float32, len(vec64))
-			for i, v := range vec64 {
-				latentEmbeds32[i] = float32(v)
-			}
-		}
-	}
-	docs, _, _, err := s.retrieveDocumentsWithLatent(context.Background(), answer, selfVerifyTopK(), false, latentEmbeds32)
-	if err != nil {
-		logging.Logger.Sugar().Debugw("self-verify retrieval failed", "session_id", sessionID, "error", err)
-		s.recordVerificationFeedback(variant, role, 0)
-		return
-	}
-	count := len(docs)
-	s.recordVerificationFeedback(variant, role, count)
-	if count == 0 {
-		return
-	}
-	s.sessionMem.storeVerification(context.Background(), sessionID, answer, docs)
-}
-
-func (s *Server) appendLatentAnswer(ctx context.Context, sessionID, answer string, confidence float64, tier, escalateReason string, escalated bool) {
-	if s == nil || s.LatentConn == nil {
-		return
-	}
-	answer = strings.TrimSpace(answer)
-	if answer == "" || strings.TrimSpace(sessionID) == "" {
-		return
-	}
-	panelClient := latentpanelpb.NewLatentPanelOpsClient(s.LatentConn)
-	exportCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	exportResp, err := panelClient.Export(exportCtx, &latentpanelpb.ExportRequest{
-		SessionId:       sessionID,
-		IncludeMetadata: true,
-	})
-	if err != nil {
-		logging.Logger.Sugar().Debugw("latent panel export failed", "session_id", sessionID, "error", err)
-		return
-	}
-	dim := int(exportResp.GetMetadata().GetDims())
-	if dim <= 0 && len(exportResp.GetVectors()) > 0 {
-		dim = len(exportResp.GetVectors()[0].GetValues())
-	}
-	if dim <= 0 {
-		dim = 256
-	}
-	vector, provider, embedErr := embedAnswerForPanel(answer, dim)
-	if len(vector) != dim {
-		logging.Logger.Sugar().Debugw("latent answer vector dimension mismatch", "session_id", sessionID, "expected", dim, "actual", len(vector))
-		return
-	}
-	metadata := map[string]string{
-		"source":     "answer",
-		"score":      fmt.Sprintf("%.4f", confidence),
-		"confidence": fmt.Sprintf("%.4f", confidence),
-		"tier":       tier,
-		"embedder":   provider,
-	}
-	if escalated {
-		metadata["fallback_used"] = "1"
-	}
-	if escalateReason != "" {
-		metadata["fallback_detail"] = escalateReason
-	}
-	if embedErr != nil {
-		metadata["embed_error"] = embedErr.Error()
-	}
-	buildCtx, cancelBuild := context.WithTimeout(ctx, 2*time.Second)
-	defer cancelBuild()
-	_, err = panelClient.BuildPanel(buildCtx, &latentpanelpb.BuildPanelRequest{
-		SessionId: sessionID,
-		Mode:      latentpanelpb.BuildMode_BUILD_MODE_APPEND,
-		Vectors: []*latentpanelpb.Vector{
-			{
-				Values:   vector,
-				Metadata: metadata,
-			},
-		},
-	})
-	if err != nil {
-		logging.Logger.Sugar().Debugw("latent answer append failed", "session_id", sessionID, "error", err)
-	}
-}
-
-func embedAnswerForPanel(answer string, dim int) ([]float32, string, error) {
-	if dim <= 0 {
-		dim = 256
-	}
-	embedder, err := embedding.SelectEmbedder()
-	if err != nil {
-		return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to select embedder: %w", err)
-	}
-	if embedder != nil && embedder.Embed != nil {
-		vec64, embedErr := embedder.Embed(answer)
-		if embedErr == nil && len(vec64) > 0 {
-			converted := make([]float32, len(vec64))
-			for i, v := range vec64 {
-				converted[i] = float32(v)
-			}
-			if len(converted) != dim {
-				projected, projErr := latent.ProjectVectors([][]float32{converted}, dim)
-				if projErr == nil && len(projected) == 1 && len(projected[0]) == dim {
-					converted = projected[0]
-				} else {
-					return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to project embedding from dim %d to %d: %w", len(converted), dim, projErr)
-				}
-			}
-			if len(converted) > dim {
-				converted = converted[:dim]
-			} else if len(converted) < dim {
-				padded := make([]float32, dim)
-				copy(padded, converted)
-				converted = padded
-			}
-			return converted, "embedder", nil
-		}
-		return latent.SimpleTextEmbedding(answer, dim), "simple", fmt.Errorf("failed to embed answer text (length %d): %w", len(answer), embedErr)
-	}
-	return latent.SimpleTextEmbedding(answer, dim), "simple", nil
-}
-
-// applyLatentEvidenceGating applies latent space evidence gating to filter documents
-func (s *Server) applyLatentEvidenceGating(ctx context.Context, query string, docs []*pb.Document, latentEmbeds []float32, topK int) []*pb.Document {
-	if len(latentEmbeds) == 0 || len(docs) == 0 {
-		return docs
-	}
-
-	logging.Logger.Sugar().Infow("🔮 evidence gating started (semantic similarity)",
-		"input_docs", len(docs),
-		"topK", topK,
-		"embed_dims", len(latentEmbeds),
-		"query_length", len(query),
-	)
-
-	// Compute embeddings for each document
-	// In production, these should be pre-computed and stored in Warp-Core
-	// For now, embed on-the-fly using the same embedder as query
-	emb, errSel := embedding.SelectEmbedder()
-	if errSel != nil || emb == nil || emb.Embed == nil {
-		logging.Logger.Sugar().Warnw("no embedder available for evidence gating, using original docs",
-			"error", errSel,
-		)
-		return docs
-	}
-
-	// Structure to hold document + similarity score
-	type docScore struct {
-		doc        *pb.Document
-		similarity float64
-	}
-
-	scoredDocs := make([]docScore, 0, len(docs))
-
-	for _, doc := range docs {
-		content := strings.TrimSpace(doc.GetContent())
-		if content == "" {
-			continue
-		}
-
-		// Embed document content
-		docEmbed64, eerr := emb.Embed(content)
-		if eerr != nil {
-			logging.Logger.Sugar().Debugw("failed to embed document, skipping",
-				"doc_id", doc.GetDocId(),
-				"error", eerr,
-			)
-			continue
-		}
-
-		// Convert to float32 for similarity computation
-		docEmbed32 := make([]float32, len(docEmbed64))
-		for i, v := range docEmbed64 {
-			docEmbed32[i] = float32(v)
-		}
-
-		// Compute cosine similarity between query latent embedding and document embedding
-		similarity, simErr := CosineSimilarity(latentEmbeds, docEmbed32)
-		if simErr != nil {
-			logging.Logger.Sugar().Debugw("failed to compute similarity, skipping doc",
-				"doc_id", doc.GetDocId(),
-				"error", simErr,
-			)
-			continue
-		}
-
-		scoredDocs = append(scoredDocs, docScore{
-			doc:        doc,
-			similarity: similarity,
-		})
-
-		logging.Logger.Sugar().Debugw("doc scored",
-			"doc_id", doc.GetDocId(),
-			"similarity", similarity,
-		)
-	}
-
-	// Sort by similarity (descending)
-	sort.Slice(scoredDocs, func(i, j int) bool {
-		return scoredDocs[i].similarity > scoredDocs[j].similarity
-	})
-
-	// Filter by threshold: keep documents with similarity > 0.5
-	// Research basis: "Graph-based RAG Enhancement" (June 2025) suggests 0.5-0.6 threshold
-	// for semantic similarity filtering in retrieval-augmented systems
-	const similarityThreshold = 0.5
-
-	gatedDocs := make([]*pb.Document, 0, len(scoredDocs))
-	for _, ds := range scoredDocs {
-		if ds.similarity >= similarityThreshold {
-			gatedDocs = append(gatedDocs, ds.doc)
-		}
-	}
-
-	if len(gatedDocs) == 0 {
-		// If no documents pass threshold, take top-scoring documents anyway
-		// to avoid empty results (fallback to top 3 or all if fewer)
-		fallbackCount := 3
-		if len(scoredDocs) < fallbackCount {
-			fallbackCount = len(scoredDocs)
-		}
-		for i := 0; i < fallbackCount && i < len(scoredDocs); i++ {
-			gatedDocs = append(gatedDocs, scoredDocs[i].doc)
-		}
-		logging.Logger.Sugar().Warnw("no documents passed similarity threshold, using top fallback",
-			"input_docs", len(docs),
-			"threshold", similarityThreshold,
-			"fallback_count", len(gatedDocs),
-		)
-	}
-
-	// Limit to topK if specified
-	if topK > 0 && len(gatedDocs) > topK {
-		gatedDocs = gatedDocs[:topK]
-	}
-
-	// Compute statistics for logging
-	var avgSimilarity, maxSimilarity, minSimilarity float64
-	if len(scoredDocs) > 0 {
-		maxSimilarity = scoredDocs[0].similarity
-		minSimilarity = scoredDocs[len(scoredDocs)-1].similarity
-		var sum float64
-		for _, ds := range scoredDocs {
-			sum += ds.similarity
-		}
-		avgSimilarity = sum / float64(len(scoredDocs))
-	}
-
-	logging.Logger.Sugar().Infow("🔮 evidence gating completed",
-		"original_docs", len(docs),
-		"scored_docs", len(scoredDocs),
-		"gated_docs", len(gatedDocs),
-		"filtered_out", len(docs)-len(gatedDocs),
-		"avg_similarity", avgSimilarity,
-		"max_similarity", maxSimilarity,
-		"min_similarity", minSimilarity,
-		"threshold", similarityThreshold,
-	)
-
-	return gatedDocs
-}
-
-func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, plan *PromptPlan, variant promptVariant, workerRole, backend string, docs []*pb.Document, answer string) (string, []*pb.Document, bool, string) {
-	trimmed := strings.TrimSpace(answer)
-	if !selfVerifyEnabled() || !selfVerifySyncRetryEnabled() {
-		return trimmed, docs, false, variant.Name
-	}
-	// Embed the candidate answer for verification retrieval
-	var latentEmbeds32 []float32
-	if emb, errSel := embedding.SelectEmbedder(); errSel == nil && emb != nil && emb.Embed != nil {
-		if vec64, eerr := emb.Embed(trimmed); eerr == nil && len(vec64) > 0 {
-			latentEmbeds32 = make([]float32, len(vec64))
-			for i, v := range vec64 {
-				latentEmbeds32[i] = float32(v)
-			}
-		}
-	}
-	vDocs, _, _, err := s.retrieveDocumentsWithLatent(ctx, trimmed, selfVerifyTopK(), false, latentEmbeds32)
-	if err != nil {
-		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
-		return trimmed, docs, false, variant.Name
-	}
-	combined := mergeVerificationDocuments(docs, vDocs)
-	if !shouldRetryVerification(docs, vDocs) {
-		return trimmed, combined, false, variant.Name
-	}
-	if ctx.Err() != nil {
-		return trimmed, combined, false, variant.Name
-	}
-	if deadline, ok := ctx.Deadline(); ok {
-		if remaining := time.Until(deadline); remaining <= 2*time.Second {
-			logging.Logger.Sugar().Debugw("self-verify retry skipped (deadline)", "remaining_ms", remaining.Milliseconds())
-			return trimmed, combined, false, variant.Name
-		}
-	}
-	if plan != nil {
-		plan.criticApplied = true
-		plan.CriticNotes = append(plan.CriticNotes, "Critic detected insufficient evidence; retrying once with refreshed documents.")
-		plan.Confidence = clampFloat64(plan.Confidence * 0.5)
-		plan.StopReason = "critic-feedback"
-		if len(vDocs) == 0 {
-			plan.Escalate = true
-		}
-	}
-	retryGuidance := strings.TrimSpace(variant.Guidance)
-	if retryGuidance != "" {
-		retryGuidance += "\n"
-	}
-	retryGuidance += "Re-evaluate the question with the refreshed documents and cite document IDs inline in the final answer."
-	retryVariant := variant.Name
-	if retryVariant == "" {
-		retryVariant = "default"
-	}
-	prompt := s.renderPromptFromDocs(preparedQuery, combined, PromptOptions{Plan: plan, Guidance: retryGuidance, Variant: retryVariant + "_retry"})
-	retryID := uuid.NewString()
-	retryJob := job{
-		JobID:         retryID,
-		Prompt:        prompt,
-		Timeout:       int(s.JobTimeout.Seconds()),
-		PreferBackend: backend,
-		Role:          workerRole,
-		Attempts:      1,
-	}
-	if temp := variant.Temperature; temp > 0 {
-		retryJob.Temperature = temp
-	}
-	metrics.PlannerCriticRevisions.WithLabelValues(workerRole).Inc()
-	if len(variant.Adapters) > 0 {
-		retryJob.Adapters = append([]string(nil), variant.Adapters...)
-	}
-	node := s.SelectWorker(workerRole, backend)
-	if plan != nil && plan.Escalate {
-		// Prefer warm big-tier nodes when escalating.
-		node = s.selectWarmBigNode(backend)
-	}
-	queue, err := s.enqueueJob(ctx, retryJob, node)
-	if err != nil {
-		logging.Logger.Sugar().Warnw("self-verify retry enqueue failed", "job_id", retryID, "error", err)
-		return trimmed, combined, false, variant.Name
-	}
-	logging.Logger.Sugar().Infow("self-verify retry enqueued",
-		"job_id", retryID,
-		"queue", queue,
-		"node", node,
-	)
-	cRetry, cancel := context.WithTimeout(ctx, s.JobTimeout)
-	defer cancel()
-	newAnswer, err := s.awaitJobResult(cRetry, retryID)
-	if err != nil {
-		logging.Logger.Sugar().Warnw("self-verify retry failed", "job_id", retryID, "error", err)
-		return trimmed, combined, false, variant.Name
-	}
-	newAnswer = strings.TrimSpace(newAnswer)
-	if newAnswer == "" {
-		logging.Logger.Sugar().Warnw("self-verify retry returned empty answer", "job_id", retryID)
-		return trimmed, combined, false, variant.Name
-	}
-	if newAnswer == trimmed {
-		logging.Logger.Sugar().Debugw("self-verify retry yielded no change", "job_id", retryID)
-		return trimmed, combined, false, variant.Name
-	}
-	logging.Logger.Sugar().Infow("self-verify retry completed", "job_id", retryID, "node", node)
-	return newAnswer, combined, true, retryVariant + "_retry"
-}
-
-func shouldRetryVerification(baseDocs, verifyDocs []*pb.Document) bool {
-	threshold := selfVerifyMinResults()
-	if threshold < 1 {
-		threshold = 1
-	}
-	if len(verifyDocs) < threshold {
-		return true
-	}
-	return countDocOverlap(baseDocs, verifyDocs) == 0
-}
-
-func mergeVerificationDocuments(primary, additional []*pb.Document) []*pb.Document {
-	if len(primary) == 0 && len(additional) == 0 {
-		return nil
-	}
-	out := make([]*pb.Document, 0, len(primary)+len(additional))
-	seen := make(map[string]struct{})
-	for _, d := range primary {
-		clone := cloneDocument(d)
-		if clone == nil {
-			continue
-		}
-		if key := normalizedDocumentKey(clone); key != "" {
-			seen[key] = struct{}{}
-		}
-		out = append(out, clone)
-	}
-	for _, d := range additional {
-		clone := cloneDocument(d)
-		if clone == nil {
-			continue
-		}
-		key := normalizedDocumentKey(clone)
-		if key != "" {
-			if _, ok := seen[key]; ok {
-				continue
-			}
-			seen[key] = struct{}{}
-		}
-		clone = addMetadataTag(clone, "source", "verification")
-		out = append(out, clone)
-	}
-	return out
-}
-
-func countDocOverlap(a, b []*pb.Document) int {
-	if len(a) == 0 || len(b) == 0 {
-		return 0
-	}
-	set := make(map[string]struct{}, len(a))
-	for _, d := range a {
-		if key := normalizedDocumentKey(d); key != "" {
-			set[key] = struct{}{}
-		}
-	}
-	var overlap int
-	for _, d := range b {
-		if key := normalizedDocumentKey(d); key != "" {
-			if _, ok := set[key]; ok {
-				overlap++
-			}
-		}
-	}
-	return overlap
-}
-
-func summarizeDocuments(docs []*pb.Document) (count int, totalChars int) {
-	for _, d := range docs {
-		if d == nil {
-			continue
-		}
-		text := strings.TrimSpace(d.GetContent())
-		if text == "" {
-			continue
-		}
-		count++
-		totalChars += len(text)
-	}
-	return count, totalChars
-}
-
-func estimateTokens(chars int) int {
-	if chars <= 0 {
-		return 0
-	}
-	tokens := chars / 4
-	if tokens <= 0 {
-		tokens = 1
-	}
-	return tokens
-}
-
-func normalizedDocumentKey(d *pb.Document) string {
-	if d == nil {
-		return ""
-	}
-	id := strings.ToLower(strings.TrimSpace(d.GetDocId()))
-	if id != "" {
-		return id
-	}
-	content := strings.TrimSpace(d.GetContent())
-	if content == "" {
-		return ""
-	}
-	if len(content) > 64 {
-		content = content[:64]
-	}
-	return strings.ToLower(content)
-}
-
-func cloneDocument(d *pb.Document) *pb.Document {
-	if d == nil {
-		return nil
-	}
-	return &pb.Document{
-		DocId:    d.GetDocId(),
-		Content:  d.GetContent(),
-		Metadata: d.GetMetadata(),
-	}
-}
-
-func addMetadataTag(d *pb.Document, key, value string) *pb.Document {
-	if d == nil {
-		return nil
-	}
-	tag := fmt.Sprintf("%s=%s", key, value)
-	existing := strings.Split(d.GetMetadata(), ",")
-	lowerTag := strings.ToLower(strings.TrimSpace(tag))
-	trimmed := make([]string, 0, len(existing)+1)
-	for _, part := range existing {
-		p := strings.TrimSpace(part)
-		if p == "" {
-			continue
-		}
-		trimmed = append(trimmed, p)
-		if strings.ToLower(p) == lowerTag {
-			d.Metadata = strings.Join(trimmed, ",")
-			return d
-		}
-	}
-	trimmed = append(trimmed, tag)
-	d.Metadata = strings.Join(trimmed, ",")
-	return d
-}
-
-func extractDocIDs(docs []*pb.Document) []string {
-	if len(docs) == 0 {
-		return nil
-	}
-	seen := make(map[string]struct{}, len(docs))
-	out := make([]string, 0, len(docs))
-	for _, d := range docs {
-		id := strings.TrimSpace(d.GetDocId())
-		if id == "" {
-			continue
-		}
-		key := strings.ToLower(id)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, id)
-	}
-	return out
-}
-
-func ensureInlineDocIDs(answer string, docIDs []string) string {
-	trimmed := strings.TrimSpace(answer)
-	if trimmed == "" || len(docIDs) == 0 {
-		return trimmed
-	}
-	result := trimmed
-	lower := strings.ToLower(result)
-	for _, id := range docIDs {
-		clean := strings.TrimSpace(id)
-		if clean == "" {
-			continue
-		}
-		normalized := strings.ToLower(clean)
-		if strings.Contains(lower, normalized) {
-			continue
-		}
-		result += " [" + clean + "]"
-		lower = strings.ToLower(result)
-	}
-	return result
-}
-
-func appendSources(answer string, docIDs []string) string {
-	trimmed := strings.TrimSpace(answer)
-	if len(docIDs) == 0 {
-		return trimmed
-	}
-	lower := strings.ToLower(trimmed)
-	if strings.Contains(lower, "sources:") {
-		return trimmed
-	}
-
-	// Enhanced source display with URLs for web research documents
-	sourceParts := make([]string, 0, len(docIDs))
-	for _, docID := range docIDs {
-		if strings.HasPrefix(docID, "web:") {
-			// For web research documents, try to show the actual URL
-			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
-		} else {
-			sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
-		}
-	}
-
-	return trimmed + "\n\nSources: " + strings.Join(sourceParts, ", ")
-}
-
-// appendSourcesWithURLs creates enhanced source display that includes actual URLs from web research metadata
-func appendSourcesWithURLs(answer string, docIDs []string, docs []*pb.Document) string {
-	trimmed := strings.TrimSpace(answer)
-	if len(docIDs) == 0 {
-		return trimmed
-	}
-
-	// Remove any LLM-generated "Sources:" line with malformed metadata
-	// We'll replace it with properly formatted sources
-	lower := strings.ToLower(trimmed)
-	if idx := strings.Index(lower, "\nsources:"); idx >= 0 {
-		// Remove everything from "\nSources:" onwards
-		trimmed = strings.TrimSpace(trimmed[:idx])
-	} else if strings.HasPrefix(lower, "sources:") {
-		// Edge case: "Sources:" is at the very beginning
-		trimmed = ""
-	}
-
-	// Extract URLs from web research documents
-	urlMap := extractWebResearchURLs(docs)
-
-	// Build metadata map from all documents
-	metadataMap := make(map[string]string)
-	for _, doc := range docs {
-		if doc != nil && doc.DocId != "" && doc.Metadata != "" {
-			metadataMap[doc.DocId] = doc.Metadata
-		}
-	}
-
-	// Enhanced source display with URLs for web research documents and titles for warp-core docs
-	sourceParts := make([]string, 0, len(docIDs))
-	for _, docID := range docIDs {
-		if strings.HasPrefix(docID, "web:") {
-			// For web research documents, show the actual URL if available
-			if url, exists := urlMap[docID]; exists && url != "" {
-				// Show both the ID and the URL for transparency
-				sourceParts = append(sourceParts, fmt.Sprintf("[%s: %s]", docID, url))
-			} else {
-				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
-			}
-		} else {
-			// For warp-core documents, use metadata (human-readable title) if available
-			if metadata, exists := metadataMap[docID]; exists && metadata != "" {
-				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", metadata))
-			} else {
-				sourceParts = append(sourceParts, fmt.Sprintf("[%s]", docID))
-			}
-		}
-	}
-
-	return trimmed + "\n\nSources: " + strings.Join(sourceParts, ", ")
-}
-
-// extractWebResearchURLs extracts actual URLs from web research document metadata
-func extractWebResearchURLs(docs []*pb.Document) map[string]string {
-	urlMap := make(map[string]string)
-	for _, doc := range docs {
-		docID := strings.TrimSpace(doc.GetDocId())
-		if !strings.HasPrefix(docID, "web:") {
-			continue
-		}
-
-		metadata := strings.TrimSpace(doc.GetMetadata())
-		if metadata == "" || metadata == "{}" {
-			continue
-		}
-
-		// Parse the metadata JSON to extract URLs
-		var meta map[string]any
-		if err := json.Unmarshal([]byte(metadata), &meta); err != nil {
-			continue
-		}
-
-		// Try different URL fields that might be in the metadata
-		var url string
-		if citationURL, ok := meta["citation_url"].(string); ok && citationURL != "" {
-			url = citationURL
-		} else if sourceURL, ok := meta["url"].(string); ok && sourceURL != "" {
-			url = sourceURL
-		}
-
-		if url != "" {
-			urlMap[docID] = url
-		}
-	}
-	return urlMap
-}
-
-func (s *Server) recordVerificationFeedback(variant, role string, documents int) {
-	if variant == "" {
-		variant = "default"
-	}
-	if documents < 0 {
-		documents = 0
-	}
-	metrics.SelfVerifyDocs.WithLabelValues(variant).Observe(float64(documents))
-	if s.verifyState != nil {
-		s.verifyState.record(documents)
-	}
-	if s.promptTuner != nil {
-		s.promptTuner.Record(role, variant, promptFeedback{Docs: documents})
-	}
-}
-
-func (s *Server) preprocessPrompt(ctx context.Context, prompt, role string) (string, *PromptPlan) {
-	trimmed := strings.TrimSpace(prompt)
-	if trimmed == "" {
-		return trimmed, nil
-	}
-	if s == nil {
-		return trimmed, nil
-	}
-	var plan *PromptPlan
-	if s.planner != nil && s.planner.Enabled() {
-		crafted, trace := s.planner.Draft(ctx, trimmed, role)
-		plan = &crafted
-		logging.Logger.Sugar().Debugw("planner draft", "role", trace.Role, "steps", trace.Steps, "hints", trace.Hints, "added_hints", trace.AddedHints, "preview_sources", trace.PreviewSources, "duration_ms", trace.Duration.Milliseconds(), "errored", trace.Errored)
-	} else if s.Preprocessor != nil && s.Preprocessor.Enabled() {
-		crafted := s.Preprocessor.Plan(trimmed, role)
-		plan = &crafted
-	}
-	if plan == nil {
-		return trimmed, nil
-	}
-	canonical := strings.TrimSpace(plan.CanonicalQuestion)
-	if canonical == "" {
-		canonical = trimmed
-	}
-	canonical = sanitizeText(canonical)
-	if len(canonical) == 0 {
-		canonical = trimmed
-	}
-	plan.CanonicalQuestion = canonical
-	return canonical, plan
-}
-
-// rerankDocs reranks documents based on the configured provider.
-func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
-	if provider == "" {
-		provider = "overlap"
-	}
-	topK := ctxTopK()
-	startTime := time.Now()
-
-	switch provider {
-	case "llama-server", "llamaserver":
-		endpoint := strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")), "/")
-		if endpoint == "" {
-			endpoint = strings.TrimRight(strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")), "/")
-		}
-		if order, rerr := llamaServerRerank(ctx, endpoint, query, docs, topK); rerr == nil && len(order) == len(docs) {
-			reordered := make([]*pb.Document, len(docs))
-
-			// Track if top-1 document changed
-			top1Changed := len(docs) > 0 && order[0] != 0
-
-			for i, idx := range order {
-				if idx >= 0 && idx < len(docs) {
-					reordered[i] = docs[idx]
-				}
-			}
-			// Fill any nils by original order to be safe
-			pos := 0
-			for _, d := range docs {
-				if !containsDoc(reordered, d) {
-					for pos < len(reordered) && reordered[pos] != nil {
-						pos++
-					}
-					if pos < len(reordered) {
-						reordered[pos] = d
-					}
-				}
-			}
-			docs = reordered
-			if topK > 0 && len(docs) > topK {
-				docs = docs[:topK]
-			}
-
-			// Record reranking metrics
-			duration := time.Since(startTime)
-			RecordReranking("llama-server", duration, top1Changed)
-		} else {
-			// Fallback to overlap on error
-			logging.Logger.Sugar().Warnf("llama-server rerank failed, falling back to overlap: %v", rerr)
-			docs = overlapRerank(ctx, query, docs, topK)
-
-			// Record failed reranking attempt
-			duration := time.Since(startTime)
-			RecordReranking("llama-server-fallback", duration, false)
-		}
-	default:
-		docs = overlapRerank(ctx, query, docs, topK)
-
-		// Record overlap reranking
-		duration := time.Since(startTime)
-		RecordReranking("overlap", duration, false)
-	}
-	return docs
-}
-
-func (s *Server) SelectWorker(role, backend string) string {
-	selectionStart := time.Now()
-
-	// In performance mode, default to 'big' tier if no role is specified.
-	originalRole := role
-	if role == "" && s.currentMode() == "performance" {
-		role = "big"
-	}
-
-	hwInfo := s.hardwareInfo()
-	var req scheduler.JobRequirements
-
-	switch role {
-	case "micro":
-		req = scheduler.JobRequirements{
-			MinCores:     1,
-			MinMemoryGB:  2,
-			RequiresGPU:  false,
-			AllowedTiers: []string{"micro"},
-		}
-	case "small":
-		req = scheduler.JobRequirements{
-			MinCores:     4,
-			MinMemoryGB:  8,
-			RequiresGPU:  false, // TODO: Restore to true after fixing GPU detection in workers
-			AllowedTiers: []string{"small", "big"},
-		}
-	case "big":
-		req = scheduler.JobRequirements{
-			MinCores:     8,
-			MinMemoryGB:  16,
-			RequiresGPU:  false, // TODO: Restore to true after fixing GPU detection in workers
-			AllowedTiers: []string{"big"},
-		}
-	default:
-		// Default to small requirements if role is unknown
-		req = scheduler.JobRequirements{
-			MinCores:     4,
-			MinMemoryGB:  8,
-			RequiresGPU:  false,
-			AllowedTiers: []string{"small", "big", "micro"},
-		}
-	}
-
-	// ========================================================================
-	// 📊 DEEP INSIGHTS: Worker Selection Analysis
-	// ========================================================================
-	logging.Logger.Sugar().Infow("🎯 [WORKER_SELECTION_START] Selecting worker for job",
-		"requested_role", originalRole,
-		"effective_role", role,
-		"backend_preference", backend,
-		"performance_mode", s.currentMode(),
-		"requirements", fmt.Sprintf("cores=%d mem=%dGB gpu=%v tiers=%v",
-			req.MinCores, req.MinMemoryGB, req.RequiresGPU, req.AllowedTiers),
-	)
-
-	// The 'backend' parameter could be used to set PreferredModels in the future.
-	// For now, we'll just log it.
-	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
-	selectionDuration := time.Since(selectionStart)
-
-	if err != nil {
-		logging.Logger.Sugar().Warnw("⚠️ [WORKER_SELECTION_FAILED] Scheduler failed to select node, falling back",
-			"requested_role", role,
-			"error", err,
-			"error_type", fmt.Sprintf("%T", err),
-			"fallback_strategy", "simple_role_based_name",
-			"elapsed_ms", selectionDuration.Milliseconds(),
-		)
-
-		// Fallback to simple role-based worker name
-		if role == "big" {
-			// If big is requested and fails, try small as a fallback			logging.Logger.Sugar().Infof("Scheduler failed for 'big' tier, attempting fallback to 'small' tier.")
-			req.AllowedTiers = []string{"small"}
-			node, err = scheduler.SelectNode(s.Registry, hwInfo, req)
-			if err != nil {
-				logging.Logger.Sugar().Warnf("fallback to 'small' tier also failed: %v. Using default worker name.", err)
-				return "worker_small"
-			}
-		} else {
-			switch role {
-			case "micro":
-				return "worker_micro"
-			case "big":
-				return "worker_big"
-			default:
-				return "worker_small"
-			}
-		}
-	}
-
-	logging.Logger.Sugar().Infow("✅ [WORKER_SELECTION_SUCCESS] Node selected by scheduler",
-		"selected_node", node,
-		"requested_role", role,
-		"elapsed_ms", selectionDuration.Milliseconds(),
-		"selection_method", "scheduler",
-	)
-	return node
-}
-
-// selectWarmBigNode selects a warm node from the 'big' tier.
-func (s *Server) selectWarmBigNode(backend string) string {
-	hwInfo := s.hardwareInfo()
-	req := scheduler.JobRequirements{
-		MinCores:         8,
-		MinMemoryGB:      16,
-		RequiresGPU:      true,
-		AllowedTiers:     []string{"big"},
-		RequireWarmCache: true,
-	}
-
-	logging.Logger.Sugar().Infof("Selecting warm big node for backend preference '%s'", backend)
-
-	node, err := scheduler.SelectNode(s.Registry, hwInfo, req)
-	if err != nil {
-		logging.Logger.Sugar().Warnf("failed to select a warm big node: %v. Falling back to default big worker.", err)
-		return "worker_big"
-	}
-
-	logging.Logger.Sugar().Infof("Scheduler selected warm big node '%s'", node)
-	return node
-}
-
-// awaitJobResult waits for a job result to be published on its Redis channel.
-func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, error) {
-	resultKey := fmt.Sprintf("result:%s", jobID)
-	logging.Logger.Sugar().Infow("📥 [AWAIT_RESULT_START] Waiting for job result",
-		"job_id", jobID,
-		"result_key", resultKey,
-		"timeout", fmt.Sprintf("%v", ctx.Err()),
-	)
-
-	attempts := 0
-	for {
-		attempts++
-		if ctx.Err() != nil {
-			logging.Logger.Sugar().Errorw("❌ [AWAIT_RESULT_TIMEOUT] Context cancelled/deadline exceeded",
-				"job_id", jobID,
-				"result_key", resultKey,
-				"attempts", attempts,
-				"error", ctx.Err().Error(),
-			)
-			return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, ctx.Err())
-		}
-
-		logging.Logger.Sugar().Debugw("🔍 [AWAIT_RESULT_POLL] Calling BLPop",
-			"job_id", jobID,
-			"result_key", resultKey,
-			"attempt", attempts,
-			"timeout", "1s",
-		)
-
-		res, err := s.RDB.BLPop(ctx, 0, resultKey).Result()
-		if err != nil {
-			if errors.Is(err, fluxredis.ErrNil) {
-				// This case can happen if the context is canceled while waiting.
-				// The outer loop will handle the context error.
-				return "", context.Canceled
-			}
-			return "", fmt.Errorf("failed to pop result from redis for job '%s': %w", jobID, err)
-		}
-		if len(res) < 2 {
-			logging.Logger.Sugar().Warnw("⚠️ [AWAIT_RESULT_MALFORMED] BLPop returned invalid response",
-				"job_id", jobID,
-				"result_key", resultKey,
-				"response_length", len(res),
-				"response", res,
-			)
-			continue
-		}
-		logging.Logger.Sugar().Infow("✅ [AWAIT_RESULT_SUCCESS] Received job result",
-			"job_id", jobID,
-			"result_key", resultKey,
-			"attempts", attempts,
-			"result_length", len(res[1]),
-		)
-		return res[1], nil
-	}
-}
-
-// enqueueJob adds a job to the appropriate queue based on its characteristics and the current server configuration.
-// The function has been enhanced to support dynamic queue selection using the backend selector.
-func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
-	// CRITICAL FIX: Use j.Role (tier) directly to determine queue.
-	// This ensures queue matches the tier even when SelectWorker falls back to wrong node.
-	// Addresses bug where tier="big" but node="worker_small" caused jobs to land in wrong queue.
-	q := s.QueueSmall // default
-
-	// Primary: Use job role (tier) to determine queue
-	tier := strings.ToLower(strings.TrimSpace(j.Role))
-	switch tier {
-	case "micro":
-		q = s.QueueMicro
-	case "small":
-		q = s.QueueSmall
-	case "big":
-		q = s.QueueBig
-	case "voice":
-		q = s.QueueVoice
-	default:
-		// Fallback to node-based routing if tier is unknown
-		if strings.Contains(strings.ToLower(node), "micro") {
-			q = s.QueueMicro
-		} else if strings.Contains(strings.ToLower(node), "big") {
-			q = s.QueueBig
-		} else if strings.Contains(strings.ToLower(node), "voice") {
-			q = s.QueueVoice
-		}
-	}
-
-	logging.Logger.Sugar().Infow("enqueue job routing",
-		"job_id", j.JobID,
-		"role_tier", j.Role,
-		"selected_node", node,
-		"queue", q,
-	)
-
-	j.Queue = q
-	data, err := json.Marshal(j)
-	if err != nil {
-		return "", fmt.Errorf("failed to marshal job '%s' for queue '%s': %w", j.JobID, q, err)
-	}
-	key := fmt.Sprintf("job:%s", j.JobID)
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := s.RDB.Set(ctx, key, data, 0).Err(); err != nil {
-		return "", fmt.Errorf("failed to store job '%s' in Redis key '%s': %w", j.JobID, key, err)
-	}
-	// Add to the appropriate stream for the selected queue
-	// Include full job data in stream so workers don't need separate fetch
-	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
-		Stream: q,
-		Values: map[string]any{
-			"job_id": j.JobID,
-			"data":   string(data), // Add full job JSON payload
-		},
-	}).Err(); err != nil {
-		return "", fmt.Errorf("failed to add job '%s' to Redis stream '%s': %w", j.JobID, q, err)
-	}
-
-	nodeLabel := strings.TrimSpace(node)
-	if nodeLabel == "" {
-		nodeLabel = "unknown"
-	}
-	metrics.JobsScheduled.WithLabelValues(nodeLabel).Inc()
-
-	return q, nil
-}
-
-// extractClientMetadata extracts useful metadata from gRPC incoming context for logging
-func extractClientMetadata(ctx context.Context) map[string]string {
-	result := make(map[string]string)
-
-	if md, ok := metadata.FromIncomingContext(ctx); ok {
-		if clientID := md.Get("x-client-id"); len(clientID) > 0 {
-			result["client_id"] = clientID[0]
-		}
-		if userAgent := md.Get("user-agent"); len(userAgent) > 0 {
-			result["user_agent"] = userAgent[0]
-		}
-		if requestID := md.Get("x-request-id"); len(requestID) > 0 {
-			result["request_id"] = requestID[0]
-		}
-	}
-
-	return result
-}

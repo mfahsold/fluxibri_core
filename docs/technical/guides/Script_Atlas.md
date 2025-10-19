@@ -14,7 +14,7 @@ _A bright trill rallies the nestlings for launch._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/bootstrap/quickstart.sh` | Orchestrate modular quickstart phases (prepare, build, tests, launch) | Direct CLI (`scripts/quickstart.sh` wrapper) | Calls phase scripts under `scripts/quickstart/`; honours caching stamps + flags. Launch phase is opt-in via `--launch`. |
+| `scripts/bootstrap/quickstart.sh` | Orchestrate modular quickstart phases (prepare, build, tests, launch) | Direct CLI | Calls phase scripts under `scripts/quickstart/`; honours caching stamps + flags. Launch phase is opt-in via `--launch`. |
 | `scripts/quickstart/prepare.sh` | Prepare phase: load env, surface missing deps, update defaults | Orchestrator | Warns about voice/web deps without auto-installing. |
 | `scripts/quickstart/build.sh` | Build phase: rebuild llama + CLI when stale | Orchestrator | Respects `--with-redis`, `--skip-llama`, `--skip-cli`. |
 | `scripts/quickstart/test_quick.sh` | Quick tests: curated Go suites via `make test-quick` | Orchestrator, CI smoke | Skips when sources untouched; supports timeout + `--force`. |
@@ -148,6 +148,53 @@ _A hummingbird flits through side gardens to sample future nectar._
 | `scripts/build/run_doc_server.sh` | Serve docs | docs authors | Already referenced elsewhere. |
 
 **Takeaway:** Utility scripts either become shared libraries (mise, sudo, redis) or belong in specialised subdirectories to keep the root tidy.
+
+## Current Script Consolidation Findings
+
+### Wrapper Script Pattern (HIGH PRIORITY)
+Multiple scripts in `scripts/` are thin wrappers that delegate to subdirectories:
+
+**Root-level Wrappers to Consolidate:**
+- `scripts/quickstart.sh` → `scripts/bootstrap/quickstart.sh`
+- `scripts/check_prereqs.sh` → `scripts/checks/check_prereqs.sh`
+- `scripts/dev_check.sh` → `scripts/checks/dev_check.sh`
+- `scripts/run_go_tests.sh` → `scripts/checks/run_go_tests.sh`
+- `scripts/setup_llama_cpp.sh` → `scripts/bootstrap/setup_llama_cpp.sh`
+- `scripts/mise_silence.sh` → Redirects to `scripts/lib/common.sh`
+
+### Duplicate/Redundant Scripts
+
+**Scripts to Archive Immediately:**
+- `scripts/quickstart.sh.bak` - Obsolete backup file
+- `scripts/build_linter.sh` - Superseded by `build_linter_robust.sh`
+
+**Redundant Environment Checkers:**
+- `scripts/check_prereqs.sh` vs `scripts/checks/check_prereqs.sh` - Keep more comprehensive
+- `scripts/dev_check.sh` vs `scripts/checks/dev_check.sh` - Consolidate functionality
+
+**Duplicate Build Scripts:**
+- `scripts/build/build_everything.sh` - Overlaps with `bootstrap/quickstart.sh`
+- `scripts/setup_fluxibri.sh` - Duplicates devstack functionality
+
+## Recommended Consolidation Actions
+
+### Phase 1: Immediate Cleanup ✅ COMPLETED
+- ✅ Archive `scripts/quickstart.sh.bak` (backup file)
+- ✅ Archive `scripts/build_linter.sh` (redundant)
+- ✅ Remove root-level wrapper scripts, update docs to reference subdirectories
+- ✅ Consolidate duplicate environment checking scripts
+
+### Phase 2: Reorganization
+- Move remaining root-level scripts into appropriate subdirectories:
+  - Bootstrap setup → `scripts/bootstrap/`
+  - Validation/testing → `scripts/checks/`
+  - Operations → `scripts/ops/`
+  - Utilities → `scripts/extras/`
+- Create clear separation: bootstrap/, checks/, ops/, tools/
+
+### Phase 3: Documentation
+- ✅ Update Script Atlas with current state and consolidation plan
+- ⚠️ **URGENT**: Add Script Atlas reference to root README.md
 
 ## Refactor Flight Plan
 _A hummingbird sketches a new spiral, keeping airflow smooth for the flock._

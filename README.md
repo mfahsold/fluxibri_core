@@ -315,9 +315,10 @@ make precommit
 | File | Purpose | When to read |
 |------|---------|--------------|
 | `AGENTS.md` | AI assistant guidelines and project rules | **First** - understand project conventions |
+| `docs/technical/guides/Script_Atlas.md` | Complete guide to all shell scripts and utilities | Understanding script workflows and troubleshooting |
 | `.env.example` | Configuration template | When setting up environment |
 | `docs/technical/architecture/` | System architecture | Understanding the codebase |
-| `scripts/quickstart.sh` | Automated setup script | Troubleshooting setup issues |
+| `scripts/bootstrap/quickstart.sh` | Automated setup script | Troubleshooting setup issues |
 | `Makefile` | Build and test commands | Running development tasks |
 
 ### 🐛 Common Issues & Solutions
