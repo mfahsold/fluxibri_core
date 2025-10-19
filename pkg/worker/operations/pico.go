@@ -162,8 +162,10 @@ func (p *PicoOperations) handleBuildPanel(ctx context.Context, job Job, start ti
 		}, fmt.Errorf("panel creation failed")
 	}
 
-	// Retrieve chunks from Warp-Core
-	retrievalCtx, cancel := context.WithTimeout(ctx, 3*time.Second) // Fast timeout for pico
+	// Retrieve chunks from Warp-Core with configurable timeout
+	// Default: 3s (fast for pico tier), configurable via PICO_RETRIEVAL_TIMEOUT_SEC
+	viper.SetDefault("PICO_RETRIEVAL_TIMEOUT_SEC", 3)
+	retrievalCtx, cancel := context.WithTimeout(ctx, time.Duration(viper.GetInt("PICO_RETRIEVAL_TIMEOUT_SEC"))*time.Second)
 	chunks, err := p.warpClient.Retrieve(retrievalCtx, &pb.RetrievalRequest{
 		QueryText: question,
 		TopK:      int32(topK),
@@ -201,9 +203,11 @@ func (p *PicoOperations) handleBuildPanel(ctx context.Context, job Job, start ti
 			continue
 		}
 
-		// Fallback to embedding
+		// Fallback to embedding with configurable timeout
+		// Default: 2s (fast for pico tier), configurable via PICO_EMBEDDING_TIMEOUT_SEC
 		if c := d.GetContent(); c != "" {
-			embedCtx, cancelE := context.WithTimeout(ctx, 2*time.Second)
+			viper.SetDefault("PICO_EMBEDDING_TIMEOUT_SEC", 2)
+			embedCtx, cancelE := context.WithTimeout(ctx, time.Duration(viper.GetInt("PICO_EMBEDDING_TIMEOUT_SEC"))*time.Second)
 			batch, err := p.embedClient.BatchEncode(embedCtx, &embeddingpb.BatchEmbedRequest{Texts: []string{c}})
 			cancelE()
 
@@ -226,9 +230,11 @@ func (p *PicoOperations) handleBuildPanel(ctx context.Context, job Job, start ti
 		}
 	}
 
-	// Add question embedding
+	// Add question embedding with configurable timeout
+	// Default: 1s (very fast for pico tier), configurable via PICO_QUESTION_TIMEOUT_SEC
 	if question != "" {
-		questionCtx, cancel := context.WithTimeout(ctx, 1*time.Second) // Fast for pico
+		viper.SetDefault("PICO_QUESTION_TIMEOUT_SEC", 1)
+		questionCtx, cancel := context.WithTimeout(ctx, time.Duration(viper.GetInt("PICO_QUESTION_TIMEOUT_SEC"))*time.Second)
 		questionResp, err := p.embedClient.Encode(questionCtx, &embeddingpb.EmbedRequest{
 			Text: question,
 		})

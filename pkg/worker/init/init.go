@@ -14,15 +14,25 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/credentials"
 )
+
+// init ensures Viper is initialized with config precedence before any config access.
+// This guarantees .env.local overrides work for all workers.
+func init() {
+	// Ensure config is loaded (ENV vars > .env.local > .env > defaults)
+	if err := config.LoadAll(); err != nil {
+		// Log warning but don't fail - ENV vars still available as fallback
+		logging.Logger.Sugar().Warnw("Failed to load config hierarchy", "error", err)
+	}
+}
 
 // WorkerConfig holds the minimal configuration needed for worker initialization.
 // This is intentionally small and explicit - no large ambient maps.
@@ -60,47 +70,46 @@ type Result struct {
 	// Add other fields as needed
 }
 
-// LoadConfig creates a WorkerConfig from environment variables.
-// This preserves existing env var names for backward compatibility.
+// LoadConfig creates a WorkerConfig from Viper configuration.
+// Uses Viper precedence hierarchy: ENV vars > .env.local > config.toml > .env > defaults
+// This replaces os.Getenv() to respect configuration hierarchy (AGENTS.md Rule CF-001).
 func LoadConfig(tier string) WorkerConfig {
 	cfg := WorkerConfig{Tier: tier}
 
-	// Map tier to standard environment variables (backward compatible)
+	// Set Viper defaults for all tiers (AGENTS.md Rule CF-001: config hierarchy)
+	viper.SetDefault("JOB_QUEUE_MICRO", "jobs.micro")
+	viper.SetDefault("JOB_QUEUE_SMALL", "jobs.small")
+	viper.SetDefault("JOB_QUEUE_BIG", "jobs.big")
+	viper.SetDefault("JOB_QUEUE_PICO", "jobs.pico")
+	viper.SetDefault("WORKER_HEALTH_PORT_MICRO", 8083)
+	viper.SetDefault("WORKER_HEALTH_PORT_SMALL", 8082)
+	viper.SetDefault("WORKER_HEALTH_PORT_BIG", 8081)
+	viper.SetDefault("WORKER_HEALTH_PORT_PICO", 8084)
+
+	// Map tier to standard environment variables (backward compatible, but via Viper)
 	switch tier {
 	case "micro":
 		cfg.ModelEnv = "MICRO_MODEL_PATH"
-		cfg.Queue = os.Getenv("JOB_QUEUE_MICRO")
-		if cfg.Queue == "" {
-			cfg.Queue = "jobs.micro"
-		}
-		cfg.HealthPort = 8083
+		cfg.Queue = viper.GetString("JOB_QUEUE_MICRO")
+		cfg.HealthPort = viper.GetInt("WORKER_HEALTH_PORT_MICRO")
 		cfg.Backends = []string{"llama.cpp"}
 
 	case "small":
 		cfg.ModelEnv = "SMALL_MODEL_PATH"
-		cfg.Queue = os.Getenv("JOB_QUEUE_SMALL")
-		if cfg.Queue == "" {
-			cfg.Queue = "jobs.small"
-		}
-		cfg.HealthPort = 8082
+		cfg.Queue = viper.GetString("JOB_QUEUE_SMALL")
+		cfg.HealthPort = viper.GetInt("WORKER_HEALTH_PORT_SMALL")
 		cfg.Backends = []string{"llama.cpp", "onnx"}
 
 	case "big":
 		cfg.ModelEnv = "BIG_MODEL_PATH"
-		cfg.Queue = os.Getenv("JOB_QUEUE_BIG")
-		if cfg.Queue == "" {
-			cfg.Queue = "jobs.big"
-		}
-		cfg.HealthPort = 8081
+		cfg.Queue = viper.GetString("JOB_QUEUE_BIG")
+		cfg.HealthPort = viper.GetInt("WORKER_HEALTH_PORT_BIG")
 		cfg.Backends = []string{"llama.cpp", "onnx"}
 
 	case "pico":
 		cfg.ModelEnv = "PICO_MODEL_PATH"
-		cfg.Queue = os.Getenv("JOB_QUEUE_PICO")
-		if cfg.Queue == "" {
-			cfg.Queue = "jobs.pico"
-		}
-		cfg.HealthPort = 8084
+		cfg.Queue = viper.GetString("JOB_QUEUE_PICO")
+		cfg.HealthPort = viper.GetInt("WORKER_HEALTH_PORT_PICO")
 		cfg.Backends = []string{"llama.cpp"}
 	}
 
@@ -222,41 +231,44 @@ func GetThreadCount() int {
 	return threads
 }
 
-// ValidateEnvironment performs environment-specific validations.
-// This extracts common environment validation patterns.
+// ValidateEnvironment performs environment-specific validations using Viper.
+// This extracts common environment validation patterns and respects config hierarchy.
+// Uses AGENTS.md Rule CF-001: Viper-only config access for app config.
 func ValidateEnvironment() error {
 	var errors []string
 
-	// Check for required Redis configuration
-	redisHost := os.Getenv("REDIS_HOST")
+	// Set defaults for Redis configuration
+	viper.SetDefault("REDIS_HOST", "localhost")
+	viper.SetDefault("REDIS_PORT", 6379)
+
+	// Set defaults for orchestrator configuration
+	viper.SetDefault("ORCHESTRATOR_HOST", "localhost")
+	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
+
+	// Check for required Redis configuration (via Viper precedence)
+	redisHost := viper.GetString("REDIS_HOST")
+	redisPort := viper.GetInt("REDIS_PORT")
+
+	// Validate Redis port range
+	if redisPort < 1 || redisPort > 65535 {
+		errors = append(errors, fmt.Sprintf("invalid REDIS_PORT %d, must be between 1-65535", redisPort))
+	}
+
+	// Check for orchestrator configuration (via Viper precedence)
+	orchHost := viper.GetString("ORCHESTRATOR_HOST")
+	orchPort := viper.GetInt("ORCHESTRATOR_GRPC_PORT")
+
+	// Validate orchestrator port range
+	if orchPort < 1 || orchPort > 65535 {
+		errors = append(errors, fmt.Sprintf("invalid ORCHESTRATOR_GRPC_PORT %d, must be between 1-65535", orchPort))
+	}
+
+	// Ensure values were obtained (non-empty)
 	if redisHost == "" {
-		redisHost = "localhost" // default
+		errors = append(errors, "REDIS_HOST is empty after Viper resolution")
 	}
-
-	redisPort := os.Getenv("REDIS_PORT")
-	if redisPort == "" {
-		redisPort = "6379" // default
-	}
-
-	// Validate Redis port is numeric
-	if _, err := strconv.Atoi(redisPort); err != nil {
-		errors = append(errors, fmt.Sprintf("invalid REDIS_PORT '%s', must be numeric", redisPort))
-	}
-
-	// Check for orchestrator configuration
-	orchHost := os.Getenv("ORCHESTRATOR_HOST")
 	if orchHost == "" {
-		orchHost = "localhost" // default
-	}
-
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-	if orchPort == "" {
-		orchPort = "9000" // default
-	}
-
-	// Validate orchestrator port is numeric
-	if _, err := strconv.Atoi(orchPort); err != nil {
-		errors = append(errors, fmt.Sprintf("invalid ORCHESTRATOR_GRPC_PORT '%s', must be numeric", orchPort))
+		errors = append(errors, "ORCHESTRATOR_HOST is empty after Viper resolution")
 	}
 
 	if len(errors) > 0 {

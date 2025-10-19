@@ -62,14 +62,20 @@ func TestLoadConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// Reset viper first to clear previous bindings
+			viper.Reset()
+
+			// Bind environment variables to Viper for config hierarchy support
+			// This allows Viper to respect ENV vars > .env.local > config.toml > defaults
+			for key := range tt.envVars {
+				viper.BindEnv(key)
+			}
+
 			// Set environment variables
 			for key, value := range tt.envVars {
 				os.Setenv(key, value)
 				defer os.Unsetenv(key)
 			}
-
-			// Reset viper
-			viper.Reset()
 
 			cfg := LoadConfig(tt.tier)
 			assert.Equal(t, tt.expected.Tier, cfg.Tier)
@@ -229,7 +235,7 @@ func TestValidateEnvironment(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "invalid redis port",
+			name: "invalid redis port - non-numeric converts to 0, fails range check",
 			envVars: map[string]string{
 				"REDIS_PORT": "invalid",
 			},
@@ -237,7 +243,7 @@ func TestValidateEnvironment(t *testing.T) {
 			errMsg:  "invalid REDIS_PORT",
 		},
 		{
-			name: "invalid orchestrator port",
+			name: "invalid orchestrator port - non-numeric converts to 0, fails range check",
 			envVars: map[string]string{
 				"ORCHESTRATOR_GRPC_PORT": "invalid",
 			},
@@ -248,14 +254,19 @@ func TestValidateEnvironment(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// Reset viper first to clear previous bindings
+			viper.Reset()
+
+			// Bind environment variables to Viper for config hierarchy support
+			for key := range tt.envVars {
+				viper.BindEnv(key)
+			}
+
 			// Set environment variables
 			for key, value := range tt.envVars {
 				os.Setenv(key, value)
 				defer os.Unsetenv(key)
 			}
-
-			// Reset viper to pick up new env vars
-			viper.Reset()
 
 			err := ValidateEnvironment()
 			if tt.wantErr {
