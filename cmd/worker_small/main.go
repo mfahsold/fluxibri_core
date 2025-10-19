@@ -8,25 +8,69 @@
 // backend selection via FLUXIBRI_BACKEND and supports tier-based cascade routing
 // within the orchestrated system.
 //
-// Migration: This worker now uses the new pkg/worker framework for improved DRY compliance
-// while preserving all existing functionality and performance characteristics.
+// CRITICAL: This worker uses pkg/simpleworker (proven Redis XREADGROUP implementation)
+// until pkg/worker/runner migration is complete. See AGENTS.md for details.
 package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 
-	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/spf13/viper"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
-	// Use new unified worker framework
-	runner, err := runner.NewRunner("small")
-	if err != nil {
-		log.Fatalf("Failed to create small runner: %v", err)
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		log.Fatalf("❌ [WORKER_SMALL_CONFIG_ERROR] Failed to load configuration: %v", err)
 	}
 
-	if err := runner.Run(context.Background()); err != nil {
-		log.Fatalf("Small worker failed: %v", err)
+	logging.Logger.Sugar().Infow("🚀 [WORKER_SMALL_START] Starting small worker",
+		"tier", "small",
+		"queue_env", "JOB_QUEUE_SMALL",
+		"default_queue", "jobs.small",
+		"model_env", "SMALL_MODEL_PATH",
+		"backend", viper.GetString("FLUXIBRI_BACKEND"),
+	)
+
+	// Use proven simpleworker implementation until pkg/worker/runner migration complete
+	// See pkg/worker/runner/runner.go:129 for migration status
+	opts := simpleworker.Options{
+		Name:            "worker_small",
+		ModelEnv:        "SMALL_MODEL_PATH",
+		AltModelEnv:     "WORKER_SMALL_PATH",
+		QueueEnv:        "JOB_QUEUE_SMALL",
+		DefaultQueue:    "jobs.small",
+		Creds:           insecure.NewCredentials(), // TLS handled by simpleworker
+		Tier:            "small",
+		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
 	}
+
+	logging.Logger.Sugar().Infow("🔧 [WORKER_SMALL_CONFIG] Worker configuration ready",
+		"name", opts.Name,
+		"queue", opts.DefaultQueue,
+		"model_env", opts.ModelEnv,
+		"alt_model_env", opts.AltModelEnv,
+		"streaming", opts.EnableStreaming,
+	)
+
+	// Run the worker (blocks until context done)
+	ctx := context.Background()
+	logging.Logger.Sugar().Infow("🔄 [WORKER_SMALL_LOOP_START] Starting job processing loop")
+	
+	if err := simpleworker.Run(ctx, opts, nil); err != nil && !errors.Is(err, context.Canceled) {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_SMALL_FATAL] Worker loop failed",
+			"error", err.Error(),
+			"error_type", fmt.Sprintf("%T", err),
+			"tier", "small",
+		)
+	}
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_SMALL_STOP] Small worker shutting down gracefully")
 }

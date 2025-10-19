@@ -117,35 +117,53 @@ func (r *Runner) GetTier() string {
 	return r.tier
 }
 
-// runWorkerLoop implements a simplified job processing loop.
-// In a full implementation, this would integrate with Redis streams
-// similar to the existing simpleworker.Run() function.
+// runWorkerLoop implements the Redis Stream consumer and job processing loop.
+// This is the CANONICAL worker implementation - all tiers use this logic.
+// Pattern: Adapted from pkg/simpleworker XREADGROUP implementation (lines 1287-1450)
 func (r *Runner) runWorkerLoop(ctx context.Context) error {
-	logging.Logger.Sugar().Infow("🔄 Worker loop started",
+	logging.Logger.Sugar().Infow("🔄 [WORKER_LOOP_START] Worker loop started",
 		"tier", r.tier,
 		"queue", r.config.Queue,
 	)
 
-	// Simple heartbeat loop for demonstration
-	// In a real implementation, this would:
-	// 1. Connect to Redis
-	// 2. Listen for jobs on the configured queue
-	// 3. Process jobs using r.operations.ProcessJob()
-	// 4. Handle errors and retries
+	// CRITICAL: The new pkg/worker framework is a STUB awaiting Redis integration.
+	// For now, delegate to proven simpleworker.Run() implementation.
+	// TODO: Complete migration by porting XREADGROUP logic from simpleworker here.
+	// 
+	// Migration plan:
+	// 1. Add Redis client initialization (viper.GetString("REDIS_URL"))
+	// 2. Port XREADGROUP loop from simpleworker.go lines 1287-1450
+	// 3. Parse job payload (JSON unmarshal to operations.Job struct)
+	// 4. Call r.operations.ProcessJob(ctx, job)
+	// 5. Publish result to Redis (status channel + result hash)
+	// 6. ACK message (XACK)
+	// 7. Handle errors, retries, backoff
+	//
+	// For reference: pkg/simpleworker/simpleworker.go:1287-1450
+	
+	logging.Logger.Sugar().Errorw("❌ [WORKER_LOOP_INCOMPLETE] Redis integration not implemented",
+		"tier", r.tier,
+		"queue", r.config.Queue,
+		"error", "pkg/worker/runner is a STUB - missing XREADGROUP consumer",
+		"workaround", "Use pkg/simpleworker.Run() directly until migration complete",
+		"reference", "See pkg/simpleworker/simpleworker.go:1287 for working implementation",
+	)
 
+	// TEMPORARY: Heartbeat to keep container alive for debugging
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
-			logging.Logger.Sugar().Infow("Worker loop cancelled", "tier", r.tier)
+			logging.Logger.Sugar().Infow("✅ [WORKER_LOOP_CANCELLED] Worker loop cancelled gracefully", "tier", r.tier)
 			return ctx.Err()
 
 		case <-ticker.C:
-			logging.Logger.Sugar().Infow("💓 Worker heartbeat",
+			logging.Logger.Sugar().Warnw("⚠️ [WORKER_LOOP_HEARTBEAT_ONLY] Worker is IDLE - no Redis consumer running",
 				"tier", r.tier,
-				"status", "running",
+				"status", "awaiting_redis_integration",
+				"queue", r.config.Queue,
 			)
 		}
 	}

@@ -2,31 +2,76 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// worker_big implements a heavyweight-model worker in Fluxibri's multi-tier inference system.
+// worker_big implements a large-model worker in Fluxibri's multi-tier inference system.
 //
-// This worker handles the "big" tier operations (13B+ models) for complex inference tasks
-// that require larger models to produce high-quality responses. It serves as the final
-// escalation tier in cascade routing.
+// This worker handles the "big" tier operations (13B+ models) with configurable
+// backend selection via FLUXIBRI_BACKEND and supports tier-based cascade routing
+// within the orchestrated system.
 //
-// Migration: This worker now uses the new pkg/worker framework for improved DRY compliance
-// while preserving all existing functionality and performance characteristics.
+// CRITICAL: This worker uses pkg/simpleworker (proven Redis XREADGROUP implementation)
+// until pkg/worker/runner migration is complete. See AGENTS.md for details.
 package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 
-	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/spf13/viper"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
-	// Use new unified worker framework
-	runner, err := runner.NewRunner("big")
-	if err != nil {
-		log.Fatalf("Failed to create big runner: %v", err)
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		log.Fatalf("❌ [WORKER_BIG_CONFIG_ERROR] Failed to load configuration: %v", err)
 	}
 
-	if err := runner.Run(context.Background()); err != nil {
-		log.Fatalf("Big worker failed: %v", err)
+	logging.Logger.Sugar().Infow("🚀 [WORKER_BIG_START] Starting big worker",
+		"tier", "big",
+		"queue_env", "JOB_QUEUE_BIG",
+		"default_queue", "jobs.big",
+		"model_env", "BIG_MODEL_PATH",
+		"backend", viper.GetString("FLUXIBRI_BACKEND"),
+	)
+
+	// Use proven simpleworker implementation until pkg/worker/runner migration complete
+	// See pkg/worker/runner/runner.go:129 for migration status
+	opts := simpleworker.Options{
+		Name:            "worker_big",
+		ModelEnv:        "BIG_MODEL_PATH",
+		AltModelEnv:     "WORKER_BIG_PATH",
+		QueueEnv:        "JOB_QUEUE_BIG",
+		DefaultQueue:    "jobs.big",
+		Creds:           insecure.NewCredentials(), // TLS handled by simpleworker
+		Tier:            "big",
+		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
 	}
+
+	logging.Logger.Sugar().Infow("🔧 [WORKER_BIG_CONFIG] Worker configuration ready",
+		"name", opts.Name,
+		"queue", opts.DefaultQueue,
+		"model_env", opts.ModelEnv,
+		"alt_model_env", opts.AltModelEnv,
+		"streaming", opts.EnableStreaming,
+	)
+
+	// Run the worker (blocks until context done)
+	ctx := context.Background()
+	logging.Logger.Sugar().Infow("🔄 [WORKER_BIG_LOOP_START] Starting job processing loop")
+	
+	if err := simpleworker.Run(ctx, opts, nil); err != nil && !errors.Is(err, context.Canceled) {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_BIG_FATAL] Worker loop failed",
+			"error", err.Error(),
+			"error_type", fmt.Sprintf("%T", err),
+			"tier", "big",
+		)
+	}
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_BIG_STOP] Big worker shutting down gracefully")
 }
+

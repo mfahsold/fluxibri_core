@@ -32,13 +32,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
-	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
 	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -673,13 +674,60 @@ func processNextMicroJob(ctx context.Context, opts *workerbase.WorkerOptions) {
 }
 
 func main() {
-	// Use new unified worker framework
-	runner, err := runner.NewRunner("micro")
-	if err != nil {
-		logging.Logger.Sugar().Fatalf("Failed to create micro runner: %v", err)
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		log.Fatalf("❌ [WORKER_MICRO_CONFIG_ERROR] Failed to load configuration: %v", err)
 	}
 
-	if err := runner.Run(context.Background()); err != nil {
-		logging.Logger.Sugar().Fatalf("Micro worker failed: %v", err)
+	logging.Logger.Sugar().Infow("🚀 [WORKER_MICRO_START] Starting micro worker (Perceiver-lite latent core)",
+		"tier", "micro",
+		"queue_env", "JOB_QUEUE_MICRO",
+		"default_queue", "jobs.micro",
+		"model_env", "MICRO_MODEL_PATH",
+		"latent_model", viper.GetString("LATENT_MODEL_PATH"),
+	)
+
+	// CRITICAL: Micro worker has custom latent reasoning setup
+	// Must call microSetup() before simpleworker.Run()
+	ctx := context.Background()
+	
+	// Setup TLS credentials
+	creds := grpcinsecure.NewCredentials() // TLS handled by simpleworker
+	if err := microSetup(ctx, creds); err != nil {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_SETUP_ERROR] Micro setup failed",
+			"error", err.Error(),
+		)
 	}
+
+	// Use proven simpleworker implementation
+	opts := simpleworker.Options{
+		Name:            "worker_micro",
+		ModelEnv:        "MICRO_MODEL_PATH",
+		AltModelEnv:     "WORKER_MICRO_PATH",
+		QueueEnv:        "JOB_QUEUE_MICRO",
+		DefaultQueue:    "jobs.micro",
+		Creds:           creds,
+		Tier:            "micro",
+		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
+	}
+
+	logging.Logger.Sugar().Infow("🔧 [WORKER_MICRO_CONFIG] Worker configuration ready",
+		"name", opts.Name,
+		"queue", opts.DefaultQueue,
+		"model_env", opts.ModelEnv,
+		"latent_ops", microOps != nil,
+	)
+
+	// Run the worker (blocks until context done)
+	logging.Logger.Sugar().Infow("🔄 [WORKER_MICRO_LOOP_START] Starting job processing loop")
+	
+	if err := simpleworker.Run(ctx, opts, nil); err != nil && !errors.Is(err, context.Canceled) {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_FATAL] Worker loop failed",
+			"error", err.Error(),
+			"error_type", fmt.Sprintf("%T", err),
+			"tier", "micro",
+		)
+	}
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_MICRO_STOP] Micro worker shutting down gracefully")
 }

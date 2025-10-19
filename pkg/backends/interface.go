@@ -7,25 +7,38 @@ import (
 	"time"
 )
 
-// Backend defines the common interface all inference backends must implement.
-type Backend interface {
+// InferenceEngine handles model initialization, inference, and shutdown.
+type InferenceEngine interface {
 	// Initialize sets up the backend with the given configuration
 	Initialize(ctx context.Context, config BackendConfig) error
 
 	// Generate produces text from a prompt using the loaded model
 	Generate(ctx context.Context, req GenerateRequest) (*GenerateResponse, error)
 
-	// Health checks if the backend is ready to serve requests
-	Health(ctx context.Context) error
-
 	// Shutdown gracefully stops the backend and releases resources
 	Shutdown(ctx context.Context) error
+}
 
+// HealthChecker provides health check functionality.
+type HealthChecker interface {
+	// Health checks if the backend is ready to serve requests
+	Health(ctx context.Context) error
+}
+
+// Identifiable provides identity and capability information.
+type Identifiable interface {
 	// Name returns the backend identifier (e.g., "llama.cpp", "vllm", "sglang")
 	Name() string
 
 	// Capabilities returns what features this backend supports
 	Capabilities() BackendCapabilities
+}
+
+// Backend defines the common interface all inference backends must implement.
+type Backend interface {
+	InferenceEngine
+	HealthChecker
+	Identifiable
 }
 
 // BackendConfig holds configuration for initializing a backend.

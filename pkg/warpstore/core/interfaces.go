@@ -71,29 +71,46 @@ type PCAProjector interface {
 	Stats() PCAStats
 }
 
-// Quantizer compresses high-dimensional vectors into compact codes.
-//
-// Implementations include Product Quantization (PQ), Anisotropic Vector
-// Quantization (AVQ), Scalar Quantization (SQ), and Residual Quantization (RQ).
-type Quantizer interface {
+// Coder handles vector encoding and decoding.
+type Coder interface {
 	// Encode compresses a vector into quantized codes.
 	Encode(vector []float32) ([]byte, error)
 
 	// Decode reconstructs an approximate vector from codes.
 	Decode(codes []byte) ([]float32, error)
+}
 
+// DistanceComputer computes distances for quantized codes.
+type DistanceComputer interface {
 	// AsymmetricDistance computes distance between query (unquantized) and codes.
 	// This is faster than Decode + EuclideanDistance.
 	AsymmetricDistance(query []float32, codes []byte) (float32, error)
+}
 
+// Learnable supports updating with new data.
+type Learnable interface {
 	// Update incorporates a new vector into the codebooks (online learning).
 	Update(vector []float32) error
+}
 
+// Compressor provides compression metrics.
+type Compressor interface {
 	// CompressionRatio returns the compression factor (input_size / output_size).
 	CompressionRatio() float64
 
 	// Stats returns quantizer statistics (codebook size, distortion, etc.)
 	Stats() QuantizerStats
+}
+
+// Quantizer compresses high-dimensional vectors into compact codes.
+//
+// Implementations include Product Quantization (PQ), Anisotropic Vector
+// Quantization (AVQ), Scalar Quantization (SQ), and Residual Quantization (RQ).
+type Quantizer interface {
+	Coder
+	DistanceComputer
+	Learnable
+	Compressor
 }
 
 // Refiner performs final distance computations on candidate vectors.

@@ -29,6 +29,12 @@ linters:
     - gosec          # Security issues
     - errname        # Named error return values
 
+    # Go code quality implementation rules (CQ-001)
+    - goerr113       # Error wrapping checks (%w)
+    - tparallel      # Parallel test requirement (t.Parallel())
+    - gocritic       # Go code improvements
+    - exportloopref  # Exported loop variable issues
+
 linters-settings:
   gocyclo:
     min-complexity: 15  # Allow reasonable complexity
