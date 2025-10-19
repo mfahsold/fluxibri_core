@@ -1,7 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog, configuration)
-updated: 2025-10-16
+updated: 2025-10-19
 ---
 
 ## Repo Agent Guidelines
@@ -334,6 +334,72 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 # Skip build entirely for markdown/comment-only changes
 ./fluxibri up --quick
 ```
+
+### 🚨 Deployment Mode - CLI-First Development (KISS Principle)
+
+**CRITICAL**: During active development and debugging, **AVOID the TUI**. Use direct CLI commands for transparency.
+
+**Philosophy**: "Build the CLI first completely and resiliently, then add the TUI at the last step."
+
+**Why CLI-First?**
+- ✅ **Transparent error messages**: See exact exit codes and stack traces immediately
+- ✅ **Direct debugging access**: `docker logs`, `docker compose ps`, raw output
+- ✅ **Scriptable/automatable**: Works in CI/CD pipelines without TTY
+- ✅ **Faster iteration**: No TUI abstraction layer hiding critical info
+- ✅ **Easier troubleshooting**: Can copy/paste commands and errors directly
+
+**Deployment Mode Workflow** (USE THIS during development):
+
+```bash
+# 1. Build everything
+./scripts/quickstart.sh --force-build --prebuild-all
+
+# 2. Verify images built and pushed to registry
+docker images | grep fluxibri
+curl -s http://localhost:5000/v2/_catalog | jq '.repositories[]' | grep fluxibri
+
+# 3. Deploy stack directly (skip TUI)
+docker compose -f deploy/compose/docker-compose.yml up -d
+
+# 4. Check service status
+docker compose -f deploy/compose/docker-compose.yml ps
+
+# 5. Monitor logs (see errors immediately)
+docker compose -f deploy/compose/docker-compose.yml logs -f orchestrator
+docker compose -f deploy/compose/docker-compose.yml logs --tail=50
+
+# 6. Test inference directly
+./fluxibri ask "test query"
+
+# 7. Debug specific service
+docker logs compose-orchestrator-1 --tail=100 -f
+
+# 8. Teardown
+docker compose -f deploy/compose/docker-compose.yml down
+```
+
+**When to use TUI**:
+- ✅ **After CLI is 100% stable** (all tests passing, no startup failures)
+- ✅ **Production/staging environments** (established reliability)
+- ✅ **Stakeholder demos** (polished UX)
+- ✅ **End-user installations** (guided setup experience)
+
+**When to AVOID TUI**:
+- ❌ **Active development** (you need direct error messages)
+- ❌ **Debugging failures** (TUI masks underlying issues)
+- ❌ **Integration testing** (need scriptable commands)
+- ❌ **CI/CD pipelines** (automated workflows)
+- ❌ **Troubleshooting builds** (need to see exact build output)
+
+**Common TUI Failure Pattern** (what we just experienced):
+```
+TUI shows: ✖ Start Stack (37s) — exit status 1
+Real issue (hidden): Error: manifest for localhost:5000/fluxibri-embed_server:latest not found
+```
+
+The TUI abstraction **masked the specific image name** that was missing. Direct CLI would have shown this immediately.
+
+**Reference**: See `docs/how-to/deploy/quickstart_vs_up.md` for complete separation of concerns (installer vs runtime CLI vs TUI).
 
 ### Detailed Build Options
 

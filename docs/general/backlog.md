@@ -1,12 +1,40 @@
 ---
 title: Backlog
-summary: Colle### 1. TUI Stack Management
+summary: Collection of pending documentation tasks and ideas.
+updated: 2025-10-19
+---
+
+### 1. TUI Stack Management
 - [ ] **TUI-01** (P0) — Implement `pkg/stack.Controller` interface (start/stop/restart/status, StackMode enum, StartOptions/ServiceStatus structs). Exit: controller compiles, unit tests + docs ready.
 - [ ] **TUI-02** (P0) — Docker Compose backend (`pkg/stack/compose.go`) with status parsing, log streaming, profile/env injection. Exit: start/stop/status verified against local compose stack.
 - [ ] **TUI-05** (P0) — Stack control wizard (`tui_stack_control.go`) with progress UI, mode/profile selection, error handling. Exit: start/stop/restart flows usable end-to-end.
 - [ ] **TUI-11** (P1) — System telemetry in monitor (`tui_monitor.go`) with CPU/RAM/disk/GPU gauges and manual refresh. Exit: metrics display with graceful fallbacks and `R` shortcut.
 - [ ] **TUI-09** (P1) — Integration tests (`tui_stack_integration_test.go`) covering start/stop/status/log flows with compose and mocks. Exit: >80 % controller coverage, CI green.
 - [ ] **TUI-12** (P2) — Expose orchestrator gRPC API publicly for external CLI access. Currently orchestrator runs inside Docker network without host port binding; CLI uses Compose port detection as workaround. Future: add configurable host port binding (e.g., `ORCHESTRATOR_HOST_PORT=9000`) in docker-compose.yml with proper TLS certificate SANs. Exit: CLI can connect to orchestrator from host without Compose introspection, docs updated with security guidelines.
+- [x] **TUI-14** (P0) — ✅ **DOCUMENTED** — Establish CLI-First Development Workflow (KISS Principle)
+  - **Status**: ✅ DOCUMENTED (2025-10-19) - Deployment mode workflow added to AGENTS.md
+  - **Problem**: TUI abstraction masks critical debugging information during development
+    * Example: TUI showed "✖ Start Stack (37s) — exit status 1" but hid real error
+    * Real issue: "manifest for localhost:5000/fluxibri-embed_server:latest not found"
+  - **Philosophy**: "Build the CLI first completely and resiliently, then add the TUI at the last step"
+  - **Solution Implemented**: Added "Deployment Mode" section to AGENTS.md (70 lines)
+    * Direct CLI commands for transparency during development
+    * When to use TUI: After CLI is 100% stable, production/staging, demos
+    * When to AVOID TUI: Active development, debugging, integration testing, CI/CD
+  - **Benefits**:
+    * ✅ Transparent error messages (exact exit codes, stack traces)
+    * ✅ Direct debugging access (`docker logs`, `docker compose ps`)
+    * ✅ Scriptable/automatable (works in CI/CD without TTY)
+    * ✅ Faster iteration (no abstraction layer hiding info)
+  - **Deployment Mode Commands**:
+    ```bash
+    ./scripts/quickstart.sh --force-build --prebuild-all
+    docker compose -f deploy/compose/docker-compose.yml up -d
+    docker compose logs -f orchestrator
+    ./fluxibri ask "test query"
+    ```
+  - **Reference**: See `AGENTS.md` "Deployment Mode" section, `CHANGELOG.md` CLI-FIRST-TUI-LAST entry
+  - **Impact**: ✅ Developers can now iterate faster with full visibility into failures
 - [x] **TUI-13** (P0) — ✅ **VERIFIED** — Fix embed_server Docker container startup failure
   - **Status**: ✅ FULLY VERIFIED (2025-10-17) - Stack running, embeddings working
   - **Commit**: f54f0cfea - "feat(embed_server): implement proper Docker image build"
@@ -33,9 +61,7 @@ summary: Colle### 1. TUI Stack Management
     * Binary not built by quickstart.sh → Now baked into image during build
     * Volume mount type mismatch (file vs directory) → Removed volume mount entirely
     * Design flaw (volume-mounting fragile) → Follows canonical immutable image pattern
-  - **Impact**: ✅ All embedding-based features now functional (semantic search, evidence gating, warp-core RAG)of pending documentation tasks and ideas.
-updated: 2025-10-07
----
+  - **Impact**: ✅ All embedding-based features now functional (semantic search, evidence gating, warp-core RAG)
 * **Build the CLI:** `scripts/quickstart.sh` orchestrates prepare/build/test phases and rebuilds the CLI when artefacts change. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
 
