@@ -491,7 +491,7 @@ func (bw *BaseWorker) Run(ctx context.Context, workerName string) error {
 
 	// Execute the worker loop
 	if err := simpleworker.Run(ctx, simpleOpts, nil); err != nil && !errors.Is(err, context.Canceled) {
-		return err
+		return fmt.Errorf("worker loop execution failed: %w", err)
 	}
 
 	return nil

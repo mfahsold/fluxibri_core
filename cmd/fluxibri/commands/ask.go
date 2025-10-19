@@ -80,10 +80,10 @@ func NewAskCommand() *cobra.Command {
 	var askShowHistory bool
 	var askDisableHUD bool
 	var askRaw bool
-	var askNoSession bool      // NEW: Opt-out of auto-session mode
-	var askNewSession bool     // NEW: Force new session (ignore last_session)
-	var askVerbose bool        // NEW: Show debug output
-	var askInteractive bool    // NEW: Interactive conversation mode
+	var askNoSession bool   // NEW: Opt-out of auto-session mode
+	var askNewSession bool  // NEW: Force new session (ignore last_session)
+	var askVerbose bool     // NEW: Show debug output
+	var askInteractive bool // NEW: Interactive conversation mode
 
 	askCmd := &cobra.Command{
 		Use:   "ask",
@@ -109,23 +109,23 @@ Examples:
   
   # Interactive conversation mode
   fluxibri ask --interactive --session chat`,
-		Args:  cobra.MaximumNArgs(1),  // Changed: 0 args for --interactive mode
+		Args: cobra.MaximumNArgs(1), // Changed: 0 args for --interactive mode
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.LoadAll(); err != nil {
 				return fmt.Errorf("config load failed: %w", err)
 			}
 			EnsureAskDefaults()
-			
+
 			// Handle interactive mode (no question argument required)
 			if askInteractive {
 				return fmt.Errorf("interactive mode not yet implemented (coming soon)")
 			}
-			
+
 			// For non-interactive mode, require question argument
 			if len(args) == 0 {
 				return fmt.Errorf("question required (or use --interactive for continuous chat)")
 			}
-			
+
 			addr := ResolveOrchestratorAddr()
 			if askVerbose {
 				fmt.Fprintf(os.Stderr, "[ask] Connecting to orchestrator at %s...\n", addr)
@@ -160,7 +160,7 @@ Examples:
 			// SESSION MANAGEMENT (NEW): Auto-session mode as default
 			sessionID := strings.TrimSpace(askSession)
 			usingAutoSession := false
-			
+
 			if askNoSession {
 				// User explicitly opted out of sessions
 				sessionID = ""
@@ -180,7 +180,7 @@ Examples:
 				if err != nil && askVerbose {
 					fmt.Fprintf(os.Stderr, "[ask] Warning: could not load last session: %v\n", err)
 				}
-				
+
 				if lastSession != "" {
 					sessionID = lastSession
 					usingAutoSession = strings.HasPrefix(sessionID, "auto-")
@@ -193,7 +193,7 @@ Examples:
 					}
 				}
 			}
-			
+
 			if askRaw {
 				client := pb.NewLLMServiceClient(conn)
 				resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
@@ -367,7 +367,7 @@ Examples:
 				fmt.Println()
 			}
 			fmt.Println(answer)
-			
+
 			if askShowDocs {
 				for idx, doc := range resp.GetRetrievedDocs() {
 					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
@@ -378,7 +378,7 @@ Examples:
 			if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
 				sessionUsed = respSession
 			}
-			
+
 			// Save session ID for next query (unless --no-session)
 			if !askNoSession && sessionUsed != "" {
 				if err := saveLastSession(sessionUsed); err != nil && askVerbose {
@@ -390,13 +390,13 @@ Examples:
 			if !askNoSession && sessionUsed != "" {
 				// Count turns by querying session store (simplified - just show session ID for now)
 				sessionInfo := fmt.Sprintf("💬 Session: %s", sessionUsed)
-				
+
 				// Add helpful hints for first-time users
 				if usingAutoSession {
 					sessionInfo += "\n   Continue: ./fluxibri ask \"follow-up question\""
 					sessionInfo += "\n   History: ./fluxibri ask --history"
 				}
-				
+
 				fmt.Fprintf(os.Stderr, "\n%s\n", sessionInfo)
 			}
 
@@ -442,7 +442,7 @@ Examples:
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
 	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
-	
+
 	// NEW FLAGS for session-first UX
 	askCmd.Flags().BoolVar(&askNoSession, "no-session", false, "opt-out of session mode (stateless query)")
 	askCmd.Flags().BoolVar(&askNewSession, "new-session", false, "force new session (ignore last_session)")
