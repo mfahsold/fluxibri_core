@@ -204,39 +204,24 @@ func NewAskCommand() *cobra.Command {
 			var docIDMap map[string]int
 			if len(citations) > 0 {
 				docIDMap = buildDocIDToCitationMap(resp.GetRetrievedDocs(), citations)
-				// Process citations in the answer text
 				answer = processInlineCitations(answer, docIDMap)
-				// Also process citations in streamed text if available
-				if streamedText != "" {
-					streamedText = processInlineCitations(streamedText, docIDMap)
-				}
 			}
 
-			if streamedText == "" {
-				fmt.Println(answer)
-			} else {
-				trimmedStream := strings.TrimSpace(streamedText)
-				trimmedAnswer := strings.TrimSpace(answer)
-				if strings.HasPrefix(trimmedAnswer, trimmedStream) {
-					remainder := strings.TrimPrefix(answer, streamedText)
-					if strings.TrimSpace(remainder) != "" {
-						if !strings.HasSuffix(streamedText, "\n") {
-							fmt.Println()
-						}
-						fmt.Print(remainder)
-						if !strings.HasSuffix(remainder, "\n") {
-							fmt.Println()
-						}
-					} else if !strings.HasSuffix(streamedText, "\n") {
-						fmt.Println()
-					}
-				} else {
-					if !strings.HasSuffix(streamedText, "\n") {
-						fmt.Println()
-					}
-					fmt.Println(answer)
-				}
+			// DRY/KISS: The orchestrator's gRPC response is the SINGLE source of truth.
+			// The live token stream (via Redis pub/sub) is purely for UX during generation.
+			//
+			// Why we can't use streamed text:
+			// - Multi-tier cascade streams ALL attempts (micro + small + big)
+			// - Orchestrator only returns the FINAL accepted answer
+			// - Stream may be incomplete/interrupted/buffered differently
+			// - Stream accumulates across tiers (319 chars) but answer is final tier only (155 chars)
+			//
+			// Pattern: Always print the full answer from orchestrator, stream is just live preview.
+			if streamedText != "" && !strings.HasSuffix(streamedText, "\n") {
+				// If we streamed tokens, ensure there's a newline before final output
+				fmt.Println()
 			}
+			fmt.Println(answer)
 			if askShowDocs {
 				for idx, doc := range resp.GetRetrievedDocs() {
 					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
