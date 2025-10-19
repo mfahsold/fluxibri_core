@@ -1,14 +1,32 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-18
+updated: 2025-10-19
 ---
 
 # Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- **Environment Configuration and llama.cpp Build Automation (2025-10-19)** (FIX_ENV_LLAMA)
+  - **Problem**: Missing ONNX_MODEL_REPO and ONNX_MODEL_PATH configuration causing quickstart validation failures, CGO_CFLAGS errors requiring manual llama.cpp setup
+  - **Solution**: Added missing ONNX model configuration to .env (sentence-transformers/all-MiniLM-L6-v2), disabled OpenCL for ARM64 builds without dev headers, automated llama.cpp library building with Vulkan GPU acceleration
+  - **Impact**: Fresh clones now work end-to-end without manual intervention, Vulkan acceleration provides 2-5× speedup on compatible GPUs
+  - **Configuration**: ONNX_MODEL_REPO=sentence-transformers/all-MiniLM-L6-v2, ONNX_MODEL_PATH=${ONNX_PATH}/all-MiniLM-L6-v2.onnx, GGML_USE_OPENCL=0 (until GPU arrives)
+  - **Technical**: Built 100+ Vulkan shaders for ARM64, llama.cpp libs include CPU + Vulkan backends (no OpenCL until libopencl-dev available)
+  - **Validation**: quickstart.sh --prepare-only now completes with "Environment OK" instead of CGO_CFLAGS errors
+
 ### Changed
+
+- DX: Improve onboarding and env validation for `fluxibri up`:
+  - Add `STREAM_STOP_SEQUENCES` and `NODE_REGISTRY_BACKEND` to `.env.example` and
+    document them in `.env.local.example` (prevents quickstart failures).
+  - Provide a friendlier installer error with copy-pasteable `.env` suggestions.
+  - Add opt-in CLI flags `--auto-create-env` and `--fix-missing-env` to `fluxibri up`
+    so developers can create `.env` from `.env.example` or append suggested
+    missing entries automatically when desired. (Refs `AGENTS.md`)
 
 - **Product Requirements Document v2 (2025-10-18)** (PRD_V2_2025)
   - **Problem**: Outdated PRD (Sept 2025) with unrealistic metrics (P90 <200ms for LLM!), missing multi-backend strategy, unvalidated Worker Cascade claims

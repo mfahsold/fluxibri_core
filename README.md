@@ -225,6 +225,19 @@ Note: Use the TUI to manage the stack; avoid manual `docker compose` commands. S
 
 New to the project? Follow this quick start guide to get up and running:
 
+### ✅ First-run checklist
+
+Follow these three quick steps immediately after cloning to avoid common failures (missing env keys, tokens, etc.):
+
+- Copy the environment template and edit it: `cp .env.example .env` and then `nano .env` to fill required values.
+- Set your Hugging Face token in `.env.local`: `echo "HF_TOKEN=hf_your_token_here" >> .env.local`
+- Run the canonical quickstart build: `./scripts/quickstart.sh --force-build --prebuild-all`
+
+Note on separation of responsibilities:
+
+- `./scripts/quickstart.sh` is the canonical installer: it installs OS dependencies, initialises submodules, downloads models, builds Docker images, and prepares a working `.env`/`.env.local`.
+- `./fluxibri up --quick` is intentionally lightweight: it only brings up the already-prepared Docker images and starts the Fluxibri stack. If preflight or env checks fail, please run the quickstart script first.
+
 ### 🚀 Quick Setup (5 minutes)
 
 ```bash

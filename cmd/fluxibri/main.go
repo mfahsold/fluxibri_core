@@ -4114,6 +4114,7 @@ FLUXIBRI_NONINTERACTIVE=0         # 1 to skip prompts in 'up'
 	upCmd.Flags().StringVar(&upRole, "role", "", "node role: single|controller|workers")
 	upCmd.Flags().StringVar(&upController, "controller", "", "controller host or Tailscale IP (workers role)")
 	upCmd.Flags().StringVar(&upPlatforms, "platform", "", "build platforms, comma-separated (host platform is always included)")
+	// Optional developer convenience flags (removed: auto-create/fix for env - handled by quickstart.sh)
 	rootCmd.AddCommand(upCmd)
 
 	// API bridge commands
