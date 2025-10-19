@@ -25,6 +25,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -34,6 +35,12 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+)
+
+var (
+	ErrLatentOrchestratorDisabled = errors.New("latent orchestrator disabled")
+	ErrUnknownStrategy            = errors.New("unknown strategy")
+	ErrCloseConnection            = errors.New("close connection error")
 )
 
 // ReasonMode defines the reasoning strategy to use
@@ -88,8 +95,8 @@ func (lo *LatentOrchestrator) ProcessQuery(ctx context.Context, sessionID, query
 	if !lo.enabled {
 		return &LatentResult{
 			Success: false,
-			Error:   "latent orchestrator disabled",
-		}, fmt.Errorf("latent orchestrator disabled")
+			Error:   ErrLatentOrchestratorDisabled.Error(),
+		}, ErrLatentOrchestratorDisabled
 	}
 
 	start := time.Now()
@@ -200,8 +207,8 @@ func (lo *LatentOrchestrator) executePlan(ctx context.Context, sessionID string,
 	default:
 		return &LatentResult{
 			Success: false,
-			Error:   fmt.Sprintf("unknown strategy: %s", plan.Strategy),
-		}, fmt.Errorf("unknown strategy: %s", plan.Strategy)
+			Error:   fmt.Sprintf("%s: %s", ErrUnknownStrategy.Error(), plan.Strategy),
+		}, fmt.Errorf("%w: %s", ErrUnknownStrategy, plan.Strategy)
 	}
 }
 
@@ -342,7 +349,7 @@ func (lo *LatentOrchestrator) Close() error {
 	}
 
 	if len(errs) > 0 {
-		return fmt.Errorf("close errors: %v", errs)
+		return fmt.Errorf("%w: %v", ErrCloseConnection, errs)
 	}
 
 	return nil

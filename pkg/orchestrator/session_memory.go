@@ -7,6 +7,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -16,7 +17,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	"github.com/redis/go-redis/v9"
+	fluxredis "github.com/mfahsold/fluxibri_core/pkg/redis"
+	redislib "github.com/redis/go-redis/v9"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
@@ -24,7 +26,7 @@ import (
 const sessionMemoryKeyPrefix = "session:ctx:"
 
 type sessionMemoryStore struct {
-	rdb            *redis.Client
+	rdb            *redislib.Client
 	enabled        bool
 	ttl            time.Duration
 	maxEntries     int
@@ -40,7 +42,7 @@ type sessionMemoryEntry struct {
 	Created  int64  `json:"ts"`
 }
 
-func newSessionMemoryStore(rdb *redis.Client) *sessionMemoryStore {
+func newSessionMemoryStore(rdb *redislib.Client) *sessionMemoryStore {
 	if rdb == nil {
 		return nil
 	}
@@ -99,7 +101,7 @@ func (m *sessionMemoryStore) load(ctx context.Context, sessionID string) ([]*pb.
 	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
 	vals, err := m.rdb.LRange(ctx, key, -int64(m.loadLimit), -1).Result()
-	if err != nil && err != redis.Nil {
+	if err != nil && !errors.Is(err, fluxredis.ErrNil) {
 		return nil, err
 	}
 	if len(vals) == 0 {

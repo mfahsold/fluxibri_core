@@ -15,7 +15,11 @@ import (
 
 func TestProgressTracker_NewProgressTracker(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tracker := NewProgressTracker(
 		"job-123",
@@ -36,7 +40,11 @@ func TestProgressTracker_NewProgressTracker(t *testing.T) {
 
 func TestProgressTracker_RecordActivity(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tracker := NewProgressTracker("job-123", "micro", rdb, 210*time.Second, 300*time.Second)
 
@@ -67,7 +75,11 @@ func TestProgressTracker_RecordActivity(t *testing.T) {
 
 func TestProgressTracker_ShouldTimeout_NoTimeout(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tracker := NewProgressTracker("job-123", "micro", rdb, 5*time.Second, 10*time.Second)
 	startTime := time.Now()
@@ -88,7 +100,11 @@ func TestProgressTracker_ShouldTimeout_NoTimeout(t *testing.T) {
 
 func TestProgressTracker_ShouldTimeout_InactivityTimeout(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	// Short inactivity timeout for testing
 	tracker := NewProgressTracker("job-123", "micro", rdb, 1*time.Second, 10*time.Second)
@@ -105,7 +121,11 @@ func TestProgressTracker_ShouldTimeout_InactivityTimeout(t *testing.T) {
 
 func TestProgressTracker_ShouldTimeout_AbsoluteTimeout(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	// Short absolute timeout for testing
 	tracker := NewProgressTracker("job-123", "micro", rdb, 10*time.Second, 1*time.Second)
@@ -124,7 +144,11 @@ func TestProgressTracker_ShouldTimeout_AbsoluteTimeout(t *testing.T) {
 
 func TestProgressTracker_ShouldTimeout_ActivityResetslnactivity(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	// Short inactivity timeout for testing
 	tracker := NewProgressTracker("job-123", "micro", rdb, 1*time.Second, 10*time.Second)
@@ -146,7 +170,11 @@ func TestProgressTracker_ShouldTimeout_ActivityResetslnactivity(t *testing.T) {
 
 func TestProgressTracker_MonitorWithContext_ContextCancelled(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tracker := NewProgressTracker("job-123", "micro", rdb, 5*time.Second, 10*time.Second)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -174,7 +202,11 @@ func TestProgressTracker_MonitorWithContext_ContextCancelled(t *testing.T) {
 
 func TestProgressTracker_MonitorWithContext_InactivityDetected(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	// Very short timeouts for testing (check interval is 5s, so we need to wait)
 	tracker := NewProgressTracker("job-123", "micro", rdb, 2*time.Second, 10*time.Second)
@@ -198,7 +230,11 @@ func TestProgressTracker_MonitorWithContext_InactivityDetected(t *testing.T) {
 
 func TestProgressTracker_Stats(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tracker := NewProgressTracker("job-123", "micro", rdb, 5*time.Second, 10*time.Second)
 
@@ -217,7 +253,11 @@ func TestProgressTracker_Stats(t *testing.T) {
 // Test realistic ARM64 scenario: TTFT = 69s
 func TestProgressTracker_RealisticARM64Scenario(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{})
-	defer rdb.Close()
+	defer func() {
+		if err := rdb.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	// ARM64 baseline: TTFT=69s, inactivity=210s (2×TTFT + 50%), absolute=300s
 	tracker := NewProgressTracker("job-123", "micro", rdb, 210*time.Second, 300*time.Second)

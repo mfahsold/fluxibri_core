@@ -6,6 +6,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,6 +16,12 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+)
+
+var (
+	ErrQueryNotComplex  = errors.New("query not complex enough for parallel orchestration")
+	ErrWebResearchNA    = errors.New("web research not available")
+	ErrLatentReasonerNA = errors.New("latent reasoner not available")
 )
 
 // ParallelTask represents a sub-task that can be executed concurrently
@@ -171,7 +178,7 @@ func (s *Server) executeParallelOrchestration(ctx context.Context, query string,
 
 	if !isComplex {
 		logging.Logger.Sugar().Infow("Query not complex enough for parallel orchestration, using standard pipeline")
-		return nil, fmt.Errorf("query not complex: %s", complexityReason)
+		return nil, fmt.Errorf("%w: %s", ErrQueryNotComplex, complexityReason)
 	}
 
 	// Create parallel tasks
@@ -372,7 +379,7 @@ func (s *Server) executeWarpRetrieval(ctx context.Context, query string, topK in
 
 func (s *Server) executeWebResearch(ctx context.Context, query string, topK int) (*webresearch.ContextPack, error) {
 	if s.webResearch == nil {
-		return nil, fmt.Errorf("web research not available")
+		return nil, ErrWebResearchNA
 	}
 
 	pack, err := s.webResearch.Research(ctx, webresearch.QueryRequest{
@@ -386,7 +393,7 @@ func (s *Server) executeWebResearch(ctx context.Context, query string, topK int)
 
 func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskID string, mode string, embeds []float32, qt QueryType, systemSuffix string, sampling SamplingParams) (*latentpb.LatentReply, error) {
 	if s.LatentReasoner == nil {
-		return nil, fmt.Errorf("latent reasoner not available")
+		return nil, ErrLatentReasonerNA
 	}
 
 	if sampling.MaxTokens == 0 {

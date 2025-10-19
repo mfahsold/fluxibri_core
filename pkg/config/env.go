@@ -372,7 +372,7 @@ var llamaFlags = LlamaFlags
 func WriteLlamaEnv() error {
 	cflags, ldflags, err := llamaFlags()
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get llama flags: %w", err)
 	}
 	arch := runtime.GOARCH
 	switch arch {
@@ -387,7 +387,7 @@ func WriteLlamaEnv() error {
 	bitnetPC := filepath.Join(root, "third_party", "bitnet", "build", arch, "install", "lib", "pkgconfig")
 	absPC, err := filepath.Abs(pcDir)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get absolute path for pkg-config directory: %w", err)
 	}
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	out += "export CGO_LDFLAGS_ALLOW=\"-fopenmp|-flto(=.+)?\"\n"

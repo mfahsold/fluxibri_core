@@ -4,6 +4,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -11,6 +12,13 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+)
+
+var (
+	ErrNoBackendsDefined          = errors.New("no backends defined in config")
+	ErrNoBackendsMatchConstraints = errors.New("no backends match constraints")
+	ErrNoBackendsMatchRules       = errors.New("no backends match selection rules")
+	ErrNoBackendsSupportFeatures  = errors.New("no backends support required features")
 )
 
 // BackendDefinition represents a single inference backend from backends.yaml
@@ -169,7 +177,7 @@ func NewBackendSelector(configPath string) (*BackendSelector, error) {
 
 	// Validate registry
 	if len(registry.Backends) == 0 {
-		return nil, fmt.Errorf("no backends defined in config")
+		return nil, ErrNoBackendsDefined
 	}
 
 	return &BackendSelector{registry: registry}, nil
@@ -193,21 +201,21 @@ func (bs *BackendSelector) SelectBackend(
 	// Phase 1: Filter by hard constraints
 	candidates := bs.filterByConstraints(options)
 	if len(candidates) == 0 {
-		return BackendDefinition{}, fmt.Errorf("no backends match constraints (air-gap: %v, hardware: %v)",
-			options.AirGapRequired, options.HardwareAvailable)
+		return BackendDefinition{}, fmt.Errorf("%w (air-gap: %v, hardware: %v)",
+			ErrNoBackendsMatchConstraints, options.AirGapRequired, options.HardwareAvailable)
 	}
 
 	// Phase 2: Apply selection rules
 	candidates = bs.applySelectionRules(candidates, queryInfo, options)
 	if len(candidates) == 0 {
-		return BackendDefinition{}, fmt.Errorf("no backends match selection rules")
+		return BackendDefinition{}, ErrNoBackendsMatchRules
 	}
 
 	// Phase 3: Feature matching
 	requiredFeatures := bs.extractRequiredFeatures(queryInfo)
 	candidates = bs.filterByFeatures(candidates, requiredFeatures)
 	if len(candidates) == 0 {
-		return BackendDefinition{}, fmt.Errorf("no backends support required features: %v", requiredFeatures)
+		return BackendDefinition{}, fmt.Errorf("%w: %v", ErrNoBackendsSupportFeatures, requiredFeatures)
 	}
 
 	// Phase 4: Energy-aware filtering

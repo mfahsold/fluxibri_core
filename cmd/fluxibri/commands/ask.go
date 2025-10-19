@@ -210,11 +210,16 @@ Examples:
 			var hudStop func()
 			var hudMeta <-chan hudAnnounce
 			clientID := ""
-			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) && askVerbose {
+			interactiveOutput := term.IsTerminal(int(os.Stdout.Fd()))
+			if !askDisableHUD && interactiveOutput {
 				clientID = uuid.NewString()
-				fmt.Fprintf(os.Stderr, "[ask] Starting HUD (client ID: %s)\n", clientID[:8])
+				if askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Starting HUD (client ID: %s)\n", clientID[:8])
+				} else {
+					fmt.Fprintln(os.Stderr, "⌛ Tracking job progress…")
+				}
 				hudCtx, hudCancel = context.WithCancel(context.Background())
-				hudStop, hudMeta = startAskHUD(hudCtx, clientID)
+				hudStop, hudMeta = startAskHUD(hudCtx, clientID, askVerbose)
 				defer func() {
 					if hudStop != nil {
 						hudStop()
@@ -224,7 +229,7 @@ Examples:
 					}
 				}()
 			} else if askVerbose {
-				fmt.Fprintf(os.Stderr, "[ask] HUD disabled (non-interactive mode or --verbose)\n")
+				fmt.Fprintf(os.Stderr, "[ask] HUD disabled (non-interactive output or --no-progress)\n")
 			}
 
 			var streamCancel context.CancelFunc
@@ -235,7 +240,7 @@ Examples:
 				}
 				streamCtx, cancel := context.WithCancel(context.Background())
 				streamCancel = cancel
-				streamOutcomeCh = startTokenStream(streamCtx, hudMeta)
+				streamOutcomeCh = startTokenStream(streamCtx, hudMeta, askVerbose)
 				defer func() {
 					if streamCancel != nil {
 						streamCancel()
@@ -467,11 +472,16 @@ type streamOutcome struct {
 
 const defaultAskSessionID = ""
 
-func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnounce) {
+func startAskHUD(ctx context.Context, clientID string, verbose bool) (func(), <-chan hudAnnounce) {
 	metaCh := make(chan hudAnnounce, 4)
 	if strings.TrimSpace(clientID) == "" {
 		close(metaCh)
 		return func() {}, metaCh
+	}
+	debugf := func(format string, args ...any) {
+		if verbose {
+			fmt.Fprintf(os.Stderr, format, args...)
+		}
 	}
 	if err := config.LoadAll(); err != nil {
 		fmt.Fprintf(os.Stderr, "[HUD] Config load error: %v\n", err)
@@ -480,7 +490,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 	}
 
 	redisAddr := config.RedisAddr()
-	fmt.Fprintf(os.Stderr, "[HUD] Connecting to Redis at %s\n", redisAddr)
+	debugf("[HUD] Connecting to Redis at %s\n", redisAddr)
 
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        redisAddr,
@@ -497,7 +507,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 		return func() {}, metaCh
 	}
 	cancelPing()
-	fmt.Fprintf(os.Stderr, "[HUD] ✓ Connected to Redis\n")
+	debugf("[HUD] ✓ Connected to Redis\n")
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -505,7 +515,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 		defer close(metaCh)
 
 		announceChannel := "status-announce:" + clientID
-		fmt.Fprintf(os.Stderr, "[HUD] Subscribing to %s\n", announceChannel)
+		debugf("[HUD] Subscribing to %s\n", announceChannel)
 
 		annSub := rdb.Subscribe(ctx, announceChannel)
 		defer annSub.Close()
@@ -514,7 +524,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 			fmt.Fprintf(os.Stderr, "[HUD] HUD subscription failed: %v\n", err)
 			return
 		}
-		fmt.Fprintf(os.Stderr, "[HUD] ✓ Subscribed to status announcements\n")
+		debugf("[HUD] ✓ Subscribed to status announcements\n")
 
 		annCh := annSub.Channel()
 		var (
@@ -577,13 +587,23 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 					if targetQueue != "" {
 						notice += " queue:" + targetQueue
 					}
-					fmt.Fprintln(os.Stderr, notice)
+					if verbose {
+						fmt.Fprintln(os.Stderr, notice)
+					} else {
+						nodeLabel := strings.TrimSpace(targetNode)
+						tierLabel := humanizeTier(targetQueue)
+						if nodeLabel != "" {
+							fmt.Fprintf(os.Stderr, "🚀 %s tier on %s\n", tierLabel, nodeLabel)
+						} else {
+							fmt.Fprintf(os.Stderr, "🚀 %s tier engaged\n", tierLabel)
+						}
+					}
 					printed = true
 				}
 
 				if hud == nil {
 					statusChannel := "status:" + jobID
-					fmt.Fprintf(os.Stderr, "[HUD] Subscribing to %s\n", statusChannel)
+					debugf("[HUD] Subscribing to %s\n", statusChannel)
 					statusSub = rdb.Subscribe(ctx, statusChannel)
 					if _, err := statusSub.Receive(ctx); err != nil {
 						fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
@@ -594,7 +614,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 					statusCh = statusSub.Channel()
 					hud = NewStatusHUD(jobID, interactive, os.Stderr)
 					hud.SetTokenEcho(false)
-					fmt.Fprintf(os.Stderr, "[HUD] Token echo disabled; dedicated stream will render tokens\n")
+					debugf("[HUD] Token echo disabled; dedicated stream will render tokens\n")
 				}
 
 				ann := hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue, AttemptJobID: attemptID}
@@ -635,7 +655,7 @@ func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnoun
 	return func() { <-done }, metaCh
 }
 
-func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan streamOutcome {
+func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce, verbose bool) <-chan streamOutcome {
 	out := make(chan streamOutcome, 1)
 	if metaCh == nil {
 		close(out)
@@ -650,7 +670,12 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		}
 
 		redisAddr := config.RedisAddr()
-		fmt.Fprintf(os.Stderr, "[STREAM] Connecting to Redis at %s\n", redisAddr)
+		debugf := func(format string, args ...any) {
+			if verbose {
+				fmt.Fprintf(os.Stderr, format, args...)
+			}
+		}
+		debugf("[STREAM] Connecting to Redis at %s\n", redisAddr)
 
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        redisAddr,
@@ -660,30 +685,26 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 		})
 		defer rdb.Close()
 
-		// MULTI-STREAM BUFFER ACCUMULATION (Research-backed pattern)
-		// Keep ALL tier streams alive, accumulate tokens across attempts
-		// Pattern: Cursor AI buffered accumulation + RouteLLM partial context reuse
-		// Research: Medusa (buffer accepted tokens), Skeleton-of-Thought (progressive refinement)
-		var globalBuffer strings.Builder  // Accumulate across ALL tiers
-		var activeStreams []*redis.PubSub // Keep ALL streams alive
-		var streamIDs []string            // Track stream names for logging
+		var globalBuffer strings.Builder
+		var activeStreams []*redis.PubSub
+		var streamIDs []string
 		var tokenCount int
 		var currentTier string
 
-		fmt.Fprintf(os.Stderr, "[STREAM] Waiting for job metadata...\n")
+		if verbose {
+			fmt.Fprintf(os.Stderr, "[STREAM] Waiting for job metadata...\n")
+		} else {
+			fmt.Fprintln(os.Stderr, "⌛ Waiting for worker assignment…")
+		}
 
-		// Channel multiplexer: listen to ALL active streams + metadata updates
-		// Pattern: Cursor AI multi-stage streaming with graceful handoff
 		metaDone := false
 		for {
-			// Build dynamic select cases for all active streams
 			cases := []reflect.SelectCase{
 				{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(ctx.Done())},
 			}
 			if !metaDone && metaCh != nil {
 				cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(metaCh)})
 			}
-			// Add all active stream channels
 			for _, sub := range activeStreams {
 				cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(sub.Channel())})
 			}
@@ -691,8 +712,7 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 			chosen, recv, recvOK := reflect.Select(cases)
 
 			switch chosen {
-			case 0: // ctx.Done()
-				// Close all streams
+			case 0:
 				for _, sub := range activeStreams {
 					_ = sub.Close()
 				}
@@ -704,21 +724,18 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 				}
 				return
 
-			case 1: // metaCh (if not done)
+			case 1:
 				if !recvOK {
-					// Metadata channel closed - no more tier escalations
 					metaDone = true
 					if len(activeStreams) == 0 {
-						fmt.Fprintf(os.Stderr, "[STREAM] Metadata closed, no active streams\n")
+						debugf("[STREAM] Metadata closed, no active streams\n")
 						out <- streamOutcome{text: globalBuffer.String()}
 						return
 					}
-					// Continue draining active streams
-					fmt.Fprintf(os.Stderr, "[STREAM] Metadata closed, draining %d active streams (%d chars accumulated)\n", len(activeStreams), globalBuffer.Len())
+					debugf("[STREAM] Metadata closed, draining %d active streams (%d chars accumulated)\n", len(activeStreams), globalBuffer.Len())
 					continue
 				}
 
-				// New tier announced
 				meta := recv.Interface().(hudAnnounce)
 				nextStream := strings.TrimSpace(meta.AttemptJobID)
 				if nextStream == "" {
@@ -728,7 +745,6 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 					continue
 				}
 
-				// Check if already subscribed
 				alreadySubscribed := false
 				for _, id := range streamIDs {
 					if id == nextStream {
@@ -740,51 +756,47 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 					continue
 				}
 
-				// Visual separator between tiers (Cursor AI UX pattern)
 				if globalBuffer.Len() > 0 {
-					fmt.Fprintf(os.Stderr, "\n[STREAM] ━━━ Tier Escalation: %s → %s ━━━\n", currentTier, meta.Queue)
-					fmt.Println() // Add newline in output
+					if verbose {
+						fmt.Fprintf(os.Stderr, "\n[STREAM] ━━━ Tier Escalation: %s → %s ━━━\n", currentTier, meta.Queue)
+					} else {
+						fmt.Fprintf(os.Stderr, "\n↗️  Escalating to %s tier\n", humanizeTier(meta.Queue))
+					}
+					fmt.Println()
 				}
 				currentTier = meta.Queue
 
-				// Subscribe to new tier's stream (DON'T close old ones)
 				streamChannel := "stream:" + nextStream
-				fmt.Fprintf(os.Stderr, "[STREAM] Subscribing to %s (tier %s)\n", streamChannel, currentTier)
+				debugf("[STREAM] Subscribing to %s (tier %s)\n", streamChannel, currentTier)
 
 				sub := rdb.Subscribe(ctx, streamChannel)
 				if _, err := sub.Receive(ctx); err != nil {
 					fmt.Fprintf(os.Stderr, "[STREAM] Subscription failed: %v\n", err)
-					// Continue with existing streams
 					_ = sub.Close()
 					continue
 				}
-				fmt.Fprintf(os.Stderr, "[STREAM] ✓ Subscribed to tier %s, waiting for tokens...\n", currentTier)
+				debugf("[STREAM] ✓ Subscribed to tier %s, waiting for tokens...\n", currentTier)
 
-				// Add to active pool (keep old streams alive)
 				activeStreams = append(activeStreams, sub)
 				streamIDs = append(streamIDs, nextStream)
 
-			default: // Active stream message
+			default:
 				if !recvOK {
-					// Stream closed - remove from pool
-					streamIdx := chosen - 2 // Adjust for ctx.Done() and metaCh
+					streamIdx := chosen - 2
 					if streamIdx >= 0 && streamIdx < len(activeStreams) {
-						fmt.Fprintf(os.Stderr, "[STREAM] Stream %s closed\n", streamIDs[streamIdx])
+						debugf("[STREAM] Stream %s closed\n", streamIDs[streamIdx])
 						_ = activeStreams[streamIdx].Close()
-						// Remove from pool
 						activeStreams = append(activeStreams[:streamIdx], activeStreams[streamIdx+1:]...)
 						streamIDs = append(streamIDs[:streamIdx], streamIDs[streamIdx+1:]...)
 					}
-					// If no more streams and metadata done, return
 					if len(activeStreams) == 0 && metaDone {
-						fmt.Fprintf(os.Stderr, "[STREAM] All streams closed, returning %d chars\n", globalBuffer.Len())
+						debugf("[STREAM] All streams closed, returning %d chars\n", globalBuffer.Len())
 						out <- streamOutcome{text: globalBuffer.String()}
 						return
 					}
 					continue
 				}
 
-				// Token received from any active stream
 				msg := recv.Interface().(*redis.Message)
 				payload := msg.Payload
 				if payload == "" {
@@ -793,18 +805,41 @@ func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan str
 
 				tokenCount++
 				globalBuffer.WriteString(payload)
-				fmt.Print(payload) // Live display
+				fmt.Print(payload)
 
-				// Log first token and periodic updates
 				if tokenCount == 1 {
-					fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received (tier %s)\n", currentTier)
+					if verbose {
+						fmt.Fprintf(os.Stderr, "[STREAM] ✓ First token received (tier %s)\n", currentTier)
+					} else if currentTier != "" {
+						fmt.Fprintf(os.Stderr, "\n🧠 %s worker responding…\n", humanizeTier(currentTier))
+					}
 				} else if tokenCount%100 == 0 {
-					fmt.Fprintf(os.Stderr, "[STREAM] Received %d tokens (%d chars) across %d tiers\n", tokenCount, globalBuffer.Len(), len(activeStreams))
+					debugf("[STREAM] Received %d tokens (%d chars) across %d tiers\n", tokenCount, globalBuffer.Len(), len(activeStreams))
 				}
 			}
 		}
 	}()
 	return out
+}
+
+func humanizeTier(queue string) string {
+	tier := strings.TrimSpace(queue)
+	if tier == "" {
+		return "Worker"
+	}
+	if idx := strings.LastIndex(tier, "."); idx >= 0 && idx < len(tier)-1 {
+		tier = tier[idx+1:]
+	}
+	tier = strings.TrimSpace(tier)
+	if tier == "" {
+		return "Worker"
+	}
+	lower := strings.ToLower(tier)
+	switch lower {
+	case "micro", "pico", "small", "big", "voice", "embed", "latentreasoner":
+		return strings.ToUpper(lower[:1]) + lower[1:]
+	}
+	return strings.ToUpper(lower[:1]) + lower[1:]
 }
 
 // Citation represents a formatted source citation

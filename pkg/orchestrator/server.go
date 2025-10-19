@@ -81,6 +81,7 @@ import (
 	"crypto/md5"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -108,7 +109,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
-	"github.com/mfahsold/fluxibri_core/pkg/redis"
+	fluxredis "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/scheduler"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
@@ -124,6 +125,34 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+)
+
+var (
+	ErrRedisNotInitialized        = errors.New("redis client not initialized")
+	ErrInvalidRequest             = errors.New("invalid request")
+	ErrEmptyQuery                 = errors.New("query_text empty")
+	ErrDirectGenerationFailed     = errors.New("direct generation failed")
+	ErrCascadeFailed              = errors.New("cascade failed")
+	ErrTokenSubscriptionFailed    = errors.New("token subscription failed")
+	ErrStreamSendFailed           = errors.New("failed to send to stream")
+	ErrMarshalJobFailed           = errors.New("failed to marshal job")
+	ErrEnqueueVoiceJobFailed      = errors.New("failed to enqueue voice job")
+	ErrAwaitVoiceJobFailed        = errors.New("failed to await voice job result")
+	ErrUnmarshalVoiceJobFailed    = errors.New("failed to unmarshal voice job result")
+	ErrWarpRetrievalFailed        = errors.New("warp retrieval failed")
+	ErrTranslatedRetrievalFailed  = errors.New("translated retrieval failed")
+	ErrConfigRedisOptions         = errors.New("failed to get Redis options from config")
+	ErrConnectRedis               = errors.New("failed to connect to Redis after retries")
+	ErrInitConsumerGroups         = errors.New("init consumer groups")
+	ErrLoadTLSCreds               = errors.New("failed to load TLS credentials from environment")
+	ErrConnectRetriever           = errors.New("failed to connect to retriever")
+	ErrConnectLatentReasoner      = errors.New("failed to connect to latent reasoner")
+	ErrFinalResultSendFailed      = errors.New("failed to send final result to stream")
+	ErrTokenStream                = errors.New("token stream error")
+	ErrResultStream               = errors.New("result stream error")
+	ErrRequestCancelled           = errors.New("request cancelled")
+	ErrTokenSubscriptionCancelled = errors.New("token subscription cancelled")
+	ErrRerankHTTP                 = errors.New("rerank http error")
 )
 
 const (
@@ -181,7 +210,7 @@ type SourceDoc struct {
 // ensureConsumerGroups creates the necessary Redis consumer groups for the job queues if they don't exist.
 // This is crucial for workers to be able to pull jobs from the streams.
 func ensureConsumerGroups(rdb *redislib.Client) error {
-	return redis.EnsureConsumerGroups(rdb, redis.GetJobQueues())
+	return fluxredis.EnsureConsumerGroups(rdb, fluxredis.GetJobQueues())
 }
 
 // translate may be replaced in tests.
@@ -195,7 +224,7 @@ var (
 )
 
 func defaultGenerateID() string {
-	return uuid.NewString()
+	return
 }
 
 // Server implements the orchestrator gRPC service.
@@ -325,13 +354,13 @@ func (s *Server) publishStatus(ctx context.Context, jobID, eventType string, pay
 func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials) (*Server, error) {
 	opts, err := config.RedisOptions()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get Redis options from config: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrConfigRedisOptions, err)
 	}
 
 	// Use retry logic for robust startup - tolerates slight timing variations
-	rdb, err := redis.ConnectWithRetry(opts, 5)
+	rdb, err := fluxredis.ConnectWithRetry(opts, 5)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to Redis after retries: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrConnectRedis, err)
 	}
 
 	// Initialize backend selector
@@ -349,7 +378,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 
 	// Initialize Redis consumer groups for job queues
 	if err := ensureConsumerGroups(rdb); err != nil { // Ensure consumer groups are created
-		return nil, fmt.Errorf("init consumer groups: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrInitConsumerGroups, err)
 	}
 
 	// Connect to retriever with retry logic - critical for Docker startup where
@@ -367,7 +396,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			logging.Logger.Sugar().Infof("✅ TLS credentials loaded successfully from environment")
 		} else {
 			logging.Logger.Sugar().Errorf("❌ Failed to load TLS credentials from environment: %v", err)
-			return nil, fmt.Errorf("failed to load TLS credentials from environment for retriever '%s': %w", retrieverAddr, err)
+			return nil, fmt.Errorf("%w for retriever '%s': %w", ErrLoadTLSCreds, retrieverAddr, err)
 		}
 	} else {
 		logging.Logger.Sugar().Infof("✅ Using credentials provided to NewServer() (from command-line flags)")
@@ -418,7 +447,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	if connErr != nil {
 		logging.Logger.Sugar().Errorf("🚫 All connection attempts exhausted: addr=%s, attempts=%d, final_error=%v",
 			retrieverAddr, maxRetries, connErr)
-		return nil, fmt.Errorf("failed to connect to retriever at %s after %d attempts: %w", retrieverAddr, maxRetries, connErr)
+		return nil, fmt.Errorf("%w at %s after %d attempts: %w", ErrConnectRetriever, retrieverAddr, maxRetries, connErr)
 	}
 
 	stub := pb.NewRetrieverClient(conn)
@@ -547,13 +576,19 @@ func (s *Server) Close() {
 		s.poolCancel()
 	}
 	if s.RDB != nil {
-		s.RDB.Close()
+		if err := s.RDB.Close(); err != nil {
+			logging.Logger.Sugar().Warnf("failed to close redis client: %v", err)
+		}
 	}
 	if s.RetrConn != nil {
-		s.RetrConn.Close()
+		if err := s.RetrConn.Close(); err != nil {
+			logging.Logger.Sugar().Warnf("failed to close retriever connection: %v", err)
+		}
 	}
 	if s.LatentConn != nil {
-		s.LatentConn.Close()
+		if err := s.LatentConn.Close(); err != nil {
+			logging.Logger.Sugar().Warnf("failed to close latent reasoner connection: %v", err)
+		}
 	}
 }
 
@@ -561,7 +596,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	startTime := time.Now()
 
 	if s.RDB == nil {
-		return nil, status.Error(codes.Internal, "redis client not initialized")
+		return nil, status.Error(codes.Internal, ErrRedisNotInitialized.Error())
 	}
 
 	sessionID := strings.TrimSpace(req.GetSessionId())
@@ -571,7 +606,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 
 	rawQuery := strings.TrimSpace(req.GetQueryText())
 	if rawQuery == "" {
-		return nil, status.Error(codes.InvalidArgument, "query_text empty")
+		return nil, status.Error(codes.InvalidArgument, ErrEmptyQuery.Error())
 	}
 
 	// ========================================================================
@@ -770,7 +805,7 @@ Code:`, preparedQuery)
 				"error", err,
 				"elapsed_ms", cascadeDuration.Milliseconds(),
 			)
-			return nil, status.Errorf(codes.Internal, "direct generation failed: %v", err)
+			return nil, status.Errorf(codes.Internal, "%s: %v", ErrDirectGenerationFailed, err)
 		}
 
 		// Extract final answer
@@ -1154,7 +1189,8 @@ Code:`, preparedQuery)
 			"elapsed_ms", time.Since(phase3Start).Milliseconds(),
 		)
 
-		// ========================================================================
+		// =================================================================
+		// =================================================================
 		// Phase 4: Worker Cascade Execution
 		// ========================================================================
 		phase4Start := time.Now()
@@ -1187,7 +1223,7 @@ Code:`, preparedQuery)
 				"error", err,
 				"elapsed_ms", cascadeDuration.Milliseconds(),
 			)
-			return nil, status.Errorf(codes.Internal, "cascade failed: %v", err)
+			return nil, status.Errorf(codes.Internal, "%s: %v", ErrCascadeFailed, err)
 		}
 		logging.Logger.Sugar().Infow("[PROMPT_CASCADE_COMPLETE] Cascade execution complete",
 			"session_id", sessionID,
@@ -1259,7 +1295,7 @@ Code:`, preparedQuery)
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	if s.RDB == nil {
-		return nil, status.Error(codes.Internal, "Redis client not initialized")
+		return nil, status.Error(codes.Internal, ErrRedisNotInitialized.Error())
 	}
 
 	jobID := generateID()
@@ -1298,7 +1334,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
 	if s.RDB == nil {
-		return status.Error(codes.Internal, "redis client not initialized")
+		return status.Error(codes.Internal, ErrRedisNotInitialized.Error())
 	}
 
 	ctx, cancel := context.WithCancel(stream.Context())
@@ -1329,9 +1365,9 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	if _, err := tokenSub.Receive(ctx); err != nil {
 		tokenSub.Close()
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return status.Errorf(codes.Canceled, "token subscription cancelled: %v", err)
+			return status.Errorf(codes.Canceled, "%s: %v", ErrTokenSubscriptionCancelled, err)
 		}
-		return status.Errorf(codes.Internal, "token subscription failed: %v", err)
+		return status.Errorf(codes.Internal, "%s: %v", ErrTokenSubscriptionFailed, err)
 	}
 
 	tokenChan := make(chan string)
@@ -1372,7 +1408,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		defer close(resultChan)
 		for {
 			res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
-			if err == redislib.Nil {
+			if errors.Is(err, fluxredis.ErrNil) {
 				if ctx.Err() != nil {
 					resultErr <- ctx.Err()
 					return
@@ -1396,18 +1432,18 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	for {
 		select {
 		case <-ctx.Done():
-			return status.Errorf(codes.Canceled, "request cancelled: %v", ctx.Err())
+			return status.Errorf(codes.Canceled, "%s: %v", ErrRequestCancelled, ctx.Err())
 		case token, ok := <-tokenChan:
 			if !ok {
 				tokenChan = nil
 				continue
 			}
 			if err := stream.Send(&pb.GenerateResponse{OutputText: token}); err != nil {
-				return fmt.Errorf("failed to send token to stream for job '%s': %w", jobID, err)
+				return fmt.Errorf("%w for job '%s': %w", ErrStreamSendFailed, jobID, err)
 			}
 		case err := <-tokenErrCh:
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-				return status.Errorf(codes.Internal, "token stream error: %v", err)
+				return status.Errorf(codes.Internal, "%s: %v", ErrTokenStream, err)
 			}
 			tokenErrCh = nil
 		case payload, ok := <-resultChan:
@@ -1423,12 +1459,12 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 				OutputText: jobRes.Output,
 				Eos:        true,
 			}); err != nil {
-				return fmt.Errorf("failed to send final result to stream for job '%s': %w", jobID, err)
+				return fmt.Errorf("%w for job '%s': %w", ErrFinalResultSendFailed, jobID, err)
 			}
 			return nil
 		case err := <-resultErrCh:
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-				return status.Errorf(codes.Internal, "result stream error: %v", err)
+				return status.Errorf(codes.Internal, "%s: %v", ErrResultStream, err)
 			}
 			resultErrCh = nil
 		}
@@ -1437,7 +1473,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb.TranscribeResponse, error) {
 	if s.RDB == nil {
-		return nil, status.Error(codes.Internal, "Redis client not initialized")
+		return nil, status.Error(codes.Internal, ErrRedisNotInitialized.Error())
 	}
 	jobID := generateID()
 	jobData := map[string]any{
@@ -1446,26 +1482,26 @@ func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb
 	}
 	payload, err := json.Marshal(jobData)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to marshal job: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", ErrMarshalJobFailed, err)
 	}
 
 	if err := s.RDB.XAdd(ctx, &redislib.XAddArgs{
 		Stream: s.QueueVoice,
 		Values: map[string]any{"data": payload},
 	}).Err(); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to enqueue voice job: %w", err)
+		return nil, status.Errorf(codes.Internal, "%s: %w", ErrEnqueueVoiceJobFailed, err)
 	}
 
 	result, err := s.awaitJobResult(ctx, jobID)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to await voice job result: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", ErrAwaitVoiceJobFailed, err)
 	}
 
 	var jobRes struct {
 		Output string `json:"output"`
 	}
 	if err := json.Unmarshal([]byte(result), &jobRes); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to unmarshal voice job result: %v", err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", ErrUnmarshalVoiceJobFailed, err)
 	}
 
 	return &pb.TranscribeResponse{
@@ -1775,10 +1811,11 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 	retrieveDuration := time.Since(retrieveStart)
 	if err != nil {
 		logging.Logger.Sugar().Warnw("warp retrieval failed",
+		
 			"duration_ms", retrieveDuration.Milliseconds(),
 			"error", err,
 		)
-		return storedDocs, nil, nil, fmt.Errorf("warp retrieval failed after %dms: %w", retrieveDuration.Milliseconds(), err)
+		return storedDocs, nil, nil, fmt.Errorf("%w after %dms: %w", ErrWarpRetrievalFailed, retrieveDuration.Milliseconds(), err)
 	}
 	logging.Logger.Sugar().Infow("warp retrieval completed",
 		"duration_ms", retrieveDuration.Milliseconds(),
@@ -1813,11 +1850,13 @@ func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, 
 				retryCancel()
 			}
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("translated retrieval failed for query '%s' (translated to '%s'): %w", query, eng, err)
+				return nil, nil, nil, fmt.Errorf("%w for query '%s' (translated to '%s'): %w", ErrTranslatedRetrievalFailed, query, eng, err)
 			}
 			metrics.RetrieverTranslations.Inc()
 			docs = mergeDocuments(storedDocs, resp.GetResults(), topK)
 			energy = resp.GetEnergy()
+		} else if tErr != nil {
+			logging.Logger.Sugar().Debugw("translation failed, continuing without it", "query", query, "error", tErr)
 		}
 	}
 	// Optional cross-encoder reranking (provider-selectable)
@@ -1889,7 +1928,11 @@ func overlapRerank(ctx context.Context, query string, docs []*pb.Document, topK 
 	scoredDocs := make([]scored, 0, len(docs))
 	ranker := deepresearch.OverlapRanker{}
 	for _, d := range docs {
-		s, _ := ranker.Score(ctx, query, d)
+		s, err := ranker.Score(ctx, query, d)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("overlap ranker failed for doc", "doc_id", d.GetDocId(), "error", err)
+			s = 0 // Default to zero score on error
+		}
 		scoredDocs = append(scoredDocs, scored{d: d, s: s})
 	}
 
@@ -2244,10 +2287,22 @@ func llamaServerRerank(ctx context.Context, baseURL, query string, docs []*pb.Do
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute rerank HTTP request to '%s': %w", baseURL+"/v1/rerank", err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("rerank http %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%w: status code %d", ErrRerankHTTP, resp.StatusCode)
 	}
+
+	defer func() {
+		// Explicitly log response body for debugging
+		if resp.Body != nil {
+			body, err := io.ReadAll(resp.Body)
+			if err == nil {
+				logging.Logger.Sugar().Debugf("Rerank response body: %s", body)
+			} else {
+				logging.Logger.Sugar().Debugf("Failed to read rerank response body: %v", err)
+			}
+		}
+	}()
+
 	var out struct {
 		Results []struct {
 			Index          int     `json:"index"`
@@ -2819,9 +2874,6 @@ func (s *Server) enforceVerification(ctx context.Context, preparedQuery string, 
 	if err != nil {
 		logging.Logger.Sugar().Debugw("self-verify sync retrieval failed", "error", err)
 		return trimmed, docs, false, variant.Name
-	}
-	if plan != nil && plan.criticApplied {
-		return trimmed, mergeVerificationDocuments(docs, vDocs), false, variant.Name
 	}
 	combined := mergeVerificationDocuments(docs, vDocs)
 	if !shouldRetryVerification(docs, vDocs) {
@@ -3470,33 +3522,14 @@ func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, erro
 			"timeout", "1s",
 		)
 
-		res, err := s.RDB.BLPop(ctx, time.Second, resultKey).Result()
-		if err == redislib.Nil {
-			logging.Logger.Sugar().Debugw("⏳ [AWAIT_RESULT_EMPTY] BLPop returned Nil (no data yet)",
-				"job_id", jobID,
-				"result_key", resultKey,
-				"attempt", attempts,
-			)
-			continue
-		}
+		res, err := s.RDB.BLPop(ctx, 0, resultKey).Result()
 		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				logging.Logger.Sugar().Warnw("⚠️ [AWAIT_RESULT_CANCELLED] BLPop cancelled",
-					"job_id", jobID,
-					"result_key", resultKey,
-					"attempts", attempts,
-					"error", err.Error(),
-				)
-				return "", fmt.Errorf("timed out waiting for result for job %s: %w", jobID, err)
+			if errors.Is(err, fluxredis.ErrNil) {
+				// This case can happen if the context is canceled while waiting.
+				// The outer loop will handle the context error.
+				return "", context.Canceled
 			}
-			logging.Logger.Sugar().Errorw("❌ [AWAIT_RESULT_ERROR] BLPop failed",
-				"job_id", jobID,
-				"result_key", resultKey,
-				"attempts", attempts,
-				"error", err.Error(),
-				"error_type", fmt.Sprintf("%T", err),
-			)
-			return "", fmt.Errorf("failed to fetch result for job %s: %w", jobID, err)
+			return "", fmt.Errorf("failed to pop result from redis for job '%s': %w", jobID, err)
 		}
 		if len(res) < 2 {
 			logging.Logger.Sugar().Warnw("⚠️ [AWAIT_RESULT_MALFORMED] BLPop returned invalid response",

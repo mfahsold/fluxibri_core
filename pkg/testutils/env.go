@@ -101,7 +101,7 @@ func SetupRedisEnvWithAddr(t *testing.T, addr string) {
 	t.Setenv("REDIS_URL", fmt.Sprintf("redis://%s:%s", host, port))
 }
 
-// SetModelPaths configures model and embedder paths for tests.
+// SetModelPaths configures model paths for tests.
 //
 // Sets common model-related environment variables with optional customization.
 // Provides meaningful defaults while allowing test-specific overrides.
@@ -109,7 +109,6 @@ func SetupRedisEnvWithAddr(t *testing.T, addr string) {
 // Parameters:
 //   - t: Test context
 //   - modelDir: Base directory containing model files (default: "/tmp/test-models")
-//   - embedderDir: Directory for embedder configurations (default: modelDir)
 //
 // Environment variables set:
 //   - SMALL_MODEL_PATH=<modelDir>/small.gguf
@@ -118,23 +117,20 @@ func SetupRedisEnvWithAddr(t *testing.T, addr string) {
 //   - LATENT_WARP_STORE_PATH=<modelDir>/latent.gob
 //   - WARP_STORE_PATH=<modelDir>/warp.gob
 //
-// Use empty strings to skip setting directories and provide empty defaults.
+// Use an empty string to skip setting the directory and provide empty defaults.
 //
 // Example:
 //
 //	func TestModelLoading(t *testing.T) {
-//	    SetModelPaths(t, "/test/models", "")
+//	    SetModelPaths(t, "/test/models")
 //	    // ... test model loading ...
 //	}
-func SetModelPaths(t *testing.T, modelDir, embedderDir string) {
+func SetModelPaths(t *testing.T, modelDir string) {
 	t.Helper()
 
 	// Set defaults if no modelDir provided
 	if modelDir == "" {
 		modelDir = "/tmp/test-models"
-	}
-	if embedderDir == "" {
-		embedderDir = modelDir
 	}
 
 	// Model paths
@@ -184,15 +180,8 @@ func SetWarpPaths(t *testing.T, baseDir string) {
 	t.Setenv("MODEL_CACHE", fmt.Sprintf("%s/cache", baseDir))
 }
 
-// SetDocumentPaths configures document and retrieval paths.
-//
-// Used for tests involving document storage and retrieval components
-// (memvid, warp, context builders).
-
-// Parameters:
-//   - t: Test context
-//   - docDir: Document storage directory (default: "/tmp/test-docs")
-//   - ctxDir: Context builder output directory (default: docDir)
+// SetDocumentPaths configures document and retrieval paths for tests involving
+// document storage and retrieval components (memvid, warp, context builders).
 //
 // Environment variables set:
 //   - CTX_DOC_DIR=<docDir>
@@ -281,7 +270,7 @@ func SetServicePorts(t *testing.T, basePort int) {
 func SetupDefaultEnv(t *testing.T) {
 	t.Helper()
 	SetupRedisEnv(t)
-	SetModelPaths(t, "", "")
+	SetModelPaths(t, "")
 	SetDocumentPaths(t, "", "")
 }
 

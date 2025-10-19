@@ -1,3 +1,5 @@
+version: "2"
+
 run:
   timeout: 5m
   go: '1.25'
@@ -5,12 +7,10 @@ run:
 linters:
   enable:
     # Core formatting and style
-    - gofmt          # Enforce consistent formatting
-    - goimports      # Enforce import organization
     - misspell       # Typos detection
 
     # Documentation & clarity
-    - golint         # Documentation enforcement (we need this!)
+    - revive         # Replaces deprecated golint
     - godox          # TODO/FIXME detection
 
     # Code quality
@@ -30,10 +30,10 @@ linters:
     - errname        # Named error return values
 
     # Go code quality implementation rules (CQ-001)
-    - goerr113       # Error wrapping checks (%w)
+    - err113         # Error wrapping checks (%w)
     - tparallel      # Parallel test requirement (t.Parallel())
     - gocritic       # Go code improvements
-    - exportloopref  # Exported loop variable issues
+    - copyloopvar    # Replaces deprecated exportloopref
 
 linters-settings:
   gocyclo:

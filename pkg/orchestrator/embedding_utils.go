@@ -4,8 +4,17 @@
 package orchestrator
 
 import (
+	"errors"
 	"fmt"
 	"math"
+)
+
+var (
+	ErrEmbeddingMismatch   = errors.New("embedding dimensions mismatch")
+	ErrEmptyEmbeddings     = errors.New("empty embeddings")
+	ErrZeroNormVector      = errors.New("zero-norm vector")
+	ErrNoDocuments         = errors.New("no documents provided")
+	ErrScoreWeightMismatch = errors.New("scores and weights length mismatch")
 )
 
 // EmbeddingUtils provides utility functions for embedding operations
@@ -24,10 +33,10 @@ import (
 // For normalized embeddings, cosine similarity equals dot product.
 func CosineSimilarity(a, b []float32) (float64, error) {
 	if len(a) != len(b) {
-		return 0, fmt.Errorf("embedding dimensions mismatch: %d != %d", len(a), len(b))
+		return 0, fmt.Errorf("%w: %d != %d", ErrEmbeddingMismatch, len(a), len(b))
 	}
 	if len(a) == 0 {
-		return 0, fmt.Errorf("empty embeddings")
+		return 0, ErrEmptyEmbeddings
 	}
 
 	var dotProduct, normA, normB float64
@@ -41,7 +50,7 @@ func CosineSimilarity(a, b []float32) (float64, error) {
 	normB = math.Sqrt(normB)
 
 	if normA == 0 || normB == 0 {
-		return 0, fmt.Errorf("zero-norm vector")
+		return 0, ErrZeroNormVector
 	}
 
 	return dotProduct / (normA * normB), nil
@@ -51,7 +60,7 @@ func CosineSimilarity(a, b []float32) (float64, error) {
 // For normalized embeddings, this equals cosine similarity.
 func DotProduct(a, b []float32) (float64, error) {
 	if len(a) != len(b) {
-		return 0, fmt.Errorf("embedding dimensions mismatch: %d != %d", len(a), len(b))
+		return 0, fmt.Errorf("%w: %d != %d", ErrEmbeddingMismatch, len(a), len(b))
 	}
 
 	var sum float64
@@ -87,7 +96,7 @@ func NormalizeVector(v []float32) []float32 {
 // certain latent space operations.
 func EuclideanDistance(a, b []float32) (float64, error) {
 	if len(a) != len(b) {
-		return 0, fmt.Errorf("embedding dimensions mismatch: %d != %d", len(a), len(b))
+		return 0, fmt.Errorf("%w: %d != %d", ErrEmbeddingMismatch, len(a), len(b))
 	}
 
 	var sum float64
@@ -101,7 +110,7 @@ func EuclideanDistance(a, b []float32) (float64, error) {
 // ManhattanDistance computes the Manhattan (L1) distance between two vectors.
 func ManhattanDistance(a, b []float32) (float64, error) {
 	if len(a) != len(b) {
-		return 0, fmt.Errorf("embedding dimensions mismatch: %d != %d", len(a), len(b))
+		return 0, fmt.Errorf("%w: %d != %d", ErrEmbeddingMismatch, len(a), len(b))
 	}
 
 	var sum float64
@@ -116,7 +125,7 @@ func ManhattanDistance(a, b []float32) (float64, error) {
 // Returns a slice of similarity scores, one per document.
 func BatchCosineSimilarity(query []float32, docs [][]float32) ([]float64, error) {
 	if len(docs) == 0 {
-		return nil, fmt.Errorf("no documents provided")
+		return nil, ErrNoDocuments
 	}
 
 	// Precompute query norm
@@ -127,13 +136,13 @@ func BatchCosineSimilarity(query []float32, docs [][]float32) ([]float64, error)
 	queryNorm = math.Sqrt(queryNorm)
 
 	if queryNorm == 0 {
-		return nil, fmt.Errorf("zero-norm query vector")
+		return nil, fmt.Errorf("zero-norm query vector: %w", ErrZeroNormVector)
 	}
 
 	similarities := make([]float64, len(docs))
 	for i, doc := range docs {
 		if len(doc) != len(query) {
-			return nil, fmt.Errorf("document %d dimension mismatch: %d != %d", i, len(doc), len(query))
+			return nil, fmt.Errorf("document %d: %w: %d != %d", i, ErrEmbeddingMismatch, len(doc), len(query))
 		}
 
 		var dotProduct, docNorm float64
@@ -162,7 +171,7 @@ func BatchCosineSimilarity(query []float32, docs [][]float32) ([]float64, error)
 // text:latent when both are available.
 func WeightedSum(scores []float64, weights []float64) (float64, error) {
 	if len(scores) != len(weights) {
-		return 0, fmt.Errorf("scores and weights length mismatch: %d != %d", len(scores), len(weights))
+		return 0, fmt.Errorf("%w: %d != %d", ErrScoreWeightMismatch, len(scores), len(weights))
 	}
 
 	var sum float64

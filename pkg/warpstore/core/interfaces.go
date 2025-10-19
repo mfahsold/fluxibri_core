@@ -87,6 +87,18 @@ type DistanceComputer interface {
 	AsymmetricDistance(query []float32, codes []byte) (float32, error)
 }
 
+// QuantizerOps combines learnable and compression operations.
+type QuantizerOps interface {
+	// Update incorporates a new vector into the codebooks (online learning).
+	Update(vector []float32) error
+
+	// CompressionRatio returns the compression factor (input_size / output_size).
+	CompressionRatio() float64
+
+	// Stats returns quantizer statistics (codebook size, distortion, etc.)
+	Stats() QuantizerStats
+}
+
 // Learnable supports updating with new data.
 type Learnable interface {
 	// Update incorporates a new vector into the codebooks (online learning).
@@ -102,15 +114,24 @@ type Compressor interface {
 	Stats() QuantizerStats
 }
 
+// BaseQuantizer provides fundamental quantization operations.
+type BaseQuantizer interface {
+	Coder
+	QuantizerOps
+}
+
+// DistanceQuantizer adds distance computation capabilities.
+type DistanceQuantizer interface {
+	BaseQuantizer
+	DistanceComputer
+}
+
 // Quantizer compresses high-dimensional vectors into compact codes.
 //
 // Implementations include Product Quantization (PQ), Anisotropic Vector
 // Quantization (AVQ), Scalar Quantization (SQ), and Residual Quantization (RQ).
 type Quantizer interface {
-	Coder
-	DistanceComputer
-	Learnable
-	Compressor
+	DistanceQuantizer
 }
 
 // Refiner performs final distance computations on candidate vectors.

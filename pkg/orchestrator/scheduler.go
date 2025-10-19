@@ -21,6 +21,11 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var (
+	ErrNoSuitableNode = errors.New("no suitable node found")
+	ErrNoCandidates   = errors.New("no candidates")
+)
+
 // rrCounter ensures fair selection across equally idle workers.
 var rrCounter uint64
 
@@ -55,7 +60,7 @@ func selectWorkerWithPolicy(reg noderegistry.Registry, rdb *redis.Client, hw map
 		candidates = collectCandidates(reg, hw, priority, nil, false, policy, backend)
 	}
 	if len(candidates) == 0 {
-		return "", errors.New("no suitable node found")
+		return "", ErrNoSuitableNode
 	}
 	return chooseByLoadAndTier(candidates, rdb, policy.PreferZone)
 }
@@ -188,7 +193,7 @@ func filterByZone(candidates []workerCandidate, zone string) []workerCandidate {
 
 func chooseByLoadAndTier(candidates []workerCandidate, rdb *redis.Client, preferZone string) (string, error) {
 	if len(candidates) == 0 {
-		return "", errors.New("no candidates")
+		return "", ErrNoCandidates
 	}
 
 	// Zone-aware filtering: prefer same-zone workers with cross-zone fallback
@@ -295,7 +300,7 @@ func legacySelectWorker(reg noderegistry.Registry, rdb *redis.Client, hw map[str
 		}
 	}
 	if len(candidates) == 0 {
-		return "", errors.New("no suitable node found")
+		return "", ErrNoSuitableNode
 	}
 	names := make([]workerCandidate, 0, len(candidates))
 	for _, name := range candidates {

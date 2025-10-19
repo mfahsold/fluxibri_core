@@ -25,11 +25,19 @@ func TestDependencyHealthStatuses(t *testing.T) {
 	defer mr.Close()
 
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Logf("closing redis client: %v", err)
+		}
+	}()
 
 	tmp := t.TempDir()
 	registry := nr.NewWithHardware(filepath.Join(tmp, "nodes.yaml"), filepath.Join(tmp, "hardware.yaml"))
-	defer registry.Close()
+	defer func() {
+		if err := registry.Close(); err != nil {
+			t.Logf("closing node registry: %v", err)
+		}
+	}()
 
 	server := &Server{
 		RDB:      client,

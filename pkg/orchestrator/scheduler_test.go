@@ -32,7 +32,9 @@ func setupSchedulerEnv(t *testing.T) schedulerEnv {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	t.Cleanup(func() {
-		reg.Close()
+		if err := reg.Close(); err != nil {
+			t.Logf("closing node registry: %v", err)
+		}
 	})
 	return schedulerEnv{Registry: reg, Redis: testRedisClient}
 }
@@ -55,8 +57,12 @@ func TestSelectWorkerDefaultPrefersLowerTier(t *testing.T) {
 	}
 
 	logger.Step("Registering workers")
-	env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:01", noderegistry.NodeOptions{Tier: "micro", WarmCache: true})
-	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:02", noderegistry.NodeOptions{Tier: "big", WarmCache: true})
+	if err := env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:01", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register micro failed: %v", err)
+	}
+	if err := env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:02", noderegistry.NodeOptions{Tier: "big", WarmCache: true}); err != nil {
+		t.Fatalf("register big failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("big")
 	logger.Success("Registered 2 workers (micro, big)")
@@ -88,8 +94,12 @@ func TestSelectWorkerPerformancePrefersBigTier(t *testing.T) {
 	}
 
 	logger.Step("Registering workers")
-	env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:03", noderegistry.NodeOptions{Tier: "micro", WarmCache: true})
-	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:04", noderegistry.NodeOptions{Tier: "big", WarmCache: true})
+	if err := env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:03", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register micro failed: %v", err)
+	}
+	if err := env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:04", noderegistry.NodeOptions{Tier: "big", WarmCache: true}); err != nil {
+		t.Fatalf("register big failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("big")
 	logger.Success("Registered 2 workers (micro, big)")
@@ -121,8 +131,12 @@ func TestSelectWorkerSciencePrefersGpuWithWarmCache(t *testing.T) {
 	}
 
 	logger.Step("Registering workers with science model capability")
-	env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:13", noderegistry.NodeOptions{Tier: "micro", WarmCache: true})
-	env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:14", noderegistry.NodeOptions{Tier: "big", WarmCache: true, Models: []string{"science"}})
+	if err := env.Registry.Register("micro", "192.168.1.2", "AA:BB:CC:DD:EE:13", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register micro failed: %v", err)
+	}
+	if err := env.Registry.Register("big", "192.168.1.3", "AA:BB:CC:DD:EE:14", noderegistry.NodeOptions{Tier: "big", WarmCache: true, Models: []string{"science"}}); err != nil {
+		t.Fatalf("register big failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("big")
 	logger.Success("Registered 2 workers (micro, big with science model)")
@@ -155,8 +169,12 @@ func TestSelectWorkerVoiceRequiresWarmCache(t *testing.T) {
 	}
 
 	logger.Step("Registering workers: one cold, one warm with voice model")
-	env.Registry.Register("cold", "192.168.1.4", "AA:BB:CC:DD:EE:05", noderegistry.NodeOptions{Tier: "micro"})
-	env.Registry.Register("warm", "192.168.1.5", "AA:BB:CC:DD:EE:06", noderegistry.NodeOptions{Tier: "micro", WarmCache: true, Models: []string{"voice"}})
+	if err := env.Registry.Register("cold", "192.168.1.4", "AA:BB:CC:DD:EE:05", noderegistry.NodeOptions{Tier: "micro"}); err != nil {
+		t.Fatalf("register cold failed: %v", err)
+	}
+	if err := env.Registry.Register("warm", "192.168.1.5", "AA:BB:CC:DD:EE:06", noderegistry.NodeOptions{Tier: "micro", WarmCache: true, Models: []string{"voice"}}); err != nil {
+		t.Fatalf("register warm failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("cold")
 	env.Registry.UpdateHeartbeat("warm")
 	logger.Success("Registered 2 workers (cold no cache, warm with voice)")
@@ -188,7 +206,9 @@ func TestSelectWorkerFallbackWhenPolicyFiltersAll(t *testing.T) {
 	}
 
 	logger.Step("Registering GPU worker without model capabilities")
-	env.Registry.Register("gpu", "192.168.1.6", "AA:BB:CC:DD:EE:07", noderegistry.NodeOptions{})
+	if err := env.Registry.Register("gpu", "192.168.1.6", "AA:BB:CC:DD:EE:07", noderegistry.NodeOptions{}); err != nil {
+		t.Fatalf("register gpu failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("gpu")
 	logger.Success("Registered 1 GPU worker without model capabilities")
 
@@ -221,17 +241,27 @@ func TestSelectWorkerHonoursActiveJobs(t *testing.T) {
 	}
 
 	logger.Step("Registering workers")
-	env.Registry.Register("micro", "192.168.1.8", "AA:BB:CC:DD:EE:08", noderegistry.NodeOptions{Tier: "micro", WarmCache: true})
-	env.Registry.Register("small", "192.168.1.9", "AA:BB:CC:DD:EE:09", noderegistry.NodeOptions{Tier: "small", WarmCache: true})
+	if err := env.Registry.Register("micro", "192.168.1.8", "AA:BB:CC:DD:EE:08", noderegistry.NodeOptions{Tier: "micro", WarmCache: true}); err != nil {
+		t.Fatalf("register micro failed: %v", err)
+	}
+	if err := env.Registry.Register("small", "192.168.1.9", "AA:BB:CC:DD:EE:09", noderegistry.NodeOptions{Tier: "small", WarmCache: true}); err != nil {
+		t.Fatalf("register small failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("micro")
 	env.Registry.UpdateHeartbeat("small")
 	logger.Success("Registered 2 workers (micro, small)")
 
 	logger.Step("Registering workers in Redis and adding active job to micro")
 	ctx := context.Background()
-	workerregistry.Register(ctx, env.Redis, "micro", workerregistry.Worker{}, time.Minute)
-	workerregistry.Register(ctx, env.Redis, "small", workerregistry.Worker{}, time.Minute)
-	workerregistry.IncActiveJobs(ctx, env.Redis, "micro")
+	if err := workerregistry.Register(ctx, env.Redis, "micro", workerregistry.Worker{}, time.Minute); err != nil {
+		t.Fatalf("register micro worker failed: %v", err)
+	}
+	if err := workerregistry.Register(ctx, env.Redis, "small", workerregistry.Worker{}, time.Minute); err != nil {
+		t.Fatalf("register small worker failed: %v", err)
+	}
+	if err := workerregistry.IncActiveJobs(ctx, env.Redis, "micro"); err != nil {
+		t.Fatalf("inc active jobs failed: %v", err)
+	}
 	logger.Metric("micro_active_jobs", 1, "count")
 	logger.Metric("small_active_jobs", 0, "count")
 
@@ -262,8 +292,12 @@ func TestSelectWorkerRespectsBackendCapability(t *testing.T) {
 	}
 
 	logger.Step("Registering workers with different backend capabilities")
-	env.Registry.Register("llama", "192.168.1.10", "AA:BB:CC:DD:EE:10", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"llama"}})
-	env.Registry.Register("bitnet", "192.168.1.11", "AA:BB:CC:DD:EE:11", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"bitnet"}})
+	if err := env.Registry.Register("llama", "192.168.1.10", "AA:BB:CC:DD:EE:10", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"llama"}}); err != nil {
+		t.Fatalf("register llama failed: %v", err)
+	}
+	if err := env.Registry.Register("bitnet", "192.168.1.11", "AA:BB:CC:DD:EE:11", noderegistry.NodeOptions{Tier: "small", WarmCache: true, Backends: []string{"bitnet"}}); err != nil {
+		t.Fatalf("register bitnet failed: %v", err)
+	}
 	env.Registry.UpdateHeartbeat("llama")
 	env.Registry.UpdateHeartbeat("bitnet")
 	logger.Success("Registered 2 workers (llama backend, bitnet backend)")

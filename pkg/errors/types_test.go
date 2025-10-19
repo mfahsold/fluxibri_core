@@ -10,6 +10,8 @@ import (
 )
 
 func TestConfigNotFoundError(t *testing.T) {
+	t.Parallel()
+
 	err := ConfigNotFoundError{
 		Key:   "REDIS_HOST",
 		Scope: "environment",
@@ -32,6 +34,8 @@ func TestConfigNotFoundError(t *testing.T) {
 }
 
 func TestInvalidConfigError(t *testing.T) {
+	t.Parallel()
+
 	err := InvalidConfigError{
 		Key:    "PORT",
 		Value:  "not-a-number",
@@ -49,6 +53,8 @@ func TestInvalidConfigError(t *testing.T) {
 }
 
 func TestServiceUnavailableError(t *testing.T) {
+	t.Parallel()
+
 	err := ServiceUnavailableError{
 		Service: "redis",
 		Reason:  "connection refused",
@@ -71,6 +77,8 @@ func TestServiceUnavailableError(t *testing.T) {
 }
 
 func TestBackendError(t *testing.T) {
+	t.Parallel()
+
 	originalErr := errors.New("connection refused")
 	err := BackendError{
 		Backend:   "redis",
@@ -100,6 +108,8 @@ func TestBackendError(t *testing.T) {
 }
 
 func TestConnectionError(t *testing.T) {
+	t.Parallel()
+
 	originalErr := errors.New("dial tcp: connection refused")
 	err := ConnectionError{
 		Target:   "localhost:6379",
@@ -125,6 +135,8 @@ func TestConnectionError(t *testing.T) {
 }
 
 func TestValidationError(t *testing.T) {
+	t.Parallel()
+
 	err := ValidationError{
 		Field:   "email",
 		Value:   "invalid-email",
@@ -149,6 +161,8 @@ func TestValidationError(t *testing.T) {
 }
 
 func TestResourceError(t *testing.T) {
+	t.Parallel()
+
 	originalErr := errors.New("disk full")
 	err := ResourceError{
 		Resource:  "disk",
@@ -176,6 +190,8 @@ func TestResourceError(t *testing.T) {
 
 // TestSentinelErrors tests that all base sentinel errors are properly defined
 func TestSentinelErrors(t *testing.T) {
+	t.Parallel()
+
 	sentinels := []error{
 		ErrConfigNotFound,
 		ErrInvalidConfig,

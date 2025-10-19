@@ -307,11 +307,11 @@ func (a *WarpArchive) prune(now time.Time) bool {
 
 func (a *WarpArchive) persistLocked() error {
 	if err := os.MkdirAll(a.dataDir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("failed to create archive data directory %q: %w", a.dataDir, err)
 	}
 	// Clean previous files.
 	if err := cleanupSegments(a.dataDir); err != nil {
-		return err
+		return fmt.Errorf("failed to clean archive segments in %q: %w", a.dataDir, err)
 	}
 	if len(a.entries) == 0 {
 		_ = os.Remove(a.videoPath)
@@ -324,12 +324,12 @@ func (a *WarpArchive) persistLocked() error {
 		filename := fmt.Sprintf("%06d_%s.txt", idx, entry.ID)
 		payload := buildPayload(entry.Snippet, entry.ID)
 		if err := os.WriteFile(filepath.Join(a.dataDir, filename), []byte(payload), 0o644); err != nil {
-			return err
+			return fmt.Errorf("failed to write archive segment %q: %w", filename, err)
 		}
 	}
 	// Rebuild memvid store from current segments.
 	if err := a.store.Build(); err != nil {
-		return err
+		return fmt.Errorf("failed to rebuild memvid store: %w", err)
 	}
 	return a.saveManifest()
 }
@@ -338,7 +338,7 @@ func (a *WarpArchive) saveManifest() error {
 	manifest := warpManifest{Version: manifestVersion, Entries: a.entries}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to marshal warp archive manifest: %w", err)
 	}
 	return os.WriteFile(a.manifestPath, data, 0o644)
 }
@@ -349,11 +349,11 @@ func (a *WarpArchive) loadManifest() error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		return err
+		return fmt.Errorf("failed to read warp archive manifest %q: %w", a.manifestPath, err)
 	}
 	var manifest warpManifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		return err
+		return fmt.Errorf("failed to unmarshal warp archive manifest: %w", err)
 	}
 	if manifest.Version != manifestVersion {
 		return fmt.Errorf("warparchive: manifest version %d unsupported", manifest.Version)
@@ -381,7 +381,7 @@ func cleanupSegments(dir string) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		return err
+		return fmt.Errorf("failed to read archive directory %q: %w", dir, err)
 	}
 	for _, entry := range entries {
 		if entry.IsDir() {
@@ -391,7 +391,7 @@ func cleanupSegments(dir string) error {
 			continue
 		}
 		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
-			return err
+			return fmt.Errorf("failed to remove archive segment %q: %w", entry.Name(), err)
 		}
 	}
 	return nil

@@ -89,11 +89,11 @@ func (r *RedisRegistry) Register(ctx context.Context, inst Instance) error {
 	defer cancel()
 	key := r.key(inst.Service, inst.ID)
 	if err := r.client.HSet(callCtx, key, fields).Err(); err != nil {
-		return err
+		return fmt.Errorf("failed to register service instance %s/%s with Redis: %w", inst.Service, inst.ID, err)
 	}
 	if r.ttl > 0 {
 		if err := r.client.Expire(callCtx, key, r.ttl).Err(); err != nil {
-			return err
+			return fmt.Errorf("failed to set TTL for service instance %s/%s: %w", inst.Service, inst.ID, err)
 		}
 	}
 	return nil
@@ -117,7 +117,10 @@ func (r *RedisRegistry) Heartbeat(ctx context.Context, service, id string) error
 	if errors.Is(err, redis.Nil) {
 		return nil
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to send heartbeat for service instance %s/%s: %w", service, id, err)
+	}
+	return nil
 }
 
 // Deregister removes a service instance entry.
@@ -128,7 +131,10 @@ func (r *RedisRegistry) Deregister(ctx context.Context, service, id string) erro
 	}
 	callCtx, cancel := context.WithTimeout(ctx, redisCallTimeout)
 	defer cancel()
-	return r.client.Del(callCtx, r.key(service, id)).Err()
+	if err := r.client.Del(callCtx, r.key(service, id)).Err(); err != nil {
+		return fmt.Errorf("failed to deregister service instance %s/%s from Redis: %w", service, id, err)
+	}
+	return nil
 }
 
 // Instances returns all active registrations for a service.

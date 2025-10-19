@@ -27,6 +27,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -34,6 +35,22 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
+)
+
+var (
+	ErrEmptySteeringVector       = errors.New("empty steering vector")
+	ErrSteeringVectorSize        = errors.New("steering vector size mismatch")
+	ErrUnsupportedFileFormat     = errors.New("unsupported file format")
+	ErrFileSizeMismatch          = errors.New("file size mismatch")
+	ErrInvalidNumPyFile          = errors.New("invalid NumPy file")
+	ErrUnsupportedNumPyVersion   = errors.New("unsupported NumPy version")
+	ErrInvalidHeaderLength       = errors.New("invalid header length")
+	ErrUnsupportedDType          = errors.New("unsupported dtype")
+	ErrArraySizeMismatch         = errors.New("array size mismatch")
+	ErrFileTooSmallForSafeTensor = errors.New("file too small for SafeTensors format")
+	ErrNoTensorFound             = errors.New("no tensor found in SafeTensors file")
+	ErrInvalidDataOffsets        = errors.New("invalid data_offsets")
+	ErrTensorSizeMismatch        = errors.New("tensor size mismatch")
 )
 
 // LatentAdvice represents steering advice from the latent reasoner
@@ -509,12 +526,12 @@ func (r *Reasoner) finalizeAdvice(advice *LatentAdvice) {
 // ApplyAdvice applies the steering advice to the llama.cpp steering system
 func (r *Reasoner) ApplyAdvice(advice LatentAdvice) error {
 	if len(advice.Vec) == 0 {
-		return fmt.Errorf("empty steering vector")
+		return ErrEmptySteeringVector
 	}
 
 	if len(advice.Vec) != r.hiddenSize {
-		return fmt.Errorf("steering vector size mismatch: got %d, expected %d",
-			len(advice.Vec), r.hiddenSize)
+		return fmt.Errorf("%w: got %d, expected %d",
+			ErrSteeringVectorSize, len(advice.Vec), r.hiddenSize)
 	}
 
 	// Convert Go slice to C array for the steering system
@@ -586,8 +603,8 @@ func (r *Reasoner) IsEnabled() bool {
 // SetSteeringVector sets a custom steering vector
 func (r *Reasoner) SetSteeringVector(vec []float32) error {
 	if len(vec) != r.hiddenSize {
-		return fmt.Errorf("steering vector size mismatch: got %d, expected %d",
-			len(vec), r.hiddenSize)
+		return fmt.Errorf("%w: got %d, expected %d",
+			ErrSteeringVectorSize, len(vec), r.hiddenSize)
 	}
 
 	copy(r.steeringVec, vec)
@@ -617,7 +634,7 @@ func normalizeInPlace(vec []float32) (float32, error) {
 
 	norm := float32(math.Sqrt(sum))
 	if norm == 0 {
-		return 0, fmt.Errorf("steering vector has zero norm")
+		return 0, ErrZeroNormVector
 	}
 
 	inv := 1 / norm
@@ -646,7 +663,7 @@ func (r *Reasoner) LoadSteeringVectorFromFile(filepath string) error {
 	case strings.HasSuffix(filepath, ".safetensors"):
 		vec, err = r.loadSafeTensorsVector(filepath)
 	default:
-		return fmt.Errorf("unsupported file format: %s (expected .bin, .npy, or .safetensors)", filepath)
+		return fmt.Errorf("%w: %s (expected .bin, .npy, or .safetensors)", ErrUnsupportedFileFormat, filepath)
 	}
 
 	if err != nil {
@@ -655,7 +672,7 @@ func (r *Reasoner) LoadSteeringVectorFromFile(filepath string) error {
 
 	// Validate size
 	if len(vec) != r.hiddenSize {
-		return fmt.Errorf("steering vector size mismatch: got %d, expected %d", len(vec), r.hiddenSize)
+		return fmt.Errorf("%w: got %d, expected %d", ErrSteeringVectorSize, len(vec), r.hiddenSize)
 	}
 
 	// Normalize the vector
@@ -703,8 +720,8 @@ func (r *Reasoner) loadBinaryVector(filepath string) ([]float32, error) {
 	// Check size
 	expectedBytes := r.hiddenSize * 4 // 4 bytes per float32
 	if len(data) != expectedBytes {
-		return nil, fmt.Errorf("file size mismatch: got %d bytes, expected %d bytes (%d floats)",
-			len(data), expectedBytes, r.hiddenSize)
+		return nil, fmt.Errorf("%w: got %d bytes, expected %d bytes (%d floats)",
+			ErrFileSizeMismatch, len(data), expectedBytes, r.hiddenSize)
 	}
 
 	// Convert bytes to float32 slice
@@ -729,7 +746,7 @@ func (r *Reasoner) loadNumpyVector(filepath string) ([]float32, error) {
 	// Parse NumPy header
 	// Magic bytes: \x93NUMPY
 	if len(data) < 10 || !bytes.HasPrefix(data, []byte("\x93NUMPY")) {
-		return nil, fmt.Errorf("invalid NumPy file: missing magic bytes")
+		return nil, ErrInvalidNumPyFile
 	}
 
 	// Read version (1 byte major, 1 byte minor)
@@ -737,7 +754,7 @@ func (r *Reasoner) loadNumpyVector(filepath string) ([]float32, error) {
 	minorVersion := data[7]
 
 	if majorVersion != 1 && majorVersion != 2 {
-		return nil, fmt.Errorf("unsupported NumPy version: %d.%d", majorVersion, minorVersion)
+		return nil, fmt.Errorf("%w: %d.%d", ErrUnsupportedNumPyVersion, majorVersion, minorVersion)
 	}
 
 	// Read header length
@@ -756,7 +773,7 @@ func (r *Reasoner) loadNumpyVector(filepath string) ([]float32, error) {
 	// Parse header (Python dict format)
 	headerEnd := headerStart + headerLen
 	if headerEnd > len(data) {
-		return nil, fmt.Errorf("invalid header length: %d", headerLen)
+		return nil, fmt.Errorf("%w: %d", ErrInvalidHeaderLength, headerLen)
 	}
 
 	header := string(data[headerStart:headerEnd])
@@ -764,15 +781,15 @@ func (r *Reasoner) loadNumpyVector(filepath string) ([]float32, error) {
 	// Extract dtype and shape
 	// Header format: {'descr': '<f4', 'fortran_order': False, 'shape': (4096,), }
 	if !strings.Contains(header, "'<f4'") && !strings.Contains(header, "\"<f4\"") {
-		return nil, fmt.Errorf("unsupported dtype (expected float32): %s", header)
+		return nil, fmt.Errorf("%w (expected float32): %s", ErrUnsupportedDType, header)
 	}
 
 	// Extract array data
 	arrayData := data[headerEnd:]
 	expectedBytes := r.hiddenSize * 4
 	if len(arrayData) != expectedBytes {
-		return nil, fmt.Errorf("array size mismatch: got %d bytes, expected %d bytes",
-			len(arrayData), expectedBytes)
+		return nil, fmt.Errorf("%w: got %d bytes, expected %d bytes",
+			ErrArraySizeMismatch, len(arrayData), expectedBytes)
 	}
 
 	// Convert to float32 slice
@@ -800,13 +817,13 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 	// - M bytes: tensor data
 
 	if len(data) < 8 {
-		return nil, fmt.Errorf("file too small for SafeTensors format")
+		return nil, ErrFileTooSmallForSafeTensor
 	}
 
 	// Read header length
 	headerLen := binary.LittleEndian.Uint64(data[0:8])
 	if headerLen > uint64(len(data)-8) {
-		return nil, fmt.Errorf("invalid header length: %d", headerLen)
+		return nil, fmt.Errorf("%w: %d", ErrInvalidHeaderLength, headerLen)
 	}
 
 	// Parse JSON header
@@ -829,19 +846,19 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 	}
 
 	if tensorInfo == nil {
-		return nil, fmt.Errorf("no tensor found in SafeTensors file")
+		return nil, ErrNoTensorFound
 	}
 
 	// Extract tensor metadata
 	dtype, ok := tensorInfo["dtype"].(string)
 	if !ok || dtype != "F32" {
-		return nil, fmt.Errorf("unsupported dtype (expected F32): %v", dtype)
+		return nil, fmt.Errorf("%w (expected F32): %v", ErrUnsupportedDType, dtype)
 	}
 
 	// Extract data offsets
 	dataOffsets, ok := tensorInfo["data_offsets"].([]any)
 	if !ok || len(dataOffsets) != 2 {
-		return nil, fmt.Errorf("invalid data_offsets")
+		return nil, ErrInvalidDataOffsets
 	}
 
 	startOffset := uint64(dataOffsets[0].(float64))
@@ -855,8 +872,8 @@ func (r *Reasoner) loadSafeTensorsVector(filepath string) ([]float32, error) {
 	// Convert to float32 slice
 	expectedBytes := r.hiddenSize * 4
 	if len(tensorData) != expectedBytes {
-		return nil, fmt.Errorf("tensor size mismatch: got %d bytes, expected %d bytes",
-			len(tensorData), expectedBytes)
+		return nil, fmt.Errorf("%w: got %d bytes, expected %d bytes",
+			ErrTensorSizeMismatch, len(tensorData), expectedBytes)
 	}
 
 	vec := make([]float32, r.hiddenSize)

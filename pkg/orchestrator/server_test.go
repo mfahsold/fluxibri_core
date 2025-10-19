@@ -28,6 +28,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/pkg/testutils"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
@@ -758,7 +759,7 @@ func TestNewServerPoolOptions(t *testing.T) {
 	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	testutils.SetupRedisEnvWithMr(t, mr)
+	testutils.SetupRedisEnvWithAddr(t, mr.Addr())
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	testutil.AssertNoError(t, err, "listen for retriever")
 	rSrv := grpc.NewServer()
