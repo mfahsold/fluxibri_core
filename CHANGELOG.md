@@ -10,6 +10,23 @@ updated: 2025-10-19
 
 ### Fixed
 
+- **Phase 1 Viper Configuration Fix: Implement AGENTS.md Rule CF-001 (2025-11-20)** (VIPER_WORKER_CONFIG_PHASE1)
+  - **Problem**: Worker init package used `os.Getenv()` directly (9 calls), violating AGENTS.md Rule CF-001 ("Viper-only config access"); configuration hierarchy broken (.env.local overrides ignored)
+  - **Solution**: Replaced all `os.Getenv()` with `viper.GetString/GetInt()`; added Viper initialization in init package; migrated hardcoded defaults to configurable variables
+  - **Impact**: Configuration hierarchy now respected (ENV > .env.local > config.toml > .env > defaults); developers can tune worker behavior via `.env.local` without recompiling
+  - **Changes**:
+    - `pkg/worker/init/init.go`: Added `init()` for `config.LoadAll()`; rewrote `LoadConfig()` and `ValidateEnvironment()` to use Viper
+    - `pkg/worker/init/init_test.go`: Updated tests to use `viper.BindEnv()` for proper environment variable binding
+    - `pkg/worker/operations/pico.go`: Migrated 3 hardcoded timeouts (1s, 2s, 3s) to configurable Viper variables
+    - `cmd/worker_pico/main.go`: Replaced 730-line old main with clean 46-line new framework pattern
+    - `.env.example`: Added complete configuration reference (8 new variables: health ports, pico timeouts, job queues)
+  - **Validation**: All unit tests passing (8 test suites, 21 test cases); all 4 worker tiers compile; configuration hierarchy tested
+  - **Configuration Variables**: `JOB_QUEUE_*`, `WORKER_HEALTH_PORT_*`, `PICO_*_TIMEOUT_SEC`, `REDIS_*`, `ORCHESTRATOR_*` all now configurable via hierarchy
+  - **Architectural**: Fixes critical compliance issue; aligns worker package with rest of Fluxibri codebase; maintains full backward compatibility
+  - **Next**: Phase 2 (extract 5 more defaults), Phase 3 (audit, constants package) - estimated 5 hours total remaining
+  - **References**: See BACKLOG_WORKER_CONFIG_VIPER_MIGRATION.md for phases 2-3, VIPER_WIRING_AUDIT.md for initial findings
+  - **Refs**: WRK-CF-001 through WRK-CF-006, AGENTS.md Rule CF-001/CF-002
+
 - **Worker Consolidation Step 5: Complete Remaining Tier Migration (2025-10-19)** (WORKER_CONSOLIDATION_STEP5)
   - **Problem**: worker_small, worker_big, worker_voice still used old duplicate setup patterns; DRY worker consolidation incomplete
   - **Solution**: Migrated all 4 remaining workers to unified `pkg/worker` framework using `runner.NewRunner(tier)` pattern
