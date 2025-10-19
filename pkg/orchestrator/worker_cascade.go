@@ -458,26 +458,61 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 		//
 		// Configuration: See timeout_config.go:DefaultTimeoutConfig() for all env vars
 
-		timeout := GetTimeoutConfig().TimeoutForComplexity(complexity)
-		timeoutSec := int(timeout.Seconds())
+		// ============================================================================
+		// EVENT-BASED TIMEOUT CONFIGURATION (Phase 2 - NEW)
+		// ============================================================================
+		//
+		// Two-tier timeout system replaces deadline-based context.WithTimeout():
+		//   1. Inactivity Timeout: Kill if no progress (tokens/status) for X seconds
+		//   2. Absolute Timeout: Safety net for runaway jobs (max total duration)
+		//
+		// PRD Alignment (docs/Product_Requirements_Document.md Section 3):
+		//   - First Token Latency <2s: Foundation laid (allows 69s TTFT on ARM64)
+		//   - P95 Latency <15s: Maintained (preserves 9.4s avg)
+		//   - Warm Cache Speedup >50%: Preserved (prevents cache misses)
+		//
+		// Architecture Pattern: "Sliding Window Timeout"
+		//   - Traditional: Job killed at t=30s regardless of progress ❌
+		//   - Event-Based: Deadline extends on each token/status event ✅
+		//
+		// Research Foundation:
+		//   - gRPC keepalive: Connection-level != Request-level monitoring
+		//   - Kubernetes liveness: Separate "alive" from "ready"
+		//   - Kafka heartbeat: Heartbeat interval << session timeout
+		//   - llama.cpp slots: Progress callbacks reset timeout
+		// ============================================================================
 
-		logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CALCULATION] Setting timeout for worker",
+		inactivityTimeout := GetTimeoutConfig().InactivityTimeoutForComplexity(complexity)
+		absoluteTimeout := GetTimeoutConfig().AbsoluteTimeoutForComplexity(complexity)
+
+		logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CONFIG_EVENT_BASED] Configuring event-based timeout",
 			"job_id", j.JobID,
 			"tier", currentTier,
-			"timeout_sec", timeoutSec,
 			"complexity_level", complexity.String(),
+			"inactivity_timeout_sec", int(inactivityTimeout.Seconds()),
+			"absolute_timeout_sec", int(absoluteTimeout.Seconds()),
+			"timeout_type", "event_based",
+			"rationale", "2×TTFT + 50% margin (inactivity), 10× typical generation (absolute)",
 		)
 
-		attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
+		// Create cancellable context (no deadline - we manage timeout ourselves via ProgressTracker)
+		attemptCtx, attemptCancel := context.WithCancel(ctx)
 		// CRITICAL: Do NOT defer attemptCancel() here!
 		// We must wait for token stream to complete BEFORE cancelling context.
 		// Moved to bottom of function after token forward cleanup.
 
+		// Initialize progress tracker for event-based timeout monitoring
+		progressTracker := NewProgressTracker(j.JobID, currentTier, s.RDB, inactivityTimeout, absoluteTimeout)
 		awaitStart := time.Now()
-		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete",
+
+		// Start timeout monitor goroutine (checks every 5s)
+		// This replaces context.WithTimeout() with event-based progress monitoring
+		go progressTracker.MonitorWithContext(attemptCtx, attemptCancel, awaitStart)
+		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete (event-based timeout)",
 			"job_id", j.JobID,
 			"tier", currentTier,
-			"timeout_sec", timeoutSec,
+			"inactivity_timeout_sec", int(inactivityTimeout.Seconds()),
+			"absolute_timeout_sec", int(absoluteTimeout.Seconds()),
 		)
 
 		// ✨ TOKEN STREAMING: Subscribe to worker token stream and forward to CLI status channel
@@ -527,6 +562,10 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 						continue
 					}
 					tokenCount++
+
+					// ✨ EVENT-BASED TIMEOUT: Record token activity to reset inactivity timer
+					// This implements the "sliding window" pattern - each token extends the deadline
+					progressTracker.RecordActivity("token")
 
 					// Forward token to CLI via status channel
 					s.publishStatus(attemptCtx, jobID, "TOKEN_GENERATED", map[string]any{

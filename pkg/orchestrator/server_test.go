@@ -26,6 +26,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
@@ -66,6 +67,9 @@ func TestMain(m *testing.M) {
 	nodesPath := filepath.Join(testTempDir, "nodes.yaml")
 	hwPath := filepath.Join(testTempDir, "hardware.yaml")
 	testRegistry = noderegistry.NewWithHardware(nodesPath, hwPath)
+
+	// Initialize Prometheus metrics (required for ProgressTracker.RecordActivity)
+	metrics.InitMultinodeMetrics()
 
 	// Run tests
 	code := m.Run()

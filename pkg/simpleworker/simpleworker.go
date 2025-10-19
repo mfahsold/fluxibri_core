@@ -1552,9 +1552,6 @@ func nodeMetadataFromEnv(opt Options) nodeMetadata {
 		backends = defaultBackendList()
 	}
 	zone := strings.TrimSpace(viper.GetString("NODE_ZONE"))
-	if zone == "" {
-		zone = "default" // Default zone for backward compatibility
-	}
 	return nodeMetadata{
 		tier:     strings.ToLower(tier),
 		models:   models,

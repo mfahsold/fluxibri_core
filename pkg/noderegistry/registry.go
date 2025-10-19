@@ -184,9 +184,6 @@ func (r *NodeRegistry) load() {
 				continue
 			}
 			zone := strings.TrimSpace(val.Zone)
-			if zone == "" {
-				zone = "default" // Backward compatibility for nodes without zone
-			}
 			temp[name] = &NodeEntry{
 				Name:      name,
 				IP:        val.IP,
@@ -218,9 +215,6 @@ func (r *NodeRegistry) load() {
 				name = fmt.Sprintf("node-%d", i)
 			}
 			zone := strings.TrimSpace(val.Zone)
-			if zone == "" {
-				zone = "default" // Backward compatibility
-			}
 			temp[name] = &NodeEntry{
 				Name:      name,
 				IP:        val.IP,
@@ -350,9 +344,6 @@ func (r *NodeRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 		}
 	}
 	zone := strings.TrimSpace(opts.Zone)
-	if zone == "" {
-		zone = "default" // Backward compatibility for nodes without zone
-	}
 	entry := &NodeEntry{
 		Name:      name,
 		IP:        ip,

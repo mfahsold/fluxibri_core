@@ -131,9 +131,10 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
     6. `viper.AutomaticEnv()` (final pass for ENV vars)
   - **Configuration Changes Workflow**:
     1. Edit `/.env` or `/.env.local`
-    2. **MANDATORY**: Run complete rebuild (`./scripts/quickstart.sh --force-build --prebuild-all`)
+    2. **Rebuild stack**: Run `./scripts/quickstart.sh` (default - detects env changes)
     3. Restart stack (`./fluxibri down && ./fluxibri up`)
     4. Test changes (`./fluxibri ask "test query"`)
+    5. **Troubleshooting**: If changes not detected, use `./scripts/quickstart.sh --force-build --prebuild-all`
   - **Configuration Change Decision Tree** (added 2025-10-17, CONFIG_AUDIT):
     ```
     ┌─ Need to configure something? ────────────────────────────────────┐
@@ -142,16 +143,18 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
     │  1. Add default: pkg/config/config.go (viper.SetDefault)          │
     │  2. Document: .env.example (commented example)                    │
     │  3. Use in code: viper.GetBool("FEATURE_FLAG")                    │
+    │  4. Rebuild: ./scripts/quickstart.sh (default, detects changes)   │
     │                                                                    │
     ├─ Machine-specific override (GPU, timeouts, local paths)?          │
     │  1. Edit: .env.local (gitignored)                                 │
     │  2. Example: .env.local.example (for other developers)            │
-    │  3. Test: ./scripts/quickstart.sh --force-build --prebuild-all    │
+    │  3. Rebuild: ./scripts/quickstart.sh (picks up env changes)       │
     │                                                                    │
     ├─ Container networking override (service addresses)?               │
     │  1. Edit: deploy/compose/docker-compose.yml (environment: section)│
     │  2. Pattern: Use Docker service names (redis:6379, not localhost) │
     │  3. Document: Add comment why override needed                     │
+    │  4. Rebuild: ./scripts/quickstart.sh (rebuilds images)            │
     │                                                                    │
     ├─ Production secret (API key, password, token)?                    │
     │  1. Set: Environment variable in deployment (CI/CD, K8s secret)   │
@@ -163,8 +166,10 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
     │  2. Update: .env.example (keep in sync)                           │
     │  3. Commit: Both files together                                   │
     │  4. Document: CHANGELOG.md with rationale                         │
+    │  5. Rebuild: ./scripts/quickstart.sh (detects .env changes)       │
     │                                                                    │
     └─ When in doubt: Use .env.local (safe, gitignored, won't break CI)│
+       Then run ./scripts/quickstart.sh to rebuild affected components │
     ```
   - **Validation**:
     ```bash
@@ -276,14 +281,13 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 
 ## Start / Run (developer quick reference)
 
-### 🎯 Canonical Enduser Workflow (ALWAYS USE THIS FOR TESTING)
+### 🎯 Canonical Enduser Workflow (RECOMMENDED FOR ALL TESTING)
 
-**CRITICAL**: Always use complete rebuild for validation. This is the ONLY supported test path.
+**Default workflow** (smart incremental builds):
 
 ```bash
-# 1. COMPLETE REBUILD (MANDATORY for all code/config changes)
-#    This ensures clean build state, picks up .env changes, rebuilds Docker images
-./scripts/quickstart.sh --force-build --prebuild-all
+# 1. SMART REBUILD (detects changes, rebuilds only what's needed)
+./scripts/quickstart.sh
 
 # 2. Launch interactive TUI
 ./fluxibri up
@@ -298,34 +302,49 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 ./fluxibri ask "hello world"
 ```
 
-**WHY complete rebuild is mandatory**:
-- `.env` changes don't propagate to containers without rebuild
-- Docker Compose caches environment variables from build time
-- Configuration drift is the #1 source of "works locally but fails in container"
-- Partial rebuilds (`docker compose restart`) may use stale environment state
+**Troubleshooting workflow** (force complete rebuild when default fails):
+
+```bash
+# Only use when:
+# - Changes aren't detected (cache corruption)
+# - Linker errors persist
+# - After major llama.cpp updates
+./scripts/quickstart.sh --force-build --prebuild-all
+```
+
+**Why default is better**:
+- ✅ Detects changed files (Go, Docker, configs) and rebuilds selectively
+- ✅ Reuses cached llama.cpp builds (saves 5-10 minutes)
+- ✅ Faster iteration for development
+- ✅ Reduces wear on SSD/CPU
+
+**When to force rebuild**:
+- ❌ After pulling upstream changes that modified llama.cpp submodule
+- ❌ When you see "undefined reference" linker errors
+- ❌ When Docker images seem stale despite code changes
+- ❌ When troubleshooting mysterious build failures
 
 **NEVER**:
 - Use manual `docker compose` commands - the TUI manages orchestration
-- Use manual `go build` for testing - quickstart.sh is the only supported build path
-- Use `docker compose restart` after config changes - always full rebuild
-- Skip `--force-build --prebuild-all` when testing config/env changes
+- Use manual `go build` for testing - quickstart.sh handles CGO flags correctly
+- Use `docker compose restart` after code changes - always rebuild via quickstart
 
-**Quick validation path** (for docs-only changes):
+**Quick validation path** (for docs/comment-only changes):
 ```bash
-# Skip rebuild for markdown/comment-only changes
+# Skip build entirely for markdown/comment-only changes
 ./fluxibri up --quick
 ```
 
 ### Detailed Build Options
 
-- **Preferred method**: Always use `./scripts/quickstart.sh` for builds. This is the canonical, tested build path that handles all dependencies correctly.
+- **Preferred method**: Use `./scripts/quickstart.sh` (no flags) for normal development. The script intelligently detects changes and rebuilds only what's needed.
   - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=llama.cpp`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
-  - Build artefacts: `./scripts/quickstart.sh --build-only` kompiliert CLI, Worker und Tools automatisch. Wiederholungen greifen auf Cache-Stamps zurück; `--prebuild-all --force-build` erzwingt einen vollständigen Rebuild (empfohlen bei Linker-Fehlern).
-  - Full pipeline: `./scripts/quickstart.sh` (oder pass `--delegate` an Dev Containers/Makefile) läuft prepare ➝ build ➝ smoke tests ohne zusätzliche Flags. Nutze `--no-install` für read-only Checks oder `--skip-tests` für Docs-only Edits.
+  - Build artefacts: `./scripts/quickstart.sh --build-only` compiles CLI, Worker and Tools automatically. Repeat runs reuse cache stamps; `--prebuild-all --force-build` forces a complete rebuild (use only for troubleshooting linker errors or after major llama.cpp updates).
+  - Full pipeline: `./scripts/quickstart.sh` (or pass `--delegate` to Dev Containers/Makefile) runs prepare ➝ build ➝ smoke tests without additional flags. Use `--no-install` for read-only checks or `--skip-tests` for docs-only edits.
   - Cross-compiling: Quickstart builds stack images for the host architecture. Set `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` (or pass `--platform` to `fluxibri install stack`) when you need multi-arch artefacts. Llama builds pin the ARM baseline to `armv8-a`; override with `LLAMA_ARM_BASELINE=armv8.2-a+dotprod` to enable additional instructions.
   - LTO safety: ARM builds run without LTO to avoid upstream `llama_batch_free` crashes. Re-enable only if you have a patched llama.cpp by exporting `LLAMA_LTO=1` (and keep an eye on stability).
   - TLS defaults: When TLS certificates are absent and `WORKER_INSECURE` is not set, Quickstart generates a self-signed bundle under `certs/` and writes the required `GRPC_CERT_FILE`, `GRPC_KEY_FILE`, `GRPC_CA_FILE`, `TLS_CERT`, and `TLS_KEY` entries to `.env.local` so Dev Up launches with secure defaults.
-  - Cache reuse: Repeat runs skip prebuilding llama artefacts once a build stamp exists. Add `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) to force a full rebuild when you invalidate caches manually.
+  - Cache reuse: Repeat runs skip prebuilding llama artefacts once a build stamp exists. The default behavior is smart and efficient. Add `--prebuild-all` (or `QUICKSTART_PREBUILD_ALL=1`) only when you need to force a full rebuild due to cache corruption or major upstream changes.
 
 - TUI preflight & launch:
   - Sanity-check artefacts with `./fluxibri up --preflight` (or `scripts/checks/tui_preflight.sh`). Logs landen in `logs/tui_preflight_*.log` und zeigen, ob `--build-only` oder `--prepare-only` erneut nötig ist.
@@ -338,7 +357,7 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 - Updating llama.cpp to latest stable version:
   - **Automated update** (recommended): `./scripts/update_third_parties.sh --dependency llama.cpp`
   - **Manual update**: `cd third_party/llama.cpp && git fetch --tags && git checkout $(git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -1) && cd ../.. && git add third_party/llama.cpp`
-  - **Rebuild llama libraries**: Automated by update script; manual: `./scripts/quickstart.sh --force-build --prebuild-all` (required after llama.cpp updates)
+  - **Rebuild llama libraries**: Automated by update script; manual: `./scripts/quickstart.sh` (default build detects submodule changes). Use `--force-build --prebuild-all` only if default fails to detect the llama.cpp update.
   - **Policy**: Always use latest stable `bYYYY` tagged release (not master branch) for production stability
   - **Note**: After updating llama.cpp, document the version change in CHANGELOG.md with rationale
   - **Rollback**: Automatic on test failures (update script handles this); manual: `cd third_party/llama.cpp && git checkout <previous_tag>`

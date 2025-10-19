@@ -142,11 +142,17 @@ echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
 
 **Automatic Configuration**: Setting `MODEL_CACHE` automatically configures all model paths - no manual setup required!
 
-### Option 1: Automated Quickstart
+### Option 1: Automated Quickstart (RECOMMENDED)
 ```bash
-# Complete environment setup and service launch (first run)
+# Smart build system - detects changes and rebuilds only what's needed
+./scripts/quickstart.sh
+
+# Troubleshooting: Force complete rebuild if changes aren't detected
+# (Only use if default build fails or you have linker errors)
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
+
+**Why default is better**: The script intelligently detects what changed and only rebuilds necessary components. `--force-build --prebuild-all` is for troubleshooting only (rebuild from scratch when cache is corrupted).
 
 ### Option 2: Interactive TUI Setup
 ```bash

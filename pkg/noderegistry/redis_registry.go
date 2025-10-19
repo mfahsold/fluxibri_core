@@ -73,9 +73,6 @@ func (r *RedisRegistry) Register(name, ip, mac string, opts NodeOptions) error {
 	modelsJoined := strings.Join(opts.Models, ",")
 	backendsJoined := strings.Join(opts.Backends, ",")
 	zone := strings.TrimSpace(opts.Zone)
-	if zone == "" {
-		zone = "default" // Default zone for nodes without explicit zone
-	}
 	fields := map[string]string{
 		"ip":         ip,
 		"mac":        upperMAC,
@@ -140,9 +137,6 @@ func (r *RedisRegistry) List() []NodeEntry {
 				}
 				warm, _ := strconv.ParseBool(fields["warm_cache"])
 				zone := fields["zone"]
-				if zone == "" {
-					zone = "default" // Backward compatibility for nodes without zone
-				}
 				res = append(res, NodeEntry{
 					Name:      strings.TrimPrefix(k, "node:"),
 					IP:        fields["ip"],

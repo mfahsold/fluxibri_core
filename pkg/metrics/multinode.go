@@ -182,6 +182,25 @@ func InitMultinodeMetrics() {
 		"Current health status of service (0=unhealthy, 1=healthy)",
 		[]string{LabelService, LabelNode},
 	)
+
+	// Job progress metrics (event-based timeout system)
+	jobProgressEventsTotal = RegisterCounter(
+		"job", "progress_events_total",
+		"Total job progress events (tokens + status updates)",
+		[]string{LabelTier, "event_type"}, // event_type: "token", "status"
+	)
+
+	jobTimeoutReasonsTotal = RegisterCounter(
+		"job", "timeout_reasons_total",
+		"Reasons for job timeouts (inactivity vs absolute)",
+		[]string{LabelTier, "reason"}, // reason: "inactivity", "absolute"
+	)
+
+	jobInactivityDurationSeconds = RegisterHistogram(
+		"job", "inactivity_duration_seconds",
+		"Duration of inactivity before timeout",
+		[]string{LabelTier},
+	)
 }
 
 // Multinode metric variables (initialized by InitMultinodeMetrics)
@@ -193,6 +212,9 @@ var (
 	nodesHealthy                  *prometheus.GaugeVec
 	loadbalancerRequestsTotal     *prometheus.CounterVec
 	loadbalancerLatencySeconds    *prometheus.HistogramVec
+	jobProgressEventsTotal        *prometheus.CounterVec
+	jobTimeoutReasonsTotal        *prometheus.CounterVec
+	jobInactivityDurationSeconds  *prometheus.HistogramVec
 	loadbalancerBackendUp         *prometheus.GaugeVec
 	loadbalancerActiveConnections *prometheus.GaugeVec
 	heartbeatsTotal               *prometheus.CounterVec
@@ -504,4 +526,46 @@ func UpdateServiceHealthStatus(service, node string, healthy bool) {
 		value = 1
 	}
 	serviceHealthStatus.WithLabelValues(service, node).Set(value)
+}
+
+// RecordJobProgressEvent records a progress event (token or status update).
+// Used by event-based timeout system to track job liveness.
+//
+// Parameters:
+//   - tier: Worker tier (micro/small/big)
+//   - eventType: "token" or "status"
+//
+// Example:
+//
+//	metrics.RecordJobProgressEvent("micro", "token")
+func RecordJobProgressEvent(tier, eventType string) {
+	jobProgressEventsTotal.WithLabelValues(tier, eventType).Inc()
+}
+
+// RecordJobTimeout records a job timeout event.
+// Used by event-based timeout system to track timeout reasons.
+//
+// Parameters:
+//   - tier: Worker tier (micro/small/big)
+//   - reason: "inactivity" or "absolute"
+//
+// Example:
+//
+//	metrics.RecordJobTimeout("small", "inactivity")
+func RecordJobTimeout(tier, reason string) {
+	jobTimeoutReasonsTotal.WithLabelValues(tier, reason).Inc()
+}
+
+// RecordJobInactivityDuration records the duration of inactivity before timeout.
+// Used by event-based timeout system for tuning inactivity thresholds.
+//
+// Parameters:
+//   - tier: Worker tier (micro/small/big)
+//   - seconds: Inactivity duration in seconds
+//
+// Example:
+//
+//	metrics.RecordJobInactivityDuration("big", 215.3)
+func RecordJobInactivityDuration(tier string, seconds float64) {
+	jobInactivityDurationSeconds.WithLabelValues(tier).Observe(seconds)
 }
