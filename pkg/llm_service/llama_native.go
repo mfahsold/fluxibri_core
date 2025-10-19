@@ -78,13 +78,13 @@ func ensureLlamaBackendInit() {
 		log.Println("[LLAMA_BACKEND] Backend initialization complete")
 
 		// Log environment variables for debugging
-		if vulkanDev := os.Getenv("GGML_VULKAN_DEVICE"); vulkanDev != "" {
+		if vulkanDev := viper.GetString("GGML_VULKAN_DEVICE"); vulkanDev != "" {
 			log.Printf("[LLAMA_BACKEND] GGML_VULKAN_DEVICE=%s", vulkanDev)
 		}
-		if useVulkan := os.Getenv("GGML_USE_VULKAN"); useVulkan != "" {
+		if useVulkan := viper.GetString("GGML_USE_VULKAN"); useVulkan != "" {
 			log.Printf("[LLAMA_BACKEND] GGML_USE_VULKAN=%s", useVulkan)
 		}
-		if attachOcl := os.Getenv("GGML_ATTACH_OPENCL"); attachOcl != "" {
+		if attachOcl := viper.GetString("GGML_ATTACH_OPENCL"); attachOcl != "" {
 			log.Printf("[LLAMA_BACKEND] GGML_ATTACH_OPENCL=%s", attachOcl)
 		}
 	})

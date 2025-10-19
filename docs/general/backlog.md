@@ -224,6 +224,20 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 - [x] **WARP-20** (P1) — Energy profile tuning: `shouldUseGPU()` now consumes NVML telemetry, normalised host load, and the `WARP_GPU_MAX_INFLIGHT` cap. Signals stream via the new sampler (`WARP_GPU_SIGNALS_ENABLED`) so Honey Badger can override them, and the foundations doc documents the behaviour.
 - [ ] **WARP-21** (P1) — Context store optimisation: add an in-memory LRU cache for frequently accessed document segments, support optional gzip for text shards, and make context budgets configurable for edge deployments.
 
+## Code Quality Refactoring Needed (From Go Code Quality Audit - 2025-10-19)
+- [ ] **GQ-01** (P0) — CF-001 Violation: Replace os.Getenv with Viper accessors in production code. Found 220+ instances (see `pkg/config/model_paths.go`, worker configs, test setups excluding tests). Exit: All production code uses Viper.GetString() with proper configuration hierarchy.
+- [ ] **GQ-02** (P0) — EH-001/EH-002 Violations: Enable goerr113 linter and add %w error wrapping in exported functions. Found bare `return err` patterns in orchestrator, workers. Exit: All error returns contextualized with `fmt.Errorf("context: %w", err)`.
+- [ ] **GQ-03** (P0) — Interface Segregation: Backend interface refactored into smaller interfaces (InferenceEngine, HealthChecker, Identifiable). Quantizer interface split into (Coder, DistanceComputer, Learnable, Compressor). Exit: No interface exceeds 5 methods, caller segregation improved.
+- [ ] **GQ-04** (P0) — TS-003 Violation: Add t.Parallel() to table-driven tests. Found tests without parallel execution in orchestrator, workers, backends. Exit: All tests run concurrently with `t.Parallel()`.
+- [ ] **GQ-05** (P1) — PF-001 Violation: Implement sync.Pool for expensive object reuse (embedding vectors, LLM contexts in hot inference paths). Found allocation-heavy loops in `pkg/llm_service`, `pkg/embedding`. Exit: Garbage collection pressure reduced by 50% in benchmarks.
+- [ ] **GQ-06** (P1) — OB-001 Violation: Convert printf-style to structured logging. Found `log.Printf` patterns in workers, orchestrator. Exit: All logging uses `logger.Sugar().Infow()` with consistent key-value pairs.
+- [ ] **GQ-07** (P1) — DRY Violation: Fix env file duplication patterns. Multiple `.env` files have overlapping variables. Exit: Central configuration system eliminates duplication, consistent across environments.
+- [ ] **GQ-08** (P1) — Add structured error types with context fields instead of string errors. Found generic errors in service layers. Exit: Error types include operation context, parameter values, recovery hints.
+
+**Status**: Core linting updated (CQ-001 complete), interfaces refactored for IF-001 compliance, verification tests passed (no vet errors). Two major interfaces cleaned up following single-responsibility principle.
+
+**Priority Rationale**: P0 items block production quality compliance, P1 items improve performance/observability but mission-critical fixes first.
+
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.
 

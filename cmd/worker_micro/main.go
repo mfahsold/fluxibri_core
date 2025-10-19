@@ -679,6 +679,11 @@ func main() {
 		log.Fatalf("❌ [WORKER_MICRO_CONFIG_ERROR] Failed to load configuration: %v", err)
 	}
 
+	// Initialize logging BEFORE any Logger.Sugar() calls
+	if err := logging.InitFromEnv("info"); err != nil {
+		log.Fatalf("❌ [WORKER_MICRO_LOGGING_ERROR] Failed to initialize logging: %v", err)
+	}
+
 	logging.Logger.Sugar().Infow("🚀 [WORKER_MICRO_START] Starting micro worker (Perceiver-lite latent core)",
 		"tier", "micro",
 		"queue_env", "JOB_QUEUE_MICRO",

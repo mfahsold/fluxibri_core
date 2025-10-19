@@ -31,6 +31,11 @@ func main() {
 		log.Fatalf("❌ [WORKER_BIG_CONFIG_ERROR] Failed to load configuration: %v", err)
 	}
 
+	// Initialize logging BEFORE any Logger.Sugar() calls
+	if err := logging.InitFromEnv("info"); err != nil {
+		log.Fatalf("❌ [WORKER_BIG_LOGGING_ERROR] Failed to initialize logging: %v", err)
+	}
+
 	logging.Logger.Sugar().Infow("🚀 [WORKER_BIG_START] Starting big worker",
 		"tier", "big",
 		"queue_env", "JOB_QUEUE_BIG",

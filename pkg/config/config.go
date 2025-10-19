@@ -648,6 +648,14 @@ func Load() {
 	viper.SetDefault("LATENT_REASONING_THRESHOLD", 0.3)
 	viper.SetDefault("LATENT_REASONING_MIN_DOCS", 0)
 
+	// Voice configuration
+	viper.SetDefault("VOICE_WAKE_FILE", "") // Empty = wake detection disabled
+
+	// Vulkan/OpenCL configuration for llama_native.go CF-001 compliance
+	viper.SetDefault("GGML_VULKAN_DEVICE", "")   // Vulkan device ID (empty = auto-detect)
+	viper.SetDefault("GGML_USE_VULKAN", "false") // Use Vulkan backend
+	viper.SetDefault("GGML_ATTACH_OPENCL", "")   // Attach OpenCL backend (empty = auto-detect)
+
 	// LLM Backend endpoints (avoid hardcoding in service code)
 	viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081")
 	viper.SetDefault("VLLM_ENDPOINT", "http://localhost:8000")

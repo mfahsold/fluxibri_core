@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 var modelCandidateVars = []string{
@@ -36,11 +38,12 @@ var modelCandidateVars = []string{
 // `/fluxibri-models/...` paths to `$HOME/fluxibri-models/...` when HOME is set.
 // The function updates the process environment and returns the normalized
 // values together with the keys that changed.
+// Updated for CF-001 compliance: use viper instead of os.Getenv.
 func NormalizeModelEnv() (map[string]string, []string) {
 	result := make(map[string]string, len(modelCandidateVars))
 	changed := make([]string, 0, len(modelCandidateVars))
 	for _, key := range modelCandidateVars {
-		val := strings.TrimSpace(os.Getenv(key))
+		val := strings.TrimSpace(viper.GetString(key))
 		if val == "" {
 			continue
 		}
