@@ -695,7 +695,7 @@ func main() {
 	// CRITICAL: Micro worker has custom latent reasoning setup
 	// Must call microSetup() before simpleworker.Run()
 	ctx := context.Background()
-	
+
 	// Load TLS credentials from environment for orchestrator connection
 	// grpcutil.ClientTransportCredentials() honors WORKER_INSECURE, GRPC_INSECURE, and TLS cert paths
 	creds, err := grpcutil.ClientTransportCredentials("orchestrator:9000")
@@ -710,7 +710,7 @@ func main() {
 		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_SETUP_ERROR] Micro setup failed",
 			"error", err.Error(),
 		)
-	}	// Use proven simpleworker implementation
+	} // Use proven simpleworker implementation
 	opts := simpleworker.Options{
 		Name:            "worker_micro",
 		ModelEnv:        "MICRO_MODEL_PATH",

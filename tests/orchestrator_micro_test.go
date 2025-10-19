@@ -61,8 +61,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	if err := waitForPort(addr, 10*time.Second); err != nil {
 		fluxitestutil.AssertNoError(t, err, "redis not ready")
 	}
-	t.Setenv("REDIS_HOST", host)
-	t.Setenv("REDIS_PORT", port.Port())
+	testutils.SetupRedisEnvWithAddr(t, addr)
 	origTimeout := os.Getenv("JOB_TIMEOUT_SEC")
 	t.Setenv("JOB_TIMEOUT_SEC", "5")
 	t.Setenv("FLUXIBRI_MAX_WAIT", "60s")
