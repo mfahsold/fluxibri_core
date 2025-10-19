@@ -113,6 +113,14 @@ context_builder/*.warp.y.bin
 context_builder/*.warp.y.bin.sha256
 context_builder/*_segments/
 
+# 3.5.1 Index and manifest artifacts (local build products)
+llama_index.json
+llama_index.warp.gob
+.index_manifest.json
+*index_manifest.json
+context_builder/llama_index.json
+docs/.index_manifest.json
+
 # 3.6 Build artifacts (local builds, not Docker)
 build/
 third_party/*/build/
