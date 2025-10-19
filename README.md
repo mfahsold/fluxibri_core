@@ -1,7 +1,6 @@
----
 title: Fluxibri Core
 summary: Local-first AI orchestration with energy-aware processing and research-backed optimization
-updated: 2025-10-16
+updated: 2025-10-20
 review:
   needed: true
   tags:
@@ -175,6 +174,41 @@ echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
 ./fluxibri dev-down
 ```
 
+## Environment Configuration Layout
+
+Fluxibri now ships with eight modular `.env.*` fragments that keep the configuration DRY and predictable. The tracked `.env` file sources these fragments, and you should do the same inside `.env.local` or any custom overlays.
+
+| Fragment | Responsibility | Example variables |
+| --- | --- | --- |
+| `.env.system` | Host defaults, build concurrency, cache paths | `MODEL_CACHE`, `MAKE_JOBS`, `TAG` |
+| `.env.redis` | Redis topology, queue names | `REDIS_URL`, `JOB_QUEUE_*`, `NODE_REGISTRY_BACKEND` |
+| `.env.grpc` | TLS certificates and gRPC endpoints | `GRPC_CERT_FILE`, `ORCHESTRATOR_ADDR`, `GRPC_CA_FILE` |
+| `.env.warp` | Retrieval + Warp-Core tuning | `CTX_*`, `WARP_PQ_*`, `WARP_REFINE_ENABLED` |
+| `.env.workers` | Worker tier routing & timeouts | `JOB_TIMEOUT_*`, `WORKER_HEALTH_PORT_*` |
+| `.env.timeouts` | Event-based timeout rails | `INACTIVITY_TIMEOUT_*`, `ABSOLUTE_TIMEOUT_*` |
+| `.env.energy` | Energy-aware scheduling settings | `ENERGY_MODE`, `ENG_ECO_THRESH`, `POWER_BUDGET` |
+| `.env.models` | Model cache and latent assets | `LLAMA31_MODEL_PATH`, `LATENT_MODEL_PATH`, `EMBEDDING_MODEL_NAME` |
+
+**Recommended `.env.local` skeleton**
+
+```bash
+source .env.system
+source .env.grpc
+source .env.redis
+source .env.workers
+source .env.timeouts
+source .env.models
+
+HF_TOKEN=hf_your_token_here
+HUGGINGFACE_TOKEN=${HF_TOKEN}
+MODEL_CACHE=/srv/fluxibri/models
+FLUXIBRI_BACKEND=llama.cpp
+```
+
+- Place the `source` lines at the top of your file; shell tooling loads them, while Docker Compose expands the variables automatically via `env_file`.
+- Keep `.env` under version control and confined to shared defaults. Secrets belong in `.env.local` or other gitignored overlays.
+- When you need to override a setting, do it **after** the sourcing block so your value wins.
+
 ## Operation Examples
 
 ### Query Interface
@@ -230,8 +264,8 @@ New to the project? Follow this quick start guide to get up and running:
 
 Follow these three quick steps immediately after cloning to avoid common failures (missing env keys, tokens, etc.):
 
-- Copy the environment template and edit it: `cp .env.example .env` and then `nano .env` to fill required values.
-- Set your Hugging Face token in `.env.local`: `echo "HF_TOKEN=hf_your_token_here" >> .env.local`
+- Review the tracked `.env` file to understand the sourced fragments; do **not** overwrite it.
+- Bootstrap a local override: `cp .env.local.example .env.local`, then add your secrets (HF token) and machine-specific paths beneath the sourcing block.
 - Run the canonical quickstart build: `./scripts/quickstart.sh --force-build --prebuild-all`
 
 Note on separation of responsibilities:

@@ -14,7 +14,7 @@ updated: 2025-10-18
 
 ### Vision
 
-Fluxibri promises **local, private, energy-efficient AI services** powered by renewable energy and adaptive intelligence. Each node operates like a little hummingbird (*kolibri* in German): local, agile, and solar-powered, dynamically adjusting its "metabolic rate" to match available energy while maintaining quality.
+Fluxibri promises **local, private, energy-efficient AI services** powered by renewable energy and adaptive intelligence. Each node operates like a little colibri: local, agile, and solar-powered, dynamically adjusting its "metabolic rate" to match available energy while maintaining quality.
 
 The platform embodies **four converging 2025 research trends** that define the future of edge AI:
 
