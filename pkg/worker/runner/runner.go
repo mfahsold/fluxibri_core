@@ -129,7 +129,7 @@ func (r *Runner) runWorkerLoop(ctx context.Context) error {
 	// CRITICAL: The new pkg/worker framework is a STUB awaiting Redis integration.
 	// For now, delegate to proven simpleworker.Run() implementation.
 	// TODO: Complete migration by porting XREADGROUP logic from simpleworker here.
-	// 
+	//
 	// Migration plan:
 	// 1. Add Redis client initialization (viper.GetString("REDIS_URL"))
 	// 2. Port XREADGROUP loop from simpleworker.go lines 1287-1450
@@ -140,7 +140,7 @@ func (r *Runner) runWorkerLoop(ctx context.Context) error {
 	// 7. Handle errors, retries, backoff
 	//
 	// For reference: pkg/simpleworker/simpleworker.go:1287-1450
-	
+
 	logging.Logger.Sugar().Errorw("❌ [WORKER_LOOP_INCOMPLETE] Redis integration not implemented",
 		"tier", r.tier,
 		"queue", r.config.Queue,

@@ -19,10 +19,10 @@ import (
 	"log"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 	"github.com/spf13/viper"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -44,6 +44,15 @@ func main() {
 		"backend", viper.GetString("FLUXIBRI_BACKEND"),
 	)
 
+	// Load TLS credentials from environment (GRPC_CERT_FILE, GRPC_KEY_FILE, GRPC_CA_FILE)
+	// grpcutil.ClientTransportCredentials() honors WORKER_INSECURE, GRPC_INSECURE, and TLS cert paths
+	creds, err := grpcutil.ClientTransportCredentials("orchestrator:9000")
+	if err != nil {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_BIG_TLS_ERROR] Failed to load TLS credentials",
+			"error", err.Error(),
+		)
+	}
+
 	// Use proven simpleworker implementation until pkg/worker/runner migration complete
 	// See pkg/worker/runner/runner.go:129 for migration status
 	opts := simpleworker.Options{
@@ -52,7 +61,7 @@ func main() {
 		AltModelEnv:     "WORKER_BIG_PATH",
 		QueueEnv:        "JOB_QUEUE_BIG",
 		DefaultQueue:    "jobs.big",
-		Creds:           insecure.NewCredentials(), // TLS handled by simpleworker
+		Creds:           creds, // TLS credentials from environment
 		Tier:            "big",
 		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
 	}
@@ -68,7 +77,7 @@ func main() {
 	// Run the worker (blocks until context done)
 	ctx := context.Background()
 	logging.Logger.Sugar().Infow("🔄 [WORKER_BIG_LOOP_START] Starting job processing loop")
-	
+
 	if err := simpleworker.Run(ctx, opts, nil); err != nil && !errors.Is(err, context.Canceled) {
 		logging.Logger.Sugar().Fatalw("❌ [WORKER_BIG_FATAL] Worker loop failed",
 			"error", err.Error(),
@@ -79,4 +88,3 @@ func main() {
 
 	logging.Logger.Sugar().Infow("✅ [WORKER_BIG_STOP] Big worker shutting down gracefully")
 }
-

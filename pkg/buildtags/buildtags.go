@@ -5,7 +5,6 @@
 package buildtags
 
 import (
-	"os"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -94,8 +93,5 @@ func shouldEnableLatentPanel() bool {
 }
 
 func getConfigString(key string) string {
-	if val := strings.TrimSpace(viper.GetString(key)); val != "" {
-		return val
-	}
-	return strings.TrimSpace(os.Getenv(key))
+	return strings.TrimSpace(viper.GetString(key))
 }

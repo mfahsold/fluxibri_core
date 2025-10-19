@@ -6,7 +6,6 @@ package orchestrator
 
 import (
 	"net/url"
-	"os"
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
@@ -32,9 +31,6 @@ func newGuardrailPolicyFromEnv() *GuardrailPolicy {
 
 func parseDomainList(key string) map[string]struct{} {
 	raw := strings.TrimSpace(viper.GetString(key))
-	if raw == "" {
-		raw = strings.TrimSpace(os.Getenv(key))
-	}
 	if raw == "" {
 		return nil
 	}

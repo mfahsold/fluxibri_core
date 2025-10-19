@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
@@ -44,7 +45,6 @@ import (
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
-	grpcinsecure "google.golang.org/grpc/credentials/insecure"
 
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 )
@@ -561,7 +561,7 @@ func microSetup(ctx context.Context, creds credentials.TransportCredentials) err
 
 	latentTarget := latentHost + ":" + latentPort
 	var latentDialOpts []grpc.DialOption
-	latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(grpcinsecure.NewCredentials()))
+	latentDialOpts = append(latentDialOpts, grpc.WithTransportCredentials(creds))
 
 	latentConn, err := grpc.Dial(latentTarget, latentDialOpts...)
 	if err != nil {
@@ -696,15 +696,21 @@ func main() {
 	// Must call microSetup() before simpleworker.Run()
 	ctx := context.Background()
 	
-	// Setup TLS credentials
-	creds := grpcinsecure.NewCredentials() // TLS handled by simpleworker
-	if err := microSetup(ctx, creds); err != nil {
-		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_SETUP_ERROR] Micro setup failed",
+	// Load TLS credentials from environment for orchestrator connection
+	// grpcutil.ClientTransportCredentials() honors WORKER_INSECURE, GRPC_INSECURE, and TLS cert paths
+	creds, err := grpcutil.ClientTransportCredentials("orchestrator:9000")
+	if err != nil {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_TLS_ERROR] Failed to load TLS credentials",
 			"error", err.Error(),
 		)
 	}
 
-	// Use proven simpleworker implementation
+	// Setup latent panel connection (using same credentials)
+	if err := microSetup(ctx, creds); err != nil {
+		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_SETUP_ERROR] Micro setup failed",
+			"error", err.Error(),
+		)
+	}	// Use proven simpleworker implementation
 	opts := simpleworker.Options{
 		Name:            "worker_micro",
 		ModelEnv:        "MICRO_MODEL_PATH",
@@ -725,7 +731,7 @@ func main() {
 
 	// Run the worker (blocks until context done)
 	logging.Logger.Sugar().Infow("🔄 [WORKER_MICRO_LOOP_START] Starting job processing loop")
-	
+
 	if err := simpleworker.Run(ctx, opts, nil); err != nil && !errors.Is(err, context.Canceled) {
 		logging.Logger.Sugar().Fatalw("❌ [WORKER_MICRO_FATAL] Worker loop failed",
 			"error", err.Error(),
