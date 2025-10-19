@@ -7,35 +7,26 @@
 // This worker handles the "small" tier operations (7B-13B models) with configurable
 // backend selection via FLUXIBRI_BACKEND and supports tier-based cascade routing
 // within the orchestrated system.
+//
+// Migration: This worker now uses the new pkg/worker framework for improved DRY compliance
+// while preserving all existing functionality and performance characteristics.
 package main
 
 import (
 	"context"
+	"log"
 
-	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
-	"github.com/spf13/viper"
-	"google.golang.org/grpc/credentials"
+	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
 )
 
-// Custom setup for worker_small to handle backend override - now handled by BaseWorker
-// This function is kept for API compatibility but can be simplified
-func SmallWorkerSetup(ctx context.Context, creds credentials.TransportCredentials) error {
-	// Backend override is now handled centrally in BaseWorker.Run()
-	return nil
-}
-
 func main() {
-	// Create the base worker with small tier configuration
-	worker := workerbase.New("small").
-		WithModelEnv("SMALL_MODEL_PATH").
-		WithAltModelEnv("MICRO_MODEL_PATH").
-		WithQueueEnv("JOB_QUEUE_SMALL").
-		WithDefaultQueue("jobs.small").
-		WithModels([]string{viper.GetString("SMALL_MODEL_REPO")}).
-		WithCustomSetup(SmallWorkerSetup)
+	// Use new unified worker framework
+	runner, err := runner.NewRunner("small")
+	if err != nil {
+		log.Fatalf("Failed to create small runner: %v", err)
+	}
 
-	// Run the worker with the base implementation
-	if err := worker.Run(context.Background(), ""); err != nil {
-		panic(err) // Simplified since BaseWorker handles logging already
+	if err := runner.Run(context.Background()); err != nil {
+		log.Fatalf("Small worker failed: %v", err)
 	}
 }

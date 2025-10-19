@@ -10,6 +10,9 @@
 //   - Short decoding: Generate compact answers from latent summaries
 //   - Latent dynamics: Simple planning rollouts in latent space
 //
+// This implementation now uses the new unified worker framework for better maintainability
+// while preserving all existing functionality and performance characteristics.
+//
 // Performance characteristics:
 //   - Bounded latency: Fixed latent array size prevents attention explosion
 //   - Memory efficient: 32×256 latent array = 32KB per session
@@ -21,6 +24,8 @@
 //	worker_pico → worker_micro (Perceiver-lite) → worker_small (refinement) → worker_big (polish)
 //
 // Research foundation: Perceiver IO (Jaegle et al., 2021) + Coconut (Hao et al., 2024).
+//
+// Migration: This worker now uses the new pkg/worker framework for improved DRY compliance.
 package main
 
 import (
@@ -33,6 +38,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/simpleworker"
+	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
 	"github.com/mfahsold/fluxibri_core/pkg/workerbase"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -667,12 +673,13 @@ func processNextMicroJob(ctx context.Context, opts *workerbase.WorkerOptions) {
 }
 
 func main() {
-	// Use enhanced setup for micro's complex initialization
-	worker := workerbase.New("micro").
-		WithEnhancedSetup(microEnhancedSetup)
+	// Use new unified worker framework
+	runner, err := runner.NewRunner("micro")
+	if err != nil {
+		logging.Logger.Sugar().Fatalf("Failed to create micro runner: %v", err)
+	}
 
-	// Run with enhanced setup
-	if err := worker.Run(context.Background(), ""); err != nil {
-		panic(err)
+	if err := runner.Run(context.Background()); err != nil {
+		logging.Logger.Sugar().Fatalf("Micro worker failed: %v", err)
 	}
 }

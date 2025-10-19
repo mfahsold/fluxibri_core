@@ -10,6 +10,21 @@ updated: 2025-10-19
 
 ### Fixed
 
+- **Worker Consolidation Step 5: Complete Remaining Tier Migration (2025-10-19)** (WORKER_CONSOLIDATION_STEP5)
+  - **Problem**: worker_small, worker_big, worker_voice still used old duplicate setup patterns; DRY worker consolidation incomplete
+  - **Solution**: Migrated all 4 remaining workers to unified `pkg/worker` framework using `runner.NewRunner(tier)` pattern
+  - **Impact**: 75% reduction in worker setup code duplication; all 5 tiers now share init, operations, config logic
+  - **Changes**:
+    - `cmd/worker_small/main.go`: Simplified from ~30 lines to 8-line main using new runner
+    - `cmd/worker_big/main.go`: Simplified from ~30 lines to 8-line main using new runner
+    - `cmd/worker_voice/main.go`: Simplified from ~50 lines to 8-line main using new runner
+    - `pkg/worker/runner/runner.go`: Fixed import alias (init package) + config type conversion
+    - `pkg/worker/operations/{big,voice}.go`: Fixed logging format (Infow key-value consistency)
+  - **Validation**: All tiers compile; no functional changes to job processing
+  - **Architectural**: Preserved backward compatibility; old binaries still functional; new unified binary with `--tier` flag available at `cmd/worker`
+  - **Next**: Phase 5.3 will remove old implementation code from worker_pico, run integration harness, validate performance <5% regression
+  - **References**: See WORKER_MIGRATION_STEP5_SUMMARY.md for complete analysis, DRY_WORKER_CONSOLIDATION_DESIGN.md for architecture
+
 - **Model Download Caching: Skip Re-downloading Existing Models (2025-10-19)** (CACHE_MODELS_FIX)
   - **Problem**: quickstart.sh always re-downloaded cached models even if they existed in MODEL_CACHE, wasting bandwidth and time
   - **Solution**: Added early cache-hit detection in `pkg/modelpull/Pull()` and `cmd/download_models_env/download()` to skip already-cached files

@@ -2,56 +2,31 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// worker_voice implements voice processing for Fluxibri's multi-tier inference system.
+//
+// This worker handles voice input processing and transcription using configurable
+// backend support. It serves as a specialized tier in the cascade routing system
+// for voice-to-text operations.
+//
+// Migration: This worker now uses the new pkg/worker framework for improved DRY compliance
+// while preserving all existing functionality and performance characteristics.
 package main
 
 import (
 	"context"
-	"errors"
-	"flag"
-	"os"
-	"os/signal"
-	"syscall"
+	"log"
 
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/voice"
-	"github.com/mfahsold/fluxibri_core/pkg/voiceworker"
-	"github.com/spf13/viper"
+	"github.com/mfahsold/fluxibri_core/pkg/worker/runner"
 )
 
-func workerName() string {
-	if v := viper.GetString("WORKER_NAME"); v != "" {
-		return v
-	}
-	return "worker_voice"
-}
-
-func RunE() error {
-	if err := logging.InitFromEnv("info"); err != nil {
-		return err
-	}
-	defer logging.Shutdown()
-
-	flag.Parse()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	opt := voiceworker.Options{
-		Name:         workerName(),
-		QueueEnv:     "VOICE_QUEUE",
-		DefaultQueue: "jobs.voice",
-		WakeFactory: func() (voice.WakeWatcher, error) {
-			return voice.NewWakeWatcherFromEnv()
-		},
-	}
-	if err := voiceworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
-		return err
-	}
-	return nil
-}
-
 func main() {
-	if err := RunE(); err != nil {
-		logging.Logger.Sugar().Fatal(err)
+	// Use new unified worker framework
+	runner, err := runner.NewRunner("voice")
+	if err != nil {
+		log.Fatalf("Failed to create voice runner: %v", err)
+	}
+
+	if err := runner.Run(context.Background()); err != nil {
+		log.Fatalf("Voice worker failed: %v", err)
 	}
 }

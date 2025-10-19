@@ -11,14 +11,22 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	workerinit "github.com/mfahsold/fluxibri_core/pkg/worker/init"
 )
+
+// WorkerConfig holds the minimal configuration needed for worker initialization.
+// This is duplicated from pkg/worker/init to avoid circular imports during development.
+type WorkerConfig struct {
+	Tier       string // micro|small|big|pico
+	ModelEnv   string // e.g. "MICRO_MODEL_PATH"
+	Queue      string
+	HealthPort int
+	Backends   []string
+}
 
 // WorkerOperations defines the minimal interface for worker-specific job processing.
 // This follows KISS principles: just setup, process, and shutdown.
 type WorkerOperations interface {
-	Setup(ctx context.Context, cfg workerinit.WorkerConfig) error
+	Setup(ctx context.Context, cfg WorkerConfig) error
 	ProcessJob(ctx context.Context, job Job) (*Result, error)
 	Shutdown(ctx context.Context) error
 }
