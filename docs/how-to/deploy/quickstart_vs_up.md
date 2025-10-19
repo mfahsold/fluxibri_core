@@ -61,6 +61,12 @@ It scales well: CI pipelines can run quickstart to prepare images and artifacts,
 5. Add a short doc (`docs/how-to/deploy/quickstart_vs_up.md`) — this file — and link it from `README.md` and TUI preflight output.
 6. Keep the helper functions in the CLI for tests and developer utilities, but avoid calling them from `up --quick` main path (done).
 
+### Opt-out for image syncing
+
+If you prefer `fluxibri up --quick` to be completely passive with respect to image tags, the CLI supports an opt-out via the environment variable `FLUXIBRI_SKIP_IMAGE_SYNC=1`. When set, the CLI will skip the `tag/pull/push` step that re-tags the git-hash images to `:latest` and pushes them back to the local registry. This is useful for local development when you don't run a local registry or when you want `up --quick` to avoid network operations.
+
+We added `FLUXIBRI_SKIP_IMAGE_SYNC` to the `.env.example` and the CLI respects it by default when set to `1`.
+
 ## Minimal CI guard
 
 Add a small CI job that verifies `go run ./cmd/fluxibri up --quick` exits with a helpful message on a freshly-cloned environment (this ensures the guidance remains accurate). Also add a lightweight smoke pipeline that runs quickstart once to ensure the full flow validates.

@@ -990,6 +990,14 @@ func rolloutWait(kindName string, timeout time.Duration, stdout, stderr io.Write
 // 2. Tag it locally as :latest
 // 3. Push the :latest tag back to registry
 func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
+	// Allow an explicit opt-out. When set, do not attempt to pull/tag/push images.
+	if os.Getenv("FLUXIBRI_SKIP_IMAGE_SYNC") == "1" {
+		if verbose {
+			logger.Println("[up] FLUXIBRI_SKIP_IMAGE_SYNC=1 set; skipping image sync/tagging")
+		}
+		return nil
+	}
+
 	tag := config.GetEnvDirect("TAG")
 	if tag == "" || tag == "latest" {
 		// Already using latest or no tag set
@@ -997,8 +1005,12 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 	}
 
 	registry := viper.GetString("REGISTRY")
-	if registry == "" {
-		registry = "localhost:5000"
+	if strings.TrimSpace(registry) == "" {
+		// No registry configured — skip image sync to keep `up --quick` lightweight
+		if verbose {
+			logger.Println("[up] No REGISTRY configured; skipping image sync/tagging")
+		}
+		return nil
 	}
 
 	services := []string{
