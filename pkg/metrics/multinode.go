@@ -37,6 +37,7 @@ package metrics
 import (
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -528,8 +529,8 @@ func UpdateServiceHealthStatus(service, node string, healthy bool) {
 	serviceHealthStatus.WithLabelValues(service, node).Set(value)
 }
 
-// RecordJobProgressEvent records a progress event (token or status update).
-// Used by event-based timeout system to track job liveness.
+// RecordJobProgressEvent records a job progress event (token or status update).
+// Used by event-based timeout system to track job activity.
 //
 // Parameters:
 //   - tier: Worker tier (micro/small/big)
@@ -539,6 +540,13 @@ func UpdateServiceHealthStatus(service, node string, healthy bool) {
 //
 //	metrics.RecordJobProgressEvent("micro", "token")
 func RecordJobProgressEvent(tier, eventType string) {
+	if jobProgressEventsTotal == nil {
+		logging.Logger.Sugar().Warnw("jobProgressEventsTotal metric not initialized - skipping",
+			"tier", tier,
+			"event_type", eventType,
+		)
+		return
+	}
 	jobProgressEventsTotal.WithLabelValues(tier, eventType).Inc()
 }
 

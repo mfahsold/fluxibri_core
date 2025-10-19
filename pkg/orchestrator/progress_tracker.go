@@ -102,8 +102,12 @@ func (pt *ProgressTracker) RecordActivity(eventType string) {
 		pt.statusEventCount++
 	}
 
-	// Record progress event metric
-	metrics.RecordJobProgressEvent(pt.tier, eventType)
+	// Record progress event metric (use "unknown" if tier is empty to prevent nil pointer panics)
+	tier := pt.tier
+	if tier == "" {
+		tier = "unknown"
+	}
+	metrics.RecordJobProgressEvent(tier, eventType)
 
 	// Log significant inactivity gaps (> 10s between events)
 	if inactivityDuration > 10*time.Second {
