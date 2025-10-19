@@ -140,6 +140,8 @@ echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
 ./scripts/quickstart.sh --skip-models
 ```
 
+**Automatic Configuration**: Setting `MODEL_CACHE` automatically configures all model paths - no manual setup required!
+
 ### Option 1: Automated Quickstart
 ```bash
 # Complete environment setup and service launch (first run)
