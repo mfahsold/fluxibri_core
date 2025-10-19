@@ -350,6 +350,28 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 
 **Deployment Mode Workflow** (USE THIS during development):
 
+**Primary Development Command** (aligned with PRD):
+```bash
+# 1. Build everything
+./scripts/quickstart.sh
+
+# 2. Launch stack in NON-INTERACTIVE mode (headless CLI, no TUI)
+./fluxibri up --quick --non-interactive
+
+# 3. In separate terminal: Monitor logs
+./fluxibri logs orchestrator
+
+# 4. Test inference
+./fluxibri ask "test query"
+
+# 5. Check service status
+./fluxibri status
+
+# 6. Teardown
+./fluxibri down
+```
+
+**Alternative: Direct Docker Compose** (when CLI has issues):
 ```bash
 # 1. Build everything
 ./scripts/quickstart.sh --force-build --prebuild-all
@@ -358,7 +380,7 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 docker images | grep fluxibri
 curl -s http://localhost:5000/v2/_catalog | jq '.repositories[]' | grep fluxibri
 
-# 3. Deploy stack directly (skip TUI)
+# 3. Deploy stack directly (bypass CLI entirely)
 docker compose -f deploy/compose/docker-compose.yml up -d
 
 # 4. Check service status
@@ -377,6 +399,8 @@ docker logs compose-orchestrator-1 --tail=100 -f
 # 8. Teardown
 docker compose -f deploy/compose/docker-compose.yml down
 ```
+
+**PRD Alignment**: The PRD specifies "CLI/TUI with offline-first design" as IN SCOPE for MLP (Q1 2026). The `./fluxibri` CLI is the PRIMARY interface (web UI is optional). Use `--non-interactive` flag to skip TUI and get scriptable, transparent output.
 
 **When to use TUI**:
 - ✅ **After CLI is 100% stable** (all tests passing, no startup failures)
