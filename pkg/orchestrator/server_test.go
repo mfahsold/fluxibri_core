@@ -758,8 +758,7 @@ func TestNewServerPoolOptions(t *testing.T) {
 	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	t.Setenv("REDIS_HOST", mr.Host())
-	t.Setenv("REDIS_PORT", mr.Port())
+	testutils.SetupRedisEnvWithMr(t, mr)
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	testutil.AssertNoError(t, err, "listen for retriever")
 	rSrv := grpc.NewServer()
