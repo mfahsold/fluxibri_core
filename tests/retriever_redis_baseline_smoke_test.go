@@ -69,8 +69,7 @@ func TestSmokeRetrieverRedisBaseline(t *testing.T) {
 	logger.SectionEnd("Redis Container Setup")
 
 	logger.SectionStart("Configuration Setup")
-	t.Setenv("REDIS_HOST", host)
-	t.Setenv("REDIS_PORT", port.Port())
+	testutils.SetupRedisEnvWithAddr(t, addr)
 	t.Setenv("RS_INDEX_NAME", "emb_idx")
 	t.Setenv("CTX_STORE", "redissearch")
 	t.Setenv("NO_DOTENV", "1")
