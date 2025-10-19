@@ -324,6 +324,28 @@ func (pw *progressWriter) Write(p []byte) (int, error) {
 // Pull fetches src and verifies the digest and optional GGUF header. It returns
 // the SHA256 digest of the downloaded file so callers can store or compare it.
 func Pull(src, dest, registry, wantHash string, checkHeader bool, progress func(written, total int64)) (string, error) {
+	// Skip download if file exists and is valid (fast path for cached models)
+	if _, err := os.Stat(dest); err == nil {
+		digest, err := sha256File(dest)
+		if err == nil {
+			// File exists and is readable; verify hash if requested
+			if wantHash != "" && !strings.EqualFold(digest, wantHash) {
+				return "", fmt.Errorf("sha256 mismatch: %s (cached file, not re-downloading)", digest)
+			}
+			// File exists and is valid; skip download
+			if checkHeader {
+				arch, err := gguf.Architecture(dest)
+				if err != nil {
+					return "", err
+				}
+				if err := gguf.ValidateArchitecture(arch); err != nil {
+					return "", err
+				}
+			}
+			return digest, nil
+		}
+	}
+	
 	url := ModelURL(src, registry)
 	if local, ok := localFilePath(url); ok {
 		if err := copyLocalFile(local, dest, progress); err != nil {
