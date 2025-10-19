@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -53,6 +54,57 @@ func buildRedisURL(host string, port int, password string) string {
 		u.User = urlpkg.UserPassword("", password)
 	}
 	return u.String()
+}
+
+// appendSuggestedEnvLines appends example lines for missing keys to .env so users
+// can opt-in to an automatic fix. It preserves existing .env contents when present.
+func appendSuggestedEnvLines(missing []string) error {
+	f, err := os.OpenFile(".env", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	w := bufio.NewWriter(f)
+	for _, k := range missing {
+		switch k {
+		case "STREAM_STOP_SEQUENCES":
+			fmt.Fprintln(w, "# Stop tokens used by streaming workers (model-specific)")
+			fmt.Fprintln(w, "STREAM_STOP_SEQUENCES=\"<end_of_turn>\"")
+			fmt.Fprintln(w)
+		case "NODE_REGISTRY_BACKEND":
+			fmt.Fprintln(w, "# Registry backend: 'file' (single-host) or 'redis' (multi-node)")
+			fmt.Fprintln(w, "NODE_REGISTRY_BACKEND=file")
+			fmt.Fprintln(w)
+		default:
+			fmt.Fprintf(w, "%s=REPLACE_ME\n\n", k)
+		}
+	}
+	return w.Flush()
+}
+
+// createEnvFromExample copies .env.example to .env when .env is missing.
+func createEnvFromExample() error {
+	if _, err := os.Stat(".env.example"); err != nil {
+		return fmt.Errorf(".env.example not found: %w", err)
+	}
+	if _, err := os.Stat(".env"); err == nil {
+		// .env already exists - nothing to do
+		return nil
+	}
+	src, err := os.Open(".env.example")
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.Create(".env")
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	if _, err := io.Copy(dst, src); err != nil {
+		return err
+	}
+	return nil
 }
 
 func dockerComposeUp(compose string, verbose bool, role, controller string, skipBuild bool, stdout, stderr io.Writer, writeOnly bool) error {
@@ -316,7 +368,23 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("❌ REQUIRED VARIABLES missing from .env file:\n  %s\n\nPlease configure these in .env before starting the stack", strings.Join(missing, "\n  "))
+		// Keep CLI behavior minimal for quick flows: do not auto-create or auto-fix
+		// environment here. The canonical setup script `./scripts/quickstart.sh`
+		// is responsible for installing dependencies, building images, and
+		// preparing a valid `.env`. If required variables are missing, instruct
+		// the user to run the quickstart script and avoid making assumptions.
+		var sb strings.Builder
+		sb.WriteString("❌ REQUIRED VARIABLES missing from .env file:\n")
+		for _, k := range missing {
+			sb.WriteString("  ")
+			sb.WriteString(k)
+			sb.WriteString("\n")
+		}
+		sb.WriteString("\nPlease run the quickstart script to prepare your environment and images:\n")
+		sb.WriteString("  ./scripts/quickstart.sh --force-build --prebuild-all\n\n")
+		sb.WriteString("If you already ran quickstart, copy the example env and edit values as needed:\n")
+		sb.WriteString("  cp .env.example .env && nano .env && ./fluxibri up --quick\n")
+		return errors.New(sb.String())
 	}
 
 	// Override service addresses for container networking (DNS names instead of localhost)

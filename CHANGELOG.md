@@ -8,6 +8,15 @@ updated: 2025-10-18
 
 ## [Unreleased]
 
+- DX: Improve onboarding and env validation for `fluxibri up`:
+  - Add `STREAM_STOP_SEQUENCES` and `NODE_REGISTRY_BACKEND` to `.env.example` and
+    document them in `.env.local.example` (prevents quickstart failures).
+  - Provide a friendlier installer error with copy-pasteable `.env` suggestions.
+  - Add opt-in CLI flags `--auto-create-env` and `--fix-missing-env` to `fluxibri up`
+    so developers can create `.env` from `.env.example` or append suggested
+    missing entries automatically when desired. (Refs `AGENTS.md`)
+
+
 ### Changed
 
 - **Product Requirements Document v2 (2025-10-18)** (PRD_V2_2025)
