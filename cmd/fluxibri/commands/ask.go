@@ -80,18 +80,56 @@ func NewAskCommand() *cobra.Command {
 	var askShowHistory bool
 	var askDisableHUD bool
 	var askRaw bool
+	var askNoSession bool      // NEW: Opt-out of auto-session mode
+	var askNewSession bool     // NEW: Force new session (ignore last_session)
+	var askVerbose bool        // NEW: Show debug output
+	var askInteractive bool    // NEW: Interactive conversation mode
 
 	askCmd := &cobra.Command{
 		Use:   "ask",
 		Short: "Ask the orchestrator a question",
-		Args:  cobra.ExactArgs(1),
+		Long: `Ask the orchestrator a question with conversational context.
+
+By default, queries automatically use session memory for follow-up questions.
+Use --no-session for stateless queries or --session <name> for named conversations.
+
+Examples:
+  # Simple query (auto-session created)
+  fluxibri ask "what is quantum physics?"
+  
+  # Follow-up question (reuses auto-session)
+  fluxibri ask "can you give an example?"
+  
+  # Named session for parallel conversations
+  fluxibri ask "explain relativity" --session physics
+  fluxibri ask "what is calculus?" --session math
+  
+  # Stateless query (no context)
+  fluxibri ask "what is 2+2?" --no-session
+  
+  # Interactive conversation mode
+  fluxibri ask --interactive --session chat`,
+		Args:  cobra.MaximumNArgs(1),  // Changed: 0 args for --interactive mode
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.LoadAll(); err != nil {
 				return fmt.Errorf("config load failed: %w", err)
 			}
 			EnsureAskDefaults()
+			
+			// Handle interactive mode (no question argument required)
+			if askInteractive {
+				return fmt.Errorf("interactive mode not yet implemented (coming soon)")
+			}
+			
+			// For non-interactive mode, require question argument
+			if len(args) == 0 {
+				return fmt.Errorf("question required (or use --interactive for continuous chat)")
+			}
+			
 			addr := ResolveOrchestratorAddr()
-			fmt.Fprintf(os.Stderr, "[ask] Connecting to orchestrator at %s...\n", addr)
+			if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] Connecting to orchestrator at %s...\n", addr)
+			}
 
 			conn, err := DialOrchestrator(addr)
 			if err != nil {
@@ -100,14 +138,18 @@ func NewAskCommand() *cobra.Command {
 			defer func() {
 				_ = conn.Close()
 			}()
-			fmt.Fprintf(os.Stderr, "[ask] ✓ Connected to orchestrator\n")
+			if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] ✓ Connected to orchestrator\n")
+			}
 
 			ctx := context.Background()
 			if askTimeout > 0 {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, time.Duration(askTimeout)*time.Second)
 				defer cancel()
-				fmt.Fprintf(os.Stderr, "[ask] Timeout set to %ds\n", askTimeout)
+				if askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Timeout set to %ds\n", askTimeout)
+				}
 			}
 
 			question := strings.TrimSpace(args[0])
@@ -115,7 +157,43 @@ func NewAskCommand() *cobra.Command {
 				return fmt.Errorf("question must not be empty")
 			}
 
+			// SESSION MANAGEMENT (NEW): Auto-session mode as default
 			sessionID := strings.TrimSpace(askSession)
+			usingAutoSession := false
+			
+			if askNoSession {
+				// User explicitly opted out of sessions
+				sessionID = ""
+			} else if sessionID != "" {
+				// User provided explicit session name - use it
+				// (no changes needed)
+			} else if askNewSession {
+				// User wants to start fresh - generate new auto-session
+				sessionID = generateAutoSessionID()
+				usingAutoSession = true
+				if err := saveLastSession(sessionID); err != nil && askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Warning: could not save session: %v\n", err)
+				}
+			} else {
+				// DEFAULT: Load last session or create new one
+				lastSession, err := loadLastSession()
+				if err != nil && askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Warning: could not load last session: %v\n", err)
+				}
+				
+				if lastSession != "" {
+					sessionID = lastSession
+					usingAutoSession = strings.HasPrefix(sessionID, "auto-")
+				} else {
+					// First time user - create auto-session
+					sessionID = generateAutoSessionID()
+					usingAutoSession = true
+					if err := saveLastSession(sessionID); err != nil && askVerbose {
+						fmt.Fprintf(os.Stderr, "[ask] Warning: could not save session: %v\n", err)
+					}
+				}
+			}
+			
 			if askRaw {
 				client := pb.NewLLMServiceClient(conn)
 				resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
@@ -132,7 +210,7 @@ func NewAskCommand() *cobra.Command {
 			var hudStop func()
 			var hudMeta <-chan hudAnnounce
 			clientID := ""
-			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) {
+			if !askDisableHUD && term.IsTerminal(int(os.Stdout.Fd())) && askVerbose {
 				clientID = uuid.NewString()
 				fmt.Fprintf(os.Stderr, "[ask] Starting HUD (client ID: %s)\n", clientID[:8])
 				hudCtx, hudCancel = context.WithCancel(context.Background())
@@ -145,14 +223,16 @@ func NewAskCommand() *cobra.Command {
 						hudCancel()
 					}
 				}()
-			} else {
-				fmt.Fprintf(os.Stderr, "[ask] HUD disabled (non-interactive mode)\n")
+			} else if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] HUD disabled (non-interactive mode or --verbose)\n")
 			}
 
 			var streamCancel context.CancelFunc
 			var streamOutcomeCh <-chan streamOutcome
 			if hudMeta != nil {
-				fmt.Fprintf(os.Stderr, "[ask] Starting token stream listener\n")
+				if askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Starting token stream listener\n")
+				}
 				streamCtx, cancel := context.WithCancel(context.Background())
 				streamCancel = cancel
 				streamOutcomeCh = startTokenStream(streamCtx, hudMeta)
@@ -163,7 +243,9 @@ func NewAskCommand() *cobra.Command {
 				}()
 			}
 
-			fmt.Fprintf(os.Stderr, "[ask] Sending query to orchestrator...\n")
+			if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] Sending query to orchestrator...\n")
+			}
 			req := &pb.QueryRequest{QueryText: question}
 			if sessionID != "" {
 				req.SessionId = sessionID
@@ -179,10 +261,14 @@ func NewAskCommand() *cobra.Command {
 			if clientID != "" {
 				md := metadata.New(map[string]string{"x-client-id": clientID})
 				ctx = metadata.NewOutgoingContext(ctx, md)
-				fmt.Fprintf(os.Stderr, "[ask] Client ID attached to request\n")
+				if askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Client ID attached to request\n")
+				}
 			}
 
-			fmt.Fprintf(os.Stderr, "[ask] Waiting for response...\n")
+			if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] Waiting for response...\n")
+			}
 			resp, err := orchClient.Ask(ctx, req)
 
 			// CRITICAL: Do NOT cancel stream immediately!
@@ -202,11 +288,15 @@ func NewAskCommand() *cobra.Command {
 				}
 				return fmt.Errorf("orchestrator ask failed: %w", err)
 			}
-			fmt.Fprintf(os.Stderr, "[ask] ✓ Received response from orchestrator\n")
+			if askVerbose {
+				fmt.Fprintf(os.Stderr, "[ask] ✓ Received response from orchestrator\n")
+			}
 
 			var streamedText string
 			if streamOutcomeCh != nil {
-				fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
+				if askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Waiting for token stream to complete...\n")
+				}
 
 				// Give stream a grace period to receive final tokens after gRPC response
 				// The gRPC response arrives immediately but Redis pub/sub may have buffered tokens
@@ -217,13 +307,19 @@ func NewAskCommand() *cobra.Command {
 				case outcome := <-streamOutcomeCh:
 					graceTimeout.Stop()
 					if outcome.err != nil && !errors.Is(outcome.err, context.Canceled) {
-						fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
+						if askVerbose {
+							fmt.Fprintf(os.Stderr, "\n[ask] stream error: %v\n", outcome.err)
+						}
 					}
 					streamedText = outcome.text
-					fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+					if askVerbose {
+						fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+					}
 				case <-graceTimeout.C:
 					// Grace period expired - cancel stream and use whatever we have
-					fmt.Fprintf(os.Stderr, "[ask] ⏱️  Stream grace period elapsed, completing...\n")
+					if askVerbose {
+						fmt.Fprintf(os.Stderr, "[ask] ⏱️  Stream grace period elapsed, completing...\n")
+					}
 					if streamCancel != nil {
 						streamCancel()
 					}
@@ -231,9 +327,13 @@ func NewAskCommand() *cobra.Command {
 					select {
 					case outcome := <-streamOutcomeCh:
 						streamedText = outcome.text
-						fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+						if askVerbose {
+							fmt.Fprintf(os.Stderr, "[ask] ✓ Token stream complete (%d chars streamed)\n", len(streamedText))
+						}
 					case <-time.After(500 * time.Millisecond):
-						fmt.Fprintf(os.Stderr, "[ask] ⚠️ Stream did not complete after cancellation\n")
+						if askVerbose {
+							fmt.Fprintf(os.Stderr, "[ask] ⚠️ Stream did not complete after cancellation\n")
+						}
 					}
 				}
 			} // NOW it's safe to cancel stream context
@@ -267,6 +367,7 @@ func NewAskCommand() *cobra.Command {
 				fmt.Println()
 			}
 			fmt.Println(answer)
+			
 			if askShowDocs {
 				for idx, doc := range resp.GetRetrievedDocs() {
 					fmt.Fprintf(os.Stderr, "[%d] %s\n", idx+1, strings.TrimSpace(doc.GetContent()))
@@ -276,13 +377,31 @@ func NewAskCommand() *cobra.Command {
 			sessionUsed := sessionID
 			if respSession := strings.TrimSpace(resp.GetSessionId()); respSession != "" {
 				sessionUsed = respSession
-				if sessionID != respSession && !quiet {
-					fmt.Fprintf(os.Stderr, "session: %s\n", respSession)
+			}
+			
+			// Save session ID for next query (unless --no-session)
+			if !askNoSession && sessionUsed != "" {
+				if err := saveLastSession(sessionUsed); err != nil && askVerbose {
+					fmt.Fprintf(os.Stderr, "[ask] Warning: could not save session: %v\n", err)
 				}
 			}
 
-			// Display token metrics (if available)
-			if !quiet && resp.GetTotalTokens() > 0 {
+			// Display session info (LOVEABLE UX)
+			if !askNoSession && sessionUsed != "" {
+				// Count turns by querying session store (simplified - just show session ID for now)
+				sessionInfo := fmt.Sprintf("💬 Session: %s", sessionUsed)
+				
+				// Add helpful hints for first-time users
+				if usingAutoSession {
+					sessionInfo += "\n   Continue: ./fluxibri ask \"follow-up question\""
+					sessionInfo += "\n   History: ./fluxibri ask --history"
+				}
+				
+				fmt.Fprintf(os.Stderr, "\n%s\n", sessionInfo)
+			}
+
+			// Display token metrics (ONLY in verbose mode)
+			if askVerbose && resp.GetTotalTokens() > 0 {
 				fmt.Fprintf(os.Stderr, "\n📊 Performance:\n")
 				fmt.Fprintf(os.Stderr, "   Tokens: %d\n", resp.GetTotalTokens())
 				if resp.GetTokensPerSecond() > 0 {
@@ -302,7 +421,7 @@ func NewAskCommand() *cobra.Command {
 			}
 
 			if sessionUsed != "" {
-				if err := AppendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && !quiet {
+				if err := AppendChatLog(sessionUsed, question, answer, resp.GetRetrievedDocs()); err != nil && askVerbose {
 					fmt.Fprintf(os.Stderr, "chat log: %v\n", err)
 				}
 			}
@@ -317,12 +436,18 @@ func NewAskCommand() *cobra.Command {
 		}
 	}
 	askCmd.Flags().IntVar(&askTimeout, "timeout", defaultTimeout, "timeout in seconds (default from ASK_TIMEOUT env or 600s)")
-	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "reuse a session for follow-up questions (leave empty for stateless mode)")
+	askCmd.Flags().StringVar(&askSession, "session", defaultAskSessionID, "use named session for parallel conversations (default: auto-session)")
 	askCmd.Flags().IntVar(&askTopK, "top-k", 0, "override number of retrieved documents when using --session")
 	askCmd.Flags().BoolVar(&askShowDocs, "docs", false, "print retrieved context snippets to stderr")
 	askCmd.Flags().BoolVar(&askShowHistory, "history", false, "print stored conversation history for the session before sending the question")
 	askCmd.Flags().BoolVar(&askDisableHUD, "no-progress", false, "disable live job progress HUD")
 	askCmd.Flags().BoolVar(&askRaw, "raw", false, "bypass orchestration and call the default LLM service directly")
+	
+	// NEW FLAGS for session-first UX
+	askCmd.Flags().BoolVar(&askNoSession, "no-session", false, "opt-out of session mode (stateless query)")
+	askCmd.Flags().BoolVar(&askNewSession, "new-session", false, "force new session (ignore last_session)")
+	askCmd.Flags().BoolVar(&askVerbose, "verbose", false, "show debug output (connection, timing, metrics)")
+	askCmd.Flags().BoolVarP(&askInteractive, "interactive", "i", false, "interactive conversation mode (coming soon)")
 
 	return askCmd
 }
