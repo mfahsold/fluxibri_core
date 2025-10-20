@@ -14,6 +14,9 @@
 # - Debian Trixie doesn't have golang-1.25 packages yet
 # - Multi-stage build: golang:1.25 for compilation, base for runtime
 
+# ARG must be declared BEFORE first FROM to be usable in FROM statements
+ARG BASE_IMAGE=base
+
 # Build stage - use official Go 1.25 image (matches project version)
 FROM golang:1.25 AS go-builder
 WORKDIR /src
@@ -28,32 +31,20 @@ COPY pkg ./pkg
 COPY internal ./internal
 COPY proto ./proto
 
-# Pre-build without CGO to verify Go compilation works
-# This will be replaced by the CGO build in the next stage
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 \
-    go build \
-    -tags "embed_grpc" \
-    -ldflags "-w -s" \
-    -o /tmp/embed_server_nocgo \
-    ./cmd/embed_server
-
 # Build stage with ONNX Runtime dependencies from base image
-ARG BASE_IMAGE=base
 FROM ${BASE_IMAGE} AS build-base
 WORKDIR /src
 
-# Copy Go toolchain from official image (includes all necessary tools)
+# Copy Go toolchain from official golang:1.25 image
 COPY --from=go-builder /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:${PATH}" \
     GOPATH="/go" \
     GOCACHE="/root/.cache/go-build"
 
-# Copy pre-downloaded Go modules from go-builder stage
+# Copy pre-downloaded Go modules from go-builder stage (DRY - reuse downloads)
 COPY --from=go-builder /go/pkg/mod /go/pkg/mod
 
-# Copy source code (needed for CGO build with ONNX)
+# Copy source code
 COPY cmd ./cmd
 COPY pkg ./pkg
 COPY internal ./internal
