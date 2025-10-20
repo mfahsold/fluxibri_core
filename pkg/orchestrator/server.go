@@ -653,10 +653,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	queryType := ClassifyQuery(rawQuery)
 	samplingParams := queryType.GetOptimalSampling()
 	systemPromptSuffix := queryType.GetSystemPromptSuffix()
-	maxTokens := samplingParams.MaxTokens
-	if maxTokens == 0 {
-		maxTokens = queryType.GetMaxTokens()
-	}
+	maxTokens := queryType.GetMaxTokens()
 
 	// Phase 1.5: Adjust MaxTokens based on query complexity keywords
 	// (e.g., "explain" → 2x, "comprehensive" → 4x, "briefly" → 0.5x)
