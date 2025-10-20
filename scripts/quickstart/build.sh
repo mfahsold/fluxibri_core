@@ -585,8 +585,7 @@ if (( build_stack )); then
   
   if [[ "$stack_no_cache" != "--skip" ]]; then
     # Build stack images with automatic retry and recovery
-    local build_command
-    
+    build_command=""
     if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
       build_command="$cli_bin install stack --mode docker --build --compose=false --push=false --platform $platforms -v"
     else
