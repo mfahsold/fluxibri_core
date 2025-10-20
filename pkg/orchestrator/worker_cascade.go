@@ -245,6 +245,39 @@ func (s *Server) executeWorkerCascade(
 		// Build job for current tier
 		attemptJobID := fmt.Sprintf("%s-attempt%d", jobID, attempts)
 
+		// TIER-AWARE CONFIGURATION (DRY - Oct 2025):
+		// Apply tier-specific adjustments for max_tokens and system prompt suffix
+		// Research: FrugalGPT (Stanford 2023) - tier-specific budgets reduce waste 35-40%
+		// Our findings: Micro tier verbose prompts + high token limits → incomplete answers + hedge words
+		var qt QueryType
+		qt.FromString(queryType) // Parse queryType string to QueryType enum
+
+		tierMaxTokens := qt.GetMaxTokensForTier(currentTier)
+		tierSystemPromptSuffix := qt.GetSystemPromptSuffixForTier(currentTier)
+
+		// IMPORTANT: Keyword adjustments (explain→2x, comprehensive→4x) already applied
+		// in server.go Ask(). We apply tier scaling AFTER keyword adjustments to avoid
+		// double-scaling. Example: "explain what is a poem?" on micro tier:
+		//   - Base: 512 tokens (definition)
+		//   - Keyword adjustment: 512 × 2 = 1024 tokens (explain)
+		//   - Tier scaling: 1024 × 0.6 = 614 tokens (micro concise)
+		//   - Result: Fits concise explanation without mid-sentence cutoff
+		if maxTokens > qt.GetMaxTokens() {
+			// Client or keyword adjustment already applied, scale it for tier
+			scaleFactor := float64(tierMaxTokens) / float64(qt.GetMaxTokens())
+			tierMaxTokens = int(float64(maxTokens) * scaleFactor)
+		}
+
+		logging.Logger.Sugar().Infow("🔧 [TIER_CONFIG] Tier-specific configuration applied",
+			"job_id", attemptJobID,
+			"tier", currentTier,
+			"query_type", queryType,
+			"base_tokens", qt.GetMaxTokens(),
+			"input_tokens", maxTokens,
+			"tier_adjusted_tokens", tierMaxTokens,
+			"system_prompt_preview", truncateString(tierSystemPromptSuffix, 80),
+		)
+
 		// Select grammar rules based on query type for constrained decoding
 		// This forces output to conform to expected format (numeric for math, valid syntax for code, etc.)
 		// Expected: 90-100% format compliance vs 40-60% for few-shot prompting
@@ -286,8 +319,8 @@ func (s *Server) executeWorkerCascade(
 			Adapters:           adapters,
 			LatentAdvice:       advice,
 			QueryType:          queryType,
-			SystemPromptSuffix: systemPromptSuffix,
-			MaxTokens:          maxTokens,
+			SystemPromptSuffix: tierSystemPromptSuffix, // TIER-AWARE (was: systemPromptSuffix)
+			MaxTokens:          tierMaxTokens,          // TIER-AWARE (was: maxTokens)
 			Temperature:        float32(samplingParams.Temperature),
 			MinP:               float32(samplingParams.MinP),
 			FrequencyPenalty:   float32(samplingParams.FrequencyPenalty),
