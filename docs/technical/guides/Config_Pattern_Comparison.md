@@ -1,7 +1,6 @@
----
 title: "Config Pattern Comparison"
 summary: Before/After comparison of old vs new config patterns
-updated: 2025-10-05
+updated: 2025-10-20
 ---
 
 ## Config Pattern Comparison: Before vs After
@@ -157,6 +156,25 @@ REDIS_PORT=16379
 
 $ ./fluxibri up
 # Uses: redis.local:16379 (HOST from .env, PORT from .env.local)
+
+## Configuration Inventory (2025-10-20)
+
+| Domain | Default Location (Tracked) | Local Override | Representative Keys | Notes |
+| --- | --- | --- | --- | --- |
+| Build & Toolchain | `.env` (`MAKE_JOBS`, `CMAKE_BUILD_PARALLEL_LEVEL`, `DOCKER_BUILDKIT`) | `.env.local` for hardware-specific limits | `MAKE_JOBS`, `CMAKE_BUILD_PARALLEL_LEVEL`, `DOCKER_BUILDKIT`, `COMPOSE_DOCKER_CLI_BUILD` | Defaults commit to repo for reproducibility; developers throttle locally when needed. |
+| Model Assets | `.env` (paths/repos), `pkg/config/config.go` defaults | `.env.local` for alternative caches | `MODEL_CACHE`, `*_MODEL_PATH`, `*_MODEL_REPO` | Keep canonical cache layout in git to support Quickstart; only adjust absolute paths locally. |
+| Runtime Services | `.env` for host addresses, `deploy/compose/**` for container overrides | `.env.local` when ports conflict | `ORCHESTRATOR_ADDR`, `RETRIEVER_ADDR`, `LATENT_REASONER_ADDR`, `PROM_PORT` | Host defaults stay on `localhost`; Docker compose overrides inject service names. |
+| Observability & Logging | `.env` | `.env.local` to reduce noise | `LOG_LEVEL`, `LOG_TOKEN_STREAM`, `ENABLE_PPROF` | Shared defaults keep verbose logs during development; quiet modes are opt-in locally. |
+| Feature Flags & Experimental Toggles | `config.toml` (structured defaults) once promoted; interim values in `.env` | `.env.local` for opt-in trials | `LATENT_REASONER_ENABLED`, `WEB_RESEARCH_ENABLED`, `ENABLE_BACKCHANNEL` | Track flag lifecycle in docs; move mature features into structured config. |
+| External Integrations | `.env.example` with commented templates | `.env.local` (never committed) | `SEARXNG_ENDPOINT`, `HF_TOKEN`, `WEB_RESEARCH_PROVIDER_PRIORITY` | Populate sensitive tokens only locally; rotate via future secrets backend when network policy changes. |
+| Registry & Packaging | `.env`, `pkg/config/config.go` helpers | `.env.local` for experimental registries | `REGISTRY`, `TAG`, `KO_DOCKER_REPO` | Defaults point to local registry to avoid accidental pushes; overriding requires explicit local intent. |
+| Energy & Scheduler Tuning | `.env` for shared research defaults | `.env.local` (site-specific data) | `ENG_*`, `POWER_BUDGET`, `ENERGY_MODE` | Repo values mirror current study baselines; site telemetry lives outside git until datasets stabilise. |
+
+### Audit Approach
+
+1. Enumerate variables from `pkg/config/config.go` default setters, committed `.env`, and `config.toml` (when present).
+2. Categorise each key by sensitivity and scope (team default vs. local override) using the table above as seed taxonomy.
+3. Document ownership and rotation policy per group in `docs/technical/guides/Config_Pattern_Comparison.md` before promoting code changes.
 
 # With environment variable override:
 $ REDIS_HOST=prod.redis.com ./fluxibri up
