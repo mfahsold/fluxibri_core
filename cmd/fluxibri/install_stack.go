@@ -398,18 +398,18 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["REDIS_PASSWORD"] = redisPassword
 	}
 	runtimeEnv["REDIS_URL"] = buildRedisURL("redis", 6379, redisPassword)
-	
+
 	// DRY: Consolidate container service name mappings (Docker DNS names)
 	// These are Docker service names that resolve inside containers via docker-compose DNS
 	serviceAddrs := map[string]string{
-		"REDIS_HOST":              "redis",
-		"ORCHESTRATOR_HOST":       "orchestrator",
-		"ORCHESTRATOR_GRPC_PORT":  "9000",
-		"ORCHESTRATOR_ADDR":       "orchestrator:9000",
-		"RETRIEVER_ADDR":          "retriever:9001",
-		"LATENT_REASONER_ADDR":    "latentreasoner:9105",
-		"LLAMA_SERVER_ENDPOINT":   "http://llama_server:8080",
-		"NODE_REGISTRY_BACKEND":   "redis",
+		"REDIS_HOST":             "redis",
+		"ORCHESTRATOR_HOST":      "orchestrator",
+		"ORCHESTRATOR_GRPC_PORT": "9000",
+		"ORCHESTRATOR_ADDR":      "orchestrator:9000",
+		"RETRIEVER_ADDR":         "retriever:9001",
+		"LATENT_REASONER_ADDR":   "latentreasoner:9105",
+		"LLAMA_SERVER_ENDPOINT":  "http://llama_server:8080",
+		"NODE_REGISTRY_BACKEND":  "redis",
 	}
 	for key, value := range serviceAddrs {
 		// Only set if not already configured (allow overrides via .env or viper)
