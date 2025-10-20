@@ -6,6 +6,8 @@ package orchestrator
 
 import (
 	"math"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // AdaptiveComplexityProcessor implements threshold-based complexity analysis
@@ -26,8 +28,8 @@ func NewAdaptiveComplexityProcessor() *AdaptiveComplexityProcessor {
 		floor:     0.1, // Minimum sensitivity threshold
 		scale:     1.5, // Dynamic adjustment multiplier
 		alpha:     0.3, // EMA smoothing factor
-		current:   0.5, // Initial threshold
-		threshold: 0.7, // Classification boundary
+		current:   config.ComplexityBaseThreshold(),
+		threshold: config.ComplexityBaseThreshold(),
 	}
 }
 
@@ -141,14 +143,25 @@ type ComplexityPlanner struct {
 	autoEscalate bool
 	multiplier   int
 	mode         string // "strict", "adaptive", "permissive"
+	strict       float32
+	permissive   float32
+	simple       float32
+	medium       float32
+	complex      float32
 }
 
 // NewComplexityPlanner creates a planner for complexity-based routing decisions
 func NewComplexityPlanner() *ComplexityPlanner {
+	mode := config.ComplexityPlannerMode()
 	return &ComplexityPlanner{
 		autoEscalate: true,
 		multiplier:   3, // Cascade factor
-		mode:         "adaptive",
+		mode:         mode,
+		strict:       config.ComplexityStrictThreshold(),
+		permissive:   config.ComplexityPermissiveThreshold(),
+		simple:       config.ComplexityTierThreshold("simple"),
+		medium:       config.ComplexityTierThreshold("medium"),
+		complex:      config.ComplexityTierThreshold("complex"),
 	}
 }
 
@@ -157,19 +170,19 @@ func NewComplexityPlanner() *ComplexityPlanner {
 func (cp *ComplexityPlanner) ShouldEscalate(current QueryComplexity, confidence float32) bool {
 	switch cp.mode {
 	case "strict":
-		return confidence < 0.7
+		return confidence < cp.strict
 	case "permissive":
-		return confidence < 0.5
+		return confidence < cp.permissive
 	default: // "adaptive"
 		switch current {
 		case ComplexitySimple:
-			return confidence < 0.8
+			return confidence < cp.simple
 		case ComplexityMedium:
-			return confidence < 0.7
+			return confidence < cp.medium
 		case ComplexityComplex:
-			return confidence < 0.6
+			return confidence < cp.complex
 		default:
-			return confidence < 0.7
+			return confidence < config.ComplexityBaseThreshold()
 		}
 	}
 }

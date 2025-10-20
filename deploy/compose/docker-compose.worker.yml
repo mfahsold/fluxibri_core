@@ -1,0 +1,261 @@
+# Worker-Only Deployment for Remote Fluxibri Nodes
+# Purpose: Run inference workers that connect to remote coordinator
+#
+# Usage on Worker Node:
+#   1. Copy this file and .env.worker to worker machine
+#   2. Sync certificates: rsync -avz coordinator:~/fluxibri_core/certs/ ./certs/
+#   3. Sync/download models to ./models/
+#   4. docker compose -f docker-compose.worker.yml up -d
+#
+# Architecture:
+#   Worker Node (this machine) → Coordinator Redis (job queue)
+#                              → Coordinator Orchestrator (job routing)
+#
+# Network Requirements:
+#   - Coordinator Redis accessible (port 6379)
+#   - Coordinator Orchestrator accessible (port 9000)
+#   - Worker health endpoint accessible from coordinator (port 8080)
+#
+# Research Foundation:
+#   - Redis Pub/Sub: Job queue pattern for distributed workers
+#   - gRPC Health Protocol: v1.Health/Check for service discovery
+#   - Service Registry: pkg/discovery/redis_registry.go
+
+name: fluxibri-worker
+
+services:
+  # ============================================================================
+  # Worker Small (TinyLLama/Phi-3 tier)
+  # Connects to remote coordinator for job assignments
+  # ============================================================================
+  worker_small:
+    image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
+    container_name: fluxibri-worker_small
+    restart: unless-stopped
+    env_file:
+      - .env.worker  # Worker-specific configuration
+    environment:
+      # =========================================================================
+      # Network Configuration (CRITICAL)
+      # =========================================================================
+      # Redis connection (remote coordinator)
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@${COORDINATOR_IP}:6379/0"
+      REDIS_HOST: "${COORDINATOR_IP}"
+      REDIS_PORT: "6379"
+      
+      # Service Discovery
+      SERVICE_REGISTRY_ENABLED: "1"
+      SERVICE_REGISTRY_TTL_SEC: "30"
+      SERVICE_REGISTRY_HEARTBEAT_INTERVAL_SEC: "10"
+      
+      # Worker Identity (MUST be unique per worker node)
+      NODE_ID: "${WORKER_NODE_ID:-worker_small_${WORKER_NODE_IP}}"
+      NODE_IP: "${WORKER_NODE_IP}"  # e.g., 192.168.2.114
+      
+      # Health Endpoint (for service discovery)
+      WORKER_HEALTH_PORT: "8080"
+      WORKER_HEALTH_ADDR: "${WORKER_NODE_IP}:8080"
+      
+      # =========================================================================
+      # TLS Configuration
+      # =========================================================================
+      # Client certificates for orchestrator connection
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      
+      # Optional: Use --insecure mode for testing (skip TLS validation)
+      # WORKER_INSECURE: "1"
+      
+      # =========================================================================
+      # LLM Backend Configuration
+      # =========================================================================
+      FLUXIBRI_BACKEND: "llama.cpp"
+      
+      # Model path (container path, mounted from host)
+      # SMALL_MODEL_PATH already set in .env.worker, no need to override
+      
+      # llama.cpp settings
+      LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+      LLAMA_N_THREADS: "${LLAMA_N_THREADS:-0}"  # 0 = auto-detect
+      LLAMA_N_GPU_LAYERS: "${LLAMA_N_GPU_LAYERS:-0}"  # 0 = CPU-only
+      
+      # GPU Configuration (set to 0 for CPU-only workers)
+      GGML_ATTACH_OPENCL: "0"
+      GGML_USE_VULKAN: "0"
+      LLAMA_VULKAN: "0"
+      LLAMA_OPENCL: "0"
+      
+      # Job Queue Configuration
+      JOB_QUEUE_SMALL: "jobs.small"
+      
+      # Logging
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      
+    ports:
+      # Health endpoint (MUST be accessible from coordinator for service discovery)
+      - "${WORKER_HEALTH_PORT:-8080}:8080"
+    
+    volumes:
+      # TLS certificates (sync from coordinator)
+      - ./certs:/app/certs:ro
+      
+      # Model storage (local copies or NFS mount)
+      - ${MODEL_CACHE:-./models}:/models:ro
+      
+      # Logs (optional, for debugging)
+      - ./logs:/app/logs
+    
+    # Optional: GPU access (uncomment if worker has GPU)
+    # devices:
+    #   - /dev/dri:/dev/dri
+    
+    # Security: Add video/render groups for GPU access
+    # group_add:
+    #   - "44"   # video group
+    #   - "991"  # render group (for newer kernels)
+    
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    
+    networks:
+      - worker_net
+
+  # ============================================================================
+  # Worker Big (Mistral/Gemma-9B tier) - OPTIONAL
+  # Uncomment to run large model worker on this node
+  # ============================================================================
+  # worker_big:
+  #   image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
+  #   container_name: fluxibri-worker_big
+  #   restart: unless-stopped
+  #   env_file:
+  #     - .env.worker
+  #   environment:
+  #     # Network Configuration
+  #     REDIS_URL: "redis://:${REDIS_PASSWORD}@${COORDINATOR_IP}:6379/0"
+  #     REDIS_HOST: "${COORDINATOR_IP}"
+  #     REDIS_PORT: "6379"
+  #     SERVICE_REGISTRY_ENABLED: "1"
+  #     NODE_ID: "${WORKER_NODE_ID:-worker_big_${WORKER_NODE_IP}}"
+  #     NODE_IP: "${WORKER_NODE_IP}"
+  #     WORKER_HEALTH_PORT: "8081"
+  #     WORKER_HEALTH_ADDR: "${WORKER_NODE_IP}:8081"
+  #     
+  #     # TLS Configuration
+  #     GRPC_CERT_FILE: "/app/certs/worker.crt"
+  #     GRPC_KEY_FILE: "/app/certs/worker.key"
+  #     GRPC_CA_FILE: "/app/certs/ca.crt"
+  #     
+  #     # LLM Backend
+  #     FLUXIBRI_BACKEND: "llama.cpp"
+  #     LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
+  #     LLAMA_N_THREADS: "${LLAMA_N_THREADS:-0}"
+  #     LLAMA_N_GPU_LAYERS: "${LLAMA_N_GPU_LAYERS:-0}"
+  #     GGML_ATTACH_OPENCL: "0"
+  #     GGML_USE_VULKAN: "0"
+  #     
+  #     # Job Queue
+  #     JOB_QUEUE_BIG: "jobs.big"
+  #   
+  #   ports:
+  #     - "${WORKER_BIG_HEALTH_PORT:-8081}:8081"
+  #   
+  #   volumes:
+  #     - ./certs:/app/certs:ro
+  #     - ${MODEL_CACHE:-./models}:/models:ro
+  #     - ./logs:/app/logs
+  #   
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "curl -f http://localhost:8081/health || exit 1"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 3
+  #     start_period: 60s  # Large models take longer to load
+  #   
+  #   networks:
+  #     - worker_net
+
+networks:
+  worker_net:
+    driver: bridge
+
+# ============================================================================
+# Deployment Checklist
+# ============================================================================
+# 
+# 1. Prepare Worker Node:
+#    - Install Docker: curl -fsSL https://get.docker.com | sh
+#    - Create directories: mkdir -p ~/fluxibri_worker/{certs,models,logs}
+#    - Set node IP: export WORKER_NODE_IP=$(hostname -I | awk '{print $1}')
+#
+# 2. Sync Files from Coordinator:
+#    # On coordinator (192.168.2.113):
+#    rsync -avz certs/ worker1:~/fluxibri_worker/certs/
+#    scp deploy/compose/docker-compose.worker.yml worker1:~/fluxibri_worker/
+#    scp .env.worker.example worker1:~/fluxibri_worker/.env.worker
+#
+# 3. Configure Worker Node:
+#    # On worker node:
+#    cd ~/fluxibri_worker
+#    nano .env.worker  # Set WORKER_NODE_IP, COORDINATOR_IP, REDIS_PASSWORD
+#
+# 4. Download/Sync Models:
+#    # Option A: Download directly (faster if good internet)
+#    huggingface-cli download TinyLlama/TinyLlama-1.1B-Chat-v1.0 \
+#      --local-dir ./models/tinyllama-1.1b-chat/
+#    
+#    # Option B: Rsync from coordinator (slower, uses LAN)
+#    rsync -avz coordinator:~/fluxibri_core/models/tinyllama-1.1b-chat/ \
+#      ./models/tinyllama-1.1b-chat/
+#
+# 5. Start Worker:
+#    docker compose -f docker-compose.worker.yml up -d
+#
+# 6. Verify Registration (on coordinator):
+#    docker exec compose-redis-1 redis-cli -a "${REDIS_PASSWORD}" \
+#      KEYS "services:worker_small:*"
+#    # Should show: services:worker_small:192.168.2.XXX:8080
+#
+# 7. Test Health Endpoint (from coordinator):
+#    curl http://192.168.2.XXX:8080/health
+#    # Expected: {"status":"healthy","model_loaded":true}
+#
+# 8. Test Inference (from coordinator):
+#    ./fluxibri ask "What is 2+2?" --tier small
+#    # Should route to remote worker
+#
+# ============================================================================
+# Troubleshooting
+# ============================================================================
+#
+# Worker not registering:
+#   - Check Redis connection: docker logs fluxibri-worker_small | grep "Redis"
+#   - Verify REDIS_PASSWORD matches coordinator: echo ${REDIS_PASSWORD}
+#   - Test Redis access: redis-cli -h 192.168.2.113 -a "${REDIS_PASSWORD}" PING
+#
+# Worker can't connect to orchestrator:
+#   - Check GRPC_CA_FILE exists: docker exec fluxibri-worker_small ls -la /app/certs/
+#   - Verify orchestrator accessible: nc -zv 192.168.2.113 9000
+#   - Check TLS certificates valid: openssl verify -CAfile certs/ca.crt certs/worker.crt
+#
+# Model loading fails:
+#   - Check model path: docker exec fluxibri-worker_small ls -lh /models/
+#   - Verify model file readable: docker exec fluxibri-worker_small cat /models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf | wc -c
+#   - Increase start_period in healthcheck (large models take 30-60s to load)
+#
+# Firewall blocking connection:
+#   - Coordinator: sudo ufw allow from 192.168.2.0/24 to any port 6379
+#   - Coordinator: sudo ufw allow from 192.168.2.0/24 to any port 9000
+#   - Worker: sudo ufw allow from 192.168.2.113 to any port 8080
+#
+# Health check failing:
+#   - Check worker logs: docker logs -f fluxibri-worker_small
+#   - Manually curl health: docker exec fluxibri-worker_small curl localhost:8080/health
+#   - Verify WORKER_HEALTH_PORT matches ports: section
+

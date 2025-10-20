@@ -499,15 +499,15 @@ func Load() {
 	viper.SetDefault("WORKER_THREADS", 6)
 	viper.SetDefault("WORKER_INSECURE", "0")
 	viper.SetDefault("JOB_TIMEOUT_SEC", 180)
-	viper.SetDefault("JOB_TIMEOUT_MICRO", 10)
-	viper.SetDefault("JOB_TIMEOUT_SMALL", 30)
-	viper.SetDefault("JOB_TIMEOUT_BIG", 180)
-	viper.SetDefault("INACTIVITY_TIMEOUT_SIMPLE_SEC", 210)
-	viper.SetDefault("INACTIVITY_TIMEOUT_MEDIUM_SEC", 300)
-	viper.SetDefault("INACTIVITY_TIMEOUT_COMPLEX_SEC", 420)
-	viper.SetDefault("ABSOLUTE_TIMEOUT_SIMPLE_SEC", 300)
-	viper.SetDefault("ABSOLUTE_TIMEOUT_MEDIUM_SEC", 600)
-	viper.SetDefault("ABSOLUTE_TIMEOUT_COMPLEX_SEC", 900)
+	viper.SetDefault("JOB_TIMEOUT_MICRO", 15)
+	viper.SetDefault("JOB_TIMEOUT_SMALL", 45)
+	viper.SetDefault("JOB_TIMEOUT_BIG", 210)
+	viper.SetDefault("INACTIVITY_TIMEOUT_SIMPLE_SEC", 240)
+	viper.SetDefault("INACTIVITY_TIMEOUT_MEDIUM_SEC", 330)
+	viper.SetDefault("INACTIVITY_TIMEOUT_COMPLEX_SEC", 450)
+	viper.SetDefault("ABSOLUTE_TIMEOUT_SIMPLE_SEC", 360)
+	viper.SetDefault("ABSOLUTE_TIMEOUT_MEDIUM_SEC", 660)
+	viper.SetDefault("ABSOLUTE_TIMEOUT_COMPLEX_SEC", 960)
 	viper.SetDefault("PROMPT_QUEUE", "prompts")
 	viper.SetDefault("MAX_NEW_TOKENS", 200)
 
@@ -646,9 +646,9 @@ func Load() {
 	// See: docs/research/Confidence_Estimation_Research.md
 
 	// Base confidence by tier (0.0-1.0, higher = more confident)
-	viper.SetDefault("CASCADE_CONFIDENCE_BASE_MICRO", 0.6)  // Fast but simple models
-	viper.SetDefault("CASCADE_CONFIDENCE_BASE_SMALL", 0.75) // Balanced RAG-enhanced
-	viper.SetDefault("CASCADE_CONFIDENCE_BASE_BIG", 0.9)    // Full LLM power
+	viper.SetDefault("CASCADE_CONFIDENCE_BASE_MICRO", 0.5)  // Fast but simple models
+	viper.SetDefault("CASCADE_CONFIDENCE_BASE_SMALL", 0.65) // Balanced RAG-enhanced
+	viper.SetDefault("CASCADE_CONFIDENCE_BASE_BIG", 0.8)    // Full LLM power
 
 	// Task-aware modifiers
 	viper.SetDefault("CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST", 1.5)  // 50% boost for math/code (grammar-constrained)
@@ -656,6 +656,15 @@ func Load() {
 	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM", 0.85) // Penalty for 50-100 chars
 	viper.SetDefault("CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY", 0.6)    // Penalty for uncertainty markers
 	viper.SetDefault("CASCADE_CONFIDENCE_MAX", 0.95)                   // Cap confidence (never 100% certain)
+
+	// Complexity planner thresholds
+	viper.SetDefault("COMPLEXITY_THRESHOLD_BASE", 0.65)
+	viper.SetDefault("COMPLEXITY_THRESHOLD_SIMPLE", 0.7)
+	viper.SetDefault("COMPLEXITY_THRESHOLD_MEDIUM", 0.65)
+	viper.SetDefault("COMPLEXITY_THRESHOLD_COMPLEX", 0.55)
+	viper.SetDefault("COMPLEXITY_THRESHOLD_STRICT", 0.7)
+	viper.SetDefault("COMPLEXITY_THRESHOLD_PERMISSIVE", 0.45)
+	viper.SetDefault("COMPLEXITY_PLANNER_MODE", "adaptive")
 
 	// Length thresholds (chars)
 	viper.SetDefault("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT", 50)   // Below this = short answer
@@ -1099,29 +1108,72 @@ func JobTimeout() time.Duration {
 
 // JobTimeoutMicro returns the timeout for micro worker tier (simple queries)
 func JobTimeoutMicro() time.Duration {
-	sec := getInt("JOB_TIMEOUT_MICRO", 10)
+	sec := getInt("JOB_TIMEOUT_MICRO", 15)
 	if sec <= 0 {
-		sec = 10
+		sec = 15
 	}
 	return time.Duration(sec) * time.Second
 }
 
 // JobTimeoutSmall returns the timeout for small worker tier (medium queries)
 func JobTimeoutSmall() time.Duration {
-	sec := getInt("JOB_TIMEOUT_SMALL", 30)
+	sec := getInt("JOB_TIMEOUT_SMALL", 45)
 	if sec <= 0 {
-		sec = 30
+		sec = 45
 	}
 	return time.Duration(sec) * time.Second
 }
 
 // JobTimeoutBig returns the timeout for big worker tier (complex queries)
 func JobTimeoutBig() time.Duration {
-	sec := getInt("JOB_TIMEOUT_BIG", 180)
+	sec := getInt("JOB_TIMEOUT_BIG", 210)
 	if sec <= 0 {
-		sec = 180
+		sec = 210
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// ComplexityBaseThreshold returns the adaptive classifier baseline for complexity decisions.
+func ComplexityBaseThreshold() float32 {
+	return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_BASE", 0.65))
+}
+
+// ComplexityTierThreshold returns the escalation threshold for a given complexity tier.
+func ComplexityTierThreshold(tier string) float32 {
+	switch tier {
+	case "simple":
+		return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_SIMPLE", 0.7))
+	case "medium":
+		return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_MEDIUM", 0.65))
+	case "complex":
+		return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_COMPLEX", 0.55))
+	default:
+		return ComplexityBaseThreshold()
+	}
+}
+
+// ComplexityStrictThreshold returns the cutoff used when planner mode is "strict".
+func ComplexityStrictThreshold() float32 {
+	return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_STRICT", 0.7))
+}
+
+// ComplexityPermissiveThreshold returns the cutoff used when planner mode is "permissive".
+func ComplexityPermissiveThreshold() float32 {
+	return float32(GetFloat64WithFallback("COMPLEXITY_THRESHOLD_PERMISSIVE", 0.45))
+}
+
+// ComplexityPlannerMode returns the configured planner mode (adaptive|strict|permissive).
+func ComplexityPlannerMode() string {
+	mode := strings.ToLower(strings.TrimSpace(viper.GetString("COMPLEXITY_PLANNER_MODE")))
+	if mode == "" {
+		return "adaptive"
+	}
+	switch mode {
+	case "adaptive", "strict", "permissive":
+		return mode
+	default:
+		return "adaptive"
+	}
 }
 
 // RetrieverTimeout returns the retrieval timeout duration.
