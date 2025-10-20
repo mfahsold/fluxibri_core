@@ -286,9 +286,10 @@ target "embed_server" {
   )
   dockerfile = "infra/docker/embed_server/Dockerfile"
   context    = "."
+  contexts   = { base = "target:base" }
   args       = {
     # Use base image with pre-installed ONNX Runtime (DRY consolidation)
-    BASE_IMAGE = "localhost:5000/fluxibri-base:${TAG}"
+    BASE_IMAGE = "base"
   }
   tags       = ["${REGISTRY}/fluxibri-embed_server:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
