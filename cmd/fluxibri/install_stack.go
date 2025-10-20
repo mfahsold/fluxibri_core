@@ -507,7 +507,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	for _, mapping := range mappings {
 		target, source := mapping[0], mapping[1]
-		if strings.TrimSpace(runtimeEnv[target]) == "" && strings.TrimSpace(runtimeEnv[source]) != "" {
+		targetVal := strings.TrimSpace(runtimeEnv[target])
+		sourceVal := strings.TrimSpace(runtimeEnv[source])
+		if targetVal == "" && sourceVal != "" {
 			runtimeEnv[target] = runtimeEnv[source]
 		}
 	}
@@ -516,7 +518,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	setContainerCertPath("RETRIEVER_CERT", "worker.crt")
 	setContainerCertPath("RETRIEVER_KEY", "worker.key")
 
-	if strings.TrimSpace(runtimeEnv["GRPC_CERT_FILE"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) == "" {
+	certFile := strings.TrimSpace(runtimeEnv["GRPC_CERT_FILE"])
+	tlsCert := strings.TrimSpace(runtimeEnv["TLS_CERT"])
+	if certFile == "" && tlsCert == "" {
 		runtimeEnv["WORKER_INSECURE"] = "1"
 	} else {
 		delete(runtimeEnv, "WORKER_INSECURE")
@@ -529,14 +533,17 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		delete(runtimeEnv, "EMBED_INSECURE")
 	}
 
-	if runtimeEnv["EMBED_CA_FILE"] == "" && runtimeEnv["GRPC_CA_FILE"] != "" {
-		runtimeEnv["EMBED_CA_FILE"] = runtimeEnv["GRPC_CA_FILE"]
+	// DRY: Consolidate EMBED_* certificate mappings
+	embedMappings := [][2]string{
+		{"EMBED_CA_FILE", "GRPC_CA_FILE"},
+		{"EMBED_TLS_CERT", "TLS_CERT"},
+		{"EMBED_TLS_KEY", "TLS_KEY"},
 	}
-	if runtimeEnv["EMBED_TLS_CERT"] == "" && runtimeEnv["TLS_CERT"] != "" {
-		runtimeEnv["EMBED_TLS_CERT"] = runtimeEnv["TLS_CERT"]
-	}
-	if runtimeEnv["EMBED_TLS_KEY"] == "" && runtimeEnv["TLS_KEY"] != "" {
-		runtimeEnv["EMBED_TLS_KEY"] = runtimeEnv["TLS_KEY"]
+	for _, mapping := range embedMappings {
+		embedKey, sourceKey := mapping[0], mapping[1]
+		if runtimeEnv[embedKey] == "" && runtimeEnv[sourceKey] != "" {
+			runtimeEnv[embedKey] = runtimeEnv[sourceKey]
+		}
 	}
 
 	// Write env file
