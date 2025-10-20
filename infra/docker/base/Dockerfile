@@ -5,6 +5,10 @@ FROM python:3.13-slim
 ARG TARGETPLATFORM
 
 WORKDIR /app
+
+# Copy DRY helper scripts before RUN commands
+COPY scripts/install_onnxruntime.sh /tmp/
+
 RUN apt-get update && \
     # ffmpeg is required for the Memvid tests
     apt-get install -y --no-install-recommends ffmpeg curl && \
@@ -14,33 +18,21 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     libvulkan1 mesa-vulkan-drivers vulkan-tools && \
     # ONNX Runtime for embed_server (semantic embeddings for RAG)
-    # Enables both amd64 (libonnxruntime1 package) and arm64 (compiled from source)
+    # DRY: Unified handler supports amd64 (package + source fallback) and arm64 (source)
+    TARGETPLATFORM="$TARGETPLATFORM" bash /tmp/install_onnxruntime.sh && \
+    # FAISS for semantic search
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
-      apt-get install -y --no-install-recommends libonnxruntime1 libonnxruntime-dev; \
+      apt-get install -y --no-install-recommends libfaiss-dev && \
+      ln -s /usr/include/faiss /usr/local/include/faiss; \
     elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-      apt-get install -y --no-install-recommends git wget && \
-      cd /tmp && \
-      wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz && \
-      tar xzf onnxruntime-linux-aarch64-1.22.0.tgz && \
-      cp onnxruntime-linux-aarch64-1.22.0/lib/*.so* /usr/local/lib/ && \
-      mkdir -p /usr/local/include/onnxruntime && \
-      cp -r onnxruntime-linux-aarch64-1.22.0/include/* /usr/local/include/onnxruntime/ && \
-      ldconfig && \
-      rm -rf onnxruntime-* /tmp/onnx* && \
-      ldconfig; \
-    fi && \
-    if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
-    apt-get install -y --no-install-recommends libfaiss-dev && \
-    ln -s /usr/include/faiss /usr/local/include/faiss; \
-    elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-    apt-get install -y --no-install-recommends python3-dev python3-numpy libgflags-dev && \
-    git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
-    cd /tmp/faiss && \
-    cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DPython_EXECUTABLE=/usr/bin/python3 . && \
-    make -C build -j$(nproc) && \
-    make -C build install && \
-    ln -s /usr/local/include/faiss /usr/include/faiss && \
-    cd / && rm -rf /tmp/faiss; \
+      apt-get install -y --no-install-recommends python3-dev python3-numpy libgflags-dev && \
+      git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
+      cd /tmp/faiss && \
+      cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DPython_EXECUTABLE=/usr/bin/python3 . && \
+      make -C build -j$(nproc) && \
+      make -C build install && \
+      ln -s /usr/local/include/faiss /usr/include/faiss && \
+      cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
 
