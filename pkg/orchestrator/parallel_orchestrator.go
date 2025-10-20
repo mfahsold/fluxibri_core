@@ -396,9 +396,8 @@ func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskI
 		return nil, ErrLatentReasonerNA
 	}
 
-	if sampling.MaxTokens == 0 {
-		sampling.MaxTokens = qt.GetMaxTokens()
-	}
+	// MaxTokens is derived from QueryType
+	maxTokens := qt.GetMaxTokens()
 
 	latentReq := &latentpb.LatentRequest{
 		SessionId:          taskID,
@@ -409,7 +408,7 @@ func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskI
 		Mode:               mode,
 		QueryType:          qt.String(),
 		SystemPromptSuffix: systemSuffix,
-		SamplingParams:     sampling.toProto(),
+		SamplingParams:     sampling.toProto(maxTokens),
 	}
 
 	latentCtx, cancel := context.WithTimeout(ctx, 30*time.Second)

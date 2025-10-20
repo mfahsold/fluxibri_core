@@ -164,10 +164,11 @@ type SamplingParams struct {
 }
 
 // toProto converts SamplingParams to the protobuf message format for gRPC communication.
-func (sp SamplingParams) toProto() *latentpb.SamplingParams {
+// Note: MaxTokens is managed separately in QueryMetadata and should be set by the caller.
+func (sp SamplingParams) toProto(maxTokens int) *latentpb.SamplingParams {
 	return &latentpb.SamplingParams{
 		Temperature:      float32(sp.Temperature),
-		MaxTokens:        0, // MaxTokens is managed separately in QueryMetadata
+		MaxTokens:        int32(maxTokens),
 		MinP:             float32(sp.MinP),
 		FrequencyPenalty: float32(sp.FrequencyPenalty),
 		PresencePenalty:  float32(sp.PresencePenalty),
@@ -221,7 +222,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.0, // Disabled
 			FrequencyPenalty: 0.0, // Disabled
 			PresencePenalty:  0.0, // Disabled
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeCode:
 		return SamplingParams{
@@ -232,7 +232,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.0, // Disabled
 			FrequencyPenalty: 0.0, // Disabled
 			PresencePenalty:  0.0, // Disabled
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeFactual:
 		return SamplingParams{
@@ -243,7 +242,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.15, // Mild repetition penalty
 			FrequencyPenalty: 0.2,  // Encourage concise answers
 			PresencePenalty:  0.0,  // Not needed for factual
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeDefinition:
 		return SamplingParams{
@@ -254,7 +252,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.2,  // Moderate repetition penalty
 			FrequencyPenalty: 0.1,  // Mild conciseness encouragement
 			PresencePenalty:  0.15, // Encourage topic diversity
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeReasoning:
 		return SamplingParams{
@@ -265,7 +262,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.2,  // Moderate repetition penalty
 			FrequencyPenalty: 0.1,  // Mild conciseness
 			PresencePenalty:  0.15, // Encourage new reasoning topics
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	case QueryTypeCreative:
 		return SamplingParams{
@@ -276,7 +272,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.1,  // Light repetition penalty
 			FrequencyPenalty: 0.0,  // No frequency penalty (allow repetition)
 			PresencePenalty:  0.3,  // Strong topic diversity encouragement
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	default:
 		return SamplingParams{
@@ -287,7 +282,6 @@ func (qt QueryType) GetOptimalSampling() SamplingParams {
 			RepeatPenalty:    1.15, // Mild repetition penalty
 			FrequencyPenalty: 0.1,  // Mild conciseness
 			PresencePenalty:  0.1,  // Mild diversity
-			MaxTokens:        qt.GetMaxTokens(),
 		}
 	}
 }
@@ -369,7 +363,7 @@ func AnalyzeQuery(query string, contextCount int) QueryMetadata {
 	samplingParams := queryType.GetOptimalSampling()
 
 	// Step 4: Adjust MaxTokens for keywords (explain, comprehensive, briefly)
-	baseMaxTokens := samplingParams.MaxTokens
+	baseMaxTokens := queryType.GetMaxTokens()
 	adjustedMaxTokens, multiplier, keywords := adjustMaxTokensWithKeywords(query, baseMaxTokens)
 
 	// Step 5: Map to worker tier and confidence threshold
@@ -391,15 +385,15 @@ func AnalyzeQuery(query string, contextCount int) QueryMetadata {
 		ConfidenceThreshold: confidenceThreshold,
 		TimeoutSeconds:      timeoutSeconds,
 
-		// Generation
+		// Generation (cast float64 to float32 for consistency with protobuf)
 		MaxTokens:        adjustedMaxTokens,
-		Temperature:      samplingParams.Temperature,
-		MinP:             samplingParams.MinP,
+		Temperature:      float32(samplingParams.Temperature),
+		MinP:             float32(samplingParams.MinP),
 		TopK:             samplingParams.TopK,
-		TopP:             samplingParams.TopP,
-		RepeatPenalty:    samplingParams.RepeatPenalty,
-		FrequencyPenalty: samplingParams.FrequencyPenalty,
-		PresencePenalty:  samplingParams.PresencePenalty,
+		TopP:             float32(samplingParams.TopP),
+		RepeatPenalty:    float32(samplingParams.RepeatPenalty),
+		FrequencyPenalty: float32(samplingParams.FrequencyPenalty),
+		PresencePenalty:  float32(samplingParams.PresencePenalty),
 
 		// Task-Specific
 		SystemPromptSuffix:   queryType.GetSystemPromptSuffix(),
@@ -712,19 +706,19 @@ func (m QueryMetadata) WithExpertPreset() QueryMetadata {
 	return m
 }
 
-// ToSamplingParams converts QueryMetadata to SamplingParams for llama.cpp workers.
+// ToSamplingParams converts QueryMetadata back to SamplingParams for compatibility.
 //
 // Used when calling worker generation functions that expect SamplingParams.
+// Note: MaxTokens is managed separately in QueryMetadata and should be accessed directly.
 func (m QueryMetadata) ToSamplingParams() SamplingParams {
 	return SamplingParams{
-		Temperature:      m.Temperature,
-		MinP:             m.MinP,
+		Temperature:      float64(m.Temperature),
+		MinP:             float64(m.MinP),
 		TopK:             m.TopK,
-		TopP:             m.TopP,
-		RepeatPenalty:    m.RepeatPenalty,
-		FrequencyPenalty: m.FrequencyPenalty,
-		PresencePenalty:  m.PresencePenalty,
-		MaxTokens:        m.MaxTokens,
+		TopP:             float64(m.TopP),
+		RepeatPenalty:    float64(m.RepeatPenalty),
+		FrequencyPenalty: float64(m.FrequencyPenalty),
+		PresencePenalty:  float64(m.PresencePenalty),
 	}
 }
 
