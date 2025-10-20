@@ -540,7 +540,7 @@ func TestCoTRecommendation(t *testing.T) {
 // Self-consistency is mentioned in research (Wang et al. 2022) but not yet implemented.
 func TestSelfConsistencyRecommendation(t *testing.T) {
 	t.Skip("Self-consistency feature not yet implemented - see QueryMetadata comments")
-	
+
 	tests := []struct {
 		queryType QueryType
 		shouldUse bool

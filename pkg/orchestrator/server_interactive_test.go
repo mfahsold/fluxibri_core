@@ -64,11 +64,11 @@ func mockServerForInteractive(t *testing.T, retriever pb.RetrieverClient) *Serve
 	t.Helper()
 
 	server := &Server{
-		RDB:            testRedisClient,                   // Global shared Redis client (from server_test.go)
-		Registry:       testRegistry,                      // Global shared node registry
-		previewBuilder: NewPreviewBuilder(zap.NewNop()),   // Real preview builder with no-op logger
-		Retriever:      retriever,                         // Mock retriever
-		RetrTimeout:    5 * time.Second,                   // Retrieval timeout
+		RDB:            testRedisClient,                 // Global shared Redis client (from server_test.go)
+		Registry:       testRegistry,                    // Global shared node registry
+		previewBuilder: NewPreviewBuilder(zap.NewNop()), // Real preview builder with no-op logger
+		Retriever:      retriever,                       // Mock retriever
+		RetrTimeout:    5 * time.Second,                 // Retrieval timeout
 		// Stub complex dependencies not needed for interactive tests
 		LatentConn:      nil, // Not needed for preview generation
 		backendSelector: nil, // Not needed for preview generation (lowercase field)
@@ -643,7 +643,7 @@ func TestConfirmWebResearch_OneTimeUse(t *testing.T) {
 func containsIgnoreCase(haystack, needle string) bool {
 	haystackLower := make([]byte, len(haystack))
 	needleLower := make([]byte, len(needle))
-	
+
 	for i := 0; i < len(haystack); i++ {
 		if haystack[i] >= 'A' && haystack[i] <= 'Z' {
 			haystackLower[i] = haystack[i] + 32
@@ -651,7 +651,7 @@ func containsIgnoreCase(haystack, needle string) bool {
 			haystackLower[i] = haystack[i]
 		}
 	}
-	
+
 	for i := 0; i < len(needle); i++ {
 		if needle[i] >= 'A' && needle[i] <= 'Z' {
 			needleLower[i] = needle[i] + 32
@@ -659,7 +659,7 @@ func containsIgnoreCase(haystack, needle string) bool {
 			needleLower[i] = needle[i]
 		}
 	}
-	
+
 	for i := 0; i <= len(haystackLower)-len(needleLower); i++ {
 		match := true
 		for j := 0; j < len(needleLower); j++ {
@@ -672,7 +672,6 @@ func containsIgnoreCase(haystack, needle string) bool {
 			return true
 		}
 	}
-	
+
 	return false
 }
-
