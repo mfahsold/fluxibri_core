@@ -1,7 +1,7 @@
 ---
 title: "Confidence Estimation & Cascade Systems - Research Review"
 summary: State-of-the-art approaches for LLM confidence scoring and multi-tier inference
-updated: 2025-10-16
+updated: 2025-10-20
 ---
 
 # Confidence Estimation & Cascade Systems - Research Review
@@ -9,6 +9,8 @@ updated: 2025-10-16
 ## Problem Statement
 
 **Observed Issue**: Orchestrator's heuristic confidence estimation (based on answer length) incorrectly rejects correct short answers from instruction-tuned models.
+
+**2025-10-20 Update**: The orchestrator now feeds answers into a research-backed `AssessAnswerQuality()` heuristic (length, structure, responsiveness, hedging, coherence) before applying tier baselines. This replaces the static multipliers described in early drafts while keeping the same thresholds.
 
 **Example**:
 - Query: "What is 7 * 8?"

@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document (PRD)"
 summary: Defines the Minimal Loveable Product (MLP) scope, success metrics, and release criteria for v1.0
-updated: 2025-10-01
+updated: 2025-10-20
 ---
 
 # Fluxibri Product Requirements Document
@@ -38,6 +38,12 @@ These features constitute the **Minimal Loveable Product**—the smallest featur
 - [x] **LLM Generation:** Llama 3.2/3.3 inference via `llama.cpp` CGO bindings (CPU + CUDA/ROCm/Metal)
 - [x] **Orchestrator:** gRPC-based request routing to worker pools with health checks
 - [x] **Worker Tiers:** Small workers (7B-13B models), micro workers (1B-3B), voice workers (Whisper STT)
+
+#### 1a. Operational Baseline (Single Orchestrator + Two Workers)
+- [x] **LAN Topology:** Coordinator exposes Redis (`6379`), orchestrator gRPC (`9000`), and API (`8100`) on a fixed LAN address (e.g., `192.168.2.10`), with each worker assigned its own static IP.
+- [x] **Secure Defaults:** Redis requires a password; orchestrator and API bind to LAN IP only (no `0.0.0.0` defaults); all configuration delivered through Viper-managed environment variables (`REDIS_URL`, `ORCHESTRATOR_ADVERTISE_ADDR`, etc.).
+- [x] **Shared CA:** `scripts/setup_tls.sh --hosts "<hostname>,<LAN IP>"` emits a development CA and SAN-aware certificates; coordinator and workers keep the bundle in `certs/` for future mTLS enforcement.
+- [x] **Worker Bootstrap:** Raspberry Pi and secondary laptop clones use `.env.local` templates that point to the coordinator, include Redis credentials, and reference the shared CA for TLS-ready connections.
 - [ ] **Basic Reranking:** Overlap-based reranking for top-K retrieval results (RRF/ONNX optional)
 - [x] **Redis Backbone:** Job queue, KV cache, session state via Redis Stack
 - [ ] **Session-First CLI UX:** `./fluxibri ask` with auto-session mode as default, conversational output, follow-up questions without flags

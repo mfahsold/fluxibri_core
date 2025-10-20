@@ -259,6 +259,7 @@ type Server struct {
 	webResearchTier string
 	localReasoner   *Reasoner
 	backendSelector *backendselector.Selector
+	previewBuilder  *PreviewBuilder // Interactive web research preview generation
 }
 
 func (s *Server) currentMode() string {
@@ -560,6 +561,11 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			logging.Logger.Sugar().Info("web research pipeline enabled")
 		}
 	}
+	
+	// Initialize preview builder for interactive web research UX
+	s.previewBuilder = NewPreviewBuilder(logging.Logger)
+	logging.Logger.Sugar().Info("preview builder initialized for interactive web research")
+	
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -608,6 +614,16 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	rawQuery := strings.TrimSpace(req.GetQueryText())
 	if rawQuery == "" {
 		return nil, status.Error(codes.InvalidArgument, ErrEmptyQuery.Error())
+	}
+
+	// ========================================================================
+	// 🎭 INTERACTIVE WEB RESEARCH: Two-Stage Flow
+	// ========================================================================
+	// Check if client requested interactive web research (opt-in via flag)
+	// Stage 1: Generate preview from local docs + ask user for consent
+	// Stage 2: Execute web research if approved (handled by ConfirmWebResearch RPC)
+	if req.GetInteractiveWebResearch() {
+		return s.askInteractive(ctx, req, sessionID, rawQuery, startTime)
 	}
 
 	// ========================================================================

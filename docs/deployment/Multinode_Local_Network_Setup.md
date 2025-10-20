@@ -1,7 +1,7 @@
 ---
 title: "Multi-Node Deployment in Local Network"
 summary: "Configuration guide for deploying Fluxibri across multiple machines in a local network"
-updated: 2025-10-19
+updated: 2025-10-20
 ---
 
 # Multi-Node Deployment in Local Network
@@ -82,6 +82,51 @@ This guide explains how to configure Fluxibri for **multi-node deployment** acro
 | **Container → Host (cross-network)** | `192.168.1.100:6379` | `192.168.1.100:9000` |
 
 ### Configuration Files by Node
+
+#### Quickstart Checklist (Coordinator + 2 Workers)
+
+1. **Reserve LAN IPs**
+   - Coordinator (orchestrator + Redis + API): `192.168.2.10`
+   - Worker #1 (Raspberry Pi): `192.168.2.11`
+   - Worker #2 (Laptop): `192.168.2.12`
+
+2. **Coordinator `.env.local`** (create if absent)
+   ```bash
+   echo "REDIS_HOST=192.168.2.10" >> .env.local
+   echo "REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0" >> .env.local
+   echo "REDIS_PASSWORD=change_me_now" >> .env.local
+   echo "ORCHESTRATOR_ADVERTISE_ADDR=192.168.2.10:9000" >> .env.local
+   echo "API_SERVER_HOST=192.168.2.10" >> .env.local
+   echo "API_SERVER_PORT=8100" >> .env.local
+   echo "SERVICE_REGISTRY_ENABLED=1" >> .env.local
+   ```
+   Use the same strong password in every worker’s `REDIS_URL`.
+
+3. **Generate TLS bundle with LAN SANs**
+   ```bash
+   ./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.10"
+   ```
+   Copies appear in `certs/` (CA + orchestrator + worker certificates). Distribute
+   `ca.crt` plus each worker’s signed cert/key to the remote machines.
+
+4. **Worker `.env.local` template** (run on each worker)
+   ```bash
+   cat <<'EOF' > .env.local
+   REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0
+   REDIS_PASSWORD=change_me_now
+   ORCHESTRATOR_ADDR=192.168.2.10:9000
+   SERVICE_REGISTRY_ENABLED=1
+   GRPC_CA_FILE=/opt/fluxibri/certs/ca.crt
+   GRPC_CERT_FILE=/opt/fluxibri/certs/worker.crt
+   GRPC_KEY_FILE=/opt/fluxibri/certs/worker.key
+   EOF
+   ```
+   Adjust cert paths if you place them elsewhere.
+
+5. **Start services**
+   - Coordinator: `./scripts/quickstart.sh --skip-tests && ./fluxibri devstack --non-interactive`
+   - Workers: `./scripts/quickstart.sh --prepare-only && ./worker --tier=micro` (or `small`)
+   - Validate registry: `./fluxibri nodes list` (should show both workers with LAN IPs)
 
 #### Node 1 (Coordinator): `.env.local`
 ```bash

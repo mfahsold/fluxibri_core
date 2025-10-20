@@ -4,7 +4,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             v3.21.12
-// source: proto/fluxibri/orchestrator/grpc_api.proto
+// source: fluxibri/orchestrator/grpc_api.proto
 
 package orchestratorpb
 
@@ -21,7 +21,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Orchestrator_Ask_FullMethodName = "/fluxibri.orchestrator.Orchestrator/Ask"
+	Orchestrator_Ask_FullMethodName                = "/fluxibri.orchestrator.Orchestrator/Ask"
+	Orchestrator_ConfirmWebResearch_FullMethodName = "/fluxibri.orchestrator.Orchestrator/ConfirmWebResearch"
 )
 
 // OrchestratorClient is the client API for Orchestrator service.
@@ -31,6 +32,7 @@ const (
 // Orchestrator service definition
 type OrchestratorClient interface {
 	Ask(ctx context.Context, in *QueryRequest, opts ...grpc.CallOption) (*QueryResponse, error)
+	ConfirmWebResearch(ctx context.Context, in *ConfirmWebResearchRequest, opts ...grpc.CallOption) (*QueryResponse, error)
 }
 
 type orchestratorClient struct {
@@ -51,6 +53,16 @@ func (c *orchestratorClient) Ask(ctx context.Context, in *QueryRequest, opts ...
 	return out, nil
 }
 
+func (c *orchestratorClient) ConfirmWebResearch(ctx context.Context, in *ConfirmWebResearchRequest, opts ...grpc.CallOption) (*QueryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryResponse)
+	err := c.cc.Invoke(ctx, Orchestrator_ConfirmWebResearch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrchestratorServer is the server API for Orchestrator service.
 // All implementations must embed UnimplementedOrchestratorServer
 // for forward compatibility.
@@ -58,6 +70,7 @@ func (c *orchestratorClient) Ask(ctx context.Context, in *QueryRequest, opts ...
 // Orchestrator service definition
 type OrchestratorServer interface {
 	Ask(context.Context, *QueryRequest) (*QueryResponse, error)
+	ConfirmWebResearch(context.Context, *ConfirmWebResearchRequest) (*QueryResponse, error)
 	mustEmbedUnimplementedOrchestratorServer()
 }
 
@@ -70,6 +83,9 @@ type UnimplementedOrchestratorServer struct{}
 
 func (UnimplementedOrchestratorServer) Ask(context.Context, *QueryRequest) (*QueryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Ask not implemented")
+}
+func (UnimplementedOrchestratorServer) ConfirmWebResearch(context.Context, *ConfirmWebResearchRequest) (*QueryResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmWebResearch not implemented")
 }
 func (UnimplementedOrchestratorServer) mustEmbedUnimplementedOrchestratorServer() {}
 func (UnimplementedOrchestratorServer) testEmbeddedByValue()                      {}
@@ -110,6 +126,24 @@ func _Orchestrator_Ask_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Orchestrator_ConfirmWebResearch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmWebResearchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrchestratorServer).ConfirmWebResearch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Orchestrator_ConfirmWebResearch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrchestratorServer).ConfirmWebResearch(ctx, req.(*ConfirmWebResearchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Orchestrator_ServiceDesc is the grpc.ServiceDesc for Orchestrator service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -121,9 +155,13 @@ var Orchestrator_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "Ask",
 			Handler:    _Orchestrator_Ask_Handler,
 		},
+		{
+			MethodName: "ConfirmWebResearch",
+			Handler:    _Orchestrator_ConfirmWebResearch_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -229,7 +267,7 @@ var Retriever_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -525,7 +563,7 @@ var LLMService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -621,7 +659,7 @@ var BackchannelService_ServiceDesc = grpc.ServiceDesc{
 			ClientStreams: true,
 		},
 	},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -989,7 +1027,7 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -1091,5 +1129,5 @@ var APIFetcher_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }

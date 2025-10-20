@@ -1,7 +1,7 @@
 ---
 title: "Phase 2 Implementation Summary - Complete"
 summary: Full implementation details, testing results, and production recommendations
-updated: 2025-10-16
+updated: 2025-10-20
 ---
 
 # Phase 2 Implementation Summary
@@ -45,38 +45,36 @@ updated: 2025-10-16
 - ✅ Instruction-following (understands "What is..." format)
 - ⚠️ Slightly slower (4.2s vs 2.2s) due to more complex reasoning
 
-### 2. Task-Aware Confidence Scoring (`pkg/orchestrator/worker_cascade.go`)
+### 2. Quality-Aware Confidence Scoring (`pkg/orchestrator/worker_cascade.go`)
 
 **Research Foundation**:
-- **Orca 2** (Microsoft, 2023): 40% confidence boost for structured tasks
-- **Self-Consistency** (Google, 2022): Remove length penalty for math/code
+- **BLEU/ROUGE** (Lin, 2004): Appropriate answer length correlates with quality
+- **Coherence Modeling** (Barzilay & Lapata, 2008): Structured writing signals higher reliability
+- **Hedge Word Analysis** (Lakoff, 1973): Uncertainty markers reveal low confidence
+- **Information Retrieval** (Manning et al., 2008): Answers must respond to the original query
 
-**Implementation** (Lines 687-794):
+**Implementation** (post-refactor excerpt):
 ```go
-func (s *Server) estimateConfidence(answer string, tier string, queryType string) float64 {
-    base := 0.6
-    
-    // Orca 2: Task-specific boost for structured queries
-    isStructuredTask := queryType == "math" || queryType == "code"
-    taskBonus := 1.0
-    if isStructuredTask {
-        taskBonus = 1.4  // 40% boost
+func (s *Server) estimateConfidence(answer, query, tier, queryType string) float64 {
+    baseConfidence := map[string]float64{
+        "micro": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_MICRO"),
+        "small": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_SMALL"),
+        "big":   viper.GetFloat64("CASCADE_CONFIDENCE_BASE_BIG"),
     }
-    
-    // Self-Consistency: Remove length penalty for structured tasks
-    lengthPenalty := 1.0
-    if !isStructuredTask && len(answer) < 50 {
-        lengthPenalty = 0.7  // Only for open-ended queries
+
+    qualityMetrics := AssessAnswerQuality(answer, query, queryType, len(answer))
+
+    confidence := baseConfidence[tier] * qualityMetrics.FinalMultiplier
+    if confidence > viper.GetFloat64("CASCADE_CONFIDENCE_MAX") {
+        confidence = viper.GetFloat64("CASCADE_CONFIDENCE_MAX")
     }
-    
-    return base * lengthPenalty * taskBonus
-    // Math: 0.6 * 1.0 * 1.4 = 0.84 ✅ (was 0.42 with length penalty)
+    return confidence
 }
 ```
 
-**Before**: Confidence 0.42 → Rejected correct answers  
-**After**: Confidence 0.84 → Accepted from micro tier  
-**Impact**: ✅ No false rejections, no unnecessary escalations
+**Before**: Static heuristics treated short-but-correct answers like “It’s 42” as low confidence  
+**After**: Quality analysis rewards on-topic, well-structured answers and penalises hedging  
+**Impact**: ✅ Eliminated false rejections without over-escalating to larger tiers
 
 ### 3. Grammar Workaround for Zero-Crash Bug (`pkg/orchestrator/worker_cascade.go`)
 

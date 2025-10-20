@@ -8,7 +8,7 @@ source "$script_dir/../lib/common.sh"
 
 usage() {
   cat >&2 <<EOF
-Usage: $0 [output_dir]
+Usage: $0 [options] [output_dir]
 
 Generates a minimal TLS bundle for local testing under the given directory
 (default: certs). Creates a local CA and signs both an orchestrator server
@@ -17,17 +17,51 @@ certificate (CN=worker). Suitable for server TLS and optional mTLS.
 
 Environment:
   DAYS=825   Validity of certificates in days (default 825)
+
+Options:
+  --hosts <list>    Comma-separated hostnames/IPs to add as SAN entries on the
+                    orchestrator certificate (e.g. "orchestrator.local,192.168.2.10")
 EOF
 }
 
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
-  exit 0
-fi
-
 flux_require_command openssl
 
-out_dir="${1:-certs}"
+# Parse arguments
+extra_hosts=""
+out_dir="certs"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --hosts)
+      if [[ $# -lt 2 ]]; then
+        flux_fatal "missing value for --hosts"
+      fi
+      extra_hosts="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      flux_fatal "unknown option: $1"
+      ;;
+    *)
+      out_dir="$1"
+      shift
+      ;;
+  esac
+done
+
+# Allow trailing positional argument for output directory after --
+if [[ $# -gt 0 ]]; then
+  out_dir="${1:-$out_dir}"
+fi
+
 flux_ensure_dir "$out_dir"
 
 days="${DAYS:-365}"
@@ -56,7 +90,27 @@ EXT
 }
 
 # Orchestrator server certificate with SAN that covers container DNS names
-gen_server_cert "orchestrator" "orchestrator.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:orchestrator"
+build_orchestrator_san() {
+  local san="DNS:localhost,IP:127.0.0.1,DNS:orchestrator"
+  if [[ -n "$extra_hosts" ]]; then
+    IFS=',' read -ra host_array <<< "$extra_hosts"
+    for raw_host in "${host_array[@]}"; do
+      local host
+      host="$(printf '%s' "$raw_host" | tr -d '[:space:]')"
+      if [[ -z "$host" ]]; then
+        continue
+      fi
+      if [[ "$host" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$host" == *:* ]]; then
+        san+=",IP:${host}"
+      else
+        san+=",DNS:${host}"
+      fi
+    done
+  fi
+  printf '%s' "$san"
+}
+
+gen_server_cert "orchestrator" "orchestrator.fluxibri.internal" "$(build_orchestrator_san)"
 
 # Retriever gRPC server certificate (reachable as retriever within compose)
 gen_server_cert "retriever" "retriever.fluxibri.internal" "DNS:localhost,IP:127.0.0.1,DNS:retriever"

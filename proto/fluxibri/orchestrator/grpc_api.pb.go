@@ -4,7 +4,7 @@
 // versions:
 // 	protoc-gen-go v1.36.9
 // 	protoc        v3.21.12
-// source: proto/fluxibri/orchestrator/grpc_api.proto
+// source: fluxibri/orchestrator/grpc_api.proto
 
 package orchestratorpb
 
@@ -26,19 +26,20 @@ const (
 
 // Request from the client to the orchestrator
 type QueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`  // user session ID for memory purposes
-	QueryText     string                 `protobuf:"bytes,2,opt,name=query_text,json=queryText,proto3" json:"query_text,omitempty"`  // user question
-	TopK          int32                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`                // number of context documents requested
-	MaxTokens     int32                  `protobuf:"varint,4,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"` // maximum tokens in response (0=auto, 50-4096 range)
-	Mode          string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`                             // response mode: auto|fast|comprehensive|expert
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	SessionId              string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`                                           // user session ID for memory purposes
+	QueryText              string                 `protobuf:"bytes,2,opt,name=query_text,json=queryText,proto3" json:"query_text,omitempty"`                                           // user question
+	TopK                   int32                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`                                                         // number of context documents requested
+	MaxTokens              int32                  `protobuf:"varint,4,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"`                                          // maximum tokens in response (0=auto, 50-4096 range)
+	Mode                   string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`                                                                      // response mode: auto|fast|comprehensive|expert
+	InteractiveWebResearch bool                   `protobuf:"varint,6,opt,name=interactive_web_research,json=interactiveWebResearch,proto3" json:"interactive_web_research,omitempty"` // opt-in for two-stage interactive flow (default: false, backward compatible)
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *QueryRequest) Reset() {
 	*x = QueryRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[0]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +51,7 @@ func (x *QueryRequest) String() string {
 func (*QueryRequest) ProtoMessage() {}
 
 func (x *QueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[0]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +64,7 @@ func (x *QueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRequest.ProtoReflect.Descriptor instead.
 func (*QueryRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{0}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *QueryRequest) GetSessionId() string {
@@ -101,6 +102,13 @@ func (x *QueryRequest) GetMode() string {
 	return ""
 }
 
+func (x *QueryRequest) GetInteractiveWebResearch() bool {
+	if x != nil {
+		return x.InteractiveWebResearch
+	}
+	return false
+}
+
 // Response from the orchestrator to the client
 type QueryResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -110,13 +118,20 @@ type QueryResponse struct {
 	TotalTokens      int32                  `protobuf:"varint,4,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`                  // total tokens generated in the response
 	TokensPerSecond  float64                `protobuf:"fixed64,5,opt,name=tokens_per_second,json=tokensPerSecond,proto3" json:"tokens_per_second,omitempty"`   // generation speed (tokens/sec)
 	GenerationTimeMs int64                  `protobuf:"varint,6,opt,name=generation_time_ms,json=generationTimeMs,proto3" json:"generation_time_ms,omitempty"` // total generation time in milliseconds
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Interactive web research fields (populated only when interactive_web_research=true)
+	PreviewAnswer        string   `protobuf:"bytes,7,opt,name=preview_answer,json=previewAnswer,proto3" json:"preview_answer,omitempty"`                          // brief local-only answer (Stage 1)
+	Coverage             float32  `protobuf:"fixed32,8,opt,name=coverage,proto3" json:"coverage,omitempty"`                                                       // coverage score 0.0-1.0 (Stage 1)
+	WebOpportunities     []string `protobuf:"bytes,9,rep,name=web_opportunities,json=webOpportunities,proto3" json:"web_opportunities,omitempty"`                 // what web research could add (Stage 1)
+	RecommendWebResearch bool     `protobuf:"varint,10,opt,name=recommend_web_research,json=recommendWebResearch,proto3" json:"recommend_web_research,omitempty"` // system recommendation (Stage 1)
+	CoverageExplanation  string   `protobuf:"bytes,11,opt,name=coverage_explanation,json=coverageExplanation,proto3" json:"coverage_explanation,omitempty"`       // human-readable coverage label (Stage 1)
+	Stage                int32    `protobuf:"varint,12,opt,name=stage,proto3" json:"stage,omitempty"`                                                             // 0=non-interactive, 1=preview, 2=final
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *QueryResponse) Reset() {
 	*x = QueryResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[1]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -128,7 +143,7 @@ func (x *QueryResponse) String() string {
 func (*QueryResponse) ProtoMessage() {}
 
 func (x *QueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[1]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -141,7 +156,7 @@ func (x *QueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResponse.ProtoReflect.Descriptor instead.
 func (*QueryResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{1}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *QueryResponse) GetAnswerText() string {
@@ -186,6 +201,48 @@ func (x *QueryResponse) GetGenerationTimeMs() int64 {
 	return 0
 }
 
+func (x *QueryResponse) GetPreviewAnswer() string {
+	if x != nil {
+		return x.PreviewAnswer
+	}
+	return ""
+}
+
+func (x *QueryResponse) GetCoverage() float32 {
+	if x != nil {
+		return x.Coverage
+	}
+	return 0
+}
+
+func (x *QueryResponse) GetWebOpportunities() []string {
+	if x != nil {
+		return x.WebOpportunities
+	}
+	return nil
+}
+
+func (x *QueryResponse) GetRecommendWebResearch() bool {
+	if x != nil {
+		return x.RecommendWebResearch
+	}
+	return false
+}
+
+func (x *QueryResponse) GetCoverageExplanation() string {
+	if x != nil {
+		return x.CoverageExplanation
+	}
+	return ""
+}
+
+func (x *QueryResponse) GetStage() int32 {
+	if x != nil {
+		return x.Stage
+	}
+	return 0
+}
+
 // Structure of a document (context)
 type Document struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -198,7 +255,7 @@ type Document struct {
 
 func (x *Document) Reset() {
 	*x = Document{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[2]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -210,7 +267,7 @@ func (x *Document) String() string {
 func (*Document) ProtoMessage() {}
 
 func (x *Document) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[2]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -223,7 +280,7 @@ func (x *Document) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Document.ProtoReflect.Descriptor instead.
 func (*Document) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{2}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Document) GetDocId() string {
@@ -247,6 +304,59 @@ func (x *Document) GetMetadata() string {
 	return ""
 }
 
+// User decision for Stage 2 web research (reuses session_id from Stage 1)
+type ConfirmWebResearchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // session ID from Stage 1 preview
+	Approved      bool                   `protobuf:"varint,2,opt,name=approved,proto3" json:"approved,omitempty"`                   // user decision (true=web research, false=use preview)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmWebResearchRequest) Reset() {
+	*x = ConfirmWebResearchRequest{}
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmWebResearchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmWebResearchRequest) ProtoMessage() {}
+
+func (x *ConfirmWebResearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmWebResearchRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmWebResearchRequest) Descriptor() ([]byte, []int) {
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ConfirmWebResearchRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *ConfirmWebResearchRequest) GetApproved() bool {
+	if x != nil {
+		return x.Approved
+	}
+	return false
+}
+
 type RetrievalRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	QueryText     string                 `protobuf:"bytes,1,opt,name=query_text,json=queryText,proto3" json:"query_text,omitempty"`
@@ -257,7 +367,7 @@ type RetrievalRequest struct {
 
 func (x *RetrievalRequest) Reset() {
 	*x = RetrievalRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[3]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -269,7 +379,7 @@ func (x *RetrievalRequest) String() string {
 func (*RetrievalRequest) ProtoMessage() {}
 
 func (x *RetrievalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[3]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -282,7 +392,7 @@ func (x *RetrievalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetrievalRequest.ProtoReflect.Descriptor instead.
 func (*RetrievalRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{3}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RetrievalRequest) GetQueryText() string {
@@ -313,7 +423,7 @@ type EnergyHint struct {
 
 func (x *EnergyHint) Reset() {
 	*x = EnergyHint{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[4]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -325,7 +435,7 @@ func (x *EnergyHint) String() string {
 func (*EnergyHint) ProtoMessage() {}
 
 func (x *EnergyHint) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[4]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +448,7 @@ func (x *EnergyHint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnergyHint.ProtoReflect.Descriptor instead.
 func (*EnergyHint) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{4}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EnergyHint) GetMode() string {
@@ -393,7 +503,7 @@ type RetrievalResponse struct {
 
 func (x *RetrievalResponse) Reset() {
 	*x = RetrievalResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[5]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +515,7 @@ func (x *RetrievalResponse) String() string {
 func (*RetrievalResponse) ProtoMessage() {}
 
 func (x *RetrievalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[5]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +528,7 @@ func (x *RetrievalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetrievalResponse.ProtoReflect.Descriptor instead.
 func (*RetrievalResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{5}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RetrievalResponse) GetResults() []*Document {
@@ -446,7 +556,7 @@ type FallbackTrace struct {
 
 func (x *FallbackTrace) Reset() {
 	*x = FallbackTrace{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[6]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +568,7 @@ func (x *FallbackTrace) String() string {
 func (*FallbackTrace) ProtoMessage() {}
 
 func (x *FallbackTrace) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[6]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +581,7 @@ func (x *FallbackTrace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FallbackTrace.ProtoReflect.Descriptor instead.
 func (*FallbackTrace) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{6}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FallbackTrace) GetFrom() string {
@@ -509,7 +619,7 @@ type GenerateRequest struct {
 
 func (x *GenerateRequest) Reset() {
 	*x = GenerateRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[7]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -521,7 +631,7 @@ func (x *GenerateRequest) String() string {
 func (*GenerateRequest) ProtoMessage() {}
 
 func (x *GenerateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[7]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -534,7 +644,7 @@ func (x *GenerateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateRequest.ProtoReflect.Descriptor instead.
 func (*GenerateRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{7}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GenerateRequest) GetPrompt() string {
@@ -582,7 +692,7 @@ type GenerateResponse struct {
 
 func (x *GenerateResponse) Reset() {
 	*x = GenerateResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[8]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +704,7 @@ func (x *GenerateResponse) String() string {
 func (*GenerateResponse) ProtoMessage() {}
 
 func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[8]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +717,7 @@ func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateResponse.ProtoReflect.Descriptor instead.
 func (*GenerateResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{8}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GenerateResponse) GetOutputText() string {
@@ -637,7 +747,7 @@ type TranscribeRequest struct {
 
 func (x *TranscribeRequest) Reset() {
 	*x = TranscribeRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[9]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +759,7 @@ func (x *TranscribeRequest) String() string {
 func (*TranscribeRequest) ProtoMessage() {}
 
 func (x *TranscribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[9]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +772,7 @@ func (x *TranscribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeRequest.ProtoReflect.Descriptor instead.
 func (*TranscribeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{9}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TranscribeRequest) GetAudioPath() string {
@@ -711,7 +821,7 @@ type TranscriptSegment struct {
 
 func (x *TranscriptSegment) Reset() {
 	*x = TranscriptSegment{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[10]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +833,7 @@ func (x *TranscriptSegment) String() string {
 func (*TranscriptSegment) ProtoMessage() {}
 
 func (x *TranscriptSegment) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[10]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +846,7 @@ func (x *TranscriptSegment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscriptSegment.ProtoReflect.Descriptor instead.
 func (*TranscriptSegment) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{10}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TranscriptSegment) GetStart() float32 {
@@ -770,7 +880,7 @@ type TranscribeResponse struct {
 
 func (x *TranscribeResponse) Reset() {
 	*x = TranscribeResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[11]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +892,7 @@ func (x *TranscribeResponse) String() string {
 func (*TranscribeResponse) ProtoMessage() {}
 
 func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[11]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +905,7 @@ func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeResponse.ProtoReflect.Descriptor instead.
 func (*TranscribeResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{11}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TranscribeResponse) GetTranscript() string {
@@ -820,7 +930,7 @@ type PingRequest struct {
 
 func (x *PingRequest) Reset() {
 	*x = PingRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[12]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -832,7 +942,7 @@ func (x *PingRequest) String() string {
 func (*PingRequest) ProtoMessage() {}
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[12]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -845,7 +955,7 @@ func (x *PingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingRequest.ProtoReflect.Descriptor instead.
 func (*PingRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{12}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{13}
 }
 
 type PingReply struct {
@@ -857,7 +967,7 @@ type PingReply struct {
 
 func (x *PingReply) Reset() {
 	*x = PingReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[13]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +979,7 @@ func (x *PingReply) String() string {
 func (*PingReply) ProtoMessage() {}
 
 func (x *PingReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[13]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +992,7 @@ func (x *PingReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingReply.ProtoReflect.Descriptor instead.
 func (*PingReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{13}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PingReply) GetMsg() string {
@@ -902,7 +1012,7 @@ type WakeWorkerRequest struct {
 
 func (x *WakeWorkerRequest) Reset() {
 	*x = WakeWorkerRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[14]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +1024,7 @@ func (x *WakeWorkerRequest) String() string {
 func (*WakeWorkerRequest) ProtoMessage() {}
 
 func (x *WakeWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[14]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,7 +1037,7 @@ func (x *WakeWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeWorkerRequest.ProtoReflect.Descriptor instead.
 func (*WakeWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{14}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WakeWorkerRequest) GetIp() string {
@@ -953,7 +1063,7 @@ type WakeWorkerReply struct {
 
 func (x *WakeWorkerReply) Reset() {
 	*x = WakeWorkerReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[15]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -965,7 +1075,7 @@ func (x *WakeWorkerReply) String() string {
 func (*WakeWorkerReply) ProtoMessage() {}
 
 func (x *WakeWorkerReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[15]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -978,7 +1088,7 @@ func (x *WakeWorkerReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeWorkerReply.ProtoReflect.Descriptor instead.
 func (*WakeWorkerReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{15}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WakeWorkerReply) GetAwake() bool {
@@ -997,7 +1107,7 @@ type SetEnergyModeRequest struct {
 
 func (x *SetEnergyModeRequest) Reset() {
 	*x = SetEnergyModeRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[16]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1119,7 @@ func (x *SetEnergyModeRequest) String() string {
 func (*SetEnergyModeRequest) ProtoMessage() {}
 
 func (x *SetEnergyModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[16]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1132,7 @@ func (x *SetEnergyModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnergyModeRequest.ProtoReflect.Descriptor instead.
 func (*SetEnergyModeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{16}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetEnergyModeRequest) GetMode() string {
@@ -1041,7 +1151,7 @@ type SetEnergyModeReply struct {
 
 func (x *SetEnergyModeReply) Reset() {
 	*x = SetEnergyModeReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[17]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1163,7 @@ func (x *SetEnergyModeReply) String() string {
 func (*SetEnergyModeReply) ProtoMessage() {}
 
 func (x *SetEnergyModeReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[17]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1176,7 @@ func (x *SetEnergyModeReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnergyModeReply.ProtoReflect.Descriptor instead.
 func (*SetEnergyModeReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{17}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetEnergyModeReply) GetOk() bool {
@@ -1087,7 +1197,7 @@ type BackchannelRequest struct {
 
 func (x *BackchannelRequest) Reset() {
 	*x = BackchannelRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[18]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1099,7 +1209,7 @@ func (x *BackchannelRequest) String() string {
 func (*BackchannelRequest) ProtoMessage() {}
 
 func (x *BackchannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[18]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1112,7 +1222,7 @@ func (x *BackchannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackchannelRequest.ProtoReflect.Descriptor instead.
 func (*BackchannelRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{18}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BackchannelRequest) GetJobId() string {
@@ -1146,7 +1256,7 @@ type BackchannelResponse struct {
 
 func (x *BackchannelResponse) Reset() {
 	*x = BackchannelResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[19]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1268,7 @@ func (x *BackchannelResponse) String() string {
 func (*BackchannelResponse) ProtoMessage() {}
 
 func (x *BackchannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[19]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1281,7 @@ func (x *BackchannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackchannelResponse.ProtoReflect.Descriptor instead.
 func (*BackchannelResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{19}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BackchannelResponse) GetJobId() string {
@@ -1203,7 +1313,7 @@ type NodeInfo struct {
 
 func (x *NodeInfo) Reset() {
 	*x = NodeInfo{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[20]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +1325,7 @@ func (x *NodeInfo) String() string {
 func (*NodeInfo) ProtoMessage() {}
 
 func (x *NodeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[20]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +1338,7 @@ func (x *NodeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeInfo.ProtoReflect.Descriptor instead.
 func (*NodeInfo) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{20}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *NodeInfo) GetName() string {
@@ -1296,7 +1406,7 @@ type RegisterNodeRequest struct {
 
 func (x *RegisterNodeRequest) Reset() {
 	*x = RegisterNodeRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[21]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1418,7 @@ func (x *RegisterNodeRequest) String() string {
 func (*RegisterNodeRequest) ProtoMessage() {}
 
 func (x *RegisterNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[21]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1431,7 @@ func (x *RegisterNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterNodeRequest.ProtoReflect.Descriptor instead.
 func (*RegisterNodeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{21}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RegisterNodeRequest) GetName() string {
@@ -1389,7 +1499,7 @@ type RegisterNodeReply struct {
 
 func (x *RegisterNodeReply) Reset() {
 	*x = RegisterNodeReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[22]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1401,7 +1511,7 @@ func (x *RegisterNodeReply) String() string {
 func (*RegisterNodeReply) ProtoMessage() {}
 
 func (x *RegisterNodeReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[22]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +1524,7 @@ func (x *RegisterNodeReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterNodeReply.ProtoReflect.Descriptor instead.
 func (*RegisterNodeReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{22}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RegisterNodeReply) GetOk() bool {
@@ -1432,7 +1542,7 @@ type ListNodesRequest struct {
 
 func (x *ListNodesRequest) Reset() {
 	*x = ListNodesRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[23]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1444,7 +1554,7 @@ func (x *ListNodesRequest) String() string {
 func (*ListNodesRequest) ProtoMessage() {}
 
 func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[23]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1457,7 +1567,7 @@ func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesRequest.ProtoReflect.Descriptor instead.
 func (*ListNodesRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{23}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{24}
 }
 
 type ListNodesReply struct {
@@ -1469,7 +1579,7 @@ type ListNodesReply struct {
 
 func (x *ListNodesReply) Reset() {
 	*x = ListNodesReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[24]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1481,7 +1591,7 @@ func (x *ListNodesReply) String() string {
 func (*ListNodesReply) ProtoMessage() {}
 
 func (x *ListNodesReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[24]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1494,7 +1604,7 @@ func (x *ListNodesReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesReply.ProtoReflect.Descriptor instead.
 func (*ListNodesReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{24}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListNodesReply) GetNodes() []*NodeInfo {
@@ -1513,7 +1623,7 @@ type NodeHeartbeatRequest struct {
 
 func (x *NodeHeartbeatRequest) Reset() {
 	*x = NodeHeartbeatRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[25]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1635,7 @@ func (x *NodeHeartbeatRequest) String() string {
 func (*NodeHeartbeatRequest) ProtoMessage() {}
 
 func (x *NodeHeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[25]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1538,7 +1648,7 @@ func (x *NodeHeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeHeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*NodeHeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{25}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *NodeHeartbeatRequest) GetName() string {
@@ -1557,7 +1667,7 @@ type NodeHeartbeatReply struct {
 
 func (x *NodeHeartbeatReply) Reset() {
 	*x = NodeHeartbeatReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[26]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1679,7 @@ func (x *NodeHeartbeatReply) String() string {
 func (*NodeHeartbeatReply) ProtoMessage() {}
 
 func (x *NodeHeartbeatReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[26]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1692,7 @@ func (x *NodeHeartbeatReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeHeartbeatReply.ProtoReflect.Descriptor instead.
 func (*NodeHeartbeatReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{26}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *NodeHeartbeatReply) GetOk() bool {
@@ -1603,7 +1713,7 @@ type HardwareInfo struct {
 
 func (x *HardwareInfo) Reset() {
 	*x = HardwareInfo{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[27]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1615,7 +1725,7 @@ func (x *HardwareInfo) String() string {
 func (*HardwareInfo) ProtoMessage() {}
 
 func (x *HardwareInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[27]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1628,7 +1738,7 @@ func (x *HardwareInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HardwareInfo.ProtoReflect.Descriptor instead.
 func (*HardwareInfo) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{27}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HardwareInfo) GetCores() int32 {
@@ -1662,7 +1772,7 @@ type UpdateHardwareInfoRequest struct {
 
 func (x *UpdateHardwareInfoRequest) Reset() {
 	*x = UpdateHardwareInfoRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[28]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1784,7 @@ func (x *UpdateHardwareInfoRequest) String() string {
 func (*UpdateHardwareInfoRequest) ProtoMessage() {}
 
 func (x *UpdateHardwareInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[28]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1797,7 @@ func (x *UpdateHardwareInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateHardwareInfoRequest.ProtoReflect.Descriptor instead.
 func (*UpdateHardwareInfoRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{28}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateHardwareInfoRequest) GetName() string {
@@ -1713,7 +1823,7 @@ type GetHardwareInfoRequest struct {
 
 func (x *GetHardwareInfoRequest) Reset() {
 	*x = GetHardwareInfoRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[29]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +1835,7 @@ func (x *GetHardwareInfoRequest) String() string {
 func (*GetHardwareInfoRequest) ProtoMessage() {}
 
 func (x *GetHardwareInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[29]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +1848,7 @@ func (x *GetHardwareInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHardwareInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetHardwareInfoRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{29}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetHardwareInfoRequest) GetName() string {
@@ -1756,7 +1866,7 @@ type ListHardwareInfoRequest struct {
 
 func (x *ListHardwareInfoRequest) Reset() {
 	*x = ListHardwareInfoRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[30]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1768,7 +1878,7 @@ func (x *ListHardwareInfoRequest) String() string {
 func (*ListHardwareInfoRequest) ProtoMessage() {}
 
 func (x *ListHardwareInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[30]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1781,7 +1891,7 @@ func (x *ListHardwareInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHardwareInfoRequest.ProtoReflect.Descriptor instead.
 func (*ListHardwareInfoRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{30}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{31}
 }
 
 type ListHardwareInfoReply struct {
@@ -1793,7 +1903,7 @@ type ListHardwareInfoReply struct {
 
 func (x *ListHardwareInfoReply) Reset() {
 	*x = ListHardwareInfoReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[31]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1915,7 @@ func (x *ListHardwareInfoReply) String() string {
 func (*ListHardwareInfoReply) ProtoMessage() {}
 
 func (x *ListHardwareInfoReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[31]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1928,7 @@ func (x *ListHardwareInfoReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHardwareInfoReply.ProtoReflect.Descriptor instead.
 func (*ListHardwareInfoReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{31}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListHardwareInfoReply) GetInfo() map[string]*HardwareInfo {
@@ -1837,7 +1947,7 @@ type DeleteNodeRequest struct {
 
 func (x *DeleteNodeRequest) Reset() {
 	*x = DeleteNodeRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[32]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +1959,7 @@ func (x *DeleteNodeRequest) String() string {
 func (*DeleteNodeRequest) ProtoMessage() {}
 
 func (x *DeleteNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[32]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +1972,7 @@ func (x *DeleteNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNodeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNodeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{32}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DeleteNodeRequest) GetName() string {
@@ -1881,7 +1991,7 @@ type DeleteNodeReply struct {
 
 func (x *DeleteNodeReply) Reset() {
 	*x = DeleteNodeReply{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[33]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1893,7 +2003,7 @@ func (x *DeleteNodeReply) String() string {
 func (*DeleteNodeReply) ProtoMessage() {}
 
 func (x *DeleteNodeReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[33]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1906,7 +2016,7 @@ func (x *DeleteNodeReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNodeReply.ProtoReflect.Descriptor instead.
 func (*DeleteNodeReply) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{33}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeleteNodeReply) GetOk() bool {
@@ -1926,7 +2036,7 @@ type ActiveSinceRequest struct {
 
 func (x *ActiveSinceRequest) Reset() {
 	*x = ActiveSinceRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[34]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1938,7 +2048,7 @@ func (x *ActiveSinceRequest) String() string {
 func (*ActiveSinceRequest) ProtoMessage() {}
 
 func (x *ActiveSinceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[34]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1951,7 +2061,7 @@ func (x *ActiveSinceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveSinceRequest.ProtoReflect.Descriptor instead.
 func (*ActiveSinceRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{34}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ActiveSinceRequest) GetSeconds() int64 {
@@ -1972,7 +2082,7 @@ type APICallRequest struct {
 
 func (x *APICallRequest) Reset() {
 	*x = APICallRequest{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[35]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1984,7 +2094,7 @@ func (x *APICallRequest) String() string {
 func (*APICallRequest) ProtoMessage() {}
 
 func (x *APICallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[35]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1997,7 +2107,7 @@ func (x *APICallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use APICallRequest.ProtoReflect.Descriptor instead.
 func (*APICallRequest) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{35}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *APICallRequest) GetUrl() string {
@@ -2031,7 +2141,7 @@ type APICallResponse struct {
 
 func (x *APICallResponse) Reset() {
 	*x = APICallResponse{}
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[36]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2043,7 +2153,7 @@ func (x *APICallResponse) String() string {
 func (*APICallResponse) ProtoMessage() {}
 
 func (x *APICallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[36]
+	mi := &file_fluxibri_orchestrator_grpc_api_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2056,7 +2166,7 @@ func (x *APICallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use APICallResponse.ProtoReflect.Descriptor instead.
 func (*APICallResponse) Descriptor() ([]byte, []int) {
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{36}
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *APICallResponse) GetStatus() int32 {
@@ -2073,28 +2183,28 @@ func (x *APICallResponse) GetBody() []byte {
 	return nil
 }
 
-var file_proto_fluxibri_orchestrator_grpc_api_proto_extTypes = []protoimpl.ExtensionInfo{
+var file_fluxibri_orchestrator_grpc_api_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.ServiceOptions)(nil),
 		ExtensionType: (*string)(nil),
 		Field:         50001,
 		Name:          "fluxibri.orchestrator.pact_contract",
 		Tag:           "bytes,50001,opt,name=pact_contract",
-		Filename:      "proto/fluxibri/orchestrator/grpc_api.proto",
+		Filename:      "fluxibri/orchestrator/grpc_api.proto",
 	},
 }
 
 // Extension fields to descriptorpb.ServiceOptions.
 var (
 	// optional string pact_contract = 50001;
-	E_PactContract = &file_proto_fluxibri_orchestrator_grpc_api_proto_extTypes[0]
+	E_PactContract = &file_fluxibri_orchestrator_grpc_api_proto_extTypes[0]
 )
 
-var File_proto_fluxibri_orchestrator_grpc_api_proto protoreflect.FileDescriptor
+var File_fluxibri_orchestrator_grpc_api_proto protoreflect.FileDescriptor
 
-const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
+const file_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\n" +
-	"*proto/fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"\x94\x01\n" +
+	"$fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"\xce\x01\n" +
 	"\fQueryRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -2103,7 +2213,8 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x05top_k\x18\x03 \x01(\x05R\x04topK\x12\x1d\n" +
 	"\n" +
 	"max_tokens\x18\x04 \x01(\x05R\tmaxTokens\x12\x12\n" +
-	"\x04mode\x18\x05 \x01(\tR\x04mode\"\x94\x02\n" +
+	"\x04mode\x18\x05 \x01(\tR\x04mode\x128\n" +
+	"\x18interactive_web_research\x18\x06 \x01(\bR\x16interactiveWebResearch\"\x83\x04\n" +
 	"\rQueryResponse\x12\x1f\n" +
 	"\vanswer_text\x18\x01 \x01(\tR\n" +
 	"answerText\x12F\n" +
@@ -2112,11 +2223,22 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"session_id\x18\x03 \x01(\tR\tsessionId\x12!\n" +
 	"\ftotal_tokens\x18\x04 \x01(\x05R\vtotalTokens\x12*\n" +
 	"\x11tokens_per_second\x18\x05 \x01(\x01R\x0ftokensPerSecond\x12,\n" +
-	"\x12generation_time_ms\x18\x06 \x01(\x03R\x10generationTimeMs\"W\n" +
+	"\x12generation_time_ms\x18\x06 \x01(\x03R\x10generationTimeMs\x12%\n" +
+	"\x0epreview_answer\x18\a \x01(\tR\rpreviewAnswer\x12\x1a\n" +
+	"\bcoverage\x18\b \x01(\x02R\bcoverage\x12+\n" +
+	"\x11web_opportunities\x18\t \x03(\tR\x10webOpportunities\x124\n" +
+	"\x16recommend_web_research\x18\n" +
+	" \x01(\bR\x14recommendWebResearch\x121\n" +
+	"\x14coverage_explanation\x18\v \x01(\tR\x13coverageExplanation\x12\x14\n" +
+	"\x05stage\x18\f \x01(\x05R\x05stage\"W\n" +
 	"\bDocument\x12\x15\n" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x1a\n" +
-	"\bmetadata\x18\x03 \x01(\tR\bmetadata\"F\n" +
+	"\bmetadata\x18\x03 \x01(\tR\bmetadata\"V\n" +
+	"\x19ConfirmWebResearchRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1a\n" +
+	"\bapproved\x18\x02 \x01(\bR\bapproved\"F\n" +
 	"\x10RetrievalRequest\x12\x1d\n" +
 	"\n" +
 	"query_text\x18\x01 \x01(\tR\tqueryText\x12\x13\n" +
@@ -2244,9 +2366,10 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"=\n" +
 	"\x0fAPICallResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\fR\x04body2`\n" +
+	"\x04body\x18\x02 \x01(\fR\x04body2\xce\x01\n" +
 	"\fOrchestrator\x12P\n" +
-	"\x03Ask\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n" +
+	"\x03Ask\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse\x12l\n" +
+	"\x12ConfirmWebResearch\x120.fluxibri.orchestrator.ConfirmWebResearchRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n" +
 	"\tRetriever\x12]\n" +
 	"\bRetrieve\x12'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2\xe9\x04\n" +
 	"\n" +
@@ -2277,137 +2400,140 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18ц\x03 \x01(\tR\fpactContractBNZLgithub.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator;orchestratorpbb\x06proto3"
 
 var (
-	file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescOnce sync.Once
-	file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescData []byte
+	file_fluxibri_orchestrator_grpc_api_proto_rawDescOnce sync.Once
+	file_fluxibri_orchestrator_grpc_api_proto_rawDescData []byte
 )
 
-func file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP() []byte {
-	file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescOnce.Do(func() {
-		file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc), len(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc)))
+func file_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP() []byte {
+	file_fluxibri_orchestrator_grpc_api_proto_rawDescOnce.Do(func() {
+		file_fluxibri_orchestrator_grpc_api_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_fluxibri_orchestrator_grpc_api_proto_rawDesc), len(file_fluxibri_orchestrator_grpc_api_proto_rawDesc)))
 	})
-	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescData
+	return file_fluxibri_orchestrator_grpc_api_proto_rawDescData
 }
 
-var file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
-var file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes = []any{
+var file_fluxibri_orchestrator_grpc_api_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_fluxibri_orchestrator_grpc_api_proto_goTypes = []any{
 	(*QueryRequest)(nil),                // 0: fluxibri.orchestrator.QueryRequest
 	(*QueryResponse)(nil),               // 1: fluxibri.orchestrator.QueryResponse
 	(*Document)(nil),                    // 2: fluxibri.orchestrator.Document
-	(*RetrievalRequest)(nil),            // 3: fluxibri.orchestrator.RetrievalRequest
-	(*EnergyHint)(nil),                  // 4: fluxibri.orchestrator.EnergyHint
-	(*RetrievalResponse)(nil),           // 5: fluxibri.orchestrator.RetrievalResponse
-	(*FallbackTrace)(nil),               // 6: fluxibri.orchestrator.FallbackTrace
-	(*GenerateRequest)(nil),             // 7: fluxibri.orchestrator.GenerateRequest
-	(*GenerateResponse)(nil),            // 8: fluxibri.orchestrator.GenerateResponse
-	(*TranscribeRequest)(nil),           // 9: fluxibri.orchestrator.TranscribeRequest
-	(*TranscriptSegment)(nil),           // 10: fluxibri.orchestrator.TranscriptSegment
-	(*TranscribeResponse)(nil),          // 11: fluxibri.orchestrator.TranscribeResponse
-	(*PingRequest)(nil),                 // 12: fluxibri.orchestrator.PingRequest
-	(*PingReply)(nil),                   // 13: fluxibri.orchestrator.PingReply
-	(*WakeWorkerRequest)(nil),           // 14: fluxibri.orchestrator.WakeWorkerRequest
-	(*WakeWorkerReply)(nil),             // 15: fluxibri.orchestrator.WakeWorkerReply
-	(*SetEnergyModeRequest)(nil),        // 16: fluxibri.orchestrator.SetEnergyModeRequest
-	(*SetEnergyModeReply)(nil),          // 17: fluxibri.orchestrator.SetEnergyModeReply
-	(*BackchannelRequest)(nil),          // 18: fluxibri.orchestrator.BackchannelRequest
-	(*BackchannelResponse)(nil),         // 19: fluxibri.orchestrator.BackchannelResponse
-	(*NodeInfo)(nil),                    // 20: fluxibri.orchestrator.NodeInfo
-	(*RegisterNodeRequest)(nil),         // 21: fluxibri.orchestrator.RegisterNodeRequest
-	(*RegisterNodeReply)(nil),           // 22: fluxibri.orchestrator.RegisterNodeReply
-	(*ListNodesRequest)(nil),            // 23: fluxibri.orchestrator.ListNodesRequest
-	(*ListNodesReply)(nil),              // 24: fluxibri.orchestrator.ListNodesReply
-	(*NodeHeartbeatRequest)(nil),        // 25: fluxibri.orchestrator.NodeHeartbeatRequest
-	(*NodeHeartbeatReply)(nil),          // 26: fluxibri.orchestrator.NodeHeartbeatReply
-	(*HardwareInfo)(nil),                // 27: fluxibri.orchestrator.HardwareInfo
-	(*UpdateHardwareInfoRequest)(nil),   // 28: fluxibri.orchestrator.UpdateHardwareInfoRequest
-	(*GetHardwareInfoRequest)(nil),      // 29: fluxibri.orchestrator.GetHardwareInfoRequest
-	(*ListHardwareInfoRequest)(nil),     // 30: fluxibri.orchestrator.ListHardwareInfoRequest
-	(*ListHardwareInfoReply)(nil),       // 31: fluxibri.orchestrator.ListHardwareInfoReply
-	(*DeleteNodeRequest)(nil),           // 32: fluxibri.orchestrator.DeleteNodeRequest
-	(*DeleteNodeReply)(nil),             // 33: fluxibri.orchestrator.DeleteNodeReply
-	(*ActiveSinceRequest)(nil),          // 34: fluxibri.orchestrator.ActiveSinceRequest
-	(*APICallRequest)(nil),              // 35: fluxibri.orchestrator.APICallRequest
-	(*APICallResponse)(nil),             // 36: fluxibri.orchestrator.APICallResponse
-	nil,                                 // 37: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
-	nil,                                 // 38: fluxibri.orchestrator.APICallRequest.HeadersEntry
-	(*descriptorpb.ServiceOptions)(nil), // 39: google.protobuf.ServiceOptions
+	(*ConfirmWebResearchRequest)(nil),   // 3: fluxibri.orchestrator.ConfirmWebResearchRequest
+	(*RetrievalRequest)(nil),            // 4: fluxibri.orchestrator.RetrievalRequest
+	(*EnergyHint)(nil),                  // 5: fluxibri.orchestrator.EnergyHint
+	(*RetrievalResponse)(nil),           // 6: fluxibri.orchestrator.RetrievalResponse
+	(*FallbackTrace)(nil),               // 7: fluxibri.orchestrator.FallbackTrace
+	(*GenerateRequest)(nil),             // 8: fluxibri.orchestrator.GenerateRequest
+	(*GenerateResponse)(nil),            // 9: fluxibri.orchestrator.GenerateResponse
+	(*TranscribeRequest)(nil),           // 10: fluxibri.orchestrator.TranscribeRequest
+	(*TranscriptSegment)(nil),           // 11: fluxibri.orchestrator.TranscriptSegment
+	(*TranscribeResponse)(nil),          // 12: fluxibri.orchestrator.TranscribeResponse
+	(*PingRequest)(nil),                 // 13: fluxibri.orchestrator.PingRequest
+	(*PingReply)(nil),                   // 14: fluxibri.orchestrator.PingReply
+	(*WakeWorkerRequest)(nil),           // 15: fluxibri.orchestrator.WakeWorkerRequest
+	(*WakeWorkerReply)(nil),             // 16: fluxibri.orchestrator.WakeWorkerReply
+	(*SetEnergyModeRequest)(nil),        // 17: fluxibri.orchestrator.SetEnergyModeRequest
+	(*SetEnergyModeReply)(nil),          // 18: fluxibri.orchestrator.SetEnergyModeReply
+	(*BackchannelRequest)(nil),          // 19: fluxibri.orchestrator.BackchannelRequest
+	(*BackchannelResponse)(nil),         // 20: fluxibri.orchestrator.BackchannelResponse
+	(*NodeInfo)(nil),                    // 21: fluxibri.orchestrator.NodeInfo
+	(*RegisterNodeRequest)(nil),         // 22: fluxibri.orchestrator.RegisterNodeRequest
+	(*RegisterNodeReply)(nil),           // 23: fluxibri.orchestrator.RegisterNodeReply
+	(*ListNodesRequest)(nil),            // 24: fluxibri.orchestrator.ListNodesRequest
+	(*ListNodesReply)(nil),              // 25: fluxibri.orchestrator.ListNodesReply
+	(*NodeHeartbeatRequest)(nil),        // 26: fluxibri.orchestrator.NodeHeartbeatRequest
+	(*NodeHeartbeatReply)(nil),          // 27: fluxibri.orchestrator.NodeHeartbeatReply
+	(*HardwareInfo)(nil),                // 28: fluxibri.orchestrator.HardwareInfo
+	(*UpdateHardwareInfoRequest)(nil),   // 29: fluxibri.orchestrator.UpdateHardwareInfoRequest
+	(*GetHardwareInfoRequest)(nil),      // 30: fluxibri.orchestrator.GetHardwareInfoRequest
+	(*ListHardwareInfoRequest)(nil),     // 31: fluxibri.orchestrator.ListHardwareInfoRequest
+	(*ListHardwareInfoReply)(nil),       // 32: fluxibri.orchestrator.ListHardwareInfoReply
+	(*DeleteNodeRequest)(nil),           // 33: fluxibri.orchestrator.DeleteNodeRequest
+	(*DeleteNodeReply)(nil),             // 34: fluxibri.orchestrator.DeleteNodeReply
+	(*ActiveSinceRequest)(nil),          // 35: fluxibri.orchestrator.ActiveSinceRequest
+	(*APICallRequest)(nil),              // 36: fluxibri.orchestrator.APICallRequest
+	(*APICallResponse)(nil),             // 37: fluxibri.orchestrator.APICallResponse
+	nil,                                 // 38: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
+	nil,                                 // 39: fluxibri.orchestrator.APICallRequest.HeadersEntry
+	(*descriptorpb.ServiceOptions)(nil), // 40: google.protobuf.ServiceOptions
 }
-var file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
+var file_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
 	2,  // 0: fluxibri.orchestrator.QueryResponse.retrieved_docs:type_name -> fluxibri.orchestrator.Document
-	6,  // 1: fluxibri.orchestrator.EnergyHint.fallbacks:type_name -> fluxibri.orchestrator.FallbackTrace
+	7,  // 1: fluxibri.orchestrator.EnergyHint.fallbacks:type_name -> fluxibri.orchestrator.FallbackTrace
 	2,  // 2: fluxibri.orchestrator.RetrievalResponse.results:type_name -> fluxibri.orchestrator.Document
-	4,  // 3: fluxibri.orchestrator.RetrievalResponse.energy:type_name -> fluxibri.orchestrator.EnergyHint
-	10, // 4: fluxibri.orchestrator.TranscribeResponse.segments:type_name -> fluxibri.orchestrator.TranscriptSegment
+	5,  // 3: fluxibri.orchestrator.RetrievalResponse.energy:type_name -> fluxibri.orchestrator.EnergyHint
+	11, // 4: fluxibri.orchestrator.TranscribeResponse.segments:type_name -> fluxibri.orchestrator.TranscriptSegment
 	2,  // 5: fluxibri.orchestrator.BackchannelResponse.results:type_name -> fluxibri.orchestrator.Document
-	20, // 6: fluxibri.orchestrator.ListNodesReply.nodes:type_name -> fluxibri.orchestrator.NodeInfo
-	27, // 7: fluxibri.orchestrator.UpdateHardwareInfoRequest.info:type_name -> fluxibri.orchestrator.HardwareInfo
-	37, // 8: fluxibri.orchestrator.ListHardwareInfoReply.info:type_name -> fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
-	38, // 9: fluxibri.orchestrator.APICallRequest.headers:type_name -> fluxibri.orchestrator.APICallRequest.HeadersEntry
-	27, // 10: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry.value:type_name -> fluxibri.orchestrator.HardwareInfo
-	39, // 11: fluxibri.orchestrator.pact_contract:extendee -> google.protobuf.ServiceOptions
+	21, // 6: fluxibri.orchestrator.ListNodesReply.nodes:type_name -> fluxibri.orchestrator.NodeInfo
+	28, // 7: fluxibri.orchestrator.UpdateHardwareInfoRequest.info:type_name -> fluxibri.orchestrator.HardwareInfo
+	38, // 8: fluxibri.orchestrator.ListHardwareInfoReply.info:type_name -> fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
+	39, // 9: fluxibri.orchestrator.APICallRequest.headers:type_name -> fluxibri.orchestrator.APICallRequest.HeadersEntry
+	28, // 10: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry.value:type_name -> fluxibri.orchestrator.HardwareInfo
+	40, // 11: fluxibri.orchestrator.pact_contract:extendee -> google.protobuf.ServiceOptions
 	0,  // 12: fluxibri.orchestrator.Orchestrator.Ask:input_type -> fluxibri.orchestrator.QueryRequest
-	3,  // 13: fluxibri.orchestrator.Retriever.Retrieve:input_type -> fluxibri.orchestrator.RetrievalRequest
-	7,  // 14: fluxibri.orchestrator.LLMService.Generate:input_type -> fluxibri.orchestrator.GenerateRequest
-	7,  // 15: fluxibri.orchestrator.LLMService.GenerateStream:input_type -> fluxibri.orchestrator.GenerateRequest
-	9,  // 16: fluxibri.orchestrator.LLMService.Transcribe:input_type -> fluxibri.orchestrator.TranscribeRequest
-	12, // 17: fluxibri.orchestrator.LLMService.Ping:input_type -> fluxibri.orchestrator.PingRequest
-	14, // 18: fluxibri.orchestrator.LLMService.WakeWorker:input_type -> fluxibri.orchestrator.WakeWorkerRequest
-	16, // 19: fluxibri.orchestrator.LLMService.SetEnergyMode:input_type -> fluxibri.orchestrator.SetEnergyModeRequest
-	18, // 20: fluxibri.orchestrator.BackchannelService.Backchannel:input_type -> fluxibri.orchestrator.BackchannelRequest
-	21, // 21: fluxibri.orchestrator.NodeRegistry.RegisterNode:input_type -> fluxibri.orchestrator.RegisterNodeRequest
-	23, // 22: fluxibri.orchestrator.NodeRegistry.ListNodes:input_type -> fluxibri.orchestrator.ListNodesRequest
-	25, // 23: fluxibri.orchestrator.NodeRegistry.Heartbeat:input_type -> fluxibri.orchestrator.NodeHeartbeatRequest
-	34, // 24: fluxibri.orchestrator.NodeRegistry.ActiveSince:input_type -> fluxibri.orchestrator.ActiveSinceRequest
-	28, // 25: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:input_type -> fluxibri.orchestrator.UpdateHardwareInfoRequest
-	29, // 26: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:input_type -> fluxibri.orchestrator.GetHardwareInfoRequest
-	30, // 27: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:input_type -> fluxibri.orchestrator.ListHardwareInfoRequest
-	32, // 28: fluxibri.orchestrator.NodeRegistry.DeleteNode:input_type -> fluxibri.orchestrator.DeleteNodeRequest
-	35, // 29: fluxibri.orchestrator.APIFetcher.Fetch:input_type -> fluxibri.orchestrator.APICallRequest
-	1,  // 30: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
-	5,  // 31: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
-	8,  // 32: fluxibri.orchestrator.LLMService.Generate:output_type -> fluxibri.orchestrator.GenerateResponse
-	8,  // 33: fluxibri.orchestrator.LLMService.GenerateStream:output_type -> fluxibri.orchestrator.GenerateResponse
-	11, // 34: fluxibri.orchestrator.LLMService.Transcribe:output_type -> fluxibri.orchestrator.TranscribeResponse
-	13, // 35: fluxibri.orchestrator.LLMService.Ping:output_type -> fluxibri.orchestrator.PingReply
-	15, // 36: fluxibri.orchestrator.LLMService.WakeWorker:output_type -> fluxibri.orchestrator.WakeWorkerReply
-	17, // 37: fluxibri.orchestrator.LLMService.SetEnergyMode:output_type -> fluxibri.orchestrator.SetEnergyModeReply
-	19, // 38: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
-	22, // 39: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
-	24, // 40: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
-	26, // 41: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	24, // 42: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
-	26, // 43: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	27, // 44: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
-	31, // 45: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
-	33, // 46: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
-	36, // 47: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
-	30, // [30:48] is the sub-list for method output_type
-	12, // [12:30] is the sub-list for method input_type
+	3,  // 13: fluxibri.orchestrator.Orchestrator.ConfirmWebResearch:input_type -> fluxibri.orchestrator.ConfirmWebResearchRequest
+	4,  // 14: fluxibri.orchestrator.Retriever.Retrieve:input_type -> fluxibri.orchestrator.RetrievalRequest
+	8,  // 15: fluxibri.orchestrator.LLMService.Generate:input_type -> fluxibri.orchestrator.GenerateRequest
+	8,  // 16: fluxibri.orchestrator.LLMService.GenerateStream:input_type -> fluxibri.orchestrator.GenerateRequest
+	10, // 17: fluxibri.orchestrator.LLMService.Transcribe:input_type -> fluxibri.orchestrator.TranscribeRequest
+	13, // 18: fluxibri.orchestrator.LLMService.Ping:input_type -> fluxibri.orchestrator.PingRequest
+	15, // 19: fluxibri.orchestrator.LLMService.WakeWorker:input_type -> fluxibri.orchestrator.WakeWorkerRequest
+	17, // 20: fluxibri.orchestrator.LLMService.SetEnergyMode:input_type -> fluxibri.orchestrator.SetEnergyModeRequest
+	19, // 21: fluxibri.orchestrator.BackchannelService.Backchannel:input_type -> fluxibri.orchestrator.BackchannelRequest
+	22, // 22: fluxibri.orchestrator.NodeRegistry.RegisterNode:input_type -> fluxibri.orchestrator.RegisterNodeRequest
+	24, // 23: fluxibri.orchestrator.NodeRegistry.ListNodes:input_type -> fluxibri.orchestrator.ListNodesRequest
+	26, // 24: fluxibri.orchestrator.NodeRegistry.Heartbeat:input_type -> fluxibri.orchestrator.NodeHeartbeatRequest
+	35, // 25: fluxibri.orchestrator.NodeRegistry.ActiveSince:input_type -> fluxibri.orchestrator.ActiveSinceRequest
+	29, // 26: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:input_type -> fluxibri.orchestrator.UpdateHardwareInfoRequest
+	30, // 27: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:input_type -> fluxibri.orchestrator.GetHardwareInfoRequest
+	31, // 28: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:input_type -> fluxibri.orchestrator.ListHardwareInfoRequest
+	33, // 29: fluxibri.orchestrator.NodeRegistry.DeleteNode:input_type -> fluxibri.orchestrator.DeleteNodeRequest
+	36, // 30: fluxibri.orchestrator.APIFetcher.Fetch:input_type -> fluxibri.orchestrator.APICallRequest
+	1,  // 31: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
+	1,  // 32: fluxibri.orchestrator.Orchestrator.ConfirmWebResearch:output_type -> fluxibri.orchestrator.QueryResponse
+	6,  // 33: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
+	9,  // 34: fluxibri.orchestrator.LLMService.Generate:output_type -> fluxibri.orchestrator.GenerateResponse
+	9,  // 35: fluxibri.orchestrator.LLMService.GenerateStream:output_type -> fluxibri.orchestrator.GenerateResponse
+	12, // 36: fluxibri.orchestrator.LLMService.Transcribe:output_type -> fluxibri.orchestrator.TranscribeResponse
+	14, // 37: fluxibri.orchestrator.LLMService.Ping:output_type -> fluxibri.orchestrator.PingReply
+	16, // 38: fluxibri.orchestrator.LLMService.WakeWorker:output_type -> fluxibri.orchestrator.WakeWorkerReply
+	18, // 39: fluxibri.orchestrator.LLMService.SetEnergyMode:output_type -> fluxibri.orchestrator.SetEnergyModeReply
+	20, // 40: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
+	23, // 41: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
+	25, // 42: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
+	27, // 43: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	25, // 44: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
+	27, // 45: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	28, // 46: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
+	32, // 47: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
+	34, // 48: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
+	37, // 49: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
+	31, // [31:50] is the sub-list for method output_type
+	12, // [12:31] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	11, // [11:12] is the sub-list for extension extendee
 	0,  // [0:11] is the sub-list for field type_name
 }
 
-func init() { file_proto_fluxibri_orchestrator_grpc_api_proto_init() }
-func file_proto_fluxibri_orchestrator_grpc_api_proto_init() {
-	if File_proto_fluxibri_orchestrator_grpc_api_proto != nil {
+func init() { file_fluxibri_orchestrator_grpc_api_proto_init() }
+func file_fluxibri_orchestrator_grpc_api_proto_init() {
+	if File_fluxibri_orchestrator_grpc_api_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc), len(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_fluxibri_orchestrator_grpc_api_proto_rawDesc), len(file_fluxibri_orchestrator_grpc_api_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   39,
+			NumMessages:   40,
 			NumExtensions: 1,
 			NumServices:   6,
 		},
-		GoTypes:           file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes,
-		DependencyIndexes: file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs,
-		MessageInfos:      file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes,
-		ExtensionInfos:    file_proto_fluxibri_orchestrator_grpc_api_proto_extTypes,
+		GoTypes:           file_fluxibri_orchestrator_grpc_api_proto_goTypes,
+		DependencyIndexes: file_fluxibri_orchestrator_grpc_api_proto_depIdxs,
+		MessageInfos:      file_fluxibri_orchestrator_grpc_api_proto_msgTypes,
+		ExtensionInfos:    file_fluxibri_orchestrator_grpc_api_proto_extTypes,
 	}.Build()
-	File_proto_fluxibri_orchestrator_grpc_api_proto = out.File
-	file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes = nil
-	file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = nil
+	File_fluxibri_orchestrator_grpc_api_proto = out.File
+	file_fluxibri_orchestrator_grpc_api_proto_goTypes = nil
+	file_fluxibri_orchestrator_grpc_api_proto_depIdxs = nil
 }
