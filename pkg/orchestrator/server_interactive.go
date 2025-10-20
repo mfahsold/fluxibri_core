@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -40,7 +40,7 @@ import (
 const (
 	// Redis key prefix for interactive session cache
 	interactiveSessionKeyPrefix = "fluxibri:interactive:session:"
-	
+
 	// Session TTL: 5 minutes to complete Stage 1 → Stage 2 flow
 	// Rationale: User decision typically <30s, TTL provides generous buffer
 	interactiveSessionTTL = 5 * time.Minute
@@ -83,15 +83,15 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 	// ========================================================================
 	queryType := ClassifyQuery(rawQuery)
 	maxTokens := queryType.GetMaxTokens()
-	
+
 	// Adjust for complexity keywords (brief/explain/comprehensive)
 	maxTokens = AdjustMaxTokensForComplexity(rawQuery, maxTokens)
-	
+
 	// Handle client overrides (--max-tokens, --mode flags)
 	if clientMaxTokens := int(req.GetMaxTokens()); clientMaxTokens > 0 {
 		maxTokens = clientMaxTokens
 	}
-	
+
 	// ========================================================================
 	// Phase 2: Document Retrieval (local-only for preview)
 	// ========================================================================
@@ -101,15 +101,15 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 	if topK == 0 {
 		topK = 3 // Preview default: 3 docs for quick coverage assessment
 	}
-	
+
 	docs := []*pb.Document{}
 	coverage := float32(0.0)
-	
+
 	// Check if query should bypass retrieval (Self-RAG pattern - arXiv:2310.11511)
 	// Skip retrieval for context-free queries (math, code) that are answerable
 	// from LLM's parametric knowledge alone
 	shouldBypass := (queryType == QueryTypeMath || queryType == QueryTypeCode)
-	
+
 	if !shouldBypass && s.Retriever != nil {
 		retrievalCtx, cancelRetrieval := s.contextWithRetrievalTimeout(ctx)
 		defer func() {
@@ -117,13 +117,13 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 				cancelRetrieval()
 			}
 		}()
-		
+
 		// Retrieve documents from Warp-Core
 		retrievalReq := &pb.RetrievalRequest{
 			QueryText: rawQuery,
 			TopK:      int32(topK),
 		}
-		
+
 		retrievalResp, err := s.Retriever.Retrieve(retrievalCtx, retrievalReq)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("[INTERACTIVE_STAGE1] Retrieval failed, using zero coverage",
@@ -137,7 +137,7 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 			if topK > 0 {
 				coverage = float32(len(docs)) / float32(topK)
 			}
-			
+
 			logging.Logger.Sugar().Infow("[INTERACTIVE_STAGE1] Documents retrieved",
 				"doc_count", len(docs),
 				"coverage", coverage,
@@ -148,7 +148,7 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 			"query_type", queryType.String(),
 		)
 	}
-	
+
 	// ========================================================================
 	// Phase 3: Generate Preview Answer (micro tier for speed)
 	// ========================================================================
@@ -164,23 +164,23 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 			genReq := &pb.GenerateRequest{
 				Prompt:      prompt,
 				MaxTokens:   int32(maxTok),
-				Temperature: 0.3, // Slightly deterministic for preview
+				Temperature: 0.3,     // Slightly deterministic for preview
 				Role:        "micro", // Always micro tier for preview speed
 			}
-			
+
 			genResp, err := s.Generate(ctx, genReq)
 			if err != nil {
 				return "", fmt.Errorf("preview generation failed: %w", err)
 			}
-			
+
 			return genResp.GetOutputText(), nil // Get answer from OutputText field
 		},
 	)
-	
+
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to build preview: %v", err)
 	}
-	
+
 	// ========================================================================
 	// Phase 4: Cache Session State (Redis, TTL 5 minutes)
 	// ========================================================================
@@ -197,7 +197,7 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 		MaxTokens:     req.GetMaxTokens(),
 		Mode:          req.GetMode(),
 	}
-	
+
 	sessionKey := interactiveSessionKeyPrefix + sessionID
 	sessionJSON, err := json.Marshal(session)
 	if err != nil {
@@ -218,19 +218,19 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 			)
 		}
 	}
-	
+
 	// ========================================================================
 	// Phase 5: Return Preview Response (stage=1)
 	// ========================================================================
 	elapsedMS := time.Since(startTime).Milliseconds()
-	
+
 	logging.Logger.Sugar().Infow("✅ [INTERACTIVE_STAGE1_COMPLETE] Preview generated successfully",
 		"session_id", sessionID,
 		"coverage", previewResp.Coverage,
 		"recommend_web", previewResp.RecommendWebResearch,
 		"elapsed_ms", elapsedMS,
 	)
-	
+
 	return &pb.QueryResponse{
 		AnswerText:           previewResp.PreviewAnswer,
 		RetrievedDocs:        docs,
@@ -261,12 +261,12 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResearchRequest) (*pb.QueryResponse, error) {
 	sessionID := req.GetSessionId()
 	approved := req.GetApproved()
-	
+
 	logging.Logger.Sugar().Infow("🎭 [INTERACTIVE_STAGE2_START] Processing user decision",
 		"session_id", sessionID,
 		"approved", approved,
 	)
-	
+
 	// ========================================================================
 	// Phase 1: Retrieve Cached Session
 	// ========================================================================
@@ -277,11 +277,11 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 			"session_id", sessionID,
 			"error", err,
 		)
-		return nil, status.Errorf(codes.NotFound, 
-			"session expired or not found (sessions expire after %d minutes)", 
+		return nil, status.Errorf(codes.NotFound,
+			"session expired or not found (sessions expire after %d minutes)",
 			int(interactiveSessionTTL.Minutes()))
 	}
-	
+
 	var session interactiveSession
 	if err := json.Unmarshal([]byte(sessionJSON), &session); err != nil {
 		logging.Logger.Sugar().Errorw("[INTERACTIVE_STAGE2] Failed to unmarshal session",
@@ -289,7 +289,7 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 		)
 		return nil, status.Error(codes.Internal, "session data corrupted")
 	}
-	
+
 	// Delete session cache (one-time use, prevent replay)
 	if err := s.RDB.Del(ctx, sessionKey).Err(); err != nil {
 		logging.Logger.Sugar().Warnw("[INTERACTIVE_STAGE2] Failed to delete session cache",
@@ -297,18 +297,18 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 		)
 		// Non-fatal: Continue with processing
 	}
-	
+
 	// ========================================================================
 	// Phase 2: Handle User Decision
 	// ========================================================================
 	startTime := time.Now()
-	
+
 	if !approved {
 		// User declined web research → Return cached preview as final answer
 		logging.Logger.Sugar().Infow("✅ [INTERACTIVE_STAGE2_COMPLETE] User declined web research, using preview",
 			"session_id", sessionID,
 		)
-		
+
 		return &pb.QueryResponse{
 			AnswerText:           session.PreviewAnswer,
 			RetrievedDocs:        session.LocalDocs,
@@ -324,7 +324,7 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 			Stage:                2, // Stage 2: Final answer (local-only)
 		}, nil
 	}
-	
+
 	// ========================================================================
 	// Phase 3: Execute Web Research + Full Generation
 	// ========================================================================
@@ -332,7 +332,7 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 	logging.Logger.Sugar().Infow("[INTERACTIVE_STAGE2] User approved web research, executing full pipeline",
 		"session_id", sessionID,
 	)
-	
+
 	// Create new QueryRequest with web research enabled (but NOT interactive mode)
 	// to avoid infinite recursion
 	fullReq := &pb.QueryRequest{
@@ -343,7 +343,7 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 		Mode:                   session.Mode,
 		InteractiveWebResearch: false, // CRITICAL: Disable interactive mode for Stage 2
 	}
-	
+
 	// Call normal Ask() which will trigger web research if configured
 	// The normal Ask() flow will:
 	//   1. Classify query
@@ -358,16 +358,16 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 		)
 		return nil, status.Errorf(codes.Internal, "web-augmented generation failed: %v", err)
 	}
-	
+
 	// Mark response as Stage 2 (final answer with web research)
 	finalResp.Stage = 2
 	finalResp.GenerationTimeMs = time.Since(startTime).Milliseconds()
-	
+
 	logging.Logger.Sugar().Infow("✅ [INTERACTIVE_STAGE2_COMPLETE] Web-augmented answer generated",
 		"session_id", sessionID,
 		"total_tokens", finalResp.GetTotalTokens(),
 		"elapsed_ms", finalResp.GetGenerationTimeMs(),
 	)
-	
+
 	return finalResp, nil
 }

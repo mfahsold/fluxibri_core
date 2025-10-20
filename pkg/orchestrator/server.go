@@ -561,11 +561,11 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			logging.Logger.Sugar().Info("web research pipeline enabled")
 		}
 	}
-	
+
 	// Initialize preview builder for interactive web research UX
 	s.previewBuilder = NewPreviewBuilder(logging.Logger)
 	logging.Logger.Sugar().Info("preview builder initialized for interactive web research")
-	
+
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
