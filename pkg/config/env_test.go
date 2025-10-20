@@ -13,7 +13,6 @@ import (
 )
 
 func TestLoadEnvDefaults(t *testing.T) {
-	t.Parallel()
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() { logger.Summary(); perf.Report() }()
@@ -61,7 +60,6 @@ func TestLoadEnvDefaults(t *testing.T) {
 }
 
 func TestLoadEnvNoFile(t *testing.T) {
-	t.Parallel()
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() { logger.Summary(); perf.Report() }()

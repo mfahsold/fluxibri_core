@@ -129,8 +129,6 @@ services:
       GRPC_CA_FILE: "/app/certs/ca.crt"
       # CRITICAL DRY/KISS: GPU settings loaded from .env.local via env_file: directive
       # No need to duplicate GGML_ATTACH_OPENCL, GGML_USE_VULKAN, etc here!
-      # Model paths: Override .env.local host paths with container paths
-      MICRO_MODEL_PATH: "/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -157,8 +155,6 @@ services:
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # Model paths: Override .env.local host paths with container paths
-      SMALL_MODEL_PATH: "/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy
@@ -186,8 +182,6 @@ services:
       GRPC_CERT_FILE: "/app/certs/worker.crt"
       GRPC_KEY_FILE: "/app/certs/worker.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
-      # Model paths: Override .env.local host paths with container paths
-      BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
     depends_on:
       redis:
         condition: service_healthy

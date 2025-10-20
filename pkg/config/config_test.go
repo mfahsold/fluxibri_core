@@ -355,8 +355,8 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 	if len(opts.DomainAllowlist) != 0 || len(opts.DomainDenylist) != 0 {
 		t.Fatalf("expected empty domain lists")
 	}
-	if opts.EnablePIIFilter || opts.EnableModeration {
-		t.Fatalf("expected guardrails disabled by default")
+	if !opts.EnablePIIFilter || !opts.EnableModeration {
+		t.Fatalf("expected guardrails enabled by default")
 	}
 	if opts.RerankProvider != "llama-server" {
 		t.Fatalf("unexpected rerank provider %s", opts.RerankProvider)
