@@ -10,12 +10,23 @@ updated: 2025-10-20
 
 ### Changed
 
-- **DRY/KISS Configuration Refactor (2025-10-20)**: Implemented `.env.compose` file for docker-compose YAML interpolation (REGISTRY, TAG, FLUXIBRI_BACKEND variables). Eliminates complex env var passing to docker process. Now uses official `--env-file` flag for configuration loading. Files changed:
-  - `deploy/compose/.env.compose` - NEW: Auto-generated interpolation variables (gitignored)
-  - `cmd/fluxibri/install_stack.go` - MODIFIED: Generates `.env.compose` and passes via `--env-file` flag
-  - `deploy/compose/docker-compose.yml` - MODIFIED: Removed invalid top-level `env_file` directive
-  - **Impact**: Single source of truth for docker-compose variables, fixes "variable not set" warnings, explicit and testable
-  - **See also**: `AGENTS.md` Configuration Management section for DRY pattern explanation
+- **DRY/KISS Configuration Refactor - Complete (2025-10-21)**: Consolidated `.env.compose` generation into single shared package following DRY principle. Automatic generation for developers during onboarding.
+  - **New Architecture**: Single source of truth - `pkg/envcompose/compose.go` (95 lines)
+    - `cmd/envcompose-helper/main.go` - CLI wrapper for shell script integration
+    - `scripts/quickstart/prepare.sh` - Calls helper during prepare phase (simplified from 40+ to 30 lines)
+    - `cmd/fluxibri/install_stack.go` - Uses shared package (simplified from 35 lines inline to 8-line call)
+  - **Files Changed**:
+    - `pkg/envcompose/compose.go` - NEW: Shared generation logic
+    - `cmd/envcompose-helper/main.go` - NEW: CLI wrapper
+    - `cmd/fluxibri/install_stack.go` - MODIFIED: Use shared package
+    - `scripts/quickstart/prepare.sh` - MODIFIED: Simplified with helper call
+    - `.gitignore` - MODIFIED: Added `deploy/compose/.env.compose`
+  - **Impact**: 
+    - 75+ lines of duplication eliminated
+    - Automatic .env.compose generation for new developers (no manual setup)
+    - Consistency guaranteed (both paths use identical logic)
+    - Maintainability improved (single location to understand/modify)
+  - **See also**: `AGENTS.md` Configuration Management section, `DRY_REFACTORING_ENVCOMPOSE_COMPLETE.md` for detailed analysis
 
 ### New
 

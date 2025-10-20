@@ -8,10 +8,10 @@ import (
 
 // Config holds the variables needed for docker-compose YAML interpolation
 type Config struct {
-	Registry             string
-	Tag                  string
-	FluxibriBackend      string
-	WarpEmbedEndpoint    string
+	Registry          string
+	Tag               string
+	FluxibriBackend   string
+	WarpEmbedEndpoint string
 }
 
 // Generate creates the deploy/compose/.env.compose file with docker-compose interpolation variables

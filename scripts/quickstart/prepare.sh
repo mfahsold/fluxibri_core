@@ -305,9 +305,20 @@ ensure_env_compose() {
   
   # Use the shared DRY helper: envcompose-helper (wraps pkg/envcompose)
   # This ensures prepare.sh and install_stack.go generate identical .env.compose files
-  local go_run_flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}")
+  local envcompose_helper="./envcompose-helper"
   
-  if ${go_run_flux_cmd[@]} ./cmd/envcompose-helper \
+  # Build envcompose-helper if needed
+  if [[ ! -x "$envcompose_helper" ]]; then
+    local go_bin
+    go_bin="$(qs_go_bin)"
+    # Build just this binary
+    if ! "$go_bin" build -ldflags "-s -w" ./cmd/envcompose-helper; then
+      flux_log_error "Failed to build envcompose-helper"
+      return 1
+    fi
+  fi
+  
+  if "$envcompose_helper" \
     -registry "$registry" \
     -tag "$tag" \
     -backend "$backend" \
