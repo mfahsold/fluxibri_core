@@ -546,16 +546,14 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 
-	// Write env file
-	envFile := filepath.Join("deploy", "compose", ".env.runtime")
-	var b strings.Builder
-	for k, v := range runtimeEnv {
-		if v == "" {
-			continue
-		}
-		fmt.Fprintf(&b, "%s=%s\n", k, v)
+	// Docker Compose reads .env and .env.local from root via docker-compose.yml env_file directive
+	// We don't need a separate .env.runtime file - configuration is consolidated into:
+	// - .env: version-controlled defaults
+	// - .env.local: machine-specific overrides (gitignored)
+	// This eliminates file synchronization issues and keeps DRY principle
+	if verbose {
+		fmt.Fprintf(stdout, "[up] ✅ Configuration ready (%d variables, using .env + .env.local)\n", len(runtimeEnv))
 	}
-	_ = os.WriteFile(envFile, []byte(b.String()), 0o644)
 
 	// Optional: expose retriever host port via an override file
 	override := filepath.Join("deploy", "compose", "docker-compose.override.yml")
@@ -576,7 +574,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		return nil
 	}
 
-	args := []string{"compose", "--env-file", envFile, "-f", compose}
+	// Note: no --env-file needed - docker-compose.yml already specifies .env and .env.local via env_file: directive
+	args := []string{"compose", "-f", compose}
 	if exposeRetriever {
 		args = append(args, "-f", override)
 	}
