@@ -23,7 +23,8 @@ RUN apt-get update && \
       wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz && \
       tar xzf onnxruntime-linux-aarch64-1.22.0.tgz && \
       cp onnxruntime-linux-aarch64-1.22.0/lib/*.so* /usr/local/lib/ && \
-      cp -r onnxruntime-linux-aarch64-1.22.0/include/onnxruntime /usr/local/include/ && \
+      mkdir -p /usr/local/include/onnxruntime && \
+      cp -r onnxruntime-linux-aarch64-1.22.0/include/* /usr/local/include/onnxruntime/ && \
       ldconfig && \
       rm -rf onnxruntime-* /tmp/onnx* && \
       ldconfig; \
