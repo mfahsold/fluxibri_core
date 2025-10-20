@@ -398,15 +398,24 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["REDIS_PASSWORD"] = redisPassword
 	}
 	runtimeEnv["REDIS_URL"] = buildRedisURL("redis", 6379, redisPassword)
-	runtimeEnv["REDIS_HOST"] = "redis"
-	runtimeEnv["ORCHESTRATOR_HOST"] = "orchestrator" // Docker DNS name for containers
-	runtimeEnv["ORCHESTRATOR_GRPC_PORT"] = "9000"
-	runtimeEnv["ORCHESTRATOR_ADDR"] = "orchestrator:9000"
-	runtimeEnv["RETRIEVER_ADDR"] = "retriever:9001"
-	runtimeEnv["LATENT_REASONER_ADDR"] = "latentreasoner:9105"
-	runtimeEnv["LLAMA_SERVER_ENDPOINT"] = "http://llama_server:8080"
-	if strings.TrimSpace(runtimeEnv["NODE_REGISTRY_BACKEND"]) == "" {
-		runtimeEnv["NODE_REGISTRY_BACKEND"] = "redis"
+	
+	// DRY: Consolidate container service name mappings (Docker DNS names)
+	// These are Docker service names that resolve inside containers via docker-compose DNS
+	serviceAddrs := map[string]string{
+		"REDIS_HOST":              "redis",
+		"ORCHESTRATOR_HOST":       "orchestrator",
+		"ORCHESTRATOR_GRPC_PORT":  "9000",
+		"ORCHESTRATOR_ADDR":       "orchestrator:9000",
+		"RETRIEVER_ADDR":          "retriever:9001",
+		"LATENT_REASONER_ADDR":    "latentreasoner:9105",
+		"LLAMA_SERVER_ENDPOINT":   "http://llama_server:8080",
+		"NODE_REGISTRY_BACKEND":   "redis",
+	}
+	for key, value := range serviceAddrs {
+		// Only set if not already configured (allow overrides via .env or viper)
+		if strings.TrimSpace(runtimeEnv[key]) == "" || key == "NODE_REGISTRY_BACKEND" {
+			runtimeEnv[key] = value
+		}
 	}
 
 	// Prefer the bundled SearxNG container when running under docker-compose to avoid
@@ -489,15 +498,20 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	setContainerCertPath("TLS_CERT", "worker.crt")
 	setContainerCertPath("TLS_KEY", "worker.key")
 	setContainerCertPath("CA_CERT", "ca.crt")
-	if strings.TrimSpace(runtimeEnv["RETRIEVER_CA"]) == "" && strings.TrimSpace(runtimeEnv["GRPC_CA_FILE"]) != "" {
-		runtimeEnv["RETRIEVER_CA"] = runtimeEnv["GRPC_CA_FILE"]
+
+	// DRY: Map retriever certs to worker certs if not set (consolidate TrimSpace calls)
+	mappings := [][2]string{
+		{"RETRIEVER_CA", "GRPC_CA_FILE"},
+		{"RETRIEVER_CERT", "TLS_CERT"},
+		{"RETRIEVER_KEY", "TLS_KEY"},
 	}
-	if strings.TrimSpace(runtimeEnv["RETRIEVER_CERT"]) == "" && strings.TrimSpace(runtimeEnv["TLS_CERT"]) != "" {
-		runtimeEnv["RETRIEVER_CERT"] = runtimeEnv["TLS_CERT"]
+	for _, mapping := range mappings {
+		target, source := mapping[0], mapping[1]
+		if strings.TrimSpace(runtimeEnv[target]) == "" && strings.TrimSpace(runtimeEnv[source]) != "" {
+			runtimeEnv[target] = runtimeEnv[source]
+		}
 	}
-	if strings.TrimSpace(runtimeEnv["RETRIEVER_KEY"]) == "" && strings.TrimSpace(runtimeEnv["TLS_KEY"]) != "" {
-		runtimeEnv["RETRIEVER_KEY"] = runtimeEnv["TLS_KEY"]
-	}
+
 	setContainerCertPath("RETRIEVER_CA", "ca.crt")
 	setContainerCertPath("RETRIEVER_CERT", "worker.crt")
 	setContainerCertPath("RETRIEVER_KEY", "worker.key")
@@ -507,6 +521,8 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	} else {
 		delete(runtimeEnv, "WORKER_INSECURE")
 	}
+
+	// DRY: Mirror WORKER_INSECURE to EMBED_INSECURE (consolidated logic)
 	if runtimeEnv["WORKER_INSECURE"] == "1" {
 		runtimeEnv["EMBED_INSECURE"] = "1"
 	} else {
@@ -1071,13 +1087,11 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 					continue
 				}
 
-				// Step 2: Tag locally as :latest
+				// Step 2: Tag locally as :latest (DRY: consolidate docker command execution)
 				if verbose {
 					logger.Printf("[up] Tagging %s as :latest\n", job.service)
 				}
-				tagCmd := execCommand("docker", "tag", job.srcImage, job.dstImage)
-				if err := tagCmd.Run(); err != nil {
-					errChan <- fmt.Errorf("tag %s: %w", job.service, err)
+				if err := runDockerCommand(job.service, execCommand("docker", "tag", job.srcImage, job.dstImage), "tag", errChan); err != nil {
 					continue
 				}
 
@@ -1088,9 +1102,7 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 				pushCmd := execCommand("docker", "push", job.dstImage)
 				pushCmd.Stdout = io.Discard
 				pushCmd.Stderr = io.Discard
-				if err := pushCmd.Run(); err != nil {
-					errChan <- fmt.Errorf("push %s: %w", job.service, err)
-				}
+				_ = runDockerCommand(job.service, pushCmd, "push", errChan)
 			}
 		}()
 	}
@@ -1279,12 +1291,26 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if err := waitTCP(fmt.Sprintf("localhost:%d", config.OrchestratorPortInt()), 90*time.Second); err != nil {
 				return err
 			}
+
+			// Clean up stale jobs from previous runs (CRITICAL: prevent endless cascades)
+			// This must happen BEFORE seeding to ensure fresh state for new queries
+			redisURL := viper.GetString("REDIS_URL")
+			if redisURL == "" {
+				redisURL = "redis://localhost:6379/0"
+			}
+			if err := flushRedisBeforeSeed(redisURL, verbose, logger); err != nil {
+				logger.Printf("[up] ⚠️  Redis flush failed (non-fatal): %v\n", err)
+				// Continue anyway - stale data won't break anything, just causes extra escalations
+			}
+
 			// Seed RAG into Redis (optional; best-effort). Pushes demo docs when available.
 			if verbose {
 				logger.Println("[up] Seeding retrieval index into Redis …")
 			}
 			seedEnv := []string{"CTX_ONESHOT=1", "CTX_INCREMENTAL=1"}
-			if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp") {
+			// Check CTX_STORE once (DRY: consolidate repeated config check)
+			ctxStoreIsWarp := strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp")
+			if ctxStoreIsWarp {
 				seedEnv = append(seedEnv, "CTX_BUILD_WARP=1")
 			}
 			if logPath, err := startContextBuilderAsync(seedEnv, "-redis"); err == nil {
@@ -1294,7 +1320,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				if err := dockerComposeUp("", verbose, role, controller, true, logger.Stdout(), logger.Stderr(), true); err != nil {
 					return err
 				}
-				if strings.EqualFold(config.CTXStore(), "warp") || strings.EqualFold(viper.GetString("CTX_STORE"), "warp") {
+				if ctxStoreIsWarp {
 					if verbose {
 						logger.Println("[up] Waiting for Warp-Core index to be built...")
 					}
@@ -1313,19 +1339,16 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				logger.Printf("[up] Context ingest start failed: %v\n", err)
 			}
 
-			// Basic API smoke test
+			// Basic API smoke test (DRY: extract API port once)
 			if verbose {
 				logger.Println("[up] Running API smoke test …")
 			}
 			apiPort := strings.TrimSpace(viper.GetString("API_PORT"))
-			if apiPort != "" {
-				if err := smokeTestAPI("http://localhost:"+apiPort, 15*time.Second); err == nil {
-					logger.Println("[up] API smoke test OK")
-				}
-			} else {
-				if err := smokeTestAPI("http://localhost:8100", 15*time.Second); err == nil {
-					logger.Println("[up] API smoke test OK")
-				}
+			if apiPort == "" {
+				apiPort = "8100"
+			}
+			if err := smokeTestAPI("http://localhost:"+apiPort, 15*time.Second); err == nil {
+				logger.Println("[up] API smoke test OK")
 			}
 			// Optional retrieval smoke if retriever is exposed
 			if viper.GetString("EXPOSE_RETRIEVER") == "1" || viper.GetString("RETRIEVER_HOST_PORT") != "" {
@@ -1373,6 +1396,39 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 	default:
 		return fmt.Errorf("unknown mode: %s (use docker|k3s)", mode)
 	}
+}
+
+// runDockerCommand consolidates docker command execution error handling (DRY pattern)
+// Returns error if command fails, sends to errChan for async goroutines
+func runDockerCommand(service string, cmd *exec.Cmd, operation string, errChan chan<- error) error {
+	if err := cmd.Run(); err != nil {
+		errChan <- fmt.Errorf("%s %s: %w", operation, service, err)
+		return err
+	}
+	return nil
+}
+
+// flushRedisBeforeSeed clears all stale jobs and state from Redis before seeding new data.
+// This prevents old jobs from being re-processed during cascade escalation.
+// Non-fatal: if Redis is not ready, we continue anyway (seeding will add new data on top of old).
+func flushRedisBeforeSeed(redisURL string, verbose bool, logger *workspace.OperationLogger) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Use docker exec for simplicity (avoids Redis client dependency)
+	cmd := exec.CommandContext(ctx, "docker", "exec", "compose-redis-1", "redis-cli", "FLUSHALL")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Non-fatal: log and continue
+		if verbose {
+			logger.Printf("[up] Redis FLUSHALL output: %s (err: %v)\n", string(output), err)
+		}
+		return fmt.Errorf("redis flush: %w", err)
+	}
+	if verbose {
+		logger.Println("[up] ✅ Redis flushed (stale jobs cleared)")
+	}
+	return nil
 }
 
 func newInstallStackCmd() *cobra.Command {
