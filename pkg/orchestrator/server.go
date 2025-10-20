@@ -658,13 +658,63 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		maxTokens = queryType.GetMaxTokens()
 	}
 
+	// Phase 1.5: Adjust MaxTokens based on query complexity keywords
+	// (e.g., "explain" → 2x, "comprehensive" → 4x, "briefly" → 0.5x)
+	baseMaxTokens := maxTokens
+	maxTokens = AdjustMaxTokensForComplexity(rawQuery, maxTokens)
+
+	// Phase 1.6: Handle client-specified MaxTokens and Mode overrides
+	clientMaxTokens := int(req.GetMaxTokens())
+	clientMode := strings.ToLower(strings.TrimSpace(req.GetMode()))
+	
+	if clientMaxTokens > 0 {
+		// Explicit MaxTokens override from --max-tokens flag
+		maxTokens = clientMaxTokens
+		logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] MaxTokens overridden by client",
+			"auto_tokens", baseMaxTokens,
+			"client_override", clientMaxTokens,
+		)
+	} else if clientMode != "" && clientMode != "auto" {
+		// Mode-based presets (--mode fast|comprehensive|expert)
+		switch clientMode {
+		case "fast":
+			maxTokens = 150 // Brief, concise answers
+			samplingParams.Temperature = 0.2
+			logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Fast mode selected",
+				"max_tokens", maxTokens,
+			)
+		case "comprehensive":
+			maxTokens = 1024 // Detailed explanations
+			samplingParams.Temperature = 0.5
+			logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Comprehensive mode selected",
+				"max_tokens", maxTokens,
+			)
+		case "expert":
+			maxTokens = 2048 // In-depth analysis
+			samplingParams.Temperature = 0.6
+			// TODO: Enable web research and CoT steering for expert mode
+			logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Expert mode selected",
+				"max_tokens", maxTokens,
+				"note", "web_research and CoT steering coming soon",
+			)
+		default:
+			logging.Logger.Sugar().Warnw("[QUERY_CLASSIFICATION] Unknown mode, using auto",
+				"requested_mode", clientMode,
+				"fallback_tokens", maxTokens,
+			)
+		}
+	}
+
 	logging.Logger.Sugar().Infow("[QUERY_CLASSIFICATION] Query classified",
 		"session_id", sessionID,
 		"elapsed_ms", time.Since(phase1Start).Milliseconds(),
 		"query", rawQuery,
 		"query_type", queryType.String(),
 		"temperature", samplingParams.Temperature,
-		"max_tokens", maxTokens,
+		"base_max_tokens", baseMaxTokens,
+		"adjusted_max_tokens", maxTokens,
+		"client_max_tokens", clientMaxTokens,
+		"client_mode", clientMode,
 		"min_p", samplingParams.MinP,
 	)
 

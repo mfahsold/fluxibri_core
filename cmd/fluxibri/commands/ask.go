@@ -84,6 +84,8 @@ func NewAskCommand() *cobra.Command {
 	var askNewSession bool  // NEW: Force new session (ignore last_session)
 	var askVerbose bool     // NEW: Show debug output
 	var askInteractive bool // NEW: Interactive conversation mode
+	var askMaxTokens int    // NEW: Override MaxTokens (explicit token limit)
+	var askMode string      // NEW: Mode selection (auto/fast/comprehensive/expert)
 
 	askCmd := &cobra.Command{
 		Use:   "ask",
@@ -258,6 +260,12 @@ Examples:
 			if askTopK > 0 {
 				req.TopK = int32(askTopK)
 			}
+			if askMaxTokens > 0 {
+				req.MaxTokens = int32(askMaxTokens)
+			}
+			if askMode != "" && askMode != "auto" {
+				req.Mode = askMode
+			}
 			if askShowHistory && sessionID != "" {
 				if err := PrintChatHistory(os.Stdout, sessionID); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return err
@@ -357,45 +365,21 @@ Examples:
 				answer = processInlineCitations(answer, docIDMap)
 			}
 
-			// DECISION: Show streamed output (if available), otherwise print gRPC answer
+			// DRY/KISS: The orchestrator's gRPC response is the SINGLE source of truth.
+			// The live token stream (via Redis pub/sub) is purely for UX during generation.
 			//
-			// PROBLEM: Users report answer truncation when streaming is enabled.
-			// The gRPC response answer (resp.GetAnswerText()) may be incomplete/truncated.
+			// Why we can't use streamed text:
+			// - Multi-tier cascade streams ALL attempts (micro + small + big)
+			// - Orchestrator only returns the FINAL accepted answer
+			// - Stream may be incomplete/interrupted/buffered differently
+			// - Stream accumulates across tiers (319 chars) but answer is final tier only (155 chars)
 			//
-			// ROOT CAUSE: In multi-tier cascade, streaming shows ALL tier attempts
-			// (micro → small → big), but orchestrator returns only FINAL accepted answer.
-			// When cascading, streamed text accumulates across tiers but gRPC answer
-			// only contains the accepted tier's output.
-			//
-			// SOLUTION: Tokens are already printed live via fmt.Print(payload) in
-			// startTokenStream() function. Don't print answer again - just ensure
-			// proper newline after streaming completes.
-			//
-			// Edge cases:
-			// 1. Streaming disabled/unavailable → print gRPC answer
-			// 2. Streaming complete → just add newline (answer already visible)
-			// 3. Streaming partial → use whatever was streamed (best effort)
-
-			if streamedText != "" {
-				// Streaming happened - answer was already printed live.
-				// Just ensure proper newline termination.
-				if !strings.HasSuffix(streamedText, "\n") {
-					fmt.Println() // Add final newline
-				}
-				if askVerbose {
-					fmt.Fprintf(os.Stderr, "[ask] ✓ Streamed answer displayed (%d chars)\n", len(streamedText))
-					if len(answer) > 0 && len(answer) != len(strings.TrimSpace(streamedText)) {
-						fmt.Fprintf(os.Stderr, "[ask] ⚠️ gRPC answer differs: streamed=%d bytes, gRPC=%d bytes\n",
-							len(streamedText), len(answer))
-					}
-				}
-			} else {
-				// No streaming occurred - print the answer from gRPC response
-				fmt.Println(answer)
-				if askVerbose {
-					fmt.Fprintf(os.Stderr, "[ask] Printed answer from gRPC response (%d chars, no stream)\n", len(answer))
-				}
+			// Pattern: Always print the full answer from orchestrator, stream is just live preview.
+			if streamedText != "" && !strings.HasSuffix(streamedText, "\n") {
+				// If we streamed tokens, ensure there's a newline before final output
+				fmt.Println()
 			}
+			fmt.Println(answer)
 
 			if askShowDocs {
 				for idx, doc := range resp.GetRetrievedDocs() {
@@ -477,6 +461,10 @@ Examples:
 	askCmd.Flags().BoolVar(&askNewSession, "new-session", false, "force new session (ignore last_session)")
 	askCmd.Flags().BoolVar(&askVerbose, "verbose", false, "show debug output (connection, timing, metrics)")
 	askCmd.Flags().BoolVarP(&askInteractive, "interactive", "i", false, "interactive conversation mode (coming soon)")
+
+	// NEW FLAGS for intelligent UX and token control
+	askCmd.Flags().IntVar(&askMaxTokens, "max-tokens", 0, "explicit MaxTokens override (0=auto, 50-4096 range)")
+	askCmd.Flags().StringVar(&askMode, "mode", "auto", "response mode: auto (smart default) | fast (50-150 tokens) | comprehensive (512-1024) | expert (2048+)")
 
 	return askCmd
 }

@@ -9,6 +9,8 @@ message QueryRequest {
   string session_id = 1;   // user session ID for memory purposes
   string query_text = 2;   // user question
   int32 top_k = 3;         // number of context documents requested
+  int32 max_tokens = 4;    // maximum tokens in response (0=auto, 50-4096 range)
+  string mode = 5;         // response mode: auto|fast|comprehensive|expert
 }
 
 // Response from the orchestrator to the client

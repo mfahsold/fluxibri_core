@@ -138,6 +138,10 @@ func (qt QueryType) GetOptimalTemperature() float32 {
 //   - 150 tokens ≈ 112 words (2-3 sentences)
 //   - 512 tokens ≈ 384 words (full explanation)
 //   - 1024 tokens ≈ 768 words (detailed narrative)
+//   - 2048 tokens ≈ 1536 words (comprehensive analysis)
+//
+// IMPORTANT: These are BASE values. ClassifyQuery() may adjust upward based on
+// query keywords ('explain', 'comprehensive', 'detailed' → +2x-4x multiplier).
 func (qt QueryType) GetMaxTokens() int {
 	switch qt {
 	case QueryTypeMath:
@@ -147,14 +151,116 @@ func (qt QueryType) GetMaxTokens() int {
 	case QueryTypeFactual:
 		return 50 // 1-2 sentences
 	case QueryTypeDefinition:
-		return 150 // 2-3 sentences
+		return 512 // 2-4 paragraphs (was 150, increased for comprehensive answers)
 	case QueryTypeReasoning:
-		return 512 // Full step-by-step explanation
+		return 768 // Full step-by-step explanation (was 512, increased for multi-step)
 	case QueryTypeCreative:
 		return 1024 // Detailed narrative
 	default:
-		return 256 // Reasonable default
+		return 384 // Reasonable default (was 256, increased)
 	}
+}
+
+// AdjustMaxTokensForComplexity analyzes query keywords and adjusts the base MaxTokens.
+//
+// Query Complexity Indicators:
+//   - Comprehensive/Detailed/Thorough → 4x multiplier (e.g., 512 → 2048)
+//   - Explain/Elaborate/Describe → 2x multiplier (e.g., 512 → 1024)
+//   - Brief/Quick/Summarize → 0.5x multiplier (e.g., 512 → 256)
+//
+// Caps:
+//   - Minimum: 50 tokens (ensure basic answer)
+//   - Maximum: 4096 tokens (context window limits)
+//
+// Example Usage:
+//   baseTokens := QueryTypeDefinition.GetMaxTokens() // 512
+//   adjustedTokens := AdjustMaxTokensForComplexity("explain quantum physics in detail", baseTokens)
+//   // Returns: 1024 (explain → 2x, detail → 2x, total 4x capped at 2048)
+func AdjustMaxTokensForComplexity(query string, baseMaxTokens int) int {
+	queryLower := strings.ToLower(query)
+	multiplier := 1.0
+
+	// Comprehensive/detailed keywords → 4x multiplier
+	comprehensiveKeywords := []string{
+		"comprehensive", "detailed", "thorough", "in-depth", "complete",
+		"extensive", "exhaustive", "full", "elaborate on",
+	}
+	for _, keyword := range comprehensiveKeywords {
+		if strings.Contains(queryLower, keyword) {
+			if multiplier < 4.0 {
+				multiplier = 4.0
+			}
+			logging.Logger.Sugar().Debugw("Comprehensive query detected, MaxTokens 4x",
+				"query", query,
+				"keyword", keyword,
+				"base_tokens", baseMaxTokens,
+				"multiplier", multiplier,
+			)
+			break
+		}
+	}
+
+	// Explanation keywords → 2x multiplier (if not already 4x)
+	if multiplier < 4.0 {
+		explainKeywords := []string{
+			"explain", "describe", "elaborate", "discuss", "analyze",
+			"tell me about", "what does", "how does", "walk me through",
+		}
+		for _, keyword := range explainKeywords {
+			if strings.Contains(queryLower, keyword) {
+				if multiplier < 2.0 {
+					multiplier = 2.0
+				}
+				logging.Logger.Sugar().Debugw("Explanation query detected, MaxTokens 2x",
+					"query", query,
+					"keyword", keyword,
+					"base_tokens", baseMaxTokens,
+					"multiplier", multiplier,
+				)
+				break
+			}
+		}
+	}
+
+	// Brief/concise keywords → 0.5x multiplier
+	briefKeywords := []string{
+		"brief", "briefly", "quick", "quickly", "short", "concise",
+		"summarize", "summary", "tldr", "in short", "one sentence",
+	}
+	for _, keyword := range briefKeywords {
+		if strings.Contains(queryLower, keyword) {
+			multiplier = 0.5
+			logging.Logger.Sugar().Debugw("Brief query detected, MaxTokens 0.5x",
+				"query", query,
+				"keyword", keyword,
+				"base_tokens", baseMaxTokens,
+				"multiplier", multiplier,
+			)
+			break
+		}
+	}
+
+	// Apply multiplier and cap
+	adjusted := int(float64(baseMaxTokens) * multiplier)
+	
+	// Clamp to [50, 4096]
+	if adjusted < 50 {
+		adjusted = 50
+	}
+	if adjusted > 4096 {
+		adjusted = 4096
+	}
+
+	if adjusted != baseMaxTokens {
+		logging.Logger.Sugar().Infow("MaxTokens adjusted for query complexity",
+			"query", query,
+			"base_tokens", baseMaxTokens,
+			"adjusted_tokens", adjusted,
+			"multiplier", multiplier,
+		)
+	}
+
+	return adjusted
 }
 
 // SamplingParams contains advanced sampling parameters for fine-grained control.

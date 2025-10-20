@@ -27,9 +27,11 @@ const (
 // Request from the client to the orchestrator
 type QueryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // user session ID for memory purposes
-	QueryText     string                 `protobuf:"bytes,2,opt,name=query_text,json=queryText,proto3" json:"query_text,omitempty"` // user question
-	TopK          int32                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`               // number of context documents requested
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`  // user session ID for memory purposes
+	QueryText     string                 `protobuf:"bytes,2,opt,name=query_text,json=queryText,proto3" json:"query_text,omitempty"`  // user question
+	TopK          int32                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`                // number of context documents requested
+	MaxTokens     int32                  `protobuf:"varint,4,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"` // maximum tokens in response (0=auto, 50-4096 range)
+	Mode          string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`                             // response mode: auto|fast|comprehensive|expert
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -83,6 +85,20 @@ func (x *QueryRequest) GetTopK() int32 {
 		return x.TopK
 	}
 	return 0
+}
+
+func (x *QueryRequest) GetMaxTokens() int32 {
+	if x != nil {
+		return x.MaxTokens
+	}
+	return 0
+}
+
+func (x *QueryRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
 }
 
 // Response from the orchestrator to the client
@@ -2078,13 +2094,16 @@ var File_proto_fluxibri_orchestrator_grpc_api_proto protoreflect.FileDescriptor
 
 const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\n" +
-	"*proto/fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"a\n" +
+	"*proto/fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"\x94\x01\n" +
 	"\fQueryRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"query_text\x18\x02 \x01(\tR\tqueryText\x12\x13\n" +
-	"\x05top_k\x18\x03 \x01(\x05R\x04topK\"\x94\x02\n" +
+	"\x05top_k\x18\x03 \x01(\x05R\x04topK\x12\x1d\n" +
+	"\n" +
+	"max_tokens\x18\x04 \x01(\x05R\tmaxTokens\x12\x12\n" +
+	"\x04mode\x18\x05 \x01(\tR\x04mode\"\x94\x02\n" +
 	"\rQueryResponse\x12\x1f\n" +
 	"\vanswer_text\x18\x01 \x01(\tR\n" +
 	"answerText\x12F\n" +
