@@ -1,0 +1,202 @@
+nohup: ignoring input
+ℹ️  Arch profile: host=amd64 platforms=linux/amd64 lto=1
+ℹ️  Logging transcript to logs/quickstart_20251020-141607.log
+ℹ️  🔧 Auto-building missing llama.cpp libraries...
+▶ using llama.cpp at submodule commit (HEAD)
+ℹ️  Enabling LTO via '-flto=4'
+▶ Vulkan detected (vulkaninfo found)
+▶ Enabling Vulkan GPU acceleration
+ℹ️  OpenCL disabled on x86_64 (Vulkan is preferred for Intel/AMD GPUs)
+▶ Building libllama.a
+▶ Configuring CMake for amd64 ...
+Re-run cmake no build system arguments
+-- The C compiler identification is GNU 13.0
+-- The CXX compiler identification is GNU 13.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/x86_64-linux-gnu-gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/x86_64-linux-gnu-g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMAKE_BUILD_TYPE=Release
+-- Found Git: /usr/bin/git (found version "2.43.0") 
+-- The ASM compiler identification is GNU
+-- Found assembler: /usr/bin/x86_64-linux-gnu-gcc
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+CMake Warning at ggml/src/CMakeLists.txt:64 (message):
+  IPO is not supported: Change Dir:
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+
+
+  Run Build Command(s): /usr/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f
+  Makefile
+
+  /usr/bin/cmake
+  -S/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src
+  -B/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  --check-build-system CMakeFiles/Makefile.cmake 0
+
+  /usr/bin/cmake -E cmake_progress_start
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin//CMakeFiles/progress.marks
+
+
+  /usr/bin/gmake -f CMakeFiles/Makefile2 all
+
+  gmake[1]: Entering directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  /usr/bin/gmake -f CMakeFiles/foo.dir/build.make CMakeFiles/foo.dir/depend
+
+  gmake[2]: Entering directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  cd
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  && /usr/bin/cmake -E cmake_depends "Unix Makefiles"
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/foo.dir/DependInfo.cmake
+
+
+  gmake[2]: Leaving directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  /usr/bin/gmake -f CMakeFiles/foo.dir/build.make CMakeFiles/foo.dir/build
+
+  gmake[2]: Entering directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  [ 25%] Building CXX object CMakeFiles/foo.dir/foo.cpp.o
+
+  /usr/bin/x86_64-linux-gnu-g++ -flto=auto -fno-fat-lto-objects -o
+  CMakeFiles/foo.dir/foo.cpp.o -c
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src/foo.cpp
+
+
+  [ 50%] Linking CXX static library libfoo.a
+
+  /usr/bin/cmake -P CMakeFiles/foo.dir/cmake_clean_target.cmake
+
+  /usr/bin/cmake -E cmake_link_script CMakeFiles/foo.dir/link.txt --verbose=1
+
+  "/usr/bin/x86_64-linux-gnu-gcc-ar-13" cr libfoo.a
+  CMakeFiles/foo.dir/foo.cpp.o
+
+  "/usr/bin/x86_64-linux-gnu-gcc-ranlib-13" libfoo.a
+
+  gmake[2]: Leaving directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  [ 50%] Built target foo
+
+  /usr/bin/gmake -f CMakeFiles/boo.dir/build.make CMakeFiles/boo.dir/depend
+
+  gmake[2]: Entering directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  cd
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  && /usr/bin/cmake -E cmake_depends "Unix Makefiles"
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/boo.dir/DependInfo.cmake
+
+
+  Dependee
+  "/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/boo.dir/DependInfo.cmake"
+  is newer than depender
+  "/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/boo.dir/depend.internal".
+
+
+  Dependee
+  "/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/CMakeDirectoryInformation.cmake"
+  is newer than depender
+  "/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin/CMakeFiles/boo.dir/depend.internal".
+
+
+  Scanning dependencies of target boo
+
+  gmake[2]: Leaving directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  /usr/bin/gmake -f CMakeFiles/boo.dir/build.make CMakeFiles/boo.dir/build
+
+  gmake[2]: Entering directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  [ 75%] Building CXX object CMakeFiles/boo.dir/main.cpp.o
+
+  /usr/bin/x86_64-linux-gnu-g++ -flto=auto -fno-fat-lto-objects -o
+  CMakeFiles/boo.dir/main.cpp.o -c
+  /home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/src/main.cpp
+
+
+  gmake[2]: *** No rule to make target 'libfoo.a', needed by 'boo'.  Stop.
+
+  gmake[2]: Leaving directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  gmake[1]: *** [CMakeFiles/Makefile2:114: CMakeFiles/boo.dir/all] Error 2
+
+  gmake[1]: Leaving directory
+  '/home/codeai/fluxibri_core/third_party/llama.cpp/build/amd64/ggml/src/CMakeFiles/_CMakeLTOTest-CXX/bin'
+
+
+  gmake: *** [Makefile:94: all] Error 2
+
+
+
+
+
+-- CMAKE_SYSTEM_PROCESSOR: x86_64
+-- GGML_SYSTEM_ARCH: x86
+-- Including CPU backend
+-- Found OpenMP_C: -fopenmp (found version "4.5") 
+-- Found OpenMP_CXX: -fopenmp (found version "4.5") 
+-- Found OpenMP: TRUE (found version "4.5")  
+-- x86 detected
+-- Adding CPU backend variant ggml-cpu: -march=native 
+-- Found Vulkan: /usr/lib/x86_64-linux-gnu/libvulkan.so (found version "1.3.275") found components: glslc glslangValidator 
+-- Vulkan found
+-- GL_KHR_cooperative_matrix supported by glslc
+-- GL_NV_cooperative_matrix2 not supported by glslc
+-- GL_EXT_integer_dot_product not supported by glslc
+-- GL_EXT_bfloat16 not supported by glslc
+-- Including Vulkan backend
+-- ggml version: 0.9.4
+-- ggml commit:  3d4e86bb
+-- Found CURL: /usr/lib/x86_64-linux-gnu/libcurl.so (found version "8.5.0")  
+CMake Error at /usr/share/cmake-3.28/Modules/CMakePackageConfigHelpers.cmake:344 (configure_file):
+  No such file or directory
+Call Stack (most recent call first):
+  CMakeLists.txt:240 (configure_package_config_file)
+
+
+-- Configuring incomplete, errors occurred!
+❌ Failed to auto-build llama.cpp libraries
+❌ Cannot proceed without llama.cpp libraries
+ℹ️  You may need to run: ./scripts/quickstart.sh --force-build --prebuild-all
+❌ ./scripts/bootstrap/quickstart.sh:859: return 1
+❌ Quickstart failed during initialization (log: logs/quickstart_20251020-141607.log)

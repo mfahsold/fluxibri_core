@@ -1,0 +1,29 @@
+ℹ️  Arch profile: host=amd64 platforms=linux/amd64 lto=1
+ℹ️  Logging transcript to logs/quickstart_20251020-141116.log
+ℹ️  Starting phi-mini stub on http://127.0.0.1:34241 (log: /home/codeai/fluxibri_core/logs/phi_mini_stub_20251020-141119.log)
+ℹ️  Using phi-mini stub at http://127.0.0.1:34241
+ℹ️  Hugging Face token accepted for mfahsold.
+ℹ️  🔐 Requesting sudo access for system package installation (cached for 5 min)...
+ℹ️  ✅ Sudo access granted
+ℹ️  apt prerequisites already satisfied
+ℹ️  Selected quickstart phases: prepare build preflight
+ℹ️  ▶ Prepare environment
+ℹ️  🔍 Running preflight checks...
+✅ ✅ Preflight checks passed
+⚠️  ⚠️  Uncommitted changes detected in working directory
+⚠️      Code changes won't be reflected in Docker images with TAG=f5753a50
+⚠️      Images will contain code from commit f5753a50, not current working directory
+❌ ❌ Cannot proceed with uncommitted changes in development mode
+❌ 
+ℹ️  📋 Solutions:
+ℹ️    1. Commit changes:     git add -A && git commit -m 'WIP: description'
+ℹ️    2. Stash changes:      git stash
+ℹ️    3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running
+❌ 
+ℹ️  💡 Why this matters:
+ℹ️     Docker images are tagged with git commit hash (f5753a50)
+ℹ️     If you have uncommitted changes, the images won't contain your new code
+ℹ️     This leads to confusing bugs where your changes don't appear in running containers
+❌ ./scripts/bootstrap/quickstart.sh:1031: "$qs_dir/prepare.sh" "${args[@]}"
+❌ Quickstart failed in prepare phase (log: logs/quickstart_20251020-141116.log)
+ℹ️  Try: ./fluxibri install --yes; then re-run scripts/quickstart.sh
