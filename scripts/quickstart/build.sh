@@ -7,6 +7,8 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/common.sh"
 # shellcheck disable=SC1091
 source "$script_dir/viper_bridge.sh"
+# shellcheck disable=SC1091
+source "$script_dir/../lib/build_helpers.sh"
 
 qs_buildkit_config_file=""
 
@@ -582,11 +584,21 @@ if (( build_stack )); then
   platforms="${QUICKSTART_STACK_PLATFORMS:-linux/${arch}}"
   
   if [[ "$stack_no_cache" != "--skip" ]]; then
+    # Build stack images with automatic retry and recovery
+    local build_command
+    
     if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
-      flux_run_step "Building stack images" "$cli_bin" install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
+      build_command="$cli_bin install stack --mode docker --build --compose=false --push=false --platform $platforms -v"
     else
-      flux_run_step "Building stack images" "$go_bin" run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform "$platforms" -v
+      build_command="$go_bin run ./cmd/fluxibri install stack --mode docker --build --compose=false --push=false --platform $platforms -v"
     fi
+    
+    build_retry "$build_command" \
+      --max-attempts 2 \
+      --initial-delay 5 \
+      --backoff-multiplier 2 \
+      --pre-check true \
+      --auto-recover true || return 1
   else
     # Ensure .env.runtime stays in sync even when images are up to date
     if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
