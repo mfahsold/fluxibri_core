@@ -79,8 +79,8 @@ func (s *Server) executeWorkerCascade(
 	currentTier := complexity.WorkerTier()
 	confidenceThreshold := complexity.ConfidenceThreshold()
 
-	// CRITICAL DEBUG: Log initial tier selection
-	logging.Logger.Sugar().Infow("🔍 [CASCADE_INIT] Initial tier selection",
+	// CRITICAL DEBUG: Log initial tier selection (WARN level for visibility)
+	logging.Logger.Sugar().Warnw("🔍 [CASCADE_INIT] Initial tier selection",
 		"job_id", jobID,
 		"complexity", complexity.String(),
 		"complexity_value", int(complexity),
@@ -90,7 +90,7 @@ func (s *Server) executeWorkerCascade(
 	)
 
 	if hints != nil {
-		logging.Logger.Sugar().Infow("🔍 [CASCADE_HINTS] Cascade hints detected",
+		logging.Logger.Sugar().Warnw("🔍 [CASCADE_HINTS] Cascade hints detected",
 			"job_id", jobID,
 			"initial_tier_override", hints.InitialTier,
 			"confidence_delta", hints.ConfidenceDelta,
@@ -842,7 +842,7 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 		// Check if confidence meets threshold
 		if confidence >= confidenceThreshold || currentTier == "big" {
 			totalLatency := time.Since(startTime)
-			logging.Logger.Sugar().Infow("🏁 [CASCADE_COMPLETE_SUCCESS] Worker cascade completed successfully",
+			logging.Logger.Sugar().Warnw("🏁 [CASCADE_COMPLETE_SUCCESS] Worker cascade completed successfully",
 				"job_id", jobID,
 				"final_tier", currentTier,
 				"attempts", attempts,
@@ -895,7 +895,7 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			currentTier, confidence, confidenceThreshold, confidenceThreshold-confidence,
 			len(result.Output), rejectionFactors, queryType, nextTier)
 
-		logging.Logger.Sugar().Infow("⚠️ [CASCADE_REJECTION] Low confidence, escalating to next tier",
+		logging.Logger.Sugar().Warnw("⚠️ [CASCADE_REJECTION] Low confidence, escalating to next tier",
 			"current_tier", currentTier,
 			"next_tier", nextTier,
 			"confidence", confidence,
