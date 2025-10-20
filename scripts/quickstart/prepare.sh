@@ -222,20 +222,32 @@ ensure_docker_tag() {
     fi
   fi
   
-  # CRITICAL: Export TAG but DO NOT write to .env.local
-  # Per AGENTS.md: TAG must auto-derive from git, hardcoding in .env.local breaks workflow
-  # When .env.local contains TAG, it overrides git hash detection causing stale image usage
-  # Solution: Only export TAG as environment variable, let docker-compose.yml use ${TAG}
+  # CRITICAL: Expand TAG=auto in .env to actual git hash
+  # Per AGENTS.md: TAG auto-derives from git for reproducibility
+  # Docker Compose reads .env by default, so we expand TAG=auto there (not .env.local)
+  # This is DRY: single source (.env) that both Docker Compose and scripts read
   
-  # Clean up any hardcoded TAG in .env.local (migration safety)
+  # Clean up any hardcoded TAG in .env.local (migration safety from old approach)
   if grep -q '^TAG=' .env.local 2>/dev/null; then
-    flux_log_warn "Removing hardcoded TAG from .env.local (per AGENTS.md workflow rules)"
+    flux_log_warn "Removing hardcoded TAG from .env.local (TAG now managed in .env)"
     sed -i.bak '/^TAG=/d' .env.local || true
     rm -f .env.local.bak 2>/dev/null || true
   fi
   
+  # Expand TAG=auto in .env to actual git hash (DRY approach)
+  if grep -q '^TAG=auto' .env 2>/dev/null; then
+    # Use in-place sed with backup for safety
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+      sed -i.bak "s/^TAG=auto$/TAG=${current_tag}/" .env
+    else
+      sed -i.bak "s/^TAG=auto$/TAG=${current_tag}/" .env
+    fi
+    rm -f .env.bak 2>/dev/null || true
+    flux_log_info "Expanded TAG=auto in .env to git commit: $current_tag"
+  fi
+  
   export TAG="$current_tag"
-  flux_log_info "Docker TAG set to git commit: $current_tag (exported, Go code will persist to .env.runtime)"
+  flux_log_info "Docker TAG set to git commit: $current_tag"
 }
 
 # Ensure REGISTRY is set for local development
