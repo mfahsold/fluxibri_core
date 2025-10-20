@@ -130,19 +130,13 @@ qs_prepopulate_local_registry() {
   )
   
   local failed=0
+  local pulled=0
   for img in "${base_images[@]}"; do
-    # Check if already in local registry
+    # Mirror path: store exactly as Docker Hub serves it
+    # BuildKit expects docker.io/library/python -> localhost:5000/library/python
+    # BUT the mirror config rewrites docker.io -> localhost:5000
+    # So we need to preserve the full docker.io path structure
     local target="${registry}/${img}"
-    # For docker/dockerfile, keep the same path
-    # For library images (python, golang), use library/ prefix
-    case "$img" in
-      docker/*)
-        target="${registry}/${img}"
-        ;;
-      *)
-        target="${registry}/library/${img}"
-        ;;
-    esac
     
     # Quick check: does the image exist in registry already?
     if docker manifest inspect "${target}" >/dev/null 2>&1; then
@@ -150,12 +144,36 @@ qs_prepopulate_local_registry() {
       continue
     fi
     
-    # Try to pull from Docker Hub (may fail if Hub is down)
-    flux_log_info "  ↓ Pulling ${img}..."
-    if ! docker pull "${img}" 2>/dev/null; then
-      flux_log_warn "  ✗ Failed to pull ${img} from Docker Hub (may be offline)"
-      failed=1
-      continue
+    # Strategy: Use local cache first, pull from Hub as fallback
+    local need_pull=false
+    if docker image inspect "${img}" >/dev/null 2>&1; then
+      flux_log_info "  ✓ ${img} found in local Docker cache"
+    else
+      need_pull=true
+      flux_log_info "  ↓ Pulling ${img} from Docker Hub..."
+      
+      # Try pull with retries (Docker Hub may be degraded)
+      local max_attempts=3
+      local attempt=1
+      while (( attempt <= max_attempts )); do
+        if timeout 60 docker pull "${img}" >/dev/null 2>&1; then
+          flux_log_info "    ✓ Pull succeeded (attempt ${attempt}/${max_attempts})"
+          ((pulled++))
+          break
+        else
+          if (( attempt < max_attempts )); then
+            local wait_time=$((attempt * 2))
+            flux_log_warn "    ⏳ Attempt ${attempt}/${max_attempts} failed, retrying in ${wait_time}s..."
+            sleep "$wait_time"
+          else
+            flux_log_warn "  ✗ Failed to pull ${img} after ${max_attempts} attempts (Docker Hub may be experiencing issues)"
+            flux_log_warn "    Check https://www.dockerstatus.com/ for service status"
+            failed=1
+            continue 2  # Skip to next image
+          fi
+        fi
+        ((attempt++))
+      done
     fi
     
     # Tag for local registry
@@ -174,20 +192,32 @@ qs_prepopulate_local_registry() {
   
   if (( failed )); then
     flux_log_warn "Some base images failed to populate; builds may fail if Docker Hub is unreachable"
+    flux_log_warn "You can manually prepopulate with: docker pull <image> && docker tag <image> ${registry}/<image> && docker push ${registry}/<image>"
     return 1
   fi
   
-  flux_log_info "✅ Local registry prepopulation complete"
+  if (( pulled > 0 )); then
+    flux_log_info "✅ Successfully pulled ${pulled} image(s) from Docker Hub"
+  fi
+  flux_log_info "✅ Local registry prepopulation complete (all ${#base_images[@]} base images available)"
   return 0
 }
 
-# Setup registry mirror EARLY (before any Go commands that might call builder.Setup)
-qs_setup_buildkit_registry_mirror
+# SIMPLIFIED APPROACH: No registry mirroring/prepopulation needed for local development
+# - Docker will cache base images (golang:1.25, python:3.13-slim) automatically
+# - Local registry (localhost:5000) is ONLY for storing built Fluxibri images
+# - BuildKit pulls base images from Docker Hub as needed (or uses Docker's cache)
+#
+# Advanced users can enable registry mirroring by setting DOCKERHUB_MIRROR env var
+# (useful for air-gapped environments or when Docker Hub is slow/down)
 
-# Prepopulate local registry if using mirror
-if [[ -n "${BUILDKITD_CONFIG:-}" ]]; then
-  registry_addr="$(qs_viper_registry 2>/dev/null || echo "localhost:5000")"
-  qs_prepopulate_local_registry "$registry_addr" || flux_log_warn "Registry prepopulation failed; continuing anyway"
+if [[ "${ENABLE_DOCKERHUB_MIRROR:-0}" == "1" ]]; then
+  flux_log_info "Setting up BuildKit registry mirror (ENABLE_DOCKERHUB_MIRROR=1)"
+  qs_setup_buildkit_registry_mirror
+else
+  flux_log_info "⏭ Skipping registry mirror setup (using Docker Hub directly)"
+  flux_log_info "   Base images will be pulled from Docker Hub and cached locally"
+  flux_log_info "   Set ENABLE_DOCKERHUB_MIRROR=1 if you need offline/air-gapped builds"
 fi
 
 force=0
