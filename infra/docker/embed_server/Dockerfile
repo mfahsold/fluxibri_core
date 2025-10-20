@@ -9,17 +9,14 @@
 # DRY Pattern: Uses base image (infra/docker/base/) for dependency consolidation
 # - base/ provides: libfaiss-dev, build-essential, cmake, libvulkan, ONNX Runtime
 # - This avoids duplication of ONNX installation logic across services
+#
+# UPDATED 2025-10-20: Use official golang:1.25 image instead of Debian packages
+# - Debian Trixie doesn't have golang-1.25 packages yet
+# - Multi-stage build: golang:1.25 for compilation, base for runtime
 
-ARG BASE_IMAGE=base
-FROM ${BASE_IMAGE} AS build-base
+# Build stage - use official Go 1.25 image (matches project version)
+FROM golang:1.25 AS go-builder
 WORKDIR /src
-
-# Install Go toolchain on top of base image
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    golang-1.23 git && \
-    rm -rf /var/lib/apt/lists/*
-ENV PATH="/usr/lib/go-1.23/bin:${PATH}"
 
 # Copy Go modules first for better caching
 COPY go.mod go.sum ./
@@ -30,6 +27,38 @@ COPY cmd ./cmd
 COPY pkg ./pkg
 COPY internal ./internal
 COPY proto ./proto
+
+# Pre-build without CGO to verify Go compilation works
+# This will be replaced by the CGO build in the next stage
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 \
+    go build \
+    -tags "embed_grpc" \
+    -ldflags "-w -s" \
+    -o /tmp/embed_server_nocgo \
+    ./cmd/embed_server
+
+# Build stage with ONNX Runtime dependencies from base image
+ARG BASE_IMAGE=base
+FROM ${BASE_IMAGE} AS build-base
+WORKDIR /src
+
+# Copy Go toolchain from official image (includes all necessary tools)
+COPY --from=go-builder /usr/local/go /usr/local/go
+ENV PATH="/usr/local/go/bin:${PATH}" \
+    GOPATH="/go" \
+    GOCACHE="/root/.cache/go-build"
+
+# Copy pre-downloaded Go modules from go-builder stage
+COPY --from=go-builder /go/pkg/mod /go/pkg/mod
+
+# Copy source code (needed for CGO build with ONNX)
+COPY cmd ./cmd
+COPY pkg ./pkg
+COPY internal ./internal
+COPY proto ./proto
+COPY go.mod go.sum ./
 
 # Build embed_server with required tags
 # Tags: embed_grpc (gRPC client), onnx (ONNX Runtime backend)
