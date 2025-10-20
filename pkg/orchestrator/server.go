@@ -666,7 +666,7 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	// Phase 1.6: Handle client-specified MaxTokens and Mode overrides
 	clientMaxTokens := int(req.GetMaxTokens())
 	clientMode := strings.ToLower(strings.TrimSpace(req.GetMode()))
-	
+
 	if clientMaxTokens > 0 {
 		// Explicit MaxTokens override from --max-tokens flag
 		maxTokens = clientMaxTokens
