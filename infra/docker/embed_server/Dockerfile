@@ -22,12 +22,28 @@ ARG BASE_IMAGE=base
 FROM ${BASE_IMAGE} AS build-base
 WORKDIR /src
 
-# Ensure dynamic linker can find ONNX Runtime libraries from base image
-# The base image installs ONNX Runtime to /usr/local/lib, but we need to refresh ldconfig
-RUN ldconfig && \
+# Ensure ONNX Runtime is available (DRY fallback if base image didn't install)
+# Base image should install ONNX Runtime, but we provide fallback for robustness
+RUN if [ ! -f /usr/local/lib/libonnxruntime.so ]; then \
+      echo "⚠️  ONNX Runtime not found in base image, installing from official release..." && \
+      apt-get update && apt-get install -y --no-install-recommends wget && \
+      cd /tmp && \
+      ARCH=$(dpkg --print-architecture) && \
+      if [ "$ARCH" = "arm64" ]; then \
+        wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz && \
+        tar xzf onnxruntime-linux-aarch64-1.22.0.tgz && \
+        cp onnxruntime-linux-aarch64-1.22.0/lib/*.so* /usr/local/lib/ && \
+        mkdir -p /usr/local/include/onnxruntime && \
+        cp -r onnxruntime-linux-aarch64-1.22.0/include/* /usr/local/include/onnxruntime/; \
+      elif [ "$ARCH" = "amd64" ]; then \
+        apt-get install -y --no-install-recommends libonnxruntime1 libonnxruntime-dev; \
+      fi && \
+      rm -rf /tmp/onnxruntime-* && \
+      apt-get clean && rm -rf /var/lib/apt/lists/*; \
+    fi && \
+    ldconfig && \
     echo "✅ Verifying ONNX Runtime installation..." && \
-    ls -lh /usr/local/lib/libonnxruntime* && \
-    ls -lh /usr/local/include/onnxruntime/ && \
+    (ls -lh /usr/local/lib/libonnxruntime* || ls -lh /usr/lib/*/libonnxruntime*) && \
     echo "✅ ONNX Runtime found"
 
 # Install Go 1.25 directly from official tarball (DRY - single download, matches project version)
