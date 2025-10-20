@@ -59,14 +59,15 @@ func mockRetrieverFailing(t *testing.T) *mockRetriever {
 }
 
 // mockServerForInteractive creates a minimal Server with stubbed dependencies for testing
-// Note: Some tests will be limited because full Ask() requires extensive infrastructure
+// Note: Preview generation will fail without worker infrastructure - that's expected for these unit tests
+// Tests focus on: session management, retrieval logic, Redis caching, error handling
 func mockServerForInteractive(t *testing.T, retriever pb.RetrieverClient) *Server {
 	t.Helper()
 
 	server := &Server{
 		RDB:            testRedisClient,                 // Global shared Redis client (from server_test.go)
 		Registry:       testRegistry,                    // Global shared node registry
-		previewBuilder: NewPreviewBuilder(zap.NewNop()), // Real preview builder with no-op logger
+		previewBuilder: NewPreviewBuilder(zap.NewNop()), // Real preview builder (will fail without workers, but that's OK)
 		Retriever:      retriever,                       // Mock retriever
 		RetrTimeout:    5 * time.Second,                 // Retrieval timeout
 		// Stub complex dependencies not needed for interactive tests

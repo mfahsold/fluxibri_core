@@ -157,6 +157,8 @@ REDIS_PORT=16379
 $ ./fluxibri up
 # Uses: redis.local:16379 (HOST from .env, PORT from .env.local)
 
+```
+
 ## Configuration Inventory (2025-10-20)
 
 | Domain | Default Location (Tracked) | Local Override | Representative Keys | Notes |
@@ -176,6 +178,15 @@ $ ./fluxibri up
 2. Categorise each key by sensitivity and scope (team default vs. local override) using the table above as seed taxonomy.
 3. Document ownership and rotation policy per group in `docs/technical/guides/Config_Pattern_Comparison.md` before promoting code changes.
 
+## Placement Rules (2025-10-20 refresh)
+
+- Configuration continues to follow the 12-Factor App guideline: keep deploy-time config in the environment while shipping sensible defaults in code so services boot reliably everywhere. citeturn5search9
+- Viper defaults now cover behavior-critical knobs (timeouts, worker queues, logging) to provide type-safe fallbacks even when `.env` is missing, mirroring best-practice guidance from modern Go configuration playbooks. citeturn8search0
+- Shared onboarding values (model caches, registry endpoints) stay in `.env` to document the canonical shape of the environment template, echoing platform guidance on versioned configuration profiles. citeturn6search0
+- Workstation-specific or sensitive overrides move to `.env.local`, aligning with environment-layering recommendations for keeping secrets and machine state out of version control. citeturn2search5
+- Detailed key-by-key placement recommendations live in `docs/technical/guides/Config_Defaults_Proposal_2025-10-20.md` and should be consulted before trimming `.env`.
+
+```bash
 # With environment variable override:
 $ REDIS_HOST=prod.redis.com ./fluxibri up
 # Uses: prod.redis.com:16379 (HOST from ENV, PORT from .env.local)
