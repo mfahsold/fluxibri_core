@@ -1,0 +1,254 @@
+```mermaid
+# Ask Command UX - Unified Query Analysis Architecture
+
+## Current State (BROKEN)
+
+┌─────────────────────────────────────────────────────────────┐
+│                        User Query                           │
+│              "What is quantum physics?"                     │
+└─────────────────────────┬───────────────────────────────────┘
+                          │
+                          ▼
+┌─────────────────────────────────────────────────────────────┐
+│               server.go Ask() Method                        │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ queryType := ClassifyQuery(rawQuery)  ❌ DOESN'T EXIST│  │
+│  │ maxTokens := queryType.GetMaxTokens() ❌ BROKEN        │  │
+│  │ complexity := evaluateQueryComplexity() ❌ SEPARATE    │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────┬───────────────────┬───────────────────────┘
+                  │                   │
+                  ▼                   ▼
+       ┌──────────────────┐  ┌──────────────────┐
+       │   QueryType      │  │ QueryComplexity  │
+       │   (ARCHIVED)     │  │    (ACTIVE)      │
+       │ ────────────     │  │ ────────────     │
+       │ ❌ Not in repo   │  │ ✅ Worker tier   │
+       │ ❌ Compile error │  │ ✅ Confidence    │
+       │ ✅ Has MaxTokens │  │ ❌ No MaxTokens  │
+       └──────────────────┘  └──────────────────┘
+
+Result: ❌ Broken code, truncated answers (150 tokens instead of 512)
+
+═══════════════════════════════════════════════════════════════
+
+## Proposed Solution (UNIFIED)
+
+┌─────────────────────────────────────────────────────────────┐
+│                        User Query                           │
+│              "What is quantum physics?"                     │
+└─────────────────────────────┬───────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│               server.go Ask() Method                        │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ metadata := AnalyzeQuery(rawQuery, contextCount)     │  │
+│  │ // Single call returns EVERYTHING ✅                  │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────────────────┬───────────────────────────────┘
+                              │
+                              ▼
+                 ┌────────────────────────┐
+                 │   QueryMetadata        │
+                 │  (UNIFIED SYSTEM)      │
+                 │ ──────────────────     │
+                 │ Type: Definition       │
+                 │ Complexity: Medium     │
+                 │ WorkerTier: "small"    │
+                 │ Confidence: 0.7        │
+                 │ MaxTokens: 512 ✅      │
+                 │ Temperature: 0.4       │
+                 │ SystemPrompt: "..."    │
+                 │ ShouldUseCoT: false    │
+                 └────────────────────────┘
+                              │
+                              ▼
+                 ┌────────────────────────┐
+                 │  Worker Cascade        │
+                 │  Uses all metadata     │
+                 │  Single param passing  │
+                 └────────────────────────┘
+
+Result: ✅ Working code, complete answers (512 tokens)
+
+═══════════════════════════════════════════════════════════════
+
+## Data Flow Comparison
+
+### Before (Fragmented)
+```
+Query → ClassifyQuery() → QueryType (❌ doesn't exist)
+      → GetMaxTokens() → 150 tokens (❌ wrong value)
+      → evaluateQueryComplexity() → ComplexityMedium
+      → WorkerTier() → "small"
+      → 5 separate function calls, broken chain
+```
+
+### After (Unified)
+```
+Query → AnalyzeQuery() → QueryMetadata {
+    Type: Definition
+    MaxTokens: 512 ✅
+    WorkerTier: "small"
+    Complexity: Medium
+    Temperature: 0.4
+    ... (complete config)
+}
+→ 1 function call, complete metadata
+```
+
+═══════════════════════════════════════════════════════════════
+
+## Keyword Intelligence
+
+```
+"What is quantum physics?"
+  → Base: 512 tokens (QueryTypeDefinition)
+
+"Explain quantum physics"
+  → 512 × 2 (explain keyword) = 1024 tokens ✅
+
+"Comprehensive explanation of quantum physics"
+  → 512 × 4 (comprehensive keyword) = 2048 tokens ✅
+
+"Briefly explain quantum physics"
+  → 512 × 0.5 (briefly keyword) = 256 tokens ✅
+```
+
+═══════════════════════════════════════════════════════════════
+
+## Mode Presets
+
+```
+--mode fast
+  MaxTokens: 150
+  Temperature: 0.2
+  CoT: disabled
+
+--mode auto (default)
+  MaxTokens: smart (512 for definitions)
+  Temperature: task-appropriate
+  CoT: auto
+
+--mode comprehensive
+  MaxTokens: 1024
+  Temperature: 0.5
+  CoT: optional
+
+--mode expert
+  MaxTokens: 2048
+  Temperature: 0.6
+  CoT: enabled
+  WebResearch: enabled (future)
+```
+
+═══════════════════════════════════════════════════════════════
+
+## Integration Points
+
+### 1. Orchestrator (server.go)
+```
+OLD: queryType := ClassifyQuery(rawQuery) ❌
+NEW: metadata := AnalyzeQuery(rawQuery, contextCount) ✅
+```
+
+### 2. Worker Cascade (worker_cascade.go)
+```
+OLD: executeWorkerCascade(ctx, queryType, complexity, maxTokens, ...) ❌
+NEW: executeWorkerCascade(ctx, metadata, ...) ✅
+```
+
+### 3. CLI (commands/ask.go)
+```
+--max-tokens 2048 → metadata.MaxTokens = 2048
+--mode fast → metadata = metadata.withFastPreset()
+--mode comprehensive → metadata = metadata.withComprehensivePreset()
+```
+
+═══════════════════════════════════════════════════════════════
+
+## Research Foundation
+
+┌──────────────────────────────────────────────────────────┐
+│ FrugalGPT (Chen 2023)                                    │
+│ arXiv:2305.05176                                         │
+│ ─────────────────────────────────────────────────────    │
+│ Cascade routing: 98% cost reduction                     │
+│ Complexity tiers: simple/medium/complex                 │
+│ Confidence thresholds: 0.7-0.85                         │
+└──────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────┐
+│ Orca 2 (Microsoft 2023)                                  │
+│ arXiv:2311.11045                                         │
+│ ─────────────────────────────────────────────────────    │
+│ Task-specific prompts: 15-25% quality boost             │
+│ Grammar constraints: better than length heuristics      │
+│ MaxTokens recommendations: 7/50/512/768/1024            │
+└──────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────┐
+│ RouteLLM (Xia 2024)                                      │
+│ arXiv:2406.18665                                         │
+│ ─────────────────────────────────────────────────────    │
+│ Learned routing: 47% better than heuristics             │
+│ Preference data: calibrate on production logs           │
+│ Hybrid approach: keywords + classifier                  │
+└──────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────┐
+│ Self-Consistency (Wang 2022)                             │
+│ arXiv:2203.11171                                         │
+│ ─────────────────────────────────────────────────────    │
+│ Format compliance > length for confidence               │
+│ Multi-step reasoning calibration                        │
+│ Task-aware scoring beats generic heuristics             │
+└──────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════
+
+## Implementation Timeline
+
+Week 1:
+  Day 1-2: Create pkg/orchestrator/query_metadata.go
+           Define QueryMetadata struct
+           Implement AnalyzeQuery() function
+           
+  Day 3: Integrate into server.go and worker_cascade.go
+         Wire CLI flags
+         Remove broken references
+         
+  Day 4: Write comprehensive tests
+         End-to-end validation
+         
+  Day 5: Documentation and changelog
+         Code review and merge
+
+═══════════════════════════════════════════════════════════════
+
+## Decision Matrix
+
+┌─────────────────┬──────────────┬──────────────────────┐
+│                 │ Option A     │ Option B             │
+│                 │ (Unified)    │ (Quick Fix)          │
+├─────────────────┼──────────────┼──────────────────────┤
+│ Fixes truncation│ ✅ Yes       │ ⚠️  Partial          │
+│ Eliminates DRY  │ ✅ Yes       │ ❌ No (2 systems)    │
+│ Research-backed │ ✅ Yes       │ ⚠️  Partial          │
+│ Compile errors  │ ✅ Fixed     │ ⚠️  Workaround       │
+│ Implementation  │ 3-4 days     │ 1 day                │
+│ Maintainability │ ✅ Excellent │ ⚠️  Technical debt   │
+│ Future-proof    │ ✅ Yes       │ ❌ No                │
+│ Test coverage   │ ✅ Complete  │ ⚠️  Minimal          │
+│ User control    │ ✅ Full      │ ⚠️  Limited          │
+└─────────────────┴──────────────┴──────────────────────┘
+
+Recommendation: ✅ Option A (Unified QueryMetadata)
+
+═══════════════════════════════════════════════════════════════
+```
+
+**Visual generated**: 2025-10-20
+**Status**: Ready for implementation review
+**Next**: Decision on unified approach vs quick fix
