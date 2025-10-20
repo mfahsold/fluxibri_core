@@ -236,6 +236,7 @@ services:
   latentreasoner:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-latentreasoner:${TAG}"
+    working_dir: /app
     depends_on:
       retriever:
         condition: service_started
@@ -249,8 +250,11 @@ services:
       GRPC_CERT_FILE: "/app/certs/latentreasoner.crt"
       GRPC_KEY_FILE: "/app/certs/latentreasoner.key"
       GRPC_CA_FILE: "/app/certs/ca.crt"
+      # Warp-Core index path (container path)
+      WARP_STORE_PATH: "/app/context_builder/llama_index.warp.gob"
     volumes:
       - ../../certs:/app/certs:ro
+      - ../../context_builder:/app/context_builder:ro
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
       - ../../logs:/app/logs
 
