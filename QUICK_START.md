@@ -16,7 +16,7 @@ git clone https://github.com/mfahsold/fluxibri_core.git && cd fluxibri_core
 echo 'HF_TOKEN=hf_your_token_here' >> .env.local
 
 # 3. Run quickstart (handles everything else)
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # ✅ Done! Stack is building and starting...
 ```
@@ -61,7 +61,7 @@ Required to download GGUF models.
 ### Step 1: Prepare Environment
 
 ```bash
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 **What happens**:
@@ -205,7 +205,7 @@ cd fluxibri_core
 echo 'HF_TOKEN=hf_...' >> .env.local
 
 # Build and start
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ./fluxibri up
 
 # Test
@@ -417,7 +417,7 @@ You're set up correctly when:
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git && cd fluxibri_core
 echo 'HF_TOKEN=hf_your_token' >> .env.local
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 **Good luck! 🚀**

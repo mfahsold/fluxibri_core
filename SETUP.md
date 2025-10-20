@@ -16,7 +16,7 @@ cd fluxibri_core
 # - Edit .env.local and add: HF_TOKEN=hf_your_token_here
 
 # 3. Run the setup (handles everything - builds, downloads, starts stack)
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # 4. Test it works
 ./fluxibri ask "What is 2+2?"
@@ -118,11 +118,11 @@ The `quickstart.sh` script handles EVERYTHING:
 ```bash
 # Default: Smart incremental build (detects changes, reuses cache)
 # ✅ RECOMMENDED: Fast, efficient, reuses previous builds
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # If above fails or you made major changes:
 # ❌ Use only for troubleshooting, slower (5-10 min)
-./scripts/quickstart.sh --force-build --prebuild-all
+./scripts/bootstrap/quickstart.sh --force-build --prebuild-all
 ```
 
 ### What It's Doing (You'll See)
@@ -272,7 +272,7 @@ GGML_USE_OPENCL=1
 LLAMA_N_GPU_LAYERS=-1
 
 # Then restart:
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ./fluxibri down && ./fluxibri up
 ```
 
@@ -332,7 +332,7 @@ fluxibri_core/
 # Make changes to code...
 
 # Rebuild and restart (auto-detects changes)
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ./fluxibri down && ./fluxibri up
 
 # Test your changes
@@ -354,7 +354,7 @@ docker logs compose-orchestrator-1 --tail=100 -f
 
 # Clear cache and rebuild (nuclear option)
 docker compose -f deploy/compose/docker-compose.yml down -v
-./scripts/quickstart.sh --force-build --prebuild-all
+./scripts/bootstrap/quickstart.sh --force-build --prebuild-all
 ./fluxibri up
 ```
 
@@ -440,7 +440,7 @@ echo "LLAMA_N_GPU_LAYERS=20" >> .env.local
 
 # Reset to defaults
 rm .env.local
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 ---

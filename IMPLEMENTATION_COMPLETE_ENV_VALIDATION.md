@@ -10,7 +10,7 @@ updated: 2025-10-20
 
 The Fluxibri configuration system now has **automated validation and auto-initialization** that eliminates the most common first-run blocker: missing environment variables.
 
-**Impact**: New developers can now clone the repo and run `./scripts/quickstart.sh` with zero manual configuration for 95% of use cases.
+**Impact**: New developers can now clone the repo and run `./scripts/bootstrap/quickstart.sh` with zero manual configuration for 95% of use cases.
 
 ---
 
@@ -66,7 +66,7 @@ FLUXIBRI_BACKEND, HF_TOKEN
 
 **Behavior**:
 ```
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
   ↓
 Prepare Phase
   ├─ Run validation
@@ -204,7 +204,7 @@ docs(CHANGELOG): Add environment configuration validation system entry
 ### Before (❌ Broken)
 
 ```
-$ ./scripts/quickstart.sh
+$ ./scripts/bootstrap/quickstart.sh
 ...
 ❌ Error: REDIS_URL, REDIS_HOST, ORCHESTRATOR_HOST... variables missing
 ```
@@ -214,7 +214,7 @@ User confused, no clear path forward.
 ### After (✅ Fixed)
 
 ```
-$ ./scripts/quickstart.sh
+$ ./scripts/bootstrap/quickstart.sh
 ...
 ℹ️  Validating environment configuration...
 ✓ REDIS_URL
@@ -345,7 +345,7 @@ cd fluxibri_core
 echo 'HF_TOKEN=hf_your_token_here' >> .env.local
 
 # Run quickstart (includes validation)
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 ### For Troubleshooting

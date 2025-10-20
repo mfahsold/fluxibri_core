@@ -101,7 +101,7 @@ b43f6d9e feat: Add comprehensive environment configuration validation system
 # After: Automated
 1. ./scripts/validate_env.sh --init  (creates .env)
 2. echo 'HF_TOKEN=...' >> .env.local (set token)
-3. ./scripts/quickstart.sh            (done!)
+3. ./scripts/bootstrap/quickstart.sh            (done!)
 ```
 
 ### Problem 4: No Integration with Build Process ❌ → ✅
@@ -111,7 +111,7 @@ b43f6d9e feat: Add comprehensive environment configuration validation system
 
 **Flow**:
 ```
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
   ↓
 Prepare Phase
   ├─ Run validate_env.sh (new!)
@@ -179,7 +179,7 @@ cd fluxibri_core
 echo 'HF_TOKEN=hf_your_token' >> .env.local
 
 # 3. Start
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # ✅ Done!
 ```
@@ -191,7 +191,7 @@ echo 'HF_TOKEN=hf_your_token' >> .env.local
 ```bash
 # Just update from main and run normally
 git pull
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # Validation runs automatically
 # No action needed unless there are issues

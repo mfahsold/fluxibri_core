@@ -10,7 +10,7 @@ updated: 2025-10-20
 
 - ❌ **Error**: Quickstart fails with "6-7 required variables missing from .env"
 - ❌ **Root Cause**: `.env` file was outdated version predating Orchestrator service
-- ❌ **Impact**: New developers hit breaking error on first `./scripts/quickstart.sh`
+- ❌ **Impact**: New developers hit breaking error on first `./scripts/bootstrap/quickstart.sh`
 
 ### Solution Implemented
 
@@ -69,7 +69,7 @@ updated: 2025-10-20
 ### Before (❌ Broken)
 
 ```bash
-$ ./scripts/quickstart.sh
+$ ./scripts/bootstrap/quickstart.sh
 ...
 ❌ Quickstart failed in build phase
 ❌ Error: REDIS_URL, REDIS_HOST, ORCHESTRATOR_HOST, ... variables missing
@@ -80,21 +80,25 @@ User is stuck, confused, no clear path forward.
 ### After (✅ Fixed)
 
 ```bash
-### Before (❌ Broken)
-
-```bash
-$ ./scripts/quickstart.sh
+$ ./scripts/bootstrap/quickstart.sh
 ...
-❌ Quickstart failed in build phase
-❌ Error: REDIS_URL, REDIS_HOST, ORCHESTRATOR_HOST, ... variables missing
+ℹ️  Validating environment configuration...
+✅ .env file exists
+ℹ️  Checking required variables...
+  ✓ REDIS_URL
+  ✓ REDIS_HOST
+  ✓ ORCHESTRATOR_HOST
+  ... (all pass)
+⚠️  HF_TOKEN is placeholder (setup required)
+💡 HINTS:
+  💡 Set real value for HF_TOKEN
+  💡 Get token: https://huggingface.co/settings/tokens
+  💡 Set in .env.local: echo 'HF_TOKEN=hf_...' >> .env.local
+
+✅ Ready to proceed (fix HF_TOKEN then re-run)
 ```
 
-User is stuck, confused, no clear path forward.
-
-### After (✅ Fixed)
-
-```bash
-$ ./scripts/quickstart.sh
+Clear guidance, actionable hints, user can fix and continue.
 ...
 ℹ️  Validating environment configuration...
 ✅ .env file exists
@@ -153,7 +157,7 @@ Clear guidance, actionable hints, user can fix and continue.
 1. **Automatic** (quickstart.sh calls it)
 
    ```bash
-   ./scripts/quickstart.sh  # Validation runs automatically
+   ./scripts/bootstrap/quickstart.sh  # Validation runs automatically
    ```
 
 2. **Manual** (troubleshooting)
@@ -222,7 +226,7 @@ cd fluxibri_core
 echo 'HF_TOKEN=hf_your_token_here' >> .env.local
 
 # 4. Run quickstart (includes validation)
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # ✅ Done! Stack is running
 ```
@@ -231,14 +235,14 @@ echo 'HF_TOKEN=hf_your_token_here' >> .env.local
 
 ```bash
 # Just run quickstart normally
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 
 # Validation runs automatically
 # If issues, run:
 ./scripts/validate_env.sh --fix
 
 # Then retry quickstart
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 ---
@@ -277,7 +281,7 @@ rm .env
 ### Validation Flow
 
 ```text
-User runs: ./scripts/quickstart.sh
+User runs: ./scripts/bootstrap/quickstart.sh
   ↓
 Scripts/bootstrap/quickstart.sh
   ↓
@@ -352,7 +356,7 @@ cp .env.example .env
 
 # 5. Validate and run
 ./scripts/validate_env.sh
-./scripts/quickstart.sh
+./scripts/bootstrap/quickstart.sh
 ```
 
 ---
