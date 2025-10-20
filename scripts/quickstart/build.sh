@@ -131,7 +131,14 @@ if (( skip_llama == 0 )); then
   if (( need_llama )); then
     args=(--arch "$arch")
     (( force )) && args+=(--force)
-    flux_run_step "Building llama.cpp" scripts/setup_llama_cpp.sh "${args[@]}"
+    setup_llama_script="$repo_root/scripts/setup_llama_cpp.sh"
+    if [[ ! -f "$setup_llama_script" ]]; then
+      setup_llama_script="$repo_root/scripts/bootstrap/setup_llama_cpp.sh"
+    fi
+    if [[ ! -f "$setup_llama_script" ]]; then
+      flux_die "Missing setup_llama_cpp.sh; expected at scripts/bootstrap/setup_llama_cpp.sh"
+    fi
+    flux_run_step "Building llama.cpp" bash "$setup_llama_script" "${args[@]}"
   else
     qs_phase_skip "llama.cpp" "artifacts up to date"
   fi
