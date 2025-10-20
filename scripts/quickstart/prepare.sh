@@ -58,6 +58,10 @@ quickstart_preflight() {
       missing+=("$cmd")
     fi
   done
+
+  if ! command -v docker-compose >/dev/null 2>&1 && ! docker compose version >/dev/null 2>&1; then
+    missing+=("docker-compose-plugin")
+  fi
   
   # Docker daemon status (critical)
   if command -v docker >/dev/null 2>&1; then
@@ -781,8 +785,9 @@ check_core_build_tooling() {
     "pkg-config missing – required to detect libcurl development headers"
   ensure_command ccache ccache ccache ccache \
     "ccache missing – install it to enable compiler caching for llama.cpp builds"
-  ensure_command openssl openssl openssl openssl \
+ensure_command openssl openssl openssl openssl \
     "openssl missing – required to generate TLS certificates"
+  ensure_docker_compose
   ensure_command "redis-stack-server redis-server" "redis-stack-server" "redis" "redis" \
     "Redis binary missing – install redis-stack-server (preferred) or redis-server"
 }
@@ -803,8 +808,21 @@ check_libcurl_headers() {
 }
 
 check_media_tooling() {
-  ensure_command ffmpeg ffmpeg ffmpeg ffmpeg \
+ensure_command ffmpeg ffmpeg ffmpeg ffmpeg \
     "ffmpeg missing – required for media tests and voice pipelines"
+}
+
+ensure_docker_compose() {
+  if command -v docker-compose >/dev/null 2>&1; then
+    return 0
+  fi
+  if docker compose version >/dev/null 2>&1; then
+    return 0
+  fi
+  append_missing_pkg apt docker-compose-plugin
+  append_missing_pkg dnf docker-compose
+  append_missing_pkg brew docker-compose
+  flux_log_warn "Docker Compose missing – install docker-compose-plugin (or ensure Docker Desktop provides 'docker compose')"
 }
 
 check_core_build_tooling

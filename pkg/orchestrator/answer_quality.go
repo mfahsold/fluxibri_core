@@ -173,10 +173,12 @@ func assessLengthAppropriateness(answerLength int, queryType string) float64 {
 
 	switch queryType {
 	case "math", "code":
-		// Math/code can be very concise ("42", "def foo():")
-		optimal = 50
-		tooShort = 5
-		tooLong = 500
+		// Math/code can be EXTREMELY concise ("2", "4", "42")
+		// CRITICAL FIX: Don't penalize 1-3 char answers for math (they're often correct!)
+		// "2+2" → "4" (1 char), "5*3" → "15" (2 chars) are VALID complete answers
+		optimal = 5   // Very short answers are typical for math
+		tooShort = 1  // Even single digit is valid ("4", "7")
+		tooLong = 500 // Long explanations are suspicious (asked for number, got essay)
 	case "definition":
 		// Definitions should be comprehensive but focused
 		// UPDATED 2025-10-20: Raised optimal from 500→1500 to reward thorough explanations

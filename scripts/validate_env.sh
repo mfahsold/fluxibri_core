@@ -430,7 +430,18 @@ check_tools() {
         local cmd="${tool_spec%%:*}"
         local label="${tool_spec##*:}"
         
-        if command -v "$cmd" &> /dev/null; then
+        if [[ "$cmd" == "docker-compose" ]]; then
+            if command -v docker-compose &> /dev/null; then
+                local version=$(docker-compose --version 2>&1 | head -1)
+                echo -e "${GREEN}  ✓${NC} $label: $version"
+            elif docker compose version &> /dev/null; then
+                local version=$(docker compose version 2>&1 | head -1)
+                echo -e "${GREEN}  ✓${NC} $label: $version"
+            else
+                log_warn "Missing: $label (install docker-compose-plugin or ensure Docker Desktop provides 'docker compose')"
+                missing=$((missing + 1))
+            fi
+        elif command -v "$cmd" &> /dev/null; then
             local version=$($cmd --version 2>&1 | head -1)
             echo -e "${GREEN}  ✓${NC} $label: $version"
         else
