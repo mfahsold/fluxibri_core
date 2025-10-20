@@ -37,6 +37,7 @@ Fluxibri Core is built on cutting-edge research in AI inference optimization:
 - **Honey Badger Orchestration** - Energy-aware load balancing across grid/battery/solar pricing tiers
 - **Multi-Backend Adaptation** - Automatic backend selection (llama.cpp/vLLM/SGLang) with performance tuning
 - **Voice-First Infrastructure** - WebRTC STT/TTS with <1.5s latency for kiosk/embedded use
+- **Multinode Orchestration** - HA deployment with service discovery, load balancing, and automatic failover
 - **Enterprise Integration** - gRPC node registry, Redis state management, OpenAI-compatible API bridge
 
 ### Performance Optimizations
@@ -173,6 +174,23 @@ echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
 # Graceful environment teardown
 ./fluxibri dev-down
 ```
+
+### Option 4: Multinode Deployment
+```bash
+# High-availability deployment with load balancing and service discovery
+docker compose -f docker-compose.yml -f deploy/compose/docker-compose.multinode.yml up -d
+
+# Monitor service registry and health
+curl http://localhost:8404/stats  # HAProxy stats
+./scripts/test_multinode_basic.sh  # Comprehensive multinode test
+```
+
+**Multinode Features:**
+- **Load Balancing**: HAProxy distributes requests across multiple orchestrator instances
+- **Service Discovery**: Redis-backed registry with automatic worker registration
+- **Health Monitoring**: All services expose `/health` and `/ready` endpoints
+- **High Availability**: 2 orchestrators + 2 API servers with automatic failover
+- **Scalability**: Add worker nodes dynamically with automatic registration
 
 ## Environment Configuration Layout
 
