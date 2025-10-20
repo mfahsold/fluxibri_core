@@ -14,9 +14,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/redisstream"
 	initpkg "github.com/mfahsold/fluxibri_core/pkg/worker/init"
 	"github.com/mfahsold/fluxibri_core/pkg/worker/operations"
+	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 // Runner combines initialization and operations for a worker tier.
@@ -119,54 +123,108 @@ func (r *Runner) GetTier() string {
 
 // runWorkerLoop implements the Redis Stream consumer and job processing loop.
 // This is the CANONICAL worker implementation - all tiers use this logic.
-// Pattern: Adapted from pkg/simpleworker XREADGROUP implementation (lines 1287-1450)
+// DRY Design (AGENTS.md): Uses reusable pkg/redisstream/consumer.go (single source of truth
+// extracted from proven simpleworker.go:1287-1450) to avoid code duplication.
 func (r *Runner) runWorkerLoop(ctx context.Context) error {
-	logging.Logger.Sugar().Infow("🔄 [WORKER_LOOP_START] Worker loop started",
+	logging.Logger.Sugar().Infow("🔄 [WORKER_LOOP_START] Worker loop starting",
 		"tier", r.tier,
 		"queue", r.config.Queue,
 	)
 
-	// CRITICAL: The new pkg/worker framework is a STUB awaiting Redis integration.
-	// For now, delegate to proven simpleworker.Run() implementation.
-	// TODO: Complete migration by porting XREADGROUP logic from simpleworker here.
-	//
-	// Migration plan:
-	// 1. Add Redis client initialization (viper.GetString("REDIS_URL"))
-	// 2. Port XREADGROUP loop from simpleworker.go lines 1287-1450
-	// 3. Parse job payload (JSON unmarshal to operations.Job struct)
-	// 4. Call r.operations.ProcessJob(ctx, job)
-	// 5. Publish result to Redis (status channel + result hash)
-	// 6. ACK message (XACK)
-	// 7. Handle errors, retries, backoff
-	//
-	// For reference: pkg/simpleworker/simpleworker.go:1287-1450
-
-	logging.Logger.Sugar().Errorw("❌ [WORKER_LOOP_INCOMPLETE] Redis integration not implemented",
-		"tier", r.tier,
-		"queue", r.config.Queue,
-		"error", "pkg/worker/runner is a STUB - missing XREADGROUP consumer",
-		"workaround", "Use pkg/simpleworker.Run() directly until migration complete",
-		"reference", "See pkg/simpleworker/simpleworker.go:1287 for working implementation",
-	)
-
-	// TEMPORARY: Heartbeat to keep container alive for debugging
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			logging.Logger.Sugar().Infow("✅ [WORKER_LOOP_CANCELLED] Worker loop cancelled gracefully", "tier", r.tier)
-			return ctx.Err()
-
-		case <-ticker.C:
-			logging.Logger.Sugar().Warnw("⚠️ [WORKER_LOOP_HEARTBEAT_ONLY] Worker is IDLE - no Redis consumer running",
-				"tier", r.tier,
-				"status", "awaiting_redis_integration",
-				"queue", r.config.Queue,
-			)
-		}
+	// Initialize Redis connection (config hierarchy: ENV > .env.local > .env > defaults)
+	config.LoadAll() // Ensure Viper is initialized
+	redisURL := viper.GetString("REDIS_URL")
+	if redisURL == "" {
+		redisURL = "redis://localhost:6379/0"
 	}
+
+	opts, err := redis.ParseURL(redisURL)
+	if err != nil {
+		return fmt.Errorf("parse redis url: %w", err)
+	}
+	rdb := redis.NewClient(opts)
+	defer rdb.Close()
+
+	// Test Redis connection
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("redis connection failed: %w", err)
+	}
+	logging.Logger.Sugar().Infow("✅ [WORKER_REDIS_CONNECTED] Connected to Redis", "url", redisURL)
+
+	// Ensure consumer group exists (idempotent, safe to call multiple times)
+	consumerGroup := "worker-group"
+	if err := redisstream.EnsureConsumerGroup(ctx, rdb, r.config.Queue, consumerGroup); err != nil {
+		return fmt.Errorf("ensure consumer group: %w", err)
+	}
+
+	// Create consumer with DRY pattern (reusable pkg/redisstream/consumer.go)
+	consumerName := fmt.Sprintf("worker-%s", r.tier)
+	consumer := redisstream.NewConsumer(redisstream.ConsumerConfig{
+		RedisClient: rdb,
+		Stream:      r.config.Queue,
+		Group:       consumerGroup,
+		Consumer:    consumerName,
+		ReadTimeout: 5 * time.Second,
+		StreamBlock: 500 * time.Millisecond,
+		MaxRetries:  0, // Infinite retries
+		IdleTimeout: 0, // No idle timeout
+	})
+
+	// Run consumer loop with job handler
+	// Handler calls r.operations.ProcessJob() for each job (tier-specific logic)
+	return consumer.Run(ctx, func(ctx context.Context, job redisstream.Job) error {
+		// Convert redisstream.Job to operations.Job for tier-specific processing
+		// redisstream.Job is generic payload structure from Redis,
+		// operations.Job is tier-specific with Payload map for flexible handling
+		opsJob := operations.Job{
+			JobID:         job.JobID,
+			Operation:     "generate", // Default operation (infer from queue tier if needed)
+			MaxTokens:     job.MaxTokens,
+			Temperature:   job.Temperature,
+			Role:          job.Role,
+			PreferBackend: job.PreferBackend,
+			Timestamp:     time.Now(),
+		}
+
+		// Populate payload with common fields from redisstream job
+		opsJob.Payload = map[string]interface{}{
+			"prompt":        job.Prompt,
+			"queue":         job.Queue,
+			"attempts":      job.Attempts,
+			"grammar_rules": job.GrammarRules,
+		}
+		if job.LatentAdvice != nil {
+			opsJob.Payload["latent_advice"] = job.LatentAdvice
+		}
+		if len(job.Adapters) > 0 {
+			opsJob.Payload["adapters"] = job.Adapters
+		}
+		if job.Timeout > 0 {
+			opsJob.Payload["timeout"] = job.Timeout
+		}
+
+		// Call tier-specific job handler
+		result, err := r.operations.ProcessJob(ctx, opsJob)
+		if err != nil {
+			logging.Logger.Sugar().Errorw("[WORKER_JOB_FAILED] Job processing failed",
+				"job_id", job.JobID,
+				"tier", r.tier,
+				"error", err,
+			)
+			return err
+		}
+
+		logging.Logger.Sugar().Infow("[WORKER_JOB_COMPLETED] Job completed",
+			"job_id", job.JobID,
+			"tier", r.tier,
+		)
+
+		// TODO: Publish job result to Redis (status channel + result hash)
+		// This will be implemented in a follow-up PR with jobstatus.Publish()
+		_ = result // Suppress unused variable warning for now
+
+		return nil
+	})
 }
 
 // startHealthServer starts a simple health check server.
