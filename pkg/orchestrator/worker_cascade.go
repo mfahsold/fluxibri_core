@@ -736,7 +736,7 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 		// Research-backed: task-aware scoring (Orca 2, Self-Consistency papers)
 		// See: docs/research/Confidence_Estimation_Research.md
 		confidenceStart := time.Now()
-		confidence := s.estimateConfidence(result.Output, currentTier, queryType)
+		confidence := s.estimateConfidence(result.Output, preparedQuery, currentTier, queryType)
 		confidenceDuration := time.Since(confidenceStart)
 
 		logging.Logger.Sugar().Infow("📊 [CONFIDENCE_SCORED] Confidence estimation complete",
@@ -949,18 +949,14 @@ func (s *Server) escalateTier(currentTier string) string {
 // - Semantic Uncertainty (Oxford/DeepMind, 2023): Task-specific strategies outperform generic heuristics
 //
 // See: docs/research/Confidence_Estimation_Research.md for full analysis
-func (s *Server) estimateConfidence(answer string, tier string, queryType string) float64 {
-	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_START] Starting confidence estimation",
+func (s *Server) estimateConfidence(answer string, query string, tier string, queryType string) float64 {
+	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_START] Starting quality-based confidence estimation",
 		"tier", tier,
 		"query_type", queryType,
+		"query_preview", truncateString(query, 80),
 		"answer_length", len(answer),
 		"answer_preview", truncateString(answer, 100),
 	)
-
-	// Heuristic factors:
-	// 1. Answer length (too short = low confidence)
-	// 2. Tier capability (higher tier = higher base confidence)
-	// 3. Presence of uncertainty markers ("I'm not sure", "maybe", etc.)
 
 	if answer == "" {
 		logging.Logger.Sugar().Warnw("⚠️ [CONFIDENCE_ZERO] Empty answer, returning 0.0 confidence",
@@ -970,7 +966,13 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		return 0.0
 	}
 
-	// Base confidence by tier (from config)
+	// ========================================================================
+	// PHASE 1: Base Confidence (Tier Capability)
+	// ========================================================================
+	// Base confidence reflects tier capability, not quality
+	// micro: 0.6 (fast but simple)
+	// small: 0.75 (balanced)
+	// big: 0.9 (full power)
 	baseConfidence := map[string]float64{
 		"micro": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_MICRO"),
 		"small": viper.GetFloat64("CASCADE_CONFIDENCE_BASE_SMALL"),
@@ -986,58 +988,23 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		)
 	}
 
-	// Track modifiers for logging
-	lengthPenalty := 1.0
-	uncertaintyPenalty := 1.0
-	taskBonus := 1.0
+	// ========================================================================
+	// PHASE 2: Quality Assessment (NEW - Research-Backed Heuristics)
+	// ========================================================================
+	// Replace static multipliers with actual quality evaluation.
+	// Research foundation:
+	// - Length appropriateness: BLEU/ROUGE (Lin, 2004)
+	// - Structure detection: Coherence modeling (Barzilay & Lapata, 2008)
+	// - Uncertainty markers: Hedge word analysis (Lakoff, 1973)
+	// - Query responsiveness: Information Retrieval (Manning et al., 2008)
+	//
+	// This solves the bug where excellent 2148-char answers were rejected
+	// because they had the same static confidence (0.6) as "It's words" (8 chars).
 
-	// RESEARCH-BACKED: Task-aware confidence (Orca 2, Self-Consistency)
-	// For structured tasks (math, code), grammar-constrained output = high confidence
-	// Format compliance is MORE reliable than length for deterministic tasks
-	// Phase 1 Quick Win (2025-10-17): Boost confidence for deterministic tasks
-	isStructuredTask := queryType == "math" || queryType == "code"
+	qualityMetrics := AssessAnswerQuality(answer, query, queryType, len(answer))
 
-	if isStructuredTask {
-		// Grammar-constrained output already verified format
-		// Boost confidence for instruction-tuned models on structured tasks
-		taskBonus = viper.GetFloat64("CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST") // From config (default: 1.5 = 50% boost)
-
-		// Remove length penalty for structured tasks
-		// Short answers ("56", "def foo()") are EXPECTED and CORRECT
-		lengthPenalty = 1.0
-	} else {
-		// For open-ended tasks, use length-based heuristic
-		// Length penalty: very short answers are suspicious
-		shortThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT")   // Default: 50
-		mediumThreshold := viper.GetInt("CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM") // Default: 100
-
-		if len(answer) < shortThreshold {
-			lengthPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT") // Default: 0.7
-		} else if len(answer) < mediumThreshold {
-			lengthPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM") // Default: 0.85
-		}
-	}
-
-	confidence *= lengthPenalty
-	confidence *= taskBonus
-
-	// Uncertainty detection (simple heuristic)
-	answerLower := answer
-	uncertaintyMarkers := []string{
-		"i'm not sure", "i don't know", "maybe", "possibly",
-		"ich bin nicht sicher", "ich weiß nicht", "vielleicht",
-		"je ne suis pas sûr", "je ne sais pas", "peut-être",
-	}
-
-	uncertaintyDetected := false
-	for _, marker := range uncertaintyMarkers {
-		if contains(answerLower, marker) {
-			uncertaintyPenalty = viper.GetFloat64("CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY") // From config (default: 0.6)
-			uncertaintyDetected = true
-			break
-		}
-	}
-	confidence *= uncertaintyPenalty
+	// Apply quality multiplier to base confidence
+	confidence *= qualityMetrics.FinalMultiplier
 
 	// Cap at configured maximum (never 100% certain)
 	maxConfidence := viper.GetFloat64("CASCADE_CONFIDENCE_MAX") // Default: 0.95
@@ -1045,20 +1012,33 @@ func (s *Server) estimateConfidence(answer string, tier string, queryType string
 		confidence = maxConfidence
 	}
 
-	// Log confidence calculation details (enhanced with research-backed metrics)
-	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_COMPLETE] Confidence estimation finished",
+	// ========================================================================
+	// LOGGING: Comprehensive Quality Breakdown
+	// ========================================================================
+	// Log ALL quality factors for debugging and tuning
+	logging.Logger.Sugar().Infow("🧮 [CONFIDENCE_CALCULATION_COMPLETE] Quality-based confidence estimation finished",
 		"tier", tier,
 		"query_type", queryType,
-		"is_structured_task", isStructuredTask,
+		// Base confidence
 		"base_confidence", baseConfidence[tier],
+		// Quality metrics breakdown
+		"quality_length_score", qualityMetrics.LengthScore,
+		"quality_structure_score", qualityMetrics.StructureScore,
+		"quality_responsiveness_score", qualityMetrics.ResponsivenessScore,
+		"quality_uncertainty_penalty", qualityMetrics.UncertaintyPenalty,
+		"quality_coherence_score", qualityMetrics.CoherenceScore,
+		"quality_final_multiplier", qualityMetrics.FinalMultiplier,
+		// Diagnostic details
+		"quality_has_paragraphs", qualityMetrics.HasMultipleParagraphs,
+		"quality_has_lists", qualityMetrics.HasListStructure,
+		"quality_has_examples", qualityMetrics.HasExamples,
+		"quality_hedge_count", qualityMetrics.HedgeWordCount,
+		"quality_query_terms_matched", fmt.Sprintf("%d/%d", qualityMetrics.QueryTermMatchCount, qualityMetrics.QueryTermTotal),
+		// Final result
 		"answer_length", len(answer),
-		"length_penalty", lengthPenalty,
-		"task_bonus", taskBonus,
-		"uncertainty_detected", uncertaintyDetected,
-		"uncertainty_penalty", uncertaintyPenalty,
 		"final_confidence", confidence,
-		"calculation_breakdown", fmt.Sprintf("%.2f (base) × %.2f (length) × %.2f (task) × %.2f (uncertainty) = %.2f",
-			baseConfidence[tier], lengthPenalty, taskBonus, uncertaintyPenalty, confidence),
+		"calculation_breakdown", fmt.Sprintf("%.2f (base) × %.2f (quality) = %.2f",
+			baseConfidence[tier], qualityMetrics.FinalMultiplier, confidence),
 	)
 
 	return confidence

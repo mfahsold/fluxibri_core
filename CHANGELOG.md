@@ -10,6 +10,25 @@ updated: 2025-10-19
 
 ### Fixed
 
+- **Confidence Scoring: Research-Backed Quality Heuristics (2025-10-20)** (ORC-QA-001)
+  - **Problem**: Excellent answers rejected due to static tier-based confidence scores; micro tier baseline (0.6) always below threshold (0.7); comprehensive 2148-char answer scored identically to "It's words" (8 chars)
+  - **Solution**: Implemented research-backed heuristic quality assessment replacing static multipliers with actual quality evaluation (length appropriateness, structure detection, query responsiveness, uncertainty markers, coherence heuristics)
+  - **Impact**: Fixes systematic rejection of good answers; expected escalation rate reduction from 30%+ to <15%; no latency overhead (<1ms pure compute)
+  - **Research Foundation**: BLEU/ROUGE (Lin 2004), Coherence modeling (Barzilay & Lapata 2008), Hedge analysis (Lakoff 1973), Information Retrieval (Manning et al. 2008)
+  - **Changes**:
+    - `pkg/orchestrator/answer_quality.go`: NEW file (476 lines) - AssessAnswerQuality() with 5 research-backed metrics
+    - `pkg/orchestrator/worker_cascade.go`: Modified estimateConfidence() - added query parameter, replaced static multipliers, enhanced logging
+    - `docs/technical/design/LLM_as_Judge_Concept_Paper.md`: NEW file (650+ lines) - comprehensive design for Option C (LLM-as-judge future work)
+    - `CHANGELOG_confidence_quality_heuristics_2025-10-20.md`: Detailed implementation notes
+  - **Quality Metrics**:
+    - Length appropriateness: Query-type aware optimal ranges (0.5-1.2 multiplier)
+    - Structure detection: Paragraphs, lists, examples (+0.3 bonus max)
+    - Query responsiveness: Term matching (0.6-1.0 based on coverage)
+    - Uncertainty detection: Hedge words multi-lingual (0.6-1.0 penalty)
+    - Coherence: Logical flow, sentence variation (0.8-1.0 score)
+  - **Test Cases**: 4 scenarios (definition query, short bad answer, math baseline, off-topic rambling)
+  - **Related Work**: Documented Option C (LLM-as-judge) design for future implementation (Week 4-7); expected +6.5s latency but 30%→5% escalation rate
+
 - **Phase 2 Viper Configuration Fix: Extract Latent Reasoner & Voice Defaults (2025-10-19)** (WRK-CF-004, WRK-CF-007, WRK-CF-008)
   - **Problem**: Phase 2 work extracted 7 additional hardcoded defaults from worker operations; integration tests had 430+ LOC with significant duplication
   - **Solution**: (1) Added 7 new `Viper.SetDefault()` calls in `pkg/worker/init/init.go` for latent reasoner and voice configuration; (2) Updated `pkg/worker/operations/{micro,voice}.go` to use Viper accessors; (3) Created comprehensive integration tests with 37+ test cases; (4) Consolidated test code to DRY state achieving 65% LOC reduction
