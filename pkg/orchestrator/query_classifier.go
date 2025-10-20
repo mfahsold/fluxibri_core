@@ -85,7 +85,7 @@ func (qt QueryType) String() string {
 func (qt QueryType) GetSystemPromptSuffix() string {
 	switch qt {
 	case QueryTypeMath:
-		return "Answer with ONLY the final numeric result. No explanation, no newlines, no spaces before the number. Example: if asked '5+5', respond with exactly: 10"
+		return "Answer with ONLY the final numeric result, without explanation. No newlines, no spaces before the number. Example: if asked '5+5', respond with exactly: 10"
 	case QueryTypeCode:
 		return "Provide the code directly without preamble. Start immediately with the code syntax. Use proper formatting but no explanatory text before the code."
 	case QueryTypeFactual:
@@ -143,17 +143,17 @@ func (qt QueryType) GetMaxTokens() int {
 	case QueryTypeMath:
 		return 7 // Short answer: 1-4 digits + safety margin (was 10, reduced 30%)
 	case QueryTypeCode:
-		return 179 // Extended code snippets with explanations (was 256, reduced 30%)
+		return 256 // Extended code snippets with explanations
 	case QueryTypeFactual:
-		return 35 // 1-2 sentences (was 50, reduced 30%)
+		return 50 // 1-2 sentences
 	case QueryTypeDefinition:
-		return 105 // 2-3 sentences (was 150, reduced 30%)
+		return 150 // 2-3 sentences
 	case QueryTypeReasoning:
-		return 358 // Full step-by-step explanation (was 512, reduced 30%)
+		return 512 // Full step-by-step explanation
 	case QueryTypeCreative:
-		return 717 // Detailed narrative (was 1024, reduced 30%)
+		return 1024 // Detailed narrative
 	default:
-		return 179 // Reasonable default (was 256, reduced 30%)
+		return 256 // Reasonable default
 	}
 }
 

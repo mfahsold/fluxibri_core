@@ -109,7 +109,7 @@ type NodeRegistry struct {
 }
 
 var (
-	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
+	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){1,5}[0-9A-Fa-f]{2}$`)
 )
 
 // New creates a registry and optionally loads entries from disk.

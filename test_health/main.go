@@ -27,3 +27,4 @@ func main() {
 	}
 
 	time.Sleep(time.Second) // Let goroutines clean up
+}

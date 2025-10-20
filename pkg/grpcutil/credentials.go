@@ -31,9 +31,21 @@ func ClientTransportCredentials(addr string) (credentials.TransportCredentials, 
 		return insecure.NewCredentials(), nil
 	}
 
-	caPath := firstNonEmpty(viper.GetString("GRPC_CA_FILE"), viper.GetString("CA_CERT"))
-	certPath := firstNonEmpty(viper.GetString("TLS_CERT"), viper.GetString("GRPC_CERT_FILE"))
-	keyPath := firstNonEmpty(viper.GetString("TLS_KEY"), viper.GetString("GRPC_KEY_FILE"))
+	caPath := firstNonEmpty(
+		viper.GetString("GRPC_CA_FILE"),
+		viper.GetString("CA_CERT"),
+		viper.GetString("RETRIEVER_CA"),
+	)
+	certPath := firstNonEmpty(
+		viper.GetString("TLS_CERT"),
+		viper.GetString("GRPC_CERT_FILE"),
+		viper.GetString("RETRIEVER_CERT"),
+	)
+	keyPath := firstNonEmpty(
+		viper.GetString("TLS_KEY"),
+		viper.GetString("GRPC_KEY_FILE"),
+		viper.GetString("RETRIEVER_KEY"),
+	)
 	skipVerify := isEnabled(viper.GetString("GRPC_SKIP_VERIFY"))
 
 	logging.Logger.Sugar().Debugf("🔍 TLS paths: ca=%s, cert=%s, key=%s, skipVerify=%v", caPath, certPath, keyPath, skipVerify)
@@ -49,7 +61,10 @@ func ClientTransportCredentials(addr string) (credentials.TransportCredentials, 
 		tlsConf.InsecureSkipVerify = true
 	}
 
-	serverName := strings.TrimSpace(viper.GetString("GRPC_SERVER_NAME"))
+	serverName := strings.TrimSpace(firstNonEmpty(
+		viper.GetString("GRPC_SERVER_NAME"),
+		viper.GetString("RETRIEVER_SERVER_NAME"),
+	))
 	if serverName == "" {
 		host := addr
 		if host == "" {

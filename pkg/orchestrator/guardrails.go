@@ -20,6 +20,7 @@ type GuardrailPolicy struct {
 }
 
 func newGuardrailPolicyFromEnv() *GuardrailPolicy {
+	ensureViperEnv()
 	allow := parseDomainList("TOOL_ALLOWLIST")
 	deny := parseDomainList("TOOL_DENYLIST")
 	evalHooks := envBoolLocal("GUARDRAIL_EVAL_HOOKS", false)
@@ -30,6 +31,7 @@ func newGuardrailPolicyFromEnv() *GuardrailPolicy {
 }
 
 func parseDomainList(key string) map[string]struct{} {
+	ensureViperEnv()
 	raw := strings.TrimSpace(viper.GetString(key))
 	if raw == "" {
 		return nil

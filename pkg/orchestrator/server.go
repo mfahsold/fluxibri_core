@@ -83,6 +83,7 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,14 +95,11 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
-	"sort"
-
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
 	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
-	deepresearch "github.com/mfahsold/fluxibri_core/pkg/deepresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
@@ -155,6 +153,8 @@ var (
 	ErrTokenSubscriptionCancelled = errors.New("token subscription cancelled")
 	ErrRerankHTTP                 = errors.New("rerank http error")
 )
+
+const defaultSystemPrompt = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on."
 
 const (
 	errMsgEnqueueJob   = "failed to enqueue job"
@@ -1496,7 +1496,7 @@ func (s *Server) Transcribe(ctx context.Context, req *pb.TranscribeRequest) (*pb
 		Stream: s.QueueVoice,
 		Values: map[string]any{"data": payload},
 	}).Err(); err != nil {
-		return nil, status.Errorf(codes.Internal, "%s: %w", ErrEnqueueVoiceJobFailed, err)
+		return nil, status.Errorf(codes.Internal, "%s: %v", ErrEnqueueVoiceJobFailed, err)
 	}
 
 	result, err := s.awaitJobResult(ctx, jobID)
@@ -1526,46 +1526,62 @@ func (s *Server) SelectWorker(role, backend string) string {
 	selectionStart := time.Now()
 
 	nodes := s.Registry.List()
-	var candidates []*noderegistry.NodeEntry
-
-	// Filter by role (tier) if specified
-	if role != "" {
-		for _, n := range nodes {
-			if n.Tier == role {
-				candidates = append(candidates, n)
-			}
-		}
-	} else {
-		candidates = nodes
+	if len(nodes) == 0 {
+		logging.Logger.Sugar().Warnw("no workers available for selection", "role", role, "backend", backend)
+		return ""
 	}
 
-	// Filter by backend if specified
-	if backend != "" {
-		var backendCandidates []*noderegistry.NodeEntry
-		for _, n := range candidates {
-			// Assuming backend corresponds to node name, which is a common pattern.
-			if n.Name == backend {
-				backendCandidates = append(backendCandidates, n)
+	requestedRole := strings.TrimSpace(role)
+	requestedBackend := strings.TrimSpace(backend)
+	role = strings.ToLower(requestedRole)
+	backend = requestedBackend
+
+	appendCandidate := func(dst []noderegistry.NodeEntry, n noderegistry.NodeEntry) []noderegistry.NodeEntry {
+		return append(dst, n)
+	}
+
+	var candidates []noderegistry.NodeEntry
+	if role != "" {
+		for _, n := range nodes {
+			if strings.ToLower(strings.TrimSpace(n.Tier)) == role {
+				candidates = appendCandidate(candidates, n)
 			}
 		}
-		candidates = backendCandidates
 	}
 
 	if len(candidates) == 0 {
-		logging.Logger.Sugar().Warnw("no workers available for selection", "role", role, "backend", backend)
-		// Fallback: return the first available worker of any kind.
-		if len(nodes) > 0 {
-			return nodes[0].Name
-		}
-		return "" // Should not happen in a healthy system.
+		candidates = append(candidates, nodes...)
 	}
 
-	// TODO: Implement more sophisticated load balancing (e.g., based on energy profile, current load).
+	if backend != "" {
+		backendLower := strings.ToLower(backend)
+		filtered := make([]noderegistry.NodeEntry, 0, len(candidates))
+		for _, n := range candidates {
+			if strings.EqualFold(n.Name, backend) {
+				filtered = appendCandidate(filtered, n)
+				continue
+			}
+			matched := false
+			for _, b := range n.Backends {
+				if strings.ToLower(strings.TrimSpace(b)) == backendLower {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				filtered = appendCandidate(filtered, n)
+			}
+		}
+		if len(filtered) > 0 {
+			candidates = filtered
+		}
+	}
+
 	selectedNode := candidates[0]
 
 	logging.Logger.Sugar().Infow("✅ [WORKER_SELECT] Worker selected",
-		"role", role,
-		"backend", backend,
+		"role", requestedRole,
+		"backend", requestedBackend,
 		"selected_node", selectedNode.Name,
 		"candidates", len(candidates),
 		"elapsed_ms", time.Since(selectionStart).Milliseconds(),
@@ -1575,21 +1591,321 @@ func (s *Server) SelectWorker(role, backend string) string {
 }
 
 func (s *Server) shouldUseLatentReasoning(query string, docCount int, queryType QueryType) (bool, string) {
-	// This is a placeholder. A real implementation would have more complex logic.
-	if queryType == QueryTypeReasoning && docCount > 2 {
-		return true, "complex reasoning query with sufficient context"
+	if s.LatentReasoner == nil {
+		return false, "latent-reasoner-unavailable"
 	}
-	return false, "query does not meet criteria for latent reasoning"
+
+	if !config.LatentReasoningPipelineEnabled() {
+		return false, "latent-reasoning-disabled"
+	}
+
+	queryLower := strings.ToLower(strings.TrimSpace(query))
+
+	mathDetector := queryanalysis.NewMathDetector()
+	mathAnalysis := mathDetector.Analyze(query)
+
+	reasoningIndicators := []string{
+		"why", "how", "explain", "analyze", "compare", "contrast", "evaluate",
+		"reason", "think", "consider", "approach", "strategy", "method",
+		"conclude", "infer", "deduce", "logic", "argument", "evidence",
+	}
+
+	reasoningScore := 0
+	for _, indicator := range reasoningIndicators {
+		if strings.Contains(queryLower, indicator) {
+			reasoningScore++
+		}
+	}
+
+	latentThreshold := config.LatentReasoningThreshold()
+	docCountThreshold := config.LatentReasoningMinDocs()
+
+	shouldUse := false
+	var reasons []string
+
+	mathScore := mathAnalysis.OverallScore
+	mathOps := mathAnalysis.OperationCount
+
+	if mathScore >= 0.3 {
+		shouldUse = true
+		if mathScore >= 0.7 || mathOps >= 5 {
+			reasons = append(reasons, "high-math-complexity")
+		} else {
+			reasons = append(reasons, "math-query-latent-capable")
+		}
+	} else if docCount >= docCountThreshold {
+		if reasoningScore >= 1 {
+			shouldUse = true
+			reasons = append(reasons, "reasoning-preprocessing")
+		} else if mathScore >= 0.2 && docCount >= 3 {
+			shouldUse = true
+			reasons = append(reasons, "hybrid-reasoning-with-context")
+		}
+	}
+
+	localConfidence := -1.0
+	localReason := ""
+	if s.localReasoner != nil {
+		if advice, err := s.localReasoner.Advise(query, docCount, queryType); err != nil {
+			logging.Logger.Sugar().Warnw("local reasoner advice failed",
+				"query_preview", truncateString(query, 80),
+				"doc_count", docCount,
+				"error", err,
+			)
+		} else {
+			localConfidence = float64(advice.Confidence)
+			localReason = advice.Reason
+			if reason := strings.TrimSpace(advice.Reason); reason != "" {
+				reasons = append(reasons, "local-advice:"+reason)
+			}
+
+			switch {
+			case !shouldUse && advice.Confidence >= 0.6:
+				shouldUse = true
+				reasons = append(reasons, "local-confidence-boost")
+			case shouldUse && advice.Confidence <= 0.2:
+				shouldUse = false
+				reasons = append(reasons, "local-confidence-suppress")
+			}
+		}
+	}
+
+	if explicitMode := strings.TrimSpace(viper.GetString("LATENT_REASONING_MODE")); explicitMode != "" {
+		switch explicitMode {
+		case "always":
+			shouldUse = true
+			reasons = append(reasons, "explicit-always-mode")
+		case "never":
+			shouldUse = false
+			reasons = append(reasons, "explicit-never-mode")
+		case "auto":
+			// already computed
+		}
+	}
+
+	reasoningMatched := make([]string, 0, reasoningScore)
+	for _, indicator := range reasoningIndicators {
+		if strings.Contains(queryLower, indicator) {
+			reasoningMatched = append(reasoningMatched, indicator)
+		}
+	}
+
+	reason := strings.Join(reasons, "|")
+	if reason == "" {
+		reason = "heuristic-none"
+	}
+
+	logging.Logger.Sugar().Infow("latent reasoning decision",
+		"query", query,
+		"doc_count", docCount,
+		"math_score", mathScore,
+		"math_operations", mathOps,
+		"reasoning_score", reasoningScore,
+		"should_use", shouldUse,
+		"reason", reason,
+		"math_symbols_matched", mathAnalysis.MatchedSymbols,
+		"math_keywords_matched", mathAnalysis.MatchedKeywords,
+		"reasoning_indicators_matched", reasoningMatched,
+		"query_type", queryType.String(),
+		"local_reasoner_confidence", localConfidence,
+		"local_reasoner_reason", localReason,
+		"threshold", latentThreshold,
+	)
+
+	return shouldUse, reason
+}
+
+func (s *Server) preprocessPrompt(ctx context.Context, query, role string) (string, *PromptPlan) {
+	cleaned := strings.TrimSpace(query)
+	sanitized := strings.TrimSpace(sanitizeText(cleaned))
+	if sanitized == "" {
+		sanitized = cleaned
+	}
+
+	if s == nil {
+		return sanitized, nil
+	}
+
+	var plan *PromptPlan
+	if s.planner != nil && s.planner.Enabled() {
+		drafted, _ := s.planner.Draft(ctx, sanitized, role)
+		plan = &drafted
+	} else if s.Preprocessor != nil && s.Preprocessor.Enabled() {
+		drafted := s.Preprocessor.Plan(sanitized, role)
+		plan = &drafted
+	}
+	if plan != nil {
+		planCopy := *plan
+		if strings.TrimSpace(planCopy.CanonicalQuestion) == "" {
+			planCopy.CanonicalQuestion = sanitized
+		}
+		if planCopy.SystemPrompt == "" {
+			planCopy.SystemPrompt = configString("SYSTEM_PROMPT")
+		}
+		plan = &planCopy
+	}
+	return sanitized, plan
+}
+
+func (s *Server) retrieveDocumentsWithLatent(ctx context.Context, query string, topK int, allowWarp bool, queryEmbeds []float32) ([]*pb.Document, []*pb.Document, *pb.EnergyHint, error) {
+	if s == nil || s.Retriever == nil {
+		return nil, nil, nil, fmt.Errorf("%w: retriever unavailable", ErrConnectRetriever)
+	}
+
+	req := &pb.RetrievalRequest{QueryText: query, TopK: int32(topK)}
+	rCtx, cancel := s.contextWithRetrievalTimeout(ctx)
+	if cancel != nil {
+		defer cancel()
+	}
+
+	resp, err := s.Retriever.Retrieve(rCtx, req)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("retriever query failed: %w", err)
+	}
+
+	docs := resp.GetResults()
+	if docs == nil {
+		docs = nil
+	}
+
+	if s.verifyState != nil {
+		s.verifyState.observeRetrieval(resp.GetEnergy())
+	}
+
+	return docs, nil, resp.GetEnergy(), nil
+}
+
+func (s *Server) rerankDocs(ctx context.Context, provider, query string, docs []*pb.Document) []*pb.Document {
+	if len(docs) <= 1 {
+		return docs
+	}
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	switch provider {
+	case "", "overlap":
+		tokens := tokenize(strings.ToLower(query))
+		tokenSet := make(map[string]struct{}, len(tokens))
+		for _, tok := range tokens {
+			tok = strings.TrimSpace(tok)
+			if len(tok) < 3 {
+				continue
+			}
+			tokenSet[tok] = struct{}{}
+		}
+		ranked := make([]*pb.Document, len(docs))
+		copy(ranked, docs)
+		sort.SliceStable(ranked, func(i, j int) bool {
+			score := func(d *pb.Document) int {
+				words := tokenize(strings.ToLower(d.GetContent()))
+				hits := 0
+				for _, w := range words {
+					if _, ok := tokenSet[w]; ok {
+						hits++
+					}
+				}
+				if strings.TrimSpace(d.GetDocId()) != "" {
+					hits++
+				}
+				return hits
+			}
+			return score(ranked[i]) > score(ranked[j])
+		})
+		return ranked
+	default:
+		return docs
+	}
+}
+
+func shouldAcceptLatentResult(confidence float64) bool {
+	if math.IsNaN(confidence) || confidence <= 0 {
+		return false
+	}
+	threshold := latentAcceptanceThreshold()
+	return confidence >= threshold
+}
+
+func latentAcceptanceThreshold() float64 {
+	return config.LatentConfidenceAccept()
+}
+
+func (s *Server) selfVerify(sessionID, answer, query, variant string) {
+	if s == nil || s.Retriever == nil {
+		return
+	}
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" {
+		return
+	}
+
+	topK := selfVerifyMinResults()
+	if topK <= 0 {
+		topK = 2
+	}
+	req := &pb.RetrievalRequest{QueryText: trimmed, TopK: int32(topK)}
+	vCtx, cancel := s.contextWithRetrievalTimeout(context.Background())
+	if cancel != nil {
+		defer cancel()
+	}
+
+	resp, err := s.Retriever.Retrieve(vCtx, req)
+	if err != nil {
+		logging.Logger.Sugar().Debugw("self verification retrieval failed", "error", err)
+		return
+	}
+
+	docs := resp.GetResults()
+	metrics.SelfVerifyDocs.WithLabelValues(variant).Observe(float64(len(docs)))
+	if s.verifyState != nil {
+		s.verifyState.record(len(docs))
+		s.verifyState.observeRetrieval(resp.GetEnergy())
+	}
+	if s.sessionMem != nil && len(docs) > 0 {
+		go s.sessionMem.storeVerification(context.Background(), sessionID, trimmed, docs)
+	}
 }
 
 func (s *Server) renderPromptFromDocs(query string, docs []*pb.Document, opts PromptOptions) string {
-	// This is a placeholder.
-	var contextBuilder strings.Builder
-	for _, doc := range docs {
-		contextBuilder.WriteString(doc.GetContent())
-		contextBuilder.WriteString("\n\n")
+	snippets := s.prepareContextSnippets(query, docs)
+	contextText := strings.Join(snippets, "\n")
+	if contextText == "" {
+		contextText = "No relevant documents were retrieved."
 	}
-	return fmt.Sprintf("Query: %s\n\nContext:\n%s", query, contextBuilder.String())
+
+	systemPrompt := strings.TrimSpace(configString("SYSTEM_PROMPT"))
+	if systemPrompt == "" {
+		systemPrompt = defaultSystemPrompt
+	}
+	if opts.Plan != nil {
+		if custom := strings.TrimSpace(opts.Plan.SystemPrompt); custom != "" {
+			systemPrompt = custom
+		}
+	}
+
+	var planBlock string
+	if opts.Plan != nil {
+		if block := strings.TrimSpace(opts.Plan.FormatBlock()); block != "" {
+			planBlock = block
+		}
+	}
+
+	var builder strings.Builder
+	builder.WriteString(systemPrompt)
+	builder.WriteString("\n\n")
+	if planBlock != "" {
+		builder.WriteString(planBlock)
+		builder.WriteString("\n\n")
+	}
+	if guidance := strings.TrimSpace(opts.Guidance); guidance != "" {
+		builder.WriteString("[GUIDANCE]\n")
+		builder.WriteString(guidance)
+		builder.WriteString("\n\n")
+	}
+	builder.WriteString("[CONTEXT]\n")
+	builder.WriteString(contextText)
+	builder.WriteString("\n\n[QUESTION]\n")
+	builder.WriteString(strings.TrimSpace(sanitizeText(query)))
+
+	prompt := strings.TrimSpace(builder.String())
+	return s.Decorators.Apply(prompt)
 }
 
 func getIntEnv(key string, fallback int) int {
@@ -1626,19 +1942,159 @@ func selfVerifyMinResults() int {
 }
 
 func computeWarpProbeScale(query string, contextCount int, complexity QueryComplexity) float64 {
-	return 1.0
+	base := 1.0
+	switch complexity {
+	case ComplexitySimple:
+		base = 0.9
+		base -= math.Min(float64(contextCount), 6) * 0.01
+	case ComplexityMedium:
+		base = 1.0 + math.Log1p(float64(contextCount))*0.04
+	case ComplexityComplex:
+		base = 1.2 + math.Log1p(float64(contextCount+1))*0.07
+	}
+	if base < 0.5 {
+		base = 0.5
+	}
+	if base > 1.6 {
+		base = 1.6
+	}
+	return base
 }
 
 func (s *Server) assemblePrompt(ctx context.Context, query string, translated bool, opts PromptOptions) string {
-	return query
+	sanitized := strings.TrimSpace(sanitizeText(query))
+	if sanitized == "" {
+		sanitized = strings.TrimSpace(query)
+	}
+
+	topK := config.CTXTopK()
+	if topK <= 0 {
+		topK = 3
+	}
+
+	docs, _, _, err := s.retrieveDocumentsWithLatent(ctx, sanitized, topK, false, nil)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("prompt assembly primary retrieval failed", "error", err)
+	}
+
+	if translated && len(docs) == 0 {
+		translatedQuery, trErr := translate(query)
+		if trErr == nil {
+			trSanitized := strings.TrimSpace(sanitizeText(translatedQuery))
+			if trSanitized == "" {
+				trSanitized = strings.TrimSpace(translatedQuery)
+			}
+			altDocs, _, _, altErr := s.retrieveDocumentsWithLatent(ctx, trSanitized, topK, false, nil)
+			if altErr == nil && len(altDocs) > 0 {
+				docs = altDocs
+			}
+		} else {
+			logging.Logger.Sugar().Debugw("prompt assembly translation failed", "error", trErr)
+		}
+	}
+
+	contextPieces := s.prepareContextSnippets(sanitized, docs)
+	template := strings.TrimSpace(configString("PROMPT_TEMPLATE"))
+	if template != "" {
+		rendered := applyPromptTemplate(template, sanitized, contextPieces, opts)
+		if rendered != "" {
+			return s.Decorators.Apply(rendered)
+		}
+	}
+
+	return s.renderPromptFromDocs(sanitized, docs, opts)
 }
 
 func selectFocusSentences(query, text string) []string {
-	return []string{text}
+	sentences := splitSentences(text)
+	if len(sentences) <= 1 {
+		if len(sentences) == 0 {
+			trimmed := strings.TrimSpace(text)
+			if trimmed == "" {
+				return nil
+			}
+			return []string{trimmed}
+		}
+		return sentences
+	}
+
+	queryTokens := tokenize(strings.ToLower(query))
+	tokenSet := make(map[string]struct{}, len(queryTokens))
+	for _, token := range queryTokens {
+		token = strings.TrimSpace(token)
+		if len(token) < 3 {
+			continue
+		}
+		tokenSet[token] = struct{}{}
+	}
+
+	type scoredSentence struct {
+		text  string
+		score float64
+		index int
+	}
+	scored := make([]scoredSentence, 0, len(sentences))
+	for idx, sentence := range sentences {
+		lower := strings.ToLower(sentence)
+		words := tokenize(lower)
+		if len(words) == 0 {
+			continue
+		}
+		matches := 0
+		for _, word := range words {
+			if _, ok := tokenSet[word]; ok {
+				matches++
+			}
+		}
+		score := float64(matches)
+		if strings.Contains(lower, "improv") || strings.Contains(lower, "plan") {
+			score += 0.25
+		}
+		if score == 0 {
+			continue
+		}
+		scored = append(scored, scoredSentence{text: sentence, score: score, index: idx})
+	}
+	if len(scored) == 0 {
+		return sentences[:min(len(sentences), 1)]
+	}
+	sort.SliceStable(scored, func(i, j int) bool {
+		if scored[i].score == scored[j].score {
+			return scored[i].index < scored[j].index
+		}
+		return scored[i].score > scored[j].score
+	})
+
+	out := make([]string, len(scored))
+	for i := range scored {
+		out[i] = scored[i].text
+	}
+	return out
 }
 
 func buildCascadeHints(reply *latentpb.LatentReply, complexity QueryComplexity) *CascadeHints {
-	return &CascadeHints{}
+	if reply == nil {
+		return nil
+	}
+	conf := reply.GetConfidence()
+	hints := &CascadeHints{LatentConfidence: float64(conf)}
+
+	switch {
+	case conf >= 0.75:
+		hints.ConfidenceDelta = -0.1
+		hints.ConfidenceFloor = 0.6
+	case conf <= 0.4:
+		hints.ConfidenceDelta = 0.15
+		hints.ConfidenceCeiling = 0.98
+		if complexity == ComplexityComplex {
+			hints.InitialTier = "big"
+		} else {
+			hints.InitialTier = "small"
+		}
+	default:
+		hints.ConfidenceDelta = 0
+	}
+	return hints
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, error) {
@@ -1650,7 +2106,11 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 		return "", errors.New("no worker node selected")
 	}
 
-	j.Queue = node // Target the specific worker's queue
+	queueName := s.resolveJobQueue(node, j.Role, j.PreferBackend)
+	if queueName == "" {
+		return "", fmt.Errorf("unable to resolve queue for node '%s'", node)
+	}
+	j.Queue = queueName
 
 	payload, err := json.Marshal(j)
 	if err != nil {
@@ -1658,7 +2118,7 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) (string, er
 	}
 
 	return s.RDB.XAdd(ctx, &redislib.XAddArgs{
-		Stream: "jobs:" + node,
+		Stream: queueName,
 		Values: map[string]any{"data": payload},
 	}).Result()
 }
@@ -1668,14 +2128,72 @@ func (s *Server) awaitJobResult(ctx context.Context, jobID string) (string, erro
 		return "", ErrRedisNotInitialized
 	}
 	resultKey := fmt.Sprintf("result:%s", jobID)
-	res, err := s.RDB.BLPop(ctx, s.JobTimeout, resultKey).Result()
-	if err != nil {
-		return "", fmt.Errorf("failed to await job result: %w", err)
+	deadline := time.Time{}
+	if s.JobTimeout > 0 {
+		deadline = time.Now().Add(s.JobTimeout)
 	}
-	if len(res) < 2 {
-		return "", errors.New("invalid job result from redis")
+	block := time.Second
+	for {
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("await job %s cancelled: %w", jobID, ctx.Err())
+		}
+		if !deadline.IsZero() && time.Now().After(deadline) {
+			return "", fmt.Errorf("await job %s timeout after %s", jobID, s.JobTimeout)
+		}
+		res, err := s.RDB.BLPop(ctx, block, resultKey).Result()
+		if errors.Is(err, fluxredis.ErrNil) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("failed to await job result: %w", err)
+		}
+		if len(res) < 2 {
+			continue
+		}
+		return res[1], nil
 	}
-	return res[1], nil
+}
+
+func (s *Server) resolveJobQueue(node, role, preferBackend string) string {
+	if q := s.queueForBackend(preferBackend); q != "" {
+		return q
+	}
+	if q := s.queueForTier(role); q != "" {
+		return q
+	}
+	if nodeTier := s.nodeTier(node); nodeTier != "" {
+		if q := s.queueForTier(nodeTier); q != "" {
+			return q
+		}
+	}
+	return s.QueueSmall
+}
+
+func (s *Server) queueForTier(t string) string {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "micro":
+		return s.QueueMicro
+	case "small":
+		return s.QueueSmall
+	case "big":
+		return s.QueueBig
+	case "voice":
+		return s.QueueVoice
+	default:
+		return ""
+	}
+}
+
+func (s *Server) queueForBackend(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || s.backendSelector == nil {
+		return ""
+	}
+	backend, err := s.backendSelector.GetBackendByName(name)
+	if err != nil || backend == nil {
+		return ""
+	}
+	return strings.TrimSpace(backend.JobQueue)
 }
 
 func (s *Server) appendLatentAnswer(ctx context.Context, sessionID, answer string, confidence float64, tier, reason string, escalated bool) {
@@ -1696,8 +2214,96 @@ func (s *Server) loadStoredWebDocs(ctx context.Context, query string, topK int) 
 }
 
 func computeWarpCandidateMultiplier(query string, topK int, complexity QueryComplexity) float64 {
-	// This is a placeholder.
-	return 1.0
+	base := 1.0
+	switch complexity {
+	case ComplexitySimple:
+		base = 0.75 + math.Min(float64(topK), 8)*0.015
+	case ComplexityMedium:
+		base = 1.0 + math.Min(float64(topK), 10)*0.02
+	case ComplexityComplex:
+		base = 1.15 + math.Min(float64(topK), 15)*0.01
+		lower := strings.ToLower(query)
+		if strings.Contains(lower, "algorithm") || strings.Contains(lower, "step") {
+			base += 0.05
+		}
+	}
+	if base < 0.6 {
+		base = 0.6
+	}
+	if base > 1.6 {
+		base = 1.6
+	}
+	return base
+}
+
+func (s *Server) prepareContextSnippets(query string, docs []*pb.Document) []string {
+	if len(docs) == 0 {
+		return nil
+	}
+	sentencesTotal := getIntEnv("FOCUS_MODE_SENTENCES", 0)
+	perDocLimit := getIntEnv("FOCUS_MODE_MAX_SENTENCES", focusModeSentenceLimit())
+	if perDocLimit <= 0 && sentencesTotal > 0 {
+		perDocLimit = sentencesTotal
+	}
+	useFocus := sentencesTotal > 0 || perDocLimit > 0 || focusModeSentenceLimit() > 0
+
+	var snippets []string
+	consumed := 0
+	for _, doc := range docs {
+		content := strings.TrimSpace(doc.GetContent())
+		if content == "" {
+			continue
+		}
+		snippet := content
+		if useFocus {
+			selected := selectFocusSentences(query, content)
+			if len(selected) == 0 {
+				selected = []string{content}
+			}
+			if perDocLimit > 0 && len(selected) > perDocLimit {
+				selected = selected[:perDocLimit]
+			}
+			if sentencesTotal > 0 {
+				remaining := sentencesTotal - consumed
+				if remaining <= 0 {
+					break
+				}
+				if len(selected) > remaining {
+					selected = selected[:remaining]
+				}
+				consumed += len(selected)
+			}
+			snippet = strings.Join(selected, " ")
+		}
+		snippets = append(snippets, strings.TrimSpace(snippet))
+		if sentencesTotal > 0 && consumed >= sentencesTotal {
+			break
+		}
+	}
+	return snippets
+}
+
+func applyPromptTemplate(tmpl, query string, contextPieces []string, opts PromptOptions) string {
+	tmpl = strings.TrimSpace(tmpl)
+	if tmpl == "" {
+		return ""
+	}
+	replacements := map[string]string{
+		"{prompt}":   strings.TrimSpace(query),
+		"{question}": strings.TrimSpace(query),
+		"{context}":  strings.Join(contextPieces, "\n"),
+		"{guidance}": strings.TrimSpace(opts.Guidance),
+	}
+	if opts.Plan != nil {
+		replacements["{plan}"] = strings.TrimSpace(opts.Plan.FormatBlock())
+	} else {
+		replacements["{plan}"] = ""
+	}
+	rendered := tmpl
+	for placeholder, value := range replacements {
+		rendered = strings.ReplaceAll(rendered, placeholder, value)
+	}
+	return strings.TrimSpace(rendered)
 }
 
 func mergeDocuments(docsA, docsB []*pb.Document, topK int) []*pb.Document {
@@ -1771,3 +2377,40 @@ func ensureViperEnv() {
 }
 
 func configString(key string) string {
+	ensureViperEnv()
+	if val, ok := os.LookupEnv(key); ok {
+		return strings.TrimSpace(val)
+	}
+	return strings.TrimSpace(viper.GetString(key))
+}
+
+func extractClientMetadata(ctx context.Context) map[string]string {
+	if ctx == nil {
+		return nil
+	}
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok || len(md) == 0 {
+		return nil
+	}
+	keys := []string{
+		"x-client-id",
+		"x-request-id",
+		"user-agent",
+		"x-user-agent",
+		"x-app-version",
+	}
+	meta := make(map[string]string, len(keys))
+	for _, key := range keys {
+		vals := md.Get(key)
+		if len(vals) == 0 {
+			continue
+		}
+		if val := strings.TrimSpace(vals[0]); val != "" {
+			meta[key] = val
+		}
+	}
+	if len(meta) == 0 {
+		return nil
+	}
+	return meta
+}

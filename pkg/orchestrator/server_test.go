@@ -250,6 +250,7 @@ func TestAssemblePromptOverride(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Phase")
+	t.Setenv("PROMPT_TEMPLATE", "Override")
 	srv := &Server{
 		Retriever:   stubRetriever{results: []string{"alpha"}},
 		RetrTimeout: time.Second,
@@ -346,6 +347,7 @@ func TestAssemblePromptTemplate(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Phase")
+	t.Setenv("PROMPT_TEMPLATE", "T: {prompt} + {context}")
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &Server{
 		Retriever:   stubRetriever{results: []string{"alpha"}},

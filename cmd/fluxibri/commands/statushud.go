@@ -445,10 +445,10 @@ func stringField(v any) string {
 	switch val := v.(type) {
 	case string:
 		return strings.TrimSpace(val)
-	case fmt.Stringer:
-		return strings.TrimSpace(val.String())
 	case json.Number:
 		return val.String()
+	case fmt.Stringer:
+		return strings.TrimSpace(val.String())
 	case int:
 		return strconv.Itoa(val)
 	case int32:

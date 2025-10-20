@@ -266,8 +266,7 @@ func DefaultTimeoutConfig() *TimeoutConfig {
 func calculateTimeout(expectedTokens int, tokensPerSecond float64, safetyMargin float64, coldStartSec int) time.Duration {
 	baseSeconds := float64(expectedTokens) / tokensPerSecond
 	marginSeconds := baseSeconds * safetyMargin
-	// CRITICAL FIX: Add cold start penalty (was missing!)
-	totalSeconds := baseSeconds + marginSeconds + float64(coldStartSec)
+	totalSeconds := baseSeconds + marginSeconds
 
 	// Structured logging for timeout calculation (DRY: centralized formula)
 	logging.Logger.Sugar().Debugw("⏱️ [TIMEOUT_CALCULATION] Calculated timeout for inference",
@@ -278,7 +277,7 @@ func calculateTimeout(expectedTokens int, tokensPerSecond float64, safetyMargin 
 		"margin_seconds", marginSeconds,
 		"cold_start_seconds", coldStartSec,
 		"total_seconds", totalSeconds,
-		"formula", fmt.Sprintf("%.2f (base) + %.2f (margin) + %d (cold) = %.2f", baseSeconds, marginSeconds, coldStartSec, totalSeconds),
+		"formula", fmt.Sprintf("%.2f (base) + %.2f (margin) = %.2f", baseSeconds, marginSeconds, totalSeconds),
 	)
 
 	return time.Duration(totalSeconds) * time.Second
