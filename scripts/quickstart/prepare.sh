@@ -4,10 +4,29 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$script_dir/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$script_dir/common.sh"
 # shellcheck disable=SC1091
 source "$script_dir/viper_bridge.sh"
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Environment Validation (CRITICAL - runs first before any other work)
+# ══════════════════════════════════════════════════════════════════════════════
+# Validate .env configuration before proceeding with preparation
+# This catches missing variables early and provides actionable hints
+# ══════════════════════════════════════════════════════════════════════════════
+
+validate_env_check() {
+    # Run environment validation script if it exists
+    if [[ -x "$repo_root/scripts/validate_env.sh" ]]; then
+        flux_log_info "Validating environment configuration..."
+        if ! "$repo_root/scripts/validate_env.sh"; then
+            flux_log_warn "Environment validation found issues (non-critical for prepare phase)"
+            flux_log_info "Run './scripts/validate_env.sh --fix' to auto-fix simple issues"
+        fi
+    fi
+}
 
 # Guard for optional debug logging (common.sh may not have flux_log_debug)
 if ! command -v flux_log_debug >/dev/null 2>&1; then
@@ -25,6 +44,8 @@ skip_models=0
 
 # Enhanced preflight checks - validate prerequisites before doing any work
 quickstart_preflight() {
+  validate_env_check
+  
   flux_log_info "🔍 Running preflight checks..."
   local missing=()
   local warnings=()
