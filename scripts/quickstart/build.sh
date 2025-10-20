@@ -97,8 +97,98 @@ qs_setup_buildkit_registry_mirror() {
   fi
 }
 
+# Prepopulate local registry with required base images
+qs_prepopulate_local_registry() {
+  local registry="${1:-localhost:5000}"
+  
+  # Skip if registry is not local/LAN (external registries manage their own content)
+  case "$registry" in
+    localhost:*|127.*|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)
+      # Local registry - proceed with population
+      ;;
+    *)
+      # External registry - skip
+      return 0
+      ;;
+  esac
+  
+  # Check if registry is reachable
+  local host_port="$registry"
+  if ! nc -z "${host_port%%:*}" "${host_port##*:}" 2>/dev/null; then
+    flux_log_warn "Local registry ${registry} not reachable; start it with: docker compose -f docker-compose.registry.yml up -d"
+    return 1
+  fi
+  
+  flux_log_info "Prepopulating local registry ${registry} with base images..."
+  
+  # Required base images for Fluxibri builds
+  local -a base_images=(
+    "docker/dockerfile:1.4"
+    "docker/dockerfile:1.6"
+    "python:3.13-slim"
+    "golang:1.25"
+  )
+  
+  local failed=0
+  for img in "${base_images[@]}"; do
+    # Check if already in local registry
+    local target="${registry}/${img}"
+    # For docker/dockerfile, keep the same path
+    # For library images (python, golang), use library/ prefix
+    case "$img" in
+      docker/*)
+        target="${registry}/${img}"
+        ;;
+      *)
+        target="${registry}/library/${img}"
+        ;;
+    esac
+    
+    # Quick check: does the image exist in registry already?
+    if docker manifest inspect "${target}" >/dev/null 2>&1; then
+      flux_log_info "  ✓ ${img} already in registry"
+      continue
+    fi
+    
+    # Try to pull from Docker Hub (may fail if Hub is down)
+    flux_log_info "  ↓ Pulling ${img}..."
+    if ! docker pull "${img}" 2>/dev/null; then
+      flux_log_warn "  ✗ Failed to pull ${img} from Docker Hub (may be offline)"
+      failed=1
+      continue
+    fi
+    
+    # Tag for local registry
+    docker tag "${img}" "${target}"
+    
+    # Push to local registry
+    flux_log_info "  ↑ Pushing to ${target}..."
+    if ! docker push "${target}" 2>/dev/null; then
+      flux_log_warn "  ✗ Failed to push ${img} to local registry"
+      failed=1
+      continue
+    fi
+    
+    flux_log_info "  ✓ ${img} → ${target}"
+  done
+  
+  if (( failed )); then
+    flux_log_warn "Some base images failed to populate; builds may fail if Docker Hub is unreachable"
+    return 1
+  fi
+  
+  flux_log_info "✅ Local registry prepopulation complete"
+  return 0
+}
+
 # Setup registry mirror EARLY (before any Go commands that might call builder.Setup)
 qs_setup_buildkit_registry_mirror
+
+# Prepopulate local registry if using mirror
+if [[ -n "${BUILDKITD_CONFIG:-}" ]]; then
+  registry_addr="$(qs_viper_registry 2>/dev/null || echo "localhost:5000")"
+  qs_prepopulate_local_registry "$registry_addr" || flux_log_warn "Registry prepopulation failed; continuing anyway"
+fi
 
 force=0
 with_redis=0
