@@ -132,9 +132,10 @@ func (qt QueryType) GetSystemPromptSuffix() string {
 //   - Our findings (Oct 2025): Micro tier verbose answers hit token limits → incomplete + hedge words
 //
 // Example:
-//   qt.GetSystemPromptSuffixForTier("micro")  → "Provide a clear 2-3 paragraph definition (300-500 words). Be direct and confident."
-//   qt.GetSystemPromptSuffixForTier("small")  → "Provide a clear 2-3 sentence definition. Focus on key concepts."
-//   qt.GetSystemPromptSuffixForTier("big")    → "Provide a comprehensive definition with examples and context."
+//
+//	qt.GetSystemPromptSuffixForTier("micro")  → "Provide a clear 2-3 paragraph definition (300-500 words). Be direct and confident."
+//	qt.GetSystemPromptSuffixForTier("small")  → "Provide a clear 2-3 sentence definition. Focus on key concepts."
+//	qt.GetSystemPromptSuffixForTier("big")    → "Provide a comprehensive definition with examples and context."
 func (qt QueryType) GetSystemPromptSuffixForTier(tier string) string {
 	switch qt {
 	case QueryTypeMath:
@@ -234,9 +235,10 @@ func (qt QueryType) GetMaxTokens() int {
 // query keywords ('explain' → 2x, 'comprehensive' → 4x, 'briefly' → 0.5x).
 //
 // Example:
-//   QueryTypeDefinition.GetMaxTokensForTier("micro")  → 307 tokens (512 × 0.6)
-//   QueryTypeDefinition.GetMaxTokensForTier("small")  → 512 tokens (512 × 1.0)
-//   QueryTypeDefinition.GetMaxTokensForTier("big")    → 768 tokens (512 × 1.5)
+//
+//	QueryTypeDefinition.GetMaxTokensForTier("micro")  → 307 tokens (512 × 0.6)
+//	QueryTypeDefinition.GetMaxTokensForTier("small")  → 512 tokens (512 × 1.0)
+//	QueryTypeDefinition.GetMaxTokensForTier("big")    → 768 tokens (512 × 1.5)
 func (qt QueryType) GetMaxTokensForTier(tier string) int {
 	baseTokens := 0
 	switch qt {

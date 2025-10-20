@@ -652,12 +652,12 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	phase1Start := time.Now()
 	queryType := ClassifyQuery(rawQuery)
 	samplingParams := queryType.GetOptimalSampling()
-	
+
 	// NOTE: systemPromptSuffix here is tier-agnostic (backward compatibility)
 	// The worker_cascade.go will override with tier-specific suffix via
 	// GetSystemPromptSuffixForTier(currentTier) - see DRY consolidation Oct 2025
 	systemPromptSuffix := queryType.GetSystemPromptSuffix()
-	
+
 	// NOTE: maxTokens here is base value before tier scaling
 	// The worker_cascade.go will apply tier scaling (micro=0.6×, small=1.0×, big=1.5×)
 	// after keyword adjustments - see FrugalGPT tier-aware token budgets Oct 2025
