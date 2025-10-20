@@ -179,11 +179,12 @@ func assessLengthAppropriateness(answerLength int, queryType string) float64 {
 		tooLong = 500
 	case "definition":
 		// Definitions should be comprehensive but focused
-		// UPDATED 2025-10-20: Raised optimal from 500→800 to avoid penalizing thorough definitions
-		// Real-world testing showed 2154-char excellent answer scored only 0.95 (should be 1.1-1.2)
-		optimal = 800
+		// UPDATED 2025-10-20: Raised optimal from 500→1500 to reward thorough explanations
+		// Real-world testing showed 2154-char excellent answer scored only 0.95, then 1.05 (still too low!)
+		// Target: 2000-2500 char answers should score 1.15-1.2 (reward comprehensive definitions)
+		optimal = 1500
 		tooShort = 100
-		tooLong = 3500
+		tooLong = 4000
 	case "factual":
 		// Factual answers: moderate length
 		optimal = 300

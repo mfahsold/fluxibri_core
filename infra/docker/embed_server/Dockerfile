@@ -17,9 +17,9 @@ WORKDIR /src
 # Install Go toolchain on top of base image
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    golang-1.25 git && \
+    golang-1.23 git && \
     rm -rf /var/lib/apt/lists/*
-ENV PATH="/usr/lib/go-1.25/bin:${PATH}"
+ENV PATH="/usr/lib/go-1.23/bin:${PATH}"
 
 # Copy Go modules first for better caching
 COPY go.mod go.sum ./
