@@ -4,6 +4,8 @@ name: fluxibri
 # These files are loaded into EVERY container unless overridden by service-specific environment: directives
 # CRITICAL: Do NOT use .env.runtime (creates duplicate config files and sync issues)
 # Viper loads the hierarchy automatically: .env (base) → .env.local (overrides)
+# NOTE: docker-compose.yml does NOT support top-level env_file directive (only service-level)
+# The .env.compose file is loaded via --env-file flag in docker compose commands (install_stack.go)
 x-service-defaults: &fluxibri-service
   env_file:
     - ../../.env

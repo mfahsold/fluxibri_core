@@ -1,23 +1,23 @@
 ---
 title: "Changelog"
+summary: List of notable changes by release.
+updated: 2025-10-20
+---
 
-summary: Step-by-step guide for developers implementing the two-stage retrieval UXsummary: List of notable changes by release.
+# Changelog
 
-updated: 2025-10-20updated: 2025-10-20
+## [Unreleased]
 
-------
+### Changed
 
+- **DRY/KISS Configuration Refactor (2025-10-20)**: Implemented `.env.compose` file for docker-compose YAML interpolation (REGISTRY, TAG, FLUXIBRI_BACKEND variables). Eliminates complex env var passing to docker process. Now uses official `--env-file` flag for configuration loading. Files changed:
+  - `deploy/compose/.env.compose` - NEW: Auto-generated interpolation variables (gitignored)
+  - `cmd/fluxibri/install_stack.go` - MODIFIED: Generates `.env.compose` and passes via `--env-file` flag
+  - `deploy/compose/docker-compose.yml` - MODIFIED: Removed invalid top-level `env_file` directive
+  - **Impact**: Single source of truth for docker-compose variables, fixes "variable not set" warnings, explicit and testable
+  - **See also**: `AGENTS.md` Configuration Management section for DRY pattern explanation
 
-
-# Interactive Web Research - Implementation Roadmap# Changelog
-
-
-
-**Status**: 📋 Planning complete, ready for implementation  ## [Unreleased]
-
-**Timeline**: 3-5 days development + 4 weeks to v1.1 release  
-
-**DRY Ratio**: 88% code reuse (650 new lines, 5000+ reused)### New
+### New
 
 
 

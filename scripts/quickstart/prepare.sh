@@ -294,6 +294,31 @@ ensure_docker_registry() {
   fi
 }
 
+# DRY PRINCIPLE: Generate deploy/compose/.env.compose for docker-compose YAML interpolation
+# This file is the single source of truth for ${VAR} substitution in docker-compose.yml
+# New developers will have this auto-generated so they don't need to worry about it
+ensure_env_compose() {
+  local registry="${REGISTRY:-localhost:5000}"
+  local tag="${TAG:-local}"
+  local backend="${FLUXIBRI_BACKEND:-llama.cpp}"
+  local warp_endpoint="${WARP_EMBED_ENDPOINT:-}"
+  
+  # Use the shared DRY helper: envcompose-helper (wraps pkg/envcompose)
+  # This ensures prepare.sh and install_stack.go generate identical .env.compose files
+  local go_run_flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}")
+  
+  if ${go_run_flux_cmd[@]} ./cmd/envcompose-helper \
+    -registry "$registry" \
+    -tag "$tag" \
+    -backend "$backend" \
+    -warp-endpoint "$warp_endpoint"; then
+    flux_log_info "Generated deploy/compose/.env.compose for docker-compose interpolation"
+  else
+    flux_log_error "Failed to generate .env.compose using envcompose-helper"
+    return 1
+  fi
+}
+
 # Ensure MODEL_CACHE has expanded absolute path (no $HOME or shell variables)
 # Docker Compose cannot handle unexpanded shell variables in volume mounts
 ensure_model_cache_absolute() {
@@ -359,6 +384,7 @@ ensure_model_paths_from_cache
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
+ensure_env_compose
 # sync_env_local_to_compose removed - docker-compose reads from repo root directly
 
 normalize_persist_model_paths() {

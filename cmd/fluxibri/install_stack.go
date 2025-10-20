@@ -25,6 +25,7 @@ import (
 
 	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/envcompose"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/spf13/cobra"
@@ -546,13 +547,44 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 
+	// DRY PRINCIPLE: Ensure REGISTRY and TAG are set in runtimeEnv before writing .env.compose
+	// These values must be available for docker-compose YAML interpolation
+	if runtimeEnv["REGISTRY"] == "" {
+		runtimeEnv["REGISTRY"] = viper.GetString("REGISTRY")
+		if runtimeEnv["REGISTRY"] == "" {
+			runtimeEnv["REGISTRY"] = "localhost:5000" // Default fallback
+		}
+	}
+	if runtimeEnv["TAG"] == "" {
+		runtimeEnv["TAG"] = "local"
+	}
+	if runtimeEnv["FLUXIBRI_BACKEND"] == "" {
+		runtimeEnv["FLUXIBRI_BACKEND"] = "llama.cpp"
+	}
+
+	// DRY PRINCIPLE: Use shared envcompose package (single source of truth)
+	// This ensures prepare.sh and install_stack.go generate identical .env.compose files
+	if err := envcompose.Generate(envcompose.Config{
+		Registry:          runtimeEnv["REGISTRY"],
+		Tag:               runtimeEnv["TAG"],
+		FluxibriBackend:   runtimeEnv["FLUXIBRI_BACKEND"],
+		WarpEmbedEndpoint: runtimeEnv["WARP_EMBED_ENDPOINT"],
+	}); err != nil {
+		fmt.Fprintf(stderr, "[ERROR] Failed to generate .env.compose: %v\n", err)
+		return fmt.Errorf("failed to generate .env.compose: %w", err)
+	}
+	if verbose {
+		fmt.Fprintf(stdout, "[up] ✅ Generated deploy/compose/.env.compose for docker-compose interpolation\n")
+	}
+
 	// Docker Compose reads .env and .env.local from root via docker-compose.yml env_file directive
 	// We don't need a separate .env.runtime file - configuration is consolidated into:
 	// - .env: version-controlled defaults
 	// - .env.local: machine-specific overrides (gitignored)
+	// - .env.compose: auto-generated interpolation variables (for docker-compose YAML substitution)
 	// This eliminates file synchronization issues and keeps DRY principle
 	if verbose {
-		fmt.Fprintf(stdout, "[up] ✅ Configuration ready (%d variables, using .env + .env.local)\n", len(runtimeEnv))
+		fmt.Fprintf(stdout, "[up] ✅ Configuration ready (%d variables, using .env + .env.local + .env.compose)\n", len(runtimeEnv))
 	}
 
 	// Optional: expose retriever host port via an override file
@@ -574,8 +606,11 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		return nil
 	}
 
-	// Note: no --env-file needed - docker-compose.yml already specifies .env and .env.local via env_file: directive
-	args := []string{"compose", "-f", compose}
+	// DRY: Load .env.compose (docker-compose YAML interpolation variables) via --env-file flag
+	// This is the official way to pass env vars for ${VAR} substitution in docker-compose.yml
+	// .env.compose was generated earlier in this function by envcompose.Generate()
+	envComposeFile := filepath.Join("deploy", "compose", ".env.compose")
+	args := []string{"compose", "-f", compose, "--env-file", envComposeFile}
 	if exposeRetriever {
 		args = append(args, "-f", override)
 	}

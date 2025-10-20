@@ -261,6 +261,7 @@ _segments/
 deploy/compose/.env
 deploy/compose/.env.local
 deploy/compose/.env.runtime
+deploy/compose/.env.compose
 
 # -----------------------------------------------------------------------------
 # 9. Model weights and large artefacts
