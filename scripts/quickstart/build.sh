@@ -19,6 +19,87 @@ qs_cleanup_buildkit_config() {
 
 trap 'qs_cleanup_buildkit_config' EXIT
 
+qs_setup_buildkit_registry_mirror() {
+  # Respect pre-set BuildKit config (caller may provide custom file)
+  if [[ -n "${BUILDKITD_CONFIG:-}" ]]; then
+    return 0
+  fi
+
+  local mirror="${DOCKERHUB_MIRROR:-${DOCKER_REGISTRY_MIRROR:-${QUICKSTART_REGISTRY_MIRROR:-}}}"
+  if [[ -z "$mirror" ]]; then
+    # Allow config override via Viper (future-proof)
+    mirror="$(qs_viper_get "DOCKERHUB_MIRROR" 2>/dev/null || true)"
+  fi
+  if [[ -z "$mirror" ]]; then
+    # Fall back to local registry when it points to loopback or LAN; common offline setup
+    local reg
+    reg="$(qs_viper_registry 2>/dev/null || echo "localhost:5000")"
+    if [[ -n "$reg" ]]; then
+      case "$reg" in
+        localhost:*|127.*|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)
+          mirror="$reg"
+          ;;
+      esac
+    fi
+  fi
+
+  if [[ -z "$mirror" ]]; then
+    return 0
+  fi
+
+  local url="$mirror"
+  local scheme=""
+  if [[ "$url" =~ ^https?:// ]]; then
+    scheme="${url%%://*}"
+  else
+    scheme="http"
+    url="http://$url"
+  fi
+
+  # Extract registry host (strip optional scheme/path)
+  local host_part="$url"
+  host_part="${host_part#*://}"
+  host_part="${host_part%%/*}"
+
+  if [[ -z "$host_part" ]]; then
+    return 0
+  fi
+
+  local tmp
+  tmp="$(mktemp)"
+  {
+    printf '[registry."docker.io"]\n'
+    printf '  mirrors = ["%s"]\n' "$url"
+    if [[ "$scheme" == "http" ]]; then
+      printf '[registry."docker.io".tls]\n'
+      printf '  insecure = true\n'
+    fi
+    printf '[registry."%s"]\n' "$host_part"
+    if [[ "$scheme" == "http" ]]; then
+      printf '  http = true\n'
+      printf '  insecure = true\n'
+    else
+      printf '  http = false\n'
+    fi
+  } >"$tmp"
+
+  export BUILDKITD_CONFIG="$tmp"
+  qs_buildkit_config_file="$tmp"
+  flux_log_info "Using Docker registry mirror for quickstart builds: $url"
+  
+  # Force builder recreation if config changed (ensures mirror takes effect)
+  # The builder stores config at creation time, not at bake time
+  if command -v docker >/dev/null 2>&1; then
+    if docker buildx inspect llmbuilder >/dev/null 2>&1; then
+      flux_log_info "Recreating builder to apply registry mirror config..."
+      docker buildx rm llmbuilder 2>/dev/null || true
+    fi
+  fi
+}
+
+# Setup registry mirror EARLY (before any Go commands that might call builder.Setup)
+qs_setup_buildkit_registry_mirror
+
 force=0
 with_redis=0
 skip_llama=0
@@ -322,78 +403,7 @@ if (( check_env )); then
 fi
 
 if (( build_stack )); then
-  qs_setup_buildkit_registry_mirror() {
-    # Respect pre-set BuildKit config (caller may provide custom file)
-    if [[ -n "${BUILDKITD_CONFIG:-}" ]]; then
-      return 0
-    fi
-
-    local mirror="${DOCKERHUB_MIRROR:-${DOCKER_REGISTRY_MIRROR:-${QUICKSTART_REGISTRY_MIRROR:-}}}"
-    if [[ -z "$mirror" ]]; then
-      # Allow config override via Viper (future-proof)
-      mirror="$(qs_viper_get "DOCKERHUB_MIRROR")"
-    fi
-    if [[ -z "$mirror" ]]; then
-      # Fall back to local registry when it points to loopback or LAN; common offline setup
-      local reg
-      reg="$(qs_viper_registry)"
-      if [[ -n "$reg" ]]; then
-        case "$reg" in
-          localhost:*|127.*|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)
-            mirror="$reg"
-            ;;
-        esac
-      fi
-    fi
-
-    if [[ -z "$mirror" ]]; then
-      return 0
-    fi
-
-    local url="$mirror"
-    local scheme=""
-    if [[ "$url" =~ ^https?:// ]]; then
-      scheme="${url%%://*}"
-      scheme="${scheme%://}" # defensive strip (should be no-op)
-    else
-      scheme="http"
-      url="http://$url"
-    fi
-
-    # Extract registry host (strip optional scheme/path)
-    local host_part="$url"
-    host_part="${host_part#*://}"
-    host_part="${host_part%%/*}"
-
-    if [[ -z "$host_part" ]]; then
-      return 0
-    fi
-
-    local tmp
-    tmp="$(mktemp)"
-    {
-      printf '[registry."docker.io"]\n'
-      printf '  mirrors = ["%s"]\n' "$url"
-      if [[ "$scheme" == "http" ]]; then
-        printf '[registry."docker.io".tls]\n'
-        printf '  insecure = true\n'
-      fi
-      printf '[registry."%s"]\n' "$host_part"
-      if [[ "$scheme" == "http" ]]; then
-        printf '  http = true\n'
-        printf '  insecure = true\n'
-      else
-        printf '  http = false\n'
-      fi
-    } >"$tmp"
-
-    export BUILDKITD_CONFIG="$tmp"
-    qs_buildkit_config_file="$tmp"
-    flux_log_info "Using Docker registry mirror for quickstart builds: $url"
-  }
-
-  qs_setup_buildkit_registry_mirror
-
+  # Registry mirror already configured at script start (see top of file)
   # SMART REBUILD: Detect if source code changed since last image build
   # This prevents using stale Docker images when Go code is modified
   stack_rebuild=$force
