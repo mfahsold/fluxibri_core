@@ -22,6 +22,14 @@ ARG BASE_IMAGE=base
 FROM ${BASE_IMAGE} AS build-base
 WORKDIR /src
 
+# Ensure dynamic linker can find ONNX Runtime libraries from base image
+# The base image installs ONNX Runtime to /usr/local/lib, but we need to refresh ldconfig
+RUN ldconfig && \
+    echo "✅ Verifying ONNX Runtime installation..." && \
+    ls -lh /usr/local/lib/libonnxruntime* && \
+    ls -lh /usr/local/include/onnxruntime/ && \
+    echo "✅ ONNX Runtime found"
+
 # Install Go 1.25 directly from official tarball (DRY - single download, matches project version)
 # This avoids Debian package dependency (golang-1.25 not available)
 RUN curl -fsSL https://go.dev/dl/go1.25.0.linux-$(dpkg --print-architecture).tar.gz | tar -C /usr/local -xzf - && \
@@ -29,7 +37,8 @@ RUN curl -fsSL https://go.dev/dl/go1.25.0.linux-$(dpkg --print-architecture).tar
     ln -s /usr/local/go/bin/gofmt /usr/bin/gofmt
 ENV PATH="/usr/local/go/bin:${PATH}" \
     GOPATH="/go" \
-    GOCACHE="/root/.cache/go-build"
+    GOCACHE="/root/.cache/go-build" \
+    LD_LIBRARY_PATH="/usr/local/lib:${LD_LIBRARY_PATH}"
 
 # Copy Go modules first for better caching
 COPY go.mod go.sum ./
