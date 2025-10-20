@@ -868,6 +868,7 @@ prepare_sources=(
 
 build_sources=(
   "$repo_root/scripts/quickstart/build.sh"
+  "$repo_root/scripts/lib/build_helpers.sh"
   "$repo_root/scripts/quickstart/common.sh"
   "$repo_root/cmd"
   "$repo_root/pkg"
