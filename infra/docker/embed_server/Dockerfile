@@ -17,9 +17,19 @@
 # ARG must be declared BEFORE first FROM to be usable in FROM statements
 ARG BASE_IMAGE=base
 
-# Build stage - use official Go 1.25 image (matches project version)
-FROM golang:1.25 AS go-builder
+# Build stage with ONNX Runtime dependencies from base image
+# This is our PRIMARY build stage - has both Go toolchain AND ONNX dependencies
+FROM ${BASE_IMAGE} AS build-base
 WORKDIR /src
+
+# Install Go 1.25 directly from official tarball (DRY - single download, matches project version)
+# This avoids Debian package dependency (golang-1.25 not available)
+RUN curl -fsSL https://go.dev/dl/go1.25.0.linux-$(dpkg --print-architecture).tar.gz | tar -C /usr/local -xzf - && \
+    ln -s /usr/local/go/bin/go /usr/bin/go && \
+    ln -s /usr/local/go/bin/gofmt /usr/bin/gofmt
+ENV PATH="/usr/local/go/bin:${PATH}" \
+    GOPATH="/go" \
+    GOCACHE="/root/.cache/go-build"
 
 # Copy Go modules first for better caching
 COPY go.mod go.sum ./
@@ -30,26 +40,6 @@ COPY cmd ./cmd
 COPY pkg ./pkg
 COPY internal ./internal
 COPY proto ./proto
-
-# Build stage with ONNX Runtime dependencies from base image
-FROM ${BASE_IMAGE} AS build-base
-WORKDIR /src
-
-# Copy Go toolchain from official golang:1.25 image
-COPY --from=go-builder /usr/local/go /usr/local/go
-ENV PATH="/usr/local/go/bin:${PATH}" \
-    GOPATH="/go" \
-    GOCACHE="/root/.cache/go-build"
-
-# Copy pre-downloaded Go modules from go-builder stage (DRY - reuse downloads)
-COPY --from=go-builder /go/pkg/mod /go/pkg/mod
-
-# Copy source code
-COPY cmd ./cmd
-COPY pkg ./pkg
-COPY internal ./internal
-COPY proto ./proto
-COPY go.mod go.sum ./
 
 # Build embed_server with required tags
 # Tags: embed_grpc (gRPC client), onnx (ONNX Runtime backend)
