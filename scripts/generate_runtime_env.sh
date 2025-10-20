@@ -68,15 +68,97 @@ CRITICAL_VARS=(
     "LLAMA_SERVER_MODEL"
 )
 
+MODEL_PATH_VARS=(
+    "MODEL_CACHE"
+    "MICRO_PATH"
+    "SMALL_MODEL_PATH"
+    "MICRO_MODEL_PATH"
+    "BIG_MODEL_PATH"
+    "MISTRAL_PATH"
+    "LLAMA31_PATH"
+    "LLAMA31_MODEL_PATH"
+    "QWEN25_PATH"
+    "QWEN25_MODEL_PATH"
+    "CODER_MODEL_PATH"
+    "CODER_ALT_MODEL_PATH"
+    "GEMMA2_PATH"
+    "GEMMA2_MODEL_PATH"
+    "DEEPSEEK_CODER_PATH"
+    "ONNX_MODEL_PATH"
+    "LATENT_MODEL_PATH"
+    "WORKER_MICRO_LATENT_MODEL"
+    "LATENT_DECODE_MODEL_PATH"
+    "PHI3_PATH"
+    "LLAMA_SERVER_MODEL"
+)
+
+declare -A MODEL_PATH_SET=()
+for var in "${MODEL_PATH_VARS[@]}"; do
+    MODEL_PATH_SET[$var]=1
+done
+
+# Helper: expand ~ and strip trailing slash without resolving symlinks.
+expand_path() {
+    local path="${1:-}"
+    if [[ -z "$path" ]]; then
+        return
+    fi
+    path="${path/#\~/$HOME}"
+    path="${path%/}"
+    printf '%s' "$path"
+}
+
+# Helper: convert host model paths into /models container paths
+containerize_path() {
+    local raw="${1:-}"
+    if [[ -z "$raw" ]]; then
+        return
+    fi
+    local expanded
+    expanded="$(expand_path "$raw")"
+    if [[ -n "$MODEL_CACHE_ABS" && -n "$expanded" && "$expanded" == "$MODEL_CACHE_ABS"* ]]; then
+        local rel="${expanded#$MODEL_CACHE_ABS}"
+        rel="${rel#/}"
+        if [[ -n "$rel" ]]; then
+            printf '/models/%s' "$rel"
+        else
+            printf '/models'
+        fi
+    else
+        printf '%s' "$raw"
+    fi
+}
+
 # Source .env and append critical vars
 set -a
 source "$ENV_FILE"
 set +a
 
+# Derive absolute model cache path (if configured)
+MODEL_CACHE_EXPANDED="$(expand_path "${MODEL_CACHE:-}")"
+if [[ -n "$MODEL_CACHE_EXPANDED" ]]; then
+    MODEL_CACHE_ABS="$(realpath -m "$MODEL_CACHE_EXPANDED" 2>/dev/null || printf '%s' "$MODEL_CACHE_EXPANDED")"
+else
+    MODEL_CACHE_ABS=""
+fi
+
 echo "# Critical environment variables from .env" >> "$RUNTIME_ENV_FILE"
 for var in "${CRITICAL_VARS[@]}"; do
     if [ -n "${!var:-}" ]; then
-        echo "$var=${!var}" >> "$RUNTIME_ENV_FILE"
+        value="${!var}"
+        if [[ -n "${MODEL_PATH_SET[$var]:-}" ]]; then
+            value="$(containerize_path "$value")"
+        fi
+        echo "$var=$value" >> "$RUNTIME_ENV_FILE"
+    fi
+done
+
+echo "# Container model path overrides" >> "$RUNTIME_ENV_FILE"
+for var in "${MODEL_PATH_VARS[@]}"; do
+    value="${!var:-}"
+    if [[ -n "$value" ]]; then
+        converted="$(containerize_path "$value")"
+        echo "$var=$converted" >> "$RUNTIME_ENV_FILE"
     fi
 done
 

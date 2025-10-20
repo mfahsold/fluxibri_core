@@ -6,6 +6,7 @@ x-service-defaults: &fluxibri-service
   env_file:
     - ../../.env
     - ../../.env.local
+    - ./.env.runtime
   restart: unless-stopped
   networks:
     - fluxibri_net
