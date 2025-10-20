@@ -9,6 +9,21 @@ RUN apt-get update && \
     # Vulkan support for GPU acceleration (ARM64 Adreno, AMD64 integrated/discrete)
     apt-get install -y --no-install-recommends \
     libvulkan1 mesa-vulkan-drivers vulkan-tools && \
+    # ONNX Runtime for embed_server (semantic embeddings for RAG)
+    # Enables both amd64 (libonnxruntime1 package) and arm64 (compiled from source)
+    if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
+      apt-get install -y --no-install-recommends libonnxruntime1 libonnxruntime-dev; \
+    elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
+      apt-get install -y --no-install-recommends git wget && \
+      cd /tmp && \
+      wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz && \
+      tar xzf onnxruntime-linux-aarch64-1.22.0.tgz && \
+      cp onnxruntime-linux-aarch64-1.22.0/lib/*.so* /usr/local/lib/ && \
+      cp -r onnxruntime-linux-aarch64-1.22.0/include/onnxruntime /usr/local/include/ && \
+      ldconfig && \
+      rm -rf onnxruntime-* /tmp/onnx* && \
+      ldconfig; \
+    fi && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
     apt-get install -y --no-install-recommends libfaiss-dev && \
     ln -s /usr/include/faiss /usr/local/include/faiss; \
