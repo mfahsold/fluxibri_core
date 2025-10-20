@@ -1,5 +1,9 @@
 FROM python:3.13-slim
+
+# Docker automatically sets TARGETPLATFORM when building with --platform
+# Must declare ARG to receive it: https://docs.docker.com/engine/reference/builder/#automatic-platform-args-in-the-global-scope
 ARG TARGETPLATFORM
+
 WORKDIR /app
 RUN apt-get update && \
     # ffmpeg is required for the Memvid tests
