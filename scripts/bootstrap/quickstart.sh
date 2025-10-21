@@ -183,7 +183,7 @@ qs_detect_arm_baseline() {
 }
 
 qs_apply_arch_profile() {
-  local host arch_platforms lto default_base
+  local host arch_platforms lto default_base backend
   host="$(qs_detect_host_arch)"
   arch_platforms="linux/${host}"
   export QUICKSTART_HOST_ARCH="$host"
@@ -191,42 +191,50 @@ qs_apply_arch_profile() {
   : "${QUICKSTART_STACK_PLATFORMS:=$arch_platforms}"
   export QUICKSTART_STACK_PLATFORMS
 
-  case "$host" in
-    arm64)
-      # LTO safety: disable by default on ARM; user can override LLAMA_LTO
-      if [[ -z "${LLAMA_LTO:-}" ]]; then
-        export LLAMA_LTO=0
-      fi
-      # Choose a conservative-but-fast baseline unless overridden
-      if [[ -z "${LLAMA_ARM_BASELINE:-}" ]]; then
-        default_base="$(qs_detect_arm_baseline)"
-        export LLAMA_ARM_BASELINE="$default_base"
-      fi
-      ;;
-    amd64)
-      # Keep upstream defaults on x86_64; allow opt-in LTO
-      : "${LLAMA_LTO:=1}"
-      export LLAMA_LTO
-      ;;
-  esac
+  # Only apply CGO-specific flags if using llama.cpp backend
+  backend="${FLUXIBRI_BACKEND:-localai}"
+  if [[ "$backend" == "llama.cpp" ]]; then
+    case "$host" in
+      arm64)
+        # LTO safety: disable by default on ARM; user can override LLAMA_LTO
+        if [[ -z "${LLAMA_LTO:-}" ]]; then
+          export LLAMA_LTO=0
+        fi
+        # Choose a conservative-but-fast baseline unless overridden
+        if [[ -z "${LLAMA_ARM_BASELINE:-}" ]]; then
+          default_base="$(qs_detect_arm_baseline)"
+          export LLAMA_ARM_BASELINE="$default_base"
+        fi
+        ;;
+      amd64)
+        # Keep upstream defaults on x86_64; allow opt-in LTO
+        : "${LLAMA_LTO:=1}"
+        export LLAMA_LTO
+        ;;
+    esac
 
-  # Force conservative build for stability diagnostics
-  if [[ "${LLAMA_NO_OPTIMIZATIONS:-0}" -eq 1 ]]; then
-    flux_log_warn "Applying conservative build flags for stability (LLAMA_NO_OPTIMIZATIONS=1)"
-    export GGML_NO_ACCEL=1
-    export LLAMA_NO_K_QUANTS=1
-  fi
+    # Force conservative build for stability diagnostics
+    if [[ "${LLAMA_NO_OPTIMIZATIONS:-0}" -eq 1 ]]; then
+      flux_log_warn "Applying conservative build flags for stability (LLAMA_NO_OPTIMIZATIONS=1)"
+      export GGML_NO_ACCEL=1
+      export LLAMA_NO_K_QUANTS=1
+    fi
 
-  # Short log summary for transparency
-  local msg=("Arch profile: host=$host" "platforms=$QUICKSTART_STACK_PLATFORMS")
-  if [[ "$host" == "arm64" ]]; then
-    msg+=("llama_baseline=${LLAMA_ARM_BASELINE:-unset}" "lto=${LLAMA_LTO:-0}")
+    # Short log summary for transparency
+    local msg=("Arch profile: host=$host" "platforms=$QUICKSTART_STACK_PLATFORMS")
+    if [[ "$host" == "arm64" ]]; then
+      msg+=("llama_baseline=${LLAMA_ARM_BASELINE:-unset}" "lto=${LLAMA_LTO:-0}")
+    else
+      msg+=("lto=${LLAMA_LTO:-1}")
+    fi
+    flux_log_info "${msg[*]}"
   else
-    msg+=("lto=${LLAMA_LTO:-1}")
+    # HTTP-only mode: minimal arch logging (no CGO-specific flags)
+    flux_log_info "Arch profile: host=$host (HTTP-only backend, no CGO flags)"
   fi
-  flux_log_info "${msg[*]}"
 
   # Use all CPUs for builds when MAKE_JOBS or CMAKE_BUILD_PARALLEL_LEVEL are unset or zero
+  # (applies to both CGO and HTTP-only modes - needed for Go/Docker builds)
   local n_proc
   if command -v nproc >/dev/null 2>&1; then
     n_proc=$(nproc)
@@ -400,12 +408,8 @@ normalize_model_env() {
   local go_bin="$(qs_go_bin)"
   local exports
   
-  # Check if llama.cpp artifacts are available before trying to run Go tools that depend on them
-  if ! auto_build_llama_if_needed; then
-    flux_log_error "Cannot proceed without llama.cpp libraries"
-    flux_log_info "You may need to run: ./scripts/quickstart.sh --force-build --prebuild-all"
-    return 1
-  fi
+  # NOTE: cmd/model_env_normalize is pure Go (no CGO) - doesn't need llama.cpp artifacts
+  # Just run it directly; auto_build_llama_if_needed() is unnecessary here
   
   if ! exports=$(cd "$root" && "$go_bin" run ./cmd/model_env_normalize --export); then
     flux_log_warn "Model environment normalization failed"
@@ -914,8 +918,13 @@ preflight_sources=(
   "$repo_root/go.sum"
 )
 
-# Determine if preflight can run immediately (with auto-build if needed)
+# Determine if preflight can run immediately (with auto-build if needed for CGO only)
 can_run_preflight_now() { 
+  # Only auto-build llama.cpp for CGO backend; HTTP-only modes skip this
+  local backend="${FLUXIBRI_BACKEND:-localai}"
+  if [[ "$backend" != "llama.cpp" ]]; then
+    return 0  # HTTP-only mode: no build needed
+  fi
   auto_build_llama_if_needed
 }
 
@@ -1097,9 +1106,14 @@ if (( run_build == 0 && build )); then
   go_bin="$(qs_go_bin)"
   arch="$($go_bin env GOARCH 2>/dev/null || echo '')"
   if [[ -n "$arch" ]]; then
-    for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
-      [[ -f "$repo_root/third_party/llama.cpp/build/$arch/$lib" ]] || { run_build=1; break; }
-    done
+    # Only check for llama.cpp artifacts if using CGO backend
+    # HTTP-only modes (localai, ollama) don't need these libraries
+    local backend="${FLUXIBRI_BACKEND:-localai}"
+    if [[ "$backend" == "llama.cpp" ]]; then
+      for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
+        [[ -f "$repo_root/third_party/llama.cpp/build/$arch/$lib" ]] || { run_build=1; break; }
+      done
+    fi
   fi
 fi
 
