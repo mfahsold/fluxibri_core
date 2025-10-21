@@ -309,6 +309,18 @@ fi
 arch="$($go_bin env GOARCH)"
 libdir="third_party/llama.cpp/build/$arch"
 
+# ARCHIVED (October 2025): CGO llama.cpp builds disabled by default
+# Reason: LocalAI/Ollama HTTP backends replace CGO workers
+# To re-enable: Set FLUXIBRI_BACKEND=llama.cpp in .env.local
+# See: scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md
+backend="${FLUXIBRI_BACKEND:-localai}"
+if [[ "$backend" == "llama.cpp" ]]; then
+  flux_log_info "CGO llama.cpp backend enabled (FLUXIBRI_BACKEND=llama.cpp)"
+else
+  flux_log_info "HTTP-only backend mode (FLUXIBRI_BACKEND=$backend) - skipping CGO llama.cpp builds"
+  skip_llama=1
+fi
+
 validate_llama_env_file() {
   local file="$1"
   if [[ ! -s "$file" ]]; then

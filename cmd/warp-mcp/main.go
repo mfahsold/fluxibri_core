@@ -86,7 +86,7 @@ func main() {
 	}
 
 	// Initialize logging
-	if err := logging.InitLogger(); err != nil {
+	if err := logging.Init("info"); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
 		os.Exit(1)
 	}
@@ -147,18 +147,15 @@ func main() {
 }
 
 func loadConfig() (*warpmcp.Config, error) {
-	// Load Fluxibri core configuration
-	fluxCfg, err := config.LoadStructured()
+	// Load Fluxibri core configuration for general setup
+	_, err := config.LoadStructured()
 	if err != nil {
 		return nil, fmt.Errorf("failed to load Fluxibri config: %w", err)
 	}
 
-	// Build MCP-specific configuration
+	// Build MCP-specific configuration from environment
 	cfg := &warpmcp.Config{
 		WarpStorePath:    config.WarpMetadataPath(),
-		EmbedGRPCAddr:    fluxCfg.Embed.GRPCAddr,
-		EmbedEndpoint:    fluxCfg.Embed.Endpoint,
-		EmbedInsecure:    fluxCfg.Embed.Insecure,
 		EnableTelemetry:  true,
 		EnableValidation: true,
 	}

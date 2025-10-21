@@ -130,87 +130,24 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
 
-  worker_micro:
-    <<: *fluxibri-service
-    image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
-    environment:
-      <<: *container-env
-      NODE_IP: "127.0.0.1"
-      # TLS certificates (container paths)
-      GRPC_CERT_FILE: "/app/certs/worker.crt"
-      GRPC_KEY_FILE: "/app/certs/worker.key"
-      GRPC_CA_FILE: "/app/certs/ca.crt"
-      # CRITICAL DRY/KISS: GPU settings loaded from .env.local via env_file: directive
-      # No need to duplicate GGML_ATTACH_OPENCL, GGML_USE_VULKAN, etc here!
-    depends_on:
-      redis:
-        condition: service_healthy
-      orchestrator:
-        condition: service_started
-    volumes:
-      - ../../certs:/app/certs:ro
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
-    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
-    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
-    # devices:
-    #   - /dev/dri:/dev/dri
-    group_add:
-      - "44"
-      - "991"
-
-  worker_small:
-    <<: *fluxibri-service
-    image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
-    environment:
-      <<: *container-env
-      NODE_IP: "127.0.0.2"
-      GRPC_CERT_FILE: "/app/certs/worker.crt"
-      GRPC_KEY_FILE: "/app/certs/worker.key"
-      GRPC_CA_FILE: "/app/certs/ca.crt"
-    depends_on:
-      redis:
-        condition: service_healthy
-      orchestrator:
-        condition: service_started
-    volumes:
-      - ../../certs:/app/certs:ro
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
-    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
-    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
-    # devices:
-    #   - /dev/dri:/dev/dri
-    group_add:
-      - "44"
-      - "991"
-
-  worker_big:
-    <<: *fluxibri-service
-    profiles: [ "single", "gpu" ]
-    image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
-    environment:
-      <<: *container-env
-      NODE_IP: "127.0.0.3"
-      GRPC_CERT_FILE: "/app/certs/worker.crt"
-      GRPC_KEY_FILE: "/app/certs/worker.key"
-      GRPC_CA_FILE: "/app/certs/ca.crt"
-    depends_on:
-      redis:
-        condition: service_healthy
-      orchestrator:
-        condition: service_started
-    volumes:
-      - ../../certs:/app/certs:ro
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models:ro
-    # TEMPORARY (2025-10-17): GPU device access disabled for CPU-only testing
-    # Reason: Vulkan/OpenCL corruption bug on ARM64 Adreno X1-85
-    # TODO: Re-enable once upstream llama.cpp fixes verified (b6800+)
-    # devices:
-    #   - /dev/dri:/dev/dri
-    group_add:
-      - "44"
-      - "991"
+  # ARCHIVED (October 2025): CGO-based workers replaced by LocalAI/Ollama HTTP backends
+  # See: scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md
+  # Reason: LocalAI handles Whisper STT + Mistral 7B, Ollama handles TinyLlama (pico/micro)
+  # worker_micro:
+  #   <<: *fluxibri-service
+  #   image: "${REGISTRY}/fluxibri-worker_micro:${TAG}"
+  #   # ... (CGO worker config archived)
+  
+  # worker_small:
+  #   <<: *fluxibri-service
+  #   image: "${REGISTRY}/fluxibri-worker_small:${TAG}"
+  #   # ... (CGO worker config archived)
+  
+  # worker_big:
+  #   <<: *fluxibri-service
+  #   profiles: [ "single", "gpu" ]
+  #   image: "${REGISTRY}/fluxibri-worker_big:${TAG}"
+  #   # ... (CGO worker config archived)
 
   retriever:
     <<: *fluxibri-service

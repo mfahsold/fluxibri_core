@@ -9,22 +9,35 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ## Architecture (Essential Mental Model)
 
-**Service Topology**: Orchestrator (job routing) ← Workers (inference, 4 tiers: pico/micro/small/big) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+**Service Topology**: Orchestrator (job routing) ← HTTP Backends (LocalAI, Ollama) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
 
 **CRITICAL: Backend Architecture Reality Check** (October 2025):
-- **ACTUAL STATE**: Workers currently use **llama.cpp CGO bindings** (in-process, no HTTP)
-  - `FLUXIBRI_BACKEND=llama.cpp` (default) → `pkg/llm_service/llama_native.go`
-  - Build tags: `//go:build cgo && llama` - must compile with `-tags llama`
-- **Common Pitfall**: Don't assume HTTP llama-server is running. The default backend routes to CGO bindings. See `pkg/llm_service/service.go:NewFromEnv()`.
+- **ACTUAL STATE**: HTTP-only backend architecture (LocalAI + Ollama)
+  - `FLUXIBRI_BACKEND=localai` (default) → HTTP OpenAI-compatible API
+  - `FLUXIBRI_BACKEND=ollama` → HTTP Ollama API
+  - **ARCHIVED**: CGO llama.cpp workers (see `scripts/archive/deprecated_2025_10_21/cgo_workers/`)
+- **Common Pitfall**: Don't assume CGO bindings exist. Fluxibri uses HTTP backends exclusively in Phase 1.
+- **Backends**:
+  - LocalAI: Whisper (voice), Mistral 7B (small/big workers)
+  - Ollama: TinyLlama 1.1B (pico/micro workers)
 
 **Warp-Core Pipeline** (50-80% token reduction):
 - Embeddings are compressed and indexed for fast retrieval. Residuals are stored as MP4 frames for GPU-accelerated decoding.
 - See `pkg/warpstore/store.go` for the core logic.
 
-**Data Flow Critical Path**:
-`User Query → API (8100) → Orchestrator (9000) → Worker (llama.cpp)`
-`Orchestrator → Retriever (9001) → Warp-Core index`
-`Orchestrator → Redis (6379) → Job queue, node registry`
+**Data Flow Critical Path** (HTTP-only architecture):
+```
+User Query → API (8100) → Orchestrator (9000) → Backend Router
+                                                  ↓
+                                           ┌──────────┬─────────┐
+                                           │ LocalAI  │ Ollama  │
+                                           │ (8080)   │ (11434) │
+                                           └──────────┴─────────┘
+                                                  ↓
+                                           Models in /models
+Orchestrator → Retriever (9001) → Warp-Core index
+Orchestrator → Redis (6379) → Job queue, backend registry
+```
 
 ## Critical Developer Workflows
 
@@ -48,8 +61,8 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - Hardcode `TAG=latest` in `.env`. It should be a git hash.
 
 **Test Infrastructure**:
-- Fast tests (no CGO): `make test-quick`
-- Full tests (with CGO/llama): `make test`
+- Fast tests: `make test-quick` (no external dependencies)
+- Full tests: `make test` (includes HTTP backend integration)
 - Pre-commit checks: `make precommit`
 
 ## Project-Specific Conventions
@@ -81,7 +94,7 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ## Debugging & Troubleshooting
 
-- **CGO linker errors**: Rerun `./scripts/quickstart.sh --force-build`. The script auto-fixes common linker flags (`-lgomp`, `-lstdc++`).
+- **Backend connection errors**: Check LocalAI/Ollama are running (`docker compose ps localai ollama`)
 - **Docker image not updating**: Force a rebuild and restart: `docker compose -f deploy/compose/docker-compose.yml build --no-cache <service_name>` followed by `docker compose -p compose restart <service_name>`.
 - **Health Checks**: Use `./fluxibri self-check` or `make check-prereqs`.
 - **Live Debugging**: Use the Logs panel in the `./fluxibri up` TUI or `docker logs <container_name>`.
@@ -92,6 +105,6 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 - `pkg/`: Core libraries (`warpstore`, `orchestrator`, `config`).
 - `scripts/`: Build, test, and setup scripts.
 - `deploy/compose/`: Docker Compose stack definitions.
-- `third_party/llama.cpp/`: C++ inference backend (submodule).
+- `scripts/archive/`: Deprecated code (CGO workers, legacy patterns).
 
 If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.

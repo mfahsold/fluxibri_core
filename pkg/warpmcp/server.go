@@ -21,7 +21,6 @@
 // This implementation follows the Model Context Protocol specification:
 //   - Tools: Interactive operations invoked by the LLM
 //   - Resources: Read-only data access via URI scheme
-//   - Prompts: Pre-configured workflows with arguments
 //
 // # Real Integration
 //
@@ -69,16 +68,11 @@ type Config struct {
 	// Warp-Core store path
 	WarpStorePath string
 
-	// Embedding backend configuration
-	EmbedGRPCAddr string
-	EmbedEndpoint string
-	EmbedInsecure bool
-
 	// Feature flags
 	EnableTelemetry  bool
 	EnableValidation bool
 
-	// Transport configuration
+	// Transport configuration (set via flags, not config)
 	StdioMode bool
 	HTTPPort  int
 }

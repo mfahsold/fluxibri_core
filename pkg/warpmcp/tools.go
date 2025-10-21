@@ -292,11 +292,8 @@ func (s *Server) handleEmbedTool(params json.RawMessage) (interface{}, error) {
 		embedding[i] = float32(v)
 	}
 
-	// Determine backend type
-	backend := "grpc"
-	if s.cfg.EmbedGRPCAddr == "" {
-		backend = "http"
-	}
+	// Determine backend type (auto-selected by embedding.SelectEmbedder)
+	backend := "auto"
 
 	return &EmbedResult{
 		Embedding: embedding,

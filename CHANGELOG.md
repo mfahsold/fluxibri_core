@@ -43,6 +43,25 @@ updated: 2025-10-21
 
 ### Changed
 
+- **ARCHIVED: CGO llama.cpp Workers (2025-10-21)** - Moved to `scripts/archive/deprecated_2025_10_21/cgo_workers/`
+  - **Reason**: LocalAI/Ollama HTTP backends replace CGO-based inference for Phase 1
+  - **Archived Components**:
+    - `pkg/llm_service/llama_native.go` (835 lines CGO bindings)
+    - `cmd/worker_{pico,micro,small,big,voice}/` (5 CGO worker binaries)
+    - `scripts/bootstrap/setup_llama_cpp.sh` (300+ lines CMake build)
+    - `cmd/{llama_flags,check_llama_env}/` (CGO helper tools)
+    - Docker Compose services: `worker_micro`, `worker_small`, `worker_big`
+  - **Benefits**:
+    - No CGO build complexity (5-10 min build time savings)
+    - Consistent HTTP interface (uniform testing, monitoring)
+    - Container isolation (no host library conflicts)
+    - LocalAI handles Whisper STT + Mistral 7B, Ollama handles TinyLlama 1.1B
+  - **Restoration Plan**: See `scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md` for Phase 2+ re-enablement (ultra-low-latency use cases)
+  - **Build System Changes**:
+    - `scripts/quickstart/build.sh`: Auto-skip llama.cpp builds when `FLUXIBRI_BACKEND!=llama.cpp`
+    - `deploy/compose/docker-compose.yml`: Commented out CGO worker services
+    - `.github/copilot-instructions.md`: Updated to reflect HTTP-only architecture
+  - **Migration**: Set `FLUXIBRI_BACKEND=localai` (default) or `FLUXIBRI_BACKEND=llama.cpp` to re-enable CGO workers
 - Updated `docs/Product_Requirements_Document.md` to reflect the LocalAI/Ollama pivot, Victron energy ingest plan, and OpenUI experience goals.
 - Set `localai` as the default `FLUXIBRI_BACKEND` and wired the LocalAI REST adapter through configuration and Docker Compose.
 - Introduced the initial LocalAI/Ollama orchestration iteration: disabled llama.cpp backend selection, added Ollama service to Docker Compose, expanded env defaults, and updated backend registry/documentation (`docs/technical/architecture/Fluxibri_LocalAI_Ollama_Implementation_Steps.md`).

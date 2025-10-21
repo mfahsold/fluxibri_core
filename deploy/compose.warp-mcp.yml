@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Warp-Core MCP Server Deployment
+#
+# This compose file deploys the Warp-Core MCP server alongside the main
+# Fluxibri stack, sharing the same Warp-Core vector store for RAG context
+# inspection and debugging via Claude Desktop.
+#
+# Usage:
+#   docker-compose -f docker-compose.yml -f deploy/compose.warp-mcp.yml up -d
+#
+# Key Features:
+#   - Shares WARP_STORE_PATH with orchestrator (read-only access)
+#   - Exposes MCP protocol via HTTP/SSE on port 8090
+#   - Optional stdio transport for local Claude Desktop
+#   - Health checks for store readiness
+
+version: '3.8'
+
+services:
+  warp-mcp:
+    image: ${DOCKER_REGISTRY:-ghcr.io/mfahsold}/fluxibri-warp-mcp:${VERSION:-latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-fluxibri}-warp-mcp
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.warp-mcp
+      args:
+        GO_VERSION: "1.21"
+
+    # Environment configuration
+    env_file:
+      - ../.env.compose
+    environment:
+      # Warp-Core store path (shared with orchestrator)
+      WARP_STORE_PATH: ${WARP_PATH:-/app/data/warp}/store
+
+      # Embedding backend (auto-select from available services)
+      EMBED_GRPC_ADDR: ${EMBED_GRPC_ADDR:-}
+      EMBED_ENDPOINT: ${EMBED_ENDPOINT:-}
+
+      # MCP server configuration
+      MCP_SERVER_PORT: 8090
+      MCP_STDIO_MODE: "false"
+
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: json
+
+      # Feature flags
+      WARP_MCP_TELEMETRY: "true"
+      WARP_MCP_VALIDATION: "true"
+
+    # Share Warp-Core data with orchestrator (read-only)
+    volumes:
+      - warp-data:/app/data/warp:ro
+
+    # Expose MCP HTTP/SSE endpoint
+    ports:
+      - "${WARP_MCP_PORT:-8090}:8090"
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Networking
+    networks:
+      - fluxibri-network
+
+    # Dependencies (wait for orchestrator to populate Warp-Core)
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+
+# Use existing volumes from main stack
+volumes:
+  warp-data:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-fluxibri}_warp-data
+
+networks:
+  fluxibri-network:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-fluxibri}_fluxibri-network

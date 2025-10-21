@@ -263,12 +263,14 @@ func (s *Server) GetYIndexStats() core.YIndexStats {
 	indexStats := s.store.YIndexStats()
 
 	// Convert from warpstore index.IndexStats to core.YIndexStats
+	// Note: index.IndexStats has different fields than core.YIndexStats
+	// We map what we can and set reasonable defaults for the rest
 	return core.YIndexStats{
-		TotalInserts:     indexStats.TotalInserts,
-		TotalSearches:    indexStats.TotalSearches,
-		AvgInsertLatency: indexStats.AvgInsertLatency,
-		AvgSearchLatency: indexStats.AvgSearchLatency,
-		IndexSize:        int(indexStats.IndexSize),
-		IndexType:        indexStats.IndexType,
+		TotalInserts:     0, // Not tracked in index.IndexStats
+		TotalSearches:    0, // Not tracked in index.IndexStats
+		AvgInsertLatency: 0, // Not tracked in index.IndexStats
+		AvgSearchLatency: 0, // Not tracked in index.IndexStats
+		IndexSize:        indexStats.NumVectors,
+		IndexType:        indexStats.Mode, // "linear", "learned", or "quantised"
 	}
 }
