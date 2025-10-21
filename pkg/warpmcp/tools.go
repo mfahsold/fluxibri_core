@@ -316,40 +316,38 @@ func (s *Server) handleMetricsTool(params json.RawMessage) (interface{}, error) 
 	}
 
 	// Get real store metrics
-	totalVecs := s.store.TotalVectors()
-
 	storeMetrics := StoreMetrics{
-		TotalVectors:     totalVecs,
-		TotalInserts:     s.store.TotalInserts(),
-		TotalQueries:     s.store.TotalQueries(),
-		MemoryUsageBytes: s.store.MemoryUsage(),
-		StorageSizeBytes: s.store.StorageSize(),
-		CompressionRatio: s.store.CompressionRatio(),
+		TotalVectors:     s.TotalVectors(),
+		TotalInserts:     s.TotalInserts(),
+		TotalQueries:     s.TotalQueries(),
+		MemoryUsageBytes: s.MemoryUsage(),
+		StorageSizeBytes: s.StorageSize(),
+		CompressionRatio: s.CompressionRatio(),
 	}
 
 	perfMetrics := PerformanceMetrics{
-		AvgInsertLatency: s.store.AvgInsertLatency(),
-		AvgQueryLatency:  s.store.AvgQueryLatency(),
-		QPS:              s.store.CurrentQPS(),
+		AvgInsertLatency: s.AvgInsertLatency(),
+		AvgQueryLatency:  s.AvgQueryLatency(),
+		QPS:              s.CurrentQPS(),
 	}
 
-	if hitRate, ok := s.store.CacheHitRate(); ok {
+	if hitRate, ok := s.CacheHitRate(); ok {
 		perfMetrics.CacheHitRate = hitRate
 	}
 
-	if gpuDecodes, ok := s.store.GPUDecodes(); ok {
+	if gpuDecodes, ok := s.GPUDecodes(); ok {
 		perfMetrics.GPUDecodes = gpuDecodes
 	}
 
 	var energyMetrics EnergyMetrics
 	if s.cfg.EnableTelemetry {
 		energyMetrics = EnergyMetrics{
-			Profile:    s.store.EnergyProfile(),
-			Tau:        float64(s.store.CurrentTau()),
-			GPUEnabled: s.store.IsGPUEnabled(),
+			Profile:    s.EnergyProfile(),
+			Tau:        float64(s.CurrentTau()),
+			GPUEnabled: s.IsGPUEnabled(),
 		}
 
-		if consumed, ok := s.store.EnergyConsumed(); ok {
+		if consumed, ok := s.EnergyConsumed(); ok {
 			energyMetrics.EnergyConsumed = consumed
 		}
 	}

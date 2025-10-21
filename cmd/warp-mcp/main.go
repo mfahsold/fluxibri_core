@@ -54,11 +54,6 @@
 //   - warp://stats: Store statistics and configuration
 //   - warp://energy: Energy profile and Honey Badger signals
 //   - warp://index: Y-index and PCA component details
-//
-// Prompts:
-//   - optimize-retrieval: Tune search parameters for recall/latency
-//   - diagnose-context: Analyze context quality and suggest improvements
-//   - energy-tuning: Configure energy-aware inference settings
 package main
 
 import (

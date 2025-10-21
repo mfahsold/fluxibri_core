@@ -183,9 +183,15 @@ fi
 
 touch .env.local
 
-# Ensure LocalAI backend default is recorded for downstream services.
+# ══════════════════════════════════════════════════════════════════════════════
+# Backend Configuration (Updated 2025-10-21 for Multi-Backend Architecture)
+# ══════════════════════════════════════════════════════════════════════════════
+# Set LocalAI as default backend (replaced old llama.cpp-only assumption)
+# Users can override in .env.local: FLUXIBRI_BACKEND=ollama or FLUXIBRI_BACKEND=llama.cpp
+# ══════════════════════════════════════════════════════════════════════════════
 if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
   echo 'FLUXIBRI_BACKEND=localai' >> .env.local
+  flux_log_info "Set FLUXIBRI_BACKEND=localai (default for multi-backend architecture)"
 fi
 
 # Helper function to write/update env vars in .env.local
@@ -578,6 +584,13 @@ ensure_hf_token_env() {
   fi
 }
 
+# ══════════════════════════════════════════════════════════════════════════════
+# LEGACY MIGRATION FUNCTION (Keep until 2026-Q1)
+# ══════════════════════════════════════════════════════════════════════════════
+# Migrates old TinyLlama model paths to new Gemma-2B defaults
+# This function will be removed in 2026-Q1 after migration window closes
+# See: scripts/archive/deprecated_2025_10_21/DEPRECATED.md
+# ══════════════════════════════════════════════════════════════════════════════
 migrate_legacy_model_paths() {
   local updated=0
   if [[ -f .env.local ]]; then
@@ -594,6 +607,7 @@ migrate_legacy_model_paths() {
     flux_log_info "Removed legacy TinyLlama overrides from .env.local so new Gemma defaults apply"
   fi
 }
+# ══════════════════════════════════════════════════════════════════════════════
 
 ensure_tls_bundle() {
   if [[ "${WORKER_INSECURE:-}" == "1" ]]; then
@@ -1010,6 +1024,138 @@ maybe_download_models() {
   report_model_gaps
 }
 
+# ══════════════════════════════════════════════════════════════════════════════
+# LocalAI/Ollama Model Preparation (Added 2025-10-21)
+# ══════════════════════════════════════════════════════════════════════════════
+
+maybe_pull_localai_models() {
+  if [[ "${LOCALAI_ENABLED:-0}" != "1" ]]; then
+    return 0
+  fi
+  
+  local model="${LOCALAI_MODEL:-phi-2}"
+  
+  flux_log_info "🔍 Checking LocalAI model configuration..."
+  
+  # LocalAI supports multiple model loading strategies:
+  # 1. YAML configs in /models directory
+  # 2. LOCALAI_STARTUP_MODEL env var (auto-download on startup)
+  # 3. LOCALAI_EXTRA_ARGS for command-line model specification
+  
+  if [[ -n "${LOCALAI_STARTUP_MODEL:-}" ]]; then
+    flux_log_info "  ✓ LocalAI configured with LOCALAI_STARTUP_MODEL=${LOCALAI_STARTUP_MODEL}"
+    flux_log_info "    Model will be auto-downloaded on first container startup"
+    return 0
+  fi
+  
+  # Check if model directory exists and has configurations
+  local model_dir="${MODEL_CACHE:-${HOME}/fluxibri-models}/localai"
+  if [[ -d "$model_dir" ]] && compgen -G "${model_dir}/*.yaml" >/dev/null; then
+    local count
+    count=$(find "$model_dir" -name "*.yaml" | wc -l)
+    flux_log_info "  ✓ Found ${count} LocalAI model config(s) in ${model_dir}"
+    return 0
+  fi
+  
+  # No explicit config found - warn and rely on defaults
+  flux_log_warn "  ⚠️  No LocalAI model configuration detected"
+  flux_log_info "     Models will be auto-downloaded when LocalAI container starts"
+  flux_log_info "     Configure via: LOCALAI_STARTUP_MODEL=${model} in .env.local"
+  flux_log_info "     Or place YAML configs in: ${model_dir}/"
+}
+
+maybe_pull_ollama_models() {
+  if [[ "${OLLAMA_ENABLED:-0}" != "1" ]]; then
+    return 0
+  fi
+  
+  local model="${OLLAMA_MODEL:-llama3:8b}"
+  
+  flux_log_info "🔍 Checking Ollama model: ${model}..."
+  
+  # Check if ollama CLI is available on host
+  if ! command -v ollama >/dev/null 2>&1; then
+    flux_log_warn "  ⚠️  ollama CLI not available on host"
+    flux_log_info "     Models must be pulled manually after container starts:"
+    flux_log_info "     docker exec -it compose-ollama-1 ollama pull ${model}"
+    return 0
+  fi
+  
+  # Attempt to check if model exists
+  if ollama list 2>/dev/null | grep -q "^${model}"; then
+    flux_log_success "  ✅ Ollama model ${model} already present"
+    return 0
+  fi
+  
+  # Try to pull model if CLI available and connected
+  if [[ $(( with_install )) -eq 1 ]]; then
+    flux_log_info "  📥 Pulling Ollama model ${model} (this may take several minutes)..."
+    if timeout 300 ollama pull "$model" 2>/dev/null; then
+      flux_log_success "  ✅ Ollama model ${model} ready"
+    else
+      flux_log_warn "  ⚠️  Failed to pull ${model} (will retry when container starts)"
+      flux_log_info "     Run manually: docker exec -it compose-ollama-1 ollama pull ${model}"
+    fi
+  else
+    flux_log_info "  ⚠️  Model not found (install skipped with --no-install)"
+    flux_log_info "     Pull manually: ollama pull ${model}"
+  fi
+}
+
+validate_backend_registry() {
+  local registry_file="${repo_root}/deploy/config/backends.yaml"
+  
+  flux_log_info "🔍 Validating backend registry..."
+  
+  # Ensure backends.yaml exists (copy from example if missing)
+  if [[ ! -f "$registry_file" ]]; then
+    flux_log_warn "  ⚠️  Backend registry not found: ${registry_file}"
+    if [[ -f "${registry_file}.example" ]]; then
+      flux_log_info "     Copying from backends.yaml.example..."
+      cp "${registry_file}.example" "$registry_file"
+      flux_log_success "  ✅ Backend registry initialized"
+    else
+      flux_log_error "  ❌ backends.yaml.example not found!"
+      return 1
+    fi
+  fi
+  
+  # Validate YAML syntax if yq available
+  if command -v yq >/dev/null 2>&1; then
+    if ! yq eval '.' "$registry_file" >/dev/null 2>&1; then
+      flux_log_error "  ❌ Invalid YAML syntax in ${registry_file}"
+      flux_log_info "     Fix syntax errors or restore from backends.yaml.example"
+      return 1
+    fi
+    flux_log_debug "  ✓ YAML syntax valid"
+  fi
+  
+  # Check for required backend definitions based on enabled services
+  local warnings=()
+  
+  if [[ "${LOCALAI_ENABLED:-0}" == "1" ]]; then
+    if ! grep -q 'name:.*localai' "$registry_file"; then
+      warnings+=("LocalAI enabled but no 'localai_*' backends found in registry")
+    fi
+  fi
+  
+  if [[ "${OLLAMA_ENABLED:-0}" == "1" ]]; then
+    if ! grep -q 'name:.*ollama' "$registry_file"; then
+      warnings+=("Ollama enabled but no 'ollama_*' backends found in registry")
+    fi
+  fi
+  
+  # Report warnings
+  if (( ${#warnings[@]} > 0 )); then
+    for warn in "${warnings[@]}"; do
+      flux_log_warn "  ⚠️  ${warn}"
+    done
+    flux_log_info "     Check deploy/config/backends.yaml.example for reference"
+  fi
+  
+  flux_log_success "✅ Backend registry validated"
+}
+
 qs_prepare_go_run_flux_cmd
 go_run_flux_cmd=("${QS_GO_RUN_FLUX_CMD[@]}")
 
@@ -1020,11 +1166,17 @@ fi
 
 if (( skip_models == 0 )); then
   maybe_download_models
+  # Pull LocalAI/Ollama models after llama.cpp models
+  maybe_pull_localai_models
+  maybe_pull_ollama_models
 else
   flux_log_info "Skipping model downloads (--skip-models specified)"
   collect_model_requirements
   report_model_gaps
 fi
+
+# Validate backend registry after model preparation
+validate_backend_registry || flux_log_warn "Backend registry validation failed (non-fatal)"
 
 if (( skip_checks == 0 )); then
   if ! "${flux_cmd[@]}" check --strict -v; then

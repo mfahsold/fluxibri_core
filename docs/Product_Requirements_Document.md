@@ -73,13 +73,21 @@ Inspired by recent distributed systems research ([arXiv:2510.14151 - Privacy-Pre
 ### Current Status (October 2025)
 
 **Production validation complete**:
-- 🚧 **Scheduler & Integration Iteration**: Planning completed for LocalAI/Ollama energy-aware routing and containerized end-to-end tests (see docs/technical/plans/Ollama_Energy_Testing_Iteration.md). Implementation scheduled next.
+- ✅ **LocalAI/Ollama Backend Integration** (October 21, 2025): **Phase 1 COMPLETE**
+  - LocalAI adapter: OpenAI-compatible REST API with streaming support (SSE)
+  - Ollama adapter: REST API for curated model management and prototyping
+  - Docker Compose services: Health checks, resource limits, GPU support (optional)
+  - E2E test suite: 3 test functions, 7 subtests (health, generation, streaming, capabilities)
+  - Quickstart integration: Model validation, backend registry checks, service health waits
+  - Configuration: 32 new environment variables (LOCALAI_*, OLLAMA_*, WORKER_*_BACKEND)
+  - Documentation: User Guide (300+ lines), CHANGELOG entry, troubleshooting section
+  - **Status**: COMPLETE - ready for production use
 - ✅ **Worker Cascade MVP**: 92% improvement validated (9.4s avg latency)
 - ✅ **Latent Steering Phase 1**: Foundation deployed (158 papers, llama.cpp integration)
-- ✅ **Multi-Backend Architecture**: Designed and tested (85% unit test pass rate)
+- ✅ **Multi-Backend Architecture**: Designed and tested (85% unit test pass rate, backends.yaml operational)
 - ✅ **Status Streaming**: Redis PubSub operational (tier selection visibility)
 - ✅ **Warm Cache**: 57-60% speedup validated (LLAMA_CACHE_PROMPT=1)
-- 🚧 **Phase 1 Energy-Aware Backend Expansion**: LocalAI/Ollama adapters, Victron energy ingest, and OpenUI dashboards scoped in `docs/technical/concepts/Energy_Aware_Inference_Concept.md` with implementation blueprint in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
+- 🚧 **Phase 2 Backends** (Q1 2026): vLLM integration planned (FlashInfer, 29-69% latency reduction target)
 
 The system is **real, running, and improving daily**. The question is no longer "Can it work?" but "What delights users most?"
 

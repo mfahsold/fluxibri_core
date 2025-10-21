@@ -58,7 +58,6 @@ type Server struct {
 	mu         sync.RWMutex
 	tools      map[string]ToolHandler
 	resources  map[string]ResourceHandler
-	prompts    map[string]PromptHandler
 
 	// Lifecycle
 	ctx    context.Context
@@ -97,7 +96,6 @@ func NewServer(cfg *Config) (*Server, error) {
 		cancel:    cancel,
 		tools:     make(map[string]ToolHandler),
 		resources: make(map[string]ResourceHandler),
-		prompts:   make(map[string]PromptHandler),
 	}
 
 	// Load Warp-Core store
@@ -166,13 +164,8 @@ func (s *Server) registerHandlers() {
 	s.resources["warp://energy"] = s.handleEnergyResource
 	s.resources["warp://index"] = s.handleIndexResource
 
-	// Register prompts
-	s.prompts["optimize-retrieval"] = s.handleOptimizePrompt
-	s.prompts["diagnose-context"] = s.handleDiagnosePrompt
-	s.prompts["energy-tuning"] = s.handleEnergyPrompt
-
-	logging.Logger.Sugar().Infof("Registered %d tools, %d resources, %d prompts",
-		len(s.tools), len(s.resources), len(s.prompts))
+	logging.Logger.Sugar().Infof("Registered %d tools, %d resources",
+		len(s.tools), len(s.resources))
 }
 
 // ListenStdio starts the server in stdio mode (for Claude Desktop).
@@ -262,10 +255,6 @@ func (s *Server) handleRequest(ctx context.Context, req *MCPRequest) *MCPRespons
 		return s.handleListResources(req)
 	case "resources/read":
 		return s.handleReadResource(ctx, req)
-	case "prompts/list":
-		return s.handleListPrompts(req)
-	case "prompts/get":
-		return s.handleGetPrompt(ctx, req)
 	default:
 		return &MCPResponse{
 			Error: &MCPError{

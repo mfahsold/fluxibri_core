@@ -35,9 +35,6 @@ type ToolHandler func(params json.RawMessage) (interface{}, error)
 // ResourceHandler is a function that handles resource reads.
 type ResourceHandler func(uri string) (interface{}, error)
 
-// PromptHandler is a function that handles prompt requests.
-type PromptHandler func(params json.RawMessage) (interface{}, error)
-
 // Tool Definition Types
 
 // ToolDefinition describes an MCP tool.
@@ -53,20 +50,6 @@ type ResourceDefinition struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	MimeType    string `json:"mimeType,omitempty"`
-}
-
-// PromptDefinition describes an MCP prompt.
-type PromptDefinition struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Arguments   []PromptArgument  `json:"arguments,omitempty"`
-}
-
-// PromptArgument describes a prompt parameter.
-type PromptArgument struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Required    bool   `json:"required"`
 }
 
 // Tool Request/Response Types
@@ -306,26 +289,4 @@ type RefinerInfo struct {
 	AvgRefinementMs       float64 `json:"avgRefinementMs"`
 	AvgCandidatesPerQuery int     `json:"avgCandidatesPerQuery"`
 	GPUDecodes            int64   `json:"gpuDecodes,omitempty"`
-}
-
-// Prompt Types
-
-// OptimizePromptParams defines parameters for optimize-retrieval prompt.
-type OptimizePromptParams struct {
-	Goal      string  `json:"goal"`       // "recall", "latency", "energy"
-	Budget    float64 `json:"budget,omitempty"` // Time (ms) or energy (J) budget
-	QueryType string  `json:"queryType,omitempty"` // "factual", "reasoning", etc.
-}
-
-// DiagnosePromptParams defines parameters for diagnose-context prompt.
-type DiagnosePromptParams struct {
-	Query   string   `json:"query"`
-	Results []string `json:"results,omitempty"`
-}
-
-// EnergyPromptParams defines parameters for energy-tuning prompt.
-type EnergyPromptParams struct {
-	Mode       string  `json:"mode"`       // "performance", "balanced", "efficiency"
-	GPUBudget  float64 `json:"gpuBudget,omitempty"` // GPU time budget (ms)
-	PowerLimit float64 `json:"powerLimit,omitempty"` // Power limit (W)
 }
