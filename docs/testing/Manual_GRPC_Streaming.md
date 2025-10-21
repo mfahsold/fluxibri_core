@@ -17,7 +17,8 @@ This runbook walks through manual validation of Fluxibri's streaming path while 
 - `grpcurl` 1.9+ on the client workstation for invoking streaming RPCs.[^grpc]
 - `.env` (or `.env.local`) configured with diagnostic overrides:
   - vLLM path: set `FLUXIBRI_BACKEND=vllm`, `VLLM_ENDPOINT=http://localhost:8000`.
-  - llama.cpp path: leave `FLUXIBRI_BACKEND=llama.cpp` (default) and ensure at least one worker tier has a valid model path, e.g. `worker_micro` → TinyLlama.
+  - LocalAI path (default): leave `FLUXIBRI_BACKEND=localai` and ensure the LocalAI container is running with a reachable model (default `phi-2`).
+  - llama.cpp path: set `FLUXIBRI_BACKEND=llama.cpp` and ensure at least one worker tier has a valid model path, e.g. `worker_micro` → TinyLlama.
 - Temporarily set `LOG_TOKEN_STREAM=1` to surface per-token logging (disable when finished).
 - GPU drivers configured for CUDA when serving the default Llama 3.1 8B model; adjust sampling parameters if you run a smaller CPU-friendly model.
 

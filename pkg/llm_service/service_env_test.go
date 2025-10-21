@@ -90,7 +90,7 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 	logger.SectionEnd("Attempt Service Creation")
 }
 
-// The default backend is llama.cpp when no variable is set.
+// The default backend is LocalAI when no variable is set.
 func TestNewFromEnv_Default(t *testing.T) {
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
@@ -98,37 +98,72 @@ func TestNewFromEnv_Default(t *testing.T) {
 
 	logger.SectionStart("Setup Environment")
 	tests.RequireLlamaEnv(t)
-	t.Setenv("SMALL_MODEL_REPO", "")
-	t.Setenv("SMALL_MODEL_PATH", "/tmp/model")
-	writeMiniPhi(t, "/tmp/model")
-	t.Cleanup(func() { os.Remove("/tmp/model") })
+	t.Setenv("LOCALAI_ENDPOINT", "http://localhost:8080")
+	t.Setenv("LOCALAI_STARTUP_MODEL", "phi-2")
+	t.Setenv("LOCALAI_MODEL", "")
 	logger.SectionEnd("Setup Environment")
 
 	logger.SectionStart("Create Service")
-	s, err := NewFromEnv("/tmp/model")
-	if err != nil {
-		if strings.Contains(err.Error(), "llama_model_load_from_file") ||
-			strings.Contains(err.Error(), "context_length") ||
-			strings.Contains(err.Error(), "unknown model architecture") ||
-			strings.Contains(err.Error(), "embedding_length") {
-			logger.SectionStart("Skip Test")
-			t.Skip("Skipping due to minimal model incompatibility with llama.cpp")
-			logger.SectionEnd("Skip Test")
-			return
-		}
-		testutil.AssertNoError(t, err, "NewFromEnv creation")
-	}
+	s, err := NewFromEnv("")
+	testutil.AssertNoError(t, err, "NewFromEnv creation")
 	logger.SectionEnd("Create Service")
 
 	logger.SectionStart("Validate Service Type")
-	if _, ok := s.(*llamaService); !ok {
-		testutil.AssertTrue(t, ok, "expected llama.cpp service, got %T", s)
+	if _, ok := s.(*localAIService); !ok {
+		testutil.AssertTrue(t, ok, "expected localai service, got %T", s)
 	}
 	logger.SectionEnd("Validate Service Type")
 
 	logger.SectionStart("Close Service")
 	testutil.AssertNoError(t, s.Close(), "service close")
-	logger.Success("Default llama.cpp backend correctly selected")
+	logger.Success("Default LocalAI backend correctly selected")
+	logger.SectionEnd("Close Service")
+}
+
+// Explicitly setting FLUXIBRI_BACKEND to llama.cpp should now error out.
+func TestNewFromEnv_LlamaBackendDisabled(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
+	tests.RequireLlamaEnv(t)
+	t.Setenv("FLUXIBRI_BACKEND", "llama.cpp")
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Create Service")
+	_, err := NewFromEnv("/tmp/model")
+	testutil.AssertError(t, err)
+	testutil.AssertErrorContains(t, err, "deprecated", "llama.cpp backend should be deprecated")
+	logger.SectionEnd("Create Service")
+
+	logger.Success("Llama backend correctly reports deprecation")
+}
+
+func TestNewFromEnv_Ollama(t *testing.T) {
+	logger := testutil.NewLogger(t)
+	perf := testutil.NewPerformanceTracker(t)
+	defer func() { logger.Summary(); perf.Report() }()
+
+	logger.SectionStart("Setup Environment")
+	tests.RequireLlamaEnv(t)
+	t.Setenv("FLUXIBRI_BACKEND", "ollama")
+	t.Setenv("OLLAMA_ENDPOINT", "http://localhost:11434")
+	t.Setenv("LOCALAI_STARTUP_MODEL", "llama3:8b")
+	logger.SectionEnd("Setup Environment")
+
+	logger.SectionStart("Create Service")
+	s, err := NewFromEnv("")
+	testutil.AssertNoError(t, err, "ollama backend creation")
+	logger.SectionEnd("Create Service")
+
+	if _, ok := s.(*ollamaService); !ok {
+		t.Fatalf("expected ollamaService, got %T", s)
+	}
+
+	logger.SectionStart("Close Service")
+	testutil.AssertNoError(t, s.Close(), "service close")
+	logger.Success("Ollama backend correctly selected")
 	logger.SectionEnd("Close Service")
 }
 func TestNewFromEnv_VLLM(t *testing.T) {

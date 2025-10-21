@@ -34,6 +34,11 @@ x-container-env:
   RETRIEVER_ADDR: "retriever:9001"
   EMBED_GRPC_ADDR: "embed_server:8125"
   EMBED_INSECURE: "1"
+  # Backend endpoints (added 2025-10-21, LocalAI/Ollama integration)
+  LOCALAI_URL: "http://localai:8080"          # LocalAI OpenAI-compatible API
+  LOCALAI_ENDPOINT: "http://localai:8080"     # Legacy alias
+  OLLAMA_URL: "http://ollama:11434"           # Ollama API
+  OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
   # Model paths (containers see /models mount, not /home/matthias)
   MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
   SMALL_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
@@ -303,6 +308,74 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
+
+  localai:
+    <<: *fluxibri-service
+    image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
+    ports:
+      - "${LOCALAI_HTTP_PORT:-8080}:8080"
+    environment:
+      <<: *container-env
+      # LocalAI configuration
+      MODELS_PATH: "/models"
+      LOCALAI_API_KEY: "${LOCALAI_API_KEY:-}"
+      BACKEND_PATHS: "/backends"
+      # Performance tuning for CPU/GPU
+      THREADS: "${LOCALAI_THREADS:-2}"                    # CPU threads (default: 2 for i7-7500U)
+      CONTEXT_SIZE: "${LOCALAI_CONTEXT_SIZE:-2048}"       # Context window
+      # GPU support (optional - only used if GPU_LAYERS > 0)
+      GPU_LAYERS: "${LOCALAI_GPU_LAYERS:-0}"              # 0 = CPU only, >0 = GPU offload
+      # Logging
+      DEBUG: "${LOCALAI_DEBUG:-false}"
+      LOG_LEVEL: "${LOCALAI_LOG_LEVEL:-info}"
+    volumes:
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/readiness || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s  # Allow time for model loading
+    deploy:
+      resources:
+        limits:
+          memory: ${LOCALAI_MEMORY_LIMIT:-6G}  # Increased for larger models
+        reservations:
+          memory: ${LOCALAI_MEMORY_RESERVE:-2G}
+    # GPU support (uncomment if NVIDIA GPU available)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  ollama:
+    <<: *fluxibri-service
+    image: "${OLLAMA_IMAGE:-ollama/ollama:latest}"
+    environment:
+      OLLAMA_HOST: "0.0.0.0"
+      # CPU optimization settings for i7-7500U (2 cores / 4 threads)
+      OLLAMA_NUM_PARALLEL: "1"      # No concurrent requests (CPU limitation)
+      OLLAMA_NUM_THREAD: "2"        # Match physical core count
+      OLLAMA_MAX_LOADED_MODELS: "1" # Keep memory usage low
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ${OLLAMA_DATA_DIR:-${HOME}/.ollama}:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 4G           # Prevent OOM on low-end hardware
+        reservations:
+          memory: 2G           # Guarantee availability
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
 volumes:
   redis_data:

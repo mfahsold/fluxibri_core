@@ -70,7 +70,7 @@ services:
       # =========================================================================
       # LLM Backend Configuration
       # =========================================================================
-      FLUXIBRI_BACKEND: "llama.cpp"
+      FLUXIBRI_BACKEND: "localai"
       
       # Model path (container path, mounted from host)
       # SMALL_MODEL_PATH already set in .env.worker, no need to override
@@ -153,7 +153,7 @@ services:
   #     GRPC_CA_FILE: "/app/certs/ca.crt"
   #     
   #     # LLM Backend
-  #     FLUXIBRI_BACKEND: "llama.cpp"
+  #     FLUXIBRI_BACKEND: "localai"
   #     LLAMA_BATCH_SIZE: "${LLAMA_BATCH_SIZE:-2048}"
   #     LLAMA_N_THREADS: "${LLAMA_N_THREADS:-0}"
   #     LLAMA_N_GPU_LAYERS: "${LLAMA_N_GPU_LAYERS:-0}"
@@ -258,4 +258,3 @@ networks:
 #   - Check worker logs: docker logs -f fluxibri-worker_small
 #   - Manually curl health: docker exec fluxibri-worker_small curl localhost:8080/health
 #   - Verify WORKER_HEALTH_PORT matches ports: section
-

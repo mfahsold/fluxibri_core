@@ -1,0 +1,231 @@
+{
+  "metadata": {
+    "last_updated": "2025-10-21",
+    "source": "academic_papers_and_official_benchmarks",
+    "confidence": "high"
+  },
+  "competitors": {
+    "warp-core": {
+      "name": "Warp-Core",
+      "vendor": "Fluxibri",
+      "status": "beta",
+      "qps_1m": 8400,
+      "recall_at_10": 0.95,
+      "recall_at_100": 0.992,
+      "memory_mb_1m": 500,
+      "index_size_mb_1m": 500,
+      "compression_ratio": 50,
+      "latency_p50_ms": 7.4,
+      "latency_p95_ms": 7.7,
+      "latency_p99_ms": 7.8,
+      "energy_efficient": true,
+      "energy_per_query_uj": 0.006,
+      "gpu_required": false,
+      "hardware_support": ["x86_64", "arm64", "gpu_optional"],
+      "best_for": "edge_ai, semantic_search, energy_constrained",
+      "unique_features": [
+        "YCbCr video compression",
+        "Energy-aware scheduling",
+        "GPU optional with CPU fallback",
+        "Learned index (RadixSpline)"
+      ],
+      "url": "https://github.com/mfahsold/fluxibri_core",
+      "paper": "https://github.com/mfahsold/fluxibri_core/docs/technical/warp_core/",
+      "notes": "Internal implementation with research-backed optimizations"
+    },
+    "faiss": {
+      "name": "FAISS",
+      "vendor": "Facebook AI",
+      "status": "production",
+      "qps_1m": 50000,
+      "recall_at_10": 0.95,
+      "recall_at_100": 0.999,
+      "memory_mb_1m": 7500,
+      "index_size_mb_1m": 7500,
+      "compression_ratio": 1,
+      "latency_p50_ms": 20,
+      "latency_p95_ms": 25,
+      "latency_p99_ms": 30,
+      "energy_efficient": false,
+      "energy_per_query_uj": 30.7,
+      "gpu_required": false,
+      "hardware_support": ["x86_64", "gpu_optional"],
+      "best_for": "high_throughput, cloud, billion_scale",
+      "unique_features": [
+        "Billion-scale proven",
+        "GPU acceleration",
+        "IVF+PQ baseline",
+        "Wide language support"
+      ],
+      "url": "https://github.com/facebookresearch/faiss",
+      "paper": "arXiv:1702.08734",
+      "notes": "Industry standard, extensive feature set"
+    },
+    "scann": {
+      "name": "ScaNN",
+      "vendor": "Google Research",
+      "status": "production",
+      "qps_1m": 100000,
+      "recall_at_10": 0.95,
+      "recall_at_100": 0.999,
+      "memory_mb_1m": 6000,
+      "index_size_mb_1m": 6000,
+      "compression_ratio": 8,
+      "latency_p50_ms": 10,
+      "latency_p95_ms": 12,
+      "latency_p99_ms": 15,
+      "energy_efficient": false,
+      "energy_per_query_uj": 20,
+      "gpu_required": false,
+      "hardware_support": ["x86_64"],
+      "best_for": "maximum_qps, anisotropic_search, cloud",
+      "unique_features": [
+        "Anisotropic quantization",
+        "~2x speedup vs HNSW/IVF",
+        "Score-aware quantization",
+        "Learned approach"
+      ],
+      "url": "https://github.com/google-research/google-research/tree/master/scann",
+      "paper": "ICML 2020 - arXiv:1908.10396",
+      "notes": "State-of-the-art for learned quantization"
+    },
+    "hnsw": {
+      "name": "HNSW",
+      "vendor": "Academic (Malkov & Yashunin)",
+      "status": "production",
+      "qps_1m": 10000,
+      "recall_at_10": 0.95,
+      "recall_at_100": 0.99,
+      "memory_mb_1m": 12000,
+      "index_size_mb_1m": 12000,
+      "compression_ratio": 1,
+      "latency_p50_ms": 5,
+      "latency_p95_ms": 8,
+      "latency_p99_ms": 10,
+      "energy_efficient": false,
+      "energy_per_query_uj": 25,
+      "gpu_required": false,
+      "hardware_support": ["x86_64", "arm64"],
+      "best_for": "high_recall, dynamic_updates, offline_search",
+      "unique_features": [
+        "Hierarchical navigable small world graphs",
+        "O(log N) search complexity",
+        "Dynamic updates",
+        "Header-only C++/Python"
+      ],
+      "url": "https://github.com/nmslib/hnswlib",
+      "paper": "IEEE TPAMI 2018 - arXiv:1603.09320",
+      "notes": "Graph-based, excellent for dynamic scenarios"
+    },
+    "diskann": {
+      "name": "DiskANN",
+      "vendor": "Microsoft Research",
+      "status": "production",
+      "qps_1m": 5000,
+      "recall_at_10": 0.95,
+      "recall_at_100": 0.99,
+      "memory_mb_1m": 2000,
+      "index_size_mb_1m": 4000,
+      "compression_ratio": 5,
+      "latency_p50_ms": 3,
+      "latency_p95_ms": 5,
+      "latency_p99_ms": 8,
+      "energy_efficient": true,
+      "energy_per_query_uj": 8,
+      "gpu_required": false,
+      "hardware_support": ["x86_64"],
+      "best_for": "billion_scale, single_node, cost_efficient",
+      "unique_features": [
+        "Hybrid RAM + SSD storage",
+        "Vamana graph algorithm",
+        "Billion-point on workstation",
+        "Cost-efficient"
+      ],
+      "url": "https://github.com/microsoft/DiskANN",
+      "paper": "https://www.microsoft.com/en-us/research/publication/diskann/",
+      "notes": "Efficient billion-scale retrieval"
+    },
+    "milvus": {
+      "name": "Milvus",
+      "vendor": "LF AI & Data",
+      "status": "production",
+      "qps_1m": 30000,
+      "recall_at_10": 0.90,
+      "recall_at_100": 0.98,
+      "memory_mb_1m": 8000,
+      "index_size_mb_1m": 8000,
+      "compression_ratio": 4,
+      "latency_p50_ms": 25,
+      "latency_p95_ms": 35,
+      "latency_p99_ms": 45,
+      "energy_efficient": false,
+      "energy_per_query_uj": 28,
+      "gpu_required": false,
+      "hardware_support": ["x86_64", "gpu_optional"],
+      "best_for": "cloud, multi_backend, production",
+      "unique_features": [
+        "Multi-backend support",
+        "Cloud-native",
+        "Production-ready",
+        "Rich ecosystem"
+      ],
+      "url": "https://milvus.io",
+      "paper": null,
+      "notes": "Enterprise-grade vector database"
+    },
+    "weaviate": {
+      "name": "Weaviate",
+      "vendor": "Weaviate",
+      "status": "production",
+      "qps_1m": 20000,
+      "recall_at_10": 0.88,
+      "recall_at_100": 0.96,
+      "memory_mb_1m": 6000,
+      "index_size_mb_1m": 6000,
+      "compression_ratio": 2,
+      "latency_p50_ms": 30,
+      "latency_p95_ms": 40,
+      "latency_p99_ms": 50,
+      "energy_efficient": false,
+      "energy_per_query_uj": 25,
+      "gpu_required": false,
+      "hardware_support": ["x86_64"],
+      "best_for": "semantic_search, graph_integration, cloud",
+      "unique_features": [
+        "Graph integration",
+        "Semantic search",
+        "Cloud-native",
+        "Hybrid search"
+      ],
+      "url": "https://weaviate.io",
+      "paper": null,
+      "notes": "Knowledge graph + vector search"
+    }
+  },
+  "market_segments": {
+    "edge_ai": {
+      "definition": "Edge devices with limited power/memory",
+      "priority_metrics": ["energy_efficiency", "memory_compression", "offline_capability"],
+      "winner": "warp-core",
+      "alternatives": ["diskann"]
+    },
+    "cloud": {
+      "definition": "Cloud infrastructure with abundant resources",
+      "priority_metrics": ["qps", "cost_per_query", "ease_of_scaling"],
+      "winner": "scann",
+      "alternatives": ["faiss", "milvus"]
+    },
+    "mobile": {
+      "definition": "Mobile/embedded with battery constraints",
+      "priority_metrics": ["energy_efficiency", "memory_footprint", "latency"],
+      "winner": "warp-core",
+      "alternatives": ["hnsw"]
+    },
+    "embedded": {
+      "definition": "Embedded systems with real-time requirements",
+      "priority_metrics": ["energy", "determinism", "small_footprint"],
+      "winner": "warp-core",
+      "alternatives": ["diskann"]
+    }
+  }
+}

@@ -72,9 +72,10 @@ Fluxibri implements a **3-tier backend architecture** optimized for ARM64 (Qualc
 **Backend Selection Logic**:
 ```go
 1. If EMBED_ONNX_MODEL or --model flag set → ONNX Runtime (ARM64-quantized)
-2. Else if FLUXIBRI_BACKEND=llama-server → llama-server /v1/embeddings
-3. Else if FLUXIBRI_BACKEND=llama.cpp → llama_service.Embed()
-4. Else → phi-mini HTTP stub (dev fallback)
+2. Else if FLUXIBRI_BACKEND=localai → localai_service.Embed()
+3. Else if FLUXIBRI_BACKEND=llama-server → llama-server /v1/embeddings
+4. Else if FLUXIBRI_BACKEND=llama.cpp → llama_service.Embed()
+5. Else → phi-mini HTTP stub (dev fallback)
 ```
 
 **ONNX Configuration**:

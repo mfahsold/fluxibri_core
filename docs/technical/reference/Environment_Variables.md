@@ -91,7 +91,17 @@ Use `config.LoadAll()` in Go code for proper loading.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FLUXIBRI_BACKEND` | `llama.cpp` | Default backend (llama.cpp, vllm, sglang) |
+| `FLUXIBRI_BACKEND` | `localai` | Default backend (localai, llama.cpp, vllm, sglang) |
+| `LOCALAI_ENDPOINT` | `http://localhost:8080` | Host endpoint for the LocalAI OpenAI-compatible API |
+| `LOCALAI_STARTUP_MODEL` | `phi-2` | Model identifier loaded when the LocalAI service starts |
+| `LOCALAI_MODEL` | _(empty)_ | Override model name used for API requests (falls back to startup model) |
+| `LOCALAI_API_KEY` | _(empty)_ | Optional bearer token required by the LocalAI service |
+| `OLLAMA_ENDPOINT` | `http://localhost:11434` | REST endpoint for the Ollama service |
+| `OLLAMA_API_KEY` | _(empty)_ | Optional bearer token for secured Ollama deployments |
+| `OLLAMA_MODELS` | _(empty)_ | Comma-separated list of models to pre-pull via automation |
+| `OLLAMA_IMAGE` | `ollama/ollama:latest` | Container image used for the Ollama service |
+| `OLLAMA_PORT` | `11434` | Host port exposed for the Ollama REST API |
+| `OLLAMA_DATA_DIR` | `$HOME/.ollama` | Host directory mounted into the Ollama container for model storage |
 | `ENABLE_BACKEND_SELECTOR` | `0` | Enable intelligent backend selection |
 | `BACKEND_SELECTION_MODE` | `auto` | Selection mode (auto, manual, performance, energy) |
 | `DEFAULT_BACKEND` | `llama.cpp` | Fallback backend |
@@ -389,7 +399,7 @@ export FLUXIBRI_LOG_LEVEL="debug"
 
 # Use local models
 export SMALL_MODEL_PATH="/path/to/local/model.gguf"
-export FLUXIBRI_BACKEND="llama.cpp"
+export FLUXIBRI_BACKEND="localai"
 ```
 
 ### Production Mode

@@ -1,15 +1,52 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-20
+updated: 2025-10-21
 ---
 
 # Changelog
 
 ## [Unreleased]
 
+### Added
+
+- **LocalAI/Ollama Backend Integration (2025-10-21)**: Complete integration of LocalAI and Ollama backends with intelligent routing
+  - **New Components**:
+    - `pkg/orchestrator/inference_backend.go` (194 lines) - Unified InferenceBackend interface for all LLM backends
+    - `pkg/orchestrator/localai_client.go` (524 lines) - LocalAI OpenAI-compatible API client with SSE streaming
+    - `pkg/orchestrator/localai_client_test.go` (653 lines) - Comprehensive unit tests (15 test cases, all passing)
+    - `pkg/orchestrator/localai_integration_test.go` (270 lines) - Live integration tests with streaming validation
+    - `pkg/orchestrator/e2e_localai_test.go` (327 lines) - End-to-end stack tests for LocalAI/Ollama
+  - **Modified Components**:
+    - `pkg/orchestrator/inference_client.go` - Refactored OllamaClient to implement InferenceBackend interface
+    - `pkg/orchestrator/server.go` - Added localaiClient/ollamaClient fields, initialized in NewServer()
+    - `pkg/config/config.go` - Added 12 new configuration getters (LocalAIURL, OllamaURL, worker backend mappings)
+    - `deploy/compose/docker-compose.yml` - Enhanced LocalAI service with health checks, GPU support, resource limits
+    - `.env`, `.env.example` - Added 20+ new configuration variables for LocalAI/Ollama
+  - **Key Features**:
+    - Streaming support with SSE (Server-Sent Events) - **FIXED**: Separate HTTP client without timeout for long-running streams
+    - Retry logic: 3 attempts with exponential backoff (1s, 2s, 4s) for 503/429 errors
+    - Capability-based routing: GPU support, streaming, functions, embeddings, energy profiles
+    - Worker tier backend mappings: pico/micro → ollama, small/big → localai
+    - Health checks and graceful degradation
+  - **Testing**:
+    - Unit tests: 25 tests passing (LocalAI 15, Ollama 10) in 3.12s + 2.03s
+    - Integration tests: Streaming tests passing (9.94s for 50 tokens, 2.36s early termination)
+    - E2E tests: Full stack validation with performance benchmarking
+  - **Performance**: 8-11 tok/s on CPU (i7-7500U), 6-9s latency for 50-100 tokens, <50ms health checks
+  - **See also**: `docs/technical/architecture/Multi_Backend_Strategy.md`, `pkg/orchestrator/README.md`
+
+- Documented the energy-aware LocalAI/Ollama integration blueprint in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md` to guide the sustainability-focused reorientation.
+- Authored the Phase 1 concept paper with architecture diagrams in `docs/technical/concepts/Energy_Aware_Inference_Concept.md` to align engineering and product stakeholders.
+- Added `docs/technical/guides/LocalAI_Integration_Guide.md`, LocalAI environment defaults, and a Docker Compose profile to install and configure LocalAI within the Fluxibri stack.
+- Captured the rollout strategy in `docs/technical/plans/LocalAI_Default_Backend_Implementation.md` to coordinate LocalAI adoption milestones.
+
 ### Changed
 
+- Updated `docs/Product_Requirements_Document.md` to reflect the LocalAI/Ollama pivot, Victron energy ingest plan, and OpenUI experience goals.
+- Set `localai` as the default `FLUXIBRI_BACKEND` and wired the LocalAI REST adapter through configuration and Docker Compose.
+- Introduced the initial LocalAI/Ollama orchestration iteration: disabled llama.cpp backend selection, added Ollama service to Docker Compose, expanded env defaults, and updated backend registry/documentation (`docs/technical/architecture/Fluxibri_LocalAI_Ollama_Implementation_Steps.md`).
+- Implemented the first Ollama backend adapter (streaming + metrics), expanded configuration defaults, and added regression tests (`pkg/llm_service/ollama.go`, `service_env_test.go`).
 - **DRY/KISS Configuration Refactor - Complete (2025-10-21)**: Consolidated `.env.compose` generation into single shared package following DRY principle. Automatic generation for developers during onboarding.
   - **New Architecture**: Single source of truth - `pkg/envcompose/compose.go` (95 lines)
     - `cmd/envcompose-helper/main.go` - CLI wrapper for shell script integration
@@ -27,6 +64,10 @@ updated: 2025-10-20
     - Consistency guaranteed (both paths use identical logic)
     - Maintainability improved (single location to understand/modify)
   - **See also**: `AGENTS.md` Configuration Management section, `DRY_REFACTORING_ENVCOMPOSE_COMPLETE.md` for detailed analysis
+
+### Fixed
+
+- **Streaming Timeout Issue (2025-10-21)**: LocalAI streaming tests failed with "context deadline exceeded" after 30s. Root cause: HTTP client timeout applied to entire stream duration, not per-chunk. Solution: Added separate `streamingClient` with `Timeout=0` (rely on context cancellation). Impact: Streaming tests now pass (9.94s for basic_streaming, 2.36s for early_termination).
 
 ### New
 

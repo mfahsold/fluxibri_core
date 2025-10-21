@@ -7,41 +7,6 @@ backends:
   # CPU Backends (Edge devices, air-gap, low power)
   # ============================================================================
   
-  - name: llama_cpp_small
-    type: llama.cpp
-    description: "CPU-only inference for simple queries on edge devices"
-    models:
-      - Qwen2.5-3B-Instruct-Q4_K_M.gguf
-      - SmolLM2-1.7B-Instruct-Q4_K_M.gguf
-      - Phi-3-mini-4k-instruct-q4.gguf
-    hardware:
-      cpu_cores: 4
-      memory_gb: 8
-      gpu: optional
-      cpu_features: []
-    exec:
-      command: llama_server
-      args:
-        - "--model"
-        - "{model}"
-        - "--ctx-size"
-        - "8192"
-        - "--n-gpu-layers"
-        - "0"
-        - "--threads"
-        - "4"
-        - "--port"
-        - "8080"
-    metrics:
-      avg_tokens_per_sec: 45.0
-      avg_latency_ms: 120.0
-      energy_per_token_mw: 150.0
-    constraints:
-      air_gap: true
-      offline: true
-      license: MIT
-    priority: 5  # Lower priority, use when GPU unavailable
-
   - name: bitnet_cpu
     type: bitnetcpp
     description: "Ultra-efficient 1-bit ternary models for extreme low power"
@@ -74,42 +39,136 @@ backends:
     priority: 3
     notes: "Requires specialized Bitnet models, not compatible with standard GGUF"
 
+  - name: localai_cpu
+    type: localai
+    description: "LocalAI CPU runtime using the OpenAI-compatible REST API"
+    models:
+      - llama-3.2-1b-instruct:q4_k_m
+      - phi-2
+      - gemma:2b
+    hardware:
+      cpu_cores: 4
+      memory_gb: 8
+      gpu: optional
+    exec:
+      kind: http
+      endpoint: http://localai:8080/v1
+      health: http://localai:8080/readyz
+      api_key_env: LOCALAI_API_KEY
+      request_timeout_ms: 60000
+    metrics:
+      avg_tokens_per_sec: 38.0
+      avg_latency_ms: 140.0
+      energy_per_token_mw: 160.0
+    features:
+      - openai_compatible
+      - function_calling
+      - embeddings
+    constraints:
+      air_gap: true
+      offline: true
+      license: MIT
+    priority: 6
+    notes: "Configure startup models through LOCALAI_STARTUP_MODEL/LOCALAI_EXTRA_ARGS or by placing YAML configs under /models."
+
+  - name: ollama_default
+    type: ollama
+    description: "Ollama REST service for curated and large-model deployments"
+    models:
+      - llama3:8b
+      - deepseek-r1:14b
+      - qwen2.5-coder:7b
+    hardware:
+      cpu_cores: 8
+      memory_gb: 16
+      gpu: optional
+    exec:
+      kind: http
+      endpoint: http://ollama:11434/api
+      health: http://ollama:11434/api/tags
+      request_timeout_ms: 60000
+    metrics:
+      avg_tokens_per_sec: 55.0
+      avg_latency_ms: 110.0
+      energy_per_token_mw: 220.0
+    features:
+      - openai_compatible
+      - tool_search
+      - flash_attention
+    constraints:
+      air_gap: false
+      offline: true
+      license: MIT
+    priority: 7
+    notes: "Ensure models are pre-pulled via OLLAMA_MODELS or at runtime. Experimental Vulkan support (build from source)."
+
   # ============================================================================
   # GPU Backends (Standard datacenter/workstation)
   # ============================================================================
 
-  - name: llama_cpp_gpu
-    type: llama.cpp
-    description: "GPU-accelerated llama.cpp for medium complexity queries"
+  - name: localai_vulkan
+    type: localai
+    description: "LocalAI with Vulkan backend for cross-vendor GPUs"
     models:
-      - Qwen2.5-7B-Instruct-Q4_K_M.gguf
-      - Llama-3-8B-Instruct-Q4_K_M.gguf
+      - llama-3.2-3b-instruct:q4_k_m
+      - qwen2.5-7b-instruct:q4_k_m
     hardware:
       cpu_cores: 8
       memory_gb: 16
       gpu: required
       vram_gb: 8
-      cuda_compute: "7.0+"
     exec:
-      command: llama_server
-      args:
-        - "--model"
-        - "{model}"
-        - "--ctx-size"
-        - "16384"
-        - "--n-gpu-layers"
-        - "99"
-        - "--port"
-        - "8081"
+      kind: http
+      endpoint: http://localai:8080/v1
+      health: http://localai:8080/readyz
+      api_key_env: LOCALAI_API_KEY
+      request_timeout_ms: 45000
     metrics:
-      avg_tokens_per_sec: 85.0
-      avg_latency_ms: 65.0
-      energy_per_token_mw: 450.0
+      avg_tokens_per_sec: 70.0
+      avg_latency_ms: 80.0
+      energy_per_token_mw: 320.0
+    features:
+      - openai_compatible
+      - cuda_fallback
+      - tool_calls
     constraints:
       air_gap: true
       offline: true
       license: MIT
-    priority: 7
+    priority: 8
+    notes: "Launch with LOCALAI_IMAGE=localai/localai:latest-gpu-vulkan (or CUDA variants) and pass GPU devices via docker compose overrides."
+
+  - name: ollama_gpu
+    type: ollama
+    description: "Ollama GPU runtime leveraging Flash Attention and mixed precision"
+    models:
+      - gemma3:12b
+      - llama3.1:70b
+      - deepseek-v3:70b
+    hardware:
+      cpu_cores: 16
+      memory_gb: 32
+      gpu: required
+      vram_gb: 24
+    exec:
+      kind: http
+      endpoint: http://ollama:11434/api
+      health: http://ollama:11434/api/tags
+      request_timeout_ms: 45000
+    metrics:
+      avg_tokens_per_sec: 120.0
+      avg_latency_ms: 60.0
+      energy_per_token_mw: 420.0
+    features:
+      - flash_attention
+      - tool_search
+      - function_calling
+    constraints:
+      air_gap: false
+      offline: true
+      license: MIT
+    priority: 9
+    notes: "Requires GPUs with >=24GB VRAM. Configure `num_gpu` in Ollama to manage memory; Vulkan support available when building from source."
 
   - name: vllm_gpu
     type: vllm

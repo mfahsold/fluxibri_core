@@ -35,7 +35,7 @@ Fluxibri Core is built on cutting-edge research in AI inference optimization:
 - **Warp-Core Engine** - High-performance vector indexing with SIMD optimizations and GPU acceleration (50-80% memory reduction)
 - **Latent Space Computing** - Vector-based reasoning pipelines reducing tokens by 50-80% via latent space transformations
 - **Honey Badger Orchestration** - Energy-aware load balancing across grid/battery/solar pricing tiers
-- **Multi-Backend Adaptation** - Automatic backend selection (llama.cpp/vLLM/SGLang) with performance tuning
+- **Multi-Backend Adaptation** - Automatic backend selection (LocalAI/Ollama/vLLM) with performance tuning
 - **Voice-First Infrastructure** - WebRTC STT/TTS with <1.5s latency for kiosk/embedded use
 - **Multinode Orchestration** - HA deployment with service discovery, load balancing, and automatic failover
 - **Enterprise Integration** - gRPC node registry, Redis state management, OpenAI-compatible API bridge
@@ -71,7 +71,7 @@ Fluxibri Core is built on cutting-edge research in AI inference optimization:
 
 ### Hardware Acceleration (Optional)
 - **NVIDIA GPU**: CUDA 11.8+ with 8GB+ VRAM (for vLLM/SGLang backends)
-- **AMD GPU**: ROCm 5.7+ or Vulkan 1.3+ (for llama.cpp GPU acceleration)
+- **AMD GPU**: ROCm 5.7+ or Vulkan 1.3+ (for LocalAI/Ollama GPU acceleration)
 - **Qualcomm/Adreno**: OpenCL or Vulkan support (for mobile/embedded)
 
 ### Development Setup
@@ -220,7 +220,7 @@ source .env.models
 HF_TOKEN=hf_your_token_here
 HUGGINGFACE_TOKEN=${HF_TOKEN}
 MODEL_CACHE=/srv/fluxibri/models
-FLUXIBRI_BACKEND=llama.cpp
+FLUXIBRI_BACKEND=localai
 ```
 
 - Place the `source` lines at the top of your file; shell tooling loads them, while Docker Compose expands the variables automatically via `env_file`.
@@ -272,7 +272,7 @@ Full details: `docs/business/strategy/Licensing_Overview.md`
 
 ---
 
-Note: Use the TUI to manage the stack; avoid manual `docker compose` commands. Start with [setup workflows](docs/how-to/deploy/) and browse the [operational docs](docs/how-to/).
+Note: Use the TUI to manage the stack; avoid manual `docker compose` commands. Start with [setup workflows](docs/how-to/deploy/) and browse the [operational docs](docs/how-to/). If you do invoke Docker Compose directly, the repository's `.env` sets `COMPOSE_FILE=deploy/compose/docker-compose.yml` so plain `docker compose ...` commands target the correct stack.
 
 ## Developer Onboarding
 

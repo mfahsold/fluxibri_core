@@ -467,6 +467,31 @@ func Load() {
 	viper.SetDefault("STREAM_FLUSH_INTERVAL_MS", 120)
 	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
+	viper.SetDefault("FLUXIBRI_BACKEND", "localai")
+
+	// LocalAI Backend Configuration (added 2025-10-21, LocalAI integration)
+	viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
+	viper.SetDefault("LOCALAI_MODEL", "gpt-3.5-turbo")            // OpenAI-compatible model name
+	viper.SetDefault("LOCALAI_TIMEOUT", "30s")                    // Request timeout (30s default)
+	viper.SetDefault("LOCALAI_ENABLED", true)                     // Enable LocalAI backend
+	viper.SetDefault("LOCALAI_ENDPOINT", "http://localhost:8080") // Legacy alias for LOCALAI_URL
+	viper.SetDefault("LOCALAI_STARTUP_MODEL", "phi-2")
+	viper.SetDefault("LOCALAI_API_KEY", "")
+
+	// Ollama Backend Configuration (added 2025-10-21, backend abstraction)
+	viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
+	viper.SetDefault("OLLAMA_MODEL", "qwen2.5:0.5b") // Default Ollama model
+	viper.SetDefault("OLLAMA_TIMEOUT", "30s")
+	viper.SetDefault("OLLAMA_ENABLED", true)
+	viper.SetDefault("OLLAMA_ENDPOINT", "http://localhost:11434") // Legacy alias
+	viper.SetDefault("OLLAMA_API_KEY", "")
+	viper.SetDefault("OLLAMA_MODELS", "")
+
+	// Worker Backend Mappings (added 2025-10-21, intelligent routing)
+	viper.SetDefault("WORKER_PICO_BACKEND", "ollama")   // Pico tier: Ollama (lightweight)
+	viper.SetDefault("WORKER_MICRO_BACKEND", "ollama")  // Micro tier: Ollama
+	viper.SetDefault("WORKER_SMALL_BACKEND", "localai") // Small tier: LocalAI (balanced)
+	viper.SetDefault("WORKER_BIG_BACKEND", "localai")   // Big tier: LocalAI (powerful)
 
 	// CLI Stream Completion Timeout (added 2025-10-17, FIX: CLI stream timeout)
 	// Default: 120 seconds (120000ms) to accommodate slow generation (29s for quantum physics query)
@@ -1882,4 +1907,122 @@ func ValidateEmbeddingConfig() error {
 	}
 
 	return nil
+}
+
+// LocalAI Backend Configuration Getters (added 2025-10-21, LocalAI integration)
+
+// LocalAIURL returns the LocalAI service base URL.
+// Default: "http://localhost:8080"
+// Falls back to LOCALAI_ENDPOINT for backward compatibility.
+func LocalAIURL() string {
+	url := viper.GetString("LOCALAI_URL")
+	if url == "" {
+		url = viper.GetString("LOCALAI_ENDPOINT")
+	}
+	return url
+}
+
+// LocalAIModel returns the LocalAI model name to use for generation.
+// Default: "gpt-3.5-turbo" (OpenAI-compatible model name)
+func LocalAIModel() string {
+	return viper.GetString("LOCALAI_MODEL")
+}
+
+// LocalAITimeout returns the LocalAI request timeout duration.
+// Default: 30s
+func LocalAITimeout() time.Duration {
+	timeout := viper.GetString("LOCALAI_TIMEOUT")
+	if timeout == "" {
+		return 30 * time.Second
+	}
+	duration, err := time.ParseDuration(timeout)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("Invalid LOCALAI_TIMEOUT %q, using default 30s", timeout)
+		return 30 * time.Second
+	}
+	return duration
+}
+
+// LocalAIEnabled returns whether LocalAI backend is enabled.
+// Default: true
+func LocalAIEnabled() bool {
+	return viper.GetBool("LOCALAI_ENABLED")
+}
+
+// Ollama Backend Configuration Getters (added 2025-10-21, backend abstraction)
+
+// OllamaURL returns the Ollama service base URL.
+// Default: "http://localhost:11434"
+// Falls back to OLLAMA_ENDPOINT for backward compatibility.
+func OllamaURL() string {
+	url := viper.GetString("OLLAMA_URL")
+	if url == "" {
+		url = viper.GetString("OLLAMA_ENDPOINT")
+	}
+	return url
+}
+
+// OllamaModel returns the Ollama model name to use for generation.
+// Default: "qwen2.5:0.5b"
+func OllamaModel() string {
+	model := viper.GetString("OLLAMA_MODEL")
+	if model == "" {
+		// Fallback to OLLAMA_MODELS for backward compatibility
+		models := viper.GetString("OLLAMA_MODELS")
+		if models != "" {
+			// Take the first model from comma-separated list
+			parts := strings.Split(models, ",")
+			if len(parts) > 0 {
+				model = strings.TrimSpace(parts[0])
+			}
+		}
+	}
+	return model
+}
+
+// OllamaTimeout returns the Ollama request timeout duration.
+// Default: 30s
+func OllamaTimeout() time.Duration {
+	timeout := viper.GetString("OLLAMA_TIMEOUT")
+	if timeout == "" {
+		return 30 * time.Second
+	}
+	duration, err := time.ParseDuration(timeout)
+	if err != nil {
+		logging.Logger.Sugar().Warnf("Invalid OLLAMA_TIMEOUT %q, using default 30s", timeout)
+		return 30 * time.Second
+	}
+	return duration
+}
+
+// OllamaEnabled returns whether Ollama backend is enabled.
+// Default: true
+func OllamaEnabled() bool {
+	return viper.GetBool("OLLAMA_ENABLED")
+}
+
+// Worker Backend Routing Getters (added 2025-10-21, intelligent routing)
+
+// WorkerPicoBackend returns the backend name for pico-tier workers.
+// Default: "ollama" (lightweight inference)
+func WorkerPicoBackend() string {
+	return viper.GetString("WORKER_PICO_BACKEND")
+}
+
+// WorkerMicroBackend returns the backend name for micro-tier workers.
+// Default: "ollama"
+func WorkerMicroBackend() string {
+	return viper.GetString("WORKER_MICRO_BACKEND")
+}
+
+// WorkerSmallBackend returns the backend name for small-tier workers.
+// Default: "localai" (balanced performance)
+func WorkerSmallBackend() string {
+	return viper.GetString("WORKER_SMALL_BACKEND")
+}
+
+// WorkerBigBackend returns the backend name for big-tier workers.
+// Default: "localai" (powerful models)
+func WorkerBigBackend() string {
+	return viper.GetString("WORKER_BIG_BACKEND")
 }

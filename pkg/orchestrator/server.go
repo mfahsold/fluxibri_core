@@ -260,6 +260,10 @@ type Server struct {
 	localReasoner   *Reasoner
 	backendSelector *backendselector.Selector
 	previewBuilder  *PreviewBuilder // Interactive web research preview generation
+
+	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
+	localaiClient InferenceBackend // LocalAI client for direct inference (optional)
+	ollamaClient  InferenceBackend // Ollama client for direct inference (optional)
 }
 
 func (s *Server) currentMode() string {
@@ -565,6 +569,37 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	// Initialize preview builder for interactive web research UX
 	s.previewBuilder = NewPreviewBuilder(logging.Logger)
 	logging.Logger.Sugar().Info("preview builder initialized for interactive web research")
+
+	// Initialize direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
+	if config.LocalAIEnabled() {
+		localaiURL := config.LocalAIURL()
+		localaiModel := config.LocalAIModel()
+		localaiTimeout := config.LocalAITimeout()
+
+		if localaiClient, err := NewLocalAIClient(localaiURL, localaiModel, localaiTimeout); err != nil {
+			logging.Logger.Sugar().Warnf("⚠️ Failed to initialize LocalAI client: %v (continuing without LocalAI)", err)
+		} else {
+			s.localaiClient = localaiClient
+			logging.Logger.Sugar().Infof("✅ LocalAI client initialized: url=%s, model=%s, timeout=%v", localaiURL, localaiModel, localaiTimeout)
+		}
+	} else {
+		logging.Logger.Sugar().Info("ℹ️ LocalAI backend disabled (LOCALAI_ENABLED=false)")
+	}
+
+	if config.OllamaEnabled() {
+		ollamaURL := config.OllamaURL()
+		ollamaModel := config.OllamaModel()
+		ollamaTimeout := config.OllamaTimeout()
+
+		if ollamaClient, err := NewOllamaClient(ollamaURL, ollamaModel, ollamaTimeout); err != nil {
+			logging.Logger.Sugar().Warnf("⚠️ Failed to initialize Ollama client: %v (continuing without Ollama)", err)
+		} else {
+			s.ollamaClient = ollamaClient
+			logging.Logger.Sugar().Infof("✅ Ollama client initialized: url=%s, model=%s, timeout=%v", ollamaURL, ollamaModel, ollamaTimeout)
+		}
+	} else {
+		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
+	}
 
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {

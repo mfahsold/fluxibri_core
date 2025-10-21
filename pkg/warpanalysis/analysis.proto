@@ -1,0 +1,305 @@
+syntax = "proto3";
+
+package warpanalysis;
+
+option go_package = "github.com/mfahsold/fluxibri_core/pkg/warpanalysis";
+
+service Analysis {
+  // Static tools (tools 1-3): Offline analysis
+  rpc AnalyzeImplementationRoadmap(RoadmapRequest) returns (RoadmapResponse);
+  rpc ValidateEnergyModel(EnergyValidationRequest) returns (EnergyValidationResponse);
+  rpc CompetitiveAnalysis(CompetitiveAnalysisRequest) returns (CompetitiveAnalysisResponse);
+
+  // Live tools (tools 4-6): Query live Warp-Core instance
+  rpc QueryVectorStore(QueryVectorStoreRequest) returns (QueryVectorStoreResponse);
+  rpc EmbedDocuments(EmbedDocumentsRequest) returns (EmbedDocumentsResponse);
+  rpc InspectStoreMetrics(InspectStoreMetricsRequest) returns (InspectStoreMetricsResponse);
+
+  // Hybrid tools (tools 7-8): Combine static + live data
+  rpc OptimizeRetrievalPipeline(OptimizeRetrievalRequest) returns (OptimizeRetrievalResponse);
+  rpc ValidateContextQuality(ValidateContextRequest) returns (ValidateContextResponse);
+}
+
+// ============================================================================
+// Roadmap Planner Messages
+// ============================================================================
+
+message RoadmapRequest {
+  repeated string filter = 1;  // ["pending", "in_progress", "completed"]
+  bool include_metrics = 2;
+  bool estimate_effort = 3;
+  bool include_dependencies = 4;
+}
+
+message RoadmapTask {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string status = 4;  // "pending", "in_progress", "completed"
+  float completion_percent = 5;
+  int32 estimated_days = 6;
+  repeated string dependencies = 7;
+  string risk_level = 8;  // "low", "medium", "high"
+  string risk_notes = 9;
+}
+
+message RoadmapMetrics {
+  float overall_completion_percent = 1;
+  int32 total_tasks = 2;
+  int32 completed_tasks = 3;
+  int32 in_progress_tasks = 4;
+  int32 pending_tasks = 5;
+  int32 total_estimated_days = 6;
+  int32 days_completed = 7;
+}
+
+message RoadmapResponse {
+  repeated RoadmapTask tasks = 1;
+  RoadmapMetrics metrics = 2;
+  string analysis_date = 3;
+  string data_source = 4;  // "git_history" | "codebase" | "combined"
+}
+
+// ============================================================================
+// Energy Validator Messages
+// ============================================================================
+
+message EnergyValidationRequest {
+  string hardware_profile = 1;  // "arm64", "x86", "gpu"
+  int32 test_vectors = 2;
+  map<string, double> assumed_costs = 3;  // e.g. "gpu_decode_uj": 10.0
+  bool validate_against_telemetry = 4;
+  string prometheus_url = 5;
+}
+
+message EnergyMeasurement {
+  string device_type = 1;
+  double assumed_cost = 2;
+  double actual_cost = 3;
+  double error_percent = 4;
+  string notes = 5;
+}
+
+message EnergyBreakdown {
+  double gpu_decode_energy = 1;
+  double cpu_refinement_energy = 2;
+  double memory_access_energy = 3;
+  double total_energy = 4;
+}
+
+message EnergyValidationResponse {
+  repeated EnergyMeasurement measurements = 1;
+  EnergyBreakdown breakdown = 2;
+  double confidence_interval_lower = 3;
+  double confidence_interval_upper = 4;
+  repeated string calibration_recommendations = 5;
+  bool all_assumptions_valid = 6;
+  string validation_date = 7;
+}
+
+// ============================================================================
+// Competitive Analysis Messages
+// ============================================================================
+
+message CompetitiveAnalysisRequest {
+  string analysis_type = 1;  // "compare_qps", "compare_memory", "compare_market_fit", "full"
+  repeated string competitors = 2;  // ["faiss", "scann", "hnsw", "diskann"]
+  bool include_details = 3;
+}
+
+message CompetitorSpec {
+  string name = 1;
+  float qps_1m = 2;
+  float recall_at_10 = 3;
+  float memory_mb_1m = 4;
+  float compression_ratio = 5;
+  string energy_efficient = 6;  // "yes", "no", "unknown"
+  string best_for = 7;
+  string url = 8;
+}
+
+message ComparisonMatrix {
+  repeated CompetitorSpec specs = 1;
+  repeated string metric_names = 2;
+  map<string, string> warp_core_position = 3;  // e.g. "qps": "moderate", "memory": "excellent"
+}
+
+message MarketFitAnalysis {
+  string use_case = 1;  // "edge", "cloud", "mobile", "embedded"
+  map<string, float> competitor_scores = 2;  // competitor name -> fit score (0-1)
+  float warp_core_score = 3;
+  repeated string reasoning = 4;
+}
+
+message CompetitiveAnalysisResponse {
+  ComparisonMatrix comparison = 1;
+  repeated MarketFitAnalysis market_fit = 2;
+  repeated string key_findings = 3;
+  string analysis_date = 4;
+}
+
+// ============================================================================
+// Tool 4: Query Vector Store (Live)
+// ============================================================================
+
+message QueryVectorStoreRequest {
+  string instance_addr = 1;              // "localhost:9090" or remote Warp-Core
+  repeated float query_vector = 2;       // Query embedding (float32 list)
+  int32 k = 3;                           // Top-k results to return
+  bool include_distances = 4;            // Include distance scores
+  string refinement_mode = 5;            // "y_only", "pq", "avq", "exact"
+}
+
+message VectorResult {
+  int32 id = 1;                          // Vector ID
+  float score = 2;                       // Similarity score (cosine)
+  float distance = 3;                    // Optional: raw distance
+  string metadata = 4;                   // Optional: associated metadata
+}
+
+message QueryVectorStoreResponse {
+  repeated VectorResult results = 1;
+  int32 total_candidates_examined = 2;
+  double query_latency_ms = 3;
+  string status = 4;                     // "success", "partial", "failed"
+  string error_message = 5;
+}
+
+// ============================================================================
+// Tool 5: Embed Documents (Live)
+// ============================================================================
+
+message EmbedDocumentsRequest {
+  repeated string texts = 1;             // Documents to vectorize
+  string model = 2;                      // "default", "minilm", etc
+  bool normalize = 3;                    // L2 normalize embeddings
+  string instance_addr = 4;              // Embedding service addr
+}
+
+message EmbedDocumentsResponse {
+  repeated EmbeddingVector embeddings = 1;
+  int32 total_tokens_used = 2;
+  double total_latency_ms = 3;
+  string model_used = 4;
+  int32 embedding_dimension = 5;
+}
+
+message EmbeddingVector {
+  repeated float values = 1;             // Float32 embedding
+  int32 tokens_used = 2;
+  string text_hash = 3;                  // SHA256 hash of input text
+}
+
+// ============================================================================
+// Tool 6: Inspect Store Metrics (Live)
+// ============================================================================
+
+message InspectStoreMetricsRequest {
+  string instance_addr = 1;
+  bool include_breakdown = 2;
+  bool include_cluster_info = 3;
+}
+
+message StoreMetrics {
+  int64 total_vectors = 1;
+  int32 memory_used_mb = 2;
+  float compression_ratio = 3;
+  int32 index_size_mb = 4;
+  float recent_qps = 5;
+  float avg_recall_at_10 = 6;
+  float energy_per_query_uj = 7;
+  string storage_backend = 8;            // "memory", "memvid", "hybrid"
+  int64 last_rebuild_time = 9;           // Unix timestamp
+  int32 active_queries = 10;
+  float avg_query_latency_ms = 11;
+  repeated ClusterInfo cluster_breakdown = 12;
+}
+
+message ClusterInfo {
+  int32 cluster_id = 1;
+  int32 vector_count = 2;
+  float avg_distance_to_centroid = 3;
+  float cluster_utilization_pct = 4;
+}
+
+message InspectStoreMetricsResponse {
+  StoreMetrics metrics = 1;
+  double query_latency_ms = 2;
+  string status = 3;                     // "healthy", "degraded", "unhealthy"
+  repeated string warnings = 4;
+}
+
+// ============================================================================
+// Tool 7: Optimize Retrieval Pipeline (Hybrid)
+// ============================================================================
+
+message OptimizeRetrievalRequest {
+  string instance_addr = 1;
+  string constraint = 2;                 // "latency", "energy", "recall"
+  float target = 3;                      // Target value for constraint
+  int32 sample_size = 4;                 // Benchmark sample size (default 100)
+}
+
+message OptimizationRecommendation {
+  string parameter = 1;                  // "nprobe", "compression", "gpu_threshold"
+  string current_value = 2;
+  string recommended_value = 3;
+  string rationale = 4;
+  EstimatedImpact estimated_impact = 5;
+  float confidence_score = 6;            // 0-1 confidence in recommendation
+}
+
+message EstimatedImpact {
+  float recall_delta = 1;                // Expected change in recall@10
+  float energy_delta_uj = 2;             // Expected energy change
+  float qps_delta = 3;                   // Expected QPS change
+  float latency_delta_ms = 4;            // Expected latency change
+}
+
+message OptimizeRetrievalResponse {
+  StoreMetrics current_performance = 1;
+  repeated OptimizationRecommendation recommendations = 2;
+  EstimatedImpact aggregate_impact = 3;
+  string strategy = 4;                   // "aggressive", "conservative", "balanced"
+  string analysis_date = 5;
+}
+
+// ============================================================================
+// Tool 8: Validate Context Quality (Hybrid)
+// ============================================================================
+
+message ValidateContextRequest {
+  string instance_addr = 1;
+  repeated string sample_queries = 2;    // Test queries (5-10 recommended)
+  repeated string gold_standard_docs = 3; // Expected top results
+  bool include_detailed_analysis = 4;
+}
+
+message QueryQualityMetrics {
+  float recall_at_1 = 1;
+  float recall_at_5 = 2;
+  float recall_at_10 = 3;
+  float ndcg_at_10 = 4;                  // Normalized Discounted Cumulative Gain
+  float mrr = 5;                         // Mean Reciprocal Rank
+  float map = 6;                         // Mean Average Precision
+  int32 missing_gold_documents = 7;
+  int32 duplicate_documents_found = 8;
+  float avg_position_of_gold = 9;        // Average position of gold docs
+}
+
+message QualityIssue {
+  string issue_type = 1;                 // "low_recall", "duplicates", "stale", "skew"
+  int32 severity = 2;                    // 1-5 (5 = critical)
+  string description = 3;
+  repeated string affected_queries = 4;
+  string recommendation = 5;
+}
+
+message ValidateContextResponse {
+  QueryQualityMetrics metrics = 1;
+  float overall_quality_score = 2;       // 0-1, 0.7+ is good
+  repeated QualityIssue issues = 3;
+  string index_freshness = 4;            // "X days old"
+  string recommendation = 5;             // "ready", "needs_refresh", "needs_rebuild"
+  string analysis_date = 6;
+}

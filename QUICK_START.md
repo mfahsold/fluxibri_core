@@ -170,7 +170,8 @@ MICRO_MODEL_PATH=${MODEL_CACHE}/qwen/qwen2.5-0.5b-instruct-q4_k_m-gguf.gguf
 BIG_MODEL_PATH=${MODEL_CACHE}/llama/Llama-3.1-8B-Instruct-Q4_K_M.gguf
 
 # Inference engine
-FLUXIBRI_BACKEND=llama.cpp  (CPU/Vulkan-GPU optimized)
+FLUXIBRI_BACKEND=localai  (Open source REST backend)
+OLLAMA_ENDPOINT=http://localhost:11434
 
 # Timeouts (event-based, adapts to query complexity)
 INACTIVITY_TIMEOUT_SIMPLE_SEC=210
@@ -184,7 +185,9 @@ ABSOLUTE_TIMEOUT_SIMPLE_SEC=300
 echo 'SMALL_MODEL_PATH=/path/to/my/model.gguf' >> .env.local
 
 # Example: Use GPU (if available)
-echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
+echo 'FLUXIBRI_BACKEND=localai' >> .env.local
+# Route heavy jobs to Ollama
+echo 'FLUXIBRI_BACKEND=ollama' >> .env.local
 
 # Example: Different timeout for slow hardware
 echo 'ABSOLUTE_TIMEOUT_SIMPLE_SEC=600' >> .env.local

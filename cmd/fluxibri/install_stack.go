@@ -315,9 +315,9 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 
 	// Set defaults for optional variables before validation
-	// FLUXIBRI_BACKEND defaults to llama.cpp (native CGO, fastest)
+	// FLUXIBRI_BACKEND defaults to LocalAI (OpenAI-compatible REST backend)
 	if runtimeEnv["FLUXIBRI_BACKEND"] == "" {
-		runtimeEnv["FLUXIBRI_BACKEND"] = "llama.cpp"
+		runtimeEnv["FLUXIBRI_BACKEND"] = "localai"
 	}
 
 	// TAG: Auto-derive from git commit hash for Docker image tagging
@@ -559,7 +559,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["TAG"] = "local"
 	}
 	if runtimeEnv["FLUXIBRI_BACKEND"] == "" {
-		runtimeEnv["FLUXIBRI_BACKEND"] = "llama.cpp"
+		runtimeEnv["FLUXIBRI_BACKEND"] = "localai"
 	}
 
 	// DRY PRINCIPLE: Use shared envcompose package (single source of truth)

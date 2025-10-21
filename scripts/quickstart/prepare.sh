@@ -183,9 +183,9 @@ fi
 
 touch .env.local
 
-# Ensure llama backend default is recorded for downstream services.
+# Ensure LocalAI backend default is recorded for downstream services.
 if ! grep -q '^FLUXIBRI_BACKEND=' .env.local; then
-  echo 'FLUXIBRI_BACKEND=llama.cpp' >> .env.local
+  echo 'FLUXIBRI_BACKEND=localai' >> .env.local
 fi
 
 # Helper function to write/update env vars in .env.local
@@ -300,7 +300,7 @@ ensure_docker_registry() {
 ensure_env_compose() {
   local registry="${REGISTRY:-localhost:5000}"
   local tag="${TAG:-local}"
-  local backend="${FLUXIBRI_BACKEND:-llama.cpp}"
+  local backend="${FLUXIBRI_BACKEND:-localai}"
   local warp_endpoint="${WARP_EMBED_ENDPOINT:-}"
   
   # Use the shared DRY helper: envcompose-helper (wraps pkg/envcompose)

@@ -18,8 +18,9 @@ See the [Quickstart section](../../README.md#quickstart) for when these variable
 ### Backend selection and CPU tuning
 
 - `FLUXIBRI_BACKEND`: selects the inference backend for workers. Common values:
-  - `vllm` (default) – GPU-first backend with automatic batch sizing and streaming via the OpenAI-compatible server.
+  - `localai` (default) – OpenAI-compatible REST backend served by the LocalAI container (`LOCALAI_ENDPOINT`).
   - `llama.cpp` – CPU/Vulkan fallback for constrained nodes or embedding-only deployments.
+  - `vllm` – GPU-first backend with automatic batch sizing and streaming via the OpenAI-compatible server.
   - `onnx` – worker_pico CPU inference path used for latent refinement and energy-aware guardrails.
   - `bitnet` – CPU-first BitNet draft (requires building Go programs with `-tags=bitnet`).
 - `VLLM_ENDPOINT`: base URL of the vLLM OpenAI-compatible server (default `http://localhost:8000`).
@@ -450,7 +451,7 @@ generate self-signed certs. Integration tests rely on the resulting files.
 | `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                        |
 | `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                            |
 | `JOB_QUEUE_VOICE`           | Redis stream for the voice worker queue (default `jobs.voice`)                        |
-| `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
+| `FLUXIBRI_BACKEND`          | Backend used by the workers (`localai`, `llama.cpp`, `onnx`, `vllm`, `tensorrt`, `llama-server`, `bitnet`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
 | `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`). Quickstart/`fluxibri up` launch the local stub automatically when unset unless a gRPC embed address is provided. |
@@ -536,10 +537,10 @@ nested `cpu_and_mobile/...` location automatically, so Quickstart,
 tweaks. The helper links the `.onnx.data` companion automatically when the
 variable contains a filename, even if the `.onnx` file already exists.
 
-Fluxibri uses the `llama.cpp` backend by default. Set `FLUXIBRI_BACKEND=onnx` when you want to experiment with ONNX or point the workers to a remote GPU server.
+Fluxibri uses the `localai` backend by default so workers talk to the LocalAI container via its OpenAI-compatible REST API. Set `FLUXIBRI_BACKEND=llama.cpp` to switch back to the in-process CGO backend, or `FLUXIBRI_BACKEND=onnx` when you want to experiment with ONNX or point the workers to a remote GPU server.
 
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
-Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` to stick with the C library.
+Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` to stick with the CGO library.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp ./fluxibri up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.

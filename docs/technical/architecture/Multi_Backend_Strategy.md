@@ -1,7 +1,7 @@
 ---
 title: "Multi-Backend Inference Strategy"
-summary: Flexible, energy-aware orchestration across llama.cpp, vLLM, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp
-updated: 2025-10-14
+summary: Flexible, energy-aware orchestration across LocalAI, Ollama, llama.cpp, vLLM, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp
+updated: 2025-10-21
 ---
 
 # Multi-Backend Inference Strategy for Fluxibri
@@ -11,6 +11,15 @@ updated: 2025-10-14
 This document defines Fluxibri's strategy for integrating multiple inference backends to optimize latency, throughput, energy consumption, and hardware utilization. No single backend is optimal for all scenarios—research shows that vLLM, TensorRT-LLM, DeepSpeed, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp each excel in different workloads.
 
 **Key Principle**: The orchestrator selects the optimal backend dynamically based on query complexity, hardware availability, energy budget, and task requirements (structured output, voice latency, air-gap constraints).
+
+## Phase 1 Update (October 2025): LocalAI and Ollama Adapters
+
+- LocalAI and Ollama join the supported backend roster as part of the sustainability pivot described in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
+- LocalAI now ships as the default backend (`FLUXIBRI_BACKEND=localai`) for base deployments, with Ollama available via explicit overrides. The legacy llama.cpp adapters are deprecated and removed from the active registry.
+- Both adapters reuse the shared capability descriptor format so the backend selector can compare latency, energy cost, and feature flags without bespoke logic.
+- Energy-aware routing now considers Victron-derived GREEN/NEUTRAL/BROWN modes; LocalAI can run in CPU-only environments while Ollama provides macOS-friendly developer operations.
+- Backend registry examples are updated to include `localai_cpu`, `localai_gpu_vulkan`, and `ollama_macos` entries, each with explicit energy-per-token metrics that inform scheduling decisions.
+- Integration tests spin up real containers via Docker Compose profiles (`localai`, `ollama`) and validate streaming compatibility, respecting the table-driven testing mandate in `.clinerules`.
 
 ## Research Foundation
 

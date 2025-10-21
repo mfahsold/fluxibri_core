@@ -458,11 +458,182 @@ func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
 	return &copyMetrics
 }
 
+// --- LocalAI REST-Client ---
+type localAIService struct {
+	endpoint    string
+	apiKey      string
+	model       string
+	lastMetrics *TokenMetrics
+}
+
+// NewLocalAI returns a Service backed by a LocalAI REST endpoint.
+func NewLocalAI(url, model, apiKey string) (Service, error) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		url = "http://localhost:8080"
+	}
+	model = strings.TrimSpace(model)
+	if model == "" {
+		return nil, fmt.Errorf("localai: model not configured; set LOCALAI_MODEL or LOCALAI_STARTUP_MODEL")
+	}
+	return &localAIService{
+		endpoint: strings.TrimRight(url, "/"),
+		apiKey:   strings.TrimSpace(apiKey),
+		model:    model,
+	}, nil
+}
+
+func (s *localAIService) Generate(ctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
+	payload := map[string]any{
+		"model":  s.model,
+		"prompt": prompt,
+		"stream": true,
+	}
+	if opts.MaxTokens > 0 {
+		payload["max_tokens"] = opts.MaxTokens
+	}
+	if opts.Temperature > 0 {
+		payload["temperature"] = opts.Temperature
+	}
+	if len(opts.StopSequences) == 1 {
+		payload["stop"] = opts.StopSequences[0]
+	} else if len(opts.StopSequences) > 1 {
+		payload["stop"] = opts.StopSequences
+	}
+
+	data, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if s.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("localai: %s", strings.TrimSpace(string(body)))
+	}
+
+	reader := bufio.NewReader(resp.Body)
+	s.lastMetrics = nil
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			return err
+		}
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			if payload == "[DONE]" {
+				break
+			}
+			continue
+		}
+		var chunk struct {
+			Choices []struct {
+				Text  string `json:"text"`
+				Delta struct {
+					Content string `json:"content"`
+				} `json:"delta"`
+			} `json:"choices"`
+		}
+		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+			continue
+		}
+		for _, choice := range chunk.Choices {
+			token := choice.Text
+			if token == "" {
+				token = choice.Delta.Content
+			}
+			if token == "" {
+				continue
+			}
+			if !cb(token) {
+				return nil
+			}
+		}
+	}
+
+	return nil
+}
+
+func (s *localAIService) Embed(input string) ([]float64, error) {
+	payload := map[string]any{
+		"input": input,
+	}
+	if s.model != "" {
+		payload["model"] = s.model
+	}
+
+	data, _ := json.Marshal(payload)
+	req, err := http.NewRequest(http.MethodPost, s.endpoint+"/v1/embeddings", bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if s.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("localai: %s", strings.TrimSpace(string(body)))
+	}
+
+	var out struct {
+		Data []struct {
+			Embedding []float64 `json:"embedding"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if len(out.Data) == 0 {
+		return nil, fmt.Errorf("localai: missing embedding data")
+	}
+	return out.Data[0].Embedding, nil
+}
+
+func (s *localAIService) Close() error { return nil }
+
+func (s *localAIService) GetLastMetrics() *TokenMetrics {
+	if s.lastMetrics == nil {
+		return nil
+	}
+	copyMetrics := *s.lastMetrics
+	return &copyMetrics
+}
+
 // NewFromEnv selects the backend based on environment variables and returns an appropriate Service implementation.
 //
 // This function automatically detects the available LLM backend based on the FLUXIBRI_BACKEND
 // environment variable and configures it with the provided model path. It supports multiple
-// backend types including llama.cpp, ONNX, vLLM, and llama-server with automatic fallback.
+// backend types including LocalAI, llama.cpp, ONNX, vLLM, and llama-server with automatic fallback.
 //
 // Parameters:
 //   - modelPath: Path to the model file or directory (can be empty for HTTP backends)
@@ -472,7 +643,9 @@ func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
 //   - error: Any error that occurred during backend initialization
 //
 // Supported backends:
-//   - llama.cpp: Native CGO integration (default)
+//   - localai: LocalAI REST API (OpenAI compatible, default)
+//   - ollama: Ollama REST API (streaming inference)
+//   - llama.cpp: Native CGO integration (deprecated)
 //   - onnx: ONNX Runtime backend
 //   - vllm: vLLM HTTP API
 //   - llama-server: llama-server REST API
@@ -488,7 +661,7 @@ func (s *llamaServerService) GetLastMetrics() *TokenMetrics {
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(viper.GetString("FLUXIBRI_BACKEND"))
 	if backend == "" {
-		backend = "llama.cpp"
+		backend = "localai"
 	}
 
 	// PHASE 1: Diagnostic logging for backend selection
@@ -499,45 +672,47 @@ func NewFromEnv(modelPath string) (Service, error) {
 	)
 
 	switch backend {
-	case "llama.cpp", "llama":
-		// PHASE 2: Explicit case for llama.cpp with comprehensive error handling
-		if modelPath == "" {
-			modelPath = viper.GetString("SMALL_MODEL_PATH")
+	case "localai":
+		endpoint := viper.GetString("LOCALAI_ENDPOINT")
+		model := viper.GetString("LOCALAI_MODEL")
+		if model == "" {
+			model = viper.GetString("LOCALAI_STARTUP_MODEL")
 		}
-		if modelPath == "" {
-			err := fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
-			logging.Logger.Sugar().Errorw("🔴 CGO_LLAMA_NO_MODEL_PATH",
+		apiKey := viper.GetString("LOCALAI_API_KEY")
+		svc, err := NewLocalAI(endpoint, model, apiKey)
+		if err != nil {
+			logging.Logger.Sugar().Errorw("🔴 LOCALAI_INIT_FAILED",
+				"endpoint", endpoint,
+				"model", model,
 				"error", err,
 			)
 			return nil, err
 		}
-
-		// Verify file exists
-		fileInfo, statErr := os.Stat(modelPath)
-		if statErr != nil {
-			logging.Logger.Sugar().Errorw("🔴 MODEL_FILE_NOT_FOUND",
-				"path", modelPath,
-				"error", statErr,
-			)
-			return nil, fmt.Errorf("model file not found: %s: %w", modelPath, statErr)
-		}
-
-		logging.Logger.Sugar().Infow("✅ INITIALIZING_CGO_LLAMA",
-			"model_path", modelPath,
-			"file_size_mb", fileInfo.Size()/1024/1024,
+		logging.Logger.Sugar().Infow("✅ LOCALAI_INITIALIZED",
+			"endpoint", endpoint,
+			"model", model,
 		)
+		return svc, nil
 
-		svc, err := NewLLama(modelPath)
-		if err != nil {
-			logging.Logger.Sugar().Errorw("🔴 CGO_LLAMA_INIT_FAILED",
-				"model_path", modelPath,
-				"error", err,
-			)
-			return nil, fmt.Errorf("failed to initialize CGO llama: %w", err)
+	case "llama.cpp", "llama":
+		err := fmt.Errorf("llama.cpp backend is deprecated; set FLUXIBRI_BACKEND=localai or ollama")
+		logging.Logger.Sugar().Errorw("🔴 LLAMA_CPP_BACKEND_DISABLED", "error", err)
+		return nil, err
+
+	case "ollama":
+		endpoint := viper.GetString("OLLAMA_ENDPOINT")
+		apiKey := viper.GetString("OLLAMA_API_KEY")
+		model := viper.GetString("OLLAMA_MODEL")
+		if model == "" {
+			model = viper.GetString("LOCALAI_MODEL")
 		}
-
-		logging.Logger.Sugar().Infow("✅ CGO_LLAMA_INITIALIZED",
-			"model_path", modelPath,
+		if model == "" {
+			model = viper.GetString("LOCALAI_STARTUP_MODEL")
+		}
+		svc := NewOllama(endpoint, apiKey, model)
+		logging.Logger.Sugar().Infow("✅ OLLAMA_INITIALIZED",
+			"endpoint", endpoint,
+			"model", model,
 		)
 		return svc, nil
 
@@ -604,7 +779,7 @@ func NewFromEnv(modelPath string) (Service, error) {
 		// Unrecognized backend - fall back to CGO llama.cpp
 		logging.Logger.Sugar().Warnw("⚠️ UNRECOGNIZED_BACKEND_DEFAULTING_TO_LLAMA",
 			"backend", backend,
-			"recognized_backends", []string{"llama.cpp", "llama", "bitnet", "onnx", "vllm", "tensorrt", "llama-server"},
+			"recognized_backends", []string{"localai", "llama.cpp", "llama", "bitnet", "onnx", "vllm", "tensorrt", "llama-server"},
 		)
 		if modelPath == "" {
 			modelPath = viper.GetString("SMALL_MODEL_PATH")

@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document (2025-2026)"
 summary: "Minimal Lovable Product vision with validated performance, test-time compute scaling, multi-backend orchestration, and cooperative edge AI"
-updated: 2025-10-18
+updated: 2025-10-21
 ---
 
 # Fluxibri – Product Requirements Document (PRD)
@@ -39,12 +39,18 @@ Research foundation (HotCarbon 2024): No single engine dominates across all work
 - **57-60% warm cache speedup**: 22.7s (cold) → 9s (warm) with llama.cpp KV cache
 
 Supported backends:
+- **LocalAI** (Phase 1, CPU-first container runtime with Vulkan/CUDA optional acceleration)
+- **Ollama** (Phase 1, macOS developer experience and quick prototyping)
 - **llama.cpp** (baseline, CPU/Vulkan/OpenCL/CUDA)
 - **vLLM** (Phase 2, FlashInfer: 29-69% latency reduction)
 - **SGLang** (Phase 3, RadixAttention: 6.4× throughput)
 - **PowerInfer** (Phase 4, hybrid CPU-GPU: 11.69× speedup)
 - **Tokasaurus** (Phase 4, prefix sharing: 2-3× throughput)
 - **Bitnet.cpp** (Phase 4+, 1-bit ternary: 6.25× speedup, ultra-low-power)
+
+LocalAI is the default runtime for the base Fluxibri deployment, while Ollama and llama.cpp remain readily available for specialized workloads and offline scenarios.
+
+Phase 1 (Q4 2025) adds LocalAI and Ollama adapters alongside a Victron-powered energy ingest service, enabling the orchestrator to bias routing toward renewables while supporting developers who prefer open source inference stacks.
 
 #### 3. Federated Cooperative AI
 Drawing from agentic multi-system research ([Helmsman arXiv:2510.14512](https://arxiv.org/abs/2510.14512)), the long-term vision is a **cooperative network of solar-powered nodes** that share:
@@ -67,11 +73,13 @@ Inspired by recent distributed systems research ([arXiv:2510.14151 - Privacy-Pre
 ### Current Status (October 2025)
 
 **Production validation complete**:
+- 🚧 **Scheduler & Integration Iteration**: Planning completed for LocalAI/Ollama energy-aware routing and containerized end-to-end tests (see docs/technical/plans/Ollama_Energy_Testing_Iteration.md). Implementation scheduled next.
 - ✅ **Worker Cascade MVP**: 92% improvement validated (9.4s avg latency)
 - ✅ **Latent Steering Phase 1**: Foundation deployed (158 papers, llama.cpp integration)
 - ✅ **Multi-Backend Architecture**: Designed and tested (85% unit test pass rate)
 - ✅ **Status Streaming**: Redis PubSub operational (tier selection visibility)
 - ✅ **Warm Cache**: 57-60% speedup validated (LLAMA_CACHE_PROMPT=1)
+- 🚧 **Phase 1 Energy-Aware Backend Expansion**: LocalAI/Ollama adapters, Victron energy ingest, and OpenUI dashboards scoped in `docs/technical/concepts/Energy_Aware_Inference_Concept.md` with implementation blueprint in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
 
 The system is **real, running, and improving daily**. The question is no longer "Can it work?" but "What delights users most?"
 
@@ -129,6 +137,7 @@ Users must **love** (not just tolerate) these core experiences:
 - Worker Cascade with 92% improvement (✅ validated)
 - Warp-Core retrieval with fail-safe chain (Warp → Memvid → RediSearch)
 - Energy mode switching (Eco/Balanced/Performance) with <2s latency
+- LocalAI and Ollama adapters wired into the backend selector with renewable-aware routing
 - Status streaming HUD with full pipeline visibility
 - CLI/TUI with offline-first design
 - Warm cache speedup (llama.cpp KV cache)

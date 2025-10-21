@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Warp-Core Analysis MCP Service Configuration
+# Include this in docker-compose stack:
+#   docker-compose -f docker-compose.yml -f deploy/compose.warp-analysis.yml up
+
+version: '3.8'
+
+services:
+  warp-analysis-mcp:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.warp-analysis
+    container_name: fluxibri-warp-analysis-mcp
+
+    # Service discovery
+    networks:
+      - fluxibri
+
+    # Port exposure
+    ports:
+      - "9095:9095"  # gRPC server
+      - "9096:9096"  # Metrics/health
+
+    # Volumes
+    volumes:
+      # Read-only access to codebase for live analysis
+      - .:/app/repo:ro
+      - ./deploy/competitor-data.json:/app/competitor-data.json:ro
+
+    # Environment configuration
+    environment:
+      # Application settings
+      - LOG_LEVEL=info
+      - WARP_ANALYSIS_GRPC_PORT=9095
+      - WARP_ANALYSIS_METRICS_PORT=9096
+
+      # Telemetry integration
+      - PROMETHEUS_URL=http://prometheus:9090
+      - WARP_METRICS_ENABLED=true
+
+      # Optional: LocalAI/Ollama integration
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - LOCALAI_BASE_URL=http://localai:8080
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "grpcurl", "-plaintext", "localhost:9095", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Dependencies
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+
+    # Restart policy
+    restart: unless-stopped
+
+  # Optional: gRPC client for testing (can remove in production)
+  warp-analysis-client:
+    image: golang:1.25-alpine
+    container_name: fluxibri-warp-analysis-client
+
+    networks:
+      - fluxibri
+
+    volumes:
+      - .:/app:ro
+
+    working_dir: /app
+
+    command: >
+      sh -c "
+        apk add --no-cache grpcurl &&
+        echo 'Warp-Core Analysis MCP Client - waiting for service...' &&
+        sleep 5 &&
+        echo 'Services available:' &&
+        grpcurl -plaintext localhost:9095 list
+      "
+
+    depends_on:
+      warp-analysis-mcp:
+        condition: service_healthy
+
+    profiles: ["dev"]  # Only run with --profile dev
+
+networks:
+  fluxibri:
+    driver: bridge
+    external: true

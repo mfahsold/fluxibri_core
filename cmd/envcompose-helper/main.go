@@ -16,7 +16,7 @@ func main() {
 	// Parse command-line flags for docker-compose interpolation variables
 	registry := flag.String("registry", "localhost:5000", "Docker registry (e.g., localhost:5000, ghcr.io)")
 	tag := flag.String("tag", "local", "Docker image tag (e.g., latest, v1.0.0, git-hash)")
-	backend := flag.String("backend", "llama.cpp", "LLM backend (llama.cpp, vllm, sglang)")
+	backend := flag.String("backend", "localai", "LLM backend (localai, llama.cpp, vllm, sglang)")
 	warpEndpoint := flag.String("warp-endpoint", "", "Warp-Core embedding endpoint (optional)")
 	help := flag.Bool("help", false, "Show help message")
 
@@ -36,7 +36,7 @@ Options:
   -tag string
         Docker image tag (default "local")
   -backend string
-        LLM backend (default "llama.cpp")
+        LLM backend (default "localai")
   -warp-endpoint string
         Warp-Core embedding endpoint (optional)
   -help

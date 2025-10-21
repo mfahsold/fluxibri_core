@@ -63,7 +63,7 @@ func newCfgModel() cfgModel {
 		mk("FLUXIBRI_ROLE", "Role", "single"),
 		mk("FLUXIBRI_CONTROLLER", "Controller host (workers)", "100.64.0.10"),
 		mk("MODEL_CACHE", "Model cache directory", "$HOME/fluxibri-models"),
-		mk("FLUXIBRI_BACKEND", "LLM backend", "llama.cpp"),
+		mk("FLUXIBRI_BACKEND", "LLM backend", "localai"),
 		mk("LLAMA_SERVER_HOST_PORT", "LLaMA server host port", "8081"),
 		mk("VOICE_SIGNAL_ADDR", "Voice signaling addr (WebRTC)", ":59053"),
 		mk("API_PORT", "API server port", "8100"),
