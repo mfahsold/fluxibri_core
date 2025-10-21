@@ -45,14 +45,15 @@ variable "EMBED_GRPC_ADDR" {
 group "default" {
   targets = [
     "base",
-    "llama-build",
+    # ARCHIVED (October 2025): CGO workers replaced by HTTP backends (LocalAI/Ollama)
+    # "llama-build",     # Only needed for CGO worker builds (not HTTP-only mode)
+    # "worker_small",    # Archived: See scripts/archive/deprecated_2025_10_21/cgo_workers/
+    # "worker_micro",    # Archived: TinyLlama via Ollama
+    # "worker_big",      # Archived: Mistral 7B via LocalAI
     "orchestrator",
     "api_server",
     "retriever",
     "latentreasoner",
-    "worker_small",
-    "worker_micro",
-    "worker_big",
     "embed_server",
     "context_builder",
     "energy_manager"

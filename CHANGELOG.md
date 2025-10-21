@@ -8,6 +8,19 @@ updated: 2025-10-21
 
 ## [Unreleased]
 
+### ARCHIVED
+
+- **Docker Image Builds for CGO Workers (2025-10-21)**: Complete DRY refactor - eliminated redundant llama.cpp compilation in Docker images
+  - **Archived Components**:
+    - `infra/docker/llama_build/Dockerfile` - llama.cpp compilation Docker stage (3-5 min build time)
+    - `infra/docker/worker-base.dockerfile` - Shared worker image base (CGO bindings)
+    - `infra/docker/go/worker_{small,big}.Dockerfile` - Individual worker images
+    - `docker-bake.hcl` targets: `llama-build`, `worker_small`, `worker_micro`, `worker_big`
+  - **Build Impact**: 9-15 minutes saved per build (zero llama.cpp compilation in HTTP-only mode)
+  - **DRY Principle**: Fixed - llama.cpp compiled ZERO times when `FLUXIBRI_BACKEND!=llama.cpp`
+  - **Restoration Plan**: Restore from `scripts/archive/.../infra/docker/`, uncomment docker-bake.hcl targets, set `FLUXIBRI_BACKEND=llama.cpp`
+  - **Related Changes**: Follows CGO worker archival (commit a22a1054), completes DRY refactor
+
 ### Added
 
 - **LocalAI/Ollama Backend Integration (2025-10-21)**: Complete integration of LocalAI and Ollama backends with intelligent routing
