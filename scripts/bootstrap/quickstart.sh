@@ -99,12 +99,21 @@ qs_dir="$bootstrap_dir/../quickstart"
 source "$qs_dir/common.sh"
 
 # Auto-build llama.cpp if missing (used by multiple functions)
+# ARCHIVED (October 2025): Only triggered for llama.cpp backend (CGO workers)
+# HTTP-only mode (localai/ollama) skips this entirely for faster startup
 auto_build_llama_if_needed() {
+  # In HTTP-only mode, llama.cpp artifacts are NOT needed
+  local backend="${FLUXIBRI_BACKEND:-localai}"
+  if [[ "$backend" != "llama.cpp" ]]; then
+    flux_log_debug "HTTP-only backend ($backend) - skipping llama.cpp build"
+    return 0
+  fi
+  
   if qs_llama_artifacts_ready; then
     return 0  # Already ready
   fi
   
-  flux_log_info "🔧 Auto-building missing llama.cpp libraries..."
+  flux_log_info "🔧 CGO llama.cpp backend enabled - auto-building missing libraries..."
   if ! "$qs_dir/../bootstrap/setup_llama_cpp.sh" --force; then
     flux_log_error "Failed to auto-build llama.cpp libraries"
     return 1
