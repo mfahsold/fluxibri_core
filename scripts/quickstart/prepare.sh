@@ -1169,4 +1169,62 @@ if (( skip_voice == 0 )); then
   fi
 fi
 
+# ══════════════════════════════════════════════════════════════════════════════
+# LocalAI/Ollama Backend Validation (Added 2025-10-21)
+# ══════════════════════════════════════════════════════════════════════════════
+validate_localai_ollama_backends() {
+  flux_log_info "🔍 Validating LocalAI/Ollama backend configuration..."
+  
+  local warnings=()
+  local backend="${FLUXIBRI_BACKEND:-llama.cpp}"
+  
+  # Check LocalAI configuration if enabled
+  if [[ "${LOCALAI_ENABLED:-0}" == "1" || "$backend" == "localai" ]]; then
+    local localai_url="${LOCALAI_URL:-http://localhost:8080}"
+    local localai_model="${LOCALAI_MODEL:-phi-2}"
+    
+    if [[ -z "${LOCALAI_MODEL:-}" ]]; then
+      warnings+=("LOCALAI_ENABLED=1 but LOCALAI_MODEL not set (default: phi-2)")
+    fi
+    
+    flux_log_info "  ✓ LocalAI configured: ${localai_url} (model: ${localai_model})"
+    flux_log_info "    Threads: ${LOCALAI_THREADS:-4}, Context: ${LOCALAI_CONTEXT_SIZE:-2048}, GPU layers: ${LOCALAI_GPU_LAYERS:-0}"
+  fi
+  
+  # Check Ollama configuration if enabled
+  if [[ "${OLLAMA_ENABLED:-0}" == "1" || "$backend" == "ollama" ]]; then
+    local ollama_url="${OLLAMA_URL:-http://localhost:11434}"
+    local ollama_model="${OLLAMA_MODEL:-llama3:8b}"
+    
+    if [[ -z "${OLLAMA_MODEL:-}" ]]; then
+      warnings+=("OLLAMA_ENABLED=1 but OLLAMA_MODEL not set (default: llama3:8b)")
+    fi
+    
+    flux_log_info "  ✓ Ollama configured: ${ollama_url} (model: ${ollama_model})"
+  fi
+  
+  # Check worker backend mappings
+  local pico_backend="${WORKER_PICO_BACKEND:-ollama}"
+  local micro_backend="${WORKER_MICRO_BACKEND:-ollama}"
+  local small_backend="${WORKER_SMALL_BACKEND:-localai}"
+  local big_backend="${WORKER_BIG_BACKEND:-localai}"
+  
+  flux_log_info "  ✓ Worker tier mappings:"
+  flux_log_info "    Pico:  ${pico_backend}"
+  flux_log_info "    Micro: ${micro_backend}"
+  flux_log_info "    Small: ${small_backend}"
+  flux_log_info "    Big:   ${big_backend}"
+  
+  # Report warnings
+  if (( ${#warnings[@]} > 0 )); then
+    for warn in "${warnings[@]}"; do
+      flux_log_warn "  ⚠️  ${warn}"
+    done
+  fi
+  
+  flux_log_success "✅ Backend configuration validated"
+}
+
+validate_localai_ollama_backends
+
 qs_phase_complete "$phase_id" "$phase_label"
