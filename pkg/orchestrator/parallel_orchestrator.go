@@ -168,12 +168,19 @@ func (s *Server) executeParallelOrchestration(ctx context.Context, query string,
 	// Analyze query to determine sub-tasks
 	isComplex, complexityReason, subQuestions := s.analyzeQueryComplexity(query)
 
+	// *** INJECTION POINT #1: TIER SELECTION ***
+	// Determine optimal worker tier based on query complexity
+	selectedTier := s.selectWorkerTier(query, isComplex)
+	ctx = context.WithValue(ctx, contextKeySelectedTier, selectedTier)
+	// *** END INJECTION POINT #1 ***
+
 	logging.Logger.Sugar().Infow("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	logging.Logger.Sugar().Infow("⚡ PARALLEL ORCHESTRATION ACTIVATED",
 		"is_complex", isComplex,
 		"complexity_reason", complexityReason,
 		"sub_questions_count", len(subQuestions),
 		"sub_questions", subQuestions,
+		"selected_tier", selectedTier,
 	)
 
 	if !isComplex {

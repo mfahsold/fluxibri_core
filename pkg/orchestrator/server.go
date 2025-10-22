@@ -111,6 +111,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/prometheus/client_golang/prometheus"
 	redislib "github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -160,6 +161,8 @@ const (
 	errMsgEnqueueJob   = "failed to enqueue job"
 	errMsgAwaitJob     = "failed to await job result"
 	errMsgUnmarshalJob = "failed to unmarshal job result"
+	// PHASE 1: Context key for passing selected tier through execution pipeline
+	contextKeySelectedTier = "selected_tier"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -644,6 +647,74 @@ func (s *Server) Close() {
 			logging.Logger.Sugar().Warnf("failed to close latent reasoner connection: %v", err)
 		}
 	}
+}
+
+// INJECTION POINT #1: selectWorkerTier - Tier Selection Logic
+// Phase 1 Implementation (2025-10-22)
+// This function implements intelligent query complexity analysis to route queries
+// to the most appropriate worker tier (micro/small/big) based on:
+// - Query length (characters)
+// - Word count
+// - Complexity flag from parallel orchestrator
+//
+// Tier assignment strategy:
+//   - Micro (score < 0.3): Simple queries → Ollama Pico (4-5s latency) - lightweight, fast
+//   - Small (0.3 ≤ score < 0.6): Medium queries → LocalAI Small (8-10s latency) - balanced
+//   - Big (score ≥ 0.6): Complex queries → LocalAI Big (15-20s latency) - high quality
+func (s *Server) selectWorkerTier(query string, isComplex bool) string {
+	// Measure query characteristics
+	queryLength := len(query)
+	wordCount := len(strings.Fields(query))
+
+	// Calculate complexity score (0.0-1.0)
+	score := 0.0
+
+	// Factor 1: Query length (max contribution: 0.3)
+	// Rationale: Longer queries typically need more reasoning tokens
+	if queryLength > 500 {
+		score += 0.3
+	} else if queryLength > 200 {
+		score += 0.15
+	}
+
+	// Factor 2: Word count (max contribution: 0.3)
+	// Rationale: More words often indicate more complex reasoning needed
+	if wordCount > 30 {
+		score += 0.3
+	} else if wordCount > 15 {
+		score += 0.15
+	}
+
+	// Factor 3: Explicit complexity flag from analyzer (max contribution: 0.4)
+	// Rationale: The parallel orchestrator's analyzeQueryComplexity() already
+	// determined if this is a complex decomposable query
+	if isComplex {
+		score += 0.4
+	}
+
+	// Determine tier based on complexity score
+	var tier string
+	if score < 0.3 {
+		tier = "micro"
+	} else if score < 0.6 {
+		tier = "small"
+	} else {
+		tier = "big"
+	}
+
+	// Record metrics and logging
+	tierSelectionCounter.WithLabelValues(tier).Inc()
+	tierSelectionHistogram.WithLabelValues(tier).Observe(score)
+
+	logging.Logger.Sugar().Debugw("[TIER_SELECTION] Query analyzed",
+		"tier", tier,
+		"complexity_score", score,
+		"query_length", queryLength,
+		"word_count", wordCount,
+		"is_complex", isComplex,
+	)
+
+	return tier
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -2661,4 +2732,37 @@ func (s *Server) heartbeatHttpBackend(
 			cancel()
 		}
 	}
+}
+
+// ============================================================================
+// PHASE 1: TIER SELECTION - PROMETHEUS METRICS
+// ============================================================================
+//
+// Prometheus metrics for tier selection injection point
+// These track the distribution of queries across worker tiers
+var (
+	// tierSelectionCounter tracks how many queries are routed to each tier
+	tierSelectionCounter = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "fluxibri_tier_selections_total",
+			Help: "Total number of tier selections by tier",
+		},
+		[]string{"tier"},
+	)
+
+	// tierSelectionHistogram tracks the distribution of complexity scores per tier
+	tierSelectionHistogram = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "fluxibri_tier_complexity_score",
+			Help:    "Distribution of complexity scores for each tier",
+			Buckets: []float64{0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0},
+		},
+		[]string{"tier"},
+	)
+)
+
+func init() {
+	// Register metrics with Prometheus when orchestrator package is loaded
+	prometheus.MustRegister(tierSelectionCounter)
+	prometheus.MustRegister(tierSelectionHistogram)
 }
