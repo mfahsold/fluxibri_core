@@ -31,6 +31,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	"github.com/redis/go-redis/v9"
+	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -44,6 +45,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 
@@ -286,6 +288,26 @@ func RunE() error {
 	srv, err := orchestratorpkg.NewServer(nrSvc.Registry(), retrCreds)
 	if err != nil {
 		return fmt.Errorf("init server: %w", err)
+	}
+
+	// Initialize hardware monitor if multinode enabled
+	var hwMonitor *monitor.Monitor
+	if viper.GetBool("FLUXIBRI_MULTINODE_ENABLED") {
+		nodeID := viper.GetString("FLUXIBRI_NODE_ID")
+		if nodeID == "" {
+			hostname, _ := os.Hostname()
+			nodeID = hostname
+		}
+
+		// Create a logrus logger for the hardware monitor
+		monitorLogger := logrus.New()
+		monitorLogger.SetLevel(logrus.InfoLevel)
+		hwMonitor = monitor.NewMonitor(nodeID, monitorLogger)
+		if err := hwMonitor.Start(ctx); err != nil {
+			logging.Logger.Sugar().Warnf("Failed to start hardware monitor: %v", err)
+		} else {
+			logging.Logger.Sugar().Infof("Hardware monitor started for node: %s", nodeID)
+		}
 	}
 
 	var (

@@ -10,7 +10,6 @@
 package orchestrator
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -232,19 +231,27 @@ func (c *LocalAIClient) Generate(ctx context.Context, req GenerateRequest) (Gene
 		// Execute request
 		resp, err := c.httpClient.Do(httpReq)
 		if err != nil {
-			lastErr = fmt.Errorf("LocalAIClient.Generate: request failed: %w", err)
-			continue // Retry on network errors
+			// Classify network error for intelligent retry decision
+			lastErr = ClassifyNetworkError(err)
+			if !IsRetryable(lastErr) {
+				// Fatal or cancelled error - stop retrying
+				return GenerateResponse{}, lastErr
+			}
+			continue // Retry on retryable network errors
 		}
 		defer resp.Body.Close()
 
 		// Check HTTP status
 		if resp.StatusCode != http.StatusOK {
 			bodyBytes, _ := io.ReadAll(resp.Body)
-			if resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
-				lastErr = fmt.Errorf("LocalAIClient.Generate: service unavailable (status %d): %s", resp.StatusCode, string(bodyBytes))
-				continue // Retry on 503/429
+			err := fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+			// Classify HTTP error - distinguishes retryable (503, 429) from fatal (4xx)
+			lastErr = ClassifyHTTPError(resp.StatusCode, err)
+			if !IsRetryable(lastErr) {
+				// Fatal error (400, 404, etc.) - stop retrying immediately
+				return GenerateResponse{}, lastErr
 			}
-			return GenerateResponse{}, fmt.Errorf("LocalAIClient.Generate: API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+			continue // Retry on retryable errors (503, 429, 502, 504)
 		}
 
 		// Parse response
@@ -330,55 +337,25 @@ func (c *LocalAIClient) GenerateStream(ctx context.Context, req GenerateRequest,
 	// Execute request with streaming client (no timeout, rely on context)
 	resp, err := c.streamingClient.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("LocalAIClient.GenerateStream: request failed: %w", err)
+		// Classify network error for better error reporting
+		return ClassifyNetworkError(err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("LocalAIClient.GenerateStream: API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		err := fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		// Classify HTTP error (helps caller decide whether to retry)
+		return ClassifyHTTPError(resp.StatusCode, err)
 	}
 
-	// Parse SSE stream
-	scanner := bufio.NewScanner(resp.Body)
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		// SSE format: "data: {...}"
-		if !strings.HasPrefix(line, "data: ") {
-			continue
-		}
-
-		dataStr := strings.TrimPrefix(line, "data: ")
-		if dataStr == "[DONE]" {
-			c.logger.Debug("Stream completed")
-			break
-		}
-
-		// Parse JSON chunk
-		var chunk ChatCompletionStreamResponse
-		if err := json.Unmarshal([]byte(dataStr), &chunk); err != nil {
-			c.logger.Warnw("Failed to parse SSE chunk", "error", err, "data", dataStr)
-			continue
-		}
-
-		// Extract delta content
-		if len(chunk.Choices) > 0 {
-			delta := chunk.Choices[0].Delta.Content
-			if delta != "" {
-				// Invoke callback; if it returns false, stop streaming
-				if !callback(delta) {
-					c.logger.Debug("Callback requested early termination")
-					return nil
-				}
-			}
-		}
+	// Parse SSE stream using unified parser
+	err = ParseSSEStream(ctx, resp.Body, callback)
+	if err != nil {
+		return fmt.Errorf("LocalAIClient.GenerateStream: stream parsing failed: %w", err)
 	}
 
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("LocalAIClient.GenerateStream: stream read error: %w", err)
-	}
-
+	c.logger.Debug("Stream completed")
 	return nil
 }
 
@@ -459,12 +436,15 @@ func (c *LocalAIClient) Health(ctx context.Context) error {
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("LocalAIClient.Health: request failed: %w", err)
+		// Classify network error (connection refused = service down, retryable)
+		return ClassifyNetworkError(err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("LocalAIClient.Health: service unhealthy (status %d)", resp.StatusCode)
+		err := fmt.Errorf("service unhealthy (status %d)", resp.StatusCode)
+		// Classify HTTP error - helps distinguish temporary (503) vs permanent (4xx) issues
+		return ClassifyHTTPError(resp.StatusCode, err)
 	}
 
 	c.logger.Debug("Health check passed")

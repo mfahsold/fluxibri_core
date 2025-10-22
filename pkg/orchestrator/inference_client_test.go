@@ -147,7 +147,7 @@ func TestOllamaClient_Generate(t *testing.T) {
 			},
 			mockStatusCode: http.StatusInternalServerError,
 			wantErr:        true,
-			errMsg:         "unexpected status 500",
+			errMsg:         "500", // ClassifiedError includes status code
 		},
 		{
 			name: "server error 503",
@@ -156,7 +156,7 @@ func TestOllamaClient_Generate(t *testing.T) {
 			},
 			mockStatusCode: http.StatusServiceUnavailable,
 			wantErr:        true,
-			errMsg:         "unexpected status 503",
+			errMsg:         "503", // ClassifiedError includes status code
 		},
 		{
 			name: "incomplete response (done=false)",
@@ -315,13 +315,13 @@ func TestOllamaClient_Health(t *testing.T) {
 			name:           "service unavailable",
 			mockStatusCode: http.StatusServiceUnavailable,
 			wantErr:        true,
-			errMsg:         "unexpected status 503",
+			errMsg:         "503", // ClassifiedError includes status code
 		},
 		{
 			name:           "not found",
 			mockStatusCode: http.StatusNotFound,
 			wantErr:        true,
-			errMsg:         "unexpected status 404",
+			errMsg:         "404", // ClassifiedError includes status code
 		},
 	}
 

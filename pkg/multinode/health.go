@@ -1,5 +1,4 @@
 package multinode
-package multinode
 
 import (
 	"fmt"

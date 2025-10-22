@@ -35,15 +35,20 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	mnmonitor "github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	redisclient "github.com/redis/go-redis/v9"
+	"github.com/sirupsen/logrus"
 )
 
 var listenAndServe = fasthttp.ListenAndServe
+
+// Global hardware monitor instance
+var hwMonitor *mnmonitor.Monitor
 
 func dialGRPC(ctx context.Context, target string, timeout time.Duration, creds credentials.TransportCredentials, extras ...grpc.DialOption) (*grpc.ClientConn, error) {
 	if ctx == nil {
@@ -228,6 +233,23 @@ func RunE() error {
 		log.Printf("metrics listen: %v", err)
 	}
 	defer func() { _ = metrics.Stop(context.Background()) }()
+
+	// Initialize hardware monitor if multinode enabled
+	if viper.GetBool("FLUXIBRI_MULTINODE_ENABLED") {
+		nodeID := viper.GetString("FLUXIBRI_NODE_ID")
+		if nodeID == "" {
+			hostname, _ := os.Hostname()
+			nodeID = hostname
+		}
+		monitorLogger := logrus.New()
+		monitorLogger.SetLevel(logrus.InfoLevel)
+		hwMonitor = mnmonitor.NewMonitor(nodeID, monitorLogger)
+		if err := hwMonitor.Start(context.Background()); err != nil {
+			logging.Logger.Sugar().Warnf("Failed to start hardware monitor: %v", err)
+		} else {
+			logging.Logger.Sugar().Infof("Hardware monitor started for node: %s", nodeID)
+		}
+	}
 
 	handler := logging.FasthttpLoggingMiddleware(func(ctx *fasthttp.RequestCtx) {
 		reqCtx := logging.HTTPContext(ctx)
@@ -706,6 +728,26 @@ func RunE() error {
 				ctx.Response.SetStatusCode(fasthttp.StatusOK)
 			} else {
 				ctx.Response.SetStatusCode(fasthttp.StatusServiceUnavailable)
+			}
+			ctx.Response.Header.SetContentType("application/json")
+			ctx.Response.SetBodyRaw(body)
+
+		case "/api/multinode/hardware":
+			if !ctx.IsGet() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			if hwMonitor == nil {
+				ctx.Response.SetStatusCode(fasthttp.StatusServiceUnavailable)
+				ctx.Response.Header.SetContentType("application/json")
+				ctx.Response.SetBodyString(`{"error":"hardware monitor not enabled"}`)
+				return
+			}
+			status := hwMonitor.GetLatestStatus()
+			body, err := json.Marshal(status)
+			if err != nil {
+				ctx.Error(fmt.Sprintf("marshal hardware status: %v", err), fasthttp.StatusInternalServerError)
+				return
 			}
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)

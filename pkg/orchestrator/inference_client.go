@@ -157,14 +157,17 @@ func (c *OllamaClient) Generate(ctx context.Context, req GenerateRequest) (Gener
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return GenerateResponse{}, fmt.Errorf("generate: http request failed: %w", err)
+		// Classify network error (connection refused, timeout, etc.)
+		return GenerateResponse{}, ClassifyNetworkError(err)
 	}
 	defer resp.Body.Close()
 
 	// Check HTTP status
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return GenerateResponse{}, fmt.Errorf("generate: unexpected status %d: %s", resp.StatusCode, string(body))
+		err := fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+		// Classify HTTP error (4xx, 5xx) for retry logic
+		return GenerateResponse{}, ClassifyHTTPError(resp.StatusCode, err)
 	}
 
 	// Parse response
@@ -198,13 +201,88 @@ func (c *OllamaClient) Generate(ctx context.Context, req GenerateRequest) (Gener
 	}, nil
 }
 
-// GenerateStream implements token-by-token streaming for Ollama (NOT YET IMPLEMENTED).
-// Ollama supports streaming via /api/generate with stream=true, but this requires
-// newline-delimited JSON parsing. For now, this method returns an error.
+// GenerateStream implements token-by-token streaming for Ollama.
+// Ollama supports streaming via /api/generate with stream=true, returning NDJSON.
 //
-// TODO: Implement streaming support by parsing NDJSON stream and calling callback per token.
+// Parameters:
+//   - ctx: Context for cancellation
+//   - req: Generation request
+//   - callback: Called for each token; return false to abort
+//
+// Returns:
+//   - error: Stream errors or network issues
 func (c *OllamaClient) GenerateStream(ctx context.Context, req GenerateRequest, callback func(token string) bool) error {
-	return fmt.Errorf("OllamaClient.GenerateStream: streaming not yet implemented")
+	if req.Prompt == "" {
+		return fmt.Errorf("generate_stream: prompt cannot be empty")
+	}
+
+	// Construct request payload (same as Generate but with stream=true)
+	maxTokens := req.MaxTokens
+	if maxTokens == 0 {
+		maxTokens = 100
+	}
+	temperature := req.Temperature
+	if temperature == 0.0 {
+		temperature = 0.7
+	}
+
+	reqPayload := OllamaGenerateRequest{
+		Model:  c.modelName,
+		Prompt: req.Prompt,
+		Stream: true, // Enable streaming
+		Options: map[string]interface{}{
+			"num_predict": maxTokens,
+			"temperature": temperature,
+			"top_k":       req.TopK,
+			"top_p":       req.TopP,
+			"stop":        req.Stop,
+		},
+	}
+
+	reqBody, err := json.Marshal(reqPayload)
+	if err != nil {
+		return fmt.Errorf("generate_stream: marshal request: %w", err)
+	}
+
+	// Create HTTP request with context
+	url := fmt.Sprintf("%s/api/generate", c.baseURL)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(reqBody))
+	if err != nil {
+		return fmt.Errorf("generate_stream: create request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	// Execute request
+	logging.Logger.Sugar().Debugf("OllamaClient: streaming request to %s (model=%s)", url, c.modelName)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		// Classify network error for retry/circuit breaker logic
+		return ClassifyNetworkError(err)
+	}
+	defer resp.Body.Close()
+
+	// Check HTTP status
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		err := fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+		// Classify HTTP error for retry/circuit breaker logic
+		return ClassifyHTTPError(resp.StatusCode, err)
+	}
+
+	// Parse NDJSON stream (Ollama returns one JSON object per line)
+	err = ParseNDJSONStream(ctx, resp.Body, func(token string) bool {
+		// Ollama returns full response each time, extract just the new token
+		// For now, just pass through (optimization can come later)
+		return callback(token)
+	})
+
+	if err != nil {
+		return fmt.Errorf("generate_stream: stream parsing failed: %w", err)
+	}
+
+	logging.Logger.Sugar().Debug("OllamaClient: streaming complete")
+	return nil
 }
 
 // Embed is not supported by Ollama's API (no dedicated embedding endpoint).
@@ -243,12 +321,15 @@ func (c *OllamaClient) Health(ctx context.Context) error {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("health: request failed: %w", err)
+		// Classify network error (connection refused = service down, retryable)
+		return ClassifyNetworkError(err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("health: unexpected status %d", resp.StatusCode)
+		err := fmt.Errorf("service unhealthy: status %d", resp.StatusCode)
+		// Classify HTTP error (distinguish permanent vs temporary failures)
+		return ClassifyHTTPError(resp.StatusCode, err)
 	}
 
 	return nil
