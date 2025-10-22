@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"strings"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/zap"
 )
@@ -19,7 +20,7 @@ import (
 //   - Query length: 0-0.3 points
 //   - Word count: 0-0.3 points
 //   - Complexity flag: 0-0.4 points
-//   Total: 0.0-1.0
+//     Total: 0.0-1.0
 //
 // Tier mapping:
 //   - score < 0.3  → "micro"  (Ollama Pico, ~4-5s latency)
