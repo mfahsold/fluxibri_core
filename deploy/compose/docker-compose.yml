@@ -36,8 +36,10 @@ x-container-env:
   EMBED_INSECURE: "1"
   # Backend endpoints (added 2025-10-21, LocalAI/Ollama integration)
   LOCALAI_URL: "http://localai:8080"          # LocalAI OpenAI-compatible API
+  LOCALAI_MODEL: "qwen3-0.6b"                 # Model available in LocalAI container
   LOCALAI_ENDPOINT: "http://localai:8080"     # Legacy alias
   OLLAMA_URL: "http://ollama:11434"           # Ollama API
+  OLLAMA_MODEL: "qwen2.5:0.5b"                # Model available in Ollama container
   OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
   # Model paths (containers see /models mount, not /home/matthias)
   MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
