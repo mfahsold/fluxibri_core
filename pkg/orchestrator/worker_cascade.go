@@ -447,38 +447,74 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			"attempt_job_id":      attemptJobID,
 		})
 
-		// Enqueue job
-		_, err := s.enqueueJob(ctx, j, node)
-		enqueueDuration := time.Since(enqueueStart)
-		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_COMPLETE] Job enqueued",
-			"tier", currentTier,
-			"enqueue_duration_ms", enqueueDuration.Milliseconds(),
-			"job_id", j.JobID,
-		)
-		if err != nil {
-			logging.Logger.Sugar().Errorw("cascade enqueue failed",
+		// Route to HTTP backend or gRPC worker based on node name (added 2025-10-22, Phase 2)
+		// HTTP backend nodes are prefixed with "http-" and execute directly via client
+		// gRPC worker nodes are enqueued and executed remotely
+		var cascadeResult *CascadeResult
+		var err error
+
+		if isHttpBackendNode(node) {
+			// Execute directly via HTTP backend client
+			logging.Logger.Sugar().Infow("📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend",
 				"tier", currentTier,
+				"node", node,
+				"backend", backend,
+			)
+			cascadeResult, err = s.executeHttpBackendInference(ctx, j, node, attemptJobID)
+			if err == nil {
+				// Success - return result to user
+				logging.Logger.Sugar().Infow("✅ [HTTP_BACKEND_SUCCESS] HTTP backend inference completed",
+					"tier", currentTier,
+					"node", node,
+					"latency_ms", cascadeResult.GenerationMS,
+					"tokens_generated", cascadeResult.TotalTokens,
+					"tokens_per_sec", cascadeResult.TokensPerSecond,
+				)
+				cascadeResult.Attempts = attempts
+				cascadeResult.TotalLatency = time.Since(startTime)
+				cascadeResult.Escalated = escalated
+				cascadeResult.EscalationReason = escalationReason
+				metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+				return cascadeResult, nil
+			}
+		} else {
+			// Execute via gRPC worker (existing logic)
+			_, err = s.enqueueJob(ctx, j, node)
+		}
+
+		enqueueDuration := time.Since(enqueueStart)
+		if err != nil {
+			logging.Logger.Sugar().Errorw("cascade execution failed",
+				"tier", currentTier,
+				"node", node,
+				"is_http_backend", isHttpBackendNode(node),
 				"attempt", attempts,
 				"error", err,
 			)
 
-			// If enqueue fails and we're not at big tier, escalate
+			// If execution fails and we're not at big tier, escalate
 			if currentTier != "big" {
 				nextTier := s.escalateTier(currentTier)
 				metrics.CascadeEscalationsTotal.WithLabelValues(
 					normalizeTier(currentTier),
 					normalizeTier(nextTier),
-					"enqueue_failed",
+					"execution_failed",
 				).Inc()
-				escalationReason = fmt.Sprintf("enqueue_failed: %v", err)
+				escalationReason = fmt.Sprintf("execution_failed: %v", err)
 				currentTier = nextTier
 				escalated = true
 				continue
 			}
 
 			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return nil, status.Error(codes.Internal, "cascade enqueue failed")
+			return nil, status.Error(codes.Internal, "cascade execution failed")
 		}
+
+		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_COMPLETE] Job enqueued",
+			"tier", currentTier,
+			"enqueue_duration_ms", enqueueDuration.Milliseconds(),
+			"job_id", j.JobID,
+		)
 
 		// Await result with tier-specific timeout
 		// CRITICAL FIX: Use attemptCtx instead of overwriting ctx to prevent cascade context cancellation
@@ -1174,12 +1210,45 @@ func (s *Server) hasActiveWorkerTier(tier string) bool {
 		return false
 	}
 	normalized := strings.ToLower(strings.TrimSpace(tier))
+
+	// Check Registry for gRPC workers (existing logic)
 	entries := s.Registry.ActiveSince(time.Minute)
 	for _, entry := range entries {
 		if strings.ToLower(strings.TrimSpace(entry.Tier)) == normalized {
 			return true
 		}
 	}
+
+	// Check HTTP backends if no gRPC workers found (NEW: added 2025-10-22)
+	// LocalAI is registered as "big" tier
+	// Ollama is registered as "small" and "micro" tiers
+	return s.hasActiveHttpBackend(normalized)
+}
+
+// hasActiveHttpBackend checks if an HTTP backend is available for the given tier.
+// This function bridges HTTP clients (LocalAI, Ollama) to the worker registry
+// by treating them as virtual workers. Enables cascade routing without gRPC workers.
+func (s *Server) hasActiveHttpBackend(tier string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(tier))
+
+	// LocalAI is the "big" tier (most capable)
+	if normalized == "big" && s.localaiClient != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := s.localaiClient.Health(ctx); err == nil {
+			return true
+		}
+	}
+
+	// Ollama handles "small" and "micro" tiers
+	if (normalized == "small" || normalized == "micro") && s.ollamaClient != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := s.ollamaClient.Health(ctx); err == nil {
+			return true
+		}
+	}
+
 	return false
 }
 
@@ -1225,4 +1294,115 @@ func indexOf(s, substr string) int {
 		}
 	}
 	return -1
+}
+
+// isHttpBackendNode checks if a node name refers to an HTTP backend (virtual worker)
+// vs a gRPC worker node. HTTP backends are identified by their naming prefix.
+func isHttpBackendNode(nodeName string) bool {
+	return strings.HasPrefix(strings.ToLower(nodeName), "http-localai-") ||
+		strings.HasPrefix(strings.ToLower(nodeName), "http-ollama-")
+}
+
+// executeHttpBackendInference executes a query directly on an HTTP backend (LocalAI or Ollama)
+// instead of enqueueing to a gRPC worker. Provides direct inference path for faster response.
+//
+// Parameters:
+//   - ctx: Request context for cancellation
+//   - job: Job containing prompt and parameters
+//   - nodeName: Virtual worker name (e.g., "http-localai-big")
+//   - attemptJobID: Job ID for logging
+//
+// Returns:
+//   - *CascadeResult: Response with timing and token metrics
+//   - error: Network or inference errors
+func (s *Server) executeHttpBackendInference(
+	ctx context.Context,
+	job job,
+	nodeName string,
+	attemptJobID string,
+) (*CascadeResult, error) {
+	startTime := time.Now()
+
+	// Select appropriate HTTP client based on node name
+	var client InferenceBackend
+	var backendName string
+
+	if strings.HasPrefix(strings.ToLower(nodeName), "http-localai-") {
+		if s.localaiClient == nil {
+			return nil, fmt.Errorf("executeHttpBackendInference: LocalAI client not initialized")
+		}
+		client = s.localaiClient
+		backendName = "localai"
+	} else if strings.HasPrefix(strings.ToLower(nodeName), "http-ollama-") {
+		if s.ollamaClient == nil {
+			return nil, fmt.Errorf("executeHttpBackendInference: Ollama client not initialized")
+		}
+		client = s.ollamaClient
+		backendName = "ollama"
+	} else {
+		return nil, fmt.Errorf("executeHttpBackendInference: unknown HTTP backend node: %s", nodeName)
+	}
+
+	// Build GenerateRequest from job parameters
+	req := GenerateRequest{
+		Prompt:            job.Prompt,
+		MaxTokens:         job.MaxTokens,
+		Temperature:       job.Temperature,
+		TopK:              job.TopK,
+		TopP:              job.TopP,
+		RepetitionPenalty: job.RepeatPenalty,
+		Stop:              nil, // job struct doesn't have stop sequences
+	}
+
+	logging.Logger.Sugar().Infow("🔄 [HTTP_INFERENCE_START] Starting HTTP backend inference",
+		"job_id", attemptJobID,
+		"backend", backendName,
+		"max_tokens", job.MaxTokens,
+		"temperature", job.Temperature,
+	)
+
+	// Execute inference with context timeout
+	inferenceCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	defer cancel()
+
+	resp, err := client.Generate(inferenceCtx, req)
+	generationDuration := time.Since(startTime)
+
+	if err != nil {
+		logging.Logger.Sugar().Warnw("❌ [HTTP_INFERENCE_FAILED] HTTP backend inference failed",
+			"job_id", attemptJobID,
+			"backend", backendName,
+			"duration_ms", generationDuration.Milliseconds(),
+			"error", err,
+		)
+		return nil, fmt.Errorf("executeHttpBackendInference: %s generate failed: %w", backendName, err)
+	}
+
+	// Parse response to CascadeResult
+	result := &CascadeResult{
+		AnswerText:      resp.Text,
+		Confidence:      0.95, // HTTP backends don't provide confidence - assume high
+		WorkerTier:      job.Role,
+		Escalated:       false,
+		Attempts:        1,
+		TotalTokens:     resp.TokensGenerated,
+		GenerationMS:    float64(generationDuration.Milliseconds()),
+		TokensPerSecond: 0,
+	}
+
+	// Calculate tokens per second if we have token count
+	if resp.TokensGenerated > 0 && generationDuration.Seconds() > 0 {
+		result.TokensPerSecond = float64(resp.TokensGenerated) / generationDuration.Seconds()
+	}
+
+	logging.Logger.Sugar().Infow("✅ [HTTP_INFERENCE_COMPLETE] HTTP backend inference successful",
+		"job_id", attemptJobID,
+		"backend", backendName,
+		"duration_ms", result.GenerationMS,
+		"tokens_generated", result.TotalTokens,
+		"tokens_per_sec", result.TokensPerSecond,
+		"response_length", len(result.AnswerText),
+	)
+
+	return result, nil
 }

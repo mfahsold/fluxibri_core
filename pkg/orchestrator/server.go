@@ -601,6 +601,18 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
 	}
 
+	// Register HTTP backends as virtual workers (added 2025-10-22, Phase 1b)
+	// This enables cascade routing to HTTP clients by registering them
+	// as pseudo-workers in the registry with tier information
+	initCtx := context.Background()
+	if err := s.registerHttpBackendWorkers(initCtx); err != nil {
+		logging.Logger.Sugar().Warnf("⚠️ Failed to register HTTP backend workers: %v (continuing without virtual workers)", err)
+	} else {
+		// Start heartbeat monitoring to keep virtual workers alive in registry
+		// Use background context that persists for server lifetime
+		go s.startHttpBackendHeartbeats(context.Background())
+	}
+
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -2519,4 +2531,131 @@ func extractClientMetadata(ctx context.Context) map[string]string {
 		return nil
 	}
 	return meta
+}
+
+// registerHttpBackendWorkers registers HTTP backends (LocalAI, Ollama) as virtual workers
+// in the registry, enabling them to be discovered by the cascade routing logic.
+// This bridges the gap between HTTP clients and the worker-based architecture.
+//
+// Virtual worker names:
+//   - "http-localai-big" for LocalAI (tier: big, most capable)
+//   - "http-ollama-small" for Ollama (tier: small)
+//   - "http-ollama-micro" for Ollama (tier: micro, least capable)
+func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
+	if s.Registry == nil {
+		return fmt.Errorf("registerHttpBackendWorkers: registry is nil")
+	}
+
+	// Register LocalAI as "big" tier if enabled and reachable
+	if s.localaiClient != nil {
+		registerCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		if err := s.localaiClient.Health(registerCtx); err == nil {
+			nodeOpts := noderegistry.NodeOptions{
+				Tier:      "big",
+				Models:    []string{"gpt-3.5-turbo"},
+				Backends:  []string{"localai"},
+				WarmCache: true,
+			}
+			if err := s.Registry.Register("http-localai-big", "127.0.0.1", "", nodeOpts); err != nil {
+				logging.Logger.Sugar().Warnf("⚠️ Failed to register LocalAI as virtual worker: %v", err)
+				cancel()
+				return fmt.Errorf("registerHttpBackendWorkers: register localai failed: %w", err)
+			}
+			logging.Logger.Sugar().Infof("✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big")
+		} else {
+			logging.Logger.Sugar().Warnw("⚠️ LocalAI health check failed during registration", "error", err)
+		}
+		cancel()
+	}
+
+	// Register Ollama as "small" and "micro" tiers if enabled and reachable
+	if s.ollamaClient != nil {
+		registerCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		if err := s.ollamaClient.Health(registerCtx); err == nil {
+			// Register small tier
+			smallOpts := noderegistry.NodeOptions{
+				Tier:      "small",
+				Models:    []string{"qwen2.5:0.5b"},
+				Backends:  []string{"ollama"},
+				WarmCache: true,
+			}
+			if err := s.Registry.Register("http-ollama-small", "127.0.0.1", "", smallOpts); err != nil {
+				logging.Logger.Sugar().Warnf("⚠️ Failed to register Ollama (small) as virtual worker: %v", err)
+				cancel()
+				return fmt.Errorf("registerHttpBackendWorkers: register ollama small failed: %w", err)
+			}
+			logging.Logger.Sugar().Infof("✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small")
+
+			// Register micro tier (same backend, different tier for efficiency)
+			microOpts := noderegistry.NodeOptions{
+				Tier:      "micro",
+				Models:    []string{"qwen2.5:0.5b"},
+				Backends:  []string{"ollama"},
+				WarmCache: true,
+			}
+			if err := s.Registry.Register("http-ollama-micro", "127.0.0.1", "", microOpts); err != nil {
+				logging.Logger.Sugar().Warnf("⚠️ Failed to register Ollama (micro) as virtual worker: %v", err)
+				cancel()
+				return fmt.Errorf("registerHttpBackendWorkers: register ollama micro failed: %w", err)
+			}
+			logging.Logger.Sugar().Infof("✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro")
+		} else {
+			logging.Logger.Sugar().Warnw("⚠️ Ollama health check failed during registration", "error", err)
+		}
+		cancel()
+	}
+
+	return nil
+}
+
+// startHttpBackendHeartbeats starts periodic health checking goroutines for HTTP backends.
+// Keeps virtual worker entries alive in the registry by periodically updating their heartbeats.
+// This ensures hasActiveWorkerTier() continues to find them.
+func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
+	if s.localaiClient != nil {
+		go s.heartbeatHttpBackend(ctx, "http-localai-big", s.localaiClient, 30*time.Second)
+	}
+	if s.ollamaClient != nil {
+		go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
+		go s.heartbeatHttpBackend(ctx, "http-ollama-micro", s.ollamaClient, 30*time.Second)
+	}
+}
+
+// heartbeatHttpBackend periodically checks the health of an HTTP backend and updates
+// its registry entry to keep it marked as "active" for cascade routing.
+// Runs in a goroutine for each virtual worker.
+func (s *Server) heartbeatHttpBackend(
+	ctx context.Context,
+	workerName string,
+	client InferenceBackend,
+	interval time.Duration,
+) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			logging.Logger.Sugar().Debugf("❌ Stopping heartbeat for %s (context cancelled)", workerName)
+			return
+		case <-ticker.C:
+			// Perform health check with timeout
+			healthCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if err := client.Health(healthCtx); err == nil {
+				// Health check passed - update heartbeat in registry
+				if s.Registry.UpdateHeartbeat(workerName) {
+					// Debug logging - only log every 10th heartbeat to reduce noise
+					if time.Now().Unix()%10 == 0 {
+						logging.Logger.Sugar().Debugf("✅ Heartbeat OK: %s", workerName)
+					}
+				} else {
+					logging.Logger.Sugar().Warnf("⚠️ Failed to update heartbeat in registry: %s", workerName)
+				}
+			} else {
+				// Health check failed
+				logging.Logger.Sugar().Warnf("❌ Heartbeat FAILED for %s: %v", workerName, err)
+			}
+			cancel()
+		}
+	}
 }
