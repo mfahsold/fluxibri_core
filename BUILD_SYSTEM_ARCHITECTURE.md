@@ -1,7 +1,7 @@
 ---
 title: "Build System - Complete Architecture"
-summary: "Visual overview of the DRY build framework architecture"
-updated: 2025-10-20
+summary: "Visual overview of the DRY build framework architecture with HTTP-first backend integration"
+updated: 2025-10-22
 ---
 
 ## Complete Architecture Diagram
@@ -226,11 +226,74 @@ To add new build command:
    └─ Clear error messages + recovery instructions
 ```
 
+## HTTP-First Backend Integration
+
+The DRY build system now supports HTTP-first architecture with intelligent backend selection:
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ BACKEND SELECTION LOGIC (October 2025)                                     │
+│                                                                              │
+│ FLUXIBRI_BACKEND=localai  ← Default: HTTP-first with LocalAI                │
+│   ├── LocalAI (primary)   ← OpenAI-compatible API, multi-backend support    │
+│   ├── Ollama (secondary)  ← CPU-optimized, lightweight models              │
+│   └── llama.cpp (legacy)  ← CGO workers, disabled by default               │
+│                                                                              │
+│ Build System Impact:                                                         │
+│   - No CGO compilation by default (faster builds)                           │
+│   - HTTP client integration in orchestrator                                 │
+│   - Docker Compose services for LocalAI/Ollama                              │
+│   - Virtual worker registration for HTTP backends                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Backend Configuration in Build System
+
+**Environment Variables** (from `.env.models` fragment):
+```bash
+# Primary backend selection
+FLUXIBRI_BACKEND=localai  # localai|ollama|llama.cpp
+
+# LocalAI configuration (HTTP-first primary)
+LOCALAI_IMAGE=localai/localai:v3.0.0
+LOCALAI_URL=http://localhost:8080
+LOCALAI_MODEL=gpt-3.5-turbo
+
+# Ollama configuration (HTTP-first secondary)
+OLLAMA_IMAGE=ollama/ollama:latest
+OLLAMA_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5:0.5b
+
+# Worker tier backend mapping
+WORKER_MICRO_BACKEND=ollama   # Lightweight CPU inference
+WORKER_SMALL_BACKEND=localai  # Balanced performance
+WORKER_BIG_BACKEND=localai    # GPU-accelerated models
+```
+
+**Build-Time Decisions**:
+- `FLUXIBRI_BACKEND=llama.cpp`: Enables CGO compilation, builds llama.cpp static libraries
+- `FLUXIBRI_BACKEND=localai|ollama`: Skips CGO, builds HTTP clients only
+- Docker images include appropriate backend services based on configuration
+
+### Virtual Worker Registration
+
+HTTP backends are registered as virtual workers in the orchestrator:
+
+```go
+// HTTP backends appear as regular workers to the cascade system
+// - "http-localai-big" (tier: big, backend: localai)
+// - "http-ollama-small" (tier: small, backend: ollama)
+// - "http-ollama-micro" (tier: micro, backend: ollama)
+```
+
+This enables seamless routing between HTTP and CGO backends without code changes.
+
 ## See Also
 
 - `scripts/lib/build_helpers.sh` - Framework implementation
-- `scripts/quickstart/build.sh` - Usage example
-- `scripts/bootstrap/quickstart.sh` - Change detection
+- `scripts/quickstart/build.sh` - Usage example with HTTP backend logic
+- `scripts/bootstrap/quickstart.sh` - Change detection and backend setup
 - `BUILD_FRAMEWORK_INTEGRATION.md` - Wiring documentation
 - `BUILD_HELPERS_QUICK_REFERENCE.md` - Quick reference
 - `REFACTOR_BUILD_HELPERS_DRY.md` - Technical details
+- `docs/technical/architecture/LocalAI_Integration_Architecture.md` - HTTP backend architecture

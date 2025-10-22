@@ -2556,7 +2556,8 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 				Backends:  []string{"localai"},
 				WarmCache: true,
 			}
-			if err := s.Registry.Register("http-localai-big", "127.0.0.1", "", nodeOpts); err != nil {
+			// Use unique virtual MAC to distinguish workers: 00:00:00:00:00:01 for LocalAI
+			if err := s.Registry.Register("http-localai-big", "127.0.0.1", "00:00:00:00:00:01", nodeOpts); err != nil {
 				logging.Logger.Sugar().Warnf("⚠️ Failed to register LocalAI as virtual worker: %v", err)
 				cancel()
 				return fmt.Errorf("registerHttpBackendWorkers: register localai failed: %w", err)
@@ -2579,7 +2580,8 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 				Backends:  []string{"ollama"},
 				WarmCache: true,
 			}
-			if err := s.Registry.Register("http-ollama-small", "127.0.0.1", "", smallOpts); err != nil {
+			// Use unique virtual MAC to distinguish tiers: 00:00:00:00:00:02 for Ollama small
+			if err := s.Registry.Register("http-ollama-small", "127.0.0.11", "00:00:00:00:00:02", smallOpts); err != nil {
 				logging.Logger.Sugar().Warnf("⚠️ Failed to register Ollama (small) as virtual worker: %v", err)
 				cancel()
 				return fmt.Errorf("registerHttpBackendWorkers: register ollama small failed: %w", err)
@@ -2593,7 +2595,8 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 				Backends:  []string{"ollama"},
 				WarmCache: true,
 			}
-			if err := s.Registry.Register("http-ollama-micro", "127.0.0.1", "", microOpts); err != nil {
+			// Use unique virtual MAC: 00:00:00:00:00:03 for Ollama micro
+			if err := s.Registry.Register("http-ollama-micro", "127.0.0.12", "00:00:00:00:00:03", microOpts); err != nil {
 				logging.Logger.Sugar().Warnf("⚠️ Failed to register Ollama (micro) as virtual worker: %v", err)
 				cancel()
 				return fmt.Errorf("registerHttpBackendWorkers: register ollama micro failed: %w", err)

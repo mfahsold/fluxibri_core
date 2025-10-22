@@ -13,7 +13,7 @@ review:
 
 # Fluxibri Core
 
-**Local-First AI Orchestration** - Enterprise-grade orchestration for local AI inference with energy-aware scheduling, multi-backend support, and sub-second voice pipelines. Turns any hardware into an AI service node running llama.cpp, vLLM, or SGLang backends.
+**Local-First AI Orchestration** - Enterprise-grade orchestration for local AI inference with energy-aware scheduling, multi-backend support, and sub-second voice pipelines. HTTP-first architecture with LocalAI and Ollama as primary backends, with legacy llama.cpp support available.
 
 ## Operational Contexts
 
@@ -29,16 +29,25 @@ Choose your operational focus area:
 
 ## System Characteristics
 
-### Research-Backed Architecture
-Fluxibri Core is built on cutting-edge research in AI inference optimization:
+### HTTP-First Architecture
+Fluxibri Core implements a modern HTTP-first architecture with intelligent backend selection:
+
+- **LocalAI Integration** - Primary backend supporting OpenAI-compatible API with multi-backend flexibility (llama.cpp, vLLM, transformers)
+- **Ollama Integration** - Secondary backend optimized for CPU inference and lightweight models
+- **Legacy Support** - Optional llama.cpp CGO workers available for specialized use cases
+- **Intelligent Routing** - Automatic backend selection based on query complexity, model requirements, and hardware capabilities
+- **Energy-Aware Scheduling** - Load balancing across worker tiers with power consumption optimization
+- **Multi-Backend Adaptation** - Seamless switching between HTTP backends without code changes
+
+### Research-Backed Optimizations
+Built on cutting-edge research in AI inference optimization:
 
 - **Warp-Core Engine** - High-performance vector indexing with SIMD optimizations and GPU acceleration (50-80% memory reduction)
 - **Latent Space Computing** - Vector-based reasoning pipelines reducing tokens by 50-80% via latent space transformations
-- **Honey Badger Orchestration** - Energy-aware load balancing across grid/battery/solar pricing tiers
-- **Multi-Backend Adaptation** - Automatic backend selection (LocalAI/Ollama/vLLM) with performance tuning
-- **Voice-First Infrastructure** - WebRTC STT/TTS with <1.5s latency for kiosk/embedded use
-- **Multinode Orchestration** - HA deployment with service discovery, load balancing, and automatic failover
-- **Enterprise Integration** - gRPC node registry, Redis state management, OpenAI-compatible API bridge
+- **Self-RAG Pattern** - Adaptive retrieval bypassing context search for 30-40% of queries (75s → <10s)
+- **Evidence Gating** - Semantic similarity filtering improves retrieval precision
+- **Query Classification** - Research-backed task detection with 15-25% quality improvement
+- **Chain-of-Thought** - 30-50% reasoning improvement for complex problems
 
 ### Performance Optimizations
 - **Self-RAG Pattern**: 75s → <10s for 30-40% of queries via adaptive retrieval bypass
@@ -145,15 +154,16 @@ echo "MODEL_CACHE=/path/to/existing/models" >> .env.local
 
 ### Option 1: Automated Quickstart (RECOMMENDED)
 ```bash
-# Smart build system - detects changes and rebuilds only what's needed
+# DRY build system - detects changes and rebuilds only what's needed
 ./scripts/quickstart.sh
 
 # Troubleshooting: Force complete rebuild if changes aren't detected
-# (Only use if default build fails or you have linker errors)
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
-**Why default is better**: The script intelligently detects what changed and only rebuilds necessary components. `--force-build --prebuild-all` is for troubleshooting only (rebuild from scratch when cache is corrupted).
+**HTTP-First Setup**: The quickstart automatically configures LocalAI and Ollama as primary backends. Legacy llama.cpp CGO workers are available but disabled by default (`FLUXIBRI_BACKEND=localai`).
+
+**Why default is better**: The DRY framework intelligently detects what changed and only rebuilds necessary components. The `--force-build --prebuild-all` flag is for troubleshooting only (rebuild from scratch when cache is corrupted).
 
 ### Option 2: Interactive TUI Setup
 ```bash
@@ -288,8 +298,12 @@ Follow these three quick steps immediately after cloning to avoid common failure
 
 Note on separation of responsibilities:
 
-- `./scripts/quickstart.sh` is the canonical installer: it installs OS dependencies, initialises submodules, downloads models, builds Docker images, and prepares a working `.env`/`.env.local`.
-- `./fluxibri up --quick` is intentionally lightweight: it only brings up the already-prepared Docker images and starts the Fluxibri stack. If preflight or env checks fail, please run the quickstart script first.
+- `./scripts/quickstart.sh` is the canonical installer: implements DRY build framework, installs OS dependencies, downloads models, builds Docker images, and configures HTTP backends (LocalAI/Ollama).
+- `./fluxibri up --quick` is intentionally lightweight: only starts the pre-built Docker stack. If preflight checks fail, run quickstart first.
+
+**Backend Configuration**: Quickstart defaults to HTTP-first architecture (`FLUXIBRI_BACKEND=localai`). Legacy CGO workers available via `FLUXIBRI_BACKEND=llama.cpp` in `.env.local`.
+
+**Build System**: Uses DRY framework with intelligent change detection. Only rebuilds what's necessary, dramatically reducing build times for HTTP-only deployments.
 
 ### 🚀 Quick Setup (5 minutes)
 
@@ -333,10 +347,10 @@ make precommit
 | File | Purpose | When to read |
 |------|---------|--------------|
 | `AGENTS.md` | AI assistant guidelines and project rules | **First** - understand project conventions |
-| `docs/technical/guides/Script_Atlas.md` | Complete guide to all shell scripts and utilities | Understanding script workflows and troubleshooting |
-| `.env.example` | Configuration template | When setting up environment |
-| `docs/technical/architecture/` | System architecture | Understanding the codebase |
-| `scripts/bootstrap/quickstart.sh` | Automated setup script | Troubleshooting setup issues |
+| `BUILD_SYSTEM_ARCHITECTURE.md` | DRY build framework and HTTP backend integration | Understanding current build system |
+| `.env.example` | Configuration template with HTTP-first architecture | When setting up environment |
+| `docs/technical/architecture/LocalAI_Integration_Architecture.md` | HTTP backend architecture and implementation | Understanding current system design |
+| `scripts/bootstrap/quickstart.sh` | Automated setup script with DRY framework | Troubleshooting setup issues |
 | `Makefile` | Build and test commands | Running development tasks |
 
 ### 🐛 Common Issues & Solutions
