@@ -478,6 +478,10 @@ func Load() {
 	viper.SetDefault("LOCALAI_STARTUP_MODEL", "phi-2")
 	viper.SetDefault("LOCALAI_API_KEY", "")
 
+	// Orchestrator Status API Configuration (added 2025-10-23, Web UI integration)
+	viper.SetDefault("STATUS_API_PORT", 9002)           // REST API port for status queries
+	viper.SetDefault("STATUS_API_CORS_ENABLED", true)   // Enable CORS for Web UI access
+
 	// Ollama Backend Configuration (added 2025-10-21, backend abstraction)
 	viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
 	viper.SetDefault("OLLAMA_MODEL", "qwen2.5:0.5b") // Default Ollama model

@@ -136,6 +136,20 @@ func decideBackend(modelPath string) (*embedProvider, error) {
 		logging.Logger.Sugar().Errorf("❌ llama-server backend failed: %v", err)
 	}
 
+	if backend == "ollama" {
+		logging.Logger.Sugar().Infof("🔍 Attempting Ollama backend: url=%s, model=%s",
+			viper.GetString("OLLAMA_URL"),
+			viper.GetString("OLLAMA_EMBED_MODEL"))
+		ollamaSvc := embedding.NewOllamaFromEnv()
+		// Test the connection
+		_, err := ollamaSvc.Embed("test")
+		if err == nil {
+			logging.Logger.Sugar().Infof("✅ embed_server: using Ollama backend (model=%s)", ollamaSvc.Model)
+			return &embedProvider{fn: ollamaSvc.Embed, close: func() error { return nil }}, nil
+		}
+		logging.Logger.Sugar().Warnf("⚠️  Ollama backend failed: %v (will try other backends)", err)
+	}
+
 	// Fallback to HTTP phi-mini
 	httpEndpoint := viper.GetString("WARP_EMBED_ENDPOINT")
 	if httpEndpoint == "" {
@@ -144,9 +158,10 @@ func decideBackend(modelPath string) (*embedProvider, error) {
 	if httpEndpoint == "" {
 		httpEndpoint = "http://localhost:8123"
 	}
-	logging.Logger.Sugar().Warnf("⚠️  embed_server: using HTTP phi-mini fallback endpoint=%s (no ONNX/llama-server available)", httpEndpoint)
+	logging.Logger.Sugar().Warnf("⚠️  embed_server: using HTTP phi-mini fallback endpoint=%s (no ONNX/llama-server/Ollama available)", httpEndpoint)
 	logging.Logger.Sugar().Warn("💡 To use ONNX: rebuild with '-tags onnx' and set EMBED_ONNX_MODEL")
 	logging.Logger.Sugar().Warn("💡 To use llama-server: set FLUXIBRI_BACKEND=llama-server and LLAMA_SERVER_ENDPOINT")
+	logging.Logger.Sugar().Warn("💡 To use Ollama: set FLUXIBRI_BACKEND=ollama and OLLAMA_URL")
 	httpEmb := embedding.NewFromEnv()
 	return &embedProvider{fn: func(text string) ([]float64, error) {
 		return httpEmb.Embed(text)

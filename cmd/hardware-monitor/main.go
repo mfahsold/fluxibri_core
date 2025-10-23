@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/multinode"
 	"github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 	"github.com/sirupsen/logrus"
 )
@@ -110,37 +111,5 @@ func printStatus(status *multinode.HardwareStatus) {
 	if os.Getenv("FORMAT") == "json" {
 		data, _ := json.MarshalIndent(status, "", "  ")
 		fmt.Printf("\nJSON:\n%s\n", data)
-	}
-}
-
-// Imported from pkg/multinode but shown for reference
-type HardwareStatus struct {
-	NodeID         string
-	Timestamp      time.Time
-	UpSince        time.Time
-	CPUUsage       float64
-	CPUCount       int
-	CPUModel       string
-	CPUFrequency   float64
-	MemoryTotal    uint64
-	MemoryUsed     uint64
-	MemoryFree     uint64
-	MemoryPercent  float64
-	CPUTemp        int
-	HasThermalInfo bool
-	GPUAvailable   bool
-	GPUType        string
-	GPUUsage       float64
-	GPUMemTotal    uint64
-	GPUMemUsed     uint64
-	GPUTemp        int
-}
-
-// Placeholder - import from pkg/multinode
-func (h *HardwareStatus) EvaluateHealth() interface{} {
-	return map[string]interface{}{
-		"healthy":          true,
-		"recommended_tier": "big",
-		"issues":           []string{},
 	}
 }

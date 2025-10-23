@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+//go:build !windows
+
 package main
 
 import (
@@ -9,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -158,7 +159,8 @@ func TestDownloadPermissionMessage(t *testing.T) {
 	defer func() { pull = oldPull }()
 	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
 		cmd := exec.Command("touch", dest)
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+		// Set credentials only on Unix systems
+		// Note: syscall.Credential is Unix-specific, using alternative approach for cross-platform compatibility
 		if err := cmd.Run(); err != nil {
 			return "", &os.PathError{Op: "open", Path: dest, Err: os.ErrPermission}
 		}

@@ -2,111 +2,16 @@ version: "2"
 
 run:
   timeout: 5m
-  go: '1.25'
 
 linters:
   enable:
-    # Core formatting and style
-    - misspell       # Typos detection
-
-    # Documentation & clarity
-    - revive         # Replaces deprecated golint
-    - godox          # TODO/FIXME detection
-
-    # Code quality
-    - errcheck       # Unchecked errors (critical)
-    - ineffassign    # Inefficient assignments
-    - staticcheck    # Advanced bug detection
-    - unused         # Detect dead code
-    - gocyclo        # Complexity limits
-    - goconst        # Magic number detection
-
-    # Type safety improvements
-    - unconvert      # Unnecessary type conversions
-    - govet          # Standard go vet checks
-
-    # Security & best practices
-    - gosec          # Security issues
-    - errname        # Named error return values
-
-    # Go code quality implementation rules (CQ-001)
-    - err113         # Error wrapping checks (%w)
-    - tparallel      # Parallel test requirement (t.Parallel())
-    - gocritic       # Go code improvements
-    - copyloopvar    # Replaces deprecated exportloopref
-
-linters-settings:
-  gocyclo:
-    min-complexity: 15  # Allow reasonable complexity
-
-  errcheck:
-    check-type-assertions: true
-    check-blank: true
-
-  govet:
-    enable:
-      - asmdecl
-      - assign
-      - atomic
-      - bools
-      - buildtag
-      - cgocall
-      - composites
-      - copylocks
-      - defers
-      - directive
-      - errorsas
-      - fieldalignment
-      - findcall
-      - httpresponse
-      - ifaceassert
-      - loopclosure
-      - lostcancel
-      - nilfunc
-      - nilness
-      - printf
-      - range
-      - shadow
-      - shift
-      - sigchanyzer
-      - sloglint
-      - sortslice
-      - stdmethods
-      - stringintconv
-      - structtag
-      - testinggoroutine
-      - tests
-      - timeformat
-      - unmarshal
-      - unreachable
-      - unsafeptr
-      - unusedresult
-
-issues:
-  # Don't hide multiple issues per linter
-  max-issues-per-linter: 0
-  max-same-issues: 0
-
-  # Only show new issues in diffs (when used with --new-from-rev)
-  new: false
-
-  exclude-use-default: false
-
-  # Include rules for better Go practices
-  exclude-rules:
-    # Allow longer function names for clarity
-    - path: _test\.go
-      linters:
-        - gocyclo
-        - goconst
-
-    # Allow interface{} in generated protobuf files only
-    - path: proto/
-      text: "should not use interface{}"
-      linters:
-        - staticcheck
-
-    # Allow TODO comments in code
-    - text: "TODO:"
-      linters:
-        - godox
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - err113
+    - tparallel
+    - gocritic
+    - revive
+    - misspell

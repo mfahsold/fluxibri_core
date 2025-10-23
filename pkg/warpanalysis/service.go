@@ -12,19 +12,276 @@ import (
 	"go.uber.org/zap"
 )
 
+// Stub types for missing protobuf-generated types
+// These would be generated from analysis.proto
+
+type UnimplementedAnalysisServer struct{}
+
+type RoadmapRequest struct {
+	Filter              []string
+	IncludeMetrics      bool
+	EstimateEffort      bool
+	IncludeDependencies bool
+}
+
+type RoadmapResponse struct {
+	Tasks        []*RoadmapTask
+	Metrics      *RoadmapMetrics
+	AnalysisDate string
+	DataSource   string
+}
+
+type RoadmapTask struct {
+	Id                string
+	Title             string
+	Description       string
+	Status            string
+	CompletionPercent float32
+	EstimatedDays     int32
+	Dependencies      []string
+	RiskLevel         string
+	RiskNotes         string
+}
+
+type RoadmapMetrics struct {
+	OverallCompletionPercent float32
+	TotalTasks               int32
+	CompletedTasks           int32
+	InProgressTasks          int32
+	PendingTasks             int32
+	TotalEstimatedDays       int32
+	DaysCompleted            int32
+}
+
+type EnergyValidationRequest struct {
+	HardwareProfile          string
+	TestVectors              int32
+	AssumedCosts             map[string]float64
+	ValidateAgainstTelemetry bool
+	PrometheusUrl            string
+}
+
+type EnergyValidationResponse struct {
+	Measurements               []*EnergyMeasurement
+	Breakdown                  *EnergyBreakdown
+	ConfidenceIntervalLower    float64
+	ConfidenceIntervalUpper    float64
+	CalibrationRecommendations []string
+	AllAssumptionsValid        bool
+	ValidationDate             string
+}
+
+type EnergyMeasurement struct {
+	DeviceType   string
+	AssumedCost  float64
+	ActualCost   float64
+	ErrorPercent float64
+	Notes        string
+}
+
+type EnergyBreakdown struct {
+	GpuDecodeEnergy     float64
+	CpuRefinementEnergy float64
+	MemoryAccessEnergy  float64
+	TotalEnergy         float64
+}
+
+type CompetitiveAnalysisRequest struct {
+	AnalysisType   string
+	Competitors    []string
+	IncludeDetails bool
+}
+
+type CompetitiveAnalysisResponse struct {
+	Comparison   *ComparisonMatrix
+	MarketFit    []*MarketFitAnalysis
+	KeyFindings  []string
+	AnalysisDate string
+}
+
+type CompetitorSpec struct {
+	Name             string
+	Qps_1m           float32
+	RecallAt_10      float32
+	MemoryMb_1m      float32
+	CompressionRatio float32
+	EnergyEfficient  string
+	BestFor          string
+	Url              string
+}
+
+type ComparisonMatrix struct {
+	Specs            []*CompetitorSpec
+	MetricNames      []string
+	WarpCorePosition map[string]string
+}
+
+type MarketFitAnalysis struct {
+	UseCase          string
+	CompetitorScores map[string]float32
+	WarpCoreScore    float32
+	Reasoning        []string
+}
+
+type QueryVectorStoreRequest struct {
+	InstanceAddr     string
+	QueryVector      []float32
+	K                int32
+	IncludeDistances bool
+	RefinementMode   string
+}
+
+type QueryVectorStoreResponse struct {
+	Results                 []*VectorResult
+	TotalCandidatesExamined int32
+	QueryLatencyMs          float64
+	Status                  string
+	ErrorMessage            string
+}
+
+type VectorResult struct {
+	Id       int32
+	Score    float32
+	Distance float32
+	Metadata string
+}
+
+type EmbedDocumentsRequest struct {
+	Texts        []string
+	Model        string
+	Normalize    bool
+	InstanceAddr string
+}
+
+type EmbedDocumentsResponse struct {
+	Embeddings         []*EmbeddingVector
+	TotalTokensUsed    int32
+	TotalLatencyMs     float64
+	ModelUsed          string
+	EmbeddingDimension int32
+}
+
+type EmbeddingVector struct {
+	Values     []float32
+	TokensUsed int32
+	TextHash   string
+}
+
+type InspectStoreMetricsRequest struct {
+	InstanceAddr       string
+	IncludeBreakdown   bool
+	IncludeClusterInfo bool
+}
+
+type InspectStoreMetricsResponse struct {
+	Metrics        *StoreMetrics
+	QueryLatencyMs float64
+	Status         string
+	Warnings       []string
+}
+
+type StoreMetrics struct {
+	TotalVectors      int64
+	MemoryUsedMb      int32
+	CompressionRatio  float32
+	IndexSizeMb       int32
+	RecentQps         float32
+	AvgRecallAt_10    float32
+	EnergyPerQueryUj  float32
+	StorageBackend    string
+	LastRebuildTime   int64
+	ActiveQueries     int32
+	AvgQueryLatencyMs float32
+	ClusterBreakdown  []*ClusterInfo
+}
+
+type ClusterInfo struct {
+	ClusterId             int32
+	VectorCount           int32
+	AvgDistanceToCentroid float32
+	ClusterUtilizationPct float32
+}
+
+type OptimizeRetrievalRequest struct {
+	InstanceAddr string
+	Constraint   string
+	Target       float32
+	SampleSize   int32
+}
+
+type OptimizeRetrievalResponse struct {
+	CurrentPerformance *StoreMetrics
+	Recommendations    []*OptimizationRecommendation
+	AggregateImpact    *EstimatedImpact
+	Strategy           string
+	AnalysisDate       string
+}
+
+type OptimizationRecommendation struct {
+	Parameter        string
+	CurrentValue     string
+	RecommendedValue string
+	Rationale        string
+	EstimatedImpact  *EstimatedImpact
+	ConfidenceScore  float32
+}
+
+type EstimatedImpact struct {
+	RecallDelta    float32
+	EnergyDeltaUj  float32
+	QpsDelta       float32
+	LatencyDeltaMs float32
+}
+
+type ValidateContextRequest struct {
+	InstanceAddr            string
+	SampleQueries           []string
+	GoldStandardDocs        []string
+	IncludeDetailedAnalysis bool
+}
+
+type ValidateContextResponse struct {
+	Metrics             *QueryQualityMetrics
+	OverallQualityScore float32
+	Issues              []*QualityIssue
+	IndexFreshness      string
+	Recommendation      string
+	AnalysisDate        string
+}
+
+type QueryQualityMetrics struct {
+	RecallAt_1              float32
+	RecallAt_5              float32
+	RecallAt_10             float32
+	NdcgAt_10               float32
+	Mrr                     float32
+	Map                     float32
+	MissingGoldDocuments    int32
+	DuplicateDocumentsFound int32
+	AvgPositionOfGold       float32
+}
+
+type QualityIssue struct {
+	IssueType       string
+	Severity        int32
+	Description     string
+	AffectedQueries []string
+	Recommendation  string
+}
+
 // AnalysisService implements the Analysis gRPC service
 type AnalysisService struct {
-	UnimplementedAnalysisServer
+	// UnimplementedAnalysisServer would be embedded here after proto generation
 
-	ctx                  context.Context
-	logger               *zap.Logger
-	roadmapPlanner       *RoadmapPlanner
-	energyValidator      *EnergyValidator
-	competitiveAnalyzer  *CompetitiveAnalyzer
-	warpstoreClient      *WarpstoreClient  // Live Warp-Core client
-	embeddingEngine      *EmbeddingEngine
-	optimizationEngine   *OptimizationEngine
-	contextValidator     *ContextValidator
+	ctx                 context.Context
+	logger              *zap.Logger
+	roadmapPlanner      *RoadmapPlanner
+	energyValidator     *EnergyValidator
+	competitiveAnalyzer *CompetitiveAnalyzer
+	warpstoreClient     *WarpstoreClient // Live Warp-Core client
+	embeddingEngine     *EmbeddingEngine
+	optimizationEngine  *OptimizationEngine
+	contextValidator    *ContextValidator
 }
 
 // NewAnalysisService creates a new analysis service
@@ -269,11 +526,11 @@ func computeRoadmapMetrics(tasks []*RoadmapTask) *RoadmapMetrics {
 
 	return &RoadmapMetrics{
 		OverallCompletionPercent: overallPercent,
-		TotalTasks:              int32(len(tasks)),
-		CompletedTasks:          completedCount,
-		InProgressTasks:         inProgressCount,
-		PendingTasks:            pendingCount,
-		TotalEstimatedDays:      totalEstimated,
-		DaysCompleted:           totalCompleted,
+		TotalTasks:               int32(len(tasks)),
+		CompletedTasks:           completedCount,
+		InProgressTasks:          inProgressCount,
+		PendingTasks:             pendingCount,
+		TotalEstimatedDays:       totalEstimated,
+		DaysCompleted:            totalCompleted,
 	}
 }

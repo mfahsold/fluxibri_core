@@ -132,6 +132,35 @@ services:
     volumes:
       - ../../certs:/app/certs:ro
 
+  status_api:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-status-api:${TAG}"
+    ports:
+      - "${STATUS_API_PORT:-9002}:9002"
+    environment:
+      <<: *container-env
+      # Status API Configuration
+      STATUS_API_PORT: "${STATUS_API_PORT:-9002}"
+      STATUS_API_CORS_ENABLED: "${STATUS_API_CORS_ENABLED:-true}"
+      # Redis connection for state queries
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+      # Backend URLs for health checks
+      LOCALAI_URL: "http://localai:8080"
+      OLLAMA_URL: "http://ollama:11434"
+    depends_on:
+      redis:
+        condition: service_healthy
+      orchestrator:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9002/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   # ARCHIVED (October 2025): CGO-based workers replaced by LocalAI/Ollama HTTP backends
   # See: scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md
   # Reason: LocalAI handles Whisper STT + Mistral 7B, Ollama handles TinyLlama (pico/micro)
@@ -222,8 +251,10 @@ services:
       <<: *container-env
       RETRIEVER_INSECURE: "1"
       EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized.onnx
-      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND}
+      FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-ollama}
       LLAMA_SERVER_ENDPOINT: ${LLAMA_SERVER_ENDPOINT:-http://llama_server:8080}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
       LD_LIBRARY_PATH: /usr/local/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu
       EMBED_CA_FILE: /app/certs/ca.crt
       EMBED_TLS_CERT: /app/certs/worker.crt

@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"sort"
 	"time"
 
 	"go.uber.org/zap"
@@ -406,7 +405,7 @@ func generateRelevanceScores(count int, goldPos int) []float32 {
 			scores[i] = 1.0
 		} else if goldPos >= 0 {
 			dist := float32(abs(i - goldPos))
-			scores[i] = math.Max(0, 1.0-float64(dist)*0.1)
+			scores[i] = float32(math.Max(0, 1.0-float64(dist)*0.1))
 		} else {
 			// No gold found; use position-based score
 			scores[i] = 1.0 - float32(i)*0.05

@@ -14,7 +14,7 @@ import (
 
 // EnergyValidator validates energy cost assumptions against telemetry
 type EnergyValidator struct {
-	logger *zap.Logger
+	logger     *zap.Logger
 	promClient *PrometheusClient
 }
 
@@ -63,10 +63,10 @@ func (ev *EnergyValidator) Validate(ctx context.Context, req *EnergyValidationRe
 	recommendations := ev.generateRecommendations(measurements, assumedCosts, allValid)
 
 	return &EnergyValidationResponse{
-		Measurements:                measurements,
+		Measurements:               measurements,
 		Breakdown:                  breakdown,
-		ConfidenceIntervalLower:     confLower,
-		ConfidenceIntervalUpper:     confUpper,
+		ConfidenceIntervalLower:    confLower,
+		ConfidenceIntervalUpper:    confUpper,
 		CalibrationRecommendations: recommendations,
 		AllAssumptionsValid:        allValid,
 	}, nil
@@ -75,21 +75,21 @@ func (ev *EnergyValidator) Validate(ctx context.Context, req *EnergyValidationRe
 // getDefaultCosts returns default energy cost assumptions by hardware profile
 func (ev *EnergyValidator) getDefaultCosts(profile string) map[string]float64 {
 	costs := map[string]float64{
-		"gpu_decode_uj":      10.0,   // GPU decode: 10 microjoules
-		"cpu_op_nj":          1.0,    // CPU operation: 1 nanojoule
-		"memory_access_nj":   5.0,    // Memory access: 5 nanojoules
+		"gpu_decode_uj":    10.0, // GPU decode: 10 microjoules
+		"cpu_op_nj":        1.0,  // CPU operation: 1 nanojoule
+		"memory_access_nj": 5.0,  // Memory access: 5 nanojoules
 	}
 
 	// Adjust by hardware profile
 	switch profile {
 	case "gpu":
-		costs["gpu_decode_uj"] = 8.0  // Slightly more efficient on GPU systems
+		costs["gpu_decode_uj"] = 8.0 // Slightly more efficient on GPU systems
 		costs["cpu_op_nj"] = 1.5
 	case "arm64":
-		costs["cpu_op_nj"] = 0.8  // ARM typically more efficient
+		costs["cpu_op_nj"] = 0.8 // ARM typically more efficient
 		costs["memory_access_nj"] = 4.0
 	case "x86":
-		costs["cpu_op_nj"] = 1.2  // x86 baseline
+		costs["cpu_op_nj"] = 1.2 // x86 baseline
 		costs["memory_access_nj"] = 6.0
 	}
 
@@ -112,10 +112,10 @@ func (ev *EnergyValidator) computeEnergyBreakdown(costs map[string]float64, test
 	memAccessEnergy := memoryAccesses * costs["memory_access_nj"] / 1000
 
 	return &EnergyBreakdown{
-		GpuDecodeEnergy:      gpuDecodeEnergy,
-		CpuRefinementEnergy:  cpuRefineEnergy,
-		MemoryAccessEnergy:   memAccessEnergy,
-		TotalEnergy:          gpuDecodeEnergy + cpuRefineEnergy + memAccessEnergy,
+		GpuDecodeEnergy:     gpuDecodeEnergy,
+		CpuRefinementEnergy: cpuRefineEnergy,
+		MemoryAccessEnergy:  memAccessEnergy,
+		TotalEnergy:         gpuDecodeEnergy + cpuRefineEnergy + memAccessEnergy,
 	}
 }
 
@@ -142,11 +142,11 @@ func (ev *EnergyValidator) validateAgainstTelemetry(
 		errorPct := math.Abs(actual-assumed) / assumed * 100
 
 		measurements = append(measurements, &EnergyMeasurement{
-			DeviceType:  "gpu",
-			AssumedCost: assumed,
-			ActualCost:  actual,
+			DeviceType:   "gpu",
+			AssumedCost:  assumed,
+			ActualCost:   actual,
 			ErrorPercent: float32(errorPct),
-			Notes:       fmt.Sprintf("Based on %d GPU decode operations", int64(gpuDecodes)),
+			Notes:        fmt.Sprintf("Based on %d GPU decode operations", int64(gpuDecodes)),
 		})
 
 		if errorPct > 20 {

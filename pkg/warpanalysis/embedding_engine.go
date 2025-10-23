@@ -113,7 +113,6 @@ func (e *EmbeddingEngine) Embed(ctx context.Context, req *EmbedDocumentsRequest)
 	}
 
 	totalTokens := 0
-	hasher := sha256.New()
 
 	for _, text := range req.Texts {
 		// Check cache first

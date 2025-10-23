@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
 )
 
@@ -48,9 +47,9 @@ func TestValidateEmptyQueries(t *testing.T) {
 	validator := NewContextValidator(logger)
 
 	req := &ValidateContextRequest{
-		InstanceAddr:      "/path/to/store",
-		SampleQueries:     []string{},
-		GoldStandardDocs:  []string{"doc1", "doc2"},
+		InstanceAddr:     "/path/to/store",
+		SampleQueries:    []string{},
+		GoldStandardDocs: []string{"doc1", "doc2"},
 	}
 
 	resp, err := validator.Validate(context.Background(), req)
@@ -70,9 +69,9 @@ func TestValidateTooManyQueries(t *testing.T) {
 	}
 
 	req := &ValidateContextRequest{
-		InstanceAddr:      "/path/to/store",
-		SampleQueries:     queries,
-		GoldStandardDocs:  []string{"doc1"},
+		InstanceAddr:     "/path/to/store",
+		SampleQueries:    queries,
+		GoldStandardDocs: []string{"doc1"},
 	}
 
 	resp, err := validator.Validate(context.Background(), req)
@@ -87,12 +86,12 @@ func TestValidateSingleQuery(t *testing.T) {
 	validator := NewContextValidator(logger)
 
 	req := &ValidateContextRequest{
-		InstanceAddr:      "/path/to/store",
-		SampleQueries:     []string{"test query"},
-		GoldStandardDocs:  []string{"doc_0", "doc_1"},
+		InstanceAddr:     "/path/to/store",
+		SampleQueries:    []string{"test query"},
+		GoldStandardDocs: []string{"doc_0", "doc_1"},
 	}
 
-	resp, err := validator.Validate(context.Background(), req)
+	_, err := validator.Validate(context.Background(), req)
 	// Might fail due to nonexistent store, but should validate input
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed")
@@ -174,11 +173,11 @@ func TestComputeQualityScore(t *testing.T) {
 
 	// Perfect metrics
 	metrics := &QueryQualityMetrics{
-		NdcgAt_10:                1.0,
-		RecallAt_10:              1.0,
-		Mrr:                      1.0,
-		DuplicateDocumentsFound:  0,
-		MissingGoldDocuments:     0,
+		NdcgAt_10:               1.0,
+		RecallAt_10:             1.0,
+		Mrr:                     1.0,
+		DuplicateDocumentsFound: 0,
+		MissingGoldDocuments:    0,
 	}
 
 	score := validator.computeQualityScore(metrics)

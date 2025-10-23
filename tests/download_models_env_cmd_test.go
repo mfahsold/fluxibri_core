@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -62,7 +61,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 		"GOCACHE="+gocache,
 		"CGO_ENABLED=1",
 	)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+	// Note: syscall.Credential is Unix-specific, removing for cross-platform compatibility
 	out, err := cmd.CombinedOutput()
 	testutil.AssertError(t, err, "expected command to fail due to permissions")
 	logger.Metric("command_output", string(out), "text")

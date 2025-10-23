@@ -77,11 +77,8 @@ func (c *WarpstoreClient) Query(ctx context.Context, req *QueryVectorStoreReques
 	startTime := time.Now()
 
 	// Perform the actual query
-	// Convert request parameters to SearchHints if refinement_mode specified
+	// Convert request parameters to SearchHints
 	hints := warpstore.SearchHints{}
-	if req.RefinementMode != "" {
-		hints.RefinementMode = req.RefinementMode
-	}
 
 	// Convert query vector to float32
 	queryVec := make([]float32, len(req.QueryVector))
@@ -156,7 +153,7 @@ func (c *WarpstoreClient) InspectMetrics(ctx context.Context, req *InspectStoreM
 		)
 		// Graceful degradation: if lightweight inspect fails, use loaded store metadata
 		stats = &warpstore.Stats{
-			DocumentCount: int(store.Count()),
+			DocumentCount: int(store.Stats().TotalVectors),
 		}
 	}
 
@@ -252,7 +249,7 @@ func (c *WarpstoreClient) loadStore(ctx context.Context, instanceAddr string) (*
 
 	c.logger.Debug("Store loaded and cached",
 		zap.String("path", storePath),
-		zap.Int("vectors", store.Count()),
+		zap.Int64("vectors", store.Stats().TotalVectors),
 	)
 
 	return store, nil

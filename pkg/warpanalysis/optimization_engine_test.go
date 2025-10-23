@@ -253,8 +253,8 @@ func TestRecommendationConfidence(t *testing.T) {
 	}
 }
 
-// TestSetWarpstoreClient tests setting warpstore client.
-func TestSetWarpstoreClient(t *testing.T) {
+// TestOptimizationEngineSetWarpstoreClient tests setting warpstore client on optimization engine.
+func TestOptimizationEngineSetWarpstoreClient(t *testing.T) {
 	logger := zaptest.NewLogger(t)
 	roadmapPlanner, _ := NewRoadmapPlanner(logger)
 	engine := NewOptimizationEngine(logger, roadmapPlanner)

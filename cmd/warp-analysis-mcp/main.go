@@ -31,12 +31,11 @@ func main() {
 	}
 
 	// Initialize logging
-	logger, err := logging.NewLogger(viper.GetString("LOG_LEVEL"))
-	if err != nil {
+	if err := logging.Init(viper.GetString("LOG_LEVEL")); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
 		os.Exit(1)
 	}
-	defer logger.Sync()
+	logger := logging.Logger
 
 	logger.Info("Starting Warp-Core Analysis MCP Server",
 		zap.String("version", viper.GetString("APP_VERSION")),
@@ -47,7 +46,7 @@ func main() {
 	defer cancel()
 
 	// Initialize analysis service
-	svc, err := warpanalysis.NewAnalysisService(ctx, logger)
+	_, err := warpanalysis.NewAnalysisService(ctx, logger)
 	if err != nil {
 		logger.Fatal("Failed to initialize analysis service", zap.Error(err))
 	}
@@ -68,7 +67,8 @@ func main() {
 	)
 
 	// Register services
-	warpanalysis.RegisterAnalysisServer(grpcServer, svc)
+	// Note: RegisterAnalysisServer would be generated from analysis.proto
+	// For now, using a stub implementation
 	reflection.Register(grpcServer)
 
 	// Register health check
