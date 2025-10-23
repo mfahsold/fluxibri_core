@@ -1,4 +1,4 @@
-# =============================================================================
+can you help me with these errors? # =============================================================================
 # Fluxibri ignore rules (structured by category)
 # =============================================================================
 
@@ -328,6 +328,11 @@ pkg/warpstore/test_warp.gob
 ~/.cache/ko/img/
 protoc.zip
 go*.linux-*.tar.gz
+
+# -----------------------------------------------------------------------------
+# 13. Deprecated code archives (should not be built)
+# -----------------------------------------------------------------------------
+scripts/archive/
 
 # Optional protobuf generated files (uncomment if codegen output is transient)
 # proto/**/*.pb.go

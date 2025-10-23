@@ -75,7 +75,7 @@ type EnergyMeasurement struct {
 	DeviceType   string
 	AssumedCost  float64
 	ActualCost   float64
-	ErrorPercent float64
+	ErrorPercent float32
 	Notes        string
 }
 

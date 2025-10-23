@@ -164,11 +164,6 @@ func (e *OptimizationEngine) recommendForLatency(target float32, metrics *StoreM
 
 	// Recommendation 1: Adjust nprobe for IVF
 	// Lower nprobe = lower latency but higher recall loss
-	currentQPS := float32(8400)
-	if metrics != nil && metrics.RecentQps > 0 {
-		currentQPS = metrics.RecentQps
-	}
-
 	targetLatency := 1000 / float32(target) // ms per query
 
 	rec1 := &OptimizationRecommendation{
@@ -206,11 +201,6 @@ func (e *OptimizationEngine) recommendForLatency(target float32, metrics *StoreM
 // recommendForEnergy generates recommendations to optimize for energy efficiency.
 func (e *OptimizationEngine) recommendForEnergy(target float32, metrics *StoreMetrics) []*OptimizationRecommendation {
 	recommendations := []*OptimizationRecommendation{}
-
-	currentEnergy := float32(0.073)
-	if metrics != nil && metrics.EnergyPerQueryUj > 0 {
-		currentEnergy = metrics.EnergyPerQueryUj
-	}
 
 	// Recommendation 1: Reduce GPU decode frequency
 	rec1 := &OptimizationRecommendation{

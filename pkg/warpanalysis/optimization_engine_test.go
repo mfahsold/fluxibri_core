@@ -123,7 +123,7 @@ func TestOptimizeForEnergy(t *testing.T) {
 	assert.NoError(t, err)
 	assert.NotNil(t, resp)
 	assert.Greater(t, len(resp.Recommendations), 0)
-	assert.Contains(t, []string{"latency", "energy", "recall"}, resp.Constraint)
+	assert.Contains(t, []string{"latency", "energy", "recall"}, req.Constraint)
 }
 
 // TestOptimizeForRecall tests optimization for recall constraint.

@@ -7,13 +7,11 @@ package warpanalysis
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest"
 )
 
@@ -165,7 +163,7 @@ func TestInspectMetricsBasicMetrics(t *testing.T) {
 	writeMinimalStoreFile(t, tmpFile.Name())
 
 	req := &InspectStoreMetricsRequest{
-		InstanceAddr:    tmpFile.Name(),
+		InstanceAddr:     tmpFile.Name(),
 		IncludeBreakdown: false,
 	}
 
