@@ -49,14 +49,44 @@ import (
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 )
 
-func workerName() string {
-	if n := viper.GetString("WORKER_NAME"); n != "" {
-		return n
+func RunE() error {
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("failed to load configuration: %w", err)
 	}
-	return "worker_micro"
+
+	// Initialize logging
+	if err := logging.InitFromEnv("info"); err != nil {
+		return fmt.Errorf("failed to initialize logging: %w", err)
+	}
+
+	// Load TLS credentials
+	creds, err := grpcutil.ClientTransportCredentials("orchestrator:9000")
+	if err != nil {
+		return fmt.Errorf("failed to load TLS credentials: %w", err)
+	}
+
+	// Setup micro operations
+	ctx := context.Background()
+	if err := microSetup(ctx, creds); err != nil {
+		return fmt.Errorf("micro setup failed: %w", err)
+	}
+
+	// Run worker
+	opts := simpleworker.Options{
+		Name:            "worker_micro",
+		ModelEnv:        "MICRO_MODEL_PATH",
+		AltModelEnv:     "WORKER_MICRO_PATH",
+		QueueEnv:        "JOB_QUEUE_MICRO",
+		DefaultQueue:    "jobs.micro",
+		Creds:           creds,
+		Tier:            "micro",
+		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
+	}
+
+	return simpleworker.Run(ctx, opts, nil)
 }
 
-func waitForBackchannel()                           { simpleworker.WaitClient() }
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 // reference optional helper for optional backchannel usage
@@ -596,34 +626,6 @@ func microSetup(ctx context.Context, creds credentials.TransportCredentials) err
 	return nil
 }
 
-func microEnhancedSetup(bw *workerbase.BaseWorker, ctx context.Context, flags *workerbase.CommonFlags) error {
-	// Setup TLS credentials for micro - reuse BaseWorker standard setup
-	creds, err := workerbase.SetupTLS(flags)
-	if err != nil {
-		return fmt.Errorf("micro TLS setup: %w", err)
-	}
-	bw.Options().Creds = creds // Update BaseWorker with credentials
-
-	// Micro's specific setup logic
-	if err := microSetup(ctx, creds); err != nil {
-		return fmt.Errorf("micro custom setup: %w", err)
-	}
-
-	// Configure micro-specific options
-	opts := bw.Options()
-	opts.Name = "worker_micro"
-	opts.QueueEnv = "JOB_QUEUE_MICRO"
-	opts.DefaultQueue = "jobs.micro"
-	opts.ModelEnv = "MICRO_MODEL_PATH"
-	opts.AltModelEnv = "WORKER_MICRO_PATH"
-	opts.Models = []string{viper.GetString("MICRO_MODEL_REPO")}
-
-	// Micro handles its own complex job processing loop
-	go registerAndProcessMicroJobs(ctx, opts)
-
-	return nil
-}
-
 func registerAndProcessMicroJobs(ctx context.Context, opts *workerbase.WorkerOptions) {
 	// Micro's complex job processing loop
 	// Handles Perceiver-lite refinement, latent decoding, and dynamics
@@ -665,12 +667,6 @@ func registerAndProcessMicroJobs(ctx context.Context, opts *workerbase.WorkerOpt
 	}
 
 	logging.Logger.Sugar().Infow("✅ [WORKER_MICRO_STOP] Micro worker shutting down gracefully")
-}
-
-func processNextMicroJob(ctx context.Context, opts *workerbase.WorkerOptions) {
-	// Simplified job processing for micro
-	// In reality, this would integrate with the complex latent reasoning pipeline
-	// This function is not currently called - job processing happens in BaseWorker.Run()
 }
 
 func main() {

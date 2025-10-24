@@ -455,26 +455,3 @@ func assessCoherence(answer string) float64 {
 
 	return score
 }
-
-// extractKeyTerms extracts meaningful terms from text (used by responsiveness check).
-// Helper function to reduce code duplication.
-func extractKeyTerms(text string) []string {
-	stopwords := map[string]bool{
-		"what": true, "is": true, "a": true, "an": true, "the": true,
-		"how": true, "why": true, "when": true, "where": true, "who": true,
-		"do": true, "does": true, "did": true, "can": true, "could": true,
-		"would": true, "should": true, "are": true, "was": true, "were": true,
-	}
-
-	textLower := strings.ToLower(text)
-	words := regexp.MustCompile(`\w+`).FindAllString(textLower, -1)
-	keyTerms := []string{}
-
-	for _, word := range words {
-		if len(word) > 2 && !stopwords[word] {
-			keyTerms = append(keyTerms, word)
-		}
-	}
-
-	return keyTerms
-}

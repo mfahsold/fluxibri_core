@@ -73,20 +73,11 @@ func TestQueryComplexityProperties(t *testing.T) {
 
 			// Generate a keyword-augmented query
 			if len(baseQuery) < 50 {
-				var keywords []string
-				for _, kw := range complexKeywords {
-					if len(keywords) >= 2 { // limit to 2 keywords
-						break
-					}
-					keywords = append(keywords, kw+" "+baseQuery)
-					break // just add one for simplicity
-				}
-				if len(keywords) > 0 {
-					keywordedQuery := keywords[0]
-					baseScore := evaluateQueryComplexity(baseQuery, 0)
-					keywordedScore := evaluateQueryComplexity(keywordedQuery, 0)
-					return keywordedScore >= baseScore // complexity should not decrease with keywords
-				}
+				// Just use the first keyword for simplicity
+				keywordedQuery := complexKeywords[0] + " " + baseQuery
+				baseScore := evaluateQueryComplexity(baseQuery, 0)
+				keywordedScore := evaluateQueryComplexity(keywordedQuery, 0)
+				return keywordedScore >= baseScore // complexity should not decrease with keywords
 			}
 			return true // skip property if we can't generate suitable data
 		},

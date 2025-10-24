@@ -1,8 +1,10 @@
 ---
 title: "LocalAI Backend Integration Guide"
 summary: Complete guide for using LocalAI and Ollama backends with Fluxibri
-updated: 2025-10-21
+updated: 2025-10-23
 ---
+
+> **Relevance assessment (2025-10-23):** Canonical reference for current backend workflow; keep active and expand with adapter lifecycles as needed.
 
 # LocalAI Backend Integration Guide
 

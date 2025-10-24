@@ -1,8 +1,10 @@
 ---
 title: "Phase 1 Quick Start: Hardware Monitor"
 summary: "5-minute setup guide for multi-node hardware monitoring"
-updated: 2025-10-22
+updated: 2025-10-23
 ---
+
+> **Relevance assessment (2025-10-23):** Hardware monitor workflow remains applicable post LocalAI/Ollama migration; keep in main docs.
 
 # Phase 1 Quick Start Guide
 
@@ -213,4 +215,3 @@ Once Phase 1 passes:
 - **Full Implementation**: `PHASE1_HARDWARE_MONITOR_IMPLEMENTATION.md`
 - **Multi-Node Architecture**: `MULTINODE_ARCHITECTURE_PLAN.md`
 - **LocalAI Integration**: `LOCALAI_INTEGRATION_DEEP_DIVE.md`
-

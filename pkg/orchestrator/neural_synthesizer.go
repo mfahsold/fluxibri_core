@@ -119,7 +119,13 @@ func (ns *NeuralSynthesizer) rankByRelevance(query string, results []*latentpb.L
 		if ranked[i].Confidence != ranked[j].Confidence {
 			return ranked[i].Confidence > ranked[j].Confidence
 		}
-		// Secondary sort: answer length (longer = more detailed)
+		// Secondary sort: query relevance (how well answer addresses query)
+		relevanceI := ns.calculateRelevance(query, ranked[i].FinalAnswer)
+		relevanceJ := ns.calculateRelevance(query, ranked[j].FinalAnswer)
+		if relevanceI != relevanceJ {
+			return relevanceI > relevanceJ
+		}
+		// Tertiary sort: answer length (longer = more detailed)
 		return len(ranked[i].FinalAnswer) > len(ranked[j].FinalAnswer)
 	})
 
@@ -428,6 +434,52 @@ func (ns *NeuralSynthesizer) calculateAverageConfidence(results []*latentpb.Late
 	}
 
 	return sum / float32(len(results))
+}
+
+// calculateRelevance computes how well an answer addresses a query
+func (ns *NeuralSynthesizer) calculateRelevance(query string, answer string) float32 {
+	if query == "" || answer == "" {
+		return 0.0
+	}
+
+	queryLower := strings.ToLower(query)
+	answerLower := strings.ToLower(answer)
+
+	// Extract key terms from query (skip stopwords)
+	stopWords := map[string]bool{
+		"the": true, "a": true, "an": true, "and": true, "or": true, "but": true,
+		"in": true, "on": true, "at": true, "to": true, "for": true, "of": true,
+		"with": true, "by": true, "from": true, "is": true, "are": true, "was": true,
+		"were": true, "be": true, "been": true, "this": true, "that": true, "these": true,
+		"what": true, "how": true, "why": true, "when": true, "where": true, "who": true,
+		"do": true, "does": true, "did": true, "can": true, "could": true, "would": true,
+		"should": true, "will": true, "shall": true, "may": true, "might": true,
+	}
+
+	// Get query words
+	queryWords := strings.Fields(queryLower)
+	keyTerms := make([]string, 0)
+	for _, word := range queryWords {
+		word = strings.Trim(word, ".,;:!?()[]{}\"'")
+		if len(word) > 2 && !stopWords[word] {
+			keyTerms = append(keyTerms, word)
+		}
+	}
+
+	if len(keyTerms) == 0 {
+		return 1.0 // No specific terms to match
+	}
+
+	// Count how many key terms appear in answer
+	matchCount := 0
+	for _, term := range keyTerms {
+		if strings.Contains(answerLower, term) {
+			matchCount++
+		}
+	}
+
+	// Return relevance score (0.0 to 1.0)
+	return float32(matchCount) / float32(len(keyTerms))
 }
 
 // calculateQualityScore assesses answer quality based on multiple factors

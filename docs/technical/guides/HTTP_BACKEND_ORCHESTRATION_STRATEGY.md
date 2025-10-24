@@ -1,8 +1,10 @@
 ---
 title: "Orchestrator Redesign: HTTP Backend Integration Strategy"
 summary: "Concrete implementation plan to fix worker tier registration for LocalAI/Ollama HTTP backends"
-updated: 2025-10-22
+updated: 2025-10-23
 ---
+
+> **Relevance assessment (2025-10-23):** Active design doc guiding HTTP adapter work; keep until implementation complete and merge outcomes into architecture docs.
 
 ## Problem Statement
 

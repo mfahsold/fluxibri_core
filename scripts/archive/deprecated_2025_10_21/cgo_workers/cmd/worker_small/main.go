@@ -25,6 +25,39 @@ import (
 	"github.com/spf13/viper"
 )
 
+func RunE() error {
+	// Load configuration
+	if err := config.LoadAll(); err != nil {
+		return fmt.Errorf("failed to load configuration: %w", err)
+	}
+
+	// Initialize logging
+	if err := logging.InitFromEnv("info"); err != nil {
+		return fmt.Errorf("failed to initialize logging: %w", err)
+	}
+
+	// Load TLS credentials
+	creds, err := grpcutil.ClientTransportCredentials("orchestrator:9000")
+	if err != nil {
+		return fmt.Errorf("failed to load TLS credentials: %w", err)
+	}
+
+	// Run worker
+	opts := simpleworker.Options{
+		Name:            "worker_small",
+		ModelEnv:        "SMALL_MODEL_PATH",
+		AltModelEnv:     "WORKER_SMALL_PATH",
+		QueueEnv:        "JOB_QUEUE_SMALL",
+		DefaultQueue:    "jobs.small",
+		Creds:           creds,
+		Tier:            "small",
+		EnableStreaming: viper.GetBool("ENABLE_STREAMING"),
+	}
+
+	ctx := context.Background()
+	return simpleworker.Run(ctx, opts, nil)
+}
+
 func main() {
 	// Load configuration
 	if err := config.LoadAll(); err != nil {

@@ -1,8 +1,10 @@
 ---
 title: "Executive Summary: HTTP Backend + Web UI Roadmap"
-summary: "Complete overview of what we've built, what's next, and how to execute"
-updated: 2025-10-22
+summary: "Complete overview of what we've built, what's next, and how to execute (archived legacy plan)"
+updated: 2025-10-27
 ---
+
+> **Status (2025-10-27):** Archived. Superseded by the Open Web UI backend-provider strategy documented in `docs/Product_Requirements_Document.md` and the Open Web UI integration guides.
 
 # Executive Summary: Fluxibri HTTP Backend & Web UI
 

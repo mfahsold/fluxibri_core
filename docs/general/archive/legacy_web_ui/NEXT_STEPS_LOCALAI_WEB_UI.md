@@ -1,8 +1,10 @@
 ---
 title: "Next Steps: LocalAI Update → Web UI Implementation"
-summary: "Immediate action plan for updating LocalAI and building Fluxibri Web UI"
-updated: 2025-10-22
+summary: "Immediate action plan for updating LocalAI and building Fluxibri Web UI (archived legacy plan)"
+updated: 2025-10-27
 ---
+
+> **Status (2025-10-27):** Archived. Superseded by the Open Web UI backend-provider roadmap in `docs/Product_Requirements_Document.md` and supporting integration guides.
 
 # Next Steps: LocalAI + Fluxibri Web UI
 

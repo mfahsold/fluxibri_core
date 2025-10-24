@@ -12,29 +12,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
-	"github.com/spf13/viper"
 )
-
-func TestWorkerNameEnvOverride_NoCGO(t *testing.T) {
-	logger := testutil.NewLogger(t)
-	perf := testutil.NewPerformanceTracker(t)
-	defer func() { logger.Summary(); perf.Report() }()
-
-	logger.SectionStart("Worker Name Env Override Test Setup")
-	orig := viper.GetString("WORKER_NAME")
-	t.Cleanup(func() { viper.Set("WORKER_NAME", orig) })
-	viper.Set("WORKER_NAME", "tinybird")
-	logger.Metric("worker_name_override", "tinybird", "text")
-
-	logger.SectionEnd("Worker Name Env Override Test Setup")
-
-	logger.SectionStart("Worker Name Env Override Execution")
-	got := workerName()
-	testutil.AssertEqual(t, "tinybird", got, "worker name override")
-	logger.Success("Worker name environment override working correctly")
-
-	logger.SectionEnd("Worker Name Env Override Execution")
-}
 
 func TestRunERequiresTLS_NoCGO(t *testing.T) {
 	logger := testutil.NewLogger(t)

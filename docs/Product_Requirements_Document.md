@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri - Product Requirements Document (2025-2026)"
 summary: "Minimal Lovable Product vision with validated performance, test-time compute scaling, multi-backend orchestration, and cooperative edge AI"
-updated: 2025-10-21
+updated: 2025-10-27
 ---
 
 # Fluxibri – Product Requirements Document (PRD)
@@ -10,11 +10,77 @@ updated: 2025-10-21
 
 **Document Status**: ✅ **Production-Validated** (92% latency improvement, Latent Phase 1 complete, Multi-Backend architecture operational)
 
+## Executive Summary
+
+- **Product stance**: Fluxibri v2.0 operates as an **OpenAI-compatible backend provider** for Open Web UI—comparable to Ollama or LocalAI—but adds renewable-aware orchestration behind the scenes.
+- **User promise**: *Invisible Intelligence*. End users stay inside Open Web UI, select Fluxibri as a backend, and simply notice greener, faster answers plus a subtle energy badge.
+- **Platform focus**: Ship `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, and energy-aware scheduling that auto-discovers workers via mDNS, exposes energy insight through an overlay, and surfaces admin controls via lightweight Go templates.
+- **Organisational simplification**: Retire bespoke frontends, CLI tooling, and heavy permission stacks so teams can concentrate on backend reliability, energy intelligence, and deployment ergonomics.
+- **MLP guardrails**: The Minimal Lovable Product is defined by Open Web UI-first workflows, zero-config worker onboarding, renewable-biased scheduling, and measurable energy transparency rather than UI innovation.
+
 ## 1. Vision & Scope
 
 ### Vision
 
-Fluxibri promises **local, private, energy-efficient AI services** powered by renewable energy and adaptive intelligence. Each node operates like a little colibri: local, agile, and solar-powered, dynamically adjusting its "metabolic rate" to match available energy while maintaining quality.
+Fluxibri promises **local, private, energy-efficient AI services** powered by renewable energy and adaptive intelligence. Each node operates like a little colibri: local, agile, and solar-powered, dynamically adjusting its "metabolic rate" to match available energy while maintaining quality. The mantra for v2.0 is *Invisible Intelligence*—Fluxibri should be felt through faster, greener results, not seen as yet another interface to learn.
+
+#### v2.0 Architectural Direction (October 2025 Update)
+
+We are pivoting from a standalone user interface to a backend-provider posture that embraces the thriving Open Web UI ecosystem. The guiding principle: **Fluxibri focuses on energy-aware intelligence; Open Web UI delivers the familiar chat UX**.
+
+**Paradigm Shift**
+
+```
+v1.x  (Standalone)             v2.0  (Backend Provider)
+┌───────────────┐              ┌──────────────┐
+│ Fluxibri Web  │              │ Open Web UI  │
+│ (custom UI)   │              │ (trusted UX) │
+└──────▲────────┘              └──────▲───────┘
+       │                               │
+       ▼                               ▼
+┌───────────────┐              ┌──────────────┐
+│ Fluxibri API  │◄────────────►│ Fluxibri API │  (OpenAI-compatible)
+└──────▲────────┘              └──────▲───────┘
+       │                               │
+       ▼                               ▼
+┌───────────────┐              ┌──────────────┐
+│ Workers       │              │ Workers       │
+└───────────────┘              └──────────────┘
+```
+
+**v2.0 highlights**
+
+- **OpenAI API compatibility** (ship-ready endpoints):  
+  `POST /v1/chat/completions`, `GET /v1/models`, `POST /v1/embeddings`
+- **Zero-friction adoption**: Open Web UI treats Fluxibri like Ollama/LocalAI, unlocking installs, docs, and community familiarity.
+- **Energy telemetry overlay**: A lightweight widget surfaces battery %, PV production, and energy mode without obstructing chats.
+- **Automatic worker discovery**: Edge workers broadcast availability via mDNS; the orchestrator registers them without manual config.
+- **Streamlined admin experience**: We replace the in-house SPA with Go templates powered by the existing backend, keeping the stack simple and auditable.
+
+These priorities re-center engineering investment on orchestration, energy-awareness, and reliability while letting Open Web UI deliver the “face” of Fluxibri.
+
+#### Guiding Objectives (Idea → MLP Execution)
+
+- **Product Idea – Invisible Intelligence:** Fluxibri should disappear behind Open Web UI and only surface as a trusted energy badge (battery %, solar feed-in, savings). The user’s mental model: “I selected Fluxibri as my backend and everything else just works.”
+- **Technical Goal:** Ship an OpenAI-compatible API with energy-aware scheduling, automatic worker discovery, and lightweight observability that plugs into Open Web UI out of the box. The detailed interface contract is tracked in `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md`.
+- **Experience Goal:** Keep all end-user interaction inside Open Web UI. Provide a minimal overlay widget and per-response energy metadata so energy orchestration stays transparent but unobtrusive.
+- **Organisational Goal:** Focus teams on backend quality, energy intelligence, and operational simplicity. Drop bespoke frontends and CLI maintenance; prefer declarative Go templates and mDNS automation to lower support burden.
+
+#### Change Log v1.x → v2.0
+
+- **Removed (Simplification)**: custom Svelte UI, complex user-facing REST API, end-user CLI, user-permission stack, bespoke chat surface.
+- **Added (Focused Features)**: OpenAI API compatibility layer, Open Web UI backend integration, minimal energy overlay widget, Go template admin console, automatic worker discovery, energy source management UI.
+- **Preserved (Core Differentiators)**: energy-aware scheduling engine, worker orchestration, energy manager integrations, observability stack, resilience patterns.
+
+| Removed (v1.x) | Added/Refined (v2.0) | Preserved Core |
+|----------------|----------------------|----------------|
+| Custom Svelte Web UI | Open Web UI backend-provider integration | Energy-aware scheduler |
+| Custom user-facing REST mix | OpenAI-compatible endpoints (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`) | Worker orchestration & cascade routing |
+| CLI focus for end users | Fluxibri energy overlay widget + Go template admin pages | Energy manager integrations (OpenEMS, Victron, Tibber) |
+| Manual worker registration | mDNS auto-discovery + self-registration | Observability stack (Prometheus/Grafana, logging, tracing) |
+| Complex permission model | Lightweight admin auth (Basic Auth), Open Web UI handles user identity | Resilience patterns, warm cache, latent steering roadmap |
+
+> **Reference:** The granular architecture, API shapes, and dashboard mockups live in `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md`. The PRD summarises intent and success criteria; implementation details should stay DRY by linking back to the architecture document.
 
 The platform embodies **four converging 2025 research trends** that define the future of edge AI:
 
@@ -99,21 +165,31 @@ The system is **real, running, and improving daily**. The question is no longer 
 
 Users must **love** (not just tolerate) these core experiences:
 
+#### Zero-Effort User Journey (Open Web UI First)
+1. Select Fluxibri as backend inside Open Web UI (same UX as choosing Ollama/LocalAI).
+2. Start chatting immediately; responses stream via the OpenAI-compatible API.
+3. Glance at the Fluxibri energy widget (battery %, solar production, renewable share) when curious.
+4. Receive answers annotated with optional “Powered by Fluxibri – energy saved” metadata.
+5. Administrators dip into the Fluxibri admin dashboard only when infrastructure, energy sources, or worker policies need adjustments.
+
+This journey keeps Open Web UI as the single pane of glass while grounding Fluxibri’s value in visible, low-friction energy transparency.
+
 #### 1. Zero-Config Local AI with Privacy Guarantee
-- **One-command setup**: `./scripts/quickstart.sh` → working system in <10 minutes
+- **One-command setup**: `docker compose up -d` (Open Web UI + Fluxibri backend) → first chat in <10 minutes
+- **Trusted UI**: Admins reuse the familiar Open Web UI experience; Fluxibri auto-registers itself as an OpenAI-compatible provider.
 - **No cloud dependency**: Core features work offline (inference, retrieval, energy management)
-- **Visible privacy**: Status HUD shows "All data stays on device" confirmation
-- **Easy model management**: `fluxibri pull gemma-7b` with SHA-256 verification
+- **Visible privacy**: Status HUD shows "All data stays on device" confirmation, mirrored inside Open Web UI’s model info drawer
+- **Easy model management**: `fluxibri pull gemma-7b` with SHA-256 verification (Fluxibri backend) and model selection from the Open Web UI dropdown
 
 **Exit criteria**: ≥90% users complete setup without support, privacy trust score >4.5/5
 
 #### 2. Visible Energy Awareness
-- **Real-time solar icon**: Battery percentage, PV watts, energy mode (Eco/Balanced/Performance)
+- **Fluxibri overlay widget** inside Open Web UI: battery percentage, PV watts, energy mode (Eco/Balanced/Performance) with minimal footprint
 - **Mode switching**: <2s transition (user-triggered or Honey Badger automatic)
 - **Energy savings telemetry**: "Saved 47% energy today (7.2 kWh solar)"
-- **Transparent costs**: "This query cost 0.8 Wh (≈€0.0002 at grid rates)"
+- **Transparent costs**: "This query cost 0.8 Wh (≈€0.0002 at grid rates)" surfaced both in widget and admin dashboard
 
-**Exit criteria**: Energy mode visible in TUI, mode switching <2s, users understand energy/cost tradeoff
+**Exit criteria**: Energy mode visible in the Open Web UI overlay and admin dashboard, mode switching <2s, users understand energy/cost tradeoff
 
 #### 3. Fast Answers for Common Queries
 - **P95 latency <15s**: 95% of simple queries complete in <15s
@@ -124,10 +200,10 @@ Users must **love** (not just tolerate) these core experiences:
 **Exit criteria**: P95 <15s for simple queries, warm cache speedup >50%, user-perceived "instant" feel
 
 #### 4. Transparent Reasoning (Status Streaming)
-- **Live pipeline visibility**: Users see cascade decisions, retrieval progress, latent reasoning activity
+- **Live pipeline visibility**: Cascade decisions, retrieval progress, and latent reasoning events stream through the overlay metadata and admin dashboard.
 - **Event types**: `CASCADE_START`, `CASCADE_CONFIDENCE`, `WARP_SEARCH_START`, `LATENT_COT_THINKING`
-- **Compact HUD**: One-line updates (interactive TTY) or multi-line logs (scripts)
-- **Explainability**: "Escalated to small tier (confidence 0.68 < 0.70 threshold)"
+- **Compact surface**: Energy widget badge + admin timeline summarise status updates without requiring a bespoke CLI.
+- **Explainability**: “Escalated to small tier (confidence 0.68 < 0.70 threshold)” remains visible so operators understand trade-offs.
 
 **Exit criteria**: All pipeline stages visible in HUD, <5ms event publishing overhead, users understand why decisions made
 
@@ -142,21 +218,19 @@ Users must **love** (not just tolerate) these core experiences:
 ### MLP Scope (Q1 2026 Release Target)
 
 **In Scope** (Ship or Die):
-- Worker Cascade with 92% improvement (✅ validated)
+- OpenAI-compatible Fluxibri API powering Open Web UI integrations (chat/completions, embeddings, model discovery)
+- Zero-touch worker onboarding (mDNS auto-discovery, registration health checks, Docker Compose baseline)
+- Energy-aware scheduling and cascade orchestration (validated 92% latency improvement, renewable-aware routing across LocalAI/Ollama/llama.cpp)
+- Fluxibri overlay widget + response metadata exposing energy usage, savings, and worker attribution
+- Lightweight Go template admin dashboard for workers, energy sources, and policy tuning
 - Warp-Core retrieval with fail-safe chain (Warp → Memvid → RediSearch)
-- Energy mode switching (Eco/Balanced/Performance) with <2s latency
-- LocalAI and Ollama adapters wired into the backend selector with renewable-aware routing
-- Status streaming HUD with full pipeline visibility
-- CLI/TUI with offline-first design
-- Warm cache speedup (llama.cpp KV cache)
-- LoRA adapter surfacing (list, select, audit)
-- Self-signed TLS for local gRPC security
+- Warm cache speedup (llama.cpp KV cache) and self-signed TLS for local gRPC/HTTP security
 
 **Out of Scope** (Future Enhancements):
 - Multi-backend beyond llama.cpp (vLLM, SGLang planned Phase 2-3)
 - Latent Steering beyond Phase 1 foundation (Phase 2-3 roadmap exists)
 - Voice-first kiosk (Speakeasy integration prototyped, not MLP-critical)
-- FluxiDesk web UI (CLI/TUI primary, web UI optional)
+- Dedicated FluxiDesk web UI (Open Web UI is the canonical frontend)
 - Federated cooperative network (2026-2030 strategic horizon)
 - Advanced agentic workflows (LangGraph/CrewAI behind feature flags)
 
@@ -164,7 +238,7 @@ Users must **love** (not just tolerate) these core experiences:
 - User satisfaction: >80% users rate experience 4+/5
 - Setup success rate: >90% complete setup without support
 - P95 latency: <15s for simple queries (current: 9.4s avg ✅)
-- Energy mode visibility: 100% users see solar icon, mode indicator
+- Energy mode visibility: 100% users understand the overlay widget status (mode indicator, renewable share)
 - Offline reliability: Core features 100% functional without Internet
 - Cache effectiveness: >50% speedup on warm requests (validated: 57-60% ✅)
 
@@ -249,105 +323,52 @@ Users must **love** (not just tolerate) these core experiences:
 
 ---
 
-## 4. Architecture & Technology Stack
+## 4. Architecture Alignment (v2.0 Summary)
 
-### Multi-Backend Inference Strategy
+Fluxibri exposes a single user-facing surface—the OpenAI-compatible API consumed by Open Web UI—while every other component remains an operational backbone. Implementation specifics (payloads, diagrams, admin mockups, deployment manifests) live in `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md`; this section pinpoints the contractual expectations for product & engineering.
 
-**Key Principle**: The orchestrator selects the optimal backend dynamically based on:
-- Query complexity (0.0-1.0 normalized score)
-- Hardware availability (CPU cores, GPU memory, CUDA/Vulkan/OpenCL support)
-- Energy budget (mW·s cap)
-- Task requirements (voice latency <1.5s, structured output, air-gap constraints)
+### Key Capabilities
 
-**Research Foundation** (see `docs/technical/architecture/Multi_Backend_Strategy.md`):
-- **HotCarbon 2024**: No single engine dominates across all workloads
-- **FlashInfer**: Block-sparse attention, 29-69% latency reduction
-- **SGLang**: RadixAttention KV-cache reuse, 6.4× throughput
-- **PowerInfer**: Hybrid CPU-GPU, 11.69× speedup on consumer hardware
-- **Tokasaurus**: Prefix sharing, 2-3× throughput vs vLLM/SGLang
-- **Bitnet.cpp**: Ternary 1-bit models, 6.25× speedup, ultra-low-power
+- **OpenAI API layer**: `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, `/v1/completions`, and `/health` mirror the OpenAI semantics that Open Web UI and existing SDKs expect. Streaming, usage accounting, and Fluxibri metadata are emitted exactly as described in the architecture doc.
+- **Worker orchestration**: Workers self-advertise via mDNS (`_fluxibri-worker._tcp`), register with the orchestrator, and are scheduled through the energy-aware cascade (micro → small → big tiers). Manual worker registration is an exception, not the norm.
+- **Energy intelligence**: OpenEMS, Victron, and Tibber integrations feed the scheduler and overlay. Policies are configurable but default to renewable-first behaviour with safe battery thresholds.
+- **User surfaces**: A minimal energy widget inside Open Web UI plus a Go-template admin console (workers, energy, policies, health). No bespoke Fluxibri frontends or end-user CLI flows are in scope.
+- **Observability & deployment**: Prometheus/Grafana, structured logs, optional tracing, containerised delivery (Docker Compose for dev, Helm/K3s for production). Optional extras (NATS, etcd, mTLS) remain feature flags.
 
-### Backend Registry (backends.yaml)
+### Validated Learnings (carry over from v1.x)
 
-```yaml
-backends:
-  # Phase 1: llama.cpp (CURRENT PRODUCTION)
-  llama_cpp_small:
-    type: llama.cpp
-    models: [Qwen2.5-3B-Instruct-Q4_K_M.gguf]
-    hardware: {cpu_cores: 4, memory_gb: 8}
-    metrics: {latency_ms: 6200, tokens_per_sec: 26, energy_per_token_mw: 150}
-    features: {voice: true, air_gap: true}
-    
-  llama_cpp_gpu:
-    type: llama.cpp
-    models: [Qwen2.5-7B-Instruct-Q4_K_M.gguf]
-    hardware: {gpu_memory_gb: 8, cuda_compute: "7.5+"}
-    metrics: {latency_ms: 3100, tokens_per_sec: 48, energy_per_token_mw: 650}
-    features: {vulkan: true, cuda: true, opencl: true}
-  
-  # Phase 2: vLLM (PLANNED Q1 2026)
-  vllm_gpu:
-    type: vllm
-    models: [Qwen2.5-14B-Instruct-GPTQ]
-    hardware: {gpu_memory_gb: 16, cuda_compute: "8.0+"}
-    metrics: {latency_ms: 2200, tokens_per_sec: 85, energy_per_token_mw: 800}
-    features: {structured_output: true, speculative_decode: true}
-    
-  # Phase 3: SGLang (PLANNED Q2 2026)
-  sglang_gpu:
-    type: sglang
-    models: [Qwen2.5-32B-Instruct-AWQ]
-    hardware: {gpu_memory_gb: 24, cuda_compute: "8.6+"}
-    metrics: {latency_ms: 1800, tokens_per_sec: 120, energy_per_token_mw: 1100}
-    features: {structured_output: true, constrained_decode: true}
-```
+- **Cascade performance**: 92 % latency improvement (123 s ➝ 9.4 s) after classification fixes, cancellation hygiene, and tier routing. Warm cache cuts repeat queries to ~9 s (≈60 % faster).
+- **Retrieval quality**: Warp-Core’s YCbCr compression delivers ~60 % memory savings with <2 % recall impact, backed by the Warp → Memvid → RediSearch fallback chain.
+- **Operational telemetry**: Redis-backed status streaming gives real-time insight into cascade events (`CASCADE_START`, `LATENT_COT_THINKING`) and underpins the Open Web UI metadata badges.
 
-**Fallback chains**:
-- llama_cpp_small → llama_cpp_gpu → vllm_gpu
-- vllm_gpu → sglang_gpu → tokasaurus_gpu
-- bitnet_cpu → llama_cpp_small (energy-constrained fallback)
-
-### Worker Cascade Performance
-
-**Validated Improvements (October 2025)**:
-
-| Milestone | Latency | Improvement | Key Fix |
-|-----------|---------|-------------|---------|
-| Original timeout bug | 123s | baseline | Hardcoded 120s timeout |
-| Classification fix | 33s | 73% faster | Complexity-based tier selection |
-| Event-based cleanup | 9.4s | 72% faster | Added missing `attemptCancel()` call |
-| **Total improvement** | **9.4s** | **92% faster** | Combined fixes |
-
-**Warm cache speedup** (llama.cpp KV cache):
-- Cold start: 22.7s (includes model load)
-- Warm cache: 9.1s (60% faster)
-- Config: `LLAMA_CACHE_PROMPT=1`, `LLAMA_KEEP_ALIVE=-1`
-
-**Code reference**: `pkg/orchestrator/worker_cascade.go` line 587 (missing `attemptCancel()` was root cause of 30s delay)
-
-### Warp-Core Retrieval Engine
-
-**YCbCr Vector Compression**:
-- **Storage**: PCA-based Y/Cb/Cr split, MP4 residual encoding
-- **Memory savings**: ~60% vs raw embeddings
-- **Recall impact**: <2% degradation (validated in testing)
-
-**Three-Stage Refiner**:
-1. **Y-Only ANN Search**: Fast 1-D search, ~3ms per query
-2. **Hybrid Refinement**: FAISS IVF-PQ/OPQ on CUDA (when energy permits)
-3. **AVQ Refinement**: GPU-accelerated chroma decode (MP4 → Cb/Cr), NPP distance kernels
-
-**Energy gating**: Honey Badger decides whether to enable GPU refinement based on:
-- Available mW·s budget
-- PV forecast and battery SoC
-- Query confidence (low confidence → enable refinement)
-
-**Fallback chain**: Warp-Core → Memvid → RediSearch (lexical keyword indices)
+> **Implementation note:** Every technical detail, from API structs to overlay plugin snippets, belongs in `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md`. The PRD stays DRY by only capturing intent and success constraints.
 
 ---
 
 ## 5. Roadmap & Milestones
+
+### v2.0 Transition Plan (Q1–Q3 2026)
+
+**Phase 1 – Backend Provider MVP (≈200-300h, ~2 months)**
+- OpenAI API compatibility layer (chat completions, embeddings, models)
+- Worker agent with mDNS discovery + zero-config registration
+- Round-robin scheduler baseline and Open Web UI connection flow
+- Go template admin dashboard (energy summary, worker list)
+- Docker Compose bundle (Fluxibri API + Open Web UI + worker)
+
+**Phase 2 – Energy Awareness Enhancements (≈150-250h, ~2 months)**
+- Energy-aware routing policies and forecasting hooks (OpenEMS, Victron)
+- Battery health telemetry, PV forecasting input, and alerting
+- Fluxibri overlay widget shipped as Open Web UI tool (battery %, PV, mode)
+- Expanded scheduling policies (Eco/Balanced/Performance auto-switching)
+
+**Phase 3 – Production Hardening (≈200-300h, ~2 months)**
+- K3s/Helm deployment manifests and GitOps automation
+- Comprehensive load, resilience, and security testing
+- mTLS optionality for worker to orchestrator links
+- Performance tuning (latency budgets, token/J benchmarks)
+
+**Total investment**: 550-850 engineering hours (~3-5 developer months) aligned with the user’s strategic target.
 
 ### Near-Term Roadmap (Q4 2025 – Q1 2026)
 
@@ -569,6 +590,22 @@ backends:
 
 ---
 
+## 6. Operating Model & Ownership
+
+- **Backend & Core Platform** – maintain the OpenAI API layer, cascade scheduler, worker registry, and admin console templates; uphold latency/energy SLAs and regression gates.
+- **Energy & Integrations** – own data contracts with OpenEMS, Victron, Tibber (or equivalents), validate forecasts, and keep overlay metrics accurate.
+- **DevEx & Deployment** – provide reproducible Docker Compose + Helm bundles, observability baselines, and automated smoke/perf tests for the provider API.
+- **Docs & Enablement** – curate `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md`, this PRD, and onboarding guides (`V2_START_HERE.md`, `V2_QUICK_REFERENCE.md`) so contributors stay aligned without duplicating detail.
+- **Product & DX** – facilitate decision reviews (weekly architecture sync, quarterly roadmap checkpoint) to keep the PRD, backlog, and architecture document in lockstep.
+
+## 7. Risks & Open Questions
+
+- **Energy data availability** – OpenEMS/Victron APIs must stay reachable and trusted; plan fallbacks for degraded telemetry and document overlay behaviour when signals drop.
+- **Overlay adoption in Open Web UI** – UX must remain unobtrusive; monitor plugin performance and be ready to iterate on polling rates or visual density.
+- **Network discovery** – mDNS auto-registration assumes layer-2 visibility; provide guidance (and tests) for segmented networks or multi-site deployments.
+- **Security posture** – Admin basic auth and optional mTLS satisfy current scope, but we should track demand for SSO, audit export encryption, and per-worker credentials.
+- **Backend expansion** – vLLM/SGLang integration introduces higher GPU demand; capture energy/latency trade-offs before promoting to default tiers.
+
 ## 8. Target Users & Use Cases
 
 ### Primary User Groups
@@ -596,16 +633,16 @@ backends:
 ### Jobs-to-be-Done
 
 #### Core Workflows (MLP Priority)
-1. **Local RAG Assistant**: Query private knowledge base (documents, FAQs) with citations, 100% offline
-2. **Energy-Aware Routing**: Automatic backend selection based on solar availability and query complexity
-3. **Privacy-First Inference**: All data stays on device, audit trails for compliance without data exposure
-4. **Voice-First Interaction**: Offline STT/TTS for kiosk demos and accessibility
+1. **Open Web UI Energy-Aware Chat**: Users select Fluxibri as backend, receive answers via the OpenAI API, and see energy metadata inline.
+2. **Renewable-First Scheduling**: Scheduler chooses workers based on energy availability, policy weights, and model capability (zero-operator touch).
+3. **Zero-Config Worker Operations**: Operators rely on mDNS discovery and the admin dashboard to onboard, inspect, and manage workers without manual registration.
+4. **Local RAG Assistant**: Query private knowledge bases with citations while keeping data on device; Warp-Core retrieval remains the default path.
 
 #### Advanced Workflows (Post-MLP)
-5. **Distributed MoE Inference**: Multi-device coordination with energy budget enforcement
-6. **Cooperative Model Sharing**: FluxShare cache reduces download bandwidth for community
-7. **Batch Processing**: Document classification, data extraction with energy/time savings metrics
-8. **Off-Grid Creative Work**: AI coding assistant on balcony solar (validated use case)
+5. **Privacy-First Inference Extensions**: Cross-node policy controls, encrypted audit exports, and federated sharing.
+6. **Distributed MoE Inference**: Multi-device coordination with energy budget enforcement.
+7. **Batch Processing**: Document classification, data extraction with energy/time savings metrics.
+8. **Voice-First Interaction**: Offline STT/TTS or kiosk experiences layered on top of the backend provider model.
 
 ### User Success Criteria
 
@@ -618,31 +655,16 @@ backends:
 
 ---
 
-## 9. Success Metrics Summary
+## 9. References & Supporting Artefacts
 
-### MLP Exit Criteria (Q1 2026)
+- `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md` – canonical architecture blueprint (API contracts, diagrams, overlay/plugin reference).
+- `V2_START_HERE.md` & `V2_QUICK_REFERENCE.md` – contributor onboarding checklists aligned with this PRD.
+- `V2_STATUS_DASHBOARD.md` – live progress tracker for roadmap phases and success metrics.
+- `ARCHITECTURE_V2_MIGRATION_STRATEGY.md` – guidance for transitioning existing v1.x deployments.
+- `EXECUTIVE_MEMO_V2_DECISION.md` – executive rationale underpinning the v2.0 pivot.
+- `docs/technical/guides/LocalAI_Backend_Integration_Guide.md`, `LocalAI_ADAPTER_STRATEGY.md` – backend-specific runbooks referenced by the scheduler.
 
-| Metric | Target | Current Status |
-|--------|--------|----------------|
-| User Satisfaction | >80% (4+/5) | Not measured yet |
-| Setup Success Rate | >90% | Not measured yet |
-| P95 Latency (Simple) | <15s | 9.4s avg ✅ |
-| Energy Mode Visibility | 100% | TUI implemented ✅ |
-| Offline Reliability | 100% core features | Validated ✅ |
-| Warm Cache Speedup | >50% | 57-60% ✅ |
-| Recall@10 (Warp-Core) | ≥0.85 | Testing in progress |
-
-### Long-Term KPIs (2027-2030)
-
-- **Tokens/Joule**: ≥45 (target 2× cloud efficiency)
-- **MTR (Mean Time to Resilience)**: ≤15 minutes
-- **Cooperative Participation**: ≥65% active nodes per quarter
-- **Renewable Energy Usage**: ≥80% self-supply
-- **Community Impact**: 1000+ nodes, carbon-negative AI workloads
-
----
-
-## Conclusion
+## 10. Conclusion & Next Steps
 
 Fluxibri is **not vaporware**—it's a working system with validated 92% performance improvements, deployed infrastructure, and a clear path to a Minimal Lovable Product. The vision is ambitious but grounded in research, production testing, and user-centric design.
 
@@ -653,4 +675,4 @@ Fluxibri is **not vaporware**—it's a working system with validated 92% perform
 4. Measure field deployment energy savings
 5. Publish cooperative pilot results (Q4 2026)
 
-The hummingbird is ready to fly.
+The hummingbird is ready to fly. Use this PRD for direction and success criteria, track execution via the roadmap dashboards, and rely on `docs/technical/architecture/Fluxibri_Software_Architecture_v2.0.md` for canonical schematics, API payloads, and UI mockups.

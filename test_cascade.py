@@ -97,10 +97,14 @@ class CascadeTester:
         
         # Check Redis
         try:
-            import redis
+            import redis  # type: ignore
             r = redis.Redis(host='localhost', port=6379, decode_responses=True)
             status["redis"] = r.ping()
-        except:
+        except ImportError:
+            # Redis package not available
+            pass
+        except Exception:
+            # Redis service not available or other error
             pass
         
         return status
