@@ -1,4 +1,3 @@
-can you help me with these errors? # =============================================================================
 # Fluxibri ignore rules (structured by category)
 # =============================================================================
 
@@ -125,6 +124,7 @@ docs/.index_manifest.json
 build/
 third_party/*/build/
 !third_party/llama.cpp/build/  # Keep llama.cpp build for Docker builds
+devstack-test-*/
 
 # 3.7 Local development artifacts
 bin/
@@ -155,8 +155,8 @@ pip-wheel-metadata/
 # 4. Generated documentation & site artefacts
 # -----------------------------------------------------------------------------
 site/
-docs_index.json
-search_index.json
+docs_index.json/
+search_index.json/
 nav_order.yml
 public/index.xml
 public/sitemap.xml
@@ -209,7 +209,6 @@ cmd/**/logs/
 cmd/**/local_env/
 cmd/**/redis_data/
 pkg/**/local_env/
-scripts/build/
 certs/*.crt
 certs/*.key
 certs/*.srl
@@ -224,13 +223,20 @@ certs/*.srl
 /chatui
 /check_llama_env
 /check_prereqs
+/envcompose-helper
+/fluxibri-simple
+/fluxibri-test
+/hardware-monitor
 /devstack
 /embed_server
+/embed_server_bin
 /latentreasoner*
+/llama-server
 /llama_runner
 /llm_service.test
 /menu
 /orchestrator
+/orchestrator_bin
 /retriever
 /search_endpoint
 /test_latent_panel
@@ -239,6 +245,7 @@ certs/*.srl
 /warp_pca_refit
 /warpbench
 /warpclient
+/worker
 /worker_*
 !scripts/
 !cmd/
