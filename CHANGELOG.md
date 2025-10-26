@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-26
+updated: 2025-10-27
 ---
 
 # Changelog
@@ -56,24 +56,10 @@ updated: 2025-10-26
     - `.env`, `.env.example` - Added 20+ new configuration variables for LocalAI/Ollama
   - **Key Features**:
     - Streaming support with SSE (Server-Sent Events) - **FIXED**: Separate HTTP client without timeout for long-running streams
-    - Retry logic: 3 attempts with exponential backoff (1s, 2s, 4s) for 503/429 errors
-    - Capability-based routing: GPU support, streaming, functions, embeddings, energy profiles
-    - Worker tier backend mappings: pico/micro → ollama, small/big → localai
-    - Health checks and graceful degradation
-  - **Testing**:
-    - Unit tests: 25 tests passing (LocalAI 15, Ollama 10) in 3.12s + 2.03s
-    - Integration tests: Streaming tests passing (9.94s for 50 tokens, 2.36s early termination)
-    - E2E tests: Full stack validation with performance benchmarking
-  - **Performance**: 8-11 tok/s on CPU (i7-7500U), 6-9s latency for 50-100 tokens, <50ms health checks
-  - **See also**: `docs/technical/architecture/Multi_Backend_Strategy.md`, `pkg/orchestrator/README.md`
-
-- Documented the energy-aware LocalAI/Ollama integration blueprint in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md` to guide the sustainability-focused reorientation.
-- Authored the Phase 1 concept paper with architecture diagrams in `docs/technical/concepts/Energy_Aware_Inference_Concept.md` to align engineering and product stakeholders.
-- Added `docs/technical/guides/LocalAI_Integration_Guide.md`, LocalAI environment defaults, and a Docker Compose profile to install and configure LocalAI within the Fluxibri stack.
-- Captured the rollout strategy in `docs/technical/plans/LocalAI_Default_Backend_Implementation.md` to coordinate LocalAI adoption milestones.
 
 ### Changed
 
+- Updated documentation navigation to clarify v0.0.1 implementation status vs. the v2.0 architecture concept (`README.md`, `INDEX.md`) and added direct pointers to `IMPLEMENTATION_ROADMAP.md` alongside the delta analysis (2025-10-27).
 - **ARCHIVED: CGO llama.cpp Workers (2025-10-21)** - Moved to `scripts/archive/deprecated_2025_10_21/cgo_workers/`
   - **Reason**: LocalAI/Ollama HTTP backends replace CGO-based inference for Phase 1
   - **Archived Components**:
