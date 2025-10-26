@@ -347,11 +347,46 @@ services:
       retries: 3
       start_period: 30s
 
+  open-webui:
+    <<: *fluxibri-service
+    image: "${OPEN_WEBUI_IMAGE:-ghcr.io/open-webui/open-webui:main}"
+    ports:
+      - "${OPEN_WEBUI_PORT:-3000}:8080"
+    environment:
+      # Configure Open WebUI to use Fluxibri's OpenAI-compatible API
+      OPENAI_API_BASE_URLS: "http://api_server:8100/v1"
+      OPENAI_API_KEYS: "${OPENAI_API_KEY:-fluxibri-key}"
+      # WebUI configuration
+      WEBUI_NAME: "${WEBUI_NAME:-Fluxibri AI}"
+      WEBUI_URL: "${WEBUI_URL:-http://localhost:3000}"
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-change-this-secret-key-in-production}"
+      # Data persistence
+      DATA_DIR: "/app/backend/data"
+      # Disable Ollama direct connection (use Fluxibri orchestration)
+      ENABLE_OLLAMA_API: "false"
+      # Optional: Enable RAG features
+      ENABLE_RAG_WEB_SEARCH: "${ENABLE_RAG_WEB_SEARCH:-true}"
+      RAG_WEB_SEARCH_ENGINE: "${RAG_WEB_SEARCH_ENGINE:-searxng}"
+      RAG_WEB_SEARCH_RESULT_COUNT: "${RAG_WEB_SEARCH_RESULT_COUNT:-5}"
+      SEARXNG_QUERY_URL: "${SEARXNG_QUERY_URL:-http://searxng:8080/search?q=<query>}"
+    volumes:
+      - open_webui_data:/app/backend/data
+    depends_on:
+      api_server:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
 volumes:
   redis_data:
-
   searxng_data:
-
+  open_webui_data:
 
 networks:
   fluxibri_net:
