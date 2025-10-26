@@ -1,10 +1,20 @@
 ---
 title: "Complete Session Index"
-summary: "Central index for all testing, CLI, and integration resources"
-updated: "2025-10-23"
+summary: "Entry point for current architecture docs, roadmap, and historical session notes"
+updated: "2025-10-27"
 ---
 
-# Complete Session Index
+# Documentation & Session Index
+
+## Current Architecture Resources
+
+- `README.md` — high-level overview and version alignment guidance for v0.0.1 vs. the v2.0 architecture concept.
+- `IMPLEMENTATION_ROADMAP.md` — authoritative plan for closing the remaining 13% gap to the v0.1.0 production release.
+- `DELTA_ANALYSIS.md` — detailed comparison of planned architecture vs. implemented components with status by subsystem.
+
+Use this section as the starting point when you need to understand the live system today. The material below is preserved for historical traceability of the October 23 cascade testing session.
+
+## Historical Session Index
 
 **Date:** October 23, 2025  
 **Session:** Cascade Testing + Terminal Prompting + Cline Integration  

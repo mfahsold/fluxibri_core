@@ -1,6 +1,6 @@
 title: Fluxibri Core
 summary: Local-first AI orchestration with energy-aware processing and research-backed optimization
-updated: 2025-10-20
+updated: 2025-10-27
 review:
   needed: true
   tags:
@@ -14,6 +14,15 @@ review:
 # Fluxibri Core
 
 **Local-First AI Orchestration** - Enterprise-grade orchestration for local AI inference with energy-aware scheduling, multi-backend support, and sub-second voice pipelines. HTTP-first architecture with LocalAI and Ollama as primary backends, with legacy llama.cpp support available.
+
+## Version Alignment
+
+Fluxibri's codebase is presently at **v0.0.1 (implementation)** while the architectural vision documents reference the **"v2.0 Backend Provider Strategy"**. The delta analysis confirms that roughly 87% of the v2.0 architecture is already shipped in v0.0.1. Use these two documents to anchor what exists today and what remains:
+
+- `IMPLEMENTATION_ROADMAP.md` — canonical plan from v0.0.1 to the v0.1.0 production release.
+- `DELTA_ANALYSIS.md` — side-by-side comparison of planned architecture vs. current implementation progress.
+
+When referencing "v2.0" in other documentation, treat it as an architectural concept rather than a version tag in Git or the CLI. All user-facing tooling should keep using the v0.x semantic versioning sequence until the roadmap work lands.
 
 ## Operational Contexts
 
