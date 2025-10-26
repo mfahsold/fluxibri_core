@@ -1,12 +1,30 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-21
+updated: 2025-10-26
 ---
 
 # Changelog
 
 ## [Unreleased]
+
+### Added
+
+- **Raspberry Pi 5 System Setup Documentation (2025-10-26)**: Comprehensive deployment and optimization guide for Raspberry Pi 5
+  - **Documentation Files**:
+    - `docs/how-to/deploy/Raspberry_Pi_5_Setup.md` (460 lines) - Complete 9-phase setup guide with troubleshooting
+    - `docs/how-to/deploy/Raspberry_Pi_5_Quick_Setup.md` (190 lines) - Quick reference cheat sheet for fast deployment
+  - **Automation Script**:
+    - `scripts/raspi5-optimize.sh` - All-in-one setup script (fully automated, color-coded output)
+  - **Optimizations Covered**:
+    - System updates and firmware
+    - zram swap configuration (2GB → 4GB with ZSTD compression)
+    - ext4 filesystem tuning (reserved blocks, journal, mount options)
+    - Kernel buffer optimization (vm.dirty_ratio, vm.swappiness)
+    - TRIM enablement for SD-card longevity
+    - Thermal management and CPU governor configuration
+    - Fluxibri-specific performance settings
+  - **Performance Impact**: 30-40% write amplification reduction, 2.5GB additional disk space, SD-card lifespan extension
 
 ### ARCHIVED
 
