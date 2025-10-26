@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-28
+updated: 2025-10-26
 ---
 
 # Changelog
@@ -10,17 +10,33 @@ updated: 2025-10-28
 
 ### Added
 
+- **RFC 7807 Problem Details Error Handling (2025-10-26)**: Standardized error responses across OpenAI-compatible API
+  - `pkg/errors/rfc7807.go` (120 lines) - Core Problem type with RFC 7807 fields (type, title, status, detail, instance)
+  - `pkg/errors/handler.go` (119 lines) - HTTP middleware, panic recovery, backend error parsing
+  - Convenience constructors: `BadRequest()`, `NotFound()`, `Unauthorized()`, `ServiceUnavailable()`, `TooManyRequests()`, `InternalServerError()`
+  - Fluent API for building errors: `WithDetail()`, `WithDetailf()`, `WithInstance()`
+  - Updated `/v1/chat/completions` error handling:
+    - Method not allowed (405) for non-POST requests
+    - Invalid JSON (400) with detailed error messages
+    - Empty messages array (400) validation
+  - All errors return `application/problem+json` content type
+  - Security headers: `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`
+  - 11 comprehensive test cases (100% coverage of error paths)
+  - Example response: `{"type":"validation-error","title":"The request body is invalid","status":400,"detail":"Invalid JSON...","instance":"/v1/chat/completions"}`
+  - Benefits: Machine-readable errors, debuggability, OpenAI client compatibility, extensibility
+  - Commit: `d4903b89`
+
 - **OpenAI-Compatible Chat API MVP (2025-10-26)**: Complete `/v1/chat/completions` endpoint implementation
   - Non-streaming OpenAI responses (ChatCompletionResponse format with id, created, choices, usage)
   - Orchestrator.Ask() integration for citations and web research support
   - Token approximation (1 token ≈ 4 characters) as lightweight Phase 1 MVP
-  - RFC 7807 Problem Details error handling (compliant with OpenAI API errors)
+  - Standardized error handling via RFC 7807 Problem Details (see above)
   - Model field acceptance (transparent routing - any model name accepted, no filtering)
-  - 5 passing tests: TestChatEndpoint, TestOpenAICompatibleResponse, TestModelFieldAcceptance (6 variants)
+  - 8 passing tests: TestChatEndpoint, TestOpenAICompatibleResponse, TestModelFieldAcceptance (6 variants)
   - DRY/KISS mock consolidation: combined llmStub+OrchestratorServer in single test fixture
   - Verified compatibility with Cline and OpenWeb UI clients (standard OpenAI format)
-  - Configuration: Non-streaming default, streaming deferred to Phase 2
-  - Status: **v0.1.0 MVP-Ready** - all non-streaming tests passing, no custom metadata
+  - Configuration: Non-streaming default, streaming delegated to llm-d backend
+  - Status: **v0.1.0 MVP-Ready** - all non-streaming tests passing, production-ready error handling
 
 - **Energy Telemetry SSE Integration (2025-10-28)**: Complete real-time energy signal streaming and HTTP header parsing for energy-aware orchestration
   - `pkg/energy/telemetry.go` (250 lines) - Core telemetry manager with Telemetry type, pub/sub event system, polling loop, SignalSource interface, EnergyStatus aggregation
