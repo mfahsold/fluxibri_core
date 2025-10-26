@@ -8,6 +8,17 @@ updated: 2025-10-27
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation Architecture Updated (2025-10-27)**: "Low hanging fruit" documentation sprint
+  - Updated `README.md` with v0.0.1 implementation status and version clarity (v0.0.1 code vs v2.0 concept)
+  - Restructured `INDEX.md` from session-focused (465 lines) to architecture-focused (120 lines)
+  - Added implementation progress table (87% complete: 1,230/1,410 hours done)
+  - Clarified production-ready components (API, backends, cascade, discovery, Docker, config, TUI)
+  - Documented remaining gaps with estimated hours (CLI 20h, Testing 60h, Docs 40h+)
+  - Cross-referenced core analysis documents: `DELTA_ANALYSIS.md`, `IMPLEMENTATION_ROADMAP.md`
+  - All navigation improvements maintain backward compatibility (docs/v2.0/, docs/checklists/ preserved)
+
 ### ARCHIVED
 
 - **Docker Image Builds for CGO Workers (2025-10-21)**: Complete DRY refactor - eliminated redundant llama.cpp compilation in Docker images
@@ -23,6 +34,7 @@ updated: 2025-10-27
 
 ### Added
 
+- **Architecture Current-State summary (2025-10-27)**: Documented the live v0.0.1 architecture in `ARCHITECTURE_CURRENT.md`, complementing `IMPLEMENTATION_ROADMAP.md` and `DELTA_ANALYSIS.md` for clarity on what already exists.
 - **LocalAI/Ollama Backend Integration (2025-10-21)**: Complete integration of LocalAI and Ollama backends with intelligent routing
   - **New Components**:
     - `pkg/orchestrator/inference_backend.go` (194 lines) - Unified InferenceBackend interface for all LLM backends
