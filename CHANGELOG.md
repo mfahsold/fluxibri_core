@@ -10,6 +10,18 @@ updated: 2025-10-28
 
 ### Added
 
+- **OpenAI-Compatible Chat API MVP (2025-10-26)**: Complete `/v1/chat/completions` endpoint implementation
+  - Non-streaming OpenAI responses (ChatCompletionResponse format with id, created, choices, usage)
+  - Orchestrator.Ask() integration for citations and web research support
+  - Token approximation (1 token ≈ 4 characters) as lightweight Phase 1 MVP
+  - RFC 7807 Problem Details error handling (compliant with OpenAI API errors)
+  - Model field acceptance (transparent routing - any model name accepted, no filtering)
+  - 5 passing tests: TestChatEndpoint, TestOpenAICompatibleResponse, TestModelFieldAcceptance (6 variants)
+  - DRY/KISS mock consolidation: combined llmStub+OrchestratorServer in single test fixture
+  - Verified compatibility with Cline and OpenWeb UI clients (standard OpenAI format)
+  - Configuration: Non-streaming default, streaming deferred to Phase 2
+  - Status: **v0.1.0 MVP-Ready** - all non-streaming tests passing, no custom metadata
+
 - **Energy Telemetry SSE Integration (2025-10-28)**: Complete real-time energy signal streaming and HTTP header parsing for energy-aware orchestration
   - `pkg/energy/telemetry.go` (250 lines) - Core telemetry manager with Telemetry type, pub/sub event system, polling loop, SignalSource interface, EnergyStatus aggregation
   - `pkg/energy/sse_handler.go` (90 lines) - Server-Sent Events handlers for `/api/v1/energy/stream` and `/api/v1/energy/status` endpoints

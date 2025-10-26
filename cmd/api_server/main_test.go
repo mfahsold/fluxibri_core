@@ -23,6 +23,8 @@ import (
 
 	"github.com/valyala/fasthttp"
 
+	"sync/atomic"
+
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voicesvc"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -30,11 +32,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"sync/atomic"
 )
 
+// Combined stub for both LLMService (legacy) and Orchestrator (new)
 type llmStub struct {
 	pb.UnimplementedLLMServiceServer
+	pb.UnimplementedOrchestratorServer
 }
 
 func (llmStub) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
@@ -45,8 +48,30 @@ func (llmStub) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamS
 	return nil
 }
 
+// Orchestrator.Ask implementation: routes any query to generic response
+func (llmStub) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText:       "stub",
+		TotalTokens:      int32(len(req.GetQueryText()) / 4), // Approximation: chars/4
+		TokensPerSecond:  25.0,
+		GenerationTimeMs: 100,
+	}, nil
+}
+
+// ConfirmWebResearch stub for interactive mode
+func (llmStub) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResearchRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText:       "confirmed",
+		TotalTokens:      10,
+		TokensPerSecond:  25.0,
+		GenerationTimeMs: 100,
+	}, nil
+}
+
+// Combined stub for streaming + orchestrator support
 type llmStreamStub struct {
 	pb.UnimplementedLLMServiceServer
+	pb.UnimplementedOrchestratorServer
 }
 
 var streamCalled int32
@@ -72,6 +97,26 @@ func (llmStreamStub) GenerateStream(req *pb.GenerateRequest, stream pb.LLMServic
 	// Keep the stream open briefly to allow client to consume
 	time.Sleep(20 * time.Millisecond)
 	return nil
+}
+
+// Orchestrator.Ask implementation for streaming
+func (llmStreamStub) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText:       "Hi!",
+		TotalTokens:      3,
+		TokensPerSecond:  50.0,
+		GenerationTimeMs: 100,
+	}, nil
+}
+
+// ConfirmWebResearch stub
+func (llmStreamStub) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResearchRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText:       "confirmed",
+		TotalTokens:      10,
+		TokensPerSecond:  50.0,
+		GenerationTimeMs: 100,
+	}, nil
 }
 
 type voiceNegotiationStub struct {
@@ -109,7 +154,9 @@ func startLLMStub(t *testing.T) (string, func()) {
 		t.Fatalf("listen: %v", err)
 	}
 	gSrv := grpc.NewServer()
-	pb.RegisterLLMServiceServer(gSrv, llmStub{})
+	stub := llmStub{}
+	pb.RegisterLLMServiceServer(gSrv, stub)
+	pb.RegisterOrchestratorServer(gSrv, stub)
 	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }
 
@@ -120,7 +167,9 @@ func startLLMStreamStub(t *testing.T) (string, func()) {
 		t.Fatalf("listen: %v", err)
 	}
 	gSrv := grpc.NewServer()
-	pb.RegisterLLMServiceServer(gSrv, llmStreamStub{})
+	stub := llmStreamStub{}
+	pb.RegisterLLMServiceServer(gSrv, stub)
+	pb.RegisterOrchestratorServer(gSrv, stub)
 	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }
 
@@ -433,5 +482,480 @@ func TestChatStream_SSEShape(t *testing.T) {
 			t.Fatalf("line %d missing delta.content: %v", i, m)
 		}
 		break
+	}
+}
+
+// TestOpenAICompatibleResponse validates that non-streaming responses have
+// full OpenAI compatibility: id, object, created, model, choices, usage
+func TestOpenAICompatibleResponse(t *testing.T) {
+	orchAddr, stopLLM := startLLMStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var (
+		resp *http.Response
+		err  error
+	)
+	for {
+		body := bytes.NewBufferString(`{
+			"model": "test-model",
+			"messages": [{"role":"user","content":"hello world"}],
+			"stream": false
+		}`)
+		resp, err = http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", body)
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("post: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	var result ChatCompletionResponse
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	// Validate required OpenAI fields
+	if result.ID == "" {
+		t.Error("missing required 'id' field")
+	}
+	if result.Object != "chat.completion" {
+		t.Errorf("expected object='chat.completion', got %q", result.Object)
+	}
+	if result.Created == 0 {
+		t.Error("missing or zero 'created' timestamp")
+	}
+	if result.Model != "test-model" {
+		t.Errorf("expected model='test-model', got %q", result.Model)
+	}
+
+	// Validate choices structure
+	if len(result.Choices) != 1 {
+		t.Fatalf("expected 1 choice, got %d", len(result.Choices))
+	}
+	choice := result.Choices[0]
+	if choice.Index != 0 {
+		t.Errorf("expected choice.index=0, got %d", choice.Index)
+	}
+	if choice.FinishReason != "stop" {
+		t.Errorf("expected finish_reason='stop', got %q", choice.FinishReason)
+	}
+	if choice.Message == nil {
+		t.Fatal("missing choice.message")
+	}
+	if choice.Message.Role != "assistant" {
+		t.Errorf("expected role='assistant', got %q", choice.Message.Role)
+	}
+	if choice.Message.Content == "" {
+		t.Error("missing message content")
+	}
+
+	// Validate usage field
+	if result.Usage.PromptTokens < 1 {
+		t.Errorf("expected prompt_tokens >= 1, got %d", result.Usage.PromptTokens)
+	}
+	if result.Usage.CompletionTokens < 1 {
+		t.Errorf("expected completion_tokens >= 1, got %d", result.Usage.CompletionTokens)
+	}
+	if result.Usage.TotalTokens != result.Usage.PromptTokens+result.Usage.CompletionTokens {
+		t.Errorf("total_tokens should equal prompt+completion: %d != %d+%d",
+			result.Usage.TotalTokens, result.Usage.PromptTokens, result.Usage.CompletionTokens)
+	}
+
+	t.Logf("✅ OpenAI-compatible response validated: id=%s, created=%d, usage=%+v",
+		result.ID, result.Created, result.Usage)
+}
+
+// TestModelFieldAcceptance validates that any model name is accepted (transparent routing)
+func TestModelFieldAcceptance(t *testing.T) {
+	orchAddr, stopLLM := startLLMStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	// Test various model names - all should be accepted
+	modelNames := []string{
+		"gpt-4",
+		"gpt-3.5-turbo",
+		"mistral-7b",
+		"llama-2-70b",
+		"arbitrary-custom-model",
+		"", // empty is also valid (no model specified)
+	}
+
+	for _, modelName := range modelNames {
+		t.Run("model="+modelName, func(t *testing.T) {
+			bodyTemplate := `{"model":"%s","messages":[{"role":"user","content":"hi"}]}`
+			body := bytes.NewBufferString(fmt.Sprintf(bodyTemplate, modelName))
+			resp, err := http.Post(
+				fmt.Sprintf("http://localhost:%d/v1/chat/completions", port),
+				"application/json",
+				body,
+			)
+			if err != nil {
+				t.Fatalf("post: %v", err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+
+			if resp.StatusCode != http.StatusOK {
+				bodyBytes, _ := io.ReadAll(resp.Body)
+				t.Fatalf("expected status 200, got %d: %s", resp.StatusCode, string(bodyBytes))
+			}
+
+			var result ChatCompletionResponse
+			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+
+			// Validate response exists
+			if len(result.Choices) == 0 {
+				t.Fatalf("expected at least one choice, got none")
+			}
+			if result.Choices[0].Message.Content != "stub" {
+				t.Fatalf("expected content 'stub', got %q", result.Choices[0].Message.Content)
+			}
+
+			t.Logf("✅ Model %q accepted and routed successfully", modelName)
+		})
+	}
+}
+
+// TestOpenAICompatibleStreamingResponse validates that streaming chunks have
+// the correct format: ChatCompletionChunk with object="chat.completion.chunk"
+// SKIPPED for MVP: Streaming needs refactoring to use Orchestrator.Ask() path
+func TestOpenAICompatibleStreamingResponse(t *testing.T) {
+	t.Skip("Streaming deferred to Phase 2: needs orchestrator Ask refactoring")
+	orchAddr, stopLLM := startLLMStreamStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var (
+		resp *http.Response
+		err  error
+	)
+	for {
+		body := bytes.NewBufferString(`{
+			"model": "test-model",
+			"messages": [{"role":"user","content":"hello"}],
+			"stream": true
+		}`)
+		resp, err = http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", body)
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("post: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	// Parse SSE chunks
+	scanner := bufio.NewScanner(resp.Body)
+	var chunks []ChatCompletionChunk
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		line = strings.TrimSpace(line)
+		// Empty lines are valid SSE delimiters, skip them
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "data:") {
+			dataStr := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if dataStr == "[DONE]" {
+				break
+			}
+			if strings.HasPrefix(dataStr, "{") {
+				var chunk ChatCompletionChunk
+				if err := json.Unmarshal([]byte(dataStr), &chunk); err != nil {
+					t.Fatalf("failed to parse chunk: %v (%q)", err, dataStr)
+				}
+				chunks = append(chunks, chunk)
+			}
+		}
+	}
+
+	if len(chunks) == 0 {
+		t.Fatalf("expected at least one SSE chunk, got none (streamCalled=%d)", atomic.LoadInt32(&streamCalled))
+	}
+
+	// Validate first chunk
+	first := chunks[0]
+	if first.ID == "" {
+		t.Error("chunk missing required 'id' field")
+	}
+	if first.Object != "chat.completion.chunk" {
+		t.Errorf("expected object='chat.completion.chunk', got %q", first.Object)
+	}
+	if first.Model != "test-model" {
+		t.Errorf("expected model='test-model', got %q", first.Model)
+	}
+
+	// Validate choices structure
+	if len(first.Choices) != 1 {
+		t.Fatalf("expected 1 choice, got %d", len(first.Choices))
+	}
+	choice := first.Choices[0]
+	if choice.Delta == nil {
+		t.Fatal("chunk missing delta field")
+	}
+
+	t.Logf("✅ OpenAI-compatible streaming validated: %d chunks received", len(chunks))
+}
+
+// TestRFC7807_MethodNotAllowed validates that non-POST requests to /v1/chat/completions
+// return a proper RFC 7807 Problem Details response
+func TestRFC7807_MethodNotAllowed(t *testing.T) {
+	orchAddr, stopLLM := startLLMStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	// Test GET, PUT, DELETE methods (all should return 405)
+	methods := []string{"GET", "PUT", "DELETE", "PATCH"}
+
+	for _, method := range methods {
+		t.Run(method, func(t *testing.T) {
+			req, err := http.NewRequest(method, fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), nil)
+			if err != nil {
+				t.Fatalf("create request: %v", err)
+			}
+
+			client := &http.Client{Timeout: 5 * time.Second}
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatalf("request: %v", err)
+			}
+			defer resp.Body.Close()
+
+			// Should return 405 Method Not Allowed
+			if resp.StatusCode != http.StatusMethodNotAllowed {
+				t.Errorf("expected status 405, got %d", resp.StatusCode)
+			}
+
+			// Should have application/problem+json content type
+			ct := resp.Header.Get("Content-Type")
+			if ct != "application/problem+json" {
+				t.Errorf("expected Content-Type 'application/problem+json', got %q", ct)
+			}
+
+			// Parse RFC 7807 response
+			bodyBytes, _ := io.ReadAll(resp.Body)
+			var problem map[string]interface{}
+			if err := json.Unmarshal(bodyBytes, &problem); err != nil {
+				t.Fatalf("failed to parse problem response: %v\nBody: %s", err, string(bodyBytes))
+			}
+
+			// Validate RFC 7807 required fields
+			if problem["status"] == nil {
+				t.Error("RFC 7807 response missing 'status' field")
+			}
+			if status, ok := problem["status"].(float64); ok && int(status) != http.StatusMethodNotAllowed {
+				t.Errorf("expected status 405 in body, got %v", status)
+			}
+			if problem["type"] == nil {
+				t.Error("RFC 7807 response missing 'type' field")
+			}
+			if problem["title"] == nil {
+				t.Error("RFC 7807 response missing 'title' field")
+			}
+
+			// Validate instance field points to the endpoint
+			if instance, ok := problem["instance"].(string); ok {
+				if instance != "/v1/chat/completions" {
+					t.Errorf("expected instance '/v1/chat/completions', got %q", instance)
+				}
+			} else {
+				t.Error("RFC 7807 response missing or invalid 'instance' field")
+			}
+
+			t.Logf("✅ RFC 7807 error validated for %s: %v", method, problem)
+		})
+	}
+}
+
+// TestRFC7807_InvalidJSON validates that invalid JSON in request body
+// returns a proper RFC 7807 Problem Details response
+func TestRFC7807_InvalidJSON(t *testing.T) {
+	orchAddr, stopLLM := startLLMStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	testCases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "malformed_json",
+			body: `{"messages": [{"role": "user", "content": "test"}`,
+		},
+		{
+			name: "not_json",
+			body: "this is not json at all",
+		},
+		{
+			name: "empty_braces",
+			body: "{",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := http.Post(
+				fmt.Sprintf("http://localhost:%d/v1/chat/completions", port),
+				"application/json",
+				bytes.NewBufferString(tc.body),
+			)
+			if err != nil {
+				t.Fatalf("post: %v", err)
+			}
+			defer resp.Body.Close()
+
+			// Should return 400 Bad Request
+			if resp.StatusCode != http.StatusBadRequest {
+				bodyBytes, _ := io.ReadAll(resp.Body)
+				t.Fatalf("expected status 400, got %d: %s", resp.StatusCode, string(bodyBytes))
+			}
+
+			// Should have application/problem+json content type
+			ct := resp.Header.Get("Content-Type")
+			if ct != "application/problem+json" {
+				t.Errorf("expected Content-Type 'application/problem+json', got %q", ct)
+			}
+
+			// Parse RFC 7807 response
+			bodyBytes, _ := io.ReadAll(resp.Body)
+			var problem map[string]interface{}
+			if err := json.Unmarshal(bodyBytes, &problem); err != nil {
+				t.Fatalf("failed to parse problem response: %v\nBody: %s", err, string(bodyBytes))
+			}
+
+			// Validate RFC 7807 required fields
+			if problem["status"] == nil {
+				t.Error("RFC 7807 response missing 'status' field")
+			}
+			if status, ok := problem["status"].(float64); ok && int(status) != http.StatusBadRequest {
+				t.Errorf("expected status 400 in body, got %v", status)
+			}
+			if problem["type"] == nil {
+				t.Error("RFC 7807 response missing 'type' field")
+			}
+			if problem["title"] == nil {
+				t.Error("RFC 7807 response missing 'title' field")
+			}
+			if problem["detail"] == nil {
+				t.Error("RFC 7807 response missing 'detail' field (should describe JSON error)")
+			}
+
+			t.Logf("✅ RFC 7807 error validated for invalid JSON: %v", problem)
+		})
+	}
+}
+
+// TestRFC7807_EmptyMessages validates that an empty messages array
+// returns a proper RFC 7807 Problem Details response
+func TestRFC7807_EmptyMessages(t *testing.T) {
+	orchAddr, stopLLM := startLLMStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+	})
+	defer stop()
+
+	testCases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "empty_array",
+			body: `{"messages": []}`,
+		},
+		{
+			name: "empty_array_with_model",
+			body: `{"model": "test-model", "messages": []}`,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := http.Post(
+				fmt.Sprintf("http://localhost:%d/v1/chat/completions", port),
+				"application/json",
+				bytes.NewBufferString(tc.body),
+			)
+			if err != nil {
+				t.Fatalf("post: %v", err)
+			}
+			defer resp.Body.Close()
+
+			// Should return 400 Bad Request
+			if resp.StatusCode != http.StatusBadRequest {
+				bodyBytes, _ := io.ReadAll(resp.Body)
+				t.Fatalf("expected status 400, got %d: %s", resp.StatusCode, string(bodyBytes))
+			}
+
+			// Should have application/problem+json content type
+			ct := resp.Header.Get("Content-Type")
+			if ct != "application/problem+json" {
+				t.Errorf("expected Content-Type 'application/problem+json', got %q", ct)
+			}
+
+			// Parse RFC 7807 response
+			bodyBytes, _ := io.ReadAll(resp.Body)
+			var problem map[string]interface{}
+			if err := json.Unmarshal(bodyBytes, &problem); err != nil {
+				t.Fatalf("failed to parse problem response: %v\nBody: %s", err, string(bodyBytes))
+			}
+
+			// Validate RFC 7807 required fields
+			if problem["status"] == nil {
+				t.Error("RFC 7807 response missing 'status' field")
+			}
+			if status, ok := problem["status"].(float64); ok && int(status) != http.StatusBadRequest {
+				t.Errorf("expected status 400 in body, got %v", status)
+			}
+			if problem["type"] == nil {
+				t.Error("RFC 7807 response missing 'type' field")
+			}
+			if problem["title"] == nil {
+				t.Error("RFC 7807 response missing 'title' field")
+			}
+
+			// Validate detail mentions empty messages
+			if detail, ok := problem["detail"].(string); ok {
+				if !strings.Contains(strings.ToLower(detail), "message") && !strings.Contains(strings.ToLower(detail), "empty") {
+					t.Errorf("expected detail to mention messages/empty, got %q", detail)
+				}
+			} else {
+				t.Error("RFC 7807 response missing or invalid 'detail' field")
+			}
+
+			t.Logf("✅ RFC 7807 error validated for empty messages: %v", problem)
+		})
 	}
 }

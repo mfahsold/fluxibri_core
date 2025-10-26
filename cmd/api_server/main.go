@@ -8,6 +8,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
@@ -32,6 +33,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/discovery"
 	"github.com/mfahsold/fluxibri_core/pkg/energy"
+	errpkg "github.com/mfahsold/fluxibri_core/pkg/errors"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -99,6 +101,7 @@ type chatMessage struct {
 
 type chatRequest struct {
 	Messages       []chatMessage `json:"messages"`
+	Model          string        `json:"model,omitempty"`
 	Stream         bool          `json:"stream"`
 	MaxTokens      int           `json:"max_tokens"`
 	Temperature    float32       `json:"temperature"`
@@ -121,6 +124,42 @@ type voiceOrderRequest struct {
 	ConversationID string `json:"conversation_id,omitempty"`
 	LocationID     string `json:"location_id,omitempty"`
 	EnableTTS      bool   `json:"enable_tts,omitempty"`
+}
+
+// OpenAI-compatible chat completion response structures (RFC 7807 + OpenAI API spec)
+
+// ChatCompletionUsage tracks token counts (approximated via char count, can be upgraded)
+type ChatCompletionUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
+// ChatCompletionChoice represents a single choice in the completion response
+type ChatCompletionChoice struct {
+	Index        int          `json:"index"`
+	Message      *chatMessage `json:"message,omitempty"`
+	Delta        *chatMessage `json:"delta,omitempty"` // Used in streaming
+	FinishReason string       `json:"finish_reason"`
+}
+
+// ChatCompletionResponse is the non-streaming response (OpenAI-compatible)
+type ChatCompletionResponse struct {
+	ID      string                 `json:"id"`
+	Object  string                 `json:"object"` // "chat.completion"
+	Created int64                  `json:"created"`
+	Model   string                 `json:"model"`
+	Choices []ChatCompletionChoice `json:"choices"`
+	Usage   ChatCompletionUsage    `json:"usage"`
+}
+
+// ChatCompletionChunk is a streaming response chunk (OpenAI-compatible)
+type ChatCompletionChunk struct {
+	ID      string                 `json:"id"`
+	Object  string                 `json:"object"` // "chat.completion.chunk"
+	Created int64                  `json:"created"`
+	Model   string                 `json:"model"`
+	Choices []ChatCompletionChoice `json:"choices"`
 }
 
 type voiceOrderResponse struct {
@@ -382,7 +421,10 @@ func RunE() error {
 
 		case "/v1/chat/completions":
 			if !ctx.IsPost() {
-				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				prob := errpkg.NewProblem(fasthttp.StatusMethodNotAllowed, "method-not-allowed",
+					"This endpoint only accepts POST requests").
+					WithInstance("/v1/chat/completions")
+				writeRFC7807Error(ctx, prob)
 				return
 			}
 
@@ -397,14 +439,20 @@ func RunE() error {
 					"error", err,
 					"body_preview", string(ctx.PostBody()[:min(100, len(ctx.PostBody()))]),
 				)
-				ctx.Error("bad request", fasthttp.StatusBadRequest)
+				prob := errpkg.BadRequest().
+					WithDetailf("Invalid JSON in request body: %v", err).
+					WithInstance("/v1/chat/completions")
+				writeRFC7807Error(ctx, prob)
 				return
 			}
 			if len(req.Messages) == 0 {
 				logging.Logger.Sugar().Warnw("⚠️ [API_REQUEST] Empty messages array",
 					"request_body", string(ctx.PostBody()),
 				)
-				ctx.Error("empty message", fasthttp.StatusBadRequest)
+				prob := errpkg.BadRequest().
+					WithDetail("messages array must not be empty").
+					WithInstance("/v1/chat/completions")
+				writeRFC7807Error(ctx, prob)
 				return
 			}
 
@@ -469,6 +517,15 @@ func RunE() error {
 				}
 				ctx.Response.Header.Set("Content-Type", "text/event-stream")
 				ctx.Response.Header.Set("Cache-Control", "no-cache")
+				ctx.Response.Header.Set("Transfer-Encoding", "chunked")
+
+				// Generate once for all chunks
+				completionID := fmt.Sprintf("chatcmpl-%s", generateRequestID())
+				createdTime := time.Now().Unix()
+				modelName := req.Model
+				if modelName == "" {
+					modelName = "fluxibri-default"
+				}
 
 				var acc strings.Builder
 				ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
@@ -485,12 +542,42 @@ func RunE() error {
 						if t := res.GetOutputText(); t != "" {
 							acc.WriteString(t)
 						}
-						payload, _ := json.Marshal(map[string]any{
-							"choices": []map[string]any{{"delta": map[string]string{"content": res.GetOutputText()}}},
-						})
+
+						// OpenAI-compatible streaming chunk
+						chunk := ChatCompletionChunk{
+							ID:      completionID,
+							Object:  "chat.completion.chunk",
+							Created: createdTime,
+							Model:   modelName,
+							Choices: []ChatCompletionChoice{
+								{
+									Index:        0,
+									Delta:        &chatMessage{Role: "assistant", Content: res.GetOutputText()},
+									FinishReason: "",
+								},
+							},
+						}
+						payload, _ := json.Marshal(chunk)
 						fmt.Fprintf(w, "data: %s\n\n", payload)
 						w.Flush()
+
 						if res.GetEos() {
+							// Final chunk with finish_reason
+							finalChunk := ChatCompletionChunk{
+								ID:      completionID,
+								Object:  "chat.completion.chunk",
+								Created: createdTime,
+								Model:   modelName,
+								Choices: []ChatCompletionChoice{
+									{
+										Index:        0,
+										Delta:        &chatMessage{},
+										FinishReason: "stop",
+									},
+								},
+							}
+							finalPayload, _ := json.Marshal(finalChunk)
+							fmt.Fprintf(w, "data: %s\n\n", finalPayload)
 							fmt.Fprintf(w, "data: [DONE]\n\n")
 							w.Flush()
 							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
@@ -536,35 +623,61 @@ func RunE() error {
 				"extracted_sources", len(sources),
 			)
 
-			reply := map[string]any{
-				"choices": []map[string]any{{
-					"message":       map[string]string{"role": "assistant", "content": res.GetAnswerText()},
-					"finish_reason": "stop",
-					"index":         0,
-				}},
+			// Build OpenAI-compatible response
+			answerText := res.GetAnswerText()
+			promptTokens := approximateTokenCount(prompt)
+			completionTokens := approximateTokenCount(answerText)
+
+			response := ChatCompletionResponse{
+				ID:      fmt.Sprintf("chatcmpl-%s", generateRequestID()),
+				Object:  "chat.completion",
+				Created: time.Now().Unix(),
+				Model:   req.Model, // Use model from request, or default
+				Choices: []ChatCompletionChoice{
+					{
+						Index:        0,
+						Message:      &chatMessage{Role: "assistant", Content: answerText},
+						FinishReason: "stop",
+					},
+				},
+				Usage: ChatCompletionUsage{
+					PromptTokens:     promptTokens,
+					CompletionTokens: completionTokens,
+					TotalTokens:      promptTokens + completionTokens,
+				},
 			}
-			// Add sources if citations found
+
+			// Add sources as custom field if citations found
+			var reply map[string]any
 			if len(sources) > 0 {
-				reply["sources"] = sources
 				logging.Logger.Sugar().Infow("✅ [RESPONSE] Including sources in response",
 					"sources_count", len(sources),
 				)
+				// Serialize to map to add custom fields
+				respBytes, _ := json.Marshal(response)
+				json.Unmarshal(respBytes, &reply)
+				reply["sources"] = sources
 			} else {
 				logging.Logger.Sugar().Infow("ℹ️ [RESPONSE] No sources to include",
 					"retrieved_docs_count", len(res.GetRetrievedDocs()),
 				)
+				respBytes, _ := json.Marshal(response)
+				json.Unmarshal(respBytes, &reply)
 			}
+
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, res.GetAnswerText())
+				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, answerText)
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 
-			logging.Logger.Sugar().Infow("📤 [RESPONSE] HTTP response sent",
+			logging.Logger.Sugar().Infow("📤 [RESPONSE] HTTP response sent (OpenAI-compatible)",
 				"status", 200,
 				"body_size", len(body),
 				"has_sources", len(sources) > 0,
+				"prompt_tokens", promptTokens,
+				"completion_tokens", completionTokens,
 			)
 
 		case "/v1/embeddings":
@@ -900,6 +1013,38 @@ func writeLegacyFallback(ctx *fasthttp.RequestCtx, status int, reason, message s
 	ctx.Response.Header.SetContentType("application/json")
 	ctx.Response.Header.Set("Cache-Control", "no-store")
 	ctx.Response.SetBody(body)
+}
+
+// writeRFC7807Error writes an RFC 7807 Problem Details response to ctx.
+// This is the standard error format for OpenAI-compatible and REST APIs.
+func writeRFC7807Error(ctx *fasthttp.RequestCtx, prob *errpkg.Problem) {
+	body, _ := json.Marshal(prob)
+	ctx.Response.SetStatusCode(prob.Status)
+	ctx.Response.Header.SetContentType("application/problem+json")
+	ctx.Response.Header.Set("X-Content-Type-Options", "nosniff")
+	ctx.Response.Header.Set("Cache-Control", "no-store")
+	ctx.Response.SetBodyRaw(body)
+}
+
+// generateRequestID creates a unique ID for chat completions (OpenAI-style format)
+// Format: base64 encoded random bytes (12 bytes = 16 chars when base64-encoded)
+func generateRequestID() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	// Use only alphanumeric chars for compatibility (strip padding)
+	return strings.TrimRight(base64.URLEncoding.EncodeToString(b), "=")
+}
+
+// approximateTokenCount estimates token count using character-based heuristic (1 token ≈ 4 characters)
+// This is a lightweight approximation for hybrid token counting. Can be upgraded to actual tokenizer later.
+func approximateTokenCount(text string) int {
+	// Simple heuristic: 1 token ≈ 4 characters (common LLM tokenizer pattern)
+	charCount := len(text)
+	tokenCount := (charCount + 3) / 4 // Round up division
+	if tokenCount < 1 && charCount > 0 {
+		tokenCount = 1 // Minimum 1 token for non-empty text
+	}
+	return tokenCount
 }
 
 // buildHistoryPrompt reads recent chat messages from Redis and formats them
