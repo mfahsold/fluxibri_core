@@ -1,53 +1,68 @@
-# Fluxibri + Open WebUI Quick Start Guide
+# Fluxibri + Open Web UI Quick Start Guide
 
-**Date:** 2025-10-26
-**Stack:** Fluxibri (orchestrator) + LocalAI/Ollama (LLM backends) + Open WebUI (frontend)
+**Date:** 2025-10-28 | **Version:** v0.0.1 | **Architecture:** LLM-D HTTP Backend + Orchestration
 
 ## Overview
 
-This guide shows how to spin up the complete Fluxibri stack with Open WebUI as a ChatGPT-like frontend interface.
+Complete guide to running Fluxibri with Open Web UI as a ChatGPT-like frontend, including LLM-D distributed inference orchestration.
 
-### Architecture
+### Architecture Diagram
 
 ```
-┌─────────────────┐
-│   Open WebUI    │  ← User interface (http://localhost:3000)
-│ (Port 3000)     │
-└────────┬────────┘
-         │ OpenAI API calls
-         ↓
-┌─────────────────┐
-│  Fluxibri API   │  ← OpenAI-compatible endpoint
-│  (Port 8100)    │  ← /v1/chat/completions
-└────────┬────────┘
-         │
-         ↓
-┌─────────────────┐
-│  Orchestrator   │  ← Intelligent routing + energy-aware selection
-│  (Port 9000)    │  ← RAG, cascade, web research
-└────────┬────────┘
-         │
-         ├──────────┬──────────┐
-         ↓          ↓          ↓
-┌──────────┐  ┌──────────┐  ┌──────────┐
-│ LocalAI  │  │  Ollama  │  │ SearxNG  │  ← LLM backends + search
-│ (8080)   │  │ (11434)  │  │ (8080)   │
-└──────────┘  └──────────┘  └──────────┘
-         ↓          ↓          ↓
-    ┌─────────────────────┐
-    │  Redis (Job Queue)  │
-    │     (Port 6379)     │
-    └─────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│                   Open Web UI                        │
+│              (ChatGPT-like Interface)                │
+│              http://localhost:3000                   │
+└────────────────────┬─────────────────────────────────┘
+                     │ HTTP Requests (OpenAI format)
+                     ↓
+┌──────────────────────────────────────────────────────┐
+│     Fluxibri API Server (OpenAI-Compatible)         │
+│         http://localhost:8100                       │
+│  • /v1/chat/completions                             │
+│  • /v1/embeddings                                   │
+│  • RFC 7807 Error Handling                          │
+└────────────┬──────────────────────────────────────────┘
+             │ gRPC (internal)
+             ↓
+    ┌────────────────────────────┐
+    │  LLM-D Orchestrator        │ ← NEW in v0.0.1
+    │  (Port 9000)               │
+    │  • Query complexity calc   │
+    │  • Backend selection       │
+    │  • Energy-aware routing    │
+    │  • Cascade failover        │
+    └────────┬───────────────────┘
+             │
+    ┌────────┴──────────┬──────────────┐
+    ↓                   ↓              ↓
+┌──────────┐    ┌──────────────┐  ┌─────────┐
+│ LocalAI  │    │    Ollama    │  │ Warp-Core│
+│(HTTP:8080)   │ (HTTP:11434) │  │(Vector DB)
+│GPU-capable   │ CPU-optimized│  │
+└──────────┘    └──────────────┘  └─────────┘
+    │                   │              │
+    └───────┬───────────┴──────────────┘
+            ↓
+    ┌──────────────────┐
+    │ Redis (6379)     │ ← Job queue, state
+    │ • Job storage    │
+    │ • Service registry│
+    │ • State tracking │
+    └──────────────────┘
 ```
 
-### Key Features
+### Key Features (v0.0.1)
 
-✅ **OpenAI-Compatible API** - Plug any OpenAI client into Fluxibri
-✅ **Energy-Aware Orchestration** - Intelligent backend selection based on energy signals
-✅ **RFC 7807 Error Handling** - Production-ready error responses
-✅ **RAG + Web Research** - Retrieval-augmented generation with SearxNG integration
-✅ **Multiple LLM Backends** - LocalAI (GPU-capable) and Ollama (CPU-optimized)
-✅ **Cascade Fallback** - Automatic tier selection (micro → small → big)
+✅ **LLM-D Distributed Inference** - Intelligent orchestration across LocalAI/Ollama  
+✅ **Energy-Aware Backend Selection** - Automatic routing based on energy signals  
+✅ **OpenAI-Compatible API** - Drop-in replacement for OpenAI client libraries  
+✅ **RFC 7807 Error Handling** - Standardized machine-readable error responses  
+✅ **Query Complexity Routing** - Adaptive backend selection (micro→small→big)  
+✅ **Graceful Shutdown** - Production-ready signal handling  
+✅ **RAG + Vector Search** - Warp-Core integration for semantic retrieval  
+✅ **Web Research** - SearxNG integration for current information  
+✅ **Streaming Support** - Real-time response streaming via SSE
 
 ---
 

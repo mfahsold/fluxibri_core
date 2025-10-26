@@ -134,7 +134,7 @@ services:
 
   status_api:
     <<: *fluxibri-service
-    image: "${REGISTRY}/fluxibri-status-api:${TAG}"
+    image: "${REGISTRY}/fluxibri-status-api:latest"
     ports:
       - "${STATUS_API_PORT:-9002}:9002"
     environment:
@@ -301,11 +301,11 @@ services:
     volumes:
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/readiness || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/models || exit 1"]
       interval: 30s
       timeout: 10s
-      retries: 3
-      start_period: 60s  # Allow time for model loading
+      retries: 5
+      start_period: 120s  # Allow time for model loading
     deploy:
       resources:
         limits:
@@ -360,6 +360,10 @@ services:
       WEBUI_NAME: "${WEBUI_NAME:-Fluxibri AI}"
       WEBUI_URL: "${WEBUI_URL:-http://localhost:3000}"
       WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-change-this-secret-key-in-production}"
+      # Redis configuration (for config caching) - override .env.local
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
       # Data persistence
       DATA_DIR: "/app/backend/data"
       # Disable Ollama direct connection (use Fluxibri orchestration)

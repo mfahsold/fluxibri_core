@@ -398,10 +398,17 @@ func WriteLlamaEnv() error {
 		absBN, _ := filepath.Abs(bitnetPC)
 		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "local_env"), 0o755); err != nil {
-		return err
+	localEnvDir := filepath.Join(root, "local_env")
+	if err := os.MkdirAll(localEnvDir, 0o755); err != nil {
+		// Don't fail in read-only containers (e.g., Docker) - CGO env files are only needed for local builds
+		logging.Logger.Sugar().Warnf("cannot create local_env directory (read-only filesystem?): %v", err)
+		return nil
 	}
-	return os.WriteFile(filepath.Join(root, "local_env", "llama_env.sh"), []byte(out), 0o644)
+	if err := os.WriteFile(filepath.Join(localEnvDir, "llama_env.sh"), []byte(out), 0o644); err != nil {
+		logging.Logger.Sugar().Warnf("cannot write llama_env.sh: %v", err)
+		return nil
+	}
+	return nil
 }
 
 // CheckLlamaEnv verifies that libllama.a exists for the current architecture
@@ -612,9 +619,15 @@ func WriteONNXEnv() error {
 	}
 	out := fmt.Sprintf("export LD_LIBRARY_PATH=\"%s\"\n", ldpath)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
-		return err
+		// Don't fail in read-only containers (e.g., Docker) - CGO env files are only needed for local builds
+		logging.Logger.Sugar().Warnf("cannot create local_env directory (read-only filesystem?): %v", err)
+		return nil
 	}
-	return os.WriteFile("local_env/onnx_env.sh", []byte(out), 0o644)
+	if err := os.WriteFile("local_env/onnx_env.sh", []byte(out), 0o644); err != nil {
+		logging.Logger.Sugar().Warnf("cannot write onnx_env.sh: %v", err)
+		return nil
+	}
+	return nil
 }
 
 // writeONNXEnv points to WriteONNXEnv for tests to override.

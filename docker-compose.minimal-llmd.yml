@@ -1,0 +1,151 @@
+# Minimal llm-d stack for testing Open WebUI integration
+# Start only the essential services we have images for
+
+version: '3.8'
+
+services:
+  # Core infrastructure
+  redis:
+    image: redis/redis-stack-server:7.2.0-v9
+    ports:
+      - "6379:6379"
+    networks:
+      - fluxibri_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis_data:/data
+
+  # Fluxibri orchestration layer
+  orchestrator:
+    image: localhost:5000/fluxibri-orchestrator:bc04585a
+    ports:
+      - "9000:9000"
+    environment:
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+      GRPC_INSECURE: "1"
+      WORKER_INSECURE: "1"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - fluxibri_net
+
+  # OpenAI-compatible API endpoint
+  api_server:
+    image: localhost:5000/fluxibri-api_server:bc04585a
+    ports:
+      - "8100:8100"
+    environment:
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+      ORCHESTRATOR_ADDR: "orchestrator:9000"
+      GRPC_INSECURE: "1"
+      # Energy telemetry
+      ENERGY_TELEMETRY_ENABLED: "true"
+      ENERGY_TELEMETRY_INTERVAL: "5s"
+    depends_on:
+      - orchestrator
+      - redis
+    networks:
+      - fluxibri_net
+
+  # llm-d stack: Ollama (CPU-optimized, Micro tier)
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: "0.0.0.0"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_NUM_THREAD: "2"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    ports:
+      - "11434:11434"
+    volumes:
+      - ${HOME}/.ollama:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - fluxibri_net
+
+  # llm-d stack: LocalAI (GPU-capable, Small tier)
+  localai:
+    image: localai/localai:v3.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      MODELS_PATH: "/models"
+      THREADS: "2"
+      CONTEXT_SIZE: "2048"
+      GPU_LAYERS: "0"
+      DEBUG: "false"
+      LOG_LEVEL: "info"
+    volumes:
+      - ${HOME}/fluxibri-models:/models
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/models || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+        reservations:
+          memory: 2G
+    networks:
+      - fluxibri_net
+
+  # Frontend: Open WebUI
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    ports:
+      - "3000:8080"
+    environment:
+      # Point to Fluxibri's OpenAI-compatible API
+      OPENAI_API_BASE_URLS: "http://api_server:8100/v1"
+      OPENAI_API_KEYS: "fluxibri-key"
+      # WebUI configuration
+      WEBUI_NAME: "Fluxibri AI (llm-d Stack)"
+      WEBUI_URL: "http://localhost:3000"
+      WEBUI_SECRET_KEY: "change-this-secret-key-in-production"
+      DATA_DIR: "/app/backend/data"
+      # Disable direct Ollama (use Fluxibri orchestration)
+      ENABLE_OLLAMA_API: "false"
+    volumes:
+      - open_webui_data:/app/backend/data
+    depends_on:
+      - api_server
+      - redis
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - fluxibri_net
+
+volumes:
+  redis_data:
+  open_webui_data:
+
+networks:
+  fluxibri_net:
+    driver: bridge

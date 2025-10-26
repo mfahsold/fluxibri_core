@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-26
+updated: 2025-10-28
 ---
 
 # Changelog
@@ -49,6 +49,13 @@ updated: 2025-10-26
   - Status: Phase 1 (SSE streaming) complete, Phase 2a (HTTP parsing) complete, Phase 2b (orchestrator integration) in progress
 
 ### Changed
+
+- **Graceful Shutdown Review (2025-10-28)**: Completed comprehensive review of graceful shutdown functionality across all services.
+  - ✅ Most services (Orchestrator, API Server, Retriever, Workers, Docker Stack) are production-ready with proper SIGTERM handling, resource cleanup, and timeout management.
+  - ❌ Critical gap identified in Latent Reasoner: No signal handling, requires SIGKILL, in-flight RPCs aborted, resource leaks.
+  - 📍 Impact: Forced kills, RPC losses, resource leaks.
+  - ⏱️ Fix Effort: 1-2 hours (copy pattern from Orchestrator/Retriever).
+  - Status: PRODUCTION-READY with 1 known gap (Latent Reasoner fix required before deployment).
 
 - Archived legacy Phase 1/Phase 2 checklists and status reports into `docs/general/archive/**` to keep the repository root aligned with the single-source navigation (`PHASE1_TOMORROW_TASKS.md`, `PHASE1_COMPLETE.txt`, `PHASE2_EXECUTION_CHECKLIST.md`, `STATUS_REPORT_OCT27.md`, `CLEANUP_ITERATION_ANALYSIS.md`, `SESSION_COMPLETE_CASCADE_EXECUTION.txt`) (2025-10-28).
 - Clarified configuration policy in `README.md` (2025-10-28) to highlight the canonical `.env`/`.env.local`/`.env.example` workflow and refreshed front matter metadata.
