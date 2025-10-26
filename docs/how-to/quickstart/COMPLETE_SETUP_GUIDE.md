@@ -65,9 +65,23 @@ echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
 # Option B: Export as environment variable
 export HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx
 
-# Verify token works
-huggingface-cli whoami
-# Should output your username
+# Option C: Verify token (if network available)
+# NOTE: This may hang if network is slow/unstable
+timeout 5 hf auth whoami 2>/dev/null || echo "Token configured (network check skipped)"
+```
+
+**If HF CLI hangs:**
+```bash
+# Common issue: Network timeout or connectivity problem
+# Solution: Skip the verification and proceed with build
+
+# The HF token will be validated during model download in docker
+# If token is invalid, download will fail with clear 401 error
+
+# Proceed to build without verification:
+./scripts/quickstart.sh
+
+# Model download will validate token automatically
 ```
 
 ### 1.4 Environment Configuration
@@ -686,22 +700,48 @@ sudo usermod -aG docker $USER
 docker -H unix:///var/run/docker.sock ps
 ```
 
-#### Issue: "Model download fails / 401 Unauthorized"
+#### Issue: "HF token invalid / 401 Unauthorized"
 
 ```bash
-# Verify HF token
-huggingface-cli whoami
-# Should show your username, not "401 Unauthorized"
+# Verify token is set correctly
+echo "HF_TOKEN in .env.local:"
+grep HF_TOKEN .env.local
 
-# Re-login
-huggingface-cli login
-# Follow prompts, paste your token
+# If token looks good but download fails with 401:
+# 1. Token may have expired (re-create it at huggingface.co)
+# 2. Token may be read-only (needs write permission)
+# 3. Network connectivity issue (try again)
 
-# Update .env.local
-echo "HF_TOKEN=$(huggingface-cli tokens list | grep read | cut -d' ' -f2)" >> .env.local
+# Solution:
+1. Go to https://huggingface.co/settings/tokens
+2. Create NEW token (or check if existing is valid)
+3. Update .env.local:
+   echo "HF_TOKEN=hf_new_token_here" > .env.local
 
-# Restart stack
-./fluxibri down && ./fluxibri up --non-interactive --quick
+# Then rebuild:
+./scripts/quickstart.sh
+```
+
+#### Issue: "huggingface-cli whoami hangs / timeout"
+
+```bash
+# This is a NETWORK issue, not an auth issue
+# The CLI tries to connect to huggingface.co and times out
+
+# Solution: Skip CLI verification, proceed with build
+# The token will be validated during docker build/model download
+
+# Add token to .env.local
+echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
+
+# Proceed directly to build (skip CLI check)
+./scripts/quickstart.sh
+
+# If token is invalid, you'll get a clear error during model download:
+# "401 Unauthorized: Authentication token is invalid"
+
+# Use this timeout wrapper if you want to check (optional):
+timeout 10 hf auth whoami 2>&1 || echo "⚠️  HF CLI check skipped (network timeout). Token will be verified during build."
 ```
 
 #### Issue: "Out of memory / CUDA out of memory"

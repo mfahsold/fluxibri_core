@@ -1,6 +1,31 @@
 # Fluxibri + Open Web UI Quick Start Guide
 
-**Date:** 2025-10-28 | **Version:** v0.0.1 | **Architecture:** LLM-D HTTP Backend + Orchestration
+**Date:** 2025-10-28 | *### Prerequisites
+
+### System Requirements
+
+- **Docker** 20.10+ with Docker Compose V2
+- **RAM**: 8GB minimum (16GB recommended)
+- **CPU**: 2+ cores (4+ cores recommended)
+- **Disk**: 15GB free space (models + images)
+- **Network**: Internet for initial model download (Hugging Face)
+
+### Required: Hugging Face Token
+
+To download LLM models:
+1. Go to: `https://huggingface.co/settings/tokens`
+2. Create **New Token** (Read permission)
+3. Copy token value
+4. Add to `.env.local`: `HF_TOKEN=hf_xxx...`
+
+**See:** `docs/how-to/quickstart/HUGGING_FACE_TOKEN_SETUP.md` for detailed setup & troubleshooting
+
+### Optional: GPU Support
+
+For GPU acceleration with LocalAI:
+- NVIDIA GPU with 8GB+ VRAM
+- NVIDIA Container Toolkit installed
+- Uncomment GPU sections in `docker-compose.yml`0.1 | **Architecture:** LLM-D HTTP Backend + Orchestration
 
 ## Overview
 
