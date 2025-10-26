@@ -428,10 +428,12 @@ func RunE() error {
 				}
 			}
 
+			var energySignals *pb.EnergySignals
 			// Parse energy headers if telemetry enabled
 			if energyHandler != nil {
-				status := energy.GlobalHeaderParser.ParseEnergyHeadersFromRequest(ctx)
-				if status.SolarGeneration > 0 || status.BatteryPercent > 0 {
+				if hasEnergyHeaders(ctx) {
+					status := energy.GlobalHeaderParser.ParseEnergyHeadersFromRequest(ctx)
+					energySignals = statusToProtoEnergySignals(status)
 					logging.Logger.Sugar().Infow("⚡ [ENERGY] Energy signals parsed from headers",
 						"solar_w", status.SolarGeneration,
 						"battery_pct", status.BatteryPercent,
@@ -445,8 +447,9 @@ func RunE() error {
 
 			// Use Ask instead of Generate to get citations from web research
 			askReq := &pb.QueryRequest{
-				QueryText: prompt,
-				TopK:      10, // reasonable default for context retrieval
+				QueryText:     prompt,
+				TopK:          10, // reasonable default for context retrieval
+				EnergySignals: energySignals,
 			}
 
 			if req.Stream {
@@ -974,6 +977,46 @@ func truncateString(s string, maxLen int) string {
 
 // extractCitations parses Document metadata to extract web research citations
 // Returns array of source objects with url, title, provider, score
+func hasEnergyHeaders(ctx *fasthttp.RequestCtx) bool {
+	if ctx == nil {
+		return false
+	}
+	headers := [...]string{
+		"X-Energy-Solar",
+		"X-Energy-Battery",
+		"X-Energy-Price",
+		"X-Energy-Hardware",
+		"X-Energy-Budget-Mode",
+		"X-Energy-Tier",
+		"X-Energy-Budget",
+	}
+	for _, key := range headers {
+		if len(ctx.Request.Header.Peek(key)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func statusToProtoEnergySignals(status energy.EnergyStatus) *pb.EnergySignals {
+	signals := &pb.EnergySignals{
+		SolarGenerationW:       status.SolarGeneration,
+		BatteryPercent:         status.BatteryPercent,
+		BatteryAvailableMwh:    status.BatteryAvailable,
+		ElectricityPriceEurKwh: status.ElectricityPrice,
+		CurrentTier:            status.CurrentTier,
+		CurrentMode:            status.CurrentMode,
+		EnergyBudgetMws:        status.EnergyBudget,
+	}
+	if len(status.HardwareStatus) > 0 {
+		signals.HardwareStatus = make(map[string]string, len(status.HardwareStatus))
+		for key, value := range status.HardwareStatus {
+			signals.HardwareStatus[key] = value
+		}
+	}
+	return signals
+}
+
 func extractCitations(docs []*pb.Document) []map[string]any {
 	if len(docs) == 0 {
 		return nil

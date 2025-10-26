@@ -84,6 +84,58 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+func TestSelectWorkerTierEnergyAdjustments(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+
+	complexQuery := strings.Repeat("explain quantum computing ", 5)
+	baseTier := s.selectWorkerTier(complexQuery, true, nil)
+
+	downSignals := &pb.EnergySignals{
+		CurrentMode:            "eco",
+		BatteryPercent:         10,
+		ElectricityPriceEurKwh: 0.5,
+	}
+	downTier := s.selectWorkerTier(complexQuery, true, downSignals)
+	testutil.AssertEqual(t, downTier, "micro", "expected energy constraints to downscale tier for complex query")
+	testutil.AssertNotEqual(t, downTier, baseTier, "downscaled tier should differ from base tier")
+
+	simpleQuery := "hi"
+	upSignals := &pb.EnergySignals{
+		CurrentMode:      "performance",
+		SolarGenerationW: 900,
+		BatteryPercent:   85,
+	}
+	upTier := s.selectWorkerTier(simpleQuery, false, upSignals)
+	testutil.AssertEqual(t, upTier, "small", "expected abundant energy to upgrade tier from micro to small")
+}
+
+func TestDeriveCascadeHintsFromEnergy(t *testing.T) {
+	t.Parallel()
+
+	testutil.AssertNil(t, deriveCascadeHintsFromEnergy(nil), "expected nil signals to produce no hints")
+
+	ecoSignals := &pb.EnergySignals{
+		CurrentMode:     "eco",
+		EnergyBudgetMws: 1500,
+		BatteryPercent:  15,
+	}
+	ecoHints := deriveCascadeHintsFromEnergy(ecoSignals)
+	testutil.AssertNotNil(t, ecoHints, "expected eco mode to produce hints")
+	testutil.AssertEqual(t, ecoHints.InitialTier, "micro", "eco mode should start cascade on micro tier")
+	testutil.AssertEqual(t, ecoHints.ConfidenceCeiling, 0.85, "eco mode should tighten confidence ceiling")
+
+	perfSignals := &pb.EnergySignals{
+		CurrentMode:      "performance",
+		BatteryPercent:   92,
+		SolarGenerationW: 1000,
+	}
+	perfHints := deriveCascadeHintsFromEnergy(perfSignals)
+	testutil.AssertNotNil(t, perfHints, "expected performance mode to produce hints")
+	testutil.AssertEqual(t, perfHints.InitialTier, "big", "performance mode should start cascade on big tier")
+	testutil.AssertEqual(t, perfHints.ConfidenceDelta, -0.05, "performance mode should lower confidence requirements slightly")
+}
+
 // cleanRedisForTest flushes test-specific Redis keys to ensure test isolation.
 // Call this in tests that use the shared Redis client.
 // Supports both exact keys and glob patterns (e.g., "prompt:*").

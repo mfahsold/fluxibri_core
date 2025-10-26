@@ -55,6 +55,46 @@ func (s *Selector) SelectBackend(job *pb.QueryRequest) (*config.Backend, error) 
 	// Strategy 1: Hardware-aware selection (GPU vs CPU)
 	// Check if query suggests GPU workload (long prompts, complex reasoning)
 	needsGPU := s.estimateNeedsGPU(queryText)
+	if signals := job.GetEnergySignals(); signals != nil {
+		mode := strings.ToLower(strings.TrimSpace(signals.GetCurrentMode()))
+		battery := signals.GetBatteryPercent()
+		price := signals.GetElectricityPriceEurKwh()
+		solar := signals.GetSolarGenerationW()
+		budget := signals.GetEnergyBudgetMws()
+
+		downscale := (mode == "eco") ||
+			(price > 0 && price >= 0.45) ||
+			(battery > 0 && battery <= 20) ||
+			(budget > 0 && budget <= 2000)
+		upscale := (mode == "performance") ||
+			(solar >= 800) ||
+			(battery >= 80)
+
+		switch {
+		case downscale && !upscale:
+			if needsGPU {
+				logger.Infow("Energy constraints favour CPU backend",
+					"mode", mode,
+					"battery_percent", battery,
+					"price_eur_kwh", price,
+					"energy_budget_mws", budget,
+					"solar_w", solar,
+				)
+			}
+			needsGPU = false
+		case upscale:
+			if !needsGPU {
+				logger.Infow("Energy surplus allows GPU backend",
+					"mode", mode,
+					"battery_percent", battery,
+					"price_eur_kwh", price,
+					"energy_budget_mws", budget,
+					"solar_w", solar,
+				)
+			}
+			needsGPU = true
+		}
+	}
 
 	for i := range s.registry.Backends {
 		backend := &s.registry.Backends[i]

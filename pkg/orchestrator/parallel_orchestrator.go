@@ -168,9 +168,15 @@ func (s *Server) executeParallelOrchestration(ctx context.Context, query string,
 	// Analyze query to determine sub-tasks
 	isComplex, complexityReason, subQuestions := s.analyzeQueryComplexity(query)
 
+	var energySignals *pb.EnergySignals
+	if val := ctx.Value(contextKeyEnergySignals); val != nil {
+		if sig, ok := val.(*pb.EnergySignals); ok {
+			energySignals = sig
+		}
+	}
 	// *** INJECTION POINT #1: TIER SELECTION ***
 	// Determine optimal worker tier based on query complexity
-	selectedTier := s.selectWorkerTier(query, isComplex)
+	selectedTier := s.selectWorkerTier(query, isComplex, energySignals)
 	ctx = context.WithValue(ctx, contextKeySelectedTier, selectedTier)
 	// *** END INJECTION POINT #1 ***
 

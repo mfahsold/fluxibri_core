@@ -162,7 +162,8 @@ const (
 	errMsgAwaitJob     = "failed to await job result"
 	errMsgUnmarshalJob = "failed to unmarshal job result"
 	// PHASE 1: Context key for passing selected tier through execution pipeline
-	contextKeySelectedTier = "selected_tier"
+	contextKeySelectedTier  = "selected_tier"
+	contextKeyEnergySignals = "energy_signals"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -661,7 +662,7 @@ func (s *Server) Close() {
 //   - Micro (score < 0.3): Simple queries → Ollama Pico (4-5s latency) - lightweight, fast
 //   - Small (0.3 ≤ score < 0.6): Medium queries → LocalAI Small (8-10s latency) - balanced
 //   - Big (score ≥ 0.6): Complex queries → LocalAI Big (15-20s latency) - high quality
-func (s *Server) selectWorkerTier(query string, isComplex bool) string {
+func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.EnergySignals) string {
 	// Measure query characteristics
 	queryLength := len(query)
 	wordCount := len(strings.Fields(query))
@@ -702,19 +703,121 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
 		tier = "big"
 	}
 
+	originalTier := tier
+	if signals != nil {
+		mode := strings.ToLower(strings.TrimSpace(signals.GetCurrentMode()))
+		battery := signals.GetBatteryPercent()
+		price := signals.GetElectricityPriceEurKwh()
+		solar := signals.GetSolarGenerationW()
+		budget := signals.GetEnergyBudgetMws()
+		downscale := (mode == "eco") ||
+			(price > 0 && price >= 0.45) ||
+			(battery > 0 && battery <= 20) ||
+			(budget > 0 && budget <= 2000)
+		upscale := (mode == "performance") ||
+			(solar >= 800) ||
+			(battery >= 80)
+
+		switch {
+		case downscale && !upscale:
+			switch tier {
+			case "big":
+				tier = "small"
+			default:
+				tier = "micro"
+			}
+			logging.Logger.Sugar().Infow("[TIER_SELECTION][ENERGY] Tier downscaled due to energy constraints",
+				"requested_mode", mode,
+				"battery_percent", battery,
+				"electricity_price_eur_kwh", price,
+				"energy_budget_mws", budget,
+				"solar_generation_w", solar,
+				"previous_tier", originalTier,
+				"new_tier", tier,
+			)
+		case upscale:
+			switch tier {
+			case "micro":
+				tier = "small"
+			default:
+				tier = "big"
+			}
+			logging.Logger.Sugar().Infow("[TIER_SELECTION][ENERGY] Tier upgraded due to abundant energy",
+				"requested_mode", mode,
+				"battery_percent", battery,
+				"electricity_price_eur_kwh", price,
+				"energy_budget_mws", budget,
+				"solar_generation_w", solar,
+				"previous_tier", originalTier,
+				"new_tier", tier,
+			)
+		}
+	}
+
 	// Record metrics and logging
 	tierSelectionCounter.WithLabelValues(tier).Inc()
 	tierSelectionHistogram.WithLabelValues(tier).Observe(score)
 
-	logging.Logger.Sugar().Debugw("[TIER_SELECTION] Query analyzed",
+	logFields := []any{
 		"tier", tier,
 		"complexity_score", score,
 		"query_length", queryLength,
 		"word_count", wordCount,
 		"is_complex", isComplex,
-	)
+	}
+	if signals != nil {
+		logFields = append(logFields,
+			"energy_mode", strings.ToLower(strings.TrimSpace(signals.GetCurrentMode())),
+			"battery_percent", signals.GetBatteryPercent(),
+			"solar_generation_w", signals.GetSolarGenerationW(),
+			"energy_budget_mws", signals.GetEnergyBudgetMws(),
+			"electricity_price_eur_kwh", signals.GetElectricityPriceEurKwh(),
+		)
+	}
+	logging.Logger.Sugar().Debugw("[TIER_SELECTION] Query analyzed", logFields...)
 
 	return tier
+}
+
+func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *CascadeHints {
+	if signals == nil {
+		return nil
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(signals.GetCurrentMode()))
+	battery := signals.GetBatteryPercent()
+	price := signals.GetElectricityPriceEurKwh()
+	solar := signals.GetSolarGenerationW()
+	budget := signals.GetEnergyBudgetMws()
+
+	downscale := (mode == "eco") ||
+		(price > 0 && price >= 0.45) ||
+		(battery > 0 && battery <= 20) ||
+		(budget > 0 && budget <= 2000)
+	upscale := (mode == "performance") ||
+		(solar >= 800) ||
+		(battery >= 80)
+
+	hints := &CascadeHints{}
+	switch {
+	case downscale && !upscale:
+		hints.InitialTier = "micro"
+		hints.ConfidenceCeiling = 0.85
+		hints.ConfidenceFloor = 0.45
+		return hints
+	case upscale:
+		hints.InitialTier = "big"
+		hints.ConfidenceDelta = -0.05
+		hints.ConfidenceFloor = 0.6
+		return hints
+	default:
+		if mode == "balanced" {
+			hints.InitialTier = "small"
+			return hints
+		}
+	}
+
+	return nil
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -732,6 +835,31 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	rawQuery := strings.TrimSpace(req.GetQueryText())
 	if rawQuery == "" {
 		return nil, status.Error(codes.InvalidArgument, ErrEmptyQuery.Error())
+	}
+
+	energySignals := req.GetEnergySignals()
+	if energySignals != nil {
+		ctx = context.WithValue(ctx, contextKeyEnergySignals, energySignals)
+		logging.Logger.Sugar().Infow("⚡ [ENERGY] Signals received from client",
+			"session_id", sessionID,
+			"solar_w", energySignals.GetSolarGenerationW(),
+			"battery_percent", energySignals.GetBatteryPercent(),
+			"battery_available_mwh", energySignals.GetBatteryAvailableMwh(),
+			"electricity_price_eur_kwh", energySignals.GetElectricityPriceEurKwh(),
+			"current_mode", energySignals.GetCurrentMode(),
+			"current_tier", energySignals.GetCurrentTier(),
+			"energy_budget_mws", energySignals.GetEnergyBudgetMws(),
+		)
+	}
+	cascadeHints := deriveCascadeHintsFromEnergy(energySignals)
+	if cascadeHints != nil {
+		logging.Logger.Sugar().Infow("⚡ [ENERGY] Cascade hints derived from energy signals",
+			"session_id", sessionID,
+			"initial_tier", cascadeHints.InitialTier,
+			"confidence_delta", cascadeHints.ConfidenceDelta,
+			"confidence_floor", cascadeHints.ConfidenceFloor,
+			"confidence_ceiling", cascadeHints.ConfidenceCeiling,
+		)
 	}
 
 	// ========================================================================
@@ -975,7 +1103,7 @@ Code:`, preparedQuery)
 			clientID,
 			nil,
 			nil,
-			nil,
+			cascadeHints,
 			queryType.String(),
 			systemPromptSuffix,
 			maxTokens,
@@ -1192,7 +1320,6 @@ Code:`, preparedQuery)
 		latentReply  *latentpb.LatentReply
 		latentAdvice *workerutil.LatentAdvice
 		guidance     string
-		cascadeHints *CascadeHints
 		// steeringMetrics  metrics.LatentSteeringBatch  // TODO: Re-enable when metrics package updated
 	)
 
