@@ -14,46 +14,43 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
+	_ "net/http/pprof"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
-	health "google.golang.org/grpc/health"
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
-
-	"net/http"
-	_ "net/http/pprof"
-
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
-	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
-	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/mfahsold/fluxibri_core/pkg/apifetcher"
 	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/discovery"
+	"github.com/mfahsold/fluxibri_core/pkg/discovery/mdns"
 	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/healthdash"
+	honeyserver "github.com/mfahsold/fluxibri_core/pkg/honeybadger/server"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
-
-	"path/filepath"
-
-	"strings"
-
-	honeyserver "github.com/mfahsold/fluxibri_core/pkg/honeybadger/server"
+	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	honeypb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
@@ -314,6 +311,7 @@ func RunE() error {
 		serviceRegistry   *discovery.RedisRegistry
 		serviceInstanceID string
 		stopRegistry      context.CancelFunc
+		mdnsAdvertiser    *mdns.Advertiser
 	)
 	if config.ServiceRegistryEnabled() {
 		serviceRegistry = discovery.NewRedisRegistry(srv.RDB, config.ServiceRegistryTTL())
@@ -346,6 +344,50 @@ func RunE() error {
 		}
 		regCancel()
 	}
+
+	if config.MDNSEnabled() {
+		mdnsInstance := fmt.Sprintf("fluxibri-orchestrator-%s", config.ServiceInstanceTag())
+		advertiseAddr := config.OrchestratorAdvertiseAddr()
+		hostPart, portPart, err := net.SplitHostPort(advertiseAddr)
+		if err != nil {
+			logging.Logger.Sugar().Warnw("mdns advertise skipped", "addr", advertiseAddr, "error", err)
+		} else {
+			portNum, err := strconv.Atoi(portPart)
+			if err != nil {
+				logging.Logger.Sugar().Warnw("mdns advertise skipped", "port", portPart, "error", err)
+			} else {
+				ipCandidates := collectAdvertiseIPs(hostPart)
+				mdnsHost := config.MDNSHostName()
+				if mdnsHost == "" {
+					mdnsHost = fmt.Sprintf("orchestrator-%s", config.ServiceInstanceTag())
+				}
+				cfg := mdns.AdvertiseConfig{
+					Instance: mdnsInstance,
+					Service:  config.MDNSServiceName(),
+					Domain:   config.MDNSDomain(),
+					Host:     mdnsHost,
+					Port:     portNum,
+					IPs:      ipCandidates,
+					Text: map[string]string{
+						"role":     "orchestrator",
+						"instance": config.ServiceInstanceTag(),
+					},
+				}
+				adv, advErr := mdns.Advertise(ctx, cfg)
+				if advErr != nil {
+					logging.Logger.Sugar().Warnw("mdns advertise failed", "service", cfg.Service, "host", cfg.Host, "error", advErr)
+				} else {
+					mdnsAdvertiser = adv
+					logging.Logger.Sugar().Infow("mDNS advertisement active", "service", cfg.Service, "domain", cfg.Domain, "host", cfg.Host, "port", cfg.Port, "ips", ipStrings(ipCandidates))
+				}
+			}
+		}
+	}
+	defer func() {
+		if mdnsAdvertiser != nil {
+			mdnsAdvertiser.Close()
+		}
+	}()
 
 	pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterOrchestratorServer(s, srv)
@@ -665,4 +707,74 @@ func hfTokenValid(token string) bool {
 	}
 	logging.Logger.Sugar().Warnf("hfTokenValid: unexpected status %d", resp.StatusCode)
 	return false
+}
+
+func collectAdvertiseIPs(host string) []net.IP {
+	if ip := net.ParseIP(host); isUsableAdvertiseIP(ip) {
+		return []net.IP{ip}
+	}
+	lookup, err := net.LookupIP(host)
+	if err == nil {
+		filtered := filterUsableIPs(lookup)
+		if len(filtered) > 0 {
+			return filtered
+		}
+	}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var out []net.IP
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			switch v := addr.(type) {
+			case *net.IPNet:
+				if isUsableAdvertiseIP(v.IP) {
+					out = append(out, v.IP)
+				}
+			case *net.IPAddr:
+				if isUsableAdvertiseIP(v.IP) {
+					out = append(out, v.IP)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func filterUsableIPs(ips []net.IP) []net.IP {
+	out := make([]net.IP, 0, len(ips))
+	for _, ip := range ips {
+		if isUsableAdvertiseIP(ip) {
+			out = append(out, ip)
+		}
+	}
+	return out
+}
+
+func isUsableAdvertiseIP(ip net.IP) bool {
+	if ip == nil || ip.IsUnspecified() || ip.IsLoopback() {
+		return false
+	}
+	return ip.To4() != nil || ip.To16() != nil
+}
+
+func ipStrings(in []net.IP) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(in))
+	for _, ip := range in {
+		if ip != nil {
+			out = append(out, ip.String())
+		}
+	}
+	return out
 }

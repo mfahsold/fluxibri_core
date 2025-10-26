@@ -1,8 +1,10 @@
 ---
 title: "Cleanup Iteration Analysis - Round 2"
-summary: "Deeper analysis of remaining root directory redundancies and consolidation opportunities"
-updated: 2025-10-25
+summary: "Analysis of root directory redundancies (archived)"
+updated: "2025-10-28"
 ---
+
+> Archived on 2025-10-28. Latest cleanup guidance lives in `NEXT_STEP.md`.
 
 # 🔍 CLEANUP ITERATION ANALYSIS - Round 2
 
@@ -491,4 +493,3 @@ After Phase 2 Cleanup:
 - ✅ New developers can find docs via docs/v2.0/README.md
 - ✅ Git history preserved for all moved files (use git mv)
 - ✅ CLEANUP_LOG.md updated with complete Phase 2 results
-

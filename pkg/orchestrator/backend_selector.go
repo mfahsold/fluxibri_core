@@ -11,7 +11,10 @@ import (
 	"sort"
 	"strings"
 
+	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 var (
@@ -149,13 +152,18 @@ type QueryInfo struct {
 
 // SelectionOptions defines runtime constraints and preferences
 type SelectionOptions struct {
-	HardwareAvailable []string // ["cpu", "gpu_rtx4090", "cuda_8.6", "avx2"]
-	EnergyBudget      float64  // mW·s total budget (0 = unlimited)
-	MaxLatencyMS      float64  // hard latency SLA (0 = no limit)
-	HighThroughput    bool     // batch processing mode
-	EdgeDevice        bool     // running on constrained hardware
-	AirGapRequired    bool     // no internet access
-	PreferredBackend  string   // user override (empty = auto)
+	HardwareAvailable    []string       // ["cpu", "gpu_rtx4090", "cuda_8.6", "avx2"]
+	EnergyBudget         float64        // mW·s total budget (0 = unlimited)
+	MaxLatencyMS         float64        // hard latency SLA (0 = no limit)
+	HighThroughput       bool           // batch processing mode
+	EdgeDevice           bool           // running on constrained hardware
+	AirGapRequired       bool           // no internet access
+	PreferredBackend     string         // user override (empty = auto)
+	EnergyBudgetMWs      float64        // mW·s budget from X-Energy-Budget header (new)
+	EnergyMode           EnergyMode     // strict|dynamic|advisory (new)
+	LatencySLAMs         float64        // latency SLA from X-Energy-Budget header (new)
+	EnergyPriority       EnergyPriority // latency|throughput|efficiency|balanced (new)
+	EnergyPriorityWeight int            // 0-100, modulates priority weight (new)
 }
 
 // BackendSelector chooses optimal backend based on query and constraints
@@ -184,6 +192,8 @@ func NewBackendSelector(configPath string) (*BackendSelector, error) {
 }
 
 // SelectBackend applies multi-criteria decision logic
+// Integrates energy-aware selection based on X-Energy-Budget, X-Energy-Priority headers
+// (Reference: docs/technical/guides/Energy_API_Headers.md)
 func (bs *BackendSelector) SelectBackend(
 	ctx context.Context,
 	queryInfo QueryInfo,
@@ -218,18 +228,35 @@ func (bs *BackendSelector) SelectBackend(
 		return BackendDefinition{}, fmt.Errorf("%w: %v", ErrNoBackendsSupportFeatures, requiredFeatures)
 	}
 
-	// Phase 4: Energy-aware filtering
-	if options.EnergyBudget > 0 {
-		candidates = bs.filterByEnergyBudget(candidates, queryInfo, options.EnergyBudget)
+	// Phase 4: Energy-aware filtering (NEW - uses EstimatedEnergyMetrics)
+	// Validate against both legacy EnergyBudget and new Energy Headers fields
+	energyBudget := options.EnergyBudgetMWs
+	if energyBudget <= 0 && options.EnergyBudget > 0 {
+		energyBudget = options.EnergyBudget // fallback to legacy field
+	}
+	if energyBudget > 0 {
+		var energyMode EnergyMode = options.EnergyMode
+		if energyMode == "" {
+			energyMode = EnergyModeAdvisory // default: permissive
+		}
+		candidates = bs.filterByEnergyBudgetNew(candidates, queryInfo, energyBudget, energyMode)
+		if len(candidates) == 0 && energyMode == EnergyModeStrict {
+			return BackendDefinition{}, fmt.Errorf("insufficient energy budget: %.1f mW·s required, %.1f mW·s available",
+				bs.estimateMinEnergyNeeded(candidates, queryInfo), energyBudget)
+		}
 	}
 
-	// Phase 5: Latency SLA enforcement
-	if options.MaxLatencyMS > 0 {
-		candidates = bs.filterByLatency(candidates, options.MaxLatencyMS)
+	// Phase 5: Latency SLA enforcement (NEW - uses LatencySLAMs from headers)
+	maxLatency := options.LatencySLAMs
+	if maxLatency <= 0 {
+		maxLatency = options.MaxLatencyMS // fallback to legacy field
+	}
+	if maxLatency > 0 {
+		candidates = bs.filterByLatency(candidates, maxLatency)
 	}
 
-	// Phase 6: Score and rank remaining candidates
-	best := bs.scoreAndRank(candidates, queryInfo, options)
+	// Phase 6: Score and rank remaining candidates (NEW - weighted by EnergyPriority)
+	best := bs.scoreAndRankWithEnergy(candidates, queryInfo, options)
 
 	return best, nil
 }
@@ -580,4 +607,211 @@ func (bs *BackendSelector) findBackendsByNames(candidates []BackendDefinition, n
 	}
 
 	return result
+}
+
+// filterByEnergyBudgetNew filters candidates using EstimatedEnergyMetrics (NEW)
+// Supports EnergyMode-based filtering (strict/dynamic/advisory)
+// Returns candidates sorted by efficiency (most efficient first)
+func (bs *BackendSelector) filterByEnergyBudgetNew(
+	candidates []BackendDefinition,
+	qi QueryInfo,
+	budgetMWs float64,
+	mode EnergyMode,
+) []BackendDefinition {
+	if budgetMWs <= 0 {
+		return candidates
+	}
+
+	type candidateWithMetrics struct {
+		backend BackendDefinition
+		metrics EstimatedEnergyMetrics
+	}
+
+	var evaluated []candidateWithMetrics
+
+	// Evaluate energy for each candidate
+	for _, backend := range candidates {
+		metrics := bs.estimateEnergyForQuery(qi, backend)
+		evaluated = append(evaluated, candidateWithMetrics{backend: backend, metrics: metrics})
+	}
+
+	// Filter based on mode
+	var withinBudget []candidateWithMetrics
+	for _, eval := range evaluated {
+		if eval.metrics.EnergyEstimateMWs <= budgetMWs {
+			withinBudget = append(withinBudget, eval)
+		}
+	}
+
+	// Mode-specific behavior
+	var result []candidateWithMetrics
+	switch mode {
+	case EnergyModeStrict:
+		// Only return backends within budget
+		result = withinBudget
+	case EnergyModeDynamic:
+		// If options available, return all; orchestrator handles fallback
+		if len(withinBudget) > 0 {
+			result = withinBudget
+		} else {
+			// Return most efficient as fallback
+			sort.Slice(evaluated, func(i, j int) bool {
+				return evaluated[i].metrics.EfficiencyEstimate > evaluated[j].metrics.EfficiencyEstimate
+			})
+			result = evaluated[:1]
+		}
+	case EnergyModeAdvisory:
+		// Return all, sorted by efficiency
+		result = evaluated
+	}
+
+	// Sort by efficiency (highest first)
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].metrics.EfficiencyEstimate > result[j].metrics.EfficiencyEstimate
+	})
+
+	// Convert back to BackendDefinition slice
+	var backends []BackendDefinition
+	for _, eval := range result {
+		backends = append(backends, eval.backend)
+	}
+
+	// Graceful degradation: return most efficient if empty
+	if len(backends) == 0 && len(candidates) > 0 {
+		// Find most efficient from original candidates
+		bestMetrics := bs.estimateEnergyForQuery(qi, candidates[0])
+		best := candidates[0]
+		for i := 1; i < len(candidates); i++ {
+			metrics := bs.estimateEnergyForQuery(qi, candidates[i])
+			if metrics.EfficiencyEstimate > bestMetrics.EfficiencyEstimate {
+				bestMetrics = metrics
+				best = candidates[i]
+			}
+		}
+		return []BackendDefinition{best}
+	}
+
+	return backends
+}
+
+// estimateMinEnergyNeeded finds minimum energy required among candidates
+// Used for error reporting when budget is insufficient
+func (bs *BackendSelector) estimateMinEnergyNeeded(
+	candidates []BackendDefinition,
+	qi QueryInfo,
+) float64 {
+	if len(candidates) == 0 {
+		return 0
+	}
+
+	minEnergy := bs.estimateEnergyForQuery(qi, candidates[0]).EnergyEstimateMWs
+	for i := 1; i < len(candidates); i++ {
+		energy := bs.estimateEnergyForQuery(qi, candidates[i]).EnergyEstimateMWs
+		if energy < minEnergy {
+			minEnergy = energy
+		}
+	}
+	return minEnergy
+}
+
+// scoreAndRankWithEnergy applies weighted scoring with energy priority
+// (NEW - replaces scoreAndRank when energy headers are present)
+func (bs *BackendSelector) scoreAndRankWithEnergy(
+	candidates []BackendDefinition,
+	qi QueryInfo,
+	opts SelectionOptions,
+) BackendDefinition {
+
+	type scoredBackend struct {
+		backend BackendDefinition
+		metrics EstimatedEnergyMetrics
+		score   float64
+	}
+
+	scores := make([]scoredBackend, 0, len(candidates))
+
+	// Calculate max values for normalization
+	maxLatencyMS := 1000.0
+	maxTokensPerSec := 100.0
+	maxTokensPerMW := 5.0
+
+	// Debug logging header
+	logging.Logger.Debug("energy: scoreAndRankWithEnergy",
+		zap.Int("candidates", len(candidates)),
+		zap.String("priority", string(opts.EnergyPriority)),
+		zap.Int("weight", opts.EnergyPriorityWeight))
+
+	for _, backend := range candidates {
+		metrics := bs.estimateEnergyForQuery(qi, backend)
+		score := float64(backend.Priority) // base score from priority (1-10)
+
+		// Apply energy priority weighting
+		if opts.EnergyPriority != "" {
+			weight := opts.EnergyPriorityWeight
+			if weight < 0 {
+				weight = 0
+			}
+			if weight > 100 {
+				weight = 100
+			}
+
+			energyScore := CalculateEnergyScore(
+				metrics,
+				opts.EnergyPriority,
+				weight,
+				maxLatencyMS,
+				maxTokensPerSec,
+				maxTokensPerMW,
+			)
+			score += energyScore * 3.0 // weight energy priority heavily
+
+			// Debug: log score breakdown
+			logging.Logger.Debug("energy: backend score breakdown",
+				zap.String("backend", backend.Name),
+				zap.Float64("energy_score", energyScore*3.0),
+				zap.Int("base_priority", backend.Priority),
+				zap.Float64("latency_ms", metrics.LatencyEstimateMS),
+				zap.Int("tokens_out", metrics.TokensOutEstimate),
+				zap.Float64("energy_mw_s", metrics.EnergyEstimateMWs),
+				zap.Float64("efficiency", metrics.EfficiencyEstimate))
+		}
+
+		// Legacy weights (backward compatible)
+		// Throughput preference
+		if opts.HighThroughput {
+			throughputScore := backend.Metrics.AvgTokensPerSec / 500.0
+			score += throughputScore * 2.0
+		}
+
+		// Latency preference (voice mode, interactive)
+		if qi.VoiceMode || opts.MaxLatencyMS > 0 || opts.LatencySLAMs > 0 {
+			latencyScore := 1.0 - (backend.Metrics.AvgLatencyMS / 200.0)
+			score += math.Max(latencyScore, 0.0) * 3.0
+		}
+
+		// Energy efficiency (edge devices, solar kiosks)
+		if opts.EdgeDevice || opts.EnergyBudgetMWs > 0 || opts.EnergyBudget > 0 {
+			energyScore := 1.0 - (backend.Metrics.EnergyPerTokenMW / 3000.0)
+			score += math.Max(energyScore, 0.0) * 2.0
+		}
+
+		scores = append(scores, scoredBackend{backend: backend, metrics: metrics, score: score})
+	}
+
+	// Sort by score descending
+	sort.Slice(scores, func(i, j int) bool {
+		return scores[i].score > scores[j].score
+	})
+
+	// Log final selection
+	if len(scores) > 0 {
+		best := scores[0]
+		logging.Logger.Info("energy: backend selected",
+			zap.String("backend", best.backend.Name),
+			zap.Float64("score", best.score),
+			zap.Float64("energy_mw_s", best.metrics.EnergyEstimateMWs),
+			zap.Float64("efficiency", best.metrics.EfficiencyEstimate))
+	}
+
+	return scores[0].backend
 }

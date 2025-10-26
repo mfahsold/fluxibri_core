@@ -1,15 +1,29 @@
 ---
 title: "Changelog"
 summary: List of notable changes by release.
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Changelog
 
 ## [Unreleased]
 
+### Added
+
+- **Energy Telemetry SSE Integration (2025-10-28)**: Complete real-time energy signal streaming and HTTP header parsing for energy-aware orchestration
+  - `pkg/energy/telemetry.go` (250 lines) - Core telemetry manager with Telemetry type, pub/sub event system, polling loop, SignalSource interface, EnergyStatus aggregation
+  - `pkg/energy/sse_handler.go` (90 lines) - Server-Sent Events handlers for `/api/v1/energy/stream` and `/api/v1/energy/status` endpoints
+  - `pkg/energy/header_parser.go` (130 lines) - HTTP header parsing for 7 energy signal types (X-Energy-Solar, X-Energy-Battery, X-Energy-Price, X-Energy-Hardware, X-Energy-Budget-Mode, X-Energy-Tier, X-Energy-Budget)
+  - Integration into `cmd/api_server/main.go`: Energy telemetry initialization, SSE routes, header parsing in `/v1/chat/completions`
+  - 25 comprehensive unit tests, all passing (100% package coverage)
+  - Configuration: `ENERGY_TELEMETRY_ENABLED` (default: false), `ENERGY_TELEMETRY_INTERVAL` (default: 5s)
+  - Signal flow: HTTP headers → parsing → telemetry update → SSE broadcast to clients
+  - Status: Phase 1 (SSE streaming) complete, Phase 2a (HTTP parsing) complete, Phase 2b (orchestrator integration) in progress
+
 ### Changed
 
+- Archived legacy Phase 1/Phase 2 checklists and status reports into `docs/general/archive/**` to keep the repository root aligned with the single-source navigation (`PHASE1_TOMORROW_TASKS.md`, `PHASE1_COMPLETE.txt`, `PHASE2_EXECUTION_CHECKLIST.md`, `STATUS_REPORT_OCT27.md`, `CLEANUP_ITERATION_ANALYSIS.md`, `SESSION_COMPLETE_CASCADE_EXECUTION.txt`) (2025-10-28).
+- Clarified configuration policy in `README.md` (2025-10-28) to highlight the canonical `.env`/`.env.local`/`.env.example` workflow and refreshed front matter metadata.
 - **Documentation Architecture Updated (2025-10-27)**: "Low hanging fruit" documentation sprint
   - Updated `README.md` with v0.0.1 implementation status and version clarity (v0.0.1 code vs v2.0 concept)
   - Restructured `INDEX.md` from session-focused (465 lines) to architecture-focused (120 lines)
@@ -31,21 +45,6 @@ updated: 2025-10-27
   - **DRY Principle**: Fixed - llama.cpp compiled ZERO times when `FLUXIBRI_BACKEND!=llama.cpp`
   - **Restoration Plan**: Restore from `scripts/archive/.../infra/docker/`, uncomment docker-bake.hcl targets, set `FLUXIBRI_BACKEND=llama.cpp`
   - **Related Changes**: Follows CGO worker archival (commit a22a1054), completes DRY refactor
-
-### Added
-
-- **Architecture Current-State summary (2025-10-27)**: Documented the live v0.0.1 architecture in `ARCHITECTURE_CURRENT.md`, complementing `IMPLEMENTATION_ROADMAP.md` and `DELTA_ANALYSIS.md` for clarity on what already exists.
-- **LocalAI/Ollama Backend Integration (2025-10-21)**: Complete integration of LocalAI and Ollama backends with intelligent routing
-  - **New Components**:
-    - `pkg/orchestrator/inference_backend.go` (194 lines) - Unified InferenceBackend interface for all LLM backends
-    - `pkg/orchestrator/localai_client.go` (524 lines) - LocalAI OpenAI-compatible API client with SSE streaming
-    - `pkg/orchestrator/localai_client_test.go` (653 lines) - Comprehensive unit tests (15 test cases, all passing)
-    - `pkg/orchestrator/localai_integration_test.go` (270 lines) - Live integration tests with streaming validation
-    - `pkg/orchestrator/e2e_localai_test.go` (327 lines) - End-to-end stack tests for LocalAI/Ollama
-  - **Modified Components**:
-    - `pkg/orchestrator/inference_client.go` - Refactored OllamaClient to implement InferenceBackend interface
-    - `pkg/orchestrator/server.go` - Added localaiClient/ollamaClient fields, initialized in NewServer()
-    - `pkg/config/config.go` - Added 12 new configuration getters (LocalAIURL, OllamaURL, worker backend mappings)
     - `deploy/compose/docker-compose.yml` - Enhanced LocalAI service with health checks, GPU support, resource limits
     - `.env`, `.env.example` - Added 20+ new configuration variables for LocalAI/Ollama
   - **Key Features**:

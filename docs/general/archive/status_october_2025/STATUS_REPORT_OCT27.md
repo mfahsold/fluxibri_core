@@ -1,8 +1,10 @@
 ---
 title: "Fluxibri v0.0.1 Status - October 27, 2025"
-summary: "Current implementation status snapshot for stakeholder awareness"
-updated: 2025-10-27
+summary: "Implementation status snapshot for stakeholder awareness (archived)"
+updated: "2025-10-28"
 ---
+
+> Archived on 2025-10-28. Refer to `INDEX.md` and `README.md` for the latest status dashboard.
 
 # Fluxibri v0.0.1 Status Report
 
@@ -313,4 +315,3 @@ docker logs fluxibri-orchestrator-1 | grep "cascade"
 **Report prepared:** October 27, 2025  
 **Snapshot accuracy:** October 27, 2025, 18:00 UTC  
 **Next review:** November 15, 2025 (after Week 17-18 documentation sprint)
-

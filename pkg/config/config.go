@@ -479,8 +479,8 @@ func Load() {
 	viper.SetDefault("LOCALAI_API_KEY", "")
 
 	// Orchestrator Status API Configuration (added 2025-10-23, Web UI integration)
-	viper.SetDefault("STATUS_API_PORT", 9002)           // REST API port for status queries
-	viper.SetDefault("STATUS_API_CORS_ENABLED", true)   // Enable CORS for Web UI access
+	viper.SetDefault("STATUS_API_PORT", 9002)         // REST API port for status queries
+	viper.SetDefault("STATUS_API_CORS_ENABLED", true) // Enable CORS for Web UI access
 
 	// Ollama Backend Configuration (added 2025-10-21, backend abstraction)
 	viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
@@ -1086,6 +1086,48 @@ func sanitizeInstanceTag(value string) string {
 		value = strings.ReplaceAll(value, "--", "-")
 	}
 	return value
+}
+
+// MDNSEnabled reports whether mDNS discovery should be used for service advertisement.
+func MDNSEnabled() bool {
+	return GetBoolWithFallback("MDNS_ENABLED", true)
+}
+
+// MDNSServiceName returns the DNS-SD service identifier used for discovery.
+func MDNSServiceName() string {
+	service := strings.TrimSpace(viper.GetString("MDNS_SERVICE"))
+	if service == "" {
+		return "_fluxibri-orchestrator._tcp"
+	}
+	return service
+}
+
+// MDNSDomain returns the mDNS domain (always suffixed with a trailing dot).
+func MDNSDomain() string {
+	domain := strings.TrimSpace(viper.GetString("MDNS_DOMAIN"))
+	if domain == "" {
+		return "local."
+	}
+	if !strings.HasSuffix(domain, ".") {
+		domain += "."
+	}
+	return domain
+}
+
+// MDNSDiscoverTimeout bounds how long discovery waits for responses.
+func MDNSDiscoverTimeout() time.Duration {
+	if dur := viper.GetDuration("MDNS_DISCOVER_TIMEOUT"); dur > 0 {
+		return dur
+	}
+	if ms := viper.GetInt("MDNS_DISCOVER_TIMEOUT_MS"); ms > 0 {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return 5 * time.Second
+}
+
+// MDNSHostName returns the advertised host label (without domain suffix).
+func MDNSHostName() string {
+	return strings.TrimSpace(viper.GetString("MDNS_HOSTNAME"))
 }
 
 // HardwareFile returns the path to the hardware info file.

@@ -12,6 +12,7 @@ message QueryRequest {
   int32 max_tokens = 4;    // maximum tokens in response (0=auto, 50-4096 range)
   string mode = 5;         // response mode: auto|fast|comprehensive|expert
   bool interactive_web_research = 6;  // opt-in for two-stage interactive flow (default: false, backward compatible)
+  EnergySignals energy_signals = 7;    // live energy telemetry attached to the request (optional)
 }
 
 // Response from the orchestrator to the client
@@ -37,6 +38,18 @@ message Document {
   string doc_id = 1;      // document ID or source
   string content = 2;     // text snippet
   string metadata = 3;    // metadata (e.g. title, score, optional)
+}
+
+// EnergySignals carries live energy telemetry for orchestration decisions.
+message EnergySignals {
+  double solar_generation_w = 1;
+  double battery_percent = 2;
+  double battery_available_mwh = 3;
+  double electricity_price_eur_kwh = 4;
+  map<string, string> hardware_status = 5;
+  string current_tier = 6;
+  string current_mode = 7;
+  double energy_budget_mws = 8;
 }
 
 // Orchestrator service definition

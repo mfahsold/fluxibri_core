@@ -63,6 +63,27 @@ fluxibri
 !proto/fluxibri/
 go.work.sum
 
+# 3.5 Loose root-level build binaries (should be in bin/ or removed)
+api_server
+api_server_bin
+orchestrator
+orchestrator_bin
+worker
+worker_big
+worker_micro
+worker_pico
+worker_small
+worker_voice
+embed_server_bin
+hardware-monitor
+llama-server
+search_endpoint
+warp-mcp
+envcompose-helper
+check_llama_env
+fluxibri-simple
+fluxibri-test
+
 # 3.2 Go tooling outputs
 *.test
 *.pprof

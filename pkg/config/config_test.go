@@ -744,3 +744,52 @@ func TestGRPCCAFileEnv(t *testing.T) {
 		t.Fatalf("got %s", GRPCCAFile())
 	}
 }
+
+func TestMDNSDefaults(t *testing.T) {
+	t.Parallel()
+	envLoaded = false
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	if !MDNSEnabled() {
+		t.Fatalf("expected mDNS enabled by default")
+	}
+	if got := MDNSServiceName(); got != "_fluxibri-orchestrator._tcp" {
+		t.Fatalf("unexpected default service %s", got)
+	}
+	if got := MDNSDomain(); got != "local." {
+		t.Fatalf("unexpected default domain %s", got)
+	}
+	if got := MDNSDiscoverTimeout(); got != 5*time.Second {
+		t.Fatalf("unexpected default timeout %s", got)
+	}
+	if got := MDNSHostName(); got != "" {
+		t.Fatalf("expected empty default host, got %q", got)
+	}
+}
+
+func TestMDNSOverrides(t *testing.T) {
+	t.Parallel()
+	envLoaded = false
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set("MDNS_ENABLED", false)
+	viper.Set("MDNS_SERVICE", "_fluxibri._udp")
+	viper.Set("MDNS_DOMAIN", "example.local")
+	viper.Set("MDNS_DISCOVER_TIMEOUT_MS", 1500)
+	viper.Set("MDNS_HOSTNAME", "orch")
+	if MDNSEnabled() {
+		t.Fatalf("expected override to disable mDNS")
+	}
+	if got := MDNSServiceName(); got != "_fluxibri._udp" {
+		t.Fatalf("service override failed, got %s", got)
+	}
+	if got := MDNSDomain(); got != "example.local." {
+		t.Fatalf("domain override failed, got %s", got)
+	}
+	if got := MDNSDiscoverTimeout(); got != 1500*time.Millisecond {
+		t.Fatalf("timeout override failed, got %s", got)
+	}
+	if got := MDNSHostName(); got != "orch" {
+		t.Fatalf("host override failed, got %q", got)
+	}
+}

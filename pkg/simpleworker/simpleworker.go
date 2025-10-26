@@ -938,14 +938,6 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 		return err
 	}
 
-	orchHost := viper.GetString("ORCHESTRATOR_HOST")
-	if orchHost == "" {
-		orchHost = "localhost"
-	}
-	orchPort := viper.GetString("ORCHESTRATOR_GRPC_PORT")
-	if orchPort == "" {
-		orchPort = "9000"
-	}
 	var dialCreds credentials.TransportCredentials
 	if opt.Creds != nil {
 		dialCreds = opt.Creds
@@ -959,7 +951,12 @@ func Run(ctx context.Context, opt Options, ready chan<- struct{}) error {
 			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 		)
 	}
-	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
+	orchAddr, err := workerutil.DetermineOrchestratorEndpoint(ctx)
+	if err != nil {
+		return fmt.Errorf("resolve orchestrator endpoint: %w", err)
+	}
+	logging.Logger.Sugar().Infow("Resolved orchestrator endpoint", "addr", orchAddr)
+	conn, err := grpc.Dial(orchAddr, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}

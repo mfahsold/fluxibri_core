@@ -31,6 +31,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/discovery"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -251,6 +252,17 @@ func RunE() error {
 		}
 	}
 
+	// Initialize energy telemetry if enabled
+	var energyHandler *energy.SSEHandler
+	if viper.GetBool("ENERGY_TELEMETRY_ENABLED") {
+		if err := energy.InitGlobalTelemetry(); err != nil {
+			logging.Logger.Sugar().Warnf("Failed to initialize energy telemetry: %v", err)
+		} else {
+			energyHandler = energy.NewSSEHandler(energy.GlobalTelemetry)
+			logging.Logger.Sugar().Infof("Energy telemetry initialized")
+		}
+	}
+
 	handler := logging.FasthttpLoggingMiddleware(func(ctx *fasthttp.RequestCtx) {
 		reqCtx := logging.HTTPContext(ctx)
 		switch string(ctx.Path()) {
@@ -413,6 +425,21 @@ func RunE() error {
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
 				if hist := buildHistoryPrompt(reqCtx, rdb, req.ConversationID); hist != "" {
 					prompt = hist + "\n" + prompt
+				}
+			}
+
+			// Parse energy headers if telemetry enabled
+			if energyHandler != nil {
+				status := energy.GlobalHeaderParser.ParseEnergyHeadersFromRequest(ctx)
+				if status.SolarGeneration > 0 || status.BatteryPercent > 0 {
+					logging.Logger.Sugar().Infow("⚡ [ENERGY] Energy signals parsed from headers",
+						"solar_w", status.SolarGeneration,
+						"battery_pct", status.BatteryPercent,
+						"price_eur_kwh", status.ElectricityPrice,
+						"tier", status.CurrentTier,
+						"mode", status.CurrentMode,
+					)
+					energyHandler.Telemetry.UpdateStatus(status)
 				}
 			}
 
@@ -751,6 +778,32 @@ func RunE() error {
 			}
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
+
+		case "/api/v1/energy/status":
+			if !ctx.IsGet() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			if energyHandler == nil {
+				ctx.Response.SetStatusCode(fasthttp.StatusServiceUnavailable)
+				ctx.Response.Header.SetContentType("application/json")
+				ctx.Response.SetBodyString(`{"error":"energy telemetry not enabled"}`)
+				return
+			}
+			energyHandler.HandleEnergyStatus(ctx)
+
+		case "/api/v1/energy/stream":
+			if !ctx.IsGet() {
+				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			if energyHandler == nil {
+				ctx.Response.SetStatusCode(fasthttp.StatusServiceUnavailable)
+				ctx.Response.Header.SetContentType("application/json")
+				ctx.Response.SetBodyString(`{"error":"energy telemetry not enabled"}`)
+				return
+			}
+			energyHandler.HandleEnergyStream(ctx)
 
 		default:
 			ctx.Error("not found", fasthttp.StatusNotFound)

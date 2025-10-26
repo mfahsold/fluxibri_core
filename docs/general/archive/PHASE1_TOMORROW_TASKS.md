@@ -1,8 +1,12 @@
 ---
 title: "Phase 1 - Tomorrow's Tasks (Oct 25)"
-summary: "Configuration, Docker, and tests to reach Checkpoint 1"
-updated: 2025-10-24
+summary: "Configuration, Docker, and tests to reach Checkpoint 1 (archived historical plan)"
+updated: "2025-10-28"
 ---
+
+# Archived Note
+
+> Archived on 2025-10-28 as part of documentation consolidation. This checklist remains for historical context only.
 
 # Tomorrow's Tasks - Oct 25, 2025
 
