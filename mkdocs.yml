@@ -89,7 +89,12 @@ nav:
               - Global Typography Guidelines: technical/guides/Global_Typography_Guidelines.md
               - Typography Implementation Cookbook: technical/guides/Typography_Implementation_Cookbook.md
               - Typography Style Guide (HTML): technical/examples/typography_styleguide.html
-          - Troubleshooting: technical/guides/Troubleshooting.md
+          - Troubleshooting:
+              - General Troubleshooting: technical/guides/Troubleshooting.md
+              - Error Codes Reference: technical/reference/Error_Codes_Reference.md
+              - Production Troubleshooting: technical/guides/Troubleshooting_Production.md
+              - Error Handling Runbook: operations/Error_Handling_Runbook.md
+              - Understanding Error Classification: technical/guides/Understanding_Error_Classification.md
 
       - Apps:
           - FluxiDesk Desktop: technical/apps/DocQA_Desktop.md
@@ -136,6 +141,9 @@ nav:
       - Reference:
           - Overview: technical/reference/README.md
           - Interface Overview: technical/reference/Fluxibri_Interface_Documentation.md
+          - Error Handling:
+              - Error Codes Reference: technical/reference/Error_Codes_Reference.md
+              - Understanding Error Classification: technical/guides/Understanding_Error_Classification.md
           - Generated:
               - CLI Reference: technical/reference/generated/cli/README.md
               - gRPC Reference: technical/reference/generated/grpc/README.md

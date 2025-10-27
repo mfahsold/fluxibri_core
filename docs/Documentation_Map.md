@@ -1,7 +1,7 @@
 ---
 title: "Documentation Navigation Map"
 summary: Visual guide to navigate Fluxibri documentation
-updated: 2025-10-01
+updated: 2025-10-28
 ---
 
 # Documentation Navigation Map
@@ -58,6 +58,7 @@ graph TD
     TROUBLE --> TRedis[💾 Redis<br/>Issues]
     TROUBLE --> TTLS[🔒 TLS<br/>Issues]
     TROUBLE --> TModel[🤖 Model<br/>Issues]
+    TROUBLE --> TError[🚨 Error<br/>Handling]
     
     style START fill:#e1f5fe,stroke:#01579b,stroke-width:3px
     style QUICK fill:#fff3e0,stroke:#e65100,stroke-width:2px
@@ -101,6 +102,11 @@ graph TD
 
 #### Troubleshoot
 - **General Troubleshooting**: → [Troubleshooting Guide](technical/guides/Troubleshooting.md)
+- **Error Handling & Recovery**:
+  - [Error Codes Reference](technical/reference/Error_Codes_Reference.md) - Complete catalog of error types and recovery procedures
+  - [Production Troubleshooting Guide](technical/guides/Troubleshooting_Production.md) - Step-by-step troubleshooting procedures
+  - [Error Handling Runbook](operations/Error_Handling_Runbook.md) - On-call incident response procedures
+  - [Understanding Error Classification](technical/guides/Understanding_Error_Classification.md) - Deep dive into the error system
 - **CGO/llama.cpp Issues**: → [LlamaCPP Setup](technical/guides/LlamaCPP_Setup.md)
 - **Redis Connection Issues**: → Environment Variables → Redis section
 - **TLS Certificate Issues**: → [TLS Setup Guide](technical/guides/TLS_Setup.md)
@@ -196,6 +202,10 @@ docs/
 
 ## Recently Added Documentation
 
+- ✨ **Error Codes Reference** (2025-10-28)
+- ✨ **Troubleshooting Production Guide** (2025-10-28)
+- ✨ **Error Handling Runbook** (2025-10-28)
+- ✨ **Understanding Error Classification** (2025-10-28)
 - ✨ **Web Research Integration Guide** (2025-10-01)
 - ✨ **Reranking Integration Guide** (2025-10-01)
 - ✨ **Latent Reasoning System Guide** (2025-10-01)
@@ -219,6 +229,6 @@ All major documentation now includes Mermaid diagrams:
 
 ---
 
-**Last Updated**: 2025-10-01  
-**Maintainer**: Fluxibri Core Team  
+**Last Updated**: 2025-10-28
+**Maintainer**: Fluxibri Core Team
 **Feedback**: Open an issue in the repository

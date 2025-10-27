@@ -8,8 +8,13 @@ Hummingbirds trace the air with silver needles; our interfaces hum in tandem.
 
 # Reference Overview
 
-- Fluxibri Interface Overview: see `technical/reference/Fluxibri_Interface_Documentation.md`.
-- CLI Reference (generated): `technical/reference/generated/cli/`.
-- gRPC Reference (generated): `technical/reference/generated/grpc/`.
+- **Error Handling Documentation**:
+  - Error Codes Reference: `technical/reference/Error_Codes_Reference.md` - Complete catalog of error types, classification, and troubleshooting guidance
+  - Understanding Error Classification: `technical/guides/Understanding_Error_Classification.md` - Deep dive into Fluxibri's error classification system and implementation patterns
 
-Takeaway: Start with the overview, then dive into the generated CLI and gRPC docs for precise, up-to-date details.
+- **Core Documentation**:
+  - Fluxibri Interface Overview: `technical/reference/Fluxibri_Interface_Documentation.md` - Comprehensive interface documentation
+  - CLI Reference (generated): `technical/reference/generated/cli/` - Auto-generated CLI command reference
+  - gRPC Reference (generated): `technical/reference/generated/grpc/` - Auto-generated gRPC service reference
+
+Takeaway: Start with the error handling documentation for troubleshooting, then use the interface overview and generated references for development and integration details.

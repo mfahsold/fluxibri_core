@@ -238,12 +238,19 @@ Supporting Services:
 - **Configuration:** [`docs/checklists/`](docs/checklists/) - Setup and config guides
 - **Testing:** [`docs/checklists/testing-quick.md`](docs/checklists/testing-quick.md) - Test procedures
 
+### Available Now
+
+- ✅ **Error Handling Documentation**:
+  - [Error Codes Reference](docs/technical/reference/Error_Codes_Reference.md) - Complete catalog of error types and recovery procedures
+  - [Production Troubleshooting Guide](docs/technical/guides/Troubleshooting_Production.md) - Step-by-step troubleshooting procedures
+  - [Error Handling Runbook](docs/operations/Error_Handling_Runbook.md) - On-call incident response procedures
+  - [Understanding Error Classification](docs/technical/guides/Understanding_Error_Classification.md) - Deep dive into the error system
+
 ### Coming Soon (Week 17-18)
 
 - [ ] `API_REFERENCE.md` - Complete API documentation with examples
 - [ ] `CONFIGURATION_REFERENCE.md` - All environment variables documented
 - [ ] `ARCHITECTURE_CURRENT.md` - As-built system documentation
-- [ ] `TROUBLESHOOTING.md` - Common issues and solutions
 
 ## 🚀 Developer Onboarding
 
@@ -590,6 +597,11 @@ Fluxibri is built on cutting-edge research:
 ## 📞 Support
 
 - **Documentation:** Start with [`INDEX.md`](INDEX.md)
+- **Error Handling & Troubleshooting:**
+  - [Error Codes Reference](docs/technical/reference/Error_Codes_Reference.md) - Complete catalog of error types and recovery procedures
+  - [Production Troubleshooting Guide](docs/technical/guides/Troubleshooting_Production.md) - Step-by-step troubleshooting procedures
+  - [Error Handling Runbook](docs/operations/Error_Handling_Runbook.md) - On-call incident response procedures
+  - [Understanding Error Classification](docs/technical/guides/Understanding_Error_Classification.md) - Deep dive into the error system
 - **Issues:** GitHub Issues
 - **Architecture Questions:** See [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md)
 - **Development:** See [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md)
