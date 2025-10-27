@@ -9,7 +9,7 @@ status: "87% Complete - Production Release Candidate (HTTP Backend Architecture)
 # Fluxibri Core v0.0.1
 
 **Local-First AI Orchestration Platform** - Production-ready system for local AI inference with:
-- 🎯 **LLM-D Distributed Inference** - Intelligent orchestration across multiple LLM backends (LocalAI, Ollama)
+- 🎯 **LLM-D Distributed Inference** - Intelligent orchestration across multiple LLM backends (Ollama, vLLM)
 - ⚡ **Energy-Aware Scheduling** - Automatic backend selection based on energy signals
 - 🔌 **OpenAI-Compatible API** - Drop-in replacement with `/v1/chat/completions`, `/v1/embeddings`, etc.
 - 🎨 **Open Web UI Integration** - ChatGPT-like interface at `localhost:3000`
@@ -111,8 +111,8 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - ✅ `GET /health`, `/ready` - Health checks
 
 **Multi-Backend Support:**
-- ✅ **LocalAI** (primary) - OpenAI-compatible with multi-backend flexibility
-- ✅ **Ollama** (secondary) - Optimized for CPU inference
+- ✅ **Ollama** (primary) - CPU-optimized inference for lightweight models
+- ✅ **vLLM** (secondary) - GPU-accelerated inference for production workloads
 - ✅ **llama.cpp** (legacy) - CGO bindings for specialized use cases
 
 ### ✅ Orchestration System (100% Complete)
@@ -198,9 +198,9 @@ User/Client (OpenAI SDK, curl, etc.)
 └─────────────────────────────────┘
     ↓ HTTP (to backends)
 ┌───────────────────┬────────────────────┬──────────────────┐
-│   LocalAI         │   Ollama           │  llama.cpp (CGO) │
+│   Ollama          │   vLLM             │  llama.cpp (CGO) │
 │   (primary)       │   (secondary)      │  (legacy)        │
-│   Port 8080       │   Port 11434       │  In-process      │
+│   Port 11434      │   Port 8000        │  In-process      │
 └───────────────────┴────────────────────┴──────────────────┘
 
 Supporting Services:
@@ -214,7 +214,7 @@ Supporting Services:
 2. API Server validates and forwards to Orchestrator via gRPC
 3. Orchestrator classifies query complexity (simple, medium, complex)
 4. Routes to appropriate worker tier (micro, small, big)
-5. Worker executes on backend (LocalAI/Ollama/llama.cpp)
+5. Worker executes on backend (Ollama/vLLM/llama.cpp)
 6. Response flows back through Orchestrator → API Server → Client
 
 **See:** [`ARCHITECTURE_CURRENT.md`](ARCHITECTURE_CURRENT.md) for detailed architecture (coming in Week 17)

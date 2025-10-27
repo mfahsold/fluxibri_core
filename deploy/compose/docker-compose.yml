@@ -34,10 +34,7 @@ x-container-env:
   RETRIEVER_ADDR: "retriever:9001"
   EMBED_GRPC_ADDR: "embed_server:8125"
   EMBED_INSECURE: "1"
-  # Backend endpoints (added 2025-10-21, LocalAI/Ollama integration)
-  LOCALAI_URL: "http://localai:8080"          # LocalAI OpenAI-compatible API
-  LOCALAI_MODEL: "qwen3-0.6b"                 # Model available in LocalAI container
-  LOCALAI_ENDPOINT: "http://localai:8080"     # Legacy alias
+  # Backend endpoints (added 2025-10-21, Ollama integration)
   OLLAMA_URL: "http://ollama:11434"           # Ollama API
   OLLAMA_MODEL: "qwen2.5:0.5b"                # Model available in Ollama container
   OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
@@ -147,7 +144,6 @@ services:
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
       # Backend URLs for health checks
-      LOCALAI_URL: "http://localai:8080"
       OLLAMA_URL: "http://ollama:11434"
     depends_on:
       redis:
@@ -279,47 +275,7 @@ services:
       retries: 3
       start_period: 120s
 
-  localai:
-    <<: *fluxibri-service
-    image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
-    ports:
-      - "${LOCALAI_HTTP_PORT:-8080}:8080"
-    environment:
-      <<: *container-env
-      # LocalAI configuration
-      MODELS_PATH: "/models"
-      LOCALAI_API_KEY: "${LOCALAI_API_KEY:-}"
-      BACKEND_PATHS: "/backends"
-      # Performance tuning for CPU/GPU
-      THREADS: "${LOCALAI_THREADS:-2}"                    # CPU threads (default: 2 for i7-7500U)
-      CONTEXT_SIZE: "${LOCALAI_CONTEXT_SIZE:-2048}"       # Context window
-      # GPU support (optional - only used if GPU_LAYERS > 0)
-      GPU_LAYERS: "${LOCALAI_GPU_LAYERS:-0}"              # 0 = CPU only, >0 = GPU offload
-      # Logging
-      DEBUG: "${LOCALAI_DEBUG:-false}"
-      LOG_LEVEL: "${LOCALAI_LOG_LEVEL:-info}"
-    volumes:
-      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/models || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 120s  # Allow time for model loading
-    deploy:
-      resources:
-        limits:
-          memory: ${LOCALAI_MEMORY_LIMIT:-6G}  # Increased for larger models
-        reservations:
-          memory: ${LOCALAI_MEMORY_RESERVE:-2G}
-    # GPU support (uncomment if NVIDIA GPU available)
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
+
 
   ollama:
     <<: *fluxibri-service
