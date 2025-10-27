@@ -14,51 +14,41 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strings"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	pb "github.com/mfahsold/fluxibri_core/proto/gen/fluxibri/llm"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 )
 
-// mapLLMDError maps llm-d HTTP errors to orchestrator errors (follows gRPC error model).
-// Reference: https://grpc.io/docs/guides/error/ (standard error codes)
-func mapLLMDError(err error) error {
-	if err == nil {
-		return nil
-	}
-
-	errStr := err.Error()
-
-	// 429 Too Many Requests → ResourceExhausted (queue full, tier overloaded)
-	if strings.Contains(errStr, "429") || strings.Contains(errStr, "Too Many Requests") {
-		return fmt.Errorf("tier overloaded (429 rate limit): %w", err)
-	}
-
-	// 503 Service Unavailable → Unavailable (backend down, model not loaded)
-	if strings.Contains(errStr, "503") || strings.Contains(errStr, "Service Unavailable") {
-		return fmt.Errorf("tier unavailable (503 backend down): %w", err)
-	}
-
-	// 504 Gateway Timeout → DeadlineExceeded (request timeout)
-	if strings.Contains(errStr, "504") || strings.Contains(errStr, "Gateway Timeout") {
-		return fmt.Errorf("tier timeout (504 gateway timeout): %w", err)
-	}
-
-	// 500 Internal Server Error → Internal (backend error)
-	if strings.Contains(errStr, "500") || strings.Contains(errStr, "Internal Server Error") {
-		return fmt.Errorf("tier internal error (500 backend error): %w", err)
-	}
-
-	return err
+// llmdStreamError wraps llm-d streaming failures with tier and token metadata.
+type llmdStreamError struct {
+	tier   TierType
+	tokens int
+	inner  error
 }
 
-// generateStreamLLMD streams LLM inference from llm-d Gateway to gRPC client.
+func (e *llmdStreamError) Error() string {
+	return fmt.Sprintf("llm-d stream tier=%s tokens=%d: %v", e.tier.String(), e.tokens, e.inner)
+}
+
+func (e *llmdStreamError) Unwrap() error {
+	return e.inner
+}
+
+// Tokens returns the number of tokens delivered before the error.
+func (e *llmdStreamError) Tokens() int {
+	return e.tokens
+}
+
+// GenerateStreamLLMD streams LLM inference from llm-d Gateway to gRPC client.
 //
 // This function implements the SSE→gRPC streaming bridge.
-func (s *Server) generateStreamLLMD(
+func (s *Server) GenerateStreamLLMD(
 	ctx context.Context,
 	tier TierType,
 	req *pb.GenerateRequest,
@@ -75,7 +65,11 @@ func (s *Server) generateStreamLLMD(
 	// 1. Get llm-d endpoint for tier
 	endpoint := s.getLLMDEndpoint(tier)
 	if endpoint == "" {
-		return fmt.Errorf("llm-d endpoint not configured for tier %s", tier.String())
+		return &llmdStreamError{
+			tier:   tier,
+			tokens: tokenCount,
+			inner:  fmt.Errorf("llm-d endpoint not configured for tier %s", tier.String()),
+		}
 	}
 
 	logging.Logger.Sugar().Debugw("🔗 [ENDPOINT] Selected llm-d endpoint",
@@ -83,11 +77,19 @@ func (s *Server) generateStreamLLMD(
 		"endpoint", endpoint,
 	)
 
+	maxTokens := int(req.GetMaxTokens())
+	if maxTokens <= 0 {
+		maxTokens = config.DefaultMaxTokens()
+	}
+
+	temperature := float64(req.GetTemperature())
+
 	// 2. Create llm-d CompletionRequest
 	llmdReq := &llmd.CompletionRequest{
+		Model:       tier.ModelName(),
 		Prompt:      req.GetPrompt(),
-		MaxTokens:   int(req.GetMaxTokens()),
-		Temperature: req.GetTemperature(),
+		MaxTokens:   maxTokens,
+		Temperature: temperature,
 		Stream:      true,
 	}
 
@@ -95,23 +97,33 @@ func (s *Server) generateStreamLLMD(
 		"prompt_length", len(llmdReq.Prompt),
 		"max_tokens", llmdReq.MaxTokens,
 		"temperature", llmdReq.Temperature,
+		"model", llmdReq.Model,
 	)
 
 	// 3. Create llm-d client for this tier endpoint
-	tierClient := llmd.NewClient(endpoint)
+	apiKey := strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
+	var clientOpts []llmd.ClientOption
+	if apiKey != "" {
+		clientOpts = append(clientOpts, llmd.WithAPIKey(apiKey))
+	}
+	tierClient := llmd.NewClient(endpoint, clientOpts...)
 
 	// 4. Call llm-d Gateway with streaming
 	respStream, err := tierClient.CompletionsStream(ctx, llmdReq)
 	if err != nil {
-		mappedErr := mapLLMDError(err)
+		mappedErr := MapLLMDError(err)
 		logging.Logger.Sugar().Errorw("❌ [LLMD_STREAM_ERROR] CompletionsStream failed",
 			"tier", tier.String(),
 			"endpoint", endpoint,
 			"error", err,
 			"mapped_error", mappedErr,
 		)
-		recordLLMDMetrics(tier, time.Since(startTime), 0, err)
-		return mappedErr
+		recordLLMDMetrics(tier, time.Since(startTime), 0, mappedErr)
+		return &llmdStreamError{
+			tier:   tier,
+			tokens: tokenCount,
+			inner:  mappedErr,
+		}
 	}
 	defer respStream.Close()
 
@@ -133,7 +145,6 @@ func (s *Server) generateStreamLLMD(
 				"tokens_streamed", tokenCount,
 				"duration", time.Since(startTime),
 			)
-			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, ctx.Err())
 			return ctx.Err()
 		default:
 		}
@@ -141,28 +152,30 @@ func (s *Server) generateStreamLLMD(
 		// Receive next SSE chunk
 		chunk, err := respStream.Recv()
 		if err == io.EOF {
-			// Stream completed normally
-			logging.Logger.Sugar().Infow("✅ [LLMD_STREAM_DONE] Stream completed",
+			logging.Logger.Sugar().Infow("✅ [LLMD_STREAM_DONE] Stream completed (EOF)",
 				"tier", tier.String(),
 				"tokens_streamed", tokenCount,
 				"duration", time.Since(startTime),
 				"ttft", ttftDuration,
 			)
-			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, nil)
-			return nil
+			break
 		}
 
 		if err != nil {
 			// Stream error (network, timeout, etc.)
-			mappedErr := mapLLMDError(err)
+			mappedErr := MapLLMDError(err)
 			logging.Logger.Sugar().Errorw("❌ [LLMD_STREAM_ERROR] Recv failed",
 				"tier", tier.String(),
 				"tokens_streamed", tokenCount,
 				"error", err,
 				"mapped_error", mappedErr,
 			)
-			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, err)
-			return mappedErr
+			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, mappedErr)
+			return &llmdStreamError{
+				tier:   tier,
+				tokens: tokenCount,
+				inner:  mappedErr,
+			}
 		}
 
 		// Track TTFT (Time To First Token)
@@ -186,7 +199,7 @@ func (s *Server) generateStreamLLMD(
 
 		choice := chunk.Choices[0]
 		tokenText := choice.Text
-		
+
 		// Handle finish_reason pointer
 		finishReason := ""
 		if choice.FinishReason != nil {
@@ -214,8 +227,13 @@ func (s *Server) generateStreamLLMD(
 				"token_index", tokenCount,
 				"error", err,
 			)
-			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, err)
-			return fmt.Errorf("send gRPC response: %w", err)
+			wrappedErr := fmt.Errorf("send gRPC response: %w", err)
+			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, wrappedErr)
+			return &llmdStreamError{
+				tier:   tier,
+				tokens: tokenCount,
+				inner:  wrappedErr,
+			}
 		}
 
 		// If this was the last token, break
@@ -229,9 +247,25 @@ func (s *Server) generateStreamLLMD(
 		}
 	}
 
-	// Record final metrics
-	recordLLMDMetrics(tier, time.Since(startTime), tokenCount, nil)
+	// Final EOS message to signal completion
+	if err := stream.Send(&pb.GenerateResponse{
+		Eos: true,
+	}); err != nil {
+		wrappedErr := fmt.Errorf("send gRPC final eos: %w", err)
+		logging.Logger.Sugar().Errorw("❌ [GRPC_SEND_ERROR] Failed to send EOS",
+			"tier", tier.String(),
+			"tokens_streamed", tokenCount,
+			"error", wrappedErr,
+		)
+		recordLLMDMetrics(tier, time.Since(startTime), tokenCount, wrappedErr)
+		return &llmdStreamError{
+			tier:   tier,
+			tokens: tokenCount,
+			inner:  wrappedErr,
+		}
+	}
 
+	recordLLMDMetrics(tier, time.Since(startTime), tokenCount, nil)
 	return nil
 }
 
@@ -300,10 +334,34 @@ func shouldFallback(err error) bool {
 		return false
 	}
 
-	// Fallback on HTTP 429 (rate limited) or 503 (service unavailable)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+
+	var streamErr *llmdStreamError
+	if errors.As(err, &streamErr) {
+		if streamErr.Tokens() > 0 {
+			return false
+		}
+	}
+
+	// Fallback on HTTP 429 (rate limited), 502/503/504 (temporary gateway issues)
 	var httpErr *llmd.HTTPError
 	if errors.As(err, &httpErr) {
-		return httpErr.StatusCode == 429 || httpErr.StatusCode == 503
+		switch httpErr.StatusCode {
+		case 429, 502, 503, 504:
+			return true
+		default:
+			return false
+		}
+	}
+
+	// Fallback on network-level transient errors before any tokens were emitted
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		if streamErr == nil || streamErr.Tokens() == 0 {
+			return true
+		}
 	}
 
 	return false

@@ -1634,6 +1634,62 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+	if config.LLMDEnabled() && s.llmdClient != nil {
+		ctx := stream.Context()
+		initialTier := s.determineLLMDTier(req)
+
+		tiers := []TierType{initialTier}
+		for last := initialTier; ; {
+			next := last.NextUp()
+			if next == last {
+				break
+			}
+			tiers = append(tiers, next)
+			last = next
+		}
+
+		for idx, currentTier := range tiers {
+			err := s.GenerateStreamLLMD(ctx, currentTier, req, stream)
+			if err == nil {
+				return nil
+			}
+
+			if !shouldFallback(err) {
+				return err
+			}
+
+			if idx < len(tiers)-1 {
+				logging.Logger.Sugar().Warnw("llm-d tier fallback triggered",
+					"failed_tier", currentTier.String(),
+					"next_tier", tiers[idx+1].String(),
+					"error", err,
+				)
+				continue
+			}
+
+			logging.Logger.Sugar().Warnw("llm-d tiers exhausted, falling back to worker queue",
+				"failed_tier", currentTier.String(),
+				"error", err,
+			)
+			return s.generateStreamViaWorkers(req, stream)
+		}
+	}
+
+	return s.generateStreamViaWorkers(req, stream)
+}
+
+// determineLLMDTier selects the initial llm-d tier for streaming requests.
+func (s *Server) determineLLMDTier(req *pb.GenerateRequest) TierType {
+	role := strings.ToLower(strings.TrimSpace(req.GetRole()))
+	if role != "" {
+		return TierFromString(role)
+	}
+
+	decision := classifyQueryTier(req.GetPrompt(), false)
+	return decision.Tier
+}
+
+func (s *Server) generateStreamViaWorkers(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
 	if s.RDB == nil {
 		return status.Error(codes.Internal, ErrRedisNotInitialized.Error())
 	}
@@ -1663,16 +1719,13 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	logging.Logger.Sugar().Debugf("[GenerateStream] Subscribing to token stream: %s for job %s", streamKey, jobID)
 	tokenSub := s.RDB.Subscribe(ctx, streamKey)
 
-	// Start the token-reading goroutine.
-	// This avoids a race where Receive() blocks waiting for first message.
-	// The goroutine will start listening immediately and buffer any incoming tokens.
 	tokenChan := make(chan string)
 	tokenErr := make(chan error, 1)
 
 	tokenReadingStarted := make(chan struct{})
 	go func() {
 		logging.Logger.Sugar().Debugf("[GenerateStream] Token-reading goroutine started for job %s", jobID)
-		close(tokenReadingStarted) // Signal that reading goroutine is active
+		close(tokenReadingStarted)
 		defer close(tokenChan)
 		defer func() {
 			if err := tokenSub.Close(); err != nil {
@@ -1706,8 +1759,6 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		}
 	}()
 
-	// Wait for token-reading goroutine to start.
-	// This ensures the subscription channel is actively being read when tokens arrive.
 	logging.Logger.Sugar().Debugf("[GenerateStream] Waiting for token-reading goroutine to start for job %s", jobID)
 	<-tokenReadingStarted
 	logging.Logger.Sugar().Debugf("[GenerateStream] Token-reading goroutine confirmed active for job %s", jobID)
