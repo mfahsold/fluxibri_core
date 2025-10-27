@@ -1678,7 +1678,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	streamKey := fmt.Sprintf("stream:%s", jobID)
 	tokenSub := s.RDB.Subscribe(ctx, streamKey)
 
-	// Start the token-reading goroutine BEFORE confirming subscription.
+	// Start the token-reading goroutine.
 	// This avoids a race where Receive() blocks waiting for first message.
 	// The goroutine will start listening immediately and buffer any incoming tokens.
 	tokenChan := make(chan string)
@@ -1717,22 +1717,9 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		}
 	}()
 
-	// Wait for token-reading goroutine to start before confirming subscription.
+	// Wait for token-reading goroutine to start.
+	// This ensures the subscription channel is actively being read when tokens arrive.
 	<-tokenReadingStarted
-
-	// Now confirm subscription is active (no more race since reader is ready).
-	// Use a separate context with timeout to avoid blocking if Redis is slow.
-	confirmCtx, confirmCancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	_, err := tokenSub.Receive(confirmCtx)
-	confirmCancel()
-	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		if closeErr := tokenSub.Close(); closeErr != nil {
-			logging.Logger.Sugar().Warnf("failed to close token subscription: %v", closeErr)
-		}
-		return status.Errorf(codes.Internal, "%s: %v", ErrTokenSubscriptionFailed, err)
-	}
-	// Note: DeadlineExceeded is OK - it just means Redis was slow to confirm subscription,
-	// but the subscription is still active and the reading goroutine is ready.
 
 	resultKey := fmt.Sprintf("result:%s", jobID)
 	resultChan := make(chan string, 1)
