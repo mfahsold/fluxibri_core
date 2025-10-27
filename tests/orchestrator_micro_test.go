@@ -8,6 +8,7 @@ package tests
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"reflect"
@@ -32,9 +33,13 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
 	_ = testhelpers.EnsureTool(t, "docker")
 	ctx := context.Background()
+
+	// Generate unique container name to avoid conflicts when tests run multiple times
+	containerName := fmt.Sprintf("redis-orch-test-%s", t.Name())
+
 	req := testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Name:         "redis-orch-test",
+			Name:         containerName,
 			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
@@ -224,8 +229,15 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
+	client := pb.NewLLMServiceClient(conn)
+	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
+	testutils.AssertNoError(t, err, "generate stream")
+
+	// Start worker AFTER stream is initiated to ensure subscription is active
 	errCh := make(chan error, 1)
 	go func() {
+		// Give orchestrator time to set up subscription
+		time.Sleep(50 * time.Millisecond)
 		job, err := dequeueNextJob(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second)
 		if err != nil {
 			errCh <- err
@@ -238,10 +250,6 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 		}
 		errCh <- pushResult(redisAddr, job.Payload.JobID, "")
 	}()
-
-	client := pb.NewLLMServiceClient(conn)
-	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
-	testutils.AssertNoError(t, err, "generate stream")
 
 	var tokens []string
 	for {
@@ -493,15 +501,20 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 	}
 
 	collect := func(token string) string {
-		errCh := make(chan error, 1)
-		go func() {
-			_, err := send(token)
-			errCh <- err
-		}()
 		ctxStream, cancelStream := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancelStream()
 		stream, err := client.GenerateStream(ctxStream, NewQueryBuilder().WithPrompt("hi").Build())
 		testutils.AssertNoError(t, err, "generate stream")
+
+		// Start worker AFTER stream is initiated to ensure subscription is active
+		errCh := make(chan error, 1)
+		go func() {
+			// Give orchestrator time to set up subscription
+			time.Sleep(50 * time.Millisecond)
+			_, err := send(token)
+			errCh <- err
+		}()
+
 		var out string
 		for {
 			resp, err := stream.Recv()

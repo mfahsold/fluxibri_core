@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -115,6 +116,8 @@ func dequeueNextJob(redisAddr, queue, group string, timeout time.Duration) (*que
 			if payload.JobID == "" {
 				payload.JobID = msg.ID
 			}
+			// Debug logging to help trace race/hang in streaming tests
+			log.Printf("[smoke_helpers] dequeueNextJob: queue=%s msg.id=%s job_id=%s payload=%s\n", queue, msg.ID, payload.JobID, payloadStr)
 			if group != "" {
 				_ = rdb.XAck(context.Background(), queue, group, msg.ID).Err()
 			}
@@ -129,7 +132,13 @@ func pushResult(redisAddr, jobID, output string) error {
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	defer rdb.Close()
 	res := fmt.Sprintf(`{"output":"%s"}`, output)
-	return rdb.RPush(context.Background(), "result:"+jobID, res).Err()
+	err := rdb.RPush(context.Background(), "result:"+jobID, res).Err()
+	if err != nil {
+		log.Printf("[smoke_helpers] pushResult: job=%s error=%v\n", jobID, err)
+	} else {
+		log.Printf("[smoke_helpers] pushResult: job=%s pushed result=%s\n", jobID, res)
+	}
+	return err
 }
 
 func publishTokens(redisAddr, jobID string, tokens []string) error {
@@ -137,8 +146,10 @@ func publishTokens(redisAddr, jobID string, tokens []string) error {
 	defer rdb.Close()
 	for _, tok := range tokens {
 		if err := rdb.Publish(context.Background(), "stream:"+jobID, tok).Err(); err != nil {
+			log.Printf("[smoke_helpers] publishTokens: job=%s token=%q error=%v\n", jobID, tok, err)
 			return err
 		}
+		log.Printf("[smoke_helpers] publishTokens: job=%s token=%q published\n", jobID, tok)
 	}
 	return nil
 }
