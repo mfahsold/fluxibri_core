@@ -139,7 +139,7 @@ func redisAddrFromEnv() string {
 // cleanupStaleContainers removes any leftover redis-orch-test containers
 // This is a safety net for when tests crash or hang without proper cleanup
 func cleanupStaleContainers(ctx context.Context) {
-	cli, err := testcontainers.DockerClient(ctx)
+	cli, err := testcontainers.DockerClient()
 	if err != nil {
 		return // Docker not available, skip cleanup
 	}
