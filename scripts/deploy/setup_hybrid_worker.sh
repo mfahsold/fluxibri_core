@@ -122,8 +122,20 @@ echo -e "${GREEN}✓ .env.local updated with hybrid worker config${NC}"
 # Step 5: Prepare model directories
 echo -e "${BLUE}[Step 5/6] Preparing model directories...${NC}"
 
-mkdir -p /models/axera /models/llama
-echo -e "${GREEN}✓ Created model directories: /models/axera and /models/llama${NC}"
+# Use local workspace directories instead of /models (permission issue)
+WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+AXERA_MODELS_DIR="$WORKSPACE_DIR/models/axera"
+LLAMA_MODELS_DIR="$WORKSPACE_DIR/models/llama"
+
+mkdir -p "$AXERA_MODELS_DIR" "$LLAMA_MODELS_DIR"
+echo -e "${GREEN}✓ Created model directories:${NC}"
+echo -e "  - Axera: $AXERA_MODELS_DIR"
+echo -e "  - llama.cpp: $LLAMA_MODELS_DIR"
+
+# Update .env.local to use local paths
+sed -i "s|AX_LLM_MODEL_DIR=/models/axera|AX_LLM_MODEL_DIR=$AXERA_MODELS_DIR|g" "$ENV_LOCAL_FILE"
+sed -i "s|LLAMACPP_MODEL_DIR=/models/llama|LLAMACPP_MODEL_DIR=$LLAMA_MODELS_DIR|g" "$ENV_LOCAL_FILE"
+echo -e "${GREEN}✓ Updated .env.local with local model paths${NC}"
 
 # Step 6: Summary and next steps
 echo -e "${BLUE}[Step 6/6] Setup Summary${NC}"
@@ -140,8 +152,10 @@ if [ "$LLAMACPP_FOUND" -eq 1 ]; then
 else
     echo -e "  ${YELLOW}⚠ llama.cpp: BUILD REQUIRED${NC}"
 fi
-echo -e "  ${GREEN}✓ Model directories: /models/axera (NPU), /models/llama (CPU)${NC}"
-echo -e "  ${GREEN}✓ Configuration: .env.local${NC}"
+echo -e "  ${GREEN}✓ Model directories (local):${NC}"
+echo -e "     - Axera: $AXERA_MODELS_DIR"
+echo -e "     - llama.cpp: $LLAMA_MODELS_DIR"
+echo -e "  ${GREEN}✓ Configuration: $ENV_LOCAL_FILE${NC}"
 echo ""
 
 echo -e "${YELLOW}Next Steps:${NC}"
