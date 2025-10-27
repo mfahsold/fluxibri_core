@@ -101,6 +101,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	fluxredis "github.com/mfahsold/fluxibri_core/pkg/redis"
@@ -268,6 +269,9 @@ type Server struct {
 	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
 	localaiClient InferenceBackend // LocalAI client for direct inference (optional)
 	ollamaClient  InferenceBackend // Ollama client for direct inference (optional)
+
+	// llm-d Gateway client (added 2025-10-28, Phase 3 distributed inference)
+	llmdClient *llmd.Client // llm-d Gateway client for distributed inference (optional)
 }
 
 func (s *Server) currentMode() string {
@@ -603,6 +607,31 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		}
 	} else {
 		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
+	}
+
+	// Initialize llm-d Gateway client (added 2025-10-28, Phase 3 distributed inference)
+	// This enables distributed inference routing to llm-d InferencePools
+	if viper.GetBool("LLMD_ENABLED") {
+		llmdGatewayHost := viper.GetString("LLMD_GATEWAY_HOST")
+		llmdGatewayPort := viper.GetString("LLMD_GATEWAY_PORT")
+
+		// Default values if not configured
+		if llmdGatewayHost == "" {
+			llmdGatewayHost = "fluxibri-gateway.fluxibri.svc.cluster.local"
+		}
+		if llmdGatewayPort == "" {
+			llmdGatewayPort = "8000"
+		}
+
+		llmdGatewayURL := fmt.Sprintf("http://%s:%s", llmdGatewayHost, llmdGatewayPort)
+		s.llmdClient = llmd.NewClient(llmdGatewayURL)
+
+		logging.Logger.Sugar().Infof("✅ llm-d Gateway client initialized: url=%s", llmdGatewayURL)
+		logging.Logger.Sugar().Infof("   - Micro tier endpoint: %s", viper.GetString("LLMD_MICRO_ENDPOINT"))
+		logging.Logger.Sugar().Infof("   - Small tier endpoint: %s", viper.GetString("LLMD_SMALL_ENDPOINT"))
+		logging.Logger.Sugar().Infof("   - Big tier endpoint: %s", viper.GetString("LLMD_BIG_ENDPOINT"))
+	} else {
+		logging.Logger.Sugar().Info("ℹ️ llm-d Gateway disabled (LLMD_ENABLED=false, using worker-based inference)")
 	}
 
 	// Register HTTP backends as virtual workers (added 2025-10-22, Phase 1b)

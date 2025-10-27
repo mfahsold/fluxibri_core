@@ -10,6 +10,16 @@ updated: 2025-10-28
 
 ### Added
 
+- **llm-d Integration - Phase 3: Implementation (2025-10-27)**: Helm template fix and client library
+  - ✅ **Task 6/10 Complete**: Orchestrator Helm Template Fix (1 hour, commit 637609f)
+    - Fixed llm-d env vars in `deploy/helm/fluxibri/templates/orchestrator.yaml`
+    - **Problem**: Template strings in values.yaml weren't evaluated (Helm treats values as literals)
+    - **Solution**: Use `tpl` function in template with conditional `{{- if .Values.llmd.enabled }}` block
+    - **Implementation**:
+      - Split env vars: core config (REDIS_URL, CASCADE_ENABLE) vs llm-d config
+      - Filter LLMD_* vars from core env loop (hasPrefix check)
+      - Add dedicated llm-d env block with `tpl` function for dynamic evaluation
+    - **5 env vars now render correctly**:
 - **Fluxibri-Axera Project: Phase 1 Day 1 Implementation - Low-Hanging Fruits Complete (2025-10-27)**: Implemented all foundational quick-win components with real inference validation
   - ✅ **pkg/axera/types.go** (382 lines) - Core type system
     - Backend interface (5 methods, Rule IF-001 compliant)
@@ -18,6 +28,17 @@ updated: 2025-10-28
     - Configuration structs (Config, HybridStrategy, ExecutionTarget)
     - Metrics types (BackendStatus, PerformanceMetrics, LayerMetric, BackendMetrics)
     - Error definitions with proper context wrapping (Rule EH-001)
+
+- **llm-d Integration - Phase 3: Implementation (2025-10-27)**: Helm template fix and client library
+  - ✅ **Task 6/10 Complete**: Orchestrator Helm Template Fix (1 hour, commit 637609f)
+    - Fixed llm-d env vars in `deploy/helm/fluxibri/templates/orchestrator.yaml`
+    - **Problem**: Template strings in values.yaml weren't evaluated (Helm treats values as literals)
+    - **Solution**: Use `tpl` function in template with conditional `{{- if .Values.llmd.enabled }}` block
+    - **Implementation**:
+      - Split env vars: core config (REDIS_URL, CASCADE_ENABLE) vs llm-d config
+      - Filter LLMD_* vars from core env loop (hasPrefix check)
+      - Add dedicated llm-d env block with `tpl` function for dynamic evaluation
+    - **5 env vars now render correctly**:
   - ✅ **cmd/axera_gguf_info/main.go** (250 lines) - GGUF model analysis CLI
     - Real validation: Mistral-7B (4.07GB, 291 tensors) ✅
     - Parse performance: 81.054 microseconds (1,234× faster than requirement)
@@ -51,6 +72,28 @@ updated: 2025-10-28
   - **Status**: Phase 0 Planning Complete (Awaiting Stakeholder Sign-Off)
   - **Timeline**: 14 weeks to GA (4 phases: Planning 2w, Foundation 2w, Execution 3w, Optimization 4w, Production 3w)
   - **Target Success**: ≥3.0 tok/s (67% improvement over 1.8-1.9 baseline), 90%+ test coverage
+=======
+- **llm-d Integration - Phase 3: Implementation (2025-10-27)**: Helm template fix and client library
+  - ✅ **Task 6/10 Complete**: Orchestrator Helm Template Fix (1 hour, commit 637609f)
+    - Fixed llm-d env vars in `deploy/helm/fluxibri/templates/orchestrator.yaml`
+    - **Problem**: Template strings in values.yaml weren't evaluated (Helm treats values as literals)
+    - **Solution**: Use `tpl` function in template with conditional `{{- if .Values.llmd.enabled }}` block
+    - **Implementation**:
+      - Split env vars: core config (REDIS_URL, CASCADE_ENABLE) vs llm-d config
+      - Filter LLMD_* vars from core env loop (hasPrefix check)
+      - Add dedicated llm-d env block with `tpl` function for dynamic evaluation
+    - **5 env vars now render correctly**:
+      - `LLMD_ENABLED=true`
+      - `LLMD_GATEWAY_HOST={{ tpl .Values.orchestrator.env.LLMD_GATEWAY_HOST . | quote }}`
+      - `LLMD_GATEWAY_PORT={{ tpl .Values.orchestrator.env.LLMD_GATEWAY_PORT . | quote }}`
+      - `LLMD_MICRO_ENDPOINT=http://fluxibri-gateway.fluxibri.svc.cluster.local:8000/llmd/micro`
+      - `LLMD_SMALL_ENDPOINT=http://fluxibri-gateway.fluxibri.svc.cluster.local:8000/llmd/small`
+      - `LLMD_BIG_ENDPOINT=http://fluxibri-gateway.fluxibri.svc.cluster.local:8000/llmd/big`
+    - **Testing**:
+      - `helm template --dry-run` (llmd.enabled=true): ✅ All vars render with evaluated values
+      - `helm template --set llmd.enabled=false`: ✅ No LLMD_* vars (conditional works)
+    - **Reference**: ORCHESTRATOR_LLMD_INTEGRATION_DESIGN.md (Configuration section, lines 770-830)
+>>>>>>> ba770115 (docs(changelog): Add Task 6 (Helm template fix) entry)
 
 - **llm-d Integration - Phase 3: Research & Planning (2025-10-27)**: Design phase before implementation
   - ✅ **Task 5/10 Complete**: Planning deliverables (2.5 hours, commit 913e51b)
