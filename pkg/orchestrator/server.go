@@ -1676,6 +1676,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	}
 
 	streamKey := fmt.Sprintf("stream:%s", jobID)
+	logging.Logger.Sugar().Debugf("[GenerateStream] Subscribing to token stream: %s for job %s", streamKey, jobID)
 	tokenSub := s.RDB.Subscribe(ctx, streamKey)
 
 	// Start the token-reading goroutine.
@@ -1686,6 +1687,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	tokenReadingStarted := make(chan struct{})
 	go func() {
+		logging.Logger.Sugar().Debugf("[GenerateStream] Token-reading goroutine started for job %s", jobID)
 		close(tokenReadingStarted) // Signal that reading goroutine is active
 		defer close(tokenChan)
 		defer func() {
@@ -1701,15 +1703,18 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 				return
 			case msg, ok := <-tokenSub.Channel():
 				if !ok {
+					logging.Logger.Sugar().Debugf("[GenerateStream] Token channel closed for job %s", jobID)
 					tokenErr <- nil
 					return
 				}
 				if msg.Payload == "" {
 					continue
 				}
+				logging.Logger.Sugar().Debugf("[GenerateStream] Received token for job %s: %q", jobID, msg.Payload)
 				select {
 				case tokenChan <- msg.Payload:
 				case <-ctx.Done():
+					logging.Logger.Sugar().Debugf("[GenerateStream] Context cancelled while sending token for job %s", jobID)
 					tokenErr <- ctx.Err()
 					return
 				}
@@ -1719,7 +1724,9 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	// Wait for token-reading goroutine to start.
 	// This ensures the subscription channel is actively being read when tokens arrive.
+	logging.Logger.Sugar().Debugf("[GenerateStream] Waiting for token-reading goroutine to start for job %s", jobID)
 	<-tokenReadingStarted
+	logging.Logger.Sugar().Debugf("[GenerateStream] Token-reading goroutine confirmed active for job %s", jobID)
 
 	resultKey := fmt.Sprintf("result:%s", jobID)
 	resultChan := make(chan string, 1)
@@ -1750,40 +1757,52 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 
 	tokenErrCh := tokenErr
 	resultErrCh := resultErr
+	logging.Logger.Sugar().Debugf("[GenerateStream] Entering dispatch loop for job %s", jobID)
 	for {
 		select {
 		case <-ctx.Done():
+			logging.Logger.Sugar().Debugf("[GenerateStream] Context cancelled in dispatch loop for job %s", jobID)
 			return status.Errorf(codes.Canceled, "%s: %v", ErrRequestCancelled, ctx.Err())
 		case token, ok := <-tokenChan:
 			if !ok {
+				logging.Logger.Sugar().Debugf("[GenerateStream] Token channel closed in dispatch for job %s", jobID)
 				tokenChan = nil
 				continue
 			}
+			logging.Logger.Sugar().Debugf("[GenerateStream] Sending token to client for job %s: %q", jobID, token)
 			if err := stream.Send(&pb.GenerateResponse{OutputText: token}); err != nil {
+				logging.Logger.Sugar().Warnf("[GenerateStream] Failed to send token for job %s: %v", jobID, err)
 				return fmt.Errorf("%w for job '%s': %w", ErrStreamSendFailed, jobID, err)
 			}
 		case err := <-tokenErrCh:
+			logging.Logger.Sugar().Debugf("[GenerateStream] Token error for job %s: %v", jobID, err)
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 				return status.Errorf(codes.Internal, "%s: %v", ErrTokenStream, err)
 			}
 			tokenErrCh = nil
 		case payload, ok := <-resultChan:
 			if !ok {
+				logging.Logger.Sugar().Debugf("[GenerateStream] Result channel closed for job %s", jobID)
 				resultChan = nil
 				continue
 			}
+			logging.Logger.Sugar().Debugf("[GenerateStream] Received result for job %s, sending EOS", jobID)
 			var jobRes jobResult
 			if err := json.Unmarshal([]byte(payload), &jobRes); err != nil {
+				logging.Logger.Sugar().Warnf("[GenerateStream] Failed to unmarshal result for job %s: %v", jobID, err)
 				return status.Errorf(codes.Internal, "%s: %v", errMsgUnmarshalJob, err)
 			}
 			if err := stream.Send(&pb.GenerateResponse{
 				OutputText: jobRes.Output,
 				Eos:        true,
 			}); err != nil {
+				logging.Logger.Sugar().Warnf("[GenerateStream] Failed to send final result for job %s: %v", jobID, err)
 				return fmt.Errorf("%w for job '%s': %w", ErrFinalResultSendFailed, jobID, err)
 			}
+			logging.Logger.Sugar().Debugf("[GenerateStream] Completed streaming for job %s", jobID)
 			return nil
 		case err := <-resultErrCh:
+			logging.Logger.Sugar().Debugf("[GenerateStream] Result error for job %s: %v", jobID, err)
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 				return status.Errorf(codes.Internal, "%s: %v", ErrResultStream, err)
 			}

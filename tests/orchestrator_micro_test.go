@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
@@ -193,6 +194,11 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 }
 
 func TestSmokeGenerateStreamIncremental(t *testing.T) {
+	// Initialize debug logging to see GenerateStream instrumentation
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("Failed to initialize logging: %v", err)
+	}
+
 	ctx := NewTestContext(t)
 	logger := ctx.Logger
 
@@ -275,6 +281,11 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 }
 
 func TestSmokeGenerateStream(t *testing.T) {
+	// Initialize debug logging to see GenerateStream instrumentation
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("Failed to initialize logging: %v", err)
+	}
+
 	ctx := NewTestContext(t)
 	logger := ctx.Logger
 
@@ -438,6 +449,11 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 }
 
 func TestSmokeRoundRobinByJobsStream(t *testing.T) {
+	// Initialize debug logging to see GenerateStream instrumentation
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("Failed to initialize logging: %v", err)
+	}
+
 	ctx := NewTestContext(t)
 	logger := ctx.Logger
 
