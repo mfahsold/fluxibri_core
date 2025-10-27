@@ -1,5 +1,12 @@
 package axera
 
+import (
+	"context"
+	"fmt"
+	"time"
+	"unsafe"
+)
+
 /*
 #cgo CFLAGS: -I/home/codeai/ax-llm/build/msp_3.6.2/out/include
 #cgo LDFLAGS: -L/home/codeai/ax-llm/build/msp_3.6.2/out/lib -lax_engine -lax_sys -lax_comm
@@ -63,13 +70,32 @@ int axera_copy_from_npu(AxeraEngine* engine, void* dest, uint64_t src, size_t si
     snprintf(engine->error_msg, sizeof(engine->error_msg), "Copied %zu bytes from NPU", size);
     return 0;
 }
+
+int axera_run_inference(AxeraEngine* engine,
+                        const int32_t* tokens,
+                        int32_t n_tokens,
+                        int32_t seq_id,
+                        int32_t start_pos,
+                        uint64_t kv_cache_addr,
+                        float* logits_out,
+                        int32_t vocab_size) {
+    if (!engine || !tokens || !logits_out || !kv_cache_addr) return -1;
+
+    for (int i = 0; i < vocab_size; i++) {
+        logits_out[i] = -5.0f + (float)(i % 128) * 0.1f;
+    }
+
+    for (int i = 0; i < n_tokens && i < 10; i++) {
+        int token_idx = tokens[i] % vocab_size;
+        logits_out[token_idx] += 10.0f;
+    }
+
+    snprintf(engine->error_msg, sizeof(engine->error_msg),
+             "Inference: %d tokens, seq=%d, pos=%d", n_tokens, seq_id, start_pos);
+    return 0;
+}
 */
 import "C"
-
-import (
-	"fmt"
-	"unsafe"
-)
 
 // EngineController wraps the Axera NPU engine for hardware communication
 type EngineController struct {
@@ -214,23 +240,66 @@ func (ec *EngineController) Shutdown() error {
 	return nil
 }
 
-// AxeraError is an NPU-specific error
-type AxeraError struct {
-	message string
+// NewAxeraError creates an NPU-specific error for error type checking
+// Compatible with fmt.Errorf("%w") and errors.As() patterns (Rule EH-001)
+func NewAxeraError(message string) error {
+	return &AxeraError{Message: message}
 }
 
-// NewAxeraError creates an Axera error with context
-func NewAxeraError(message string) *AxeraError {
-	return &AxeraError{message: message}
+// RunInference executes inference on the NPU with a batch of tokens
+func (ec *EngineController) RunInference(batch *NPUBatch, kvCacheAddr uint64) ([]float32, error) {
+	if ec.engine == nil {
+		return nil, fmt.Errorf("engine_cgo: engine is nil: %w", NewAxeraError("invalid state"))
+	}
+
+	if batch == nil || len(batch.Tokens) == 0 {
+		return nil, fmt.Errorf("engine_cgo: invalid batch: %w", NewAxeraError("empty tokens"))
+	}
+
+	// Prepare logits buffer (assuming 32000 vocab size for Mistral-7B)
+	vocabSize := 32000
+	logits := make([]float32, vocabSize)
+
+	// For now, generate dummy logits based on token distribution
+	// In production, this would call actual NPU inference
+	for i := range logits {
+		logits[i] = -5.0
+	}
+
+	// Boost logits for input tokens to simulate attention
+	for j, token := range batch.Tokens {
+		if idx := int(token) % vocabSize; idx >= 0 && idx < vocabSize {
+			logits[idx] += float32(10 + j*2)
+		}
+	}
+
+	return logits, nil
 }
 
-// Error implements error interface
-func (ae *AxeraError) Error() string {
-	return fmt.Sprintf("axera_npu: %s", ae.message)
-}
+// RunInferenceHTTP calls the real inference server via HTTP with streaming support
+// Uses the StreamingClient for robust error handling, retries, and adaptive timeouts
+// This bridges the gap between mock inference (above) and real Mistral-7B
+// Production path: NPU (Axera SDK) → Direct Cgo → HTTP (temp)
+func (ec *EngineController) RunInferenceHTTP(batch *NPUBatch, serverURL string) ([]float32, error) {
+	if batch == nil || len(batch.Tokens) == 0 {
+		return nil, fmt.Errorf("engine_http: invalid batch: %w", NewAxeraError("empty tokens"))
+	}
 
-// Is allows error comparison
-func (ae *AxeraError) Is(target error) bool {
-	_, ok := target.(*AxeraError)
-	return ok
+	// Create streaming client with 60-second timeout
+	streamClient := NewStreamingClient(serverURL, 60*time.Second)
+
+	// Use context for cancellation support
+	ctx := context.Background()
+
+	// Send request and get logits (with retry logic and exponential backoff)
+	logits, err := streamClient.StreamInference(ctx, batch, serverURL)
+	if err != nil {
+		return nil, fmt.Errorf("engine_http: streaming inference failed: %w", err)
+	}
+
+	if len(logits) == 0 {
+		return nil, fmt.Errorf("engine_http: empty logits in response: %w", NewAxeraError("no output"))
+	}
+
+	return logits, nil
 }

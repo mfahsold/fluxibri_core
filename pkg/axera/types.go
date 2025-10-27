@@ -285,6 +285,17 @@ type Backend interface {
 // Error Types
 // ============================================================================
 
+// AxeraError represents an NPU-specific error for error type checking
+// Compatible with errors.As() for error handling (Rule EH-001)
+type AxeraError struct {
+	Message string
+}
+
+// Error implements the error interface
+func (e *AxeraError) Error() string {
+	return e.Message
+}
+
 // These follow Fluxibri standard error wrapping (Rule EH-001)
 // All errors use fmt.Errorf("context: %w", err) pattern
 

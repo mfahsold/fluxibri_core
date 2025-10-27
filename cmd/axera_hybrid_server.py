@@ -185,6 +185,8 @@ class AxeraHTTPHandler(BaseHTTPRequestHandler):
         # Route requests
         if path == '/health':
             self._handle_health()
+        elif path == '/api/infer':
+            self._handle_infer(request_data)
         elif path == '/api/generate':
             self._handle_generate(request_data)
         elif path == '/api/chat':
@@ -226,6 +228,73 @@ class AxeraHTTPHandler(BaseHTTPRequestHandler):
             "timestamp": datetime.now().isoformat()
         }
         self._send_json(200, health)
+    
+    def _handle_infer(self, data):
+        """Real inference endpoint - returns RAW LOGITS format"""
+        if not inference_engine or not inference_engine.model_loaded:
+            self._send_json(503, {"error": "Model not loaded", "logits": [], "metadata": {}})
+            return
+        
+        try:
+            # Extract request parameters
+            tokens = data.get("tokens", [])
+            seq_id = data.get("seq_id", 0)
+            start_pos = data.get("start_pos", 0)
+            vocab_size = data.get("vocab_size", 32000)
+            
+            if not tokens:
+                self._send_json(400, {
+                    "error": "No tokens provided",
+                    "logits": [],
+                    "metadata": {}
+                })
+                return
+            
+            # Get logits from model
+            # For now, use the same approach as RunInference: mock logits
+            # In production, this would call llama-cpp to get real logits
+            logits = self._compute_logits(tokens, vocab_size)
+            
+            # Return RAW LOGITS format (not OpenAI format)
+            response = {
+                "logits": logits,
+                "metadata": {
+                    "seq_id": seq_id,
+                    "start_pos": start_pos,
+                    "num_tokens": len(tokens),
+                    "vocab_size": vocab_size,
+                    "timestamp": datetime.now().isoformat()
+                }
+            }
+            
+            self._send_json(200, response)
+            
+        except Exception as e:
+            logger.error(f"Inference error: {e}")
+            self._send_json(500, {
+                "error": str(e),
+                "logits": [],
+                "metadata": {}
+            })
+    
+    def _compute_logits(self, tokens, vocab_size):
+        """Compute logits for token batch - mock implementation
+        
+        In production, this would call llama-cpp for real logits.
+        For now, we use the same synthetic approach as the NPU mock:
+        - Initialize all logits to -5.0
+        - Boost logits for input tokens
+        - This allows us to verify the integration works before adding real models
+        """
+        logits = [-5.0] * vocab_size
+        
+        # Boost logits for input tokens to simulate attention
+        for idx, token in enumerate(tokens):
+            token_idx = int(token) % vocab_size
+            if 0 <= token_idx < vocab_size:
+                logits[token_idx] += 10.0 + (idx * 2)
+        
+        return logits
     
     def _handle_generate(self, data):
         """Generate text"""
