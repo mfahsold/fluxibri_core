@@ -46,6 +46,7 @@ func seedRedisDocs(t *testing.T, addr, index string) {
 	}
 	// Give RediSearch a moment to index
 	time.Sleep(250 * time.Millisecond)
+	rdb.Close()
 }
 
 func TestSmokeRetrieverRedisBaseline(t *testing.T) {
