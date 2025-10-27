@@ -49,3 +49,22 @@ func getGitSHA() string {
 	}
 	return strings.TrimSpace(string(output))
 }
+
+// GetCommitHash returns the current git commit hash with uncommitted changes detection.
+// Returns empty string if git is not available or not in a repository.
+func GetCommitHash() string {
+	commitHash := getGitSHA()
+	if commitHash == "" {
+		return ""
+	}
+
+	// Check for uncommitted changes and append -dirty suffix if found
+	cmd := exec.Command("git", "status", "--porcelain")
+	if output, err := cmd.Output(); err == nil {
+		if len(strings.TrimSpace(string(output))) > 0 {
+			commitHash += "-dirty"
+		}
+	}
+
+	return commitHash
+}

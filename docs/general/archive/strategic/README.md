@@ -1,26 +1,33 @@
 ---
-title: "Strategic Planning Archive"
-summary: Historical strategic planning documents and decision manifests
-updated: 2025-10-28
+title: "Archived Strategic Planning"
+summary: Historical strategic planning documents and decision records
+updated: 2025-10-27
 ---
 
-# Strategic Planning Archive
+# Archived Strategic Planning
 
-This directory contains historical strategic planning documents that guided early development phases.
+This directory contains historical strategic planning documents that have been superseded by current active plans. These documents provide insight into past decision-making processes and architectural evolution.
 
-## Files
+## Contents
 
-- **3_QUESTIONS_QUICK_REFERENCE.txt**: Quick reference for strategic questions
-- **3_STRATEGIC_QUESTIONS_LOW_HANGING_FRUITS.md**: Low-hanging fruit analysis
-- **5_STRATEGIC_QUESTIONS_WITH_LLM_D_FOCUS.md**: llm-d integration strategy
-- **DECISION_MANIFEST_PHASE1_MVP.md**: Phase 1 MVP decisions
-- **DECISIONS_2025-10-26.md**: Phase 2 decisions (Oct 26, 2025)
-- **DELTA_ANALYSIS.md**: Delta analysis between phases
-- **RESEARCH_FINDINGS_LOW_HANGING_FRUITS.md**: Research findings
+- **Product_Requirements_Document_2025-10-13.md**: Historical PRD with outdated metrics and roadmap
+- **DOCS_archive_strategic.md**: Documentation strategy notes (superseded)
+- **REUSE.md**: SPDX license guidance (moved to docs/business/strategy/)
+
+## Archival Context
+
+These documents were moved during the October 2025 documentation consolidation effort. Strategic planning now follows a different approach focused on iterative development cycles rather than long-term roadmaps.
+
+## Usage
+
+These documents are **read-only archives**. For current strategic planning:
+- See `docs/general/backlog.md` for backlog priorities
+- See `docs/Product_Requirements_Document.md` for current requirements
+- See `docs/business/strategy/` for business strategy documents
+- See `CHANGELOG.md` for implementation progress
 
 ## Archival Policy
 
-These documents represent point-in-time strategic thinking. Current strategy is documented in:
-- `docs/technical/architecture/` (architecture decisions)
-- `AGENTS.md` (canonical agent guidelines)
-- `CHANGELOG.md` (decision history)
+- Vintage: October 2025 consolidation
+- Retention: Indefinite (historical reference)
+- Not updated post-archival

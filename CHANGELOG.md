@@ -1,3 +1,13 @@
+
+## [Unreleased]
+
+- **FIX**: Eliminate TAG=latest fallbacks in Docker deployments
+  - Replace hardcoded TAG=latest in cmd/fluxibri/install_stack.go with git hash fallback using new pkg/config.GetCommitHash()
+  - Update scripts/setup_worker_node.sh to fetch TAG from coordinator's .env.local/.env or determine from git
+  - Workers now pull correct commit-hash tagged images instead of stale :latest
+  - Ensures reproducible deployments and prevents 'manifest not found' errors
+  - Related to AGENTS.md Docker tagging rules
+
 ---
 title: "Changelog"
 summary: List of notable changes by release.

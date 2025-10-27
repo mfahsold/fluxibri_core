@@ -152,12 +152,24 @@ else
     echo "  ├─ Fetching Redis password from coordinator..."
     REDIS_PASSWORD=$(ssh "${COORDINATOR_USER}@${COORDINATOR_IP}" \
         "grep REDIS_PASSWORD ${COORDINATOR_PATH}/.env.multinode | cut -d'=' -f2" 2>/dev/null || echo "")
-    
+
     if [[ -z "$REDIS_PASSWORD" ]]; then
         log_warn "Could not fetch REDIS_PASSWORD automatically"
         read -p "Enter Redis password from coordinator .env.multinode: " REDIS_PASSWORD
     fi
-    
+
+    # Get Docker TAG from coordinator's environment
+    echo "  ├─ Fetching Docker TAG from coordinator..."
+    TAG=$(ssh "${COORDINATOR_USER}@${COORDINATOR_IP}" \
+        "grep '^TAG=' ${COORDINATOR_PATH}/.env.local 2>/dev/null | cut -d'=' -f2 || \
+         grep '^TAG=' ${COORDINATOR_PATH}/.env 2>/dev/null | cut -d'=' -f2 || \
+         git --git-dir=${COORDINATOR_PATH}/.git rev-parse --short HEAD 2>/dev/null || echo 'unknown'" | head -1)
+
+    if [[ -z "$TAG" || "$TAG" == "latest" ]]; then
+        TAG="unknown"
+        log_warn "Using TAG=unknown - coordinator may not have set a specific version"
+    fi
+
     # Create .env.worker
     cat > "${WORKER_DIR}/.env.worker" << EOF
 # Worker Node Environment (Auto-generated on $(date))
@@ -168,7 +180,7 @@ WORKER_NODE_ID=worker_small_${WORKER_NODE_IP}
 MODEL_CACHE=${WORKER_DIR}/models
 SMALL_MODEL_PATH=/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf
 REGISTRY=${COORDINATOR_IP}:5000
-TAG=latest
+TAG=${TAG}
 WORKER_HEALTH_PORT=8080
 WORKER_HEALTH_ADDR=${WORKER_NODE_IP}:8080
 LLAMA_N_THREADS=0
@@ -233,7 +245,7 @@ fi
 # =============================================================================
 echo ""
 echo "🐳 Pulling Docker image..."
-REGISTRY_URL="${COORDINATOR_IP}:5000/fluxibri-worker_small:latest"
+REGISTRY_URL="${COORDINATOR_IP}:5000/fluxibri-worker_small:${TAG}"
 
 # Test registry access
 if curl -sf "http://${COORDINATOR_IP}:5000/v2/_catalog" &> /dev/null; then
@@ -248,6 +260,7 @@ if docker pull "$REGISTRY_URL"; then
 else
     log_error "Failed to pull Docker image!"
     echo "Check coordinator registry: docker logs flux-registry"
+    echo "TAG used: ${TAG}"
     exit 1
 fi
 
@@ -320,4 +333,3 @@ echo "  - Monitor logs: docker logs -f fluxibri-worker_small"
 echo "  - Scale up: Copy this setup to Worker Node 2"
 echo "  - Add more workers: docker compose up --scale worker_small=2"
 echo ""
-
