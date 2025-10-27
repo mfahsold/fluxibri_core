@@ -23,6 +23,22 @@
   - **Testing**: New classifier tests pass (245 scenarios), legacy tests fail (backend selector, air-gap constraints - documented as PENDING in plan)
   - **Reference**: `docs/technical/tasks/PHASE3_LLMD_INTEGRATION_NEXT_STEPS.md` (700+ lines with code templates)
 
+- **llm-d Integration - Phase 3: Streaming Wiring (2025-10-28)**: Enable GenerateStream to route through llm-d Gateway with cascade fallback
+  - Added llm-d defaults and env bindings in `pkg/config/config.go` (LLMD_ENABLED, tier endpoints, models, API key)
+  - Updated `.env.example` with documented llm-d section (gateway host/port, tier endpoints, optional models)
+  - Refactored `pkg/orchestrator/server.go`:
+    - New `GenerateStream` dispatcher selects llm-d tiers, cascades micro→small→big, and falls back to worker queue when exhausted
+    - Extracted worker pipeline into `generateStreamViaWorkers` helper for reuse
+  - Rebuilt `pkg/orchestrator/llmd_stream.go`:
+    - Injects tier-specific model IDs, max token defaults, API key support
+    - Sends EOS events, records metrics, and wraps errors with token metadata for safe fallbacks
+  - Hardened error mapping (`MapLLMDError`) and fallback logic to use typed HTTP errors (429/502/503/504) and network detection
+  - Added unit tests:
+    - `TestMapLLMDError` validates HTTP status mapping to descriptive errors
+    - `TestShouldFallback` exercises cascade triggers (rate limits, network errors, fatal paths)
+    - `TestDetermineLLMDTier` covers role overrides vs classifier defaults
+  - Targeted `go test ./pkg/orchestrator -run TestMapLLMDError` (and related focus tests) ✅; full suite still red from pre-existing failures (backend selector, query classifier, interactive flow)
+
 - **FIX**: Eliminate TAG=latest fallbacks in Docker deployments
   - Replace hardcoded TAG=latest in cmd/fluxibri/install_stack.go with git hash fallback using new pkg/config.GetCommitHash()
   - Update scripts/setup_worker_node.sh to fetch TAG from coordinator's .env.local/.env or determine from git
@@ -41,6 +57,22 @@ updated: 2025-10-28
 #
 
 ### Added
+
+- **Phase 3 llm-d Streaming - Research & Planning (2025-10-28)**: Comprehensive low-hanging fruits roadmap for production hardening
+  - **Research Foundation**: gRPC Performance Best Practices (grpc.io, updated 2024-11-12), SGLang paper (arXiv:2312.07104), PowerInfer SOSP 2024
+  - **Created Planning Document**: `docs/technical/tasks/PHASE3_LLMD_STREAMING_NEXT_STEPS.md` (600+ lines, 10 tasks, 3-5 day timeline)
+  - **Key Findings**:
+    - **Connection Pooling**: "Always re-use stubs and channels" → 2-5× latency reduction expected
+    - **Event-Based Timeouts**: Reuse existing ProgressTracker for 69s ARM64 cold starts + P95 <15s warm latency
+    - **Backpressure Control**: Protect against slow consumers with buffered channels (max 128 chunks)
+    - **Prometheus Metrics**: 6 key indicators (<1ms overhead, <10K cardinality) - duration, throughput, cascade rate, EOS signals
+  - **Implementation Priorities**:
+    1. **P0 (Immediate)**: Fix pkg/llmd import error (15 min) - blocks compilation
+    2. **P1 (This Week)**: ProgressTracker timeout enforcement (2h), connection pooling (3h), metrics (2h), fix legacy tests (2-3h)
+    3. **P2 (This Sprint)**: Backpressure flow control (3h), integration test (2h)
+    4. **P3 (Backlog)**: Structured logging (1h), tier-specific timeouts (30min)
+  - **Success Criteria**: P95 <15s latency, 80%+ connection reuse, no OOM on slow clients, all tests passing
+  - **Reference**: Created comprehensive TODO list with 10 tracked items (3-5 day effort estimate)
 
 - **Energy Telemetry Integration (2025-10-28)**: Hybrid inverter polling and SSE updates wired into the API server
   - Introduced configurable metrics fetcher that polls `ENERGY_ENDPOINT` (Home Assistant, Fronius, SMA, etc.) and optional tariff URLs.
