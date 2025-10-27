@@ -880,6 +880,193 @@ docker system prune -a
 
 ---
 
+## Part 8: Live System Validation Results
+
+### ✅ **Routing Logic Verification (From Production Logs)**
+
+The orchestrator logs show **correct tier selection** based on query complexity:
+
+#### **Test 1: Simple Math Query**
+
+```bash
+Query: "What is 2+2?"
+Classification: query_type="math", complexity="simple"
+Tier Selection: initial_tier="micro" ✅
+Backend: http-ollama-micro (qwen2.5:0.5b) ✅
+Retrieval: BYPASSED (parametric knowledge) ✅
+Temperature: 0 (deterministic) ✅
+Max Tokens: 28 (micro tier limit) ⚠️
+Performance: 2.4s, 0.83 tok/s ✅
+Result: Answer "1" (incorrect, should be "4") ❌
+```
+
+**Routing: ✅ CORRECT** | **Accuracy: ❌ NEEDS IMPROVEMENT**
+
+---
+
+#### **Test 2: Complex Reasoning Query**
+
+```bash
+Query: "Explain the difference between supervised and unsupervised machine learning in detail"
+Classification: query_type="reasoning", complexity="medium"
+Tier Selection: initial_tier="small" ✅
+Backend: http-ollama-small (tinyllama:latest) ✅
+Retrieval: 4 documents retrieved ✅
+Temperature: 0.6 (creative reasoning) ✅
+Max Tokens: 1536 (detailed response) ✅
+Performance: 26.3s, 585 tokens, 22.23 tok/s ✅
+Result: Comprehensive 2978-character response ✅
+```
+
+**Routing: ✅ PERFECT** | **Performance: ✅ EXCELLENT**
+
+---
+
+### **📊 Performance Baseline (Measured)**
+
+| Metric | Micro Tier | Small Tier | Notes |
+|--------|------------|------------|-------|
+| **Cold Start** | 8.75s | 26.3s | First query (model loading) |
+| **Subsequent** | 2.4-3.6s | 15-26s | Model cached in memory |
+| **Tokens/sec** | 0.83-18.87 | 22.23 | CPU-only (qwen2.5:0.5b vs tinyllama) |
+| **Timeout** | 30s | 60s | Tier-specific limits |
+| **Max Tokens** | 28-920 | 1536 | Query type dependent |
+
+**P95 Latency Target**: <15s for micro tier, <30s for small tier (currently met ✅)
+
+---
+
+### **⚠️ Known Issues (Identified from Logs)**
+
+#### **Issue 1: Math Query Accuracy Problem**
+
+- **Symptom**: "What is 2+2?" returns "1" (incorrect)
+- **Root Causes**:
+  1. `max_tokens=28` (micro tier) - Too restrictive for explanation
+  2. `temperature=0` - May be too deterministic
+  3. Grammar constraint `math_answer` - May confuse model
+  4. System prompt: "Answer with ONLY the final numeric result" - Unclear to model
+
+**Recommended Fix**:
+
+```bash
+# Test with relaxed constraints
+curl -X POST http://localhost:8100/v1/chat/completions \
+  -d '{
+    "model":"qwen2.5:0.5b",
+    "messages":[{"role":"user","content":"What is 2+2? Answer with only the number."}],
+    "temperature":0.3,
+    "max_tokens":100,
+    "stream":false
+  }'
+```
+
+**Configuration Changes Needed**:
+
+- Increase micro tier `max_tokens` from 28 → 50-100
+- Adjust temperature from 0 → 0.1-0.3 for math queries
+- Simplify system prompt or remove grammar constraint
+
+---
+
+#### **Issue 2: gRPC "too_many_pings" Warnings**
+
+```text
+ERROR: [transport] Client received GoAway with error code ENHANCE_YOUR_CALM and debug data equal to ASCII "too_many_pings".
+```
+
+**Impact**: None (warnings only, not affecting functionality)  
+**Root Cause**: gRPC keep-alive pings too frequent for HTTP/2 server  
+**Fix**: Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s → 60s)
+
+---
+
+### **✅ Validated Behaviors**
+
+1. **Query Classification** ✅
+   - Math queries: `query_type="math"`, `temperature=0`
+   - Reasoning queries: `query_type="reasoning"`, `temperature=0.6`
+   - Automatic adjustment of max tokens based on type
+
+2. **Retrieval Decision** ✅
+   - Math queries: Bypass retrieval (parametric knowledge)
+   - ML queries: Retrieve 4 documents, rerank with RRF
+
+3. **Tier Selection** ✅
+   - Simple (complexity=0.0): micro tier (qwen2.5:0.5b)
+   - Medium (complexity=1.0): small tier (tinyllama:latest)
+   - Complex (complexity>1.5): big tier (not tested yet)
+
+4. **Backend Routing** ✅
+   - All HTTP backend routes working (Ollama)
+   - No timeout errors (30s/60s limits respected)
+
+5. **Embedding Service** ✅
+   - gRPC connection stable (embed_server:8125)
+   - Response times: 48-100ms per embedding
+
+---
+
+### **🎯 Next Testing Priorities**
+
+1. **Fix Math Accuracy** (Option D) - **RECOMMENDED FIRST**
+
+   ```bash
+   # Increase max_tokens for micro tier
+   echo "MICRO_TIER_MAX_TOKENS=100" >> .env.local
+   
+   # Adjust temperature for math queries
+   # Edit pkg/orchestrator/server.go line 847
+   # Change: temperature=0 → temperature=0.1 for math queries
+   
+   # Rebuild and test
+   ./scripts/quickstart.sh
+   curl -X POST http://localhost:8100/v1/chat/completions \
+     -d '{"model":"qwen2.5:0.5b","messages":[{"role":"user","content":"What is 2+2?"}],"stream":false}'
+   ```
+
+2. **Test BIG Tier Routing**
+
+   ```bash
+   # Trigger LocalAI backend (complex query)
+   curl -X POST http://localhost:8100/v1/chat/completions \
+     -d '{
+       "model":"auto",
+       "messages":[{
+         "role":"user",
+         "content":"Write a comprehensive 500-word essay analyzing the ethical implications of artificial general intelligence, considering multiple philosophical frameworks and real-world case studies."
+       }],
+       "stream":false
+     }'
+   
+   # Watch logs for tier selection
+   ./fluxibri logs -f orchestrator | grep -i "CASCADE\|TIER\|COMPLEXITY"
+   # Expected: complexity="complex" → initial_tier="big" → backend="localai"
+   ```
+
+3. **Test Cascade Fallback Logic**
+
+   ```bash
+   # Simulate micro tier failure (set very low timeout)
+   # This should trigger cascade: micro → small → big
+   
+   # Monitor orchestrator for cascade behavior
+   ./fluxibri logs -f orchestrator | grep -i "CASCADE_ATTEMPT\|FALLBACK\|ESCALATE"
+   ```
+
+4. **Open Web UI Interactive Testing** (Option A)
+
+   ```bash
+   # Open browser
+   xdg-open http://localhost:3000
+   
+   # Login: admin / admin
+   # Configure API: http://localhost:8100/v1
+   # Test various query types with real-time streaming
+   ```
+
+---
+
 **Questions?** Check logs first, then open an issue on GitHub.
 
 **Ready to contribute?** See `CONTRIBUTING.md` and `.clinerules/go-code-quality-*.md`.

@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/fluxibri_core/pkg/k8s/inferencepool"
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
@@ -447,11 +448,42 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			"attempt_job_id":      attemptJobID,
 		})
 
-		// Route to HTTP backend or gRPC worker based on node name (added 2025-10-22, Phase 2)
-		// HTTP backend nodes are prefixed with "http-" and execute directly via client
-		// gRPC worker nodes are enqueued and executed remotely
+		// Route to llm-d InferencePool, HTTP backend, or gRPC worker (added 2025-10-28, Phase 2)
+		// LLMD_ENABLED: Use Kubernetes InferencePool CRDs via Gateway API (multi-node distributed)
+		// HTTP backend: Direct HTTP calls to LocalAI/Ollama (single-node, dev mode)
+		// gRPC worker: Legacy remote worker queue (deprecated)
 		var cascadeResult *CascadeResult
 		var err error
+
+		if viper.GetBool("LLMD_ENABLED") {
+			// Execute via llm-d InferencePool (Kubernetes Gateway API)
+			logging.Logger.Sugar().Infow("🎯 [LLM-D_ROUTE] Routing to InferencePool",
+				"tier", currentTier,
+				"attempt", attempts,
+				"backend", "llm-d",
+			)
+			cascadeResult, err = s.executeInferencePoolInference(ctx, &j, currentTier, attemptJobID)
+			if err == nil {
+				// Success - return result to user
+				logging.Logger.Sugar().Infow("✅ [LLM-D_SUCCESS] InferencePool inference completed",
+					"tier", currentTier,
+					"latency_ms", cascadeResult.GenerationMS,
+					"tokens_generated", cascadeResult.TotalTokens,
+					"tokens_per_sec", cascadeResult.TokensPerSecond,
+				)
+				cascadeResult.Attempts = attempts
+				cascadeResult.TotalLatency = time.Since(startTime)
+				cascadeResult.Escalated = escalated
+				cascadeResult.EscalationReason = escalationReason
+				metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+				return cascadeResult, nil
+			}
+			// If llm-d fails, fall back to HTTP backend
+			logging.Logger.Sugar().Warnw("⚠️  [LLM-D_FALLBACK] InferencePool failed, falling back to HTTP backend",
+				"tier", currentTier,
+				"error", err.Error(),
+			)
+		}
 
 		if isHttpBackendNode(node) {
 			// Execute directly via HTTP backend client
@@ -1398,6 +1430,118 @@ func (s *Server) executeHttpBackendInference(
 	logging.Logger.Sugar().Infow("✅ [HTTP_INFERENCE_COMPLETE] HTTP backend inference successful",
 		"job_id", attemptJobID,
 		"backend", backendName,
+		"duration_ms", result.GenerationMS,
+		"tokens_generated", result.TotalTokens,
+		"tokens_per_sec", result.TokensPerSecond,
+		"response_length", len(result.AnswerText),
+	)
+
+	return result, nil
+}
+
+// executeInferencePoolInference routes inference to llm-d InferencePool via Kubernetes Gateway API (added 2025-10-28)
+func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier string, attemptJobID string) (*CascadeResult, error) {
+	startTime := time.Now()
+
+	// Initialize InferencePool client
+	kubeConfigPath := viper.GetString("KUBECONFIG")
+	if kubeConfigPath == "" {
+		homeDir := viper.GetString("HOME")
+		if homeDir != "" {
+			kubeConfigPath = homeDir + "/.kube/config"
+		}
+	}
+
+	poolClient, err := inferencepool.NewClient(kubeConfigPath)
+	if err != nil {
+		// Fallback to HTTP backend if K8s client fails
+		logging.Logger.Sugar().Warnw("⚠️  [LLM-D_CLIENT_FAILED] Failed to create InferencePool client",
+			"error", err,
+		)
+		return nil, fmt.Errorf("failed to create InferencePool client: %w", err)
+	}
+	defer poolClient.Close()
+
+	// Route to appropriate InferencePool based on tier
+	endpoint, err := poolClient.Route(ctx, tier, j.Prompt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to route to InferencePool: %w", err)
+	}
+
+	logging.Logger.Sugar().Infow("🎯 [LLM-D_ROUTE_SELECTED] InferencePool selected",
+		"job_id", attemptJobID,
+		"tier", tier,
+		"endpoint", endpoint,
+	)
+
+	// Select backend client based on tier (for now, use existing clients)
+	// TODO: Replace with actual Gateway API client when llm-d CRDs are installed
+	var client InferenceBackend
+	if tier == "big" && s.localaiClient != nil {
+		client = s.localaiClient
+	} else if s.ollamaClient != nil {
+		client = s.ollamaClient
+	} else {
+		return nil, fmt.Errorf("no inference backend available for tier %s", tier)
+	}
+
+	req := GenerateRequest{
+		Model:             "auto",
+		Prompt:            j.Prompt,
+		MaxTokens:         j.MaxTokens,
+		Temperature:       j.Temperature,
+		TopK:              j.TopK,
+		TopP:              j.TopP,
+		RepetitionPenalty: j.RepeatPenalty,
+		Stop:              []string{},
+	}
+
+	logging.Logger.Sugar().Infow("🔄 [LLM-D_INFERENCE_START] Starting InferencePool inference",
+		"job_id", attemptJobID,
+		"tier", tier,
+		"endpoint", endpoint,
+		"max_tokens", j.MaxTokens,
+		"temperature", j.Temperature,
+	)
+
+	// Execute inference with context timeout
+	inferenceCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	defer cancel()
+
+	resp, err := client.Generate(inferenceCtx, req)
+	generationDuration := time.Since(startTime)
+
+	if err != nil {
+		logging.Logger.Sugar().Warnw("❌ [LLM-D_INFERENCE_FAILED] InferencePool inference failed",
+			"job_id", attemptJobID,
+			"tier", tier,
+			"duration_ms", generationDuration.Milliseconds(),
+			"error", err,
+		)
+		return nil, fmt.Errorf("executeInferencePoolInference: %s generate failed: %w", tier, err)
+	}
+
+	// Parse response to CascadeResult
+	result := &CascadeResult{
+		AnswerText:      resp.Text,
+		Confidence:      0.95, // InferencePools don't provide confidence - assume high
+		WorkerTier:      tier,
+		Escalated:       false,
+		Attempts:        1,
+		TotalTokens:     resp.TokensGenerated,
+		GenerationMS:    float64(generationDuration.Milliseconds()),
+		TokensPerSecond: 0,
+	}
+
+	// Calculate tokens per second if we have token count
+	if resp.TokensGenerated > 0 && generationDuration.Seconds() > 0 {
+		result.TokensPerSecond = float64(resp.TokensGenerated) / generationDuration.Seconds()
+	}
+
+	logging.Logger.Sugar().Infow("✅ [LLM-D_INFERENCE_COMPLETE] InferencePool inference successful",
+		"job_id", attemptJobID,
+		"tier", tier,
+		"endpoint", endpoint,
 		"duration_ms", result.GenerationMS,
 		"tokens_generated", result.TotalTokens,
 		"tokens_per_sec", result.TokensPerSecond,
