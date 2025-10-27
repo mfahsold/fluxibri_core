@@ -692,46 +692,8 @@ func (s *Server) Close() {
 //   - Small (0.3 ≤ score < 0.6): Medium queries → LocalAI Small (8-10s latency) - balanced
 //   - Big (score ≥ 0.6): Complex queries → LocalAI Big (15-20s latency) - high quality
 func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.EnergySignals) string {
-	// Measure query characteristics
-	queryLength := len(query)
-	wordCount := len(strings.Fields(query))
-
-	// Calculate complexity score (0.0-1.0)
-	score := 0.0
-
-	// Factor 1: Query length (max contribution: 0.3)
-	// Rationale: Longer queries typically need more reasoning tokens
-	if queryLength > 500 {
-		score += 0.3
-	} else if queryLength > 200 {
-		score += 0.15
-	}
-
-	// Factor 2: Word count (max contribution: 0.3)
-	// Rationale: More words often indicate more complex reasoning needed
-	if wordCount > 30 {
-		score += 0.3
-	} else if wordCount > 15 {
-		score += 0.15
-	}
-
-	// Factor 3: Explicit complexity flag from analyzer (max contribution: 0.4)
-	// Rationale: The parallel orchestrator's analyzeQueryComplexity() already
-	// determined if this is a complex decomposable query
-	if isComplex {
-		score += 0.4
-	}
-
-	// Determine tier based on complexity score
-	var tier string
-	if score < 0.3 {
-		tier = "micro"
-	} else if score < 0.6 {
-		tier = "small"
-	} else {
-		tier = "big"
-	}
-
+	decision := classifyQueryTier(query, isComplex)
+	tier := decision.Tier
 	originalTier := tier
 	if signals != nil {
 		mode := strings.ToLower(strings.TrimSpace(signals.GetCurrentMode()))
@@ -749,49 +711,39 @@ func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.Ener
 
 		switch {
 		case downscale && !upscale:
-			switch tier {
-			case "big":
-				tier = "small"
-			default:
-				tier = "micro"
-			}
+			tier = tier.NextDown()
 			logging.Logger.Sugar().Infow("[TIER_SELECTION][ENERGY] Tier downscaled due to energy constraints",
 				"requested_mode", mode,
 				"battery_percent", battery,
 				"electricity_price_eur_kwh", price,
 				"energy_budget_mws", budget,
 				"solar_generation_w", solar,
-				"previous_tier", originalTier,
-				"new_tier", tier,
+				"previous_tier", originalTier.String(),
+				"new_tier", tier.String(),
 			)
 		case upscale:
-			switch tier {
-			case "micro":
-				tier = "small"
-			default:
-				tier = "big"
-			}
+			tier = tier.NextUp()
 			logging.Logger.Sugar().Infow("[TIER_SELECTION][ENERGY] Tier upgraded due to abundant energy",
 				"requested_mode", mode,
 				"battery_percent", battery,
 				"electricity_price_eur_kwh", price,
 				"energy_budget_mws", budget,
 				"solar_generation_w", solar,
-				"previous_tier", originalTier,
-				"new_tier", tier,
+				"previous_tier", originalTier.String(),
+				"new_tier", tier.String(),
 			)
 		}
 	}
 
 	// Record metrics and logging
-	tierSelectionCounter.WithLabelValues(tier).Inc()
-	tierSelectionHistogram.WithLabelValues(tier).Observe(score)
+	tierSelectionCounter.WithLabelValues(tier.String()).Inc()
+	tierSelectionHistogram.WithLabelValues(tier.String()).Observe(decision.Score)
 
 	logFields := []any{
-		"tier", tier,
-		"complexity_score", score,
-		"query_length", queryLength,
-		"word_count", wordCount,
+		"tier", tier.String(),
+		"complexity_score", decision.Score,
+		"query_length", decision.QueryLength,
+		"word_count", decision.WordCount,
 		"is_complex", isComplex,
 	}
 	if signals != nil {
@@ -803,9 +755,12 @@ func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.Ener
 			"electricity_price_eur_kwh", signals.GetElectricityPriceEurKwh(),
 		)
 	}
+	if len(decision.Reasons) > 0 {
+		logFields = append(logFields, "reasons", decision.Reasons)
+	}
 	logging.Logger.Sugar().Debugw("[TIER_SELECTION] Query analyzed", logFields...)
 
-	return tier
+	return tier.String()
 }
 
 func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *CascadeHints {

@@ -1,6 +1,7 @@
 package orchestrator
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
@@ -242,6 +243,48 @@ func TestEvaluateQueryComplexity(t *testing.T) {
 			logger.Success("Complexity evaluated correctly: %s", got.String())
 		})
 	}
+}
+
+func TestClassifyQueryTier(t *testing.T) {
+	t.Parallel()
+
+	t.Run("simple", func(t *testing.T) {
+		decision := classifyQueryTier("Hello there", false)
+		if decision.Tier != TierMicro {
+			t.Fatalf("expected TierMicro, got %s", decision.Tier.String())
+		}
+		if decision.Score >= 0.3 {
+			t.Fatalf("expected score < 0.3, got %f", decision.Score)
+		}
+	})
+
+	t.Run("medium", func(t *testing.T) {
+		query := strings.Repeat("summarize the key findings from the document. ", 6)
+		decision := classifyQueryTier(query, false)
+		if decision.Tier != TierSmall {
+			t.Fatalf("expected TierSmall, got %s", decision.Tier.String())
+		}
+		if decision.Score <= 0.3 || decision.Score >= 0.6 {
+			t.Fatalf("expected score between 0.3 and 0.6, got %f", decision.Score)
+		}
+	})
+
+	t.Run("complex", func(t *testing.T) {
+		query := strings.Repeat("explain the process of quantum annealing in detail ", 8)
+		decision := classifyQueryTier(query, true)
+		if decision.Tier != TierBig {
+			t.Fatalf("expected TierBig, got %s", decision.Tier.String())
+		}
+		if decision.Score < 0.6 {
+			t.Fatalf("expected score >= 0.6, got %f", decision.Score)
+		}
+		if !decision.IsComplex {
+			t.Fatalf("expected complexity flag to propagate")
+		}
+		if len(decision.Reasons) == 0 {
+			t.Fatalf("expected reasons to be populated")
+		}
+	})
 }
 
 func TestQueryComplexity_WorkerTier(t *testing.T) {

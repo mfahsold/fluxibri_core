@@ -60,6 +60,73 @@ func (c QueryComplexity) WorkerTier() string {
 	}
 }
 
+// TierDecision contains the result of the query tier classifier.
+type TierDecision struct {
+	Tier        TierType
+	Score       float64
+	QueryLength int
+	WordCount   int
+	IsComplex   bool
+	Reasons     []string
+}
+
+// classifyQueryTier analyses a query and returns the recommended tier decision.
+// The heuristics follow the original selectWorkerTier logic but live here so that
+// query classification, complexity scoring, and tier selection share a single module.
+func classifyQueryTier(query string, isComplex bool) TierDecision {
+	trimmed := strings.TrimSpace(query)
+	queryLength := len(trimmed)
+	wordCount := len(strings.Fields(trimmed))
+
+	score := 0.0
+	reasons := make([]string, 0, 4)
+
+	// Factor 1: Query length (max contribution: 0.3)
+	switch {
+	case queryLength > 500:
+		score += 0.3
+		reasons = append(reasons, "length>500")
+	case queryLength > 200:
+		score += 0.15
+		reasons = append(reasons, "length>200")
+	}
+
+	// Factor 2: Word count (max contribution: 0.3)
+	switch {
+	case wordCount > 30:
+		score += 0.3
+		reasons = append(reasons, "words>30")
+	case wordCount > 15:
+		score += 0.15
+		reasons = append(reasons, "words>15")
+	}
+
+	// Factor 3: Explicit complexity flag (max contribution: 0.4)
+	if isComplex {
+		score += 0.4
+		reasons = append(reasons, "complexity_flag")
+	}
+
+	var tier TierType
+	switch {
+	case score < 0.3:
+		tier = TierMicro
+	case score < 0.6:
+		tier = TierSmall
+	default:
+		tier = TierBig
+	}
+
+	return TierDecision{
+		Tier:        tier,
+		Score:       score,
+		QueryLength: queryLength,
+		WordCount:   wordCount,
+		IsComplex:   isComplex,
+		Reasons:     reasons,
+	}
+}
+
 // evaluateQueryComplexity analyzes query characteristics to determine complexity
 // Based on FrugalGPT cascade routing research (arXiv:2305.05176)
 //

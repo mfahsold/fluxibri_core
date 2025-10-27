@@ -270,6 +270,19 @@ This backlog tracks the active work we still plan to ship. Everything that is ei
 
 **Priority Rationale**: P0 items block production quality compliance, P1 items improve performance/observability but mission-critical fixes first.
 
+### JUNIOR-01 (P0) — ✅ **COMPLETED** (2025-10-27) — Junior Task: Sync Worker TAG with Coordinator Build
+- **Status**: ✅ COMPLETED (2025-10-27) - Implementation complete in `scripts/setup_worker_node.sh`
+- **Problem**: Remote-worker bootstrap violated AGENTS.md reproducible tagging by using hardcoded TAG=latest
+- **Solution Implemented**:
+  - Enhanced TAG retrieval with proper SSH parsing, comment trimming (`sed 's/#.*$//'`)
+  - Priority order: `.env.local` → `.env` → coordinator git hash → "unknown"
+  - Source attribution in `.env.worker` comments: `# TAG (abc123) sourced from: coordinator .env.local`
+  - Enhanced logging: confirm tag source, appropriate warnings for fallbacks vs errors
+  - Explicit rejection of TAG=latest (forces "unknown" with warning if coordinator uses it)
+- **Testing**: TAG synchronization works with proper priority, comment handling, and fallback logic
+- **Benefit**: ✅ Prevents "manifest not found" errors, ensures reproducible deployments, AGENTS.md compliant
+- **Documentation**: CHANGELOG.md updated with implementation details, closes task spec
+
 ## Parked / Reference
 - Long-term research tracks (LSC benchmarking, speculative decoding, prompt catalogues, distributed cluster phases, business packaging, etc.) have been moved to the backlog archive. Revisit them once the Q4 focus items above are in production.
 

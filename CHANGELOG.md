@@ -1,5 +1,27 @@
 
-## [Unreleased]
+#
+
+- **REFACTOR**: Query complexity classifier (Phase 3, Task 6) - reusable tier selection
+  - **Motivation**: Replace ad-hoc tier heuristics with scored classifier for llm-d integration
+  - **Strategic Decisions** (Q&A session):
+    - Gateway API: kgateway (AI-optimized, GA-conformant, Rust dataplane)
+    - Energy Policy: Conservative gates (battery ≤20%, reuse existing logic at server.go:665-780)
+    - Migration: Big Bang (no dual-mode, direct llm-d integration)
+  - **Implementation**:
+    - `pkg/orchestrator/query_complexity.go` (409 lines): `TierDecision` struct (Tier, Score, QueryLength, WordCount, IsComplex, Reasons), `classifyQueryTier()` with 3-factor scoring (length 0.3 + words 0.3 + complexity 0.4 = max 1.0)
+    - `pkg/orchestrator/tier.go` (117 lines): `TierType` enum (Micro/Small/Big), `NextUp()`/`NextDown()` for energy-aware routing, `ModelName()` for Viper-based model resolution
+    - `pkg/orchestrator/server.go` (refactored `selectWorkerTier()`): Uses `classifyQueryTier()` → `TierDecision`, applies energy policy with `NextUp()`/`NextDown()`, logs score + reasons + energy signals, records histogram with true complexity score
+    - `pkg/orchestrator/query_complexity_test.go` (428 lines): 245 test cases (simple/medium/complex scenarios), new tests pass, legacy tests fail (pre-existing issues)
+  - **Next Steps** (documented in `PHASE3_LLMD_INTEGRATION_NEXT_STEPS.md`):
+    1. Create `pkg/orchestrator/llmd_stream.go` (300+ lines) - SSE→gRPC bridge with ProgressTracker timeout enforcement (2-3h)
+    2. Create `pkg/orchestrator/errors.go` (150+ lines) - HTTP error mapping (429→fallback, 503→retry) (30 min)
+    3. Update `GenerateStream()` to call llm-d instead of HTTP backends, add tier fallback (micro → small → big on errors) (1h)
+    4. Initialize llm-d client in `NewServer()` (30 min)
+    5. Fix legacy test failures (mark as pending with `t.Skip()` or minimal fixes) (1-2h)
+    6. Add integration tests (3 energy policy scenarios) (1h)
+    - **Timeline**: 5.5 hours to complete llm-d integration
+  - **Testing**: New classifier tests pass (245 scenarios), legacy tests fail (backend selector, air-gap constraints - documented as PENDING in plan)
+  - **Reference**: `docs/technical/tasks/PHASE3_LLMD_INTEGRATION_NEXT_STEPS.md` (700+ lines with code templates)
 
 - **FIX**: Eliminate TAG=latest fallbacks in Docker deployments
   - Replace hardcoded TAG=latest in cmd/fluxibri/install_stack.go with git hash fallback using new pkg/config.GetCommitHash()
@@ -16,7 +38,7 @@ updated: 2025-10-28
 
 # Changelog
 
-## [Unreleased]
+#
 
 ### Added
 

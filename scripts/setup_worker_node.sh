@@ -158,21 +158,52 @@ else
         read -p "Enter Redis password from coordinator .env.multinode: " REDIS_PASSWORD
     fi
 
-    # Get Docker TAG from coordinator's environment
+    # Get Docker TAG from coordinator's environment with enhanced parsing
     echo "  ├─ Fetching Docker TAG from coordinator..."
-    TAG=$(ssh "${COORDINATOR_USER}@${COORDINATOR_IP}" \
-        "grep '^TAG=' ${COORDINATOR_PATH}/.env.local 2>/dev/null | cut -d'=' -f2 || \
-         grep '^TAG=' ${COORDINATOR_PATH}/.env 2>/dev/null | cut -d'=' -f2 || \
-         git --git-dir=${COORDINATOR_PATH}/.git rev-parse --short HEAD 2>/dev/null || echo 'unknown'" | head -1)
 
-    if [[ -z "$TAG" || "$TAG" == "latest" ]]; then
+    # Enhanced TAG retrieval with proper comment trimming and source tracking
+    TAG_SSH_OUTPUT=$(ssh "${COORDINATOR_USER}@${COORDINATOR_IP}" "
+        # Try .env.local first (highest priority)
+        if grep -q '^TAG=' ${COORDINATOR_PATH}/.env.local 2>/dev/null; then
+            echo 'SOURCE:.env.local'
+            grep '^TAG=' ${COORDINATOR_PATH}/.env.local 2>/dev/null | cut -d'=' -f2 | sed 's/#.*$//' | tr -d '\t '
+        # Fallback to .env
+        elif grep -q '^TAG=' ${COORDINATOR_PATH}/.env 2>/dev/null; then
+            echo 'SOURCE:.env'
+            grep '^TAG=' ${COORDINATOR_PATH}/.env 2>/dev/null | cut -d'=' -f2 | sed 's/#.*$//' | tr -d '\t '
+        # Last resort: git hash
+        elif git --git-dir=${COORDINATOR_PATH}/.git rev-parse --short HEAD &>/dev/null; then
+            echo 'SOURCE:git'
+            git --git-dir=${COORDINATOR_PATH}/.git rev-parse --short HEAD
+        else
+            echo 'SOURCE:none'
+            echo 'unknown'
+        fi
+    ")
+
+    # Parse the SSH output
+    TAG_SOURCE=$(grep "^SOURCE:" <<< "$TAG_SSH_OUTPUT" | cut -d':' -f2)
+    TAG=$(grep -v "^SOURCE:" <<< "$TAG_SSH_OUTPUT" | head -1 | tr -d '\n\r')
+
+    # Validate and warn about TAG=latest (never allowed in workers)
+    if [[ "$TAG" == "latest" ]]; then
         TAG="unknown"
-        log_warn "Using TAG=unknown - coordinator may not have set a specific version"
+        log_warn "❌ Coordinator configured TAG=latest, forcing unknown - update coordinator first!"
+    elif [[ "$TAG" == "unknown" && "$TAG_SOURCE" == "none" ]]; then
+        log_warn "⚠️  No TAG configured on coordinator - using unknown version"
+    elif [[ -z "$TAG" ]]; then
+        TAG="unknown"
+        log_warn "⚠️  Failed to retrieve TAG from coordinator - using unknown version"
+    elif [[ "$TAG_SOURCE" == "git" ]]; then
+        log_warn "⚠️  TAG not explicitly set, using coordinator git hash: ${TAG}"
+    else
+        log_info "✅ TAG='${TAG}' (sourced from coordinator ${TAG_SOURCE})"
     fi
 
-    # Create .env.worker
+    # Create .env.worker with TAG source documentation
     cat > "${WORKER_DIR}/.env.worker" << EOF
 # Worker Node Environment (Auto-generated on $(date))
+# TAG (${TAG}) sourced from: coordinator ${TAG_SOURCE}
 WORKER_NODE_IP=${WORKER_NODE_IP}
 COORDINATOR_IP=${COORDINATOR_IP}
 REDIS_PASSWORD=${REDIS_PASSWORD}
