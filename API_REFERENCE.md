@@ -3,7 +3,7 @@ title: "Fluxibri API Reference"
 summary: "Complete API reference for Fluxibri v0.0.1 - Single Source of Truth"
 version: "v0.0.1"
 status: "AUTHORITATIVE - Single Source of Truth"
-updated: "2025-10-26"
+updated: "2025-10-28"
 ---
 
 # 📚 Fluxibri API Reference
@@ -1796,7 +1796,7 @@ go run ./cmd/orchestrator
 
 **Target Release:** December 15, 2025
 
-**See:** [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for detailed timeline
+**See:** [IMPLEMENTATION_ROADMAP.md](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for detailed timeline
 
 ---
 

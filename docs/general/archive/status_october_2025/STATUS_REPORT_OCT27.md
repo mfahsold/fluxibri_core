@@ -265,7 +265,7 @@ docker logs fluxibri-orchestrator-1 | grep "cascade"
 | [`README.md`](README.md) | System overview | ✅ Updated Oct 27 |
 | [`INDEX.md`](INDEX.md) | Navigation hub | ✅ Updated Oct 27 |
 | [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) | Gap analysis (v2.0 vs v0.0.1) | ✅ Complete |
-| [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) | Phased roadmap to v0.1.0 | ✅ Complete |
+| [`IMPLEMENTATION_ROADMAP.md`](../implementations/IMPLEMENTATION_ROADMAP.md) | Phased roadmap to v0.1.0 | ✅ Complete |
 | [`ARCHITECTURE_CURRENT.md`](ARCHITECTURE_CURRENT.md) | What exists TODAY | ✅ Complete |
 | API Reference | OpenAPI/curl docs | ⏳ Week 1 |
 | Config Guide | Environment variable docs | ⏳ Week 1 |
@@ -306,7 +306,7 @@ docker logs fluxibri-orchestrator-1 | grep "cascade"
 ## 📞 Key Contacts & Resources
 
 - **Core Docs:** See [`INDEX.md`](INDEX.md) for complete navigation
-- **Implementation Plan:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md)
+- **Implementation Plan:** [`IMPLEMENTATION_ROADMAP.md`](../implementations/IMPLEMENTATION_ROADMAP.md)
 - **Gap Analysis:** [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md)
 - **What Works:** [`ARCHITECTURE_CURRENT.md`](ARCHITECTURE_CURRENT.md)
 

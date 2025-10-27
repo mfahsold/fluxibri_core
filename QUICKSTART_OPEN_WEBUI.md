@@ -529,7 +529,7 @@ PROMETHEUS_PORT=9090
 ## Resources
 
 **Documentation:**
-- `ENERGY_ORCHESTRATION_STATUS.md` - Energy-aware backend selection
+- `docs/archive/status/ENERGY_ORCHESTRATION_STATUS.md` - Energy-aware backend selection
 - `CHANGELOG.md` - Recent changes and RFC 7807 implementation
 - `docs/technical/guides/Energy_API_Headers.md` - Energy header specification
 - `docs/technical/architecture/Multi_Backend_Strategy.md` - Backend selection strategy

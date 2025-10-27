@@ -14,7 +14,7 @@ updated: "2025-10-28"
 **New to Fluxibri?** Follow this path:
 
 1. Read [`README.md`](README.md) - Overview and quick start (15 min)
-2. Read [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) - Implementation status (20 min)
+2. Read [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) - Implementation status (20 min)
 3. Browse this INDEX to find specific topics
 
 **Deploying Fluxibri?** Go directly to:
@@ -326,7 +326,7 @@ pkg/
 
 **Documentation:**
 - Overview: [`README.md`](README.md#core-infrastructure-100-complete)
-- Gap Analysis: [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md#1-api-layer-openai-compatibility)
+- Gap Analysis: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#1-api-layer-openai-compatibility)
 - **Complete API Reference:** [`API_REFERENCE.md`](API_REFERENCE.md) - Single Source of Truth (1400+ lines)
 
 **Usage Example:**
@@ -355,7 +355,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Documentation:**
 - Overview: [`README.md`](README.md#multi-backend-support)
-- Detailed: [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md#2-backend-integration-localaiollama)
+- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#2-backend-integration-localaiollama)
 
 ---
 
@@ -375,7 +375,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Documentation:**
 - Overview: [`README.md`](README.md#orchestration-system-100-complete)
-- Detailed: [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md#3-worker-orchestration--cascade)
+- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#3-worker-orchestration--cascade)
 
 ---
 
@@ -415,7 +415,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Documentation:**
 - Overview: [`README.md`](README.md#service-discovery)
-- Detailed: [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md#4-service-discovery)
+- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#4-service-discovery)
 
 ---
 
@@ -468,7 +468,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 **Documentation:**
 - Quick start: [`docs/checklists/testing-quick.md`](docs/checklists/testing-quick.md)
 - Comprehensive: [`docs/checklists/testing.md`](docs/checklists/testing.md)
-- Plan: [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md#week-19-api-polish--testing-foundation-nov-11-17)
+- Plan: [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md#week-19-api-polish--testing-foundation-nov-11-17)
 
 ---
 
@@ -490,7 +490,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Documentation:**
 - Overview: [`README.md`](README.md#performance-characteristics)
-- Detailed: [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) § Performance sections
+- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) § Performance sections
 - Guide: `PERFORMANCE_TUNING.md` (coming Week 21)
 
 ---
@@ -511,7 +511,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - Docker deployment
 
 **Documentation:**
-- [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) § "What's Complete"
+- [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) § "What's Complete"
 - Package documentation (`pkg/*/doc.go`)
 
 ---
@@ -565,7 +565,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - Build comprehensive testing
 - Production hardening
 
-**See:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) for week-by-week plan
+**See:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for week-by-week plan
 
 ---
 
@@ -582,7 +582,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - Security review passed
 - Performance baselines established
 
-**See:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md#week-22-final-polish--release-dec-2-8)
+**See:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md#week-22-final-polish--release-dec-2-8)
 
 ---
 
@@ -614,7 +614,7 @@ Located in [`docs/v2.0/`](docs/v2.0/):
 
 **Use:** Architecture discussions, understanding design decisions
 
-**Current State:** See [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) instead
+**Current State:** See [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) instead
 
 ---
 
@@ -663,13 +663,13 @@ Located in [`docs/v2.0/`](docs/v2.0/):
 ### Documentation Issues
 
 If documentation is unclear or incorrect:
-1. Check [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) for current state
-2. Check [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) for plans
+1. Check [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) for current state
+2. Check [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for plans
 3. File issue: https://github.com/mfahsold/fluxibri_core/issues
 
 ### Technical Questions
 
-- **Architecture:** See this INDEX or [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md)
+- **Architecture:** See this INDEX or [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md)
 - **Development:** See [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md)
 - **Deployment:** See [`README.md`](README.md#quick-start)
 - **Troubleshooting:** See [`README.md`](README.md#common-issues)

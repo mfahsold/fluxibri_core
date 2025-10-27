@@ -1,7 +1,7 @@
 ---
 title: "Junior Task B: Update Documentation Index"
 summary: Create comprehensive documentation index after archival tasks complete
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Junior Task B: Update Documentation Index
@@ -318,7 +318,7 @@ updated: 2025-10-27
 - Superseded by newer docs
 - Point-in-time snapshots (session summaries, status reports)
 
-**Examples**: PHASE2_EXECUTION_READY.txt, SESSION_SUMMARY_2025-10-26.md
+**Examples**: docs/archive/implementations/PHASE2_EXECUTION_READY.txt, SESSION_SUMMARY_2025-10-26.md
 
 ### Archival Process
 
