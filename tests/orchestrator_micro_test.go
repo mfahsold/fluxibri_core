@@ -160,7 +160,6 @@ func cleanupStaleContainers(ctx context.Context) {
 		}
 	}
 }
-}
 
 func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 	ctx := NewTestContext(t)
