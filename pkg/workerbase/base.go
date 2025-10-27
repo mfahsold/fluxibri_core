@@ -657,7 +657,7 @@ func (bw *BaseWorker) initializeServiceRegistry(ctx context.Context) error {
 		"health_endpoint": fmt.Sprintf("http://localhost:%d/health", bw.options.HealthPort),
 		"ready_endpoint":  fmt.Sprintf("http://localhost:%d/ready", bw.options.HealthPort),
 		"tier":            bw.options.Tier,
-		"version":         "1.0.0", // TODO: Get from build info
+		"version":         config.GetBuildVersion(),
 	}
 
 	nodeID, err := reg.RegisterWorker(ctx, "worker", bw.options.Tier, address, metadata)

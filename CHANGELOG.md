@@ -16,7 +16,23 @@ updated: 2025-10-28
   - Telemetry now refreshes `/api/v1/energy/{status,stream}` even without incoming chat requests and surfaces live PV/battery/price data.
   - New environment flags (`ENERGY_TELEMETRY_*`) documented in Environment and Quickstart guides; `.env.example` updated for easy setup.
 
-- **llm-d Integration - Phase 3: Implementation (2025-10-27)**: Helm template fix and client library
+- **llm-d Integration - Phase 3: Implementation (2025-10-28)**: HTTP client library and Helm template fix
+  - ✅ **Task 7/10 Complete**: pkg/llmd/ HTTP Client Library (2 hours, commit c73d93a)
+    - **Complete OpenAI-compatible HTTP client with SSE streaming**:
+      - `pkg/llmd/types.go` (262 lines): Request/response types, validation, 7 error types
+      - `pkg/llmd/client.go` (237 lines): Completions (blocking), CompletionsStream (SSE), Models
+      - `pkg/llmd/stream.go` (156 lines): Generic `StreamReader[T streamable]` for type-safe SSE parsing
+      - `pkg/llmd/client_test.go` (363 lines): 14 unit tests (validation, HTTP errors, context cancellation)
+      - `pkg/llmd/stream_test.go` (293 lines): 8 streaming tests (empty lines, malformed JSON, [DONE] marker)
+    - **Key Features**:
+      - Generic type-safe SSE parsing (`StreamReader[*CompletionStreamChunk]`)
+      - Options pattern configuration (`WithAPIKey`, `WithHTTPClient`)
+      - Separate HTTP clients: 90s timeout (blocking), 0s timeout (streaming - rely on context)
+      - Empty line handling (300-line limit prevents malformed stream DOS)
+      - SSE spec compliance (data:, comments, events filtering)
+      - HTTPError with unwrap for error chains
+    - **Testing**: 22/22 tests passing (0.32s)
+    - **Reference**: LLMD_CLIENT_API_CONTRACT.md (complete API spec)
   - ✅ **Task 6/10 Complete**: Orchestrator Helm Template Fix (1 hour, commit 637609f)
     - Fixed llm-d env vars in `deploy/helm/fluxibri/templates/orchestrator.yaml`
     - **Problem**: Template strings in values.yaml weren't evaluated (Helm treats values as literals)
@@ -4171,3 +4187,9 @@ Rationale
 - Disabling local cache writes by default removes heavy disk I/O; developers can opt back in per environment.
 - Disabling provenance in dev keeps iterations snappy; CI can restore attestations where required.
 - Enforce plain progress for Buildx (`--progress=plain`) and print clear stage headers during Quick Up to improve TUI build status visibility. (`pkg/builder/build.go`, `cmd/fluxibri/install_stack.go`)
+refactor: Implement worker metadata version helper instead of hardcoded version
+
+- Created pkg/config/GetBuildVersion() with priority: FLUXIBRI_VERSION > TAG > GIT_SHA > GIT_COMMIT > git rev-parse --short HEAD
+- Updated pkg/workerbase/base.go to use config.GetBuildVersion() instead of hardcoded '1.0.0' in worker registration metadata
+- Added comprehensive test suite (pkg/workerbase/base_test.go) with environment-based version testing
+- Verified no more hardcoded versions in worker registration
