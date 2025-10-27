@@ -10,6 +10,47 @@ updated: 2025-10-28
 
 ### Added
 
+- **llm-d Integration - Phase 3: Research & Planning (2025-10-27)**: Design phase before implementation
+  - ✅ **Task 5/10 Complete**: Planning deliverables (2.5 hours, commit 913e51b)
+    - `PHASE3_RESEARCH_NOTES.md` (900+ lines) - Consolidated research findings
+      - SSE streaming patterns (bufio.Reader, go-openai generic StreamReader[T])
+      - Helm tpl function (runtime template evaluation for env vars)
+      - kind + Gateway API setup (extraPortMappings, CRD installation)
+      - llm-d Gateway API (3-chart installation, HTTPRoute routing)
+    - `LLMD_CLIENT_API_CONTRACT.md` (800+ lines) - API design specification
+      - Client struct with options pattern (NewClient, WithHTTPClient, WithAPIKey)
+      - Completions() blocking API + CompletionsStream() SSE streaming API
+      - Generic StreamReader[T] type (type-safe JSON unmarshaling)
+      - Request/Response types (CompletionRequest, CompletionStreamChunk, ModelsResponse)
+      - Error types (HTTPError, validation errors, stream errors)
+      - Testing strategy (unit tests with httptest, integration tests with real Gateway)
+    - `ORCHESTRATOR_LLMD_INTEGRATION_DESIGN.md` (1100+ lines) - Integration architecture
+      - Dual-mode routing (InferenceMode enum: ModeHTTPBackend vs ModeLLMD)
+      - Query complexity classifier (TierType: micro/small/big with heuristics)
+      - Streaming bridge (llm-d SSE chunks → orchestrator gRPC events)
+      - Error propagation (MapLLMDError: HTTP status → orchestrator error types)
+      - Progress tracking (TrackedStreamReader wraps llm-d StreamReader)
+      - Configuration (Viper defaults, Helm values with tpl function)
+      - Migration checklist (6 phases: Core, Streaming, Error, Progress, Config, Testing)
+    - `PHASE3_RISK_ASSESSMENT.md` (1300+ lines) - Risk analysis with mitigations
+      - **6 risk categories identified**:
+        1. Streaming timeouts (reuse ProgressTracker, context-based enforcement)
+        2. Empty line handling (configurable 300-line limit, reset on data)
+        3. Tier misclassification (fallback chain: micro → small → big)
+        4. Gateway API version skew (v1.4.0 requirement, startup validation)
+        5. Error propagation (HTTP errors → cascade errors, structured logging)
+        6. Resource exhaustion (defer Close, context cancellation, connection pools)
+      - Mitigation effort: 5.25 hours (Critical: 2.5h, Important: 1.25h, Nice: 1.5h)
+      - Testing checklist (unit, integration, stress, e2e tests)
+      - Prometheus metrics + alerts (timeout rate, connection saturation, tier mismatch)
+  - **Key Design Decisions**:
+    - Generic `StreamReader[T streamable]` for type-safe SSE parsing
+    - Context-aware timeout enforcement (69s TTFT, 15s inter-token, 90s overall)
+    - Heuristic-based query classifier (length, keywords, code blocks)
+    - Graceful tier fallback (prevent under-provisioning failures)
+    - Connection pool limits (max 100 idle, 10 per host, 90s idle timeout)
+  - **Next Steps**: Implementation tasks (6-10) can begin with clear design docs
+
 - **llm-d Integration - Phase 1: Dependencies and vLLM Backend (2025-10-27)**: Initial integration of llm-d Kubernetes-native distributed inference framework
   - ✅ **Task 1/10 Complete**: Added `third_party/llm-d/` as git submodule (commit 4bb0d20)
     - `.gitmodules` updated with llm-d repository reference (<https://github.com/llm-d/llm-d.git>)
@@ -97,6 +138,11 @@ updated: 2025-10-28
   - 📍 Impact: Forced kills, RPC losses, resource leaks.
   - ⏱️ Fix Effort: 1-2 hours (copy pattern from Orchestrator/Retriever).
   - Status: PRODUCTION-READY with 1 known gap (Latent Reasoner fix required before deployment).
+
+- **Developer Tooling Consolidation (2025-10-28)**: Replaced fragmented shell helpers with unified entry points and cleaned root configuration state.
+  - Added `scripts/health/check-system-health.sh`, `scripts/test/run_tests.sh`, `scripts/build/run_build.sh`, and `scripts/setup/setup_gpu_auto.sh`; legacy wrappers now delegate to these consolidated scripts.
+  - Sanitised `.env` defaults, removed `.envrc`/backup templates, and archived specialised samples in `docs/technical/examples/NPU_Hybrid_Env_Sample.md` while keeping the canonical `.env`/`.env.local`/`.env.example` trio.
+  - Introduced include-based root `docker-compose.yml` and `docker-compose.minimal-llmd.yml` that forward to the canonical stack definitions under `deploy/compose/`.
 
 - Archived legacy Phase 1/Phase 2 checklists and status reports into `docs/general/archive/**` to keep the repository root aligned with the single-source navigation (`PHASE1_TOMORROW_TASKS.md`, `PHASE1_COMPLETE.txt`, `PHASE2_EXECUTION_CHECKLIST.md`, `STATUS_REPORT_OCT27.md`, `CLEANUP_ITERATION_ANALYSIS.md`, `SESSION_COMPLETE_CASCADE_EXECUTION.txt`) (2025-10-28).
 - Clarified configuration policy in `README.md` (2025-10-28) to highlight the canonical `.env`/`.env.local`/`.env.example` workflow and refreshed front matter metadata.
