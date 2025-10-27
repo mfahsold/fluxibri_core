@@ -174,7 +174,7 @@ flowchart LR
   - Extend `docker-bake.hcl` with `localai` and `ollama` targets; quickstart script detects new profiles automatically.
   - `./scripts/quickstart.sh --prepare-only` prompts for LocalAI/Ollama settings and energy broker URLs.
   - Default quickstart run brings up inference backends, energy ingest, TimescaleDB, and OpenUI; use `--force-build --prebuild-all` when GPU libraries change.
-  - Reference the detailed container setup in `docs/technical/guides/LocalAI_Integration_Guide.md`.
+  - Reference the detailed container setup in `docs/technical/guides/LocalAI_Backend_Integration_Guide.md`.
 
 - **Runtime Operation**
   - Launch stack via `./fluxibri up --non-interactive --quick --profile energy`.

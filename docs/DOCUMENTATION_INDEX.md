@@ -51,7 +51,7 @@ updated: 2025-10-27
 
 #### **Architecture & Design**
 - **[README.md](../README.md)** - High-level architecture diagram
-- **[ARCHITECTURE_CURRENT.md](../ARCHITECTURE_CURRENT.md)** (PENDING) - As-built documentation
+- **[ARCHITECTURE_CURRENT.md](technical/architecture/ARCHITECTURE_CURRENT.md)** (COMPLETE) - As-built documentation
 - **[Kubernetes_Architecture.md](technical/architecture/Kubernetes_Architecture.md)** - K8s + llm-d architecture
 - **[Multi_Backend_Strategy.md](technical/architecture/Multi_Backend_Strategy.md)** - Backend selection strategy
 
@@ -156,6 +156,34 @@ make test-quick    # No CGO dependencies
 ### **Testing**
 - **[Testing_Enhanced_Cascade.md](technical/guides/Testing_Enhanced_Cascade.md)** - Cascade tests
 - **[LLM_D_ORCHESTRATION_TEST_GUIDE.md](testing/LLM_D_ORCHESTRATION_TEST_GUIDE.md)** - llm-d tests
+
+---
+
+## 📦 **Archived Documentation**
+
+Historical documentation kept for reference but not actively maintained.
+
+### Session Records
+- **[docs/archive/sessions/](archive/sessions/)** - Session summaries, implementation records
+- See **[docs/archive/sessions/README.md](archive/sessions/README.md)** for index
+
+### Optimization Sessions
+- **[docs/archive/optimization/](archive/optimization/)** - Optimization iteration records
+- See **[docs/archive/optimization/README.md](archive/optimization/README.md)** for index
+
+### Legacy Architecture
+- **[docs/archive/architecture_legacy/](archive/architecture_legacy/)** - Phase 1 architecture (CGO workers)
+- Superseded by **[ARCHITECTURE_CURRENT.md](technical/architecture/ARCHITECTURE_CURRENT.md)**
+
+### Outdated Guides
+- **[docs/archive/outdated_guides/](archive/outdated_guides/)** - Superseded documentation
+- Consolidated into current guides (e.g., LocalAI integration guides)
+
+**Archival Policy**:
+- Session docs archived after phase completion
+- Legacy architecture preserved for historical reference
+- Archive locations documented in DOCUMENTATION_INDEX.md
+- Not linked from main navigation (avoid clutter)
 
 ---
 

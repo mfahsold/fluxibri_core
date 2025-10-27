@@ -48,39 +48,55 @@ Complete guide to running Fluxibri with Open Web UI as a ChatGPT-like frontend, 
 │  • /v1/embeddings                                   │
 │  • RFC 7807 Error Handling                          │
 └────────────┬──────────────────────────────────────────┘
-             │ gRPC (internal)
+             │ gRPC (TLS/mTLS)
              ↓
-    ┌────────────────────────────┐
-    │  LLM-D Orchestrator        │ ← NEW in v0.0.1
-    │  (Port 9000)               │
-    │  • Query complexity calc   │
-    │  • Backend selection       │
-    │  • Energy-aware routing    │
-    │  • Cascade failover        │
-    └────────┬───────────────────┘
+    ┌────────────────────────────────────────┐
+    │      Orchestrator (Port 9000)          │
+    │  • Query complexity classification     │
+    │  • Intelligent cascade routing         │
+    │  • Energy-aware scheduling             │
+    │  • Self-RAG (adaptive retrieval)       │
+    └────────┬──────────────────────┬────────┘
+             │                      │
+             │                      └─> Retriever (9001)
+             │                          └─> Warp-Core (Vector DB)
              │
-    ┌────────┴──────────┬──────────────┐
-    ↓                   ↓              ↓
-┌──────────┐    ┌──────────────┐  ┌─────────┐
-│ LocalAI  │    │    Ollama    │  │ Warp-Core│
-│(HTTP:8080)   │ (HTTP:11434) │  │(Vector DB)
-│GPU-capable   │ CPU-optimized│  │
-└──────────┘    └──────────────┘  └─────────┘
-    │                   │              │
+    ┌────────┴──────────┬────────────────┐
+    │                   │                │
+    ↓                   ↓                ↓
+┌──────────┐    ┌──────────────┐  ┌──────────────────┐
+│ Ollama   │    │  llm-d       │  │ Whisper          │
+│(HTTP:    │    │  Gateway API │  │ (Standalone)     │
+│ 11434)   │    │  (K8s only)  │  │                  │
+│CPU-only  │    │              │  │ Audio→Text       │
+│TinyLlama │    │  InferencePl │  │                  │
+└──────────┘    │  ools:       │  └──────────────────┘
+                │  • Micro (2) │
+                │  • Small (2) │
+                │  • Big (1)   │
+                │              │
+                │  vLLM Engine │
+                └──────────────┘
+    │                   │              
     └───────┬───────────┴──────────────┘
             ↓
     ┌──────────────────┐
     │ Redis (6379)     │ ← Job queue, state
-    │ • Job storage    │
     │ • Service registry│
-    │ • State tracking │
+    │ • Node heartbeat │
+    │ • Job queue      │
     └──────────────────┘
 ```
 
+**Backend Modes**:
+- **Dev/Standalone**: Ollama HTTP backend (docker-compose)
+- **Kubernetes**: llm-d Gateway API with InferencePools (3-tier vLLM)
+
 ### Key Features (v0.0.1)
 
-✅ **LLM-D Distributed Inference** - Intelligent orchestration across LocalAI/Ollama  
-✅ **Energy-Aware Backend Selection** - Automatic routing based on energy signals  
+✅ **Intelligent Orchestration** - Cascade routing across micro/small/big tiers  
+✅ **Multi-Backend Support** - Ollama (dev) + llm-d InferencePools (K8s)  
+✅ **Energy-Aware Scheduling** - Automatic routing based on energy signals  
 ✅ **OpenAI-Compatible API** - Drop-in replacement for OpenAI client libraries  
 ✅ **RFC 7807 Error Handling** - Standardized machine-readable error responses  
 ✅ **Query Complexity Routing** - Adaptive backend selection (micro→small→big)  

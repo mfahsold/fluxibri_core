@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
+# Backwards-compatible wrapper for consolidated test runner.
 set -euo pipefail
-exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/checks/run_smoke_tests.sh" "$@"
+
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test/run_tests.sh" smoke "$@"

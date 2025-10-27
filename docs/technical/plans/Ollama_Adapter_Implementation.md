@@ -47,7 +47,7 @@ updated: 2025-10-21
 ## Documentation Tasks
 
 - Update `docs/technical/architecture/Fluxibri_LocalAI_Ollama_Architecture.md` to mention adapter details.
-- Refresh `LocalAI_Integration_Guide` or create `Ollama_Integration_Guide`.
+- Refresh `LocalAI_Backend_Integration_Guide.md` with Ollama-specific content.
 - Update changelog with adapter rollout.
 
 ## Testing Strategy

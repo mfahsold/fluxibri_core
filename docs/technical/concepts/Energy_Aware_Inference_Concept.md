@@ -103,7 +103,7 @@ sequenceDiagram
   - Updated PRD and roadmap entries referencing LocalAI/Ollama and energy-aware policies.
   - Operational runbook sections detailing deployment profiles and health checks.
   - Manual validation guide describing mock energy scenarios.
-  - LocalAI container setup reference (`docs/technical/guides/LocalAI_Integration_Guide.md`).
+  - LocalAI container setup reference (`docs/technical/guides/LocalAI_Backend_Integration_Guide.md`).
 - **Tooling**
   - Docker profiles (`localai`, `ollama`, `energy`) baked into `docker-bake.hcl`.
   - Makefile targets: `make test-backend-localai`, `make test-energy-ingest`.

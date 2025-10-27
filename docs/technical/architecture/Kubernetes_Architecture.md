@@ -16,39 +16,65 @@ Fluxibri on Kubernetes provides production-grade distributed inference using:
 ## Architecture Diagram
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│                     Kubernetes Cluster                      │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  Namespace: fluxibri-system                                 │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │                                                        │  │
-│  │  ┌─────────────┐    ┌──────────────┐                 │  │
-│  │  │ API Server  │───▶│ Orchestrator │                 │  │
-│  │  │  (Svc+Pod)  │    │   (Svc+Pod)  │                 │  │
-│  │  └─────────────┘    └──────┬───────┘                 │  │
-│  │         ▲                   │                         │  │
-│  │         │                   ▼                         │  │
-│  │    Ingress           ┌─────────────┐                 │  │
-│  │   (Gateway)          │  Retriever  │                 │  │
-│  │                      │  (Svc+Pod)  │                 │  │
-│  │                      └─────────────┘                 │  │
-│  │                                                        │  │
-│  │  Backend Services (InferencePool)                     │  │
-│  │  ┌──────────┐  ┌─────────┐  ┌──────────┐            │  │
-│  │  │ vLLM GPU │  │ LocalAI │  │  Ollama  │            │  │
-│  │  │  (1 GPU) │  │ (CPU)   │  │  (CPU)   │            │  │
-│  │  └──────────┘  └─────────┘  └──────────┘            │  │
-│  │                                                        │  │
-│  │  Shared Services                                      │  │
-│  │  ┌──────────┐  ┌─────────────┐                       │  │
-│  │  │  Redis   │  │ Embed Server│                       │  │
-│  │  │ (PVC)    │  │   (Svc+Pod) │                       │  │
-│  │  └──────────┘  └─────────────┘                       │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                        Kubernetes Cluster                           │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  Namespace: fluxibri                                                │
+│  ┌──────────────────────────────────────────────────────────────┐  │
+│  │                                                                │  │
+│  │  ┌─────────────┐    ┌──────────────┐    ┌──────────────┐    │  │
+│  │  │ API Server  │───▶│ Orchestrator │───▶│  Retriever   │    │  │
+│  │  │  (Svc+Pod)  │    │   (Svc+Pod)  │    │  (Svc+Pod)   │    │  │
+│  │  └─────────────┘    └──────┬───────┘    └──────────────┘    │  │
+│  │         ▲                   │                                 │  │
+│  │         │                   │                                 │  │
+│  │    Ingress                  │                                 │  │
+│  │   (optional)                │                                 │  │
+│  │                             ▼                                 │  │
+│  │             ┌───────────────────────────────┐                │  │
+│  │             │   llm-d Gateway API           │                │  │
+│  │             │   (Envoy Gateway/kgateway)    │                │  │
+│  │             │   HTTPRoute: /llmd/{tier}     │                │  │
+│  │             └───────────┬───────────────────┘                │  │
+│  │                         │                                     │  │
+│  │          ┌──────────────┼──────────────┐                     │  │
+│  │          │              │              │                     │  │
+│  │          ▼              ▼              ▼                     │  │
+│  │  ┌──────────────┐ ┌──────────┐ ┌─────────────┐             │  │
+│  │  │ InferencePool│ │InfPool   │ │ InfPool     │             │  │
+│  │  │  fluxibri-   │ │fluxibri- │ │ fluxibri-   │             │  │
+│  │  │  micro       │ │small     │ │ big         │             │  │
+│  │  │  (vLLM pods) │ │(vLLM pods)│ │(vLLM pods)  │             │  │
+│  │  │  TinyLlama   │ │Phi-3.5   │ │Mistral-7B   │             │  │
+│  │  │  2 replicas  │ │2 replicas│ │1 replica    │             │  │
+│  │  │  CPU-only    │ │CPU/GPU   │ │GPU-required │             │  │
+│  │  └──────────────┘ └──────────┘ └─────────────┘             │  │
+│  │                                                                │  │
+│  │  Shared Services                                              │  │
+│  │  ┌──────────┐  ┌─────────────┐  ┌──────────────┐            │  │
+│  │  │  Redis   │  │ Embed Server│  │   Whisper    │            │  │
+│  │  │ (StatSet)│  │   (Svc+Pod) │  │  (Optional)  │            │  │
+│  │  └──────────┘  └─────────────┘  └──────────────┘            │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+│                                                                     │
+│  Persistent Storage                                                 │
+│  ┌──────────────────────────────────────────────────────────────┐  │
+│  │  PVC: models (50Gi)      - HuggingFace model cache           │  │
+│  │  PVC: warp-core (10Gi)   - Compressed embeddings index       │  │
+│  │  PVC: redis-data (5Gi)   - Service registry + job queue      │  │
+│  │  PVC: big-model (20Gi)   - Persistent cache for Mistral 7B   │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
 ```
+
+**Key Changes (Phase 2 - llm-d Integration)**:
+- ✅ **Gateway API**: Envoy Gateway replaces direct backend connections
+- ✅ **InferencePools**: 3-tier vLLM deployment (micro/small/big)
+- ✅ **HTTPRoute**: Path-based routing (/llmd/micro, /llmd/small, /llmd/big)
+- ❌ **LocalAI Removed**: Replaced by InferencePools
+- ✅ **Ollama**: Kept for dev/fallback scenarios (not shown in K8s diagram)
 
 ## Components
 
@@ -77,7 +103,23 @@ Fluxibri on Kubernetes provides production-grade distributed inference using:
 
 ### Backend Services
 
-#### vLLM (GPU-Accelerated)
+#### llm-d InferencePools (vLLM-based)
+- **Purpose**: 3-tier distributed inference (micro/small/big)
+- **Deployment**: InferencePool CRDs (llm-d controller manages pods)
+- **Service**: Managed by Gateway API HTTPRoute
+- **Tiers**:
+  - **Micro**: TinyLlama 1.1B, 2 replicas, CPU-only, 2-4GB RAM
+  - **Small**: Phi-3.5 Mini 3.8B, 2 replicas, CPU/GPU hybrid, 8-12GB RAM
+  - **Big**: Mistral 7B, 1 replica, GPU-required, 16-24GB RAM + PVC
+- **Resources**: Dynamic based on tier (see values.yaml)
+- **Health**: Startup/liveness/readiness probes on port 8200
+
+#### Ollama (Optional Fallback)
+- **Purpose**: Lightweight CPU-only inference for dev/testing
+- **Deployment**: Deployment with 1 replica (if enabled)
+- **Models**: TinyLlama, Qwen2.5
+- **Resources**: 2Gi RAM, 1 CPU
+- **Note**: Not used in production (llm-d InferencePools preferred)
 - **Purpose**: High-throughput GPU inference
 - **Deployment**: StatefulSet with GPU node selector
 - **Resources**: 1 NVIDIA GPU, 16Gi RAM, 4 CPU

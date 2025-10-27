@@ -86,6 +86,8 @@ echo "HF_TOKEN=hf_your_token_here" >> .env.local
 
 **TL;DR:** Use "v0.0.1" everywhere. "v2.0" is just the architecture concept, not a version number.
 
+**📚 Complete Documentation:** See **[docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)** for all guides, references, and architectural docs.
+
 ## 🏗️ What's Production-Ready (87%)
 
 ### ✅ Core Infrastructure (100% Complete)
@@ -111,9 +113,10 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - ✅ `GET /health`, `/ready` - Health checks
 
 **Multi-Backend Support:**
-- ✅ **Ollama** (primary) - CPU-optimized inference for lightweight models
-- ✅ **vLLM** (secondary) - GPU-accelerated inference for production workloads
-- ✅ **llama.cpp** (legacy) - CGO bindings for specialized use cases
+- ✅ **llm-d InferencePools** (Kubernetes) - Gateway API routing to vLLM pods (3 tiers)
+- ✅ **Ollama** (Standalone/Dev) - CPU-optimized inference for lightweight models
+- ✅ **vLLM** (Standalone/Dev) - GPU-accelerated inference server
+- ⏸️ **llama.cpp** (archived) - CGO bindings deprecated (see `scripts/archive/`)
 
 ### ✅ Orchestration System (100% Complete)
 
@@ -175,39 +178,72 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 ## 🎓 System Architecture (High-Level)
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                    FLUXIBRI CORE v0.0.1                    │
-└────────────────────────────────────────────────────────────┘
+### **Production Architecture (v0.0.1 + llm-d Phase 2)**
 
-User/Client (OpenAI SDK, curl, etc.)
-    ↓ HTTP POST /v1/chat/completions
-┌─────────────────────────────────┐
-│  API Server (cmd/api_server)    │  Port 8100
-│  - OpenAI API compatibility     │
-│  - Request validation           │
-│  - Streaming support            │
-└─────────────────────────────────┘
-    ↓ gRPC (mTLS)
-┌─────────────────────────────────┐
-│  Orchestrator (cmd/orchestrator)│  Port 9000
-│  - Query classification         │
-│  - Worker cascade routing       │
-│  - Energy-aware scheduling      │
-│  - Context retrieval            │
-└─────────────────────────────────┘
-    ↓ HTTP (to backends)
-┌───────────────────┬────────────────────┬──────────────────┐
-│   Ollama          │   vLLM             │  llama.cpp (CGO) │
-│   (primary)       │   (secondary)      │  (legacy)        │
-│   Port 11434      │   Port 8000        │  In-process      │
-└───────────────────┴────────────────────┴──────────────────┘
-
-Supporting Services:
-├─ Redis (Port 6379) - Service discovery, caching, job queues
-├─ SearxNG (Port 8888) - Web research integration
-└─ TUI Dashboard - Admin interface (Bubble Tea)
 ```
+┌────────────────────────────────────────────────────────────────┐
+│                         User / Client                          │
+│              (Open WebUI, curl, Python SDK)                    │
+└────────────────────┬───────────────────────────────────────────┘
+                     │
+                     │ HTTP/OpenAI-compatible API
+                     ▼
+┌────────────────────────────────────────────────────────────────┐
+│                    API Server (Port 8100)                      │
+│  • OpenAI-compatible endpoints (/v1/chat/completions)         │
+│  • Request validation & routing                                │
+│  • Streaming support (SSE)                                     │
+└────────────────────┬───────────────────────────────────────────┘
+                     │
+                     │ gRPC (TLS/mTLS)
+                     ▼
+┌────────────────────────────────────────────────────────────────┐
+│          Orchestrator (Port 9000) - Core Intelligence          │
+│  • Worker cascade (micro → small → big tiers)                  │
+│  • Query complexity classification                             │
+│  • Intelligent routing & automatic fallback                    │
+│  • Self-RAG (adaptive retrieval bypass)                        │
+│  • Energy-aware scheduling                                     │
+└──────┬──────────────┬──────────────────────────────────────────┘
+       │              │
+       │              │ Multi-Backend Support (2 modes):
+       │              │
+       │              ├─ Mode 1: HTTP Backends (Dev/Standalone)
+       │              │  └─> Ollama (CPU) / vLLM (GPU)
+       │              │
+       │              └─ Mode 2: llm-d Gateway API (Kubernetes)
+       │                      │
+       │                      ▼
+       │         ┌─────────────────────────────────────┐
+       │         │   llm-d Gateway (Envoy Gateway)     │
+       │         │   HTTPRoute: /llmd/micro|small|big  │
+       │         └─────┬───────────┬────────────┬──────┘
+       │               │           │            │
+       │               ▼           ▼            ▼
+       │         ┌──────────┬──────────┬──────────────┐
+       │         │  Micro   │  Small   │     Big      │
+       │         │ (TinyLlm)│  (Phi3)  │ (Mistral 7B) │
+       │         │ 2 pods   │ 2 pods   │   1 pod      │
+       │         └────┬─────┴────┬─────┴─────┬────────┘
+       │              │          │           │
+       │              └──────────┴───────────┘
+       │                      │
+       │                      │ vLLM inference engine
+       │                      ▼
+       │         ┌─────────────────────────────────────┐
+       │         │   Backend Models (Ollama/vLLM)      │
+       │         │  • TinyLlama 1.1B (micro, CPU)      │
+       │         │  • Phi-3.5 Mini 3.8B (small, hybrid)│
+       │         │  • Mistral 7B (big, GPU)            │
+       │         └─────────────────────────────────────┘
+       │
+       ├─> Retriever (Port 9001) - Vector Search
+       │   └─> Warp-Core (compressed embeddings, GPU-accelerated)
+       │
+       └─> Additional Services:
+           ├─> Redis (port 6379) - Service registry & state
+           ├─> SearxNG (web research)
+           └─> Whisper (standalone binary for audio)
 
 **Data Flow:**
 1. Client sends OpenAI-format request to API Server

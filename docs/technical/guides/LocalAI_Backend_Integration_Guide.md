@@ -12,6 +12,96 @@ updated: 2025-10-23
 
 Fluxibri now supports **LocalAI** and **Ollama** as alternative inference backends, providing OpenAI-compatible APIs for local LLM deployment. This guide covers setup, configuration, and usage.
 
+## Container Setup
+
+LocalAI publishes multiple container images tailored to different accelerators. The Fluxibri configuration defaults to the lightweight `localai/localai:latest` image, while GPU variants can be selected via `.env.local`.
+
+### Container Images
+
+| Use Case | Image Tag | Notes |
+| --- | --- | --- |
+| CPU-only (default) | `localai/localai:latest` | Smallest image, downloads backends on demand. |
+| Vulkan GPUs | `localai/localai:latest-gpu-vulkan` | Works across Intel, AMD, NVIDIA Vulkan drivers. |
+| NVIDIA CUDA 12 | `localai/localai:latest-gpu-nvidia-cuda-12` | Requires `--gpus all` and CUDA 12 runtime. |
+| NVIDIA CUDA 11 | `localai/localai:latest-gpu-nvidia-cuda-11` | Legacy CUDA stacks. |
+| AMD ROCm | `localai/localai:latest-gpu-hipblas` | Needs `/dev/kfd` and `/dev/dri` access. |
+| Intel oneAPI | `localai/localai:latest-gpu-intel` | Leverages Level Zero / oneAPI drivers. |
+
+For turnkey demos, LocalAI also provides "AIO" images (for example `localai/localai:latest-aio-cpu`) that ship with pre-downloaded models at the cost of larger image sizes.
+
+### Docker Compose Integration
+
+The stack includes dedicated `localai` and `ollama` services in `deploy/compose/docker-compose.yml`. They run alongside the core services by default:
+
+```yaml
+services:
+  localai:
+    image: ${LOCALAI_IMAGE:-localai/localai:latest}
+    ports:
+      - "${LOCALAI_HTTP_PORT:-8080}:8080"
+    environment:
+      MODELS_PATH: "/models"
+      LOCALAI_API_KEY: "${LOCALAI_API_KEY:-}"
+    volumes:
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ${OLLAMA_DATA_DIR:-${HOME}/.ollama}:/root/.ollama
+```
+
+### Usage Commands
+
+```bash
+# Pull the LocalAI image (optional but recommended)
+docker compose pull localai  # COMPOSE_FILE is set to deploy/compose/docker-compose.yml via .env
+
+# Start the LocalAI service on its own (Fluxibri up starts it automatically)
+docker compose up -d localai
+
+# Or bring up the full stack
+./fluxibri up --non-interactive --quick
+```
+
+> If your shell does not pick up `.env`, run commands with `COMPOSE_FILE=deploy/compose/docker-compose.yml docker compose ...`.
+
+The service listens on `${LOCALAI_HTTP_PORT}` (default `8080`) and mounts the shared model cache under `/models`. The orchestrator adapter discovers LocalAI via the backend registry (`deploy/config/backends.yaml`) once Phase 1 adapter work is complete.
+
+### Model Management
+
+LocalAI ships with the `local-ai` CLI inside the container. When `command:` arguments are provided in Compose, they are passed directly to the binary.
+
+- Install a model from the official gallery:
+  ```bash
+  docker compose run --rm localai local-ai run llama-3.2-1b-instruct:q4_k_m
+  ```
+- Install from Hugging Face:
+  ```bash
+  docker compose run --rm localai \
+    local-ai run huggingface://TheBloke/phi-2-GGUF/phi-2.Q4_K_M.gguf
+  ```
+- List available gallery models:
+  ```bash
+  docker compose run --rm localai local-ai models list
+  ```
+
+Model configurations (`*.yaml`) placed under the mounted `/models` directory allow you to predefine prompt templates, sampling parameters, and role mappings. See <https://localai.io/basics/configuration/> for the full schema.
+
+### Configuration Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LOCALAI_IMAGE` | `localai/localai:latest` | Container image used by the Compose profile. Override in `.env.local` for GPU variants. |
+| `LOCALAI_HTTP_PORT` | `8080` | Host port exposed for LocalAI's OpenAI-compatible API. |
+| `LOCALAI_API_KEY` | _(empty)_ | Optional API key. When set, LocalAI requires the `Authorization: Bearer` header. |
+| `LOCALAI_STARTUP_MODEL` | `phi-2` | Model identifier passed to the container entrypoint. Use gallery short names (e.g., `llama-3.2-1b-instruct:q4_k_m`). |
+| `LOCALAI_EXTRA_ARGS` | _(empty)_ | Additional CLI flags appended to the entrypoint (for example `--threads 8 --debug`). |
+
+These variables live in `.env` (defaults) and `.env.example`, with machine-specific overrides in `.env.local`.
+
 ## Quick Start
 
 ### 1. Enable LocalAI
