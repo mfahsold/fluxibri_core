@@ -1,0 +1,104 @@
+{{- if .Values.llmd.enabled }}
+---
+# Gateway API HTTPRoute for llm-d InferencePools
+# Routes inference requests from Fluxibri Orchestrator to appropriate tier
+# Uses path-based routing: /llmd/micro, /llmd/small, /llmd/big
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Values.llmd.httpRoute.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app.kubernetes.io/name: fluxibri-llmd-route
+    app.kubernetes.io/component: gateway-route
+spec:
+  parentRefs:
+    - name: {{ .Values.llmd.gateway.name }}
+      namespace: {{ .Values.llmd.gateway.namespace }}
+      sectionName: {{ .Values.llmd.gateway.listenerName }}
+  
+  # Micro Tier Route (simple queries, math, quick facts)
+  # Example: POST /llmd/micro/v1/chat/completions
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /llmd/micro
+      backendRefs:
+        - name: {{ .Values.llmd.microTier.name }}
+          port: {{ .Values.llmd.microTier.servicePort }}
+          weight: 100
+      
+      filters:
+        # Strip /llmd/micro prefix before forwarding to vLLM
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ .Values.llmd.httpRoute.urlRewritePrefix }}
+    
+    # Small Tier Route (reasoning, code generation, detailed explanations)
+    # Example: POST /llmd/small/v1/chat/completions
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /llmd/small
+      backendRefs:
+        - name: {{ .Values.llmd.smallTier.name }}
+          port: {{ .Values.llmd.smallTier.servicePort }}
+          weight: 100
+      
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ .Values.llmd.httpRoute.urlRewritePrefix }}
+    
+    # Big Tier Route (complex tasks, long-form content, multi-doc reasoning)
+    # Example: POST /llmd/big/v1/chat/completions
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /llmd/big
+      backendRefs:
+        - name: {{ .Values.llmd.bigTier.name }}
+          port: {{ .Values.llmd.bigTier.servicePort }}
+          weight: 100
+      
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ .Values.llmd.httpRoute.urlRewritePrefix }}
+
+---
+# Gateway resource (if not using infrastructure-provided gateway)
+{{- if .Values.llmd.gateway.create }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Values.llmd.gateway.name }}
+  namespace: {{ .Values.llmd.gateway.namespace }}
+  labels:
+    app.kubernetes.io/name: fluxibri-gateway
+    app.kubernetes.io/component: gateway
+spec:
+  gatewayClassName: {{ .Values.llmd.gateway.className }}
+  
+  listeners:
+    - name: {{ .Values.llmd.gateway.listenerName }}
+      protocol: HTTP
+      port: {{ .Values.llmd.gateway.port }}
+      
+      allowedRoutes:
+        namespaces:
+          from: {{ .Values.llmd.gateway.allowedNamespaces }}
+          {{- if eq .Values.llmd.gateway.allowedNamespaces "Selector" }}
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.global.namespace }}
+          {{- end }}
+{{- end }}
+{{- end }}
