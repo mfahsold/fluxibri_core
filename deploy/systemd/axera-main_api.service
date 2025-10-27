@@ -1,0 +1,15 @@
+[Unit]
+Description=Axera ax-llm main API (Fluxibri)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/codeai/fluxibri_core
+ExecStart=/usr/bin/env bash -c 'exec python3 /home/codeai/fluxibri_core/cmd/axera_inference.py --start-api'
+Restart=on-failure
+RestartSec=5s
+StandardOutput=append:/var/log/axera/main_api.log
+StandardError=append:/var/log/axera/main_api.log
+
+[Install]
+WantedBy=multi-user.target

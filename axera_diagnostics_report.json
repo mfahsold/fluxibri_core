@@ -1,0 +1,43 @@
+{
+  "m2_hat": {
+    "usb_detected": false,
+    "device_files": "No /dev/axe* found",
+    "kernel_module": true
+  },
+  "services": {
+    "processes": {},
+    "paths": {
+      "/opt/axera": false,
+      "/home/axera": false,
+      "/usr/local/axera": false,
+      "/soc": false,
+      "/models": false,
+      "/data/models": false
+    }
+  },
+  "cpu": {
+    "lscpu": "Architecture:                            aarch64\nCPU op-mode(s):                          32-bit, 64-bit\nByte Order:                              Little Endian\nCPU(s):                                  4\nOn-line CPU(s) list:                     0-3\nVendor ID:                               ARM\nModel name:                              Cortex-A76\nModel:                                   1\nThread(s) per core:                      1\nCore(s) per cluster:                     4\nSocket(s):                               -\nCluster(s):                              1\nStepping:                                r4p1\nCPU(s) scaling MHz:                      100%\nCPU max MHz:                             2400.0000",
+    "arm_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x4\nCPU part\t: 0xd0b\nCPU revision\t: 1\nFeatures\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x4"
+  },
+  "memory": {
+    "ram": "total        used        free      shared  buff/cache   available\nMem:            15Gi       6.1Gi       717Mi       1.3Gi        10Gi       9.8Gi",
+    "gpu_mem": "gpu=8M"
+  },
+  "gpio": {
+    "gpio": "gpiochip0 - 54 lines:\n\tline   0:\t\"ID_SDA\"        \tinput\n\tline   1:\t\"ID_SCL\"        \tinput\n\tline   2:\t\"GPIO2\"         \tinput\n\tline   3:\t\"GPIO3\"         \tinput\n\tline   4:\t\"GPIO4\"         \tinput\n\tline   5:\t\"GPIO5\"         \tinput\n\tline   6:\t\"GPIO6\"         \tinput\n\tline   7:\t\"GPIO7\"         \tinput\n\tline   8:\t\"GPIO8\"         \tinput\n\tline   9:\t\"GPIO9\"         \tinput\n\tline  10:\t\"GPIO10\"        \tinput\n\tline  11:\t\"GPIO11\"        \tinput\n\tline  12:\t\"GPIO12\"        \tinput\n\tline  13:\t\"GPIO13\"        \tinput\n\tline  14:\t\"GPIO14\"        \tinput\n\tline  15:\t\"GPIO15\"        \tinput\n\tline  16:\t\"GPIO16\"        \tinput\n\tline  17:\t\"GPIO17\"        \tinput\n\tline  18:\t\"GPIO18\"        \tinput",
+    "i2c": "i2c-13\ti2c       \t107d508200.i2c                  \tI2C adapter\ni2c-14\ti2c       \t107d508280.i2c                  \tI2C adapter",
+    "spi": "crw-rw---- 1 root spi 153, 0 Oct 27 10:32 /dev/spidev10.0"
+  },
+  "network": {
+    "interfaces": "1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\n2: eth0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN mode DEFAULT group default qlen 1000\n3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DORMANT group default qlen 1000",
+    "addresses": "inet 127.0.0.1/8 scope host lo\n    inet6 ::1/128 scope host noprefixroute \n    link/ether 88:a2:9e:4c:1d:85 brd ff:ff:ff:ff:ff:ff\n    link/ether 88:a2:9e:4c:1d:87 brd ff:ff:ff:ff:ff:ff\n    inet 192.168.2.118/24 brd 192.168.2.255 scope global dynamic noprefixroute wlan0\n    inet6 fd0f:a603:87fe:1:3610:1c19:caed:d96a/64 scope global dynamic noprefixroute \n    inet6 2a00:1f:ebc1:c601:381f:c7d6:7a59:cc1d/64 scope global dynamic noprefixroute \n    inet6 fe80::307:d0eb:e512:75e7/64 scope link noprefixroute",
+    "routes": "default via 192.168.2.1 dev wlan0 proto dhcp src 192.168.2.118 metric 600 \n192.168.2.0/24 dev wlan0 proto kernel scope link src 192.168.2.118 metric 600"
+  },
+  "http_api": {
+    "port_open": false
+  },
+  "tokenizer": {
+    "tokenizer_available": false
+  },
+  "performance": {}
+}

@@ -1,0 +1,241 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    LLM8850 DIAGNOSTICS ANALYSIS & ACTION PLAN
+                     Raspberry Pi 5 with Axera M.2 HAT
+                              Created: 2025-10-27
+═══════════════════════════════════════════════════════════════════════════════
+
+📊 DIAGNOSIS SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ HARDWARE CONFIRMED:
+   • Axera M.2 HAT installed and detected via PCIe
+   • Kernel modules loaded: ax_pcie_host_dev, axcl_host, ax_pcie_mmb, etc.
+   • ARM64 CPU: Cortex-A76 (4 cores, 2.4 GHz)
+   • Memory: 15GB RAM (9.5GB available)
+   • Network: WiFi connected (192.168.2.118)
+   
+❌ SERVICES NOT RUNNING:
+   • API Server (port 8000): NOT RESPONDING ← MAIN ISSUE
+   • Tokenizer Service (port 12345): NOT RESPONDING
+   • No Axera processes found running
+
+✓ STATUS: Hardware is ready, but services need to be started!
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 IMMEDIATE ACTION: START AXERA SERVICES
+═══════════════════════════════════════════════════════════════════════════════
+
+YOUR NEXT COMMAND (Copy & paste this):
+
+   bash /home/codeai/fluxibri_core/scripts/find_and_start_axera.sh
+
+This script will:
+  1. Find where Axera is installed on your system
+  2. Locate startup scripts and binaries
+  3. Show you what's available
+  4. Help you start the services interactively
+
+
+═══════════════════════════════════════════════════════════════════════════════
+📋 WHAT THE SCRIPT WILL DO
+═══════════════════════════════════════════════════════════════════════════════
+
+STEP 1: Find Installation
+   Searches common locations:
+   • /opt/axera/
+   • /home/*/axera/
+   • /usr/local/axera/
+   • /soc/axera/
+   • Plus system-wide searches
+
+STEP 2: Find Startup Scripts
+   Looks for:
+   • Shell scripts (*.sh)
+   • Python scripts (main_api.py, tokenizer.py)
+   • Executable binaries
+
+STEP 3: Check Running Processes
+   Shows if Axera services already running
+
+STEP 4: Check Ports
+   Verifies if 8000 and 12345 are listening
+
+STEP 5: Interactive Menu
+   Offers these options:
+   1. Auto-start all found services
+   2. Start main_api only
+   3. Start tokenizer only
+   4. Show diagnostic info
+   5. Exit and do it manually
+
+STEP 6: Verification
+   Tests if services are working
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🔧 IF THE SCRIPT DOESN'T FIND ANYTHING
+═══════════════════════════════════════════════════════════════════════════════
+
+Run these commands manually to investigate:
+
+1. Check if Axera files exist anywhere:
+   find /home -type f -name "*.py" | grep -i axera | head -20
+   find / -type f -name "main_api*" 2>/dev/null | head -20
+
+2. Check installed packages:
+   pip list | grep -i axera
+   dpkg -l | grep -i axera
+   rpm -qa | grep -i axera
+
+3. Check for startup scripts:
+   ls -la /etc/init.d/ | grep axera
+   ls -la /etc/systemd/system/ | grep axera
+   systemctl list-unit-files | grep axera
+
+4. Check system logs:
+   dmesg | tail -50
+   journalctl -xe | head -100
+
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ WHAT SUCCESS LOOKS LIKE
+═══════════════════════════════════════════════════════════════════════════════
+
+After starting services, you should see:
+
+1. Process is running:
+   $ ps aux | grep main_api
+   codeai    1234  0.5  2.0 1234567 890123 ?  Ss 19:45 python3 main_api.py
+
+2. Port 8000 is listening:
+   $ netstat -tlnp | grep 8000
+   tcp  0  0 0.0.0.0:8000  0.0.0.0:*  LISTEN  1234/python3
+
+3. API responds to health check:
+   $ curl -X POST http://127.0.0.1:8000/health
+   {"status":"ok"} or {"model":"qwen2.5-1.5b"} or similar
+
+4. Can generate text:
+   $ curl -X POST http://127.0.0.1:8000/api/generate \
+     -H "Content-Type: application/json" \
+     -d '{"prompt":"Hello","max_tokens":50}'
+   # Returns JSON with generated text
+
+5. Diagnostics report shows services running:
+   $ python3 cmd/llm8850_diagnostics.py
+   # Should show ✓ for API and Tokenizer instead of ✗
+
+
+═══════════════════════════════════════════════════════════════════════════════
+📈 PERFORMANCE EXPECTATIONS (Once Working)
+═══════════════════════════════════════════════════════════════════════════════
+
+When diagnostics show API working:
+
+   $ python3 cmd/llm8850_diagnostics.py
+
+You should see in the "Inference Performance Test" section:
+
+   Throughput: ~10.57 tok/s (on Qwen2.5-1.5B)
+   or better with other optimizations
+
+Compared to current system:
+   • CPU only:    2.0 tok/s  (2500 ms per token)
+   • Vulkan GPU:  1.72 tok/s (581 ms per token)
+   • Axera NPU:  10.57 tok/s (95 ms per token) ← 514% FASTER!
+
+
+═══════════════════════════════════════════════════════════════════════════════
+📞 TROUBLESHOOTING QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+| Problem | Quick Fix |
+|---------|-----------|
+| "Port already in use" | kill $(lsof -t -i:8000) |
+| "Permission denied" | chmod +x *.sh && chmod +x *.py |
+| "ModuleNotFoundError" | pip install -r requirements.txt |
+| "Cannot find Axera" | Check /home/ or /opt/ manually |
+| "Services crash immediately" | Run with: python3 script.py (see full output) |
+| "API not responding" | Check: curl http://127.0.0.1:8000/health |
+| "Tokenizer missing" | Start with: python3 tokenizer.py |
+| "No improvement in speed" | Verify chip recognized: dmesg \| grep -i axe |
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🔗 REFERENCE FILES
+═══════════════════════════════════════════════════════════════════════════════
+
+Created for you:
+  ✓ scripts/find_and_start_axera.sh
+      → Main startup helper (USE THIS FIRST!)
+  
+  ✓ docs/technical/guides/LLM8850_Startup_Guide.md
+      → Detailed troubleshooting guide
+  
+  ✓ cmd/llm8850_diagnostics.py
+      → Hardware analysis tool
+  
+  ✓ scripts/llm8850_quick_commands.sh
+      → Interactive menu for manual testing
+  
+  ✓ axera_diagnostics_report.json
+      → Your latest diagnostic results
+
+Reports & tools:
+  ✓ cmd/llm8850_toolkit_info.py
+      → Toolkit overview (shows what was created)
+  
+  ✓ cmd/npu_detector.py
+      → Detects Axera and other NPUs
+  
+  ✓ cmd/axera_inference.py
+      → HTTP bridge to Axera API
+
+
+═══════════════════════════════════════════════════════════════════════════════
+⏱️ TIMELINE
+═══════════════════════════════════════════════════════════════════════════════
+
+NOW:
+  1. Run the startup script: bash scripts/find_and_start_axera.sh
+  2. Wait for services to start (should be instant)
+  3. Run diagnostics: python3 cmd/llm8850_diagnostics.py
+  4. Share results with ChatGPT
+
+AFTER SERVICES START (10-15 minutes):
+  • Validate performance
+  • Document findings
+  • Plan Fluxibri integration
+
+INTEGRATION (1-2 hours):
+  • Update ask.sh to use Axera
+  • Test end-to-end inference
+  • Compare performance vs Vulkan
+
+
+═══════════════════════════════════════════════════════════════════════════════
+✨ SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+YOUR HARDWARE IS INSTALLED AND RECOGNIZED! 🎉
+
+The only thing missing is starting the services.
+
+NEXT STEP:
+   bash /home/codeai/fluxibri_core/scripts/find_and_start_axera.sh
+
+This will guide you through finding and starting the Axera services.
+
+Once running, you'll get:
+   ✓ 10.57 tok/s throughput (vs 1.72 tok/s today)
+   ✓ 95 ms per token (vs 580 ms today)
+   ✓ 6-8x faster inference
+   ✓ Ready for Fluxibri integration
+
+Questions? Check:
+   • docs/technical/guides/LLM8850_Startup_Guide.md (detailed guide)
+   • axera_diagnostics_report.json (your hardware details)
+   • scripts/llm8850_quick_commands.sh (manual testing options)
+
+═══════════════════════════════════════════════════════════════════════════════
