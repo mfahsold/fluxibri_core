@@ -117,6 +117,10 @@ ORCHESTRATOR_ADDR=orchestrator:9000
 # Energy telemetry (optional)
 ENERGY_TELEMETRY_ENABLED=true
 ENERGY_TELEMETRY_INTERVAL=5s
+ENERGY_ENDPOINT=http://inverter.local/api
+ENERGY_SOLAR_KEY=pv_w
+ENERGY_BATTERY_PERCENT_KEY=battery_soc
+ENERGY_PRICE_KEY=price_eur_kwh
 
 # LLM-D Orchestration (NEW in v0.0.1)
 ORCHESTRATOR_STRATEGY=adaptive    # adaptive, round_robin, or least_loaded
@@ -1070,4 +1074,3 @@ ERROR: [transport] Client received GoAway with error code ENHANCE_YOUR_CALM and 
 **Questions?** Check logs first, then open an issue on GitHub.
 
 **Ready to contribute?** See `CONTRIBUTING.md` and `.clinerules/go-code-quality-*.md`.
-

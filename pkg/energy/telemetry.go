@@ -8,6 +8,8 @@ package energy
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -183,11 +185,32 @@ func (t *Telemetry) pollSources() {
 	ctx, cancel := context.WithTimeout(t.pollCtx, t.updateInterval/2)
 	defer cancel()
 
+	currentStatus := t.GetLatestStatus()
+	updatedStatus := currentStatus
+	updated := false
+
 	for name, source := range sources {
 		signal, err := source.GetSignal(ctx)
 		if err != nil {
 			logging.Logger.Sugar().Debugw("energy source poll failed", "source", name, "error", err)
 			continue
+		}
+
+		switch signal.Source {
+		case "solar":
+			updatedStatus.SolarGeneration = signal.Value
+			updated = true
+		case "battery":
+			updatedStatus.BatteryPercent = signal.Value
+			if raw, ok := signal.Metadata["available_mwh"]; ok {
+				if val, err := strconv.ParseFloat(raw, 64); err == nil {
+					updatedStatus.BatteryAvailable = val
+				}
+			}
+			updated = true
+		case "price":
+			updatedStatus.ElectricityPrice = signal.Value
+			updated = true
 		}
 
 		for _, ch := range subscribers[name] {
@@ -199,6 +222,10 @@ func (t *Telemetry) pollSources() {
 				logging.Logger.Sugar().Debugw("subscriber buffer full", "source", name)
 			}
 		}
+	}
+
+	if updated {
+		t.UpdateStatus(updatedStatus)
 	}
 }
 
@@ -347,13 +374,57 @@ func InitGlobalTelemetry() error {
 
 	GlobalTelemetry = NewTelemetry(interval)
 
-	GlobalTelemetry.RegisterSource(NewSolarSource(nil))
-	GlobalTelemetry.RegisterSource(NewBatterySource(nil))
-	GlobalTelemetry.RegisterSource(NewPriceSource(nil))
+	cacheDur := viper.GetDuration("ENERGY_TELEMETRY_CACHE")
+	if cacheDur == 0 {
+		cacheDur = interval
+	}
+
+	cfg := metricsFetcherConfig{
+		Endpoint:         strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT")),
+		PriceURL:         strings.TrimSpace(viper.GetString("ENG_TARIFF_URL")),
+		AuthToken:        strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT_TOKEN")),
+		BasicUser:        strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT_USERNAME")),
+		BasicPass:        viper.GetString("ENERGY_ENDPOINT_PASSWORD"),
+		SolarKeys:        splitKeys(viper.GetString("ENERGY_SOLAR_KEY")),
+		BatteryKeys:      splitKeys(viper.GetString("ENERGY_BATTERY_PERCENT_KEY")),
+		BatteryAvailKeys: splitKeys(viper.GetString("ENERGY_BATTERY_AVAILABLE_KEY")),
+		PriceKeys:        splitKeys(viper.GetString("ENERGY_PRICE_KEY")),
+		ClientTimeout:    viper.GetDuration("ENERGY_TELEMETRY_HTTP_TIMEOUT"),
+		CacheDuration:    cacheDur,
+	}
+
+	fetcher, err := newMetricsFetcher(cfg)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("energy telemetry running in stub mode", "reason", err)
+		GlobalTelemetry.RegisterSource(NewSolarSource(nil))
+		GlobalTelemetry.RegisterSource(NewBatterySource(nil))
+		GlobalTelemetry.RegisterSource(NewPriceSource(nil))
+	} else {
+		fetcher.withUpdateHook(func(status EnergyStatus) {
+			GlobalTelemetry.UpdateStatus(status)
+		})
+		GlobalTelemetry.RegisterSource(NewSolarSource(fetcher.Solar))
+		GlobalTelemetry.RegisterSource(NewBatterySource(fetcher.Battery))
+		GlobalTelemetry.RegisterSource(NewPriceSource(fetcher.Price))
+	}
 
 	if err := GlobalTelemetry.Start(); err != nil {
 		return fmt.Errorf("failed to start energy telemetry: %w", err)
 	}
 
 	return nil
+}
+
+func splitKeys(val string) []string {
+	if val == "" {
+		return nil
+	}
+	parts := strings.Split(val, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }

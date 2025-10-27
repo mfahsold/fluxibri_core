@@ -27,6 +27,10 @@ updated: 2025-10-28
 - Wired into `cmd/api_server/main.go`
 - Energy telemetry initialization on startup when `ENERGY_TELEMETRY_ENABLED=true`
 - Both endpoints available and tested
+- Hybrid inverter polling hooks into `ENERGY_ENDPOINT` with optional bearer/basic
+  authentication. JSON keys are configurable via `ENERGY_*_KEY` variables so
+  Home Assistant, Fronius, SMA, or custom bridges can be mapped without code
+  changes.
 
 **Tests:** 9 unit tests, all passing (0.56s)
 
@@ -117,6 +121,10 @@ Add to `.env` to enable energy telemetry:
 ```bash
 ENERGY_TELEMETRY_ENABLED=true
 ENERGY_TELEMETRY_INTERVAL=5s  # Update frequency
+ENERGY_ENDPOINT=http://inverter.local/api
+ENERGY_SOLAR_KEY=pv_w
+ENERGY_BATTERY_PERCENT_KEY=battery_soc
+ENERGY_PRICE_KEY=price_eur_kwh
 ```
 
 ---

@@ -10,6 +10,12 @@ updated: 2025-10-28
 
 ### Added
 
+- **Energy Telemetry Integration (2025-10-28)**: Hybrid inverter polling and SSE updates wired into the API server
+  - Introduced configurable metrics fetcher that polls `ENERGY_ENDPOINT` (Home Assistant, Fronius, SMA, etc.) and optional tariff URLs.
+  - Added bearer/basic auth support and JSON path mapping via `ENERGY_*_KEY` variables so different inverter schemas map without code changes.
+  - Telemetry now refreshes `/api/v1/energy/{status,stream}` even without incoming chat requests and surfaces live PV/battery/price data.
+  - New environment flags (`ENERGY_TELEMETRY_*`) documented in Environment and Quickstart guides; `.env.example` updated for easy setup.
+
 - **llm-d Integration - Phase 3: Implementation (2025-10-27)**: Helm template fix and client library
   - ✅ **Task 6/10 Complete**: Orchestrator Helm Template Fix (1 hour, commit 637609f)
     - Fixed llm-d env vars in `deploy/helm/fluxibri/templates/orchestrator.yaml`

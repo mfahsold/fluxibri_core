@@ -35,9 +35,16 @@ The energy manager reads the inverter's metrics to decide when to run heavy jobs
 
 ```bash
 ENERGY_ENDPOINT=http://inverter.local/api
+ENERGY_SOLAR_KEY=pv_w
+ENERGY_BATTERY_PERCENT_KEY=battery_soc
+ENERGY_PRICE_KEY=price_eur_kwh
 ```
 
 Add your battery state of charge and PV power fields to the energy manager's JSON mapping. See [Energy Manager](../concepts/EnergyManager.md) for the relevant environment variables.
+
+Tip: if your inverter uses different JSON field names, adjust `ENERGY_SOLAR_KEY`,
+`ENERGY_BATTERY_PERCENT_KEY`, or `ENERGY_PRICE_KEY` so Fluxibri can map the
+values without custom code.
 
 ## Safety reminder
 

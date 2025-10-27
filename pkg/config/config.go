@@ -585,9 +585,22 @@ func Load() {
 	viper.SetDefault("VLLM_TENSOR_PARALLEL", 1)
 	viper.SetDefault("PROMPT_PREPROCESSOR", "1")
 
+	// Energy telemetry defaults
+	viper.SetDefault("ENERGY_TELEMETRY_ENABLED", false)
+	viper.SetDefault("ENERGY_TELEMETRY_INTERVAL", "5s")
+	viper.SetDefault("ENERGY_TELEMETRY_CACHE", "5s")
+	viper.SetDefault("ENERGY_TELEMETRY_HTTP_TIMEOUT", "3s")
+
 	// Energy scheduler defaults
 	viper.SetDefault("ENERGY_MODE", "eco")
 	viper.SetDefault("ENERGY_ENDPOINT", "http://homeassistant.local:8123/api")
+	viper.SetDefault("ENERGY_ENDPOINT_TOKEN", "")
+	viper.SetDefault("ENERGY_ENDPOINT_USERNAME", "")
+	viper.SetDefault("ENERGY_ENDPOINT_PASSWORD", "")
+	viper.SetDefault("ENERGY_SOLAR_KEY", "pv_w")
+	viper.SetDefault("ENERGY_BATTERY_PERCENT_KEY", "battery_soc")
+	viper.SetDefault("ENERGY_BATTERY_AVAILABLE_KEY", "battery_available_mwh")
+	viper.SetDefault("ENERGY_PRICE_KEY", "price_eur_kwh")
 	viper.SetDefault("ENG_ECO_THRESH", 20)
 	viper.SetDefault("ENG_PERF_THRESH", 70)
 	viper.SetDefault("ENG_ECO_PV", 30)

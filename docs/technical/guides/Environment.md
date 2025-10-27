@@ -815,6 +815,17 @@ A nimble worker dances through queued prompts—see [Worker_Batcher.md](Worker_B
 | `ENG_ECO_PRICE`            | Price threshold (cents) for eco mode                                                                                                        |
 | `ENG_PERF_PRICE`           | Price threshold (cents) for performance                                                                                                     |
 | `ENERGY_ENDPOINT`          | Endpoint for retrieving energy data                                                                                                         |
+| `ENERGY_ENDPOINT_TOKEN`    | Optional bearer token when the inverter/Home Assistant API requires authentication                                                         |
+| `ENERGY_ENDPOINT_USERNAME` | Username for basic authentication (optional)                                                                                                |
+| `ENERGY_ENDPOINT_PASSWORD` | Password for basic authentication (optional)                                                                                                |
+| `ENERGY_TELEMETRY_ENABLED` | Enable hybrid inverter telemetry polling and SSE streaming (`0`/`1`, default `0`)                                                          |
+| `ENERGY_TELEMETRY_INTERVAL`| Polling interval for telemetry updates (e.g. `5s`)                                                                                           |
+| `ENERGY_TELEMETRY_CACHE`   | Cache duration shared between solar/battery/price requests so multiple subscribers reuse a single poll                                      |
+| `ENERGY_TELEMETRY_HTTP_TIMEOUT` | HTTP timeout when calling the inverter or tariff endpoints                                                                               |
+| `ENERGY_SOLAR_KEY`         | JSON key (or dotted path) containing the current PV output in watts (default `pv_w`)                                                        |
+| `ENERGY_BATTERY_PERCENT_KEY` | JSON key/path for the battery state of charge in percent (default `battery_soc`)                                                        |
+| `ENERGY_BATTERY_AVAILABLE_KEY` | JSON key/path for the remaining battery energy; values in kWh are converted to MWh automatically                                        |
+| `ENERGY_PRICE_KEY`         | JSON key/path providing the electricity price in €/kWh (falls back to cents fields when present)                                           |
 | `ENERGY_MODE`              | Override the current mode (`eco` or `performance`)                                                                                          |
 | `ENERGY_MONITOR_HEAVY`     | Global toggle for enabling per-operation energy sampling in heavy code paths (`auto`/`1` enables, default off)                              |
 | `POWER_BUDGET`             | Default global power budget forwarded to Honey Badger (watts-like units, `0` keeps the previous budget)                                     |
@@ -828,6 +839,12 @@ specified by `ENG_TARIFF_CACHE_MIN`.
 `ENG_PV_FORECAST_URL` should return JSON with a `pv_w` array or
 `hourly.shortwave_radiation` values. The energy manager picks the highest
 forecasted wattage within the next 24&nbsp;hours.
+
+For inverters that expose different field names, point `ENERGY_SOLAR_KEY`,
+`ENERGY_BATTERY_PERCENT_KEY`, and friends to the appropriate JSON paths. Dot
+notation is supported, so a Home Assistant payload containing
+`{"battery": {"state": {"soc": 55}}}` can be mapped via
+`ENERGY_BATTERY_PERCENT_KEY=battery.state.soc`.
 
 Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` so the energy manager can
 | `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
