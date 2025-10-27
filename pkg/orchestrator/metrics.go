@@ -125,6 +125,55 @@ var (
 		"Worker tier cascade attempts",
 		[]string{"from_tier", "to_tier"},
 	)
+
+	// llmdStreamLatency tracks end-to-end llm-d streaming latency
+	//
+	// Labels:
+	//   - tier: micro, small, big
+	//
+	// Use case: Performance monitoring, SLO validation
+	llmdStreamLatency = metrics.RegisterHistogram(
+		"orchestrator", "llmd_stream_latency_seconds",
+		"llm-d streaming latency by tier",
+		[]string{metrics.LabelTier},
+	)
+
+	// llmdStreamTokens tracks total tokens streamed from llm-d
+	//
+	// Labels:
+	//   - tier: micro, small, big
+	//
+	// Use case: Cost analysis, throughput monitoring
+	llmdStreamTokens = metrics.RegisterCounter(
+		"orchestrator", "llmd_stream_tokens_total",
+		"Total tokens streamed from llm-d by tier",
+		[]string{metrics.LabelTier},
+	)
+
+	// llmdStreamErrors tracks HTTP errors from llm-d Gateway
+	//
+	// Labels:
+	//   - tier: micro, small, big
+	//   - status_code: HTTP status code (429, 503, 502, etc.)
+	//
+	// Use case: Error rate monitoring, cascade trigger analysis
+	llmdStreamErrors = metrics.RegisterCounter(
+		"orchestrator", "llmd_stream_errors_total",
+		"llm-d streaming errors by tier and status code",
+		[]string{metrics.LabelTier, "status_code"},
+	)
+
+	// llmdTierUsage tracks llm-d tier selection frequency
+	//
+	// Labels:
+	//   - tier: micro, small, big
+	//
+	// Use case: Load distribution analysis, resource planning
+	llmdTierUsage = metrics.RegisterCounter(
+		"orchestrator", "llmd_tier_usage_total",
+		"llm-d tier selection frequency",
+		[]string{metrics.LabelTier},
+	)
 )
 
 // InstrumentRequest wraps a request handler with Prometheus metrics.

@@ -411,3 +411,117 @@ func GetErrorType(err error) ErrorType {
 
 	return ErrorTypeUnknown
 }
+
+// MapLLMDError maps llm-d HTTP errors to orchestrator-specific errors.
+//
+// This function translates HTTP status codes from llm-d Gateway into
+// Fluxibri orchestrator errors with appropriate retry/fallback semantics.
+//
+// # Error Mapping
+//
+// Retryable errors (should retry or cascade to next tier):
+//   - 429 Too Many Requests → "rate limited (tier overloaded, try fallback)"
+//   - 503 Service Unavailable → "service unavailable (InferencePool down)"
+//   - 502 Bad Gateway → "gateway error (vLLM pod crash?)"
+//
+// Fatal errors (should not retry):
+//   - 404 Not Found → "model not found (check tier config)"
+//   - 400 Bad Request → "invalid request (check prompt/parameters)"
+//   - 401 Unauthorized → "unauthorized (check API key)"
+//   - 403 Forbidden → "forbidden (insufficient permissions)"
+//
+// Unknown errors:
+//   - Other HTTP status codes → "llm-d HTTP {status}: {error}"
+//   - Non-HTTP errors → wrapped as-is
+//
+// # Usage with Cascade Fallback
+//
+// The shouldFallback() function in llmd_stream.go uses these errors
+// to determine if tier escalation should occur:
+//
+//	err := s.generateStreamLLMD(ctx, tier, req, stream)
+//	if shouldFallback(err) && tier != TierBig {
+//	    logging.Logger.Sugar().Warnw("Tier overloaded, cascading up",
+//	        "tier", tier.String(),
+//	        "next_tier", tier.NextUp().String(),
+//	    )
+//	    err = s.generateStreamLLMD(ctx, tier.NextUp(), req, stream)
+//	}
+//
+// # Error Unwrapping
+//
+// All errors are wrapped with context information using fmt.Errorf("%w")
+// to preserve error chains for errors.Is() and errors.As() checks.
+//
+// Parameters:
+//   - err: Error from llm-d Gateway (HTTP or stream error)
+//
+// Returns:
+//   - error: Mapped error with descriptive message and wrapped original error
+//
+// Example:
+//
+//	err := llmdClient.CompletionsStream(ctx, endpoint, req)
+//	if err != nil {
+//	    mappedErr := MapLLMDError(err)
+//	    // mappedErr contains user-friendly message + original error chain
+//	    return mappedErr
+//	}
+func MapLLMDError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	// Check if this is an HTTP error with status code
+	// We check for the HTTPError() (int, string) interface method
+	if errWithStatus, ok := err.(interface{ HTTPError() (int, string) }); ok {
+		// Extract status code and message
+		statusCode, _ := errWithStatus.HTTPError()
+
+		// Map status codes to descriptive errors
+		switch statusCode {
+		case 429:
+			// Rate limited - tier overloaded, should trigger cascade fallback
+			return fmt.Errorf("rate limited (tier overloaded, try fallback): %w", err)
+
+		case 503:
+			// Service unavailable - InferencePool down, should retry or cascade
+			return fmt.Errorf("service unavailable (InferencePool down): %w", err)
+
+		case 502:
+			// Bad gateway - vLLM/backend pod crash, should retry or cascade
+			return fmt.Errorf("gateway error (vLLM pod crash?): %w", err)
+
+		case 404:
+			// Not found - model missing, fatal configuration error
+			return fmt.Errorf("model not found (check tier config): %w", err)
+
+		case 400:
+			// Bad request - invalid prompt/parameters, fatal user error
+			return fmt.Errorf("invalid request (check prompt/parameters): %w", err)
+
+		case 401:
+			// Unauthorized - API key missing/invalid, fatal auth error
+			return fmt.Errorf("unauthorized (check API key): %w", err)
+
+		case 403:
+			// Forbidden - insufficient permissions, fatal auth error
+			return fmt.Errorf("forbidden (insufficient permissions): %w", err)
+
+		case 500:
+			// Internal server error - backend crash, should retry
+			return fmt.Errorf("internal server error (backend crash): %w", err)
+
+		case 504:
+			// Gateway timeout - backend overloaded, should retry or cascade
+			return fmt.Errorf("gateway timeout (backend overloaded): %w", err)
+
+		default:
+			// Unknown HTTP status - wrap with status code for debugging
+			return fmt.Errorf("llm-d HTTP %d: %w", statusCode, err)
+		}
+	}
+
+	// If not an HTTP error, wrap and return as-is
+	return fmt.Errorf("llm-d error: %w", err)
+}
