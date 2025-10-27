@@ -20,7 +20,7 @@ import (
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
-	fluxitestutil "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	testutils "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -47,19 +47,19 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	}
 	redisC, err := testcontainers.GenericContainer(ctx, req)
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "redis container")
+		testutils.AssertNoError(t, err, "redis container")
 	}
 	host, err := redisC.Host(ctx)
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "redis host")
+		testutils.AssertNoError(t, err, "redis host")
 	}
 	port, err := redisC.MappedPort(ctx, "6379/tcp")
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "redis port")
+		testutils.AssertNoError(t, err, "redis port")
 	}
 	addr = net.JoinHostPort(host, port.Port())
 	if err := waitForPort(addr, 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "redis not ready")
+		testutils.AssertNoError(t, err, "redis not ready")
 	}
 	testutils.SetupRedisEnvWithAddr(t, addr)
 	origTimeout := os.Getenv("JOB_TIMEOUT_SEC")
@@ -68,7 +68,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "retriever listen")
+		testutils.AssertNoError(t, err, "retriever listen")
 	}
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, stubRetriever{})
@@ -81,16 +81,16 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "listen")
+		testutils.AssertNoError(t, err, "listen")
 	}
 	gSrv := grpc.NewServer()
 	nrSvc, err := noderegistry.NewService()
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "node registry service")
+		testutils.AssertNoError(t, err, "node registry service")
 	}
 	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
-		fluxitestutil.AssertNoError(t, err, "NewServer")
+		testutils.AssertNoError(t, err, "NewServer")
 	}
 	pb.RegisterLLMServiceServer(gSrv, srv)
 	pb.RegisterNodeRegistryServer(gSrv, nrSvc)
@@ -147,22 +147,22 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
+		testutils.AssertNoError(t, err, "orchestrator not ready")
 	}
 	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register worker")
+		testutils.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
-		fluxitestutil.AssertNoError(t, err, "worker not registered")
+		testutils.AssertNoError(t, err, "worker not registered")
 	}
 	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "queue group not ready")
+		testutils.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
 
 	logger.SectionStart("Execute Test Request")
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	fluxitestutil.AssertNoError(t, err, "dial orchestrator")
+	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	done := make(chan error, 1)
@@ -174,12 +174,12 @@ func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
 	ctxGen, cancelGen := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelGen()
 	resp, err := client.Generate(ctxGen, NewQueryBuilder().WithPrompt("hi").Build())
-	fluxitestutil.AssertNoError(t, err, "generate request")
+	testutils.AssertNoError(t, err, "generate request")
 
 	if err := <-done; err != nil {
-		fluxitestutil.AssertNoError(t, err, "complete job")
+		testutils.AssertNoError(t, err, "complete job")
 	}
-	fluxitestutil.AssertEqual(t, "pong", resp.GetOutputText(), "response output text")
+	testutils.AssertEqual(t, "pong", resp.GetOutputText(), "response output text")
 	logger.Success("Micro orchestrator test completed successfully")
 	logger.SectionEnd("Execute Test Request")
 }
@@ -206,22 +206,22 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
+		testutils.AssertNoError(t, err, "orchestrator not ready")
 	}
 	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register worker")
+		testutils.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
-		fluxitestutil.AssertNoError(t, err, "worker not registered")
+		testutils.AssertNoError(t, err, "worker not registered")
 	}
 	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "queue group not ready")
+		testutils.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
 
 	logger.SectionStart("Execute Streaming Test")
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	fluxitestutil.AssertNoError(t, err, "dial orchestrator")
+	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	errCh := make(chan error, 1)
@@ -241,13 +241,13 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 
 	client := pb.NewLLMServiceClient(conn)
 	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
-	fluxitestutil.AssertNoError(t, err, "generate stream")
+	testutils.AssertNoError(t, err, "generate stream")
 
 	var tokens []string
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
-			fluxitestutil.AssertNoError(t, err, "recv stream")
+			testutils.AssertNoError(t, err, "recv stream")
 		}
 		tokens = append(tokens, resp.GetOutputText())
 		if resp.GetEos() {
@@ -255,10 +255,10 @@ func TestSmokeGenerateStreamIncremental(t *testing.T) {
 		}
 	}
 	if err := <-errCh; err != nil {
-		fluxitestutil.AssertNoError(t, err, "complete job")
+		testutils.AssertNoError(t, err, "complete job")
 	}
 	want := []string{"p", "o", "n", "g", ""}
-	fluxitestutil.AssertTrue(t, reflect.DeepEqual(tokens, want), "unexpected tokens %q", tokens)
+	testutils.AssertTrue(t, reflect.DeepEqual(tokens, want), "unexpected tokens %q", tokens)
 	logger.Success("Incremental streaming test completed successfully")
 	logger.SectionEnd("Execute Streaming Test")
 }
@@ -285,22 +285,22 @@ func TestSmokeGenerateStream(t *testing.T) {
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
+		testutils.AssertNoError(t, err, "orchestrator not ready")
 	}
 	if err := ensureTestWorker(addr, redisAddr, "worker_micro", config.JobQueueMicro()); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register worker")
+		testutils.AssertNoError(t, err, "register worker")
 	}
 	if err := waitForWorkers(addr, "worker_micro"); err != nil {
-		fluxitestutil.AssertNoError(t, err, "worker not registered")
+		testutils.AssertNoError(t, err, "worker not registered")
 	}
 	if err := waitForQueueGroup(redisAddr, config.JobQueueMicro(), "wrk-micro", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "queue group not ready")
+		testutils.AssertNoError(t, err, "queue group not ready")
 	}
 	logger.SectionEnd("Wait for Services")
 
 	logger.SectionStart("Execute Streaming Test")
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	fluxitestutil.AssertNoError(t, err, "dial orchestrator")
+	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	errCh := make(chan error, 1)
@@ -320,13 +320,13 @@ func TestSmokeGenerateStream(t *testing.T) {
 
 	client := pb.NewLLMServiceClient(conn)
 	stream, err := client.GenerateStream(context.Background(), NewQueryBuilder().WithPrompt("hi").Build())
-	fluxitestutil.AssertNoError(t, err, "generate stream")
+	testutils.AssertNoError(t, err, "generate stream")
 
 	var tokens []string
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
-			fluxitestutil.AssertNoError(t, err, "recv stream")
+			testutils.AssertNoError(t, err, "recv stream")
 		}
 		tokens = append(tokens, resp.GetOutputText())
 		if resp.GetEos() {
@@ -334,10 +334,10 @@ func TestSmokeGenerateStream(t *testing.T) {
 		}
 	}
 	if err := <-errCh; err != nil {
-		fluxitestutil.AssertNoError(t, err, "complete job")
+		testutils.AssertNoError(t, err, "complete job")
 	}
 	want := []string{"p", "o", "n", "g", ""}
-	fluxitestutil.AssertTrue(t, reflect.DeepEqual(tokens, want), "unexpected tokens %q", tokens)
+	testutils.AssertTrue(t, reflect.DeepEqual(tokens, want), "unexpected tokens %q", tokens)
 	logger.Success("Streaming test completed successfully")
 	logger.SectionEnd("Execute Streaming Test")
 }
@@ -364,29 +364,29 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
+		testutils.AssertNoError(t, err, "orchestrator not ready")
 	}
 	queue := config.JobQueueSmall()
 	if err := ensureTestWorker(addr, redisAddr, "w1", queue); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register w1")
+		testutils.AssertNoError(t, err, "register w1")
 	}
 	if err := ensureTestWorker(addr, redisAddr, "w2", queue); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register w2")
+		testutils.AssertNoError(t, err, "register w2")
 	}
 	if err := waitForWorkers(addr, "w1", "w2"); err != nil {
-		fluxitestutil.AssertNoError(t, err, "workers not registered")
+		testutils.AssertNoError(t, err, "workers not registered")
 	}
 	if err := waitForQueueGroup(redisAddr, queue, "wrk-w1", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "group w1 not ready")
+		testutils.AssertNoError(t, err, "group w1 not ready")
 	}
 	if err := waitForQueueGroup(redisAddr, queue, "wrk-w2", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "group w2 not ready")
+		testutils.AssertNoError(t, err, "group w2 not ready")
 	}
 	logger.SectionEnd("Wait for Services")
 
 	logger.SectionStart("Execute Round Robin Test")
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	fluxitestutil.AssertNoError(t, err, "dial orchestrator")
+	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	client := pb.NewLLMServiceClient(conn)
@@ -400,10 +400,10 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel1()
 	resp1, err := client.Generate(ctx1, NewQueryBuilder().WithPrompt("hi").Build())
-	fluxitestutil.AssertNoError(t, err, "generate 1")
+	testutils.AssertNoError(t, err, "generate 1")
 
 	if err := <-done1; err != nil {
-		fluxitestutil.AssertNoError(t, err, "complete job 1")
+		testutils.AssertNoError(t, err, "complete job 1")
 	}
 	done2 := make(chan error, 1)
 	go func() {
@@ -412,16 +412,16 @@ func TestSmokeRoundRobinByJobs(t *testing.T) {
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel2()
 	resp2, err := client.Generate(ctx2, NewQueryBuilder().WithPrompt("hi").Build())
-	fluxitestutil.AssertNoError(t, err, "generate 2")
+	testutils.AssertNoError(t, err, "generate 2")
 
 	if err := <-done2; err != nil {
-		fluxitestutil.AssertNoError(t, err, "complete job 2")
+		testutils.AssertNoError(t, err, "complete job 2")
 	}
 	afterW1 := testutil.ToFloat64(metrics.JobsScheduled.WithLabelValues("w1"))
 	afterW2 := testutil.ToFloat64(metrics.JobsScheduled.WithLabelValues("w2"))
 	deltaTotal := (afterW1 - beforeW1) + (afterW2 - beforeW2)
-	fluxitestutil.AssertTrue(t, deltaTotal >= 2, "expected two jobs to be scheduled, total delta=%f", deltaTotal)
-	fluxitestutil.AssertTrue(t, resp1.GetOutputText() != resp2.GetOutputText(), "expected different job outputs, got %s and %s", resp1.GetOutputText(), resp2.GetOutputText())
+	testutils.AssertTrue(t, deltaTotal >= 2, "expected two jobs to be scheduled, total delta=%f", deltaTotal)
+	testutils.AssertTrue(t, resp1.GetOutputText() != resp2.GetOutputText(), "expected different job outputs, got %s and %s", resp1.GetOutputText(), resp2.GetOutputText())
 	logger.Success("Round robin test completed successfully")
 	logger.SectionEnd("Execute Round Robin Test")
 }
@@ -448,29 +448,29 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 
 	logger.SectionStart("Wait for Services")
 	if err := waitForPort(addr, 5*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "orchestrator not ready")
+		testutils.AssertNoError(t, err, "orchestrator not ready")
 	}
 	queue := config.JobQueueSmall()
 	if err := ensureTestWorker(addr, redisAddr, "w1", queue); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register w1")
+		testutils.AssertNoError(t, err, "register w1")
 	}
 	if err := ensureTestWorker(addr, redisAddr, "w2", queue); err != nil {
-		fluxitestutil.AssertNoError(t, err, "register w2")
+		testutils.AssertNoError(t, err, "register w2")
 	}
 	if err := waitForWorkers(addr, "w1", "w2"); err != nil {
-		fluxitestutil.AssertNoError(t, err, "workers not registered")
+		testutils.AssertNoError(t, err, "workers not registered")
 	}
 	if err := waitForQueueGroup(redisAddr, queue, "wrk-w1", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "group w1 not ready")
+		testutils.AssertNoError(t, err, "group w1 not ready")
 	}
 	if err := waitForQueueGroup(redisAddr, queue, "wrk-w2", 10*time.Second); err != nil {
-		fluxitestutil.AssertNoError(t, err, "group w2 not ready")
+		testutils.AssertNoError(t, err, "group w2 not ready")
 	}
 	logger.SectionEnd("Wait for Services")
 
 	logger.SectionStart("Execute Streaming Round Robin Test")
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	fluxitestutil.AssertNoError(t, err, "dial orchestrator")
+	testutils.AssertNoError(t, err, "dial orchestrator")
 	defer conn.Close()
 
 	client := pb.NewLLMServiceClient(conn)
@@ -501,12 +501,12 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 		ctxStream, cancelStream := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancelStream()
 		stream, err := client.GenerateStream(ctxStream, NewQueryBuilder().WithPrompt("hi").Build())
-		fluxitestutil.AssertNoError(t, err, "generate stream")
+		testutils.AssertNoError(t, err, "generate stream")
 		var out string
 		for {
 			resp, err := stream.Recv()
 			if err != nil {
-				fluxitestutil.AssertNoError(t, err, "recv stream")
+				testutils.AssertNoError(t, err, "recv stream")
 			}
 			out += resp.GetOutputText()
 			if resp.GetEos() {
@@ -514,7 +514,7 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 			}
 		}
 		if err := <-errCh; err != nil {
-			fluxitestutil.AssertNoError(t, err, "complete stream")
+			testutils.AssertNoError(t, err, "complete stream")
 		}
 		return out
 	}
@@ -524,8 +524,8 @@ func TestSmokeRoundRobinByJobsStream(t *testing.T) {
 	afterW1 := testutil.ToFloat64(metrics.JobsScheduled.WithLabelValues("w1"))
 	afterW2 := testutil.ToFloat64(metrics.JobsScheduled.WithLabelValues("w2"))
 	deltaTotal := (afterW1 - beforeW1) + (afterW2 - beforeW2)
-	fluxitestutil.AssertTrue(t, deltaTotal >= 2, "expected two stream jobs to be scheduled, total delta=%f", deltaTotal)
-	fluxitestutil.AssertTrue(t, first != second, "expected different streams, got %s and %s", first, second)
+	testutils.AssertTrue(t, deltaTotal >= 2, "expected two stream jobs to be scheduled, total delta=%f", deltaTotal)
+	testutils.AssertTrue(t, first != second, "expected different streams, got %s and %s", first, second)
 	logger.Success("Streaming round robin test completed successfully")
 	logger.SectionEnd("Execute Streaming Round Robin Test")
 }
