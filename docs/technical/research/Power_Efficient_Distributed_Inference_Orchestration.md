@@ -14,6 +14,16 @@ This document synthesizes research findings on **power-aware orchestration algor
 
 ---
 
+## Snapshot (2025-10-28)
+
+- **Operating Modes**: Eco (≤30 W, 3-5 s latency), Balanced (≈100 W, 1-2 s), Performance (≈200 W, sub-second)
+- **Core Algorithms**: HALP placement, DVFS governor, cascade routing, PD disaggregation, energy budgeting
+- **Expected Impact**: 50-70 % power reduction with 10-15 % latency trade-off when cascade routing + DVFS enabled
+- **Week 0 Deliverables**: Research synthesis completed, orchestration tasks aligned with streaming roadmap (see `docs/technical/tasks/PHASE3_LLMD_STREAMING_NEXT_STEPS.md`)
+- **Next Actions**: Prototype HALP calculator, wire DVFS hooks into ProgressTracker, add Prometheus energy deltas, validate with ARM64 cold-start scenarios
+
+---
+
 ## 1. Core Algorithms & Techniques
 
 ### 1.1 Power-Aware Workload Placement

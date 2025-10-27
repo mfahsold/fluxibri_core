@@ -28,6 +28,37 @@ updated: 2025-10-28
 
 ---
 
+## Comprehensive Progress Snapshot (2025-10-28)
+
+### Immediate Wins
+- ✅ Fixed `pkg/llmd` import error (`go mod tidy`) so orchestrator builds cleanly
+- ✅ All new focus tests green: `TestMapLLMDError`, `TestShouldFallback`, `TestDetermineLLMDTier`
+- ✅ Research + planning artifacts published (`Power_Efficient_Distributed_Inference_Orchestration.md`, this task doc)
+
+### Research Highlights
+- gRPC performance guide → connection pooling, HTTP/2 flow control, streaming efficiency heuristics
+- SGLang structured output paper → SSE handshake validation pattern
+- PowerInfer SOSP 2024 → energy-aware tier selection (eco / balanced / performance)
+
+### Implementation Roadmap (5 days, 15.5h)
+1. **Day 1** (complete) – unblock builds/tests
+2. **Day 2** – ProgressTracker timeout enforcement; pooled connections with keepalive
+3. **Day 3** – Prometheus streaming metrics (duration, throughput, cascade, EOS, retries, slow-consumer)
+4. **Day 4** – Backpressure controls (128 chunk buffer) + slow client detection
+5. **Day 5** – Integration tests across micro→small→big cascade tiers
+
+### Success Criteria
+- P95 latency under 15s (warm), ARM64 cold start guardrail 69s via event-based timeouts
+- ≥80 % connection reuse; no orchestrator-side OOM with slow consumers
+- Observability: six streaming metrics and structured logs for EOS / fallback tracing
+
+### Recommended Next Steps
+1. Ship Day 2 performance hardening tasks (timeouts, pooling)
+2. Follow with metrics/backpressure to stabilize throughput
+3. Close loop with integration tests + legacy test triage (skip or patch)
+
+---
+
 ## 1. Critical Path Items (Blockers)
 
 ### 1.1 Fix pkg/llmd Module Import Error ⚠️ BLOCKER
