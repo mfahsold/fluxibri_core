@@ -143,6 +143,8 @@ docs/.index_manifest.json
 
 # 3.6 Build artifacts (local builds, not Docker)
 build/
+!scripts/build/
+!scripts/build/**
 third_party/*/build/
 !third_party/llama.cpp/build/  # Keep llama.cpp build for Docker builds
 devstack-test-*/

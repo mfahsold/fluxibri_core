@@ -27,7 +27,7 @@ This document is the **authoritative reference** for Fluxibri's current architec
 
 **Related Documents:**
 - [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) - Gap analysis (planned vs. actual)
-- [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0
+- [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0
 - [`README.md`](README.md) - Quick start and overview
 - [`INDEX.md`](INDEX.md) - Documentation navigation
 
@@ -1943,7 +1943,7 @@ autoscaling:
   targetCPUUtilizationPercentage: 80
 ```
 
-**See:** `IMPLEMENTATION_ROADMAP.md` (v0.2.0 features)
+**See:** `docs/archive/implementations/IMPLEMENTATION_ROADMAP.md` (v0.2.0 features)
 
 ---
 
@@ -2050,7 +2050,7 @@ github.com/google/uuid               # UUID generation
 - ❌ Fine-grained RBAC
 - ❌ JWT authentication
 
-**See:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) for timeline
+**See:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for timeline
 
 ---
 
@@ -2060,7 +2060,7 @@ github.com/google/uuid               # UUID generation
 
 - [`README.md`](README.md) - Quick start and overview
 - [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) - Gap analysis (planned vs. actual)
-- [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0 production
+- [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0 production
 - [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md) - Prioritized task list
 - [`INDEX.md`](INDEX.md) - Documentation navigation
 
@@ -2199,7 +2199,7 @@ go build ./cmd/fluxibri
 9. **Security Review** - Code scan, penetration testing
 10. **v0.1.0 Release** - December 15, 2025
 
-**See:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) for detailed plan
+**See:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for detailed plan
 
 ---
 

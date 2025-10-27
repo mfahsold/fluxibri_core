@@ -1,14 +1,14 @@
 ---
 title: "Docker Compose Migration Guide"
 summary: Migration from root-level compose files to canonical deploy/compose stack
-updated: 2025-10-01
+updated: 2025-10-28
 ---
 
 # Docker Compose Migration Guide
 
 ## Overview
 
-**Phase 2B** consolidates all Docker Compose files into the canonical stack location `deploy/compose/docker-compose.yml`. Root-level compose files have been removed and their functionality integrated as **profiles**.
+**Phase 2B** consolidates all Docker Compose files into the canonical stack location `deploy/compose/docker-compose.yml`. Root-level entry points (`docker-compose.yml`, `docker-compose.minimal-llmd.yml`) now forward to these canonical definitions via Compose `include`, keeping a single source of truth while preserving familiar entry points.
 
 ## What Changed
 

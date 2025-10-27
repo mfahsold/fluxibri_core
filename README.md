@@ -48,8 +48,8 @@ Choose your path:
 |--------------|---------|------|
 | **Deploy locally** | `./scripts/quickstart.sh` | 15 min |
 | **Use the API** | `curl http://localhost:8100/v1/chat/completions` | Now |
-| **Understand architecture** | Read [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) | 20 min |
-| **See roadmap** | Read [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) | 15 min |
+| **Understand architecture** | Read [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | 20 min |
+| **See roadmap** | Read [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | 15 min |
 | **Start developing** | See [Developer Onboarding](#developer-onboarding) below | 30 min |
 
 ### Installation (3 Steps)
@@ -80,8 +80,8 @@ echo "HF_TOKEN=hf_your_token_here" >> .env.local
 | **Reality** | v0.0.1 implements 87% of "v2.0" architecture | They're the same system! |
 
 **Key Documents:**
-- **Current State:** [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) - What's implemented now
-- **Future Plan:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0
+- **Current State:** [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) - What's implemented now
+- **Future Plan:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0
 - **Architecture:** [`docs/v2.0/architecture.md`](docs/v2.0/architecture.md) - Technical design (mostly built)
 
 **TL;DR:** Use "v0.0.1" everywhere. "v2.0" is just the architecture concept, not a version number.
@@ -262,8 +262,8 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 | Document | Purpose | Length | Priority |
 |----------|---------|--------|----------|
 | **This README** | Overview, quick start | 400 lines | **START HERE** |
-| [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) | Gap analysis (planned vs actual) | 2,500 lines | **Critical** |
-| [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) | Week-by-week plan to v0.1.0 | 3,000 lines | **Critical** |
+| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | Gap analysis (planned vs actual) | 2,500 lines | **Critical** |
+| [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | Week-by-week plan to v0.1.0 | 3,000 lines | **Critical** |
 | [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md) | Prioritized task list | 2,800 lines | High |
 | [`INDEX.md`](INDEX.md) | Documentation navigation | 120 lines | Reference |
 
@@ -362,7 +362,7 @@ docker compose build
 | File | Purpose |
 |------|---------|
 | [`AGENTS.md`](AGENTS.md) | **READ FIRST** - Project conventions and AI assistant guidelines |
-| [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md) | Current implementation status |
+| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | Current implementation status |
 | [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md) | Prioritized tasks (P0-P3) |
 | `Makefile` | Build commands |
 | `deploy/compose/docker-compose.yml` | Main deployment config |
@@ -534,7 +534,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - Week 20-21: Testing & performance
 - Week 22: Security review & release
 
-**See:** [`IMPLEMENTATION_ROADMAP.md`](IMPLEMENTATION_ROADMAP.md) for detailed week-by-week plan
+**See:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) for detailed week-by-week plan
 
 ### Future: v0.2.0+ (Post v0.1.0)
 
@@ -639,7 +639,7 @@ Fluxibri is built on cutting-edge research:
   - [Error Handling Runbook](docs/operations/Error_Handling_Runbook.md) - On-call incident response procedures
   - [Understanding Error Classification](docs/technical/guides/Understanding_Error_Classification.md) - Deep dive into the error system
 - **Issues:** GitHub Issues
-- **Architecture Questions:** See [`DELTA_ANALYSIS.md`](DELTA_ANALYSIS.md)
+- **Architecture Questions:** See [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md)
 - **Development:** See [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md)
 
 ---

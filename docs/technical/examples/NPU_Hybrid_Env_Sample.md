@@ -1,3 +1,52 @@
+---
+title: "Hybrid NPU Environment Samples"
+summary: Reference environment snippets for Axera hybrid workers and llama.cpp fallbacks
+updated: 2025-10-28
+---
+
+Fluxibri keeps the canonical configuration in `.env`, `.env.local`, and `.env.example`. Historical variants that previously lived alongside those files have been moved here so the repository root stays DRY.
+
+## Axera Hybrid Worker Backup (.env.local.backup.20251027\_121102)
+
+```env
+# ========== Hybrid Worker Configuration (Axera NPU + llama.cpp) ==========
+# Phase: Scenario C - Hybrid Backend Architecture
+# Updated: 2025-10-27
+
+# AX8850 NPU Configuration
+AXERA_ENABLE=1
+AXCL_ROOT=/opt/axcl
+AX_LLM_MODEL_DIR=/models/axera
+AX_LLM_TOKENIZER_URL=http://127.0.0.1:12345
+AX_LLM_DEFAULT_MODEL=Qwen2.5-1.5B-Instruct
+AX_LLM_MAX_BATCH_SIZE=1
+AX_LLM_MAX_CONTEXT_LEN=2048
+AX_LLM_TIMEOUT_MS=5000
+
+# llama.cpp Fallback Configuration
+LLAMACPP_ENABLE=1
+LLAMACPP_MODEL_DIR=/models/llama
+LLAMACPP_HTTP_PORT=8126
+LLAMACPP_THREADS=4
+LLAMACPP_CTX_SIZE=2048
+LLAMACPP_ENABLE_GPU=0
+LLAMACPP_DEFAULT_MODEL=model.gguf
+
+# Hybrid Selector Configuration
+BACKEND_PRIORITY=axera,llamacpp
+CIRCUIT_BREAKER_FAILURE_THRESHOLD=5
+CIRCUIT_BREAKER_RESET_TIMEOUT=60s
+HEALTH_CHECK_INTERVAL=30s
+
+# Worker Communication
+WORKER_METRICS_PORT=8127
+WORKER_LOG_LEVEL=info
+WORKER_HEALTH_CHECK_TIMEOUT=10s
+```
+
+## NPU Quickstart Template (.env.npu.example)
+
+```env
 # Fluxibri NPU Hybrid Worker Configuration Example
 # Copy this to .env.local and customize for your environment
 
@@ -47,6 +96,7 @@ AUTO_BACKEND_SELECTION=true
 CIRCUIT_BREAKER_THRESHOLD=5
 
 # Time to wait before trying the backend again (seconds)
+# NOTE (2025-10-26): Expressed in seconds for consistency with the rest of the stack
 CIRCUIT_BREAKER_TIMEOUT=60
 
 # Health check interval (seconds)
@@ -183,3 +233,6 @@ LOG_BACKEND_SELECTION=true
 #     demo_npu_direct.py         ← Direct API testing
 #     demo_npu_integration.py    ← Full integration tests
 #     test_ax_llm_integration.py ← Unit tests
+```
+
+For current configuration requirements, refer to `docs/technical/guides/Config_Pattern_Comparison.md`. Keep secrets and developer-specific overrides in `.env.local`, and avoid reintroducing auxiliary `.env*` files at the repository root.

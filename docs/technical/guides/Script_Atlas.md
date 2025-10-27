@@ -1,7 +1,7 @@
 ---
 title: Script Atlas
 summary: Overview of Fluxibri shell helpers and the proposed consolidation plan.
-updated: 2025-09-25
+updated: 2025-10-28
 ---
 _A hummingbird hovers high to chart the grove before diving in._
 
@@ -26,6 +26,7 @@ _A bright trill rallies the nestlings for launch._
 | `scripts/setup_fluxibri.sh` | Convenience wrapper to build images and launch dev stack | power users; calls `build/build_everything.sh`, `ops/start_redis_stack.sh` | Duplicates parts of quickstart/devstack pipeline. |
 | `scripts/checks/tui_preflight.sh` | Minimal preflight for the TUI (verify artefacts, optional context warmup) | Developers before `fluxibri up` | Read-only check; provisioning lives in Quickstart. `fluxibri up --preflight` wraps the same routine. |
 | `scripts/setup_bitnet.sh` | Wrapper around `bootstrap/setup_bitnet.sh` | Optional flows when `FLUXIBRI_BACKEND=bitnet` | Shares cross-compilation logic with llama setup. |
+| `scripts/setup/setup_gpu_auto.sh` | Auto-detect GPU vendor and print setup guidance | developers | Legacy GPU placeholders (`setup_amd_rocm.sh`, etc.) now forward here. |
 | `scripts/build/buildx.sh` | Configure Docker Buildx driver & cache (`check_buildx_version.sh`, etc. now wrap this) | `build/build_everything.sh`, manual | Consolidated version/node/setup helpers into one entry point. |
 | `scripts/bootstrap/setup_mkdocs.sh` | Install MkDocs env | `build/run_doc_server.sh` | Similar pattern to other setup scripts. |
 | `scripts/bootstrap/setup_onnxruntime.sh` | Download/configure ONNX Runtime dependencies | manual, ORT backend enablement | Shares env detection logic with llama. |
@@ -48,7 +49,7 @@ The refactored quickstart suite breaks one monolithic script into composable pha
 - **Build** – rebuild Go binaries or llama artifacts only when stamps indicate stale sources, otherwise reuse cached outputs and skip Redis provisioning by default.
 - **Quick Tests** – execute `make test-quick` with llama tags under a timeout guard, emitting phase logs and stamps so unchanged trees avoid another sweep.
 - **Quick Tests** – execute `make test-quick` (CGO disabled by default; add custom tags via `QUICK_TEST_TAGS=...`) so recompiles stay under a minute while still covering the curated Go suites.
-- **Smoke Tests** – optional `make test-smoke` plus `scripts/run_smoke_tests.sh`, launched only when explicitly requested.
+- **Smoke Tests** – optional `make test-smoke` plus `scripts/test/run_tests.sh smoke`, launched only when explicitly requested.
 - **Launch** – handoff to `./fluxibri up`, keeping the TUI outside the critical path unless the operator opts in.
 
 Each phase accepts flags such as `--skip-prepare`, `--build`, `--tests=quick|smoke`, and `--launch`, allowing CI and humans to pick the minimal set they need while still sharing telemetry/state files under `logs/`.
@@ -60,11 +61,13 @@ _A hummingbird beats its wings in steady cadence to forge the airflow._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
-| `scripts/build/build_everything.sh` | End-to-end build of binaries, images, llama libs | CI, release engineers; wrappers call into subdir | Acts as orchestration hub for build stage. |
-| `scripts/build/docker_build_and_push_all.sh` | Build/push Docker images | CI | Shares env handling with build_everything. |
+| `scripts/build/run_build.sh` | Consolidated build orchestrator (quickstart phases + docker bake) | CLI, CI, `install_stack` | Subcommands (`quickstart`, `build`, `docker`) replace ad-hoc wrappers. |
+| `scripts/build/build_everything.sh` | Run full quickstart pipeline | CI, release engineers | Legacy entry point → delegates to `run_build.sh quickstart`. |
+| `scripts/build/docker_build_and_push_all.sh` | Build/push Docker images | CI | Delegates to `run_build.sh docker`; honours TAG/REGISTRY hierarchy. |
 | `scripts/build/cross_compile.sh` | Cross compile Go binaries | manual | Duplicates toolchain detection from quickstart. |
+| `scripts/test/run_tests.sh` | Unified test harness (unit, smoke, quickstart smoke) | developers, CI smoke | Replaces multiple wrappers; forwards flags to specific suites. |
 | `scripts/checks/run_go_tests.sh` | Execute Go test suites with tags | CI wrappers | Thin wrapper around `go test`. |
-| `scripts/test_smoke.sh` | Launch extended smoke + integration suites (`-tags smoke`, `-tags memvid_integration`) | manual, CI smoke stage | Keeps slow ffmpeg/buildx checks out of the default `go test ./...` loop. |
+| `scripts/test_smoke.sh` | Extended smoke wrapper (`run_tests.sh extended-smoke`) | manual, CI smoke stage | Preserved for compatibility during transition. |
 | `scripts/extras/run_vllm_benchmark.sh` | Benchmark alt backend | manual experiments | Requires curl/jq/bc. |
 | `scripts/checks/staticcheck.sh` | Invoke staticcheck | pre-commit | Supports `--exclude` flag. |
 | `scripts/checks/dev_precommit.sh` | Batch run lint/test targets | developer convenience | Wraps gofmt, staticcheck, go test. |
@@ -108,6 +111,7 @@ _A hummingbird listens for discordant notes among the leaves._
 
 | Script | Responsibility | Invoked by / Depends on | Notes |
 | --- | --- | --- | --- |
+| `scripts/health/check-system-health.sh` | Unified env/code/dependency health suite | developers, support | Replaces `doctor.sh`, `code-health-check.sh`, `dependency-health-monitor.sh`. |
 | `scripts/checks/check_prereqs.sh` | Verify required services/binaries | quickstart, CI, doc flows | Uses shared redis helpers; root wrapper preserved. |
 | `scripts/checks/check_go_version.sh` | Ensure Go version matches requirements | quickstart, smoke tests, benchmarks | Exposes functions other scripts source. |
 | `scripts/checks/env_check.sh` / `scripts/checks/lib/env_check_common.sh` | Aggregate env sanity checks | support | Good candidate for further consolidation. |

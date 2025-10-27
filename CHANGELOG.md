@@ -152,7 +152,7 @@ updated: 2025-10-28
   - Added implementation progress table (87% complete: 1,230/1,410 hours done)
   - Clarified production-ready components (API, backends, cascade, discovery, Docker, config, TUI)
   - Documented remaining gaps with estimated hours (CLI 20h, Testing 60h, Docs 40h+)
-  - Cross-referenced core analysis documents: `DELTA_ANALYSIS.md`, `IMPLEMENTATION_ROADMAP.md`
+  - Cross-referenced core analysis documents: `docs/archive/strategic/DELTA_ANALYSIS.md`, `docs/archive/implementations/IMPLEMENTATION_ROADMAP.md`
   - All navigation improvements maintain backward compatibility (docs/v2.0/, docs/checklists/ preserved)
 
 ### ARCHIVED
@@ -174,7 +174,7 @@ updated: 2025-10-28
 
 ### Changed
 
-- Updated documentation navigation to clarify v0.0.1 implementation status vs. the v2.0 architecture concept (`README.md`, `INDEX.md`) and added direct pointers to `IMPLEMENTATION_ROADMAP.md` alongside the delta analysis (2025-10-27).
+- Updated documentation navigation to clarify v0.0.1 implementation status vs. the v2.0 architecture concept (`README.md`, `INDEX.md`) and added direct pointers to `docs/archive/implementations/IMPLEMENTATION_ROADMAP.md` alongside the delta analysis (2025-10-27).
 - **ARCHIVED: CGO llama.cpp Workers (2025-10-21)** - Moved to `scripts/archive/deprecated_2025_10_21/cgo_workers/`
   - **Reason**: LocalAI/Ollama HTTP backends replace CGO-based inference for Phase 1
   - **Archived Components**:

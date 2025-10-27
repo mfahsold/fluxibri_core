@@ -1,0 +1,7 @@
+name: fluxibri
+
+# Root entry point forwarding to the canonical stack in deploy/compose/.
+# Keep service definitions under deploy/compose/docker-compose.yml and update
+# docs/technical/guides/Docker_Compose_Migration.md when profiles change.
+include:
+  - path: ./deploy/compose/docker-compose.yml
