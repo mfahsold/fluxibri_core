@@ -1,0 +1,73 @@
+{{- if .Values.llmd.enabled }}
+{{- $tiers := dict "micro" .Values.llmd.microTier "small" .Values.llmd.smallTier "big" .Values.llmd.bigTier }}
+{{- range $tierName, $tierConfig := $tiers }}
+---
+# llm-d InferencePool: {{ $tierName | title }} Tier
+# Model: {{ $tierConfig.modelName }} ({{ $tierConfig.modelSize }})
+# Replicas: {{ $tierConfig.replicas }}
+apiVersion: gateway.llm-d.io/v1alpha1
+kind: InferencePool
+metadata:
+  name: {{ $tierConfig.name }}
+  namespace: {{ $.Values.global.namespace }}
+  labels:
+    {{- include "llmd.labels" (dict "tier" $tierName "root" $) | nindent 4 }}
+spec:
+  multinode: false
+  
+  # Model configuration
+  modelArtifacts:
+    uri: {{ $tierConfig.modelUri | quote }}
+    name: {{ $tierConfig.modelName | quote }}
+    size: {{ $tierConfig.modelSize }}
+    authSecretName: {{ $.Values.llmd.authSecretName | quote }}
+  
+  # Routing configuration (external service)
+  routing:
+    servicePort: {{ $tierConfig.servicePort }}
+    proxy:
+      image: {{ $.Values.llmd.routingSidecar.image }}
+      connector: {{ $.Values.llmd.routingSidecar.connector }}
+      secure: {{ $.Values.llmd.routingSidecar.secure }}
+    inferencePool:
+      create: false  # Managed by parent Gateway
+    httpRoute:
+      create: false  # Managed by parent HTTPRoute
+    epp:
+      create: false  # External endpoint policy not needed
+  
+  # Inference service (vLLM decode pods)
+  decode:
+    create: true
+    replicas: {{ $tierConfig.replicas }}
+    
+    # Prometheus monitoring
+    monitoring:
+      podmonitor:
+        enabled: {{ $.Values.llmd.monitoring.enabled }}
+        portName: "metrics"
+        path: "/metrics"
+        interval: {{ $.Values.llmd.monitoring.interval | quote }}
+    
+    # vLLM container with tier-specific config
+    containers:
+      {{- include "llmd.vllmContainer" (dict "tier" $tierConfig "root" $) | nindent 6 }}
+    
+    # Volumes (cache + optional persistence for big tier)
+    volumes:
+      - name: cache-volume
+        emptyDir: {}
+      {{- if and (eq $tierConfig.name "fluxibri-big") $tierConfig.persistence.enabled }}
+      - name: model-cache
+        persistentVolumeClaim:
+          claimName: {{ $tierConfig.persistence.claimName }}
+      {{- else if eq $tierConfig.name "fluxibri-big" }}
+      - name: model-cache
+        emptyDir: {}  # Fallback if PVC not configured
+      {{- end }}
+  
+  # Prefill disabled (decode-only mode)
+  prefill:
+    create: false
+{{- end }}
+{{- end }}
