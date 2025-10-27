@@ -26,6 +26,8 @@ import (
 	"net/http"
 	"syscall"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
 // ErrorType classifies errors for retry and circuit breaker logic
@@ -472,53 +474,29 @@ func MapLLMDError(err error) error {
 		return nil
 	}
 
-	// Check if this is an HTTP error with status code
-	// We check for the HTTPError() (int, string) interface method
-	if errWithStatus, ok := err.(interface{ HTTPError() (int, string) }); ok {
-		// Extract status code and message
-		statusCode, _ := errWithStatus.HTTPError()
-
-		// Map status codes to descriptive errors
-		switch statusCode {
-		case 429:
-			// Rate limited - tier overloaded, should trigger cascade fallback
+	var httpErr *llmd.HTTPError
+	if errors.As(err, &httpErr) {
+		switch httpErr.StatusCode {
+		case http.StatusTooManyRequests: // 429
 			return fmt.Errorf("rate limited (tier overloaded, try fallback): %w", err)
-
-		case 503:
-			// Service unavailable - InferencePool down, should retry or cascade
+		case http.StatusServiceUnavailable: // 503
 			return fmt.Errorf("service unavailable (InferencePool down): %w", err)
-
-		case 502:
-			// Bad gateway - vLLM/backend pod crash, should retry or cascade
+		case http.StatusBadGateway: // 502
 			return fmt.Errorf("gateway error (vLLM pod crash?): %w", err)
-
-		case 404:
-			// Not found - model missing, fatal configuration error
+		case http.StatusNotFound: // 404
 			return fmt.Errorf("model not found (check tier config): %w", err)
-
-		case 400:
-			// Bad request - invalid prompt/parameters, fatal user error
+		case http.StatusBadRequest: // 400
 			return fmt.Errorf("invalid request (check prompt/parameters): %w", err)
-
-		case 401:
-			// Unauthorized - API key missing/invalid, fatal auth error
+		case http.StatusUnauthorized: // 401
 			return fmt.Errorf("unauthorized (check API key): %w", err)
-
-		case 403:
-			// Forbidden - insufficient permissions, fatal auth error
+		case http.StatusForbidden: // 403
 			return fmt.Errorf("forbidden (insufficient permissions): %w", err)
-
-		case 500:
-			// Internal server error - backend crash, should retry
+		case http.StatusInternalServerError: // 500
 			return fmt.Errorf("internal server error (backend crash): %w", err)
-
-		case 504:
-			// Gateway timeout - backend overloaded, should retry or cascade
+		case http.StatusGatewayTimeout: // 504
 			return fmt.Errorf("gateway timeout (backend overloaded): %w", err)
-
 		default:
-			// Unknown HTTP status - wrap with status code for debugging
-			return fmt.Errorf("llm-d HTTP %d: %w", statusCode, err)
+			return fmt.Errorf("llm-d HTTP %d: %w", httpErr.StatusCode, err)
 		}
 	}
 

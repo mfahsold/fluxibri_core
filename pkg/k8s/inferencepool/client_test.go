@@ -1,5 +1,4 @@
 package inferencepool
-package inferencepool
 
 import (
 	"context"
