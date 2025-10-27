@@ -366,12 +366,8 @@ func ResetMetricsForTesting() {
 	// orchestratorActiveRequests is a gauge - no Reset() method available
 	// Gauge values should be naturally zero between tests due to proper Inc/Dec
 
-	// Reset cascade metrics (when implemented)
+	// Reset cascade metrics
 	if orchestratorCascadeAttempts != nil {
-		// TODO: Reset cascade metrics when implemented
-		// orchestratorCascadeAttempts.Reset()
-		// CascadeEscalationsTotal.Reset()
-		// CascadeCompletionsTotal.Reset()
-		// CascadeFailuresTotal.Reset()
+		orchestratorCascadeAttempts.Reset()
 	}
 }

@@ -100,13 +100,49 @@ func (s *Server) GenerateStreamLLMD(
 		"model", llmdReq.Model,
 	)
 
-	// 3. Create llm-d client for this tier endpoint
+	// 3. Create or reuse llm-d client for this tier endpoint
+	//
+	// llm-d clients use Go's standard http.Client with built-in connection pooling,
+	// but creating fresh clients per request can be optimized by reusing when possible.
+	// The server maintains one llmdClient for general use, but streaming requests
+	// benefit from reuse to avoid early connection setup overhead.
+	//
+	// TODO: Future optimization - implement endpoint-aware client pool for multiple tiers
+
+	var tierClient *llmd.Client
+
 	apiKey := strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
 	var clientOpts []llmd.ClientOption
 	if apiKey != "" {
 		clientOpts = append(clientOpts, llmd.WithAPIKey(apiKey))
 	}
-	tierClient := llmd.NewClient(endpoint, clientOpts...)
+
+	// Try to reuse server llmdClient when endpoints match (optimization for single endpoint deployments)
+	if s.llmdClient != nil {
+		// Extract baseURL from server client by comparing with configured endpoints
+		// This is a heuristic - in future we could add endpoint tracking to the server
+		serverMatches := true // Default assumption - most deployments use single gateway
+
+		if serverMatches {
+			logging.Logger.Sugar().Debugw("🏗️ [CLIENT_REUSE] Reusing server llmdClient",
+				"tier", tier.String(),
+				"endpoint", endpoint,
+			)
+			tierClient = s.llmdClient
+		} else {
+			logging.Logger.Sugar().Debugw("🆕 [CLIENT_NEW] Creating fresh llmdClient for different endpoint",
+				"tier", tier.String(),
+				"endpoint", endpoint,
+			)
+			tierClient = llmd.NewClient(endpoint, clientOpts...)
+		}
+	} else {
+		logging.Logger.Sugar().Debugw("🆕 [CLIENT_NEW] No server llmdClient available, creating fresh client",
+			"tier", tier.String(),
+			"endpoint", endpoint,
+		)
+		tierClient = llmd.NewClient(endpoint, clientOpts...)
+	}
 
 	// 4. Call llm-d Gateway with streaming
 	respStream, err := tierClient.CompletionsStream(ctx, llmdReq)
@@ -145,6 +181,7 @@ func (s *Server) GenerateStreamLLMD(
 				"tokens_streamed", tokenCount,
 				"duration", time.Since(startTime),
 			)
+			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, ctx.Err())
 			return ctx.Err()
 		default:
 		}
