@@ -10,47 +10,33 @@ updated: 2025-10-28
 
 ### Added
 
+- **Fluxibri-Axera Project: Formal Governance & Architecture (2025-10-27)**: Established official sub-project with 14-week implementation roadmap
+  - ✅ **PROJECT_CHARTER.md** (370 lines) - Governance, phases, stakeholder approval framework
+  - ✅ **ARCHITECTURE.md** (700+ lines) - Technical architecture, 8 core components, data flow
+  - ✅ **API_SPEC.md** (600+ lines) - Complete Go API specification with examples
+  - ✅ **IMPLEMENTATION.md** (800+ lines) - 12-week detailed roadmap with success metrics
+  - ✅ **README.md** (400+ lines) - Navigation guide for leadership, architects, developers
+  - ✅ **FORMALIZATION_SUMMARY.md** (1000+ lines) - Executive summary with decision log
+  - **Total**: 3,077 lines of governance and architectural documentation
+  - **Status**: Phase 0 Planning Complete (Awaiting Stakeholder Sign-Off)
+  - **Timeline**: 14 weeks to GA (4 phases: Planning 2w, Foundation 2w, Execution 3w, Optimization 4w, Production 3w)
+  - **Target Success**: ≥3.0 tok/s (67% improvement over 1.8-1.9 baseline), 90%+ test coverage
+
 - **llm-d Integration - Phase 3: Research & Planning (2025-10-27)**: Design phase before implementation
   - ✅ **Task 5/10 Complete**: Planning deliverables (2.5 hours, commit 913e51b)
     - `PHASE3_RESEARCH_NOTES.md` (900+ lines) - Consolidated research findings
-      - SSE streaming patterns (bufio.Reader, go-openai generic StreamReader[T])
-      - Helm tpl function (runtime template evaluation for env vars)
-      - kind + Gateway API setup (extraPortMappings, CRD installation)
-      - llm-d Gateway API (3-chart installation, HTTPRoute routing)
     - `LLMD_CLIENT_API_CONTRACT.md` (800+ lines) - API design specification
-      - Client struct with options pattern (NewClient, WithHTTPClient, WithAPIKey)
-      - Completions() blocking API + CompletionsStream() SSE streaming API
-      - Generic StreamReader[T] type (type-safe JSON unmarshaling)
-      - Request/Response types (CompletionRequest, CompletionStreamChunk, ModelsResponse)
-      - Error types (HTTPError, validation errors, stream errors)
-      - Testing strategy (unit tests with httptest, integration tests with real Gateway)
     - `ORCHESTRATOR_LLMD_INTEGRATION_DESIGN.md` (1100+ lines) - Integration architecture
-      - Dual-mode routing (InferenceMode enum: ModeHTTPBackend vs ModeLLMD)
-      - Query complexity classifier (TierType: micro/small/big with heuristics)
-      - Streaming bridge (llm-d SSE chunks → orchestrator gRPC events)
-      - Error propagation (MapLLMDError: HTTP status → orchestrator error types)
-      - Progress tracking (TrackedStreamReader wraps llm-d StreamReader)
-      - Configuration (Viper defaults, Helm values with tpl function)
-      - Migration checklist (6 phases: Core, Streaming, Error, Progress, Config, Testing)
     - `PHASE3_RISK_ASSESSMENT.md` (1300+ lines) - Risk analysis with mitigations
-      - **6 risk categories identified**:
-        1. Streaming timeouts (reuse ProgressTracker, context-based enforcement)
-        2. Empty line handling (configurable 300-line limit, reset on data)
-        3. Tier misclassification (fallback chain: micro → small → big)
-        4. Gateway API version skew (v1.4.0 requirement, startup validation)
-        5. Error propagation (HTTP errors → cascade errors, structured logging)
-        6. Resource exhaustion (defer Close, context cancellation, connection pools)
-      - Mitigation effort: 5.25 hours (Critical: 2.5h, Important: 1.25h, Nice: 1.5h)
-      - Testing checklist (unit, integration, stress, e2e tests)
-      - Prometheus metrics + alerts (timeout rate, connection saturation, tier mismatch)
-  - **Key Design Decisions**:
-    - Generic `StreamReader[T streamable]` for type-safe SSE parsing
-    - Context-aware timeout enforcement (69s TTFT, 15s inter-token, 90s overall)
-    - Heuristic-based query classifier (length, keywords, code blocks)
-    - Graceful tier fallback (prevent under-provisioning failures)
-    - Connection pool limits (max 100 idle, 10 per host, 90s idle timeout)
   - **Next Steps**: Implementation tasks (6-10) can begin with clear design docs
 
+- **Axera Hybrid Server Validation (2025-10-27)**: Successfully validated Axera NPU integration layer as CPU-based inference bridge
+  - ✅ Axera Hybrid Server (`cmd/axera_hybrid_server.py`) - 379 line Python HTTP server for llama.cpp inference
+    - Loads GGUF models (tested: Mistral-7B-Instruct Q4_K_M)
+    - Implements OpenAI-compatible API endpoints (`/health`, `/api/generate`, `/api/chat`)
+    - Achieves 1.8-1.9 tokens/sec throughput on Raspberry Pi ARM64
+  - ✅ Performance baseline established (see `docs/technical/validation/Axera_Hybrid_Server_Validation.md`)
+  - ✅ Integration path validated - HTTP backend abstraction proven viable
 - **llm-d Integration - Phase 1: Dependencies and vLLM Backend (2025-10-27)**: Initial integration of llm-d Kubernetes-native distributed inference framework
   - ✅ **Task 1/10 Complete**: Added `third_party/llm-d/` as git submodule (commit 4bb0d20)
     - `.gitmodules` updated with llm-d repository reference (<https://github.com/llm-d/llm-d.git>)

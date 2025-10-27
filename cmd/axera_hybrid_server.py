@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""
+Axera NPU Inference HTTP Server (Hybrid Mode)
+Bridges Python/CPU inference to HTTP API compatible with Axera main_api expectations
+Allows testing Fluxibri integration without native main_api binary
+"""
+
+import argparse
+import json
+import logging
+import sys
+import time
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+from pathlib import Path
+from datetime import datetime
+
+# Try to import Axera libraries (optional - will gracefully degrade)
+try:
+    from transformers import AutoTokenizer, PreTrainedTokenizerFast
+    TOKENIZER_AVAILABLE = True
+except ImportError:
+    TOKENIZER_AVAILABLE = False
+
+try:
+    from llama_cpp import Llama
+    LLAMA_CPP_AVAILABLE = True
+except ImportError:
+    LLAMA_CPP_AVAILABLE = False
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='[%(asctime)s] %(levelname)s: %(message)s',
+    datefmt='%H:%M:%S'
+)
+logger = logging.getLogger(__name__)
+
+# Global inference engine
+inference_engine = None
+tokenizer_service = None
+
+
+class AxeraInferenceEngine:
+    """CPU-based LLM inference (stands in for Axera NPU)"""
+    
+    def __init__(self, model_path, n_ctx=2048, n_threads=4):
+        self.model_path = Path(model_path)
+        self.n_ctx = n_ctx
+        self.n_threads = n_threads
+        self.llm = None
+        self.model_loaded = False
+        self.generation_count = 0
+        self.total_tokens = 0
+        
+        if not LLAMA_CPP_AVAILABLE:
+            logger.error("llama-cpp-python not available")
+            return
+        
+        try:
+            logger.info(f"Loading model: {self.model_path}")
+            self.llm = Llama(
+                model_path=str(self.model_path),
+                n_ctx=n_ctx,
+                n_threads=n_threads,
+                verbose=False,
+                n_gpu_layers=0,  # CPU only for now
+            )
+            self.model_loaded = True
+            logger.info("✓ Model loaded successfully")
+        except Exception as e:
+            logger.error(f"✗ Failed to load model: {e}")
+            self.model_loaded = False
+    
+    def generate(self, prompt, max_tokens=100, temperature=0.7, top_p=0.8, top_k=10):
+        """Generate text using llama-cpp"""
+        if not self.model_loaded or not self.llm:
+            return {"error": "Model not loaded"}
+        
+        try:
+            start_time = time.time()
+            response = self.llm(
+                prompt,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                echo=False
+            )
+            elapsed = time.time() - start_time
+            
+            text = response['choices'][0]['text'].strip()
+            tokens = response['usage']['completion_tokens']
+            
+            self.generation_count += 1
+            self.total_tokens += tokens
+            
+            tok_per_sec = tokens / elapsed if elapsed > 0 else 0
+            
+            return {
+                "message": text,
+                "tokens": tokens,
+                "time_ms": int(elapsed * 1000),
+                "tok_per_sec": round(tok_per_sec, 2),
+                "model_type": "cpu_inference"
+            }
+        except Exception as e:
+            logger.error(f"Generation error: {e}")
+            return {"error": str(e)}
+
+
+class TokenizerService:
+    """Tokenizer service using HuggingFace transformers"""
+    
+    def __init__(self, model_id="qwen2.5_tokenizer"):
+        self.model_id = model_id
+        self.tokenizer = None
+        self.sessions = {}
+        
+        if not TOKENIZER_AVAILABLE:
+            logger.warning("transformers not available - tokenizer disabled")
+            return
+        
+        try:
+            logger.info(f"Loading tokenizer: {model_id}")
+            self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+            logger.info("✓ Tokenizer loaded")
+        except Exception as e:
+            logger.warning(f"Could not load tokenizer: {e}")
+    
+    def get_uid(self):
+        """Get or create session UID"""
+        import uuid
+        uid = str(uuid.uuid4())[:8]
+        self.sessions[uid] = {"created": time.time(), "tokens": 0}
+        return uid
+    
+    def encode(self, text, uid=None):
+        """Encode text to tokens"""
+        if not self.tokenizer:
+            return {"error": "Tokenizer not available"}
+        try:
+            tokens = self.tokenizer.encode(text)
+            if uid and uid in self.sessions:
+                self.sessions[uid]["tokens"] += len(tokens)
+            return {"tokens": tokens, "count": len(tokens)}
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def decode(self, tokens, uid=None):
+        """Decode tokens to text"""
+        if not self.tokenizer:
+            return {"error": "Tokenizer not available"}
+        try:
+            text = self.tokenizer.decode(tokens)
+            return {"text": text}
+        except Exception as e:
+            return {"error": str(e)}
+    
+    @property
+    def bos_id(self):
+        return self.tokenizer.bos_token_id if self.tokenizer else None
+    
+    @property
+    def eos_id(self):
+        return self.tokenizer.eos_token_id if self.tokenizer else None
+
+
+class AxeraHTTPHandler(BaseHTTPRequestHandler):
+    """HTTP request handler compatible with Axera main_api expectations"""
+    
+    def do_POST(self):
+        """Handle POST requests"""
+        path = self.path
+        content_length = int(self.headers.get('Content-Length', 0))
+        body = self.rfile.read(content_length) if content_length > 0 else b'{}'
+        
+        try:
+            request_data = json.loads(body.decode('utf-8')) if body else {}
+        except json.JSONDecodeError:
+            request_data = {}
+        
+        logger.info(f"[{path}] POST request")
+        
+        # Route requests
+        if path == '/health':
+            self._handle_health()
+        elif path == '/api/generate':
+            self._handle_generate(request_data)
+        elif path == '/api/chat':
+            self._handle_chat(request_data)
+        elif path == '/api/reset':
+            self._handle_reset()
+        elif path == '/api/stop':
+            self._handle_stop()
+        else:
+            self._send_json(404, {"error": f"Unknown endpoint: {path}"})
+    
+    def do_GET(self):
+        """Handle GET requests (for tokenizer service)"""
+        path = self.path
+        parsed = urlparse(path)
+        query = parse_qs(parsed.query)
+        
+        # Tokenizer endpoints
+        if parsed.path == '/get_uid':
+            uid = tokenizer_service.get_uid() if tokenizer_service else "session-1"
+            self._send_json(200, {"uid": uid})
+        elif parsed.path == '/bos_id':
+            bos = tokenizer_service.bos_id if tokenizer_service else 0
+            self._send_json(200, {"bos_id": bos})
+        elif parsed.path == '/eos_id':
+            eos = tokenizer_service.eos_id if tokenizer_service else 2
+            self._send_json(200, {"eos_id": eos})
+        else:
+            self._send_json(404, {"error": f"Unknown endpoint: {parsed.path}"})
+    
+    def _handle_health(self):
+        """Health check endpoint"""
+        health = {
+            "status": "healthy" if inference_engine and inference_engine.model_loaded else "degraded",
+            "model_loaded": inference_engine.model_loaded if inference_engine else False,
+            "model_type": "cpu_inference_bridge",
+            "generations": inference_engine.generation_count if inference_engine else 0,
+            "tokens_generated": inference_engine.total_tokens if inference_engine else 0,
+            "timestamp": datetime.now().isoformat()
+        }
+        self._send_json(200, health)
+    
+    def _handle_generate(self, data):
+        """Generate text"""
+        if not inference_engine or not inference_engine.model_loaded:
+            self._send_json(503, {"error": "Model not loaded"})
+            return
+        
+        prompt = data.get("prompt", "")
+        max_tokens = data.get("max_tokens", 100)
+        temperature = data.get("temperature", 0.7)
+        top_p = data.get("top-p", 0.8)
+        top_k = data.get("top-k", 10)
+        
+        result = inference_engine.generate(
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            top_p=top_p,
+            top_k=top_k
+        )
+        
+        self._send_json(200, result)
+    
+    def _handle_chat(self, data):
+        """Chat API (simplified)"""
+        if not inference_engine or not inference_engine.model_loaded:
+            self._send_json(503, {"error": "Model not loaded"})
+            return
+        
+        messages = data.get("messages", [])
+        if not messages:
+            self._send_json(400, {"error": "No messages provided"})
+            return
+        
+        # Simple: use last user message as prompt
+        prompt = ""
+        for msg in messages:
+            if msg.get("role") == "user":
+                prompt = msg.get("content", "")
+        
+        if not prompt:
+            self._send_json(400, {"error": "No user message found"})
+            return
+        
+        result = inference_engine.generate(
+            prompt=prompt,
+            max_tokens=data.get("max_tokens", 100),
+            temperature=data.get("temperature", 0.7)
+        )
+        
+        self._send_json(200, result)
+    
+    def _handle_reset(self):
+        """Reset state"""
+        self._send_json(200, {"status": "reset"})
+    
+    def _handle_stop(self):
+        """Stop inference"""
+        self._send_json(200, {"status": "stopped"})
+    
+    def _send_json(self, status_code, data):
+        """Send JSON response"""
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode('utf-8'))
+    
+    def log_message(self, format, *args):
+        """Suppress default logging"""
+        pass
+
+
+def start_server(host="127.0.0.1", api_port=8000, tokenizer_port=12345, model_path=None):
+    """Start HTTP servers for API and tokenizer"""
+    global inference_engine, tokenizer_service
+    
+    # Initialize inference engine
+    if model_path and Path(model_path).exists():
+        inference_engine = AxeraInferenceEngine(model_path)
+    else:
+        logger.warning("No valid model path provided - inference unavailable")
+        inference_engine = AxeraInferenceEngine.__new__(AxeraInferenceEngine)
+        inference_engine.model_loaded = False
+    
+    # Initialize tokenizer
+    tokenizer_service = TokenizerService()
+    
+    # Start API server in thread
+    def run_api_server():
+        logger.info(f"Starting API server on {host}:{api_port}")
+        api_server = HTTPServer((host, api_port), AxeraHTTPHandler)
+        api_server.serve_forever()
+    
+    api_thread = threading.Thread(target=run_api_server, daemon=True)
+    api_thread.start()
+    
+    # Start tokenizer server in thread
+    def run_tokenizer_server():
+        logger.info(f"Starting tokenizer server on {host}:{tokenizer_port}")
+        tokenizer_server = HTTPServer((host, tokenizer_port), AxeraHTTPHandler)
+        tokenizer_server.serve_forever()
+    
+    tokenizer_thread = threading.Thread(target=run_tokenizer_server, daemon=True)
+    tokenizer_thread.start()
+    
+    logger.info("Servers started. Press Ctrl+C to stop.")
+    logger.info(f"API: http://{host}:{api_port}/health")
+    logger.info(f"Tokenizer: http://{host}:{tokenizer_port}/get_uid")
+    
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        logger.info("Shutting down...")
+        sys.exit(0)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Axera NPU Inference HTTP Server (Hybrid CPU Mode)")
+    parser.add_argument("--host", default="127.0.0.1", help="Server host")
+    parser.add_argument("--api-port", type=int, default=8000, help="API server port")
+    parser.add_argument("--tokenizer-port", type=int, default=12345, help="Tokenizer server port")
+    parser.add_argument("--model", help="Path to GGUF model for CPU inference")
+    parser.add_argument("--start-api", action="store_true", help="Start API server")
+    parser.add_argument("--start-tokenizer", action="store_true", help="Start tokenizer server")
+    
+    args = parser.parse_args()
+    
+    # Default model if not specified
+    if not args.model:
+        model_path = Path.home() / "fluxibri_models" / "mistral-7b-instruct-v0.1.Q4_K_M.gguf"
+        if model_path.exists():
+            args.model = str(model_path)
+        else:
+            logger.warning("No model specified and default model not found")
+    
+    if args.start_api or args.start_tokenizer or (args.start_api is False and args.start_tokenizer is False):
+        # Start both if not explicitly disabled
+        start_server(
+            host=args.host,
+            api_port=args.api_port,
+            tokenizer_port=args.tokenizer_port,
+            model_path=args.model
+        )
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()

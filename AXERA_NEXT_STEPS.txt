@@ -1,0 +1,90 @@
+════════════════════════════════════════════════════════════════════════════
+AXERA NPU - NEXT STEPS (2025-10-27)
+════════════════════════════════════════════════════════════════════════════
+
+YOUR SITUATION:
+───────────────
+✅ Goal: Prompt with Axera NPU
+✅ Hardware: AX650/AX620 available
+✅ Compiler: Not available (proprietary)
+✅ Approach: Build custom software using open APIs + drivers
+
+WHAT'S NOW CLEAR:
+─────────────────
+1. Axera Engine API is PUBLIC and documented
+   → /home/codeai/ax-llm/build/msp_3.6.2/out/include/ax_engine_api.h
+
+2. Runtime libraries are available
+   → /home/codeai/ax-llm/build/msp_3.6.2/out/lib/
+
+3. 40+ working examples show how to use the API
+   → /home/codeai/ax-samples/examples/ax650/
+
+4. You can build hybrid CPU+NPU execution WITHOUT compiler
+
+YOUR BEST PATH:
+───────────────
+
+STRATEGY: Hybrid CPU+NPU Bridge
+  ├─ Parse GGUF (Mistral-7B)
+  ├─ Use CPU for control flow + embeddings
+  ├─ Route heavy matrix ops to NPU
+  ├─ Combine results
+  └─ No proprietary compiler needed!
+
+TIMELINE: 4-5 weeks
+
+IMMEDIATE ACTIONS (This Week):
+───────────────────────────────
+
+Step 1: Study Axera Engine API
+  └─ Cat file: ax_engine_api.h
+  └─ Understand: 5 core functions (Init, CreateHandle, RunSync, Deinit, etc)
+  └─ Time: 1-2 hours
+
+Step 2: Study One ax-samples Vision Example
+  └─ File: /home/codeai/ax-samples/examples/ax650/ax_classification_steps.cc
+  └─ Extract: Load → Run → Read output pattern
+  └─ Time: 2-3 hours
+
+Step 3: Map to LLM Concepts
+  └─ What vision ops = LLM ops?
+  └─ Where are bottlenecks?
+  └─ What can NPU accelerate?
+  └─ Time: 1-2 hours
+
+WHAT I CAN HELP WITH:
+─────────────────────
+
+Choose one (I'll prepare immediately):
+
+[A] Code Walkthrough
+    - Line-by-line explanation of ax-samples example
+    - How to adapt for LLM matrix operations
+    - Copy-paste ready templates
+    
+[B] Project Skeleton
+    - CMakeLists.txt structure
+    - Axera library linking
+    - Ready to fill in implementation
+    
+[C] Reverse-Engineering Guide
+    - How to discover .axmodel format
+    - Tools and techniques
+    - Alternative: create .axmodel wrapper yourself
+    
+[D] Minimal Working Example
+    - Single matrix multiply on NPU
+    - Complete, compilable code
+    - Test harness ready
+    
+[E] All of the above
+    - Comprehensive package
+    - Everything you need to start
+
+REPLY WITH YOUR CHOICE:
+─────────────────────
+
+Letter (A/B/C/D/E) and I'll prepare it immediately.
+
+════════════════════════════════════════════════════════════════════════════
