@@ -1,4 +1,4 @@
-se // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+// SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -322,4 +322,56 @@ func GetActiveRequests(tier string) float64 {
 	//
 	// For now, return 0 (placeholder - actual value in Prometheus)
 	return 0.0
+}
+
+// ResetMetricsForTesting resets all orchestrator and llm-d metrics to zero.
+// Call this in test setup to prevent metric pollution between test runs.
+//
+// This enables reliable metric verification in integration tests by ensuring
+// each test starts with a clean metrics state.
+//
+// Example usage in test setup:
+//
+//	func TestLLMDStreamingMetrics(t *testing.T) {
+//	    t.Parallel()
+//	    ResetMetricsForTesting()
+//	    // ... run test that exercises llm-d streaming ...
+//	    // ... verify metrics were recorded correctly ...
+//	}
+func ResetMetricsForTesting() {
+	// Reset llm-d streaming metrics
+	if llmdStreamLatency != nil {
+		llmdStreamLatency.Reset()
+	}
+	if llmdStreamTokens != nil {
+		llmdStreamTokens.Reset()
+	}
+	if llmdStreamErrors != nil {
+		llmdStreamErrors.Reset()
+	}
+	if llmdTierUsage != nil {
+		llmdTierUsage.Reset()
+	}
+
+	// Reset general orchestrator metrics that may be affected by integration tests
+	if orchestratorRequestsTotal != nil {
+		orchestratorRequestsTotal.Reset()
+	}
+	if orchestratorRequestDuration != nil {
+		orchestratorRequestDuration.Reset()
+	}
+	if orchestratorTokensGenerated != nil {
+		orchestratorTokensGenerated.Reset()
+	}
+	// orchestratorActiveRequests is a gauge - no Reset() method available
+	// Gauge values should be naturally zero between tests due to proper Inc/Dec
+
+	// Reset cascade metrics (when implemented)
+	if orchestratorCascadeAttempts != nil {
+		// TODO: Reset cascade metrics when implemented
+		// orchestratorCascadeAttempts.Reset()
+		// CascadeEscalationsTotal.Reset()
+		// CascadeCompletionsTotal.Reset()
+		// CascadeFailuresTotal.Reset()
+	}
 }
