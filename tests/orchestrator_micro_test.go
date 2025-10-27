@@ -35,9 +35,6 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	_ = testhelpers.EnsureTool(t, "docker")
 	ctx := context.Background()
 
-	// Clean up any stale containers from previous test runs
-	cleanupStaleContainers(ctx)
-
 	// Generate truly unique container name with random suffix to avoid conflicts
 	// Use random 6-digit number to ensure no collision even in parallel test runs
 	randomSuffix := rand.Intn(1000000)
@@ -134,31 +131,6 @@ func redisAddrFromEnv() string {
 		port = "6379"
 	}
 	return net.JoinHostPort(host, port)
-}
-
-// cleanupStaleContainers removes any leftover redis-orch-test containers
-// This is a safety net for when tests crash or hang without proper cleanup
-func cleanupStaleContainers(ctx context.Context) {
-	cli, err := testcontainers.DockerClient()
-	if err != nil {
-		return // Docker not available, skip cleanup
-	}
-	defer cli.Close()
-
-	// List all containers matching pattern
-	containers, err := cli.ContainerList(ctx, nil)
-	if err != nil {
-		return
-	}
-
-	for _, container := range containers {
-		for _, name := range container.Names {
-			if len(name) > 1 && name[1:] == "redis-orch-test" || len(name) > 17 && name[1:17] == "redis-orch-test-" {
-				// Force remove stale container (ignore errors)
-				_ = cli.ContainerRemove(ctx, container.ID, nil)
-			}
-		}
-	}
 }
 
 func TestSmokeOrchestratorWorkerMicro(t *testing.T) {
