@@ -39,13 +39,14 @@ func TestInitYIndexLearnedMode(t *testing.T) {
 	store.indexY = []float32{1, 3, 5, 7, 9}
 	store.rebuildSortedIndex()
 
-	store.initYIndex(yIndexConfig{Mode: "learned", MaxErr: 2, Window: 6})
+	store.initYIndex(yIndexConfig{Mode: "learned", MaxErr: 2, Window: 6, Adaptive: true})
 
 	require.NotNil(t, store.yIndexModule)
 	stats := store.yIndexModule.Stats()
 	require.Equal(t, "learned", stats.Mode)
 	got := store.nearestByY(6, 2, nil)
 	require.Equal(t, []int{2, 3}, got)
+	require.True(t, store.yIndexAdaptive)
 
 	t.Run("stats exposure", func(t *testing.T) {
 		yStats := store.YIndexStats()
@@ -53,6 +54,11 @@ func TestInitYIndexLearnedMode(t *testing.T) {
 		require.Greater(t, yStats.NumAnchors, 0)
 		require.Equal(t, store.yIndexMaxErr, yStats.MaxError)
 		require.Equal(t, store.yIndexWindow, yStats.SearchWindow)
+	})
+
+	t.Run("adaptive toggle", func(t *testing.T) {
+		store.initYIndex(yIndexConfig{Mode: "learned", MaxErr: 2, Window: 6, Adaptive: false})
+		require.False(t, store.yIndexAdaptive)
 	})
 }
 

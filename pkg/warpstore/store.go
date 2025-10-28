@@ -53,12 +53,74 @@ var (
 		Name: "warp_duplicate_candidate_total",
 		Help: "Total number of duplicate vector candidates detected during ingest.",
 	})
+	warpAdaptiveEpsilonHotRanges = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_hot_ranges",
+		Help: "Number of Y-index ranges currently classified as hot with tight epsilon bounds.",
+	}, []string{"store"})
+	warpAdaptiveEpsilonColdRanges = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_cold_ranges",
+		Help: "Number of Y-index ranges currently classified as cold with loose epsilon bounds.",
+	}, []string{"store"})
+	warpAdaptiveEpsilonTotalRanges = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_total_ranges",
+		Help: "Total number of Y-index ranges tracked by the adaptive epsilon tuner.",
+	}, []string{"store"})
+	warpAdaptiveEpsilonAvgHotHits = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_avg_hot_hits",
+		Help: "Average query count for hot Y-index ranges within the current adaptation window.",
+	}, []string{"store"})
+	warpAdaptiveEpsilonAvgColdHits = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_avg_cold_hits",
+		Help: "Average query count for cold Y-index ranges within the current adaptation window.",
+	}, []string{"store"})
+	warpAdaptiveEpsilonLastUpdate = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_adaptive_epsilon_last_update_timestamp",
+		Help: "Unix timestamp of the last adaptive epsilon recalculation cycle.",
+	}, []string{"store"})
+	warpPQCacheSize = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_size",
+		Help: "Number of PQ centroids currently resident in the warmup cache.",
+	}, []string{"store"})
+	warpPQCacheCapacity = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_capacity",
+		Help: "Configured capacity of the PQ centroid warmup cache.",
+	}, []string{"store"})
+	warpPQCacheHitRate = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_hit_rate",
+		Help: "Hit rate of the PQ centroid warmup cache during the current process lifetime.",
+	}, []string{"store"})
+	warpPQCacheHits = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_hits_total",
+		Help: "Total number of PQ centroid cache hits since process start.",
+	}, []string{"store"})
+	warpPQCacheMisses = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_misses_total",
+		Help: "Total number of PQ centroid cache misses since process start.",
+	}, []string{"store"})
+	warpPQCacheEvictions = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "warp_pq_cache_evictions_total",
+		Help: "Total number of PQ centroid cache evictions since process start.",
+	}, []string{"store"})
 )
 
 func init() {
 	// It's a good practice to register Prometheus metrics in an init function.
 	// Use MustRegister to panic on registration errors, which are programming mistakes.
 	prometheus.MustRegister(warpDuplicateCandidateTotal)
+	prometheus.MustRegister(
+		warpAdaptiveEpsilonHotRanges,
+		warpAdaptiveEpsilonColdRanges,
+		warpAdaptiveEpsilonTotalRanges,
+		warpAdaptiveEpsilonAvgHotHits,
+		warpAdaptiveEpsilonAvgColdHits,
+		warpAdaptiveEpsilonLastUpdate,
+		warpPQCacheSize,
+		warpPQCacheCapacity,
+		warpPQCacheHitRate,
+		warpPQCacheHits,
+		warpPQCacheMisses,
+		warpPQCacheEvictions,
+	)
 }
 
 // Store manages compressed embeddings using the Warp-Core pipeline.
@@ -128,6 +190,7 @@ type Store struct {
 	yIndexNProbe       int
 	yIndexMaxErr       int
 	yIndexWindow       int
+	yIndexAdaptive     bool
 	pcaTracker         pcaSource
 	pcaMonitor         *pcaRebuildMonitor
 	pcaRebuildMu       sync.Mutex
@@ -407,6 +470,58 @@ func (s *Store) PQEnabled() bool {
 	return s.pqRefiner != nil && len(s.pqCodes) > 0
 }
 
+func (s *Store) prometheusLabel() string {
+	if s == nil {
+		return "unknown"
+	}
+	if strings.TrimSpace(s.metaPath) != "" {
+		return s.metaPath
+	}
+	return fmt.Sprintf("in-memory-%p", s)
+}
+
+func (s *Store) reportAdaptiveEpsilonMetrics(stats *index.AdaptiveEpsilonStats) {
+	label := s.prometheusLabel()
+	if stats == nil {
+		warpAdaptiveEpsilonHotRanges.WithLabelValues(label).Set(0)
+		warpAdaptiveEpsilonColdRanges.WithLabelValues(label).Set(0)
+		warpAdaptiveEpsilonTotalRanges.WithLabelValues(label).Set(0)
+		warpAdaptiveEpsilonAvgHotHits.WithLabelValues(label).Set(0)
+		warpAdaptiveEpsilonAvgColdHits.WithLabelValues(label).Set(0)
+		warpAdaptiveEpsilonLastUpdate.WithLabelValues(label).Set(0)
+		return
+	}
+	warpAdaptiveEpsilonHotRanges.WithLabelValues(label).Set(float64(stats.HotRanges))
+	warpAdaptiveEpsilonColdRanges.WithLabelValues(label).Set(float64(stats.ColdRanges))
+	warpAdaptiveEpsilonTotalRanges.WithLabelValues(label).Set(float64(stats.TotalRanges))
+	warpAdaptiveEpsilonAvgHotHits.WithLabelValues(label).Set(float64(stats.AvgHotHits))
+	warpAdaptiveEpsilonAvgColdHits.WithLabelValues(label).Set(float64(stats.AvgColdHits))
+	if stats.LastUpdate.IsZero() {
+		warpAdaptiveEpsilonLastUpdate.WithLabelValues(label).Set(0)
+	} else {
+		warpAdaptiveEpsilonLastUpdate.WithLabelValues(label).Set(float64(stats.LastUpdate.Unix()))
+	}
+}
+
+func (s *Store) reportPQCacheMetrics(stats *OnlinePQStats) {
+	label := s.prometheusLabel()
+	if stats == nil {
+		warpPQCacheSize.WithLabelValues(label).Set(0)
+		warpPQCacheCapacity.WithLabelValues(label).Set(0)
+		warpPQCacheHitRate.WithLabelValues(label).Set(0)
+		warpPQCacheHits.WithLabelValues(label).Set(0)
+		warpPQCacheMisses.WithLabelValues(label).Set(0)
+		warpPQCacheEvictions.WithLabelValues(label).Set(0)
+		return
+	}
+	warpPQCacheSize.WithLabelValues(label).Set(float64(stats.CacheSize))
+	warpPQCacheCapacity.WithLabelValues(label).Set(float64(stats.CacheCapacity))
+	warpPQCacheHitRate.WithLabelValues(label).Set(stats.CacheHitRate)
+	warpPQCacheHits.WithLabelValues(label).Set(float64(stats.CacheHits))
+	warpPQCacheMisses.WithLabelValues(label).Set(float64(stats.CacheMisses))
+	warpPQCacheEvictions.WithLabelValues(label).Set(float64(stats.CacheEvictions))
+}
+
 // RefinementMode exposes the current refinement strategy in a coarse string
 // form so older tests and telemetry hooks keep working during the Phase 5
 // roll-out. Returned values match historical behaviour: "three_stage",
@@ -433,7 +548,11 @@ func (s *Store) RefinementMode() string {
 // The values are derived directly from the in-memory refiner and therefore do
 // not require the original OnlinePQ builder to be present.
 func (s *Store) PQStats() OnlinePQStats {
-	if s == nil || s.pqRefiner == nil {
+	if s == nil {
+		return OnlinePQStats{}
+	}
+	if s.pqRefiner == nil {
+		s.reportPQCacheMetrics(nil)
 		return OnlinePQStats{}
 	}
 	stats := OnlinePQStats{
@@ -452,6 +571,20 @@ func (s *Store) PQStats() OnlinePQStats {
 	}
 	stats.CodebookUpdates = populated
 	stats.UpdatesTotal = populated
+	if cacheStats := s.pqRefiner.cacheStats(); cacheStats != nil {
+		stats.CacheEnabled = true
+		stats.CacheCapacity = cacheStats.Capacity
+		stats.CacheSize = cacheStats.Size
+		stats.CacheHitRate = cacheStats.HitRate
+		stats.CacheHits = cacheStats.Hits
+		stats.CacheMisses = cacheStats.Misses
+		stats.CacheEvictions = cacheStats.Evictions
+	} else {
+		stats.CacheEnabled = false
+		s.reportPQCacheMetrics(nil)
+		return stats
+	}
+	s.reportPQCacheMetrics(&stats)
 	return stats
 }
 
@@ -471,6 +604,11 @@ func (s *Store) YIndexStats() index.IndexStats {
 		if stats.SearchWindow == 0 {
 			stats.SearchWindow = s.yIndexWindow
 		}
+		if stats.AdaptiveStats != nil {
+			s.reportAdaptiveEpsilonMetrics(stats.AdaptiveStats)
+		} else {
+			s.reportAdaptiveEpsilonMetrics(nil)
+		}
 		s.warnClusterSkew(stats)
 		return stats
 	}
@@ -480,6 +618,7 @@ func (s *Store) YIndexStats() index.IndexStats {
 		NumVectors: len(s.sortedY),
 		MaxError:   s.yIndexMaxErr,
 	}
+	s.reportAdaptiveEpsilonMetrics(nil)
 	s.warnClusterSkew(stats)
 	return stats
 }
@@ -493,6 +632,7 @@ func (s *Store) Stats() core.StoreStats {
 		return core.StoreStats{}
 	}
 	yStats := s.YIndexStats()
+	pqStats := s.PQStats()
 	stats := core.StoreStats{
 		TotalVectors:   int64(len(s.indexY)),
 		YIndexBackend:  yStats.Mode,
@@ -522,6 +662,8 @@ func (s *Store) Stats() core.StoreStats {
 	}
 	if s.cbcrCache != nil {
 		stats.CachePolicy = "lru"
+	} else if pqStats.CacheEnabled {
+		stats.CachePolicy = "pq-cache"
 	}
 	if s.pqRefiner != nil {
 		stats.QuantizerBackend = "pq"
@@ -720,44 +862,46 @@ type pqDiskState struct {
 }
 
 type diskStore struct {
-	Mean             []float64
-	U1               []float64
-	U2               []float64
-	U3               []float64
-	IndexY           []float32
-	ResidualNorms    []float32
-	Cbcr             [][2]float32
-	CbcrQuant        []byte
-	CbScale          float32
-	CrScale          float32
-	FrameWidth       int
-	FrameHeight      int
-	Count            int
-	Video            string
-	Segments         string
-	VideoHash        string
-	UseMemvid        bool
-	RefineThreshold  float32
-	CandidateInflate int
-	TauAdaptive      bool
-	TauFloor         float32
-	TauScale         float32
-	LastTau          float32
-	YIndexMode       string
-	YIndexNList      int
-	YIndexNProbe     int
-	YIndexMaxErr     int
-	YIndexWindow     int
-	IndexSnapshot    string
-	IndexHash        string
-	SegmentHash      string
-	ResidualCodec    string
-	DocMetadata      []string // Human-readable source names
-	RawVectorsPath   string
-	RawVectorsHash   string
-	RawVectorCount   int
-	RawVectorDims    int
-	PQ               pqDiskState
+	Mean              []float64
+	U1                []float64
+	U2                []float64
+	U3                []float64
+	IndexY            []float32
+	ResidualNorms     []float32
+	Cbcr              [][2]float32
+	CbcrQuant         []byte
+	CbScale           float32
+	CrScale           float32
+	FrameWidth        int
+	FrameHeight       int
+	Count             int
+	Video             string
+	Segments          string
+	VideoHash         string
+	UseMemvid         bool
+	RefineThreshold   float32
+	CandidateInflate  int
+	TauAdaptive       bool
+	TauFloor          float32
+	TauScale          float32
+	LastTau           float32
+	YIndexMode        string
+	YIndexNList       int
+	YIndexNProbe      int
+	YIndexMaxErr      int
+	YIndexWindow      int
+	YIndexAdaptive    bool
+	YIndexAdaptiveSet bool
+	IndexSnapshot     string
+	IndexHash         string
+	SegmentHash       string
+	ResidualCodec     string
+	DocMetadata       []string // Human-readable source names
+	RawVectorsPath    string
+	RawVectorsHash    string
+	RawVectorCount    int
+	RawVectorDims     int
+	PQ                pqDiskState
 }
 
 // BuildOptions configures how a warpstore is created.
@@ -837,11 +981,12 @@ func DefaultBuildOptions(path string) BuildOptions {
 }
 
 type yIndexConfig struct {
-	Mode   string
-	NList  int
-	NProbe int
-	MaxErr int
-	Window int
+	Mode     string
+	NList    int
+	NProbe   int
+	MaxErr   int
+	Window   int
+	Adaptive bool
 }
 
 const (
@@ -855,6 +1000,7 @@ func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
 	mode := ""
 	maxErr := defaultYIndexMaxError
 	window := defaultYIndexWindow
+	adaptive := true
 
 	if cfg != nil {
 		mode = strings.ToLower(strings.TrimSpace(cfg.YIndexMode))
@@ -864,9 +1010,15 @@ func selectYIndexConfig(size int, cfg *Config) yIndexConfig {
 		if cfg.YIndexWindow > 0 {
 			window = cfg.YIndexWindow
 		}
+		adaptive = cfg.YIndexAdaptiveEpsilon
 	}
 
-	result := yIndexConfig{Mode: "linear", MaxErr: maxErr, Window: window}
+	result := yIndexConfig{
+		Mode:     "linear",
+		MaxErr:   maxErr,
+		Window:   window,
+		Adaptive: adaptive,
+	}
 
 	switch mode {
 	case "learned", "radix", "radixspline", "pgm":
@@ -1126,7 +1278,11 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 			return nil, pqEncodeErr
 		}
 		pqSnapshot = pq.Snapshot()
-		if ref, err := newPQRefinerFromSnapshot(pqSnapshot); err == nil {
+		cacheCapacity := 0
+		if storeCfg != nil {
+			cacheCapacity = storeCfg.PQCacheCapacity
+		}
+		if ref, err := newPQRefinerFromSnapshot(pqSnapshot, cacheCapacity); err == nil {
 			pqRef = ref
 		} else {
 			return nil, err
@@ -1226,6 +1382,7 @@ func BuildWithOptions(opts BuildOptions, embeds [][]float32) (*Store, error) {
 		yIndexNList:     indexCfg.NList,
 		yIndexNProbe:    indexCfg.NProbe,
 		docMetadata:     opts.DocMetadata,
+		yIndexAdaptive:  indexCfg.Adaptive,
 	}
 
 	// OPT-06: Apply centralized configuration (Phase 1.3)
@@ -1935,6 +2092,7 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	s.yIndexNProbe = cfg.NProbe
 	s.yIndexMaxErr = cfg.MaxErr
 	s.yIndexWindow = cfg.Window
+	s.yIndexAdaptive = cfg.Adaptive
 
 	// Phase 3: Use modular index.Build()
 	if len(s.indexY) == 0 {
@@ -1949,11 +2107,12 @@ func (s *Store) initYIndex(cfg yIndexConfig) {
 	}
 
 	idxCfg := &index.Config{
-		Mode:         cfg.Mode,
-		NList:        cfg.NList,
-		NProbe:       cfg.NProbe,
-		MaxError:     cfg.MaxErr,
-		SearchWindow: cfg.Window,
+		Mode:            cfg.Mode,
+		NList:           cfg.NList,
+		NProbe:          cfg.NProbe,
+		MaxError:        cfg.MaxErr,
+		SearchWindow:    cfg.Window,
+		AdaptiveEpsilon: cfg.Adaptive,
 	}
 
 	yIdx, err := index.Build(s.indexY, ids, idxCfg)
@@ -3323,11 +3482,12 @@ func (s *Store) AddEmbedding(vec []float32, metadata string) (int, error) {
 
 	s.rebuildSortedIndex()
 	s.initYIndex(yIndexConfig{
-		Mode:   s.yIndexMode,
-		NList:  s.yIndexNList,
-		NProbe: s.yIndexNProbe,
-		MaxErr: s.yIndexMaxErr,
-		Window: s.yIndexWindow,
+		Mode:     s.yIndexMode,
+		NList:    s.yIndexNList,
+		NProbe:   s.yIndexNProbe,
+		MaxErr:   s.yIndexMaxErr,
+		Window:   s.yIndexWindow,
+		Adaptive: s.yIndexAdaptive,
 	})
 
 	if s.tree != nil {
@@ -3407,42 +3567,44 @@ func (s *Store) Save() error {
 	}
 	enc := gob.NewEncoder(f)
 	ds := diskStore{
-		Mean:             s.mean,
-		U1:               s.u1,
-		U2:               s.u2,
-		U3:               s.u3,
-		IndexY:           s.indexY,
-		ResidualNorms:    s.residuals,
-		CbcrQuant:        append([]byte(nil), s.cbcrQuant...),
-		CbScale:          s.residualMeta.CbScale,
-		CrScale:          s.residualMeta.CrScale,
-		FrameWidth:       s.residualMeta.FrameWidth,
-		FrameHeight:      s.residualMeta.FrameHeight,
-		Count:            len(s.indexY),
-		Video:            s.videoPath,
-		Segments:         s.segmentDir,
-		VideoHash:        s.videoHash,
-		UseMemvid:        s.memvidUsed,
-		RefineThreshold:  s.RefineThreshold(),
-		CandidateInflate: s.candidateInflate,
-		TauAdaptive:      s.tauAdaptive,
-		TauFloor:         s.tauFloor,
-		TauScale:         s.tauScale,
-		LastTau:          s.lastTau,
-		YIndexMode:       s.yIndexMode,
-		YIndexNList:      s.yIndexNList,
-		YIndexNProbe:     s.yIndexNProbe,
-		YIndexMaxErr:     s.yIndexMaxErr,
-		YIndexWindow:     s.yIndexWindow,
-		IndexSnapshot:    s.indexPath,
-		IndexHash:        indexHash,
-		SegmentHash:      segmentHash,
-		ResidualCodec:    s.residualCodec,
-		DocMetadata:      s.docMetadata,
-		RawVectorsPath:   s.rawVectorsPath,
-		RawVectorsHash:   s.rawVectorsHash,
-		RawVectorCount:   s.rawVectorCount,
-		RawVectorDims:    s.rawVectorDims,
+		Mean:              s.mean,
+		U1:                s.u1,
+		U2:                s.u2,
+		U3:                s.u3,
+		IndexY:            s.indexY,
+		ResidualNorms:     s.residuals,
+		CbcrQuant:         append([]byte(nil), s.cbcrQuant...),
+		CbScale:           s.residualMeta.CbScale,
+		CrScale:           s.residualMeta.CrScale,
+		FrameWidth:        s.residualMeta.FrameWidth,
+		FrameHeight:       s.residualMeta.FrameHeight,
+		Count:             len(s.indexY),
+		Video:             s.videoPath,
+		Segments:          s.segmentDir,
+		VideoHash:         s.videoHash,
+		UseMemvid:         s.memvidUsed,
+		RefineThreshold:   s.RefineThreshold(),
+		CandidateInflate:  s.candidateInflate,
+		TauAdaptive:       s.tauAdaptive,
+		TauFloor:          s.tauFloor,
+		TauScale:          s.tauScale,
+		LastTau:           s.lastTau,
+		YIndexMode:        s.yIndexMode,
+		YIndexNList:       s.yIndexNList,
+		YIndexNProbe:      s.yIndexNProbe,
+		YIndexMaxErr:      s.yIndexMaxErr,
+		YIndexWindow:      s.yIndexWindow,
+		YIndexAdaptive:    s.yIndexAdaptive,
+		YIndexAdaptiveSet: true,
+		IndexSnapshot:     s.indexPath,
+		IndexHash:         indexHash,
+		SegmentHash:       segmentHash,
+		ResidualCodec:     s.residualCodec,
+		DocMetadata:       s.docMetadata,
+		RawVectorsPath:    s.rawVectorsPath,
+		RawVectorsHash:    s.rawVectorsHash,
+		RawVectorCount:    s.rawVectorCount,
+		RawVectorDims:     s.rawVectorDims,
 	}
 	if s.pqRefiner != nil && len(s.pqCodes) == len(s.indexY) && len(s.pqCodes) > 0 {
 		codes := make([][]uint8, len(s.pqCodes))
@@ -3547,6 +3709,7 @@ func Load(path string) (*Store, error) {
 		yIndexNProbe:     ds.YIndexNProbe,
 		yIndexMaxErr:     ds.YIndexMaxErr,
 		yIndexWindow:     ds.YIndexWindow,
+		yIndexAdaptive:   ds.YIndexAdaptive,
 		residualCodec:    ds.ResidualCodec,
 		docMetadata:      ds.DocMetadata,
 		rawVectorsPath:   ds.RawVectorsPath,
@@ -3573,6 +3736,17 @@ func Load(path string) (*Store, error) {
 			s.yIndexWindow = defaultYIndexWindow
 		}
 	}
+	adaptive := true
+	if s.cfg != nil {
+		adaptive = s.cfg.YIndexAdaptiveEpsilon
+	}
+	if ds.YIndexAdaptiveSet {
+		adaptive = ds.YIndexAdaptive
+	}
+	if viper.IsSet("WARP_Y_INDEX_ADAPTIVE_EPSILON") && s.cfg != nil {
+		adaptive = s.cfg.YIndexAdaptiveEpsilon
+	}
+	s.yIndexAdaptive = adaptive
 	if ds.PQ.Enabled {
 		snapshot := PQSnapshot{
 			Dims:        ds.PQ.Dims,
@@ -3583,7 +3757,11 @@ func Load(path string) (*Store, error) {
 			Codebooks:   ds.PQ.Codebooks,
 			Rotation:    ds.PQ.Rotation,
 		}
-		if ref, err := newPQRefinerFromSnapshot(snapshot); err == nil {
+		cacheCapacity := 0
+		if s.cfg != nil {
+			cacheCapacity = s.cfg.PQCacheCapacity
+		}
+		if ref, err := newPQRefinerFromSnapshot(snapshot, cacheCapacity); err == nil {
 			s.pqRefiner = ref
 			s.pqCodes = ds.PQ.Codes
 		} else {
@@ -3701,11 +3879,12 @@ func Load(path string) (*Store, error) {
 	}
 	s.rebuildSortedIndex()
 	s.initYIndex(yIndexConfig{
-		Mode:   s.yIndexMode,
-		NList:  s.yIndexNList,
-		NProbe: s.yIndexNProbe,
-		MaxErr: s.yIndexMaxErr,
-		Window: s.yIndexWindow,
+		Mode:     s.yIndexMode,
+		NList:    s.yIndexNList,
+		NProbe:   s.yIndexNProbe,
+		MaxErr:   s.yIndexMaxErr,
+		Window:   s.yIndexWindow,
+		Adaptive: s.yIndexAdaptive,
 	})
 	s.strategies = newRefinementStrategies(s)
 	{

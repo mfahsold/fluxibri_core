@@ -43,9 +43,10 @@ type learnedYIndex struct {
 	maxError     int
 	searchWindow int
 	mapped       *mappedIndex
+	adaptive     *AdaptiveEpsilon
 }
 
-func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int, snapshotPath string) *learnedYIndex {
+func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int, snapshotPath string, enableAdaptive bool) *learnedYIndex {
 	n := len(yValues)
 	if n == 0 {
 		return nil
@@ -77,7 +78,7 @@ func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int
 		anchors = []learnedAnchor{{key: sortedY[0], pos: 0}, {key: sortedY[len(sortedY)-1], pos: len(sortedY) - 1}}
 	}
 
-	return &learnedYIndex{
+	idx := &learnedYIndex{
 		sortedY:      sortedY,
 		sortedIDs:    sortedIDs,
 		anchors:      anchors,
@@ -85,6 +86,14 @@ func buildLearnedYIndex(yValues []float32, ids []int, maxError, searchWindow int
 		searchWindow: searchWindow,
 		mapped:       mapped,
 	}
+	if enableAdaptive {
+		base := maxError
+		if base <= 0 {
+			base = defaultLearnedMaxError
+		}
+		idx.adaptive = NewAdaptiveEpsilon(float64(base))
+	}
+	return idx
 }
 
 func buildLearnedAnchors(sortedY []float32, maxError int) []learnedAnchor {
@@ -169,6 +178,33 @@ func (l *learnedYIndex) searchWithWindow(target float32, k int, windowOverride i
 	}
 	if window < k {
 		window = k
+	}
+
+	if l.adaptive != nil {
+		rangeWidth := l.searchWindow
+		if rangeWidth <= 0 {
+			rangeWidth = defaultLearnedSearchWindow
+		}
+		if rangeWidth < 1 {
+			rangeWidth = 1
+		}
+		rangeID := pos / rangeWidth
+		l.adaptive.RecordQuery(rangeID)
+		if eps := l.adaptive.GetEpsilon(rangeID); eps > 0 {
+			adaptiveWindow := int(math.Ceil(eps * 2))
+			if adaptiveWindow < k {
+				adaptiveWindow = k
+			}
+			// Prevent runaway growth: cap at 4× baseline search window.
+			maxWindow := rangeWidth * 4
+			if maxWindow < k {
+				maxWindow = k
+			}
+			if adaptiveWindow > maxWindow {
+				adaptiveWindow = maxWindow
+			}
+			window = adaptiveWindow
+		}
 	}
 
 	lo := pos - window
@@ -276,13 +312,18 @@ func (l *learnedYIndex) Stats() IndexStats {
 	if l == nil {
 		return IndexStats{Mode: "learned"}
 	}
-	return IndexStats{
+	stats := IndexStats{
 		Mode:         "learned",
 		NumVectors:   len(l.sortedY),
 		NumAnchors:   len(l.anchors),
 		MaxError:     l.maxError,
 		SearchWindow: l.searchWindow,
 	}
+	if l.adaptive != nil {
+		statsCopy := l.adaptive.Stats()
+		stats.AdaptiveStats = &statsCopy
+	}
+	return stats
 }
 
 func max(a, b int) int {

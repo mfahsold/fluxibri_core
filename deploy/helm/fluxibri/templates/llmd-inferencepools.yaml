@@ -2,72 +2,39 @@
 {{- $tiers := dict "micro" .Values.llmd.microTier "small" .Values.llmd.smallTier "big" .Values.llmd.bigTier }}
 {{- range $tierName, $tierConfig := $tiers }}
 ---
-# llm-d InferencePool: {{ $tierName | title }} Tier
-# Model: {{ $tierConfig.modelName }} ({{ $tierConfig.modelSize }})
-# Replicas: {{ $tierConfig.replicas }}
-apiVersion: gateway.llm-d.io/v1alpha1
+# InferencePool: {{ $tierName | title }} Tier
+# Gateway API Inference Extension v1
+# Selects vLLM pods by label and configures endpoint picker for intelligent routing
+apiVersion: inference.networking.k8s.io/v1
 kind: InferencePool
 metadata:
   name: {{ $tierConfig.name }}
   namespace: {{ $.Values.global.namespace }}
   labels:
-    {{- include "llmd.labels" (dict "tier" $tierName "root" $) | nindent 4 }}
+    app.kubernetes.io/name: {{ $tierConfig.name }}
+    app.kubernetes.io/component: inference-pool
+    app.kubernetes.io/part-of: fluxibri-llmd
+    fluxibri.io/tier: {{ $tierName }}
 spec:
-  multinode: false
-  
-  # Model configuration
-  modelArtifacts:
-    uri: {{ $tierConfig.modelUri | quote }}
-    name: {{ $tierConfig.modelName | quote }}
-    size: {{ $tierConfig.modelSize }}
-    authSecretName: {{ $.Values.llmd.authSecretName | quote }}
-  
-  # Routing configuration (external service)
-  routing:
-    servicePort: {{ $tierConfig.servicePort }}
-    proxy:
-      image: {{ $.Values.llmd.routingSidecar.image }}
-      connector: {{ $.Values.llmd.routingSidecar.connector }}
-      secure: {{ $.Values.llmd.routingSidecar.secure }}
-    inferencePool:
-      create: false  # Managed by parent Gateway
-    httpRoute:
-      create: false  # Managed by parent HTTPRoute
-    epp:
-      create: false  # External endpoint policy not needed
-  
-  # Inference service (vLLM decode pods)
-  decode:
-    create: true
-    replicas: {{ $tierConfig.replicas }}
-    
-    # Prometheus monitoring
-    monitoring:
-      podmonitor:
-        enabled: {{ $.Values.llmd.monitoring.enabled }}
-        portName: "metrics"
-        path: "/metrics"
-        interval: {{ $.Values.llmd.monitoring.interval | quote }}
-    
-    # vLLM container with tier-specific config
-    containers:
-      {{- include "llmd.vllmContainer" (dict "tier" $tierConfig "root" $) | nindent 6 }}
-    
-    # Volumes (cache + optional persistence for big tier)
-    volumes:
-      - name: cache-volume
-        emptyDir: {}
-      {{- if and (eq $tierConfig.name "fluxibri-big") $tierConfig.persistence.enabled }}
-      - name: model-cache
-        persistentVolumeClaim:
-          claimName: {{ $tierConfig.persistence.claimName }}
-      {{- else if eq $tierConfig.name "fluxibri-big" }}
-      - name: model-cache
-        emptyDir: {}  # Fallback if PVC not configured
-      {{- end }}
-  
-  # Prefill disabled (decode-only mode)
-  prefill:
-    create: false
+  # Selector: Find vLLM pods for this tier
+  selector:
+    matchLabels:
+      app: vllm-{{ $tierName }}
+      tier: {{ $tierName }}
+
+  # TargetPorts: Port exposed by vLLM pods (OpenAI-compatible API)
+  targetPorts:
+    - number: 8000
+
+  # EndpointPickerRef: Reference to endpoint picker service for intelligent routing
+  # The EPP monitors vLLM metrics (queue depth, KV cache, GPU memory) and selects
+  # the optimal pod for each request
+  endpointPickerRef:
+    name: vllm-{{ $tierName }}-endpoint-picker
+    kind: Service
+    group: ""  # Core API group
+    port:
+      number: 9002
+    failureMode: FailClose  # Reject requests if EPP is unavailable (safe default)
 {{- end }}
 {{- end }}

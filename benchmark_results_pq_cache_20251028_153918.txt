@@ -1,0 +1,119 @@
+PQ Cache Capacity Sweep Benchmark
+Date: Tue Oct 28 03:39:18 PM CET 2025
+System: Linux codeai-ThinkPad-X1-Carbon-5th 6.14.0-33-generic #33~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 19 17:02:30 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+
+========================================
+Testing WARP_PQ_CACHE_CAPACITY=0
+========================================
+
+--- Compression Ratio Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.007s
+
+--- Distance Table Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.007s
+
+--- End-to-End Query Benchmark ---
+2025/10/28 15:39:22 [WARN] Invalid WARP_LOG_LEVEL=INVALID, using INFO
+2025/10/28 15:39:22 [WARN] Invalid WARP_MEMVID_CRF=100 (range 0-51), using default 23
+2025/10/28 15:39:22 [WARN] Invalid WARP_MEMVID_PRESET=hyperspeed, using medium
+2025/10/28 15:39:22 [WARN] Invalid duration for WARP_GPU_SIGNAL_TTL=invalid, using default 5s
+2025/10/28 15:39:22 [WARN] Invalid WARP_REFINER_MODE=quantum, using ycbr
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore	0.491s
+
+--- Cache Stats ---
+Cache disabled (capacity=0)
+
+========================================
+Testing WARP_PQ_CACHE_CAPACITY=64
+========================================
+
+--- Compression Ratio Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.009s
+
+--- Distance Table Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.008s
+
+--- End-to-End Query Benchmark ---
+2025/10/28 15:39:27 [WARN] Invalid WARP_LOG_LEVEL=INVALID, using INFO
+2025/10/28 15:39:27 [WARN] Invalid WARP_MEMVID_CRF=100 (range 0-51), using default 23
+2025/10/28 15:39:27 [WARN] Invalid WARP_MEMVID_PRESET=hyperspeed, using medium
+2025/10/28 15:39:27 [WARN] Invalid duration for WARP_GPU_SIGNAL_TTL=invalid, using default 5s
+2025/10/28 15:39:27 [WARN] Invalid WARP_REFINER_MODE=quantum, using ycbr
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore	0.348s
+
+--- Cache Stats ---
+
+========================================
+Testing WARP_PQ_CACHE_CAPACITY=128
+========================================
+
+--- Compression Ratio Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.009s
+
+--- Distance Table Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.009s
+
+--- End-to-End Query Benchmark ---
+2025/10/28 15:39:36 [WARN] Invalid WARP_LOG_LEVEL=INVALID, using INFO
+2025/10/28 15:39:36 [WARN] Invalid WARP_MEMVID_CRF=100 (range 0-51), using default 23
+2025/10/28 15:39:36 [WARN] Invalid WARP_MEMVID_PRESET=hyperspeed, using medium
+2025/10/28 15:39:36 [WARN] Invalid duration for WARP_GPU_SIGNAL_TTL=invalid, using default 5s
+2025/10/28 15:39:36 [WARN] Invalid WARP_REFINER_MODE=quantum, using ycbr
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore	0.493s
+
+--- Cache Stats ---
+
+========================================
+Testing WARP_PQ_CACHE_CAPACITY=256
+========================================
+
+--- Compression Ratio Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.007s
+
+--- Distance Table Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.008s
+
+--- End-to-End Query Benchmark ---
+2025/10/28 15:39:43 [WARN] Invalid WARP_LOG_LEVEL=INVALID, using INFO
+2025/10/28 15:39:43 [WARN] Invalid WARP_MEMVID_CRF=100 (range 0-51), using default 23
+2025/10/28 15:39:43 [WARN] Invalid WARP_MEMVID_PRESET=hyperspeed, using medium
+2025/10/28 15:39:43 [WARN] Invalid duration for WARP_GPU_SIGNAL_TTL=invalid, using default 5s
+2025/10/28 15:39:43 [WARN] Invalid WARP_REFINER_MODE=quantum, using ycbr
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore	0.336s
+
+--- Cache Stats ---
+
+========================================
+Testing WARP_PQ_CACHE_CAPACITY=512
+========================================
+
+--- Compression Ratio Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.020s
+
+--- Distance Table Benchmark ---
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore/compress	0.007s
+
+--- End-to-End Query Benchmark ---
+2025/10/28 15:39:50 [WARN] Invalid WARP_LOG_LEVEL=INVALID, using INFO
+2025/10/28 15:39:50 [WARN] Invalid WARP_MEMVID_CRF=100 (range 0-51), using default 23
+2025/10/28 15:39:50 [WARN] Invalid WARP_MEMVID_PRESET=hyperspeed, using medium
+2025/10/28 15:39:50 [WARN] Invalid duration for WARP_GPU_SIGNAL_TTL=invalid, using default 5s
+2025/10/28 15:39:50 [WARN] Invalid WARP_REFINER_MODE=quantum, using ycbr
+PASS
+ok  	github.com/mfahsold/fluxibri_core/pkg/warpstore	0.327s
+
+--- Cache Stats ---

@@ -33,7 +33,7 @@ func BenchmarkLearnedYIndexAdaptive(b *testing.B) {
 		k        = 32
 	)
 	yValues, ids := makeLearnedIndexDataset(dataSize)
-	idx := buildLearnedYIndex(yValues, ids, defaultLearnedMaxError, defaultLearnedSearchWindow, "")
+	idx := buildLearnedYIndex(yValues, ids, defaultLearnedMaxError, defaultLearnedSearchWindow, "", true)
 	targets := make([]float32, 2048)
 	for i := range targets {
 		targets[i] = float32(rand.NormFloat64()*100 + 200)

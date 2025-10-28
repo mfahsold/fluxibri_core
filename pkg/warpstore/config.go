@@ -44,11 +44,12 @@ type Config struct {
 	MemvidPreset string // WARP_MEMVID_PRESET: Encoding speed (ultrafast/fast/medium/slow, default: medium)
 
 	// IVF parameters
-	YIndexNList  int // WARP_Y_INDEX_NLIST: Number of IVF clusters (0=auto, default: 0)
-	YIndexNProbe int // WARP_Y_INDEX_NPROBE: Clusters to search (0=auto, default: 0)
-	YIndexMode   string
-	YIndexMaxErr int
-	YIndexWindow int
+	YIndexNList           int // WARP_Y_INDEX_NLIST: Number of IVF clusters (0=auto, default: 0)
+	YIndexNProbe          int // WARP_Y_INDEX_NPROBE: Clusters to search (0=auto, default: 0)
+	YIndexMode            string
+	YIndexMaxErr          int
+	YIndexWindow          int
+	YIndexAdaptiveEpsilon bool // WARP_Y_INDEX_ADAPTIVE_EPSILON: Enable adaptive epsilon tuning (default: true)
 
 	// PQ configuration
 	PQEnabled         bool    // WARP_PQ_ENABLED: Enable Product Quantization stage (default: false)
@@ -59,6 +60,7 @@ type Config struct {
 	QuantizeMode      string  // WARP_QUANTIZE: none|pq|auto (default: auto)
 	ANNRecallTarget   float64 // WARP_ANN_RECALL_TARGET: Desired Recall@K baseline for ANN tuning (default: 0.95)
 	ANNExactRerankTop int     // WARP_ANN_EXACT_RERANK_TOP: Exact rerank on top-N ANN hits (default: 50, 0=disabled)
+	PQCacheCapacity   int     // WARP_PQ_CACHE_CAPACITY: PQ centroid cache capacity (0=disabled, default: 256)
 
 	// Refinement mode
 	RefinerMode string // WARP_REFINER_MODE: ycbr/pq/avq/hybrid/adaptive/exact (default: ycbr)
@@ -118,6 +120,7 @@ func DefaultConfig() *Config {
 		YIndexMode:                 "",
 		YIndexMaxErr:               defaultYIndexMaxError,
 		YIndexWindow:               defaultYIndexWindow,
+		YIndexAdaptiveEpsilon:      true,
 		PQEnabled:                  false,
 		PQSubspaces:                16,
 		PQCentroids:                256,
@@ -126,6 +129,7 @@ func DefaultConfig() *Config {
 		QuantizeMode:               "",
 		ANNRecallTarget:            0.95,
 		ANNExactRerankTop:          50,
+		PQCacheCapacity:            256,
 		RefinerMode:                "ycbr",
 		ExactCandidateCutoff:       defaultExactCandidateCutoff,
 		ExactKThreshold:            defaultExactKThreshold,
@@ -204,6 +208,7 @@ func LoadConfig() *Config {
 	if cfg.YIndexWindow <= 0 {
 		cfg.YIndexWindow = defaultYIndexWindow
 	}
+	cfg.YIndexAdaptiveEpsilon = getConfigBool("WARP_Y_INDEX_ADAPTIVE_EPSILON", cfg.YIndexAdaptiveEpsilon)
 
 	// Refinement
 	cfg.RefinerMode = strings.ToLower(getConfigString("WARP_REFINER_MODE", cfg.RefinerMode))
@@ -261,6 +266,11 @@ func LoadConfig() *Config {
 	if cfg.ANNExactRerankTop < 0 {
 		cfg.ANNExactRerankTop = 0
 	}
+cfg.PQCacheCapacity = getConfigInt("WARP_PQ_CACHE_CAPACITY", cfg.PQCacheCapacity)
+if cfg.PQCacheCapacity < 0 {
+	log.Printf("[WARN] Invalid WARP_PQ_CACHE_CAPACITY=%d (must be ≥0); disabling PQ cache", cfg.PQCacheCapacity)
+	cfg.PQCacheCapacity = 0
+}
 
 	// Energy
 	rawEnergy := cfgutil.GetStringWithFallback("ENERGY_MODE", cfg.Energy.String())

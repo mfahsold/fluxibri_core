@@ -383,9 +383,10 @@ func TestIndexStats(t *testing.T) {
 
 	t.Run("learned stats", func(t *testing.T) {
 		idx, _ := Build(yValues, ids, &Config{
-			Mode:         "learned",
-			MaxError:     32,
-			SearchWindow: 96,
+			Mode:            "learned",
+			MaxError:        32,
+			SearchWindow:    96,
+			AdaptiveEpsilon: true,
 		})
 		stats := idx.Stats()
 		if stats.Mode != "learned" {
@@ -399,6 +400,9 @@ func TestIndexStats(t *testing.T) {
 		}
 		if stats.SearchWindow != 96 {
 			t.Errorf("SearchWindow = %d, want 96", stats.SearchWindow)
+		}
+		if stats.AdaptiveStats == nil {
+			t.Errorf("AdaptiveStats should be populated when adaptive epsilon is enabled")
 		}
 	})
 }

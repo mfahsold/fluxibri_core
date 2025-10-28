@@ -55,6 +55,33 @@ func TestPQStatsReflectsRefiner(t *testing.T) {
 	}
 }
 
+func TestPQStatsReportsCache(t *testing.T) {
+	snapshot := PQSnapshot{
+		Dims: 4,
+		M:    2,
+		K:    2,
+		Codebooks: [][][]float32{
+			{{0, 0}, {1, 1}},
+			{{2, 2}, {3, 3}},
+		},
+	}
+	ref, err := newPQRefinerFromSnapshot(snapshot, 3)
+	if err != nil {
+		t.Fatalf("newPQRefinerFromSnapshot failed: %v", err)
+	}
+	store := &Store{pqRefiner: ref}
+	stats := store.PQStats()
+	if !stats.CacheEnabled {
+		t.Fatalf("expected PQ cache to be enabled")
+	}
+	if stats.CacheCapacity != 3 {
+		t.Fatalf("unexpected cache capacity: %+v", stats)
+	}
+	if stats.CacheSize <= 0 || stats.CacheSize > stats.CacheCapacity {
+		t.Fatalf("unexpected cache size metrics: %+v", stats)
+	}
+}
+
 func TestBuildWithOptionsAutoEnablesPQ(t *testing.T) {
 	resetWarpConfig(t)
 	t.Setenv("WARP_PQ_AUTO_THRESHOLD", "4")

@@ -4,11 +4,14 @@
 
 # Global settings
 global:
+  # Kubernetes namespace for all resources
+  namespace: "fluxibri"
   # Docker image registry
   imageRegistry: "localhost:5000"
   # Image pull policy
   imagePullPolicy: IfNotPresent
   # Image tag (defaults to chart appVersion)
+  imageTag: ""
 # Storage configuration
 storage:
   # Persistent volume for models
@@ -78,6 +81,91 @@ autoscaling:
     minReplicas: 2
     maxReplicas: 10
     targetCPUUtilizationPercentage: 70
+
+# Orchestrator service configuration
+orchestrator:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: "fluxibri-orchestrator"
+    tag: "latest"
+
+  service:
+    type: ClusterIP
+    grpcPort: 50051
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+
+  env:
+    # Redis configuration
+    REDIS_HOST: "redis"
+    REDIS_PORT: "6379"
+    REDIS_DB: "0"
+
+    # Retriever service
+    RETRIEVER_HOST: "retriever"
+    RETRIEVER_PORT: "50052"
+
+    # llm-d Gateway configuration (templated for use with Gateway resource)
+    LLMD_GATEWAY_HOST: "{{ .Values.llmd.gateway.name }}.{{ .Values.llmd.gateway.namespace }}.svc.cluster.local"
+    LLMD_GATEWAY_PORT: "{{ .Values.llmd.gateway.port }}"
+    LLMD_MICRO_ENDPOINT: "/llmd/micro/v1/chat/completions"
+    LLMD_SMALL_ENDPOINT: "/llmd/small/v1/chat/completions"
+    LLMD_BIG_ENDPOINT: "/llmd/big/v1/chat/completions"
+
+    # Logging
+    LOG_LEVEL: "INFO"
+
+# Redis cache configuration
+redis:
+  enabled: true
+
+  image:
+    repository: "redis"
+    tag: "7-alpine"
+
+  service:
+    port: 6379
+
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+# Retriever service configuration
+retriever:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: "fluxibri-retriever"
+    tag: "latest"
+
+  service:
+    grpcPort: 50052
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+
+  env:
+    # Warp-Core configuration
+    WARP_INDEX_PATH: "/app/context_builder"
+    LOG_LEVEL: "INFO"
 
 # llm-d Distributed Inference Configuration
 # See: docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md

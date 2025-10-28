@@ -25,6 +25,7 @@ type Stats struct {
 	YIndexNProbe   int
 	YIndexMaxErr   int
 	YIndexWindow   int
+	YIndexAdaptive bool
 	UsesMemvid     bool
 	CandidateBoost int
 	ResidualCodec  string
@@ -54,6 +55,7 @@ func Inspect(path string) (*Stats, error) {
 		YIndexNProbe:   ds.YIndexNProbe,
 		YIndexMaxErr:   ds.YIndexMaxErr,
 		YIndexWindow:   ds.YIndexWindow,
+		YIndexAdaptive: ds.YIndexAdaptive,
 		UsesMemvid:     ds.UseMemvid,
 		CandidateBoost: ds.CandidateInflate,
 		ResidualCodec:  ds.ResidualCodec,

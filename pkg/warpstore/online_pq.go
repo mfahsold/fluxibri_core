@@ -533,6 +533,13 @@ type OnlinePQStats struct {
 	CodebookUpdates int64
 	RotationUpdates int64
 	LastUpdateTime  time.Time
+	CacheEnabled    bool
+	CacheCapacity   int
+	CacheSize       int
+	CacheHitRate    float64
+	CacheHits       int64
+	CacheMisses     int64
+	CacheEvictions  int64
 }
 
 // EstimateCompressionRatio returns the PQ compression ratio (original/compressed).

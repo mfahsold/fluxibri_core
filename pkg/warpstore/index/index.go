@@ -60,6 +60,7 @@ type IndexStats struct {
 	NumAnchors    int           // Learned index anchor count (0 otherwise)
 	MaxError      int           // Learned index positional error bound (0 otherwise)
 	SearchWindow  int           // Learned index base window size (0 otherwise)
+	AdaptiveStats *AdaptiveEpsilonStats
 }
 
 // linearYIndex implements simple sorted-array search for small datasets.
@@ -99,6 +100,7 @@ type Config struct {
 	SnapshotPath          string  // Path to persisted Y-index snapshot (optional)
 	HeavyClusterThreshold float64 // Fractional threshold (0..1) for skew warnings (default: 0.05)
 	HeavyClusterTop       int     // Number of heavy clusters to surface (default: 3)
+	AdaptiveEpsilon       bool    // Enable adaptive epsilon tuning for learned indexes
 }
 
 // NewConfig returns a Config with safe defaults for the given dataset size.
@@ -111,6 +113,7 @@ func NewConfig(size int) *Config {
 			SearchWindow:          defaultLearnedSearchWindow,
 			HeavyClusterThreshold: 0.05,
 			HeavyClusterTop:       3,
+			AdaptiveEpsilon:       true,
 		}
 	}
 	// Use heuristic from OPT-07: NList ≈ sqrt(N)
@@ -136,6 +139,7 @@ func NewConfig(size int) *Config {
 		SearchWindow:          defaultLearnedSearchWindow,
 		HeavyClusterThreshold: 0.05,
 		HeavyClusterTop:       3,
+		AdaptiveEpsilon:       true,
 	}
 }
 
@@ -174,7 +178,7 @@ func Build(yValues []float32, ids []int, cfg *Config) (YIndex, error) {
 	case "linear":
 		return buildLinearYIndex(yValues, ids), nil
 	case "learned", "radix", "radixspline", "pgm":
-		return buildLearnedYIndex(yValues, ids, cfg.MaxError, cfg.SearchWindow, cfg.SnapshotPath), nil
+		return buildLearnedYIndex(yValues, ids, cfg.MaxError, cfg.SearchWindow, cfg.SnapshotPath, cfg.AdaptiveEpsilon), nil
 	case "quantised", "ivf", "pq", "ivfpq":
 		if cfg.NList <= 1 || len(yValues) < cfg.NList {
 			// Fall back to linear for degenerate cases

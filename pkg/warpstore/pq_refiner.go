@@ -7,6 +7,7 @@ package warpstore
 import (
 	"fmt"
 
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/compress"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/distance/simd"
 )
 
@@ -18,9 +19,10 @@ type pqRefiner struct {
 	useRotation bool
 	codebooks   [][][]float32
 	rotation    [][]float32
+	cache       *compress.PQCodebookCache
 }
 
-func newPQRefinerFromSnapshot(snapshot PQSnapshot) (*pqRefiner, error) {
+func newPQRefinerFromSnapshot(snapshot PQSnapshot, cacheCapacity int) (*pqRefiner, error) {
 	if snapshot.M <= 0 || snapshot.K <= 0 || snapshot.Dims <= 0 {
 		return nil, fmt.Errorf("warpstore: invalid PQ snapshot")
 	}
@@ -70,7 +72,42 @@ func newPQRefinerFromSnapshot(snapshot PQSnapshot) (*pqRefiner, error) {
 		useRotation: useRotation,
 		codebooks:   codebooks,
 		rotation:    rotation,
+		cache:       buildPQCache(cacheCapacity, subDims, codebooks),
 	}, nil
+}
+
+func buildPQCache(capacity int, subDims int, codebooks [][][]float32) *compress.PQCodebookCache {
+	if capacity <= 0 || subDims <= 0 || len(codebooks) == 0 {
+		return nil
+	}
+	cache := compress.NewPQCodebookCache(capacity, subDims)
+	prefetchLimit := capacity
+	prefetch := make([]struct {
+		Subquantizer int
+		Code         int
+		Vector       []float32
+	}, 0, minInt(prefetchLimit, len(codebooks)*len(codebooks[0])))
+	for sub := 0; sub < len(codebooks) && len(prefetch) < prefetchLimit; sub++ {
+		for code := 0; code < len(codebooks[sub]) && len(prefetch) < prefetchLimit; code++ {
+			vec := codebooks[sub][code]
+			if len(vec) == 0 {
+				continue
+			}
+			prefetch = append(prefetch, struct {
+				Subquantizer int
+				Code         int
+				Vector       []float32
+			}{
+				Subquantizer: sub,
+				Code:         code,
+				Vector:       vec,
+			})
+		}
+	}
+	if len(prefetch) > 0 {
+		cache.Prefetch(prefetch)
+	}
+	return cache
 }
 
 func (pr *pqRefiner) distanceTables(query []float32) ([][]float32, error) {
@@ -92,7 +129,7 @@ func (pr *pqRefiner) distanceTables(query []float32) ([][]float32, error) {
 		base := i * pr.subDims
 		subvec := vec[base : base+pr.subDims]
 		for j := 0; j < pr.k; j++ {
-			centroid := pr.codebooks[i][j]
+			centroid := pr.lookupCentroid(i, j)
 			tables[i][j] = simd.EuclideanDistance(subvec, centroid)
 		}
 	}
@@ -113,6 +150,33 @@ func (pr *pqRefiner) applyRotation(vec []float32) []float32 {
 		rotated[i] = sum
 	}
 	return rotated
+}
+
+func (pr *pqRefiner) lookupCentroid(subq, code int) []float32 {
+	if pr.cache == nil {
+		return pr.codebooks[subq][code]
+	}
+	if centroid, ok := pr.cache.Get(subq, code); ok {
+		return centroid
+	}
+	centroid := pr.codebooks[subq][code]
+	pr.cache.Put(subq, code, centroid)
+	return centroid
+}
+
+func (pr *pqRefiner) cacheStats() *compress.PQCodebookCacheStats {
+	if pr == nil || pr.cache == nil {
+		return nil
+	}
+	stats := pr.cache.Stats()
+	return &stats
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func (pr *pqRefiner) Encode(vec []float32) ([]uint8, error) {

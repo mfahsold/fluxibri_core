@@ -1,0 +1,6 @@
+End-to-End Latency Benchmark (Combined Optimizations)
+Date: Tue Oct 28 03:39:56 PM CET 2025
+
+========================================
+Config: PQ_CACHE=DISABLED, ADAPTIVE=DISABLED
+========================================

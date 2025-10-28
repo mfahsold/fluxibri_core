@@ -121,11 +121,12 @@ func (s *Store) UpdateFromBatch(newEmbeds [][]float32, alpha float64) error {
 	}
 	s.rebuildSortedIndex()
 	s.initYIndex(yIndexConfig{
-		Mode:   s.yIndexMode,
-		NList:  s.yIndexNList,
-		NProbe: s.yIndexNProbe,
-		MaxErr: s.yIndexMaxErr,
-		Window: s.yIndexWindow,
+		Mode:     s.yIndexMode,
+		NList:    s.yIndexNList,
+		NProbe:   s.yIndexNProbe,
+		MaxErr:   s.yIndexMaxErr,
+		Window:   s.yIndexWindow,
+		Adaptive: s.yIndexAdaptive,
 	})
 	vectors := make([][]float32, 0, len(approx)+len(newEmbeds))
 	vectors = append(vectors, approx...)

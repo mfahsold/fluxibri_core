@@ -14,6 +14,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/k8s/inferencepool"
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
@@ -1474,32 +1475,39 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 		"endpoint", endpoint,
 	)
 
-	// Select backend client based on tier (for now, use existing clients)
-	// TODO: Replace with actual Gateway API client when llm-d CRDs are installed
-	var client InferenceBackend
-	if tier == "big" && s.localaiClient != nil {
-		client = s.localaiClient
-	} else if s.ollamaClient != nil {
-		client = s.ollamaClient
-	} else {
-		return nil, fmt.Errorf("no inference backend available for tier %s", tier)
+	// Get tier-specific llmd client (wired in Phase 3, Task 7)
+	tierType := TierType(0)
+	switch tier {
+	case "micro":
+		tierType = TierMicro
+	case "small":
+		tierType = TierSmall
+	case "big":
+		tierType = TierBig
+	default:
+		return nil, fmt.Errorf("unknown tier: %s", tier)
 	}
 
-	req := GenerateRequest{
-		Model:             "auto",
-		Prompt:            j.Prompt,
-		MaxTokens:         j.MaxTokens,
-		Temperature:       j.Temperature,
-		TopK:              j.TopK,
-		TopP:              j.TopP,
-		RepetitionPenalty: j.RepeatPenalty,
-		Stop:              []string{},
+	llmdClient, err := s.getLLMDClient(tierType)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get llm-d client for tier %s: %w", tier, err)
+	}
+
+	// Create llmd-specific completion request
+	llmdReq := &llmd.CompletionRequest{
+		Model:       tierType.ModelName(),
+		Prompt:      j.Prompt,
+		MaxTokens:   j.MaxTokens,
+		Temperature: float64(j.Temperature),
+		TopP:        float64(j.TopP),
+		Stream:      false, // Blocking mode for cascade
 	}
 
 	logging.Logger.Sugar().Infow("🔄 [LLM-D_INFERENCE_START] Starting InferencePool inference",
 		"job_id", attemptJobID,
 		"tier", tier,
 		"endpoint", endpoint,
+		"model", llmdReq.Model,
 		"max_tokens", j.MaxTokens,
 		"temperature", j.Temperature,
 	)
@@ -1508,7 +1516,7 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 	inferenceCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 
-	resp, err := client.Generate(inferenceCtx, req)
+	resp, err := llmdClient.Completions(inferenceCtx, llmdReq)
 	generationDuration := time.Since(startTime)
 
 	if err != nil {
@@ -1521,21 +1529,31 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 		return nil, fmt.Errorf("executeInferencePoolInference: %s generate failed: %w", tier, err)
 	}
 
-	// Parse response to CascadeResult
+	// Parse llmd.CompletionResponse to CascadeResult
+	if len(resp.Choices) == 0 {
+		return nil, fmt.Errorf("llm-d response has no choices")
+	}
+
+	answerText := resp.Choices[0].Text
+	completionTokens := 0
+	if resp.Usage != nil {
+		completionTokens = resp.Usage.CompletionTokens
+	}
+
 	result := &CascadeResult{
-		AnswerText:      resp.Text,
+		AnswerText:      answerText,
 		Confidence:      0.95, // InferencePools don't provide confidence - assume high
 		WorkerTier:      tier,
 		Escalated:       false,
 		Attempts:        1,
-		TotalTokens:     resp.TokensGenerated,
+		TotalTokens:     completionTokens,
 		GenerationMS:    float64(generationDuration.Milliseconds()),
 		TokensPerSecond: 0,
 	}
 
 	// Calculate tokens per second if we have token count
-	if resp.TokensGenerated > 0 && generationDuration.Seconds() > 0 {
-		result.TokensPerSecond = float64(resp.TokensGenerated) / generationDuration.Seconds()
+	if completionTokens > 0 && generationDuration.Seconds() > 0 {
+		result.TokensPerSecond = float64(completionTokens) / generationDuration.Seconds()
 	}
 
 	logging.Logger.Sugar().Infow("✅ [LLM-D_INFERENCE_COMPLETE] InferencePool inference successful",

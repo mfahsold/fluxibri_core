@@ -25,8 +25,10 @@ spec:
             type: PathPrefix
             value: /llmd/micro
       backendRefs:
-        - name: {{ .Values.llmd.microTier.name }}
-          port: {{ .Values.llmd.microTier.servicePort }}
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: {{ .Values.llmd.microTier.name }}
+          port: 8000
           weight: 100
       
       filters:
@@ -44,8 +46,10 @@ spec:
             type: PathPrefix
             value: /llmd/small
       backendRefs:
-        - name: {{ .Values.llmd.smallTier.name }}
-          port: {{ .Values.llmd.smallTier.servicePort }}
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: {{ .Values.llmd.smallTier.name }}
+          port: 8000
           weight: 100
       
       filters:
@@ -62,8 +66,10 @@ spec:
             type: PathPrefix
             value: /llmd/big
       backendRefs:
-        - name: {{ .Values.llmd.bigTier.name }}
-          port: {{ .Values.llmd.bigTier.servicePort }}
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: {{ .Values.llmd.bigTier.name }}
+          port: 8000
           weight: 100
       
       filters:

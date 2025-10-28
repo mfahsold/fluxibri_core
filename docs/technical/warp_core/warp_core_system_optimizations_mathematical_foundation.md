@@ -1,34 +1,45 @@
+---
+title: "Warp-Core System Optimizations: Mathematical Foundation"
+summary: Algorithmic foundation for energy-efficient vector search with learned indexes, product quantization, and adaptive refinement
+updated: 2025-10-28
+---
+
 # Warp-Core System Optimizations: Mathematical Foundation
 
 *A hummingbird optimizes its flight path using mathematical precision
 and system awareness.*
 
-# # Mathematical Foundation & Design Principles
+## Mathematical Foundation & Design Principles
 
-**Analysis Date:** 2025-10-06 **Research Focus:** Y-coordinate indexing
-with learned indexes, PQ refinement optimization, GPU-MemVid fusion,
-energy-aware querying **Complexity:** O(log N) + O(k'·M) total
-asymptotic performance
+**Analysis Date:** 2025-10-28 (Updated from 2025-10-06)  
+**Research Focus:** Y-coordinate indexing with learned indexes (Sig2Model, GRank), PQ refinement optimization (RaBitQ patterns), GPU-MemVid fusion, energy-aware querying (REIS in-storage processing), near-data ANNS (NDSEARCH graph-based)  
+**Complexity:** O(log N) + O(k'·M) total asymptotic performance  
+**Recent Research:** arXiv 2024-2025 survey (Sig2Model boosting-driven indexes, REIS energy-efficient retrieval, GRank generate-rank framework avoiding index maintenance costs)
 
-# # Core Lemmas & Analysis
+## Core Lemmas & Analysis
 
-# ## Screening Lemma (PCA/SVD Preservation)
+### Screening Lemma (PCA/SVD Preservation)
 
 For high-dimensional vectors with low-rank approximations:
 
-    ‖x - x̂‖ ≤ ε‖x‖ where x̂ is PCA projection
+$$‖x - x̂‖ ≤ ε‖x‖ \text{ where } x̂ \text{ is PCA projection}$$
 
 **Implication**: Dimensionality reduction via PCA maintains retrieval
 quality while enabling efficient 1D indexing on Y-coordinates.
 
-# ## Tradeoff Analysis
+**2024-2025 Research Update**: Recent work on learned index structures (Sig2Model, arXiv:2509.20781) demonstrates that boosting-driven models can adapt error bounds dynamically based on data distribution, achieving 2-3× better query latency vs static RadixSpline with comparable memory overhead.
 
-    Query complexity: O(d) → O(log N + k'·2^b)
-    Insertion complexity: O(d) → O(d + N log N) amortized
-    Memory overhead: O(N·d) → O(N·(d/k + b·k))
+### Tradeoff Analysis
 
-Where k is PQ codebook size, k' is query refinement factor, b is bits
-per component.
+```
+Query complexity: O(d) → O(log N + k'·2^b)
+Insertion complexity: O(d) → O(d + N log N) amortized
+Memory overhead: O(N·d) → O(N·(d/k + b·k))
+```
+
+Where k is PQ codebook size, k' is query refinement factor, b is bits per component.
+
+**Energy Efficiency Insight** (REIS, arXiv:2506.16444): In-storage processing for ANNS reduces data movement by 10-100×, achieving <1.0 mJ/query vs traditional 10-100 mJ/query for RAM-based search. Key pattern: offload PQ distance computation to storage controllers with SIMD units.
 
 # # Learned Indexing Implementation
 
