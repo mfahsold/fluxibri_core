@@ -393,7 +393,7 @@ func RunE() error {
 				return
 			}
 
-			// Build models list: llm-d tiers + voice model
+			// Build models list: llm-d tiers + specialized models + voice
 			models := []map[string]any{
 				// llm-d tier models (OpenAI-compatible for Open WebUI)
 				{
@@ -420,6 +420,47 @@ func RunE() error {
 					"tier":     "big",
 					"type":     "chat",
 				},
+				// Specialized Models (Code, Image, OCR)
+				{
+					"id":            "llmd-coding",
+					"object":        "model",
+					"owned_by":      "fluxibri",
+					"created":       time.Now().Unix(),
+					"tier":          "coding",
+					"type":          "chat",
+					"capabilities":  []string{"code-completion", "debugging", "refactoring"},
+					"backend":       "ollama",
+					"backend_model": viper.GetString("OLLAMA_CODING_MODEL"),
+					"energy_cost":   "medium",
+				},
+				{
+					"id":            "llmd-ocr",
+					"object":        "model",
+					"owned_by":      "fluxibri",
+					"created":       time.Now().Unix(),
+					"tier":          "ocr",
+					"type":          "multimodal",
+					"capabilities":  []string{"document-ocr", "table-extraction", "handwriting"},
+					"backend":       "ollama",
+					"backend_model": viper.GetString("OLLAMA_OCR_MODEL"),
+					"energy_cost":   "medium-high",
+				},
+			}
+
+			// Add Stable Diffusion model if enabled
+			if viper.GetBool("STABLE_DIFFUSION_ENABLED") {
+				models = append(models, map[string]any{
+					"id":           "llmd-diffusion",
+					"object":       "model",
+					"owned_by":     "fluxibri",
+					"created":      time.Now().Unix(),
+					"tier":         "diffusion",
+					"type":         "image",
+					"capabilities": []string{"text-to-image", "image-to-image", "inpainting"},
+					"backend":      "automatic1111",
+					"backend_url":  viper.GetString("STABLE_DIFFUSION_URL"),
+					"energy_cost":  "high",
+				})
 			}
 
 			// Add voice model if available
@@ -490,6 +531,9 @@ func RunE() error {
 			}
 
 			last := req.Messages[len(req.Messages)-1]
+
+			// Streaming support now enabled after context cancellation fix
+
 			logging.Logger.Sugar().Infow("✅ [API_REQUEST] Request parsed successfully",
 				"message_count", len(req.Messages),
 				"last_role", last.Role,
@@ -542,7 +586,6 @@ func RunE() error {
 					Role:        role,
 				}
 				c, cancel := context.WithTimeout(reqCtx, timeout)
-				defer cancel()
 				stream, err := client.GenerateStream(c, gReq)
 				if err != nil {
 					ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
@@ -562,6 +605,7 @@ func RunE() error {
 
 				var acc strings.Builder
 				ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
+					defer cancel() // Move defer cancel() here - cancels only after stream ends
 					for {
 						res, err := stream.Recv()
 						if err != nil {
