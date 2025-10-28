@@ -392,25 +392,58 @@ func RunE() error {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
 			}
+
+			// Build models list: llm-d tiers + voice model
+			models := []map[string]any{
+				// llm-d tier models (OpenAI-compatible for Open WebUI)
+				{
+					"id":       "llmd-micro",
+					"object":   "model",
+					"owned_by": "fluxibri",
+					"created":  time.Now().Unix(),
+					"tier":     "micro",
+					"type":     "chat",
+				},
+				{
+					"id":       "llmd-small",
+					"object":   "model",
+					"owned_by": "fluxibri",
+					"created":  time.Now().Unix(),
+					"tier":     "small",
+					"type":     "chat",
+				},
+				{
+					"id":       "llmd-big",
+					"object":   "model",
+					"owned_by": "fluxibri",
+					"created":  time.Now().Unix(),
+					"tier":     "big",
+					"type":     "chat",
+				},
+			}
+
+			// Add voice model if available
 			status := voice.StatusFromEnv()
 			modelID := status.ModelName
 			if modelID == "" {
 				modelID = "unknown-voice-model"
 			}
+			voiceModel := map[string]any{
+				"id":          modelID,
+				"object":      "model",
+				"owned_by":    "fluxibri",
+				"ready":       status.Ready,
+				"type":        "transcription",
+				"binary":      status.BinaryExec,
+				"ffmpeg":      status.FFmpegPath,
+				"sample_rate": status.SampleRate,
+				"channels":    status.Channels,
+			}
+			models = append(models, voiceModel)
+
 			resp := map[string]any{
-				"data": []map[string]any{
-					{
-						"id":          modelID,
-						"object":      "model",
-						"owned_by":    "fluxibri",
-						"ready":       status.Ready,
-						"type":        "transcription",
-						"binary":      status.BinaryExec,
-						"ffmpeg":      status.FFmpegPath,
-						"sample_rate": status.SampleRate,
-						"channels":    status.Channels,
-					},
-				},
+				"object": "list",
+				"data":   models,
 			}
 			if issues := status.Issues(); len(issues) > 0 {
 				resp["warnings"] = issues

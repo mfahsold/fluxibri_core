@@ -309,20 +309,23 @@ services:
     ports:
       - "${OPEN_WEBUI_PORT:-3000}:8080"
     environment:
-      # Configure Open WebUI to use Fluxibri's OpenAI-compatible API
-      OPENAI_API_BASE_URLS: "http://api_server:8100/v1"
-      OPENAI_API_KEYS: "${OPENAI_API_KEY:-fluxibri-key}"
+      # PHASE 1: Direct OpenAI-compatible integration (recommended)
+      # Configure Open WebUI to use Fluxibri's llm-d API server
+      OPENAI_API_BASE_URL: "http://api_server:8100/v1"
+      OPENAI_API_KEY: "dummy"  # llm-d doesn't require authentication
       # WebUI configuration
-      WEBUI_NAME: "${WEBUI_NAME:-Fluxibri AI}"
+      WEBUI_NAME: "${WEBUI_NAME:-Fluxibri llm-d Gateway}"
       WEBUI_URL: "${WEBUI_URL:-http://localhost:3000}"
       WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-change-this-secret-key-in-production}"
+      # Default models from llm-d tiers
+      DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big"
       # Redis configuration (for config caching) - override .env.local
       REDIS_URL: "redis://redis:6379/0"
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
       # Data persistence
       DATA_DIR: "/app/backend/data"
-      # Disable Ollama direct connection (use Fluxibri orchestration)
+      # Disable Ollama direct connection (use Fluxibri llm-d orchestration)
       ENABLE_OLLAMA_API: "false"
       # Optional: Enable RAG features
       ENABLE_RAG_WEB_SEARCH: "${ENABLE_RAG_WEB_SEARCH:-true}"
