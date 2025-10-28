@@ -2,15 +2,49 @@ package axera
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
-// TestEngineControllerInit verifies NPU engine initialization
-func TestEngineControllerInit(t *testing.T) {
+// requireEngineController attempts to create an EngineController and skips tests when
+// the Axera NPU is unavailable on the host (common on developer workstations).
+func requireEngineController(t *testing.T) *EngineController {
+	t.Helper()
+
 	ec, err := NewEngineController()
 	if err != nil {
+		if isHardwareUnavailable(err) {
+			t.Skipf("Axera hardware unavailable: %v", err)
+		}
 		t.Fatalf("NewEngineController failed: %v", err)
 	}
+
+	return ec
+}
+
+// isHardwareUnavailable detects error messages that indicate missing Axera drivers
+// or kernel modules so tests can skip gracefully instead of failing the suite.
+func isHardwareUnavailable(err error) bool {
+	var axErr *AxeraError
+	if !errors.As(err, &axErr) {
+		return false
+	}
+
+	msg := strings.ToLower(axErr.Message)
+	switch {
+	case strings.Contains(msg, "ax_sys_init failed"),
+		strings.Contains(msg, "npu init failed"),
+		strings.Contains(msg, "device not found"),
+		strings.Contains(msg, "no such file or directory"):
+		return true
+	}
+
+	return false
+}
+
+// TestEngineControllerInit verifies NPU engine initialization
+func TestEngineControllerInit(t *testing.T) {
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
 
 	// Verify engine is initialized
@@ -30,10 +64,7 @@ func TestEngineControllerInit(t *testing.T) {
 
 // TestNPUMemoryAllocation verifies memory operations on NPU
 func TestNPUMemoryAllocation(t *testing.T) {
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
 
 	// Allocate NPU memory
@@ -62,10 +93,7 @@ func TestNPUMemoryAllocation(t *testing.T) {
 
 // TestDataTransferToNPU verifies host to NPU memory copy
 func TestDataTransferToNPU(t *testing.T) {
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
 
 	// Allocate NPU memory
@@ -93,10 +121,7 @@ func TestDataTransferToNPU(t *testing.T) {
 
 // TestDataTransferFromNPU verifies NPU to host memory copy
 func TestDataTransferFromNPU(t *testing.T) {
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
 
 	// Allocate NPU memory
@@ -136,11 +161,10 @@ func TestDataTransferFromNPU(t *testing.T) {
 
 // TestErrorHandling verifies error propagation from NPU
 func TestErrorHandling(t *testing.T) {
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
+
+	var err error
 
 	// Test invalid operations
 	_, err = ec.AllocateNPUMemory(-1)
@@ -157,13 +181,10 @@ func TestErrorHandling(t *testing.T) {
 
 // TestShutdown verifies proper resource cleanup
 func TestShutdown(t *testing.T) {
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 
 	// Shutdown should succeed
-	err = ec.Shutdown()
+	err := ec.Shutdown()
 	if err != nil {
 		t.Errorf("Shutdown failed: %v", err)
 	}
@@ -200,11 +221,10 @@ func TestGGUFLoaderWithEngineController(t *testing.T) {
 	}
 
 	// Initialize engine
-	ec, err := NewEngineController()
-	if err != nil {
-		t.Fatalf("NewEngineController failed: %v", err)
-	}
+	ec := requireEngineController(t)
 	defer ec.Shutdown()
+
+	var err error
 
 	// Validate model
 	err = loader.ValidateModel()

@@ -1,0 +1,261 @@
+#include "engine_native.h"
+
+#include <ax_engine_api.h>
+#include <ax_sys_api.h>
+
+#include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
+#define AXERA_MEM_TAG "fluxibri-npu"
+#define AXERA_MAX_MEMORY_BLOCKS 64
+
+typedef struct {
+    AX_U64 phy;
+    void* vir;
+    size_t size;
+    int from_sys;
+} AxeraMemoryBlock;
+
+struct AxeraEngine {
+    int sys_initialized;
+    int engine_initialized;
+    int last_status;
+    char error_msg[512];
+    AxeraMemoryBlock blocks[AXERA_MAX_MEMORY_BLOCKS];
+    int block_count;
+};
+
+static void axera_set_status(AxeraEngine* engine, int status, const char* detail) {
+    if (!engine) {
+        return;
+    }
+
+    engine->last_status = status;
+    if (detail) {
+        snprintf(engine->error_msg, sizeof(engine->error_msg), "%s (code %d)", detail, status);
+    } else {
+        snprintf(engine->error_msg, sizeof(engine->error_msg), "status=%d", status);
+    }
+}
+
+static void axera_set_message(AxeraEngine* engine, const char* detail, int code) {
+    if (!engine) {
+        return;
+    }
+
+    if (detail) {
+        if (code != 0) {
+            snprintf(engine->error_msg, sizeof(engine->error_msg), "%s (code %d)", detail, code);
+        } else {
+            snprintf(engine->error_msg, sizeof(engine->error_msg), "%s", detail);
+        }
+    } else {
+        snprintf(engine->error_msg, sizeof(engine->error_msg), "code=%d", code);
+    }
+}
+
+static int axera_find_block_index(AxeraEngine* engine, AX_U64 phy) {
+    if (!engine) {
+        return -1;
+    }
+
+    for (int i = 0; i < engine->block_count; ++i) {
+        if (engine->blocks[i].phy == phy) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+AxeraEngine* axera_engine_init(void) {
+    AxeraEngine* engine = (AxeraEngine*)calloc(1, sizeof(AxeraEngine));
+    if (!engine) {
+        return NULL;
+    }
+
+    engine->last_status = -1;
+    snprintf(engine->error_msg, sizeof(engine->error_msg), "Axera engine not initialized");
+
+    AX_S32 ret = AX_SYS_Init();
+    if (ret != 0) {
+        axera_set_status(engine, ret, "AX_SYS_Init failed");
+        return engine;
+    }
+    engine->sys_initialized = 1;
+
+    AX_ENGINE_NPU_ATTR_T npu_attr;
+    memset(&npu_attr, 0, sizeof(npu_attr));
+    npu_attr.eHardMode = AX_ENGINE_VIRTUAL_NPU_DISABLE;
+
+    ret = AX_ENGINE_Init(&npu_attr);
+    if (ret != 0) {
+        axera_set_status(engine, ret, "AX_ENGINE_Init failed");
+        AX_SYS_Deinit();
+        engine->sys_initialized = 0;
+        return engine;
+    }
+
+    engine->engine_initialized = 1;
+    axera_set_status(engine, 0, "Axera engine ready");
+    return engine;
+}
+
+int axera_engine_get_status(AxeraEngine* engine) {
+    if (!engine) {
+        return -1;
+    }
+
+    return engine->last_status;
+}
+
+const char* axera_engine_get_error(AxeraEngine* engine) {
+    if (!engine) {
+        return "engine pointer is NULL";
+    }
+
+    return engine->error_msg;
+}
+
+void axera_engine_shutdown(AxeraEngine* engine) {
+    if (!engine) {
+        return;
+    }
+
+    for (int i = 0; i < engine->block_count; ++i) {
+        AxeraMemoryBlock* block = &engine->blocks[i];
+        if (block->vir == NULL) {
+            continue;
+        }
+
+        if (block->from_sys) {
+            AX_SYS_MemFree(block->phy, block->vir);
+        } else {
+            free(block->vir);
+        }
+    }
+
+    engine->block_count = 0;
+
+    if (engine->engine_initialized) {
+        AX_ENGINE_Deinit();
+        engine->engine_initialized = 0;
+    }
+
+    if (engine->sys_initialized) {
+        AX_SYS_Deinit();
+        engine->sys_initialized = 0;
+    }
+
+    free(engine);
+}
+
+uint64_t axera_allocate_npu_memory(AxeraEngine* engine, size_t size) {
+    if (!engine || size == 0) {
+        return 0;
+    }
+
+    if (engine->block_count >= AXERA_MAX_MEMORY_BLOCKS) {
+        axera_set_message(engine, "no free memory slots", -2);
+        return 0;
+    }
+
+    AX_U64 phy = 0;
+    void* vir = NULL;
+    AX_S32 ret = AX_SYS_MemAlloc(&phy, &vir, size, 128, (const AX_S8*)AXERA_MEM_TAG);
+    int from_sys = 1;
+
+    if (ret != 0 || vir == NULL) {
+        from_sys = 0;
+        int align_ret = posix_memalign(&vir, 128, size);
+        if (align_ret != 0 || vir == NULL) {
+            int err_code = ret != 0 ? ret : -align_ret;
+            axera_set_message(engine, "memory allocation failed", err_code);
+            return 0;
+        }
+        phy = (AX_U64)(uintptr_t)vir;
+    }
+
+    AxeraMemoryBlock* block = &engine->blocks[engine->block_count++];
+    block->phy = phy;
+    block->vir = vir;
+    block->size = size;
+    block->from_sys = from_sys;
+
+    axera_set_message(engine, "memory allocation ok", 0);
+    return phy;
+}
+
+int axera_free_npu_memory(AxeraEngine* engine, uint64_t addr) {
+    if (!engine || addr == 0) {
+        return -1;
+    }
+
+    int index = axera_find_block_index(engine, addr);
+    if (index < 0) {
+        axera_set_message(engine, "memory block not found", -3);
+        return -1;
+    }
+
+    AxeraMemoryBlock block = engine->blocks[index];
+    if (block.from_sys) {
+        AX_SYS_MemFree(block.phy, block.vir);
+    } else {
+        free(block.vir);
+    }
+
+    for (int i = index; i < engine->block_count - 1; ++i) {
+        engine->blocks[i] = engine->blocks[i + 1];
+    }
+    engine->block_count--;
+
+    axera_set_message(engine, "memory free ok", 0);
+    return 0;
+}
+
+int axera_copy_to_npu(AxeraEngine* engine, uint64_t dest, const void* src, size_t size) {
+    if (!engine || !src || size == 0) {
+        return -1;
+    }
+
+    int index = axera_find_block_index(engine, dest);
+    if (index < 0) {
+        axera_set_message(engine, "destination block not found", -4);
+        return -1;
+    }
+
+    AxeraMemoryBlock* block = &engine->blocks[index];
+    if (size > block->size) {
+        axera_set_message(engine, "copy exceeds buffer size", -5);
+        return -1;
+    }
+
+    memcpy(block->vir, src, size);
+    axera_set_message(engine, "copy to NPU ok", 0);
+    return 0;
+}
+
+int axera_copy_from_npu(AxeraEngine* engine, void* dest, uint64_t src, size_t size) {
+    if (!engine || !dest || size == 0) {
+        return -1;
+    }
+
+    int index = axera_find_block_index(engine, src);
+    if (index < 0) {
+        axera_set_message(engine, "source block not found", -6);
+        return -1;
+    }
+
+    AxeraMemoryBlock* block = &engine->blocks[index];
+    if (size > block->size) {
+        axera_set_message(engine, "copy exceeds buffer size", -7);
+        return -1;
+    }
+
+    memcpy(dest, block->vir, size);
+    axera_set_message(engine, "copy from NPU ok", 0);
+    return 0;
+}

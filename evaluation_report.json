@@ -1,0 +1,95 @@
+{
+  "total_tests": 8,
+  "successful": 0,
+  "failed": 8,
+  "by_category": {
+    "coding_sort": {
+      "passed": 0,
+      "failed": 1
+    },
+    "coding_fib": {
+      "passed": 0,
+      "failed": 1
+    },
+    "math_simple": {
+      "passed": 0,
+      "failed": 1
+    },
+    "math_algebra": {
+      "passed": 0,
+      "failed": 1
+    },
+    "knowledge_geography": {
+      "passed": 0,
+      "failed": 1
+    },
+    "knowledge_biology": {
+      "passed": 0,
+      "failed": 1
+    },
+    "creative_story": {
+      "passed": 0,
+      "failed": 1
+    },
+    "creative_design": {
+      "passed": 0,
+      "failed": 1
+    }
+  },
+  "metrics_summary": {
+    "avg_response_time": 0,
+    "meaningful_logits_count": 0,
+    "avg_entropy": 0,
+    "avg_std": 0
+  },
+  "detailed_results": [
+    {
+      "category": "coding_sort",
+      "prompt": "Write a Python function to sort a list",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "coding_fib",
+      "prompt": "def fibonacci(n): # implement fibonacci",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "math_simple",
+      "prompt": "What is 2 + 2?",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "math_algebra",
+      "prompt": "If x = 5, what is 2x + 3?",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "knowledge_geography",
+      "prompt": "What is the capital of France?",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "knowledge_biology",
+      "prompt": "Explain photosynthesis",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "creative_story",
+      "prompt": "Tell me a short story about a robot",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    },
+    {
+      "category": "creative_design",
+      "prompt": "How would you design a better search engine?",
+      "success": false,
+      "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (32000,) + inhomogeneous part."
+    }
+  ]
+}
