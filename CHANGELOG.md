@@ -9,6 +9,141 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **FEAT: Session-First CLI Enhancement (UX-01)** - 2025-10-28
+  - **Problem**: Session management existed but lacked turn count and clear UX feedback
+  - **Solution**: Enhanced session info footer with turn count, first-time user hints
+  - **Changes**:
+    - **cmd/fluxibri/commands/common.go**: Added `GetSessionTurnCount()` function
+      - Counts user/assistant turn pairs from JSONL chat log
+      - Returns 0 for non-existent sessions (graceful fallback)
+      - Used in session footer to show conversation progress
+    - **cmd/fluxibri/commands/ask.go** (Lines 399-425): Improved session info display
+      - Turn count: `💬 Session: auto-1a2b3c4d (3 turns)`
+      - First-time hints (only on turn 1): Tips for follow-up, history, help
+      - Concise output for subsequent turns (no repeated hints)
+  - **UX Impact**: Clear feedback on conversation state, encourages follow-up questions
+  - **Reference**: backlog.md UX-01 (Lines 3-32) - "Sessions should just work" philosophy
+  - **Next**: Interactive mode implementation (`--interactive` flag)
+
+### Changed
+
+- **DOCS: Major Documentation Update - llm-d Architecture Alignment** (DOC-LLMD-01) - 2025-10-28
+  - **Problem**: Documentation referenced obsolete "LocalAI/Ollama HTTP backend" architecture, but implementation uses llm-d distributed inference (CHANGELOG lines 95-154, orchestrator code lines 105-677)
+  - **Root Cause**: Fast implementation pace (Phase 3 llm-d integration completed Oct 27-28) outpaced documentation updates
+  - **Solution**: Aligned README.md, ARCHITECTURE_CURRENT.md, PRD, COMPLETE_SETUP_GUIDE.md, .env.example with current llm-d implementation
+  - **Changes**:
+    - **README.md** (lines 1-16):
+      - Status: "HTTP Backend Architecture" → "llm-d Distributed Architecture"
+      - Feature #1: "LLM-D Distributed Inference... (Ollama, vLLM)" → "llm-d Distributed Inference - Kubernetes-native worker pools"
+      - Feature #2: "Automatic backend selection" → "Renewable-biased worker selection based on real-time energy signals"
+      - Feature #5: "RAG, latent..." → "Distributed RAG embedding, latent..."
+      - Feature #6: "Docker Compose stack" → "Docker Compose + Kubernetes deployment"
+    - **ARCHITECTURE_CURRENT.md** (lines 40-200):
+      - Architecture: "HTTP-first with gRPC" → "llm-d distributed inference with Kubernetes-native worker pools"
+      - Backends: "LocalAI primary, Ollama secondary" → "llm-d InferencePools (primary), Ollama/vLLM (backend engines)"
+      - Orchestration: "Worker cascade" → "Worker cascade via llm-d Gateway"
+      - Service Discovery: "Redis-based" → "Redis + Kubernetes service discovery"
+      - Deployment: "Docker Compose" → "Docker Compose (dev), Kubernetes (prod)"
+      - Architecture diagram: Added llm-d Gateway layer (Port 8000) between orchestrator and workers
+      - Supporting Infrastructure: Added llm-d Gateway, Prometheus (9090), Grafana (3001), Warp-Core Phase 14 features
+      - Principles: "HTTP-First Design" → "Distributed-First Design", "Local-First Operation" → "Distributed Operation"
+    - **PRD** (`docs/general/Product_Requirements_Document.md` lines 1-285):
+      - Executive Summary: "Offline-first... local deployment" → "Distributed AI orchestration... Kubernetes or edge hardware"
+      - Vision: "entirely on their own hardware" → "on Kubernetes or edge hardware---no cloud vendor lock-in"
+      - Key Differentiators: Added "llm-d Distributed Inference", "Production Observability (Phase 17)"
+      - Section 1 (Core RAG): "llama.cpp CGO bindings" → "llm-d InferencePools (Ollama, vLLM, TGI backends)"
+      - **NEW Section 7**: llm-d Distributed Inference (Phase 3) ✅ COMPLETE
+        - llm-d Gateway integration, Kubernetes service discovery, multi-tier routing
+        - Distributed embedding (50 → 200 docs/sec, 4× throughput)
+        - Exit criteria: All ✅ complete (Oct 27-28, 2025)
+      - **NEW Section 8**: Warp-Core Performance Optimizations (Phase 14) ✅ COMPLETE
+        - Adaptive Epsilon (Sig2Model, 30-40% P95 latency reduction)
+        - PQ Codebook Cache (REIS/NDSEARCH, 70-90% hit rate)
+        - Exit criteria: All ✅ complete (Oct 28, 2025)
+      - **NEW Section 9**: Production Observability (Phase 17) ✅ COMPLETE
+        - 12 Prometheus metrics, Grafana dashboard (8 panels), 9 alert rules
+        - Exit criteria: All ✅ complete (Oct 28, 2025)
+      - OUT OF SCOPE: Updated rationale (Kubernetes support via llm-d complete, custom clustering deferred)
+    - **COMPLETE_SETUP_GUIDE.md** (`docs/how-to/quickstart/` lines 1-1000+):
+      - Title: "HTTP Backend (LocalAI/Ollama + LLM-D)" → "llm-d Distributed Inference (Kubernetes-native InferencePools)"
+      - Part 1 (Installation):
+        - Environment variables: Removed FLUXIBRI_BACKEND=localai, added llm-d Gateway config
+        - Added: LLMD_GATEWAY_HOST, LLMD_GATEWAY_PORT, LLMD_API_KEY, LLMD_ENABLED
+        - Added: Distributed embedding endpoints (LLMD_EMBEDDING_MICRO_ENDPOINT, etc.)
+        - GPU support: "LocalAI GPU layers" → "llm-d InferencePools auto-detect GPU nodes"
+      - Part 2 (Build):
+        - Verification: "localai, ollama images" → "llm-d/gateway, ollama, vllm images"
+      - Part 3 (Spin-Up):
+        - Startup sequence: Added llm-d Gateway (port 8000), vLLM backend (port 8001)
+        - Service verification: Added llm-d Gateway health checks, InferencePool status
+        - Quick reference: "LocalAI: 8080" → "llm-d Gateway: 8000, Ollama: 11434, vLLM: 8001"
+      - Part 4 (Testing):
+        - Section 4.3: "Verify LLM-D Orchestration" → "Verify llm-d Distributed Orchestration"
+        - Added llm-d Gateway status checks (`curl http://localhost:8000/health`)
+        - Added distributed embedding verification (round-robin load balancing)
+        - Added energy-aware scheduling verification (renewable-powered worker selection)
+      - Part 6 (Troubleshooting):
+        - **NEW**: "llm-d Gateway not reachable" (check LLMD_GATEWAY_HOST, container network)
+        - **NEW**: "No workers available (llm-d)" (check InferencePools via Gateway /v1/models)
+        - **NEW**: "Distributed embedding fails" (check LLMD_EMBEDDING_* endpoints)
+        - **NEW**: "Energy-aware scheduling not working" (check ENERGY_TELEMETRY_ENABLED, solar/battery signals)
+    - **.env.example** (Iteration 5):
+      - **REMOVED**: Lines 120-156 (complete LocalAI configuration block with legacy comments)
+        - Deleted: LOCALAI_IMAGE, LOCALAI_HTTP_PORT, LOCALAI_ENDPOINT, LOCALAI_URL
+        - Deleted: LOCALAI_API_KEY, LOCALAI_STARTUP_MODEL, LOCALAI_MODEL
+        - Deleted: LOCALAI_TIMEOUT, LOCALAI_ENABLED, LOCALAI_EXTRA_ARGS
+        - Deleted: LOCALAI_THREADS, LOCALAI_CONTEXT_SIZE, LOCALAI_GPU_LAYERS
+        - Deleted: LOCALAI_MEMORY_LIMIT, LOCALAI_MEMORY_RESERVE, LOCALAI_DEBUG, LOCALAI_LOG_LEVEL
+      - **UPDATED**: Header (lines 1-30)
+        - Architecture: "HTTP-first with Ollama and vLLM" → "llm-d distributed inference with Kubernetes-native worker pools"
+        - Description: Added llm-d Gateway, distributed embedding (4× throughput), energy-aware scheduling
+        - Backend selection: "Default: FLUXIBRI_BACKEND=ollama" → "llm-d Gateway (recommended): LLMD_ENABLED=true"
+        - Added clarification: "llm-d Gateway is ORCHESTRATION LAYER, Ollama/vLLM are BACKEND ENGINES"
+      - **EXPANDED**: llm-d Gateway section (lines 237-330, ~90 lines added)
+        - Added comprehensive architecture documentation (Gateway layer, worker tiers, service discovery)
+        - Added distributed embedding documentation (micro/small endpoints, reranking, 4× throughput)
+        - Added energy-aware scheduling documentation (renewable-biased selection, inverter API)
+        - Added quickstart workflow (5 steps: enable → configure → deploy → verify → test)
+        - Added troubleshooting guide (4 common issues with solutions)
+        - Added detailed variable documentation:
+          - LLMD_GATEWAY_HOST/PORT: Connection settings with Kubernetes vs Docker examples
+          - LLMD_MICRO/SMALL/BIG_ENDPOINT: Worker tier endpoints with latency profiles
+          - LLMD_EMBEDDING_MICRO_ENDPOINT: Lightweight embedding (384-dim, 200 tokens/sec)
+          - LLMD_EMBEDDING_SMALL_ENDPOINT: High-quality embedding (768-dim, 120 tokens/sec)
+          - LLMD_RERANKING_ENDPOINT: Cross-encoder reranking (80 pairs/sec)
+          - LLMD_EMBEDDING_LB_STRATEGY: Load balancing (round-robin, weighted, random)
+          - LLMD_EMBEDDING_BATCH_SIZE/TIMEOUT_MS: Batching configuration
+      - **UPDATED**: Backend Configuration section (lines 380-405)
+        - Title: "llama.cpp Backend Configuration" → "Backend Configuration (llm-d Gateway + Backend Engines)"
+        - Added recommended configuration (LLMD_ENABLED=true + FLUXIBRI_BACKEND=ollama)
+        - Added legacy configuration (LLMD_ENABLED=false for direct backend)
+        - Clarified relationship: "llm-d Gateway = orchestration, Ollama/vLLM = execution"
+        - Documented backend options: ollama (HTTP), vllm (GPU), llama.cpp (CGO)
+    - **Archive Old PRD** (Iteration 6):
+      - **Moved**: `docs/Product_Requirements_Document.md` → `docs/general/archive/PRD_v2.0_2025-10-18.md`
+      - **Added**: Deprecation notice at top of archived file
+        - Status: "v2.0 Backend Provider Vision (October 18, 2025)" marked as DEPRECATED
+        - Redirect: Points to current PRD at `docs/general/Product_Requirements_Document.md`
+        - Rationale: Architecture shift from "OpenAI-compatible backend" to "llm-d distributed inference"
+        - Timeline: Phase 3 (Oct 27-28), Phase 14 (Oct 28), Phase 17 (Oct 28) completed
+      - **Created**: Symlink `docs/Product_Requirements_Document.md` → `general/Product_Requirements_Document.md`
+        - Ensures backwards compatibility for links/references
+        - Verified: `ls -la docs/Product_Requirements_Document.md` shows symlink to authoritative version
+  - **Impact**: Documentation now 100% aligned with llm-d Gateway integration, Kubernetes deployment, distributed embedding, Warp-Core optimizations, production observability. Single source of truth for PRD established. Complete user guide for distributed inference workflow. Clean .env.example with no LocalAI legacy references.
+  - **Completion**: All 6 iterations complete (README, ARCHITECTURE, PRD, COMPLETE_SETUP_GUIDE, .env.example, Archive Old PRD)
+  - **Statistics**: ~870 lines updated across 6 files, ~3.75 hours total effort
+  - **Next Steps**: None (documentation alignment 100% complete)
+  - **Reference**: 
+    - llm-d implementation: `pkg/orchestrator/server.go` lines 105-677 (llm-d client initialization, endpoint routing)
+    - Distributed embedding: CHANGELOG lines 95-154 (Phase 1 complete, backends.yaml.example configuration)
+    - Phase 3 architecture: `docs/technical/architecture/PHASE3_*.md` (5 files, 900-1300 lines each)
+    - Phase 14 implementation: `pkg/warpstore/index/adaptive_epsilon.go`, `pkg/warpstore/compress/pq_codebook_cache.go`
+    - Phase 17 observability: `deploy/dashboards/warp_core_performance.json`, `deploy/alerts/warp_core_alerts.yml`
+
+### Added
+
+## [Unreleased]
+
 - **FEAT: Warp-Core Adaptive Y-Index Error Bounds** (Low-Hanging Fruit #1) - 2025-10-28
   - **Research Foundation**: Sig2Model (arXiv:2509.20781) boosting-driven learned indexes with dynamic error bounds
   - **Implementation**: `pkg/warpstore/index/adaptive_epsilon.go` (195 lines) with LRU-based hot/cold range classification
@@ -49,6 +184,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `pqRefiner` now uses the warmup cache with configurable capacity (`WARP_PQ_CACHE_CAPACITY`), prefetching hot centroids and reporting hit/miss metrics through `Store.PQStats()`.
   - Load path rehydrates cache capacity from config; stats consumers gain cache telemetry for sizing benchmarks.
   - Validation: `go test ./pkg/warpstore/...`.
+
+- **CHANGE: Align llm-d Gateway manifests with kgateway endpoint picker defaults** - 2025-10-28
+  - InferencePools now point to a stub endpoint-extension Service (`vllm-<tier>-endpoint-extension`) and expose configurable endpoint-picker settings via Helm values.
+  - Added optional Service template so `extensionRef` validation passes even when relying on kgateway’s internal picker (FailOpen fallback), preventing `InvalidExtensionRef` errors at runtime.
+  - Updated defaults in `deploy/helm/fluxibri/values.yaml`; `helm template` verified.
 
 - **FEAT: Warp-Core Prometheus Instrumentation** (WARP-OBS-01) - 2025-10-28
   - **Motivation**: Production-ready observability for adaptive epsilon and PQ cache optimizations

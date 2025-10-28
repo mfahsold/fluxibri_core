@@ -399,18 +399,28 @@ Examples:
 				}
 			}
 
-			// Display session info (LOVEABLE UX)
+			// Display session info (LOVEABLE UX) - Clean minimal output
 			if !askNoSession && sessionUsed != "" {
-				// Count turns by querying session store (simplified - just show session ID for now)
-				sessionInfo := fmt.Sprintf("💬 Session: %s", sessionUsed)
-
-				// Add helpful hints for first-time users
-				if usingAutoSession {
-					sessionInfo += "\n   Continue: ./fluxibri ask \"follow-up question\""
-					sessionInfo += "\n   History: ./fluxibri ask --history"
+				turnCount := GetSessionTurnCount(sessionUsed)
+				turnText := "turn"
+				if turnCount != 1 {
+					turnText = "turns"
 				}
 
-				fmt.Fprintf(os.Stderr, "\n%s\n", sessionInfo)
+				// Minimal session footer
+				sessionInfo := fmt.Sprintf("💬 Session: %s (%d %s)", sessionUsed, turnCount, turnText)
+
+				// Add hints for auto-sessions (first-time users)
+				if usingAutoSession && turnCount == 1 {
+					fmt.Fprintf(os.Stderr, "\n%s\n", sessionInfo)
+					fmt.Fprintf(os.Stderr, "   💡 Tip: Follow-up questions automatically use this session\n")
+					fmt.Fprintf(os.Stderr, "   • Continue: ./fluxibri ask \"follow-up question\"\n")
+					fmt.Fprintf(os.Stderr, "   • History: ./fluxibri ask --history\n")
+					fmt.Fprintf(os.Stderr, "   • Help: ./fluxibri ask --help\n")
+				} else {
+					// Regular session footer (concise)
+					fmt.Fprintf(os.Stderr, "\n%s\n", sessionInfo)
+				}
 			}
 
 			// Display token metrics (ONLY in verbose mode)

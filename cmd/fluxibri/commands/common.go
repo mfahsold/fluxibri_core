@@ -132,6 +132,33 @@ func PrintChatHistory(w io.Writer, session string) error {
 	return scanner.Err()
 }
 
+// GetSessionTurnCount returns the number of user/assistant turn pairs in the session.
+// Returns 0 if the session file doesn't exist or is empty.
+func GetSessionTurnCount(session string) int {
+	path, err := chatLogPath(session)
+	if err != nil {
+		return 0
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return 0 // File doesn't exist or can't be opened
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	userCount := 0
+	for scanner.Scan() {
+		var entry chatLogEntry
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			continue
+		}
+		if entry.Role == "user" {
+			userCount++
+		}
+	}
+	return userCount // Number of turn pairs = number of user messages
+}
+
 func chatLogPath(session string) (string, error) {
 	base, err := os.UserHomeDir()
 	if err != nil {
