@@ -313,12 +313,25 @@ services:
       # Configure Open WebUI to use Fluxibri's llm-d API server
       OPENAI_API_BASE_URL: "http://api_server:8100/v1"
       OPENAI_API_KEY: "dummy"  # llm-d doesn't require authentication
+      
       # WebUI configuration
       WEBUI_NAME: "${WEBUI_NAME:-Fluxibri llm-d Gateway}"
       WEBUI_URL: "${WEBUI_URL:-http://localhost:3000}"
       WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-change-this-secret-key-in-production}"
+      
+      # User Management (Local Setup - Security Best Practices)
+      DEFAULT_USER_ROLE: "${DEFAULT_USER_ROLE:-user}"  # Auto-activate users (not "pending")
+      ENABLE_SIGNUP: "${ENABLE_SIGNUP:-true}"  # Allow user registration
+      ENABLE_LOGIN_FORM: "true"  # Enable password-based login
+      
+      # Privacy & Security
+      ENABLE_ADMIN_CHAT_ACCESS: "${ENABLE_ADMIN_CHAT_ACCESS:-false}"  # Admins don't see other chats
+      ENABLE_COMMUNITY_SHARING: "false"  # Disable external sharing
+      BYPASS_MODEL_ACCESS_CONTROL: "false"  # Enforce model permissions
+      
       # Default models from llm-d tiers
       DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big"
+      
       # Redis configuration (for config caching) - override .env.local
       REDIS_URL: "redis://redis:6379/0"
       REDIS_HOST: "redis"
