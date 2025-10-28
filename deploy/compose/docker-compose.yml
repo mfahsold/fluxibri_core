@@ -323,8 +323,13 @@ services:
       REDIS_URL: "redis://redis:6379/0"
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
-      # Data persistence
+      # Data persistence (explicit database URL)
       DATA_DIR: "/app/backend/data"
+      DATABASE_URL: "${DATABASE_URL:-sqlite:////app/backend/data/webui.db}"
+      # Privacy: Disable telemetry and analytics
+      SCARF_NO_ANALYTICS: "${SCARF_NO_ANALYTICS:-true}"
+      DO_NOT_TRACK: "${DO_NOT_TRACK:-true}"
+      ANONYMIZED_TELEMETRY: "${ANONYMIZED_TELEMETRY:-false}"
       # Disable Ollama direct connection (use Fluxibri llm-d orchestration)
       ENABLE_OLLAMA_API: "false"
       # Optional: Enable RAG features
@@ -339,12 +344,22 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.0"
+        reservations:
+          memory: 512M
+          cpus: "0.5"
+    # Startup probe: Wait for initial boot (DB migration, cache warmup)
+    # Prevents liveness/readiness from firing too early
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/ || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 20s
+      start_period: 45s  # Increased: Open WebUI needs 15-30s for DB migration
 
   # vLLM GPU-accelerated backend (llm-d integration)
   # Requires: NVIDIA GPU with CUDA support

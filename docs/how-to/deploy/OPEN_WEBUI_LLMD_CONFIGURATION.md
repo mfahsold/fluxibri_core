@@ -92,13 +92,43 @@ services:
       WEBUI_NAME: "Fluxibri llm-d Gateway"
       DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big"
       
+      # Security & Privacy (CRITICAL)
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY}"  # Set in .env.local (32+ random bytes)
+      SCARF_NO_ANALYTICS: "true"               # Disable analytics
+      DO_NOT_TRACK: "true"                     # Respect privacy
+      ANONYMIZED_TELEMETRY: "false"            # No telemetry
+      
+      # Database persistence
+      DATABASE_URL: "sqlite:////app/backend/data/webui.db"
+      
       # Disable Ollama direct connection (use llm-d orchestration)
       ENABLE_OLLAMA_API: "false"
     depends_on:
       - api_server
+      - redis
     volumes:
       - open_webui_data:/app/backend/data
+    deploy:
+      resources:
+        limits:
+          memory: 2G      # Prevent memory leaks from crashing host
+          cpus: "1.0"
+        reservations:
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s  # Wait for DB migration (15-30s typical)
 ```
+
+**Key Security Features** (added 2025-10-28):
+- ✅ **WEBUI_SECRET_KEY**: 32-byte random key for session encryption
+- ✅ **Telemetry disabled**: No analytics, tracking, or anonymous stats
+- ✅ **Explicit DATABASE_URL**: Prevents accidental `/tmp/` database
+- ✅ **Resource limits**: Prevents memory leaks from crashing host
+- ✅ **Startup grace period**: 45s allows DB migration to complete
 
 #### Verification Steps
 
